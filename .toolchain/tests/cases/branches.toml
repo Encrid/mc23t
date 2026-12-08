@@ -19,7 +19,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root
 [[case]]
 name = "an outcome that only a C++ file reaches is not reached"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/named", "--out", "{case}/out", "--branches", "-k", "mixed"]
-claims = { status = 1, line = ["src/sign.h:11:9: no case makes this condition true", "branches: 9 outcomes, 0 reached"] }
+claims = { status = 1, line = ["named: 1 cases: 1 as written", "src/sign.h:11:9: no case makes this condition true", "branches: 9 outcomes, 0 reached"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/named", "--out", "{case}/out", "--branches"] }
 
 [[case]]
