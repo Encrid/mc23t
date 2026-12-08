@@ -6,7 +6,6 @@
 #ifndef C23_OUTCOMES_H
     #define C23_OUTCOMES_H
 
-    #include <stdatomic.h>
     #include <stddef.h>
     #include <stdlib.h>
 
@@ -34,13 +33,13 @@ void *c23_outcomes_map_view(void *mapping, unsigned long access,
     #endif
 
 typedef struct {
-    atomic_uchar *all;
+    _Atomic unsigned char *all;
     size_t size;
 } c23_outcomes_file_t;
 
     #ifdef _WIN32
 
-static inline atomic_uchar *c23_outcomes_map(const char *path,
+static inline _Atomic unsigned char *c23_outcomes_map(const char *path,
     size_t *size)
 {
     int fd = c23_outcomes_open(path, C23_OUTCOMES_READ_WRITE);
@@ -56,13 +55,13 @@ static inline atomic_uchar *c23_outcomes_map(const char *path,
     *size = length > 0 ? (size_t)length : 0;
     if (!mapping)
         return (nullptr);
-    return ((atomic_uchar *)c23_outcomes_map_view(mapping,
-        C23_OUTCOMES_MAP_WRITE, 0ul, 0ul, 0));
+    return (c23_outcomes_map_view(mapping, C23_OUTCOMES_MAP_WRITE, 0ul, 0ul,
+        0));
 }
 
     #else
 
-static inline atomic_uchar *c23_outcomes_map(const char *path,
+static inline _Atomic unsigned char *c23_outcomes_map(const char *path,
     size_t *size)
 {
     int fd = open(path, O_RDWR);
@@ -75,7 +74,7 @@ static inline atomic_uchar *c23_outcomes_map(const char *path,
     if (fd >= 0)
         close(fd);
     *size = length > 0 ? (size_t)length : 0;
-    return (all == MAP_FAILED ? nullptr : (atomic_uchar *)all);
+    return (all == MAP_FAILED ? nullptr : all);
 }
 
     #endif
@@ -95,7 +94,7 @@ static inline const c23_outcomes_file_t *c23_outcomes_get_file(void)
     return (&file);
 }
 
-static inline atomic_uchar *c23_outcomes_keep(
+static inline _Atomic unsigned char *c23_outcomes_keep(
     const unsigned char *bytes, size_t start, size_t count)
 {
     const c23_outcomes_file_t *file = c23_outcomes_get_file();
@@ -104,8 +103,7 @@ static inline atomic_uchar *c23_outcomes_keep(
         return (nullptr);
     for (size_t i = 0; i < count; i++)
         if (bytes[i])
-            atomic_store_explicit(&file->all[start + i], 1,
-                memory_order_relaxed);
+            file->all[start + i] = 1;
     return (file->all + start);
 }
 
