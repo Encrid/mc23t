@@ -6,6 +6,7 @@
 #ifndef C23_OUTCOMES_H
     #define C23_OUTCOMES_H
 
+    #include <stdatomic.h>
     #include <stddef.h>
     #include <stdlib.h>
 
@@ -17,6 +18,8 @@ long long c23_outcomes_get_handle(int fd) __asm__("_get_osfhandle");
 int c23_outcomes_close(int fd) __asm__("_close");
 
 static constexpr int C23_OUTCOMES_READ_WRITE = 0x8002;
+static constexpr unsigned long C23_OUTCOMES_PAGE_READ_WRITE = 4ul;
+static constexpr unsigned long C23_OUTCOMES_MAP_WRITE = 2ul;
 
 void *c23_outcomes_create_mapping(void *file, void *security,
     unsigned long protect, unsigned long size_high, unsigned long size_low,
@@ -31,13 +34,13 @@ void *c23_outcomes_map_view(void *mapping, unsigned long access,
     #endif
 
 typedef struct {
-    _Atomic unsigned char *all;
+    atomic_uchar *all;
     size_t size;
 } c23_outcomes_file_t;
 
     #ifdef _WIN32
 
-static inline _Atomic unsigned char *c23_outcomes_map(const char *path,
+static inline atomic_uchar *c23_outcomes_map(const char *path,
     size_t *size)
 {
     int fd = c23_outcomes_open(path, C23_OUTCOMES_READ_WRITE);
@@ -46,20 +49,20 @@ static inline _Atomic unsigned char *c23_outcomes_map(const char *path,
 
     if (length > 0)
         mapping = c23_outcomes_create_mapping(
-            (void *)c23_outcomes_get_handle(fd), nullptr, 4ul, 0ul, 0ul,
-            nullptr);
+            (void *)c23_outcomes_get_handle(fd), nullptr,
+            C23_OUTCOMES_PAGE_READ_WRITE, 0ul, 0ul, nullptr);
     if (fd >= 0)
         c23_outcomes_close(fd);
     *size = length > 0 ? (size_t)length : 0;
     if (!mapping)
         return (nullptr);
-    return ((_Atomic unsigned char *)c23_outcomes_map_view(mapping, 2ul, 0ul,
-        0ul, 0));
+    return ((atomic_uchar *)c23_outcomes_map_view(mapping,
+        C23_OUTCOMES_MAP_WRITE, 0ul, 0ul, 0));
 }
 
     #else
 
-static inline _Atomic unsigned char *c23_outcomes_map(const char *path,
+static inline atomic_uchar *c23_outcomes_map(const char *path,
     size_t *size)
 {
     int fd = open(path, O_RDWR);
@@ -72,7 +75,7 @@ static inline _Atomic unsigned char *c23_outcomes_map(const char *path,
     if (fd >= 0)
         close(fd);
     *size = length > 0 ? (size_t)length : 0;
-    return (all == MAP_FAILED ? nullptr : (_Atomic unsigned char *)all);
+    return (all == MAP_FAILED ? nullptr : (atomic_uchar *)all);
 }
 
     #endif
@@ -92,7 +95,7 @@ static inline const c23_outcomes_file_t *c23_outcomes_get_file(void)
     return (&file);
 }
 
-static inline _Atomic unsigned char *c23_outcomes_keep(
+static inline atomic_uchar *c23_outcomes_keep(
     const unsigned char *bytes, size_t start, size_t count)
 {
     const c23_outcomes_file_t *file = c23_outcomes_get_file();
@@ -101,7 +104,8 @@ static inline _Atomic unsigned char *c23_outcomes_keep(
         return (nullptr);
     for (size_t i = 0; i < count; i++)
         if (bytes[i])
-            file->all[start + i] = 1;
+            atomic_store_explicit(&file->all[start + i], 1,
+                memory_order_relaxed);
     return (file->all + start);
 }
 
