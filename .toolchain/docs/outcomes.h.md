@@ -33,11 +33,7 @@ On Linux and on macOS, the header includes `fcntl.h`, `sys/mman.h` and `unistd.h
 
 `C23_OUTCOMES_READ_WRITE` is `_O_RDWR | _O_BINARY` of Windows: 0x8002. `C23_OUTCOMES_PAGE_READ_WRITE` is `PAGE_READWRITE`: 4. `C23_OUTCOMES_MAP_WRITE` is `FILE_MAP_WRITE`: 2.
 
-A C++ file can include a probed header, for example a C++ library of a third party that includes a header of the project.
-Thus the header converts each `void *` to the type of its result, as C++ asks, and names the atomic bytes `atomic_uchar` of `stdatomic.h`.
-The probes of `branches.py` declare their bytes with the keyword `_Atomic`, which clang reads in C++ as an extension.
-Thus such a C++ file compiles with clang, with no `-pedantic-errors` and no `-Wold-style-cast`.
-The case of the project `named` compiles it with `-std=c++17`.
+A C++ file does not include the header: `.toolchain/docs/branches.py.md`, *A C++ file*.
 
 The mapping stays until the process ends. Thus an outcome stays after `_Exit` or `abort`: `.toolchain/docs/branches.py.md`, *The hits*.
 Each file that includes the header gets its own copy of the static variables of `c23_outcomes_get_file`. Thus each file maps the file of the hits 1 time.

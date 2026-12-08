@@ -75,6 +75,14 @@ Each program, and each library that a program opens, maps the same file. Thus th
 `test.py` writes the file of the hits only before the cases run. During the cases, each write goes through the mapping of `c23_outcomes_keep`.
 A probe writes into the mapping, after the constructor of its file. A host of wasm modules gives each chunk to `c23_outcomes_keep`.
 
+## A C++ file
+
+A C++ file can include a probed header, for example a C++ library of a third party that includes a header of the project.
+The constructor of the probes and `outcomes.h` are only for C: `__cplusplus` leaves them out. Thus the probes of a C++ file keep their bytes in its memory.
+So an outcome that only a C++ file reaches does not reach the file of the hits, and the report gives it as not reached.
+The probes declare their bytes with the keyword `_Atomic`, which clang reads in C++ as an extension.
+Thus such a C++ file compiles with clang, with no `-pedantic-errors`.
+
 ## A wasm module
 
 In a wasm module, the probes cannot map a file or read the environment. Thus they choose the target with `__wasm__`, which clang defines for wasm.
