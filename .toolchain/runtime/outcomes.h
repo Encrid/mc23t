@@ -12,9 +12,12 @@
     #ifdef _WIN32
 
 int c23_outcomes_open(const char *path, int flags, ...) __asm__("_open");
-long long c23_outcomes_length(int fd) __asm__("_filelengthi64");
-long long c23_outcomes_handle(int fd) __asm__("_get_osfhandle");
+long long c23_outcomes_get_length(int fd) __asm__("_filelengthi64");
+long long c23_outcomes_get_handle(int fd) __asm__("_get_osfhandle");
 int c23_outcomes_close(int fd) __asm__("_close");
+
+static constexpr int C23_OUTCOMES_READ_WRITE = 0x8002;
+
 void *c23_outcomes_create_mapping(void *file, void *security,
     unsigned long protect, unsigned long size_high, unsigned long size_low,
     const char *name) __asm__("CreateFileMappingA");
@@ -37,13 +40,14 @@ typedef struct {
 static inline _Atomic unsigned char *c23_outcomes_map(const char *path,
     size_t *size)
 {
-    int fd = c23_outcomes_open(path, 0x8002);
-    long long length = fd < 0 ? 0 : c23_outcomes_length(fd);
+    int fd = c23_outcomes_open(path, C23_OUTCOMES_READ_WRITE);
+    long long length = fd < 0 ? 0 : c23_outcomes_get_length(fd);
     void *mapping = nullptr;
 
     if (length > 0)
-        mapping = c23_outcomes_create_mapping((void *)c23_outcomes_handle(fd),
-            nullptr, 4ul, 0ul, 0ul, nullptr);
+        mapping = c23_outcomes_create_mapping(
+            (void *)c23_outcomes_get_handle(fd), nullptr, 4ul, 0ul, 0ul,
+            nullptr);
     if (fd >= 0)
         c23_outcomes_close(fd);
     *size = length > 0 ? (size_t)length : 0;
