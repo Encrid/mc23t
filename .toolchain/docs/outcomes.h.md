@@ -26,10 +26,17 @@ The header declares these 2 functions of Windows with names of its own, so `wind
 `CreateFileMappingA` takes 6 arguments and `MapViewOfFile` takes 5. Each declaration names each argument of its function, with no `...`.
 The system fixes these arguments, thus the rule F5 of `docs/contributing/coding_style.md` does not count them.
 
-The header also declares `_open`, `_filelengthi64`, `_get_osfhandle` and `_close` with names of its own.
-Thus `io.h` and `fcntl.h` do not come into a probed file. So a probed file can have a function with a name of `io.h`, for example `tell`.
+On Windows, the header also declares `_open`, `_filelengthi64`, `_get_osfhandle` and `_close` with names of its own.
+Thus on Windows, `io.h` and `fcntl.h` do not come into a probed file. So a probed file can have a function with a name of `io.h`, for example `tell`.
+On Linux and on macOS, the header includes `fcntl.h`, `sys/mman.h` and `unistd.h`.
 `_open` takes a third argument only when it makes a file, so its declaration ends with `...`.
-A C++ file can include a probed header. Thus the header converts each `void *` to the type of its result, as C++ asks.
+`C23_OUTCOMES_READ_WRITE` is `_O_RDWR | _O_BINARY` of Windows: 0x8002.
+
+A C++ file can include a probed header, for example a C++ library of a third party that includes a header of the project.
+Thus the header converts each `void *` to the type of its result, as C++ asks.
+The probes and the header keep the keyword `_Atomic` of C23, since the probes of `branches.py` declare their bytes with it.
+So the rule A3 of `docs/contributing/coding_style.md` does not count them.
+Such a C++ file compiles with clang, with no `-pedantic-errors` and no `-Wold-style-cast`, since clang reads `_Atomic` as an extension of C++.
 
 The mapping stays until the process ends. Thus an outcome stays after `_Exit` or `abort`: `.toolchain/docs/branches.py.md`, *The hits*.
 Each file that includes the header gets its own copy of the static variables of `c23_outcomes_get_file`. Thus each file maps the file of the hits 1 time.
