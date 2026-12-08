@@ -1,0 +1,26 @@
+[project]
+name = "named"
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+
+[kinds.cxx_program]
+output = "{name}{exe}"
+each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+steps = [
+    { run = ["{zig}", "c++", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "-Wno-unused-command-line-argument", "{objects}", "{link}", "{flags}", "-o", "{output}"] },
+]
+
+[[artifact]]
+name = "told"
+kind = "program"
+sources = ["src/told.c"]
+include = ["src"]
+
+[[artifact]]
+name = "mixed"
+kind = "cxx_program"
+sources = ["src/mixed.cpp"]
+include = ["src"]
+
+[test]
+timeout = 60
+copies = 1

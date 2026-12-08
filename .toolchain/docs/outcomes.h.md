@@ -26,6 +26,11 @@ The header declares these 2 functions of Windows with names of its own, so `wind
 `CreateFileMappingA` takes 6 arguments and `MapViewOfFile` takes 5. Each declaration names each argument of its function, with no `...`.
 The system fixes these arguments, thus the rule F5 of `docs/contributing/coding_style.md` does not count them.
 
+The header also declares `_open`, `_filelengthi64`, `_get_osfhandle` and `_close` with names of its own.
+Thus `io.h` and `fcntl.h` do not come into a probed file. So a probed file can have a function with a name of `io.h`, for example `tell`.
+`_open` takes a third argument only when it makes a file, so its declaration ends with `...`.
+A C++ file can include a probed header. Thus the header converts each `void *` to the type of its result, as C++ asks.
+
 The mapping stays until the process ends. Thus an outcome stays after `_Exit` or `abort`: `.toolchain/docs/branches.py.md`, *The hits*.
 Each file that includes the header gets its own copy of the static variables of `c23_outcomes_get_file`. Thus each file maps the file of the hits 1 time.
 The first call keeps the mapping in static variables. Thus a program calls the functions from 1 thread at a time.
