@@ -78,8 +78,10 @@ A probe writes into the mapping, after the constructor of its file. A host of wa
 ## A C++ file
 
 A C++ file can include a probed header, for example a C++ library of a third party that includes a header of the project.
-The constructor of the probes and `outcomes.h` are only for C: `__cplusplus` leaves them out. Thus the probes of a C++ file keep their bytes in its memory.
-So an outcome that only a C++ file reaches does not reach the file of the hits, and the report gives it as not reached.
+On a native target, the constructor of the probes and `outcomes.h` are only for C: `__cplusplus` leaves them out. Thus the probes of a C++ file keep their bytes in its memory.
+So on a native target, an outcome that only a C++ file reaches does not reach the file of the hits. The report gives it as not reached.
+In a wasm module, the chunk of a C++ file goes to the host as the chunk of a C file: *A wasm module*.
+
 The probes declare their bytes with the keyword `_Atomic`, which clang reads in C++ as an extension.
 Thus such a C++ file compiles with clang, with no `-pedantic-errors`.
 
