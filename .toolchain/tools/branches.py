@@ -39,7 +39,7 @@ static _Atomic unsigned char *%(p)sat = %(p)shits;
         %(p)sat[2u * id + 1u] = 1;
 }
 '''
-MAP = r'''#ifndef __wasm__
+MAP = r'''#if !defined(__wasm__) && !defined(__cplusplus)
 #include "%(runtime)s/outcomes.h"
 [[gnu::constructor]] static void %(p)smap(void)
 {
