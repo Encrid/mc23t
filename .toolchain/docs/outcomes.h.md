@@ -26,6 +26,15 @@ The header declares these 2 functions of Windows with names of its own, so `wind
 `CreateFileMappingA` takes 6 arguments and `MapViewOfFile` takes 5. Each declaration names each argument of its function, with no `...`.
 The system fixes these arguments, thus the rule F5 of `docs/contributing/coding_style.md` does not count them.
 
+On Windows, the header also declares `_open`, `_filelengthi64`, `_get_osfhandle` and `_close` with names of its own.
+Thus on Windows, `io.h` and `fcntl.h` do not come into a probed file. So a probed file can have a function with a name of `io.h`, for example `tell`.
+On Linux and on macOS, the header includes `fcntl.h`, `sys/mman.h` and `unistd.h`.
+`_open` takes a third argument only when it makes a file, so its declaration ends with `...`.
+
+`C23_OUTCOMES_READ_WRITE` is `_O_RDWR | _O_BINARY` of Windows: 0x8002. `C23_OUTCOMES_PAGE_READ_WRITE` is `PAGE_READWRITE`: 4. `C23_OUTCOMES_MAP_WRITE` is `FILE_MAP_WRITE`: 2.
+
+A C++ file does not include the header: `.toolchain/docs/branches.py.md`, *A C++ file*.
+
 The mapping stays until the process ends. Thus an outcome stays after `_Exit` or `abort`: `.toolchain/docs/branches.py.md`, *The hits*.
 Each file that includes the header gets its own copy of the static variables of `c23_outcomes_get_file`. Thus each file maps the file of the hits 1 time.
 The first call keeps the mapping in static variables. Thus a program calls the functions from 1 thread at a time.
@@ -36,7 +45,7 @@ A wasm module has no file and no environment. Thus its probes keep their bytes i
 The host also gives the counts of `test --leaks` to `c23_counts_keep` of `counts.h`, and writes the plan of `fail` into the module: `.toolchain/docs/counts.h.md`.
 
 This section states what the host reads and writes. The host runs no code of the module.
-A host that includes `outcomes.h` or `counts.h` needs a compiler of C23, for `nullptr`, `bool` and `_Atomic`. On Windows, `outcomes.h` also needs the labels `__asm__` of GNU C, which clang and gcc have.
+A host that includes `outcomes.h` or `counts.h` needs a compiler of C23, for `nullptr`, `bool`, `constexpr` and `_Atomic`. On Windows, `outcomes.h` also needs the labels `__asm__` of GNU C, which clang and gcc have.
 
 ### The global
 

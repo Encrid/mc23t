@@ -6,12 +6,19 @@
 #ifndef C23_OUTCOMES_H
     #define C23_OUTCOMES_H
 
-    #include <fcntl.h>
     #include <stddef.h>
     #include <stdlib.h>
 
     #ifdef _WIN32
-        #include <io.h>
+
+int c23_outcomes_open(const char *path, int flags, ...) __asm__("_open");
+long long c23_outcomes_get_length(int fd) __asm__("_filelengthi64");
+long long c23_outcomes_get_handle(int fd) __asm__("_get_osfhandle");
+int c23_outcomes_close(int fd) __asm__("_close");
+
+static constexpr int C23_OUTCOMES_READ_WRITE = 0x8002;
+static constexpr unsigned long C23_OUTCOMES_PAGE_READ_WRITE = 4ul;
+static constexpr unsigned long C23_OUTCOMES_MAP_WRITE = 2ul;
 
 void *c23_outcomes_create_mapping(void *file, void *security,
     unsigned long protect, unsigned long size_high, unsigned long size_low,
@@ -20,6 +27,7 @@ void *c23_outcomes_map_view(void *mapping, unsigned long access,
     unsigned long offset_high, unsigned long offset_low, size_t size)
     __asm__("MapViewOfFile");
     #else
+        #include <fcntl.h>
         #include <sys/mman.h>
         #include <unistd.h>
     #endif
@@ -34,19 +42,21 @@ typedef struct {
 static inline _Atomic unsigned char *c23_outcomes_map(const char *path,
     size_t *size)
 {
-    int fd = _open(path, _O_RDWR | _O_BINARY);
-    long long length = fd < 0 ? 0 : _filelengthi64(fd);
+    int fd = c23_outcomes_open(path, C23_OUTCOMES_READ_WRITE);
+    long long length = fd < 0 ? 0 : c23_outcomes_get_length(fd);
     void *mapping = nullptr;
 
     if (length > 0)
-        mapping = c23_outcomes_create_mapping((void *)_get_osfhandle(fd),
-            nullptr, 4ul, 0ul, 0ul, nullptr);
+        mapping = c23_outcomes_create_mapping(
+            (void *)c23_outcomes_get_handle(fd), nullptr,
+            C23_OUTCOMES_PAGE_READ_WRITE, 0ul, 0ul, nullptr);
     if (fd >= 0)
-        _close(fd);
+        c23_outcomes_close(fd);
     *size = length > 0 ? (size_t)length : 0;
     if (!mapping)
         return (nullptr);
-    return (c23_outcomes_map_view(mapping, 2ul, 0ul, 0ul, 0));
+    return (c23_outcomes_map_view(mapping, C23_OUTCOMES_MAP_WRITE, 0ul, 0ul,
+        0));
 }
 
     #else

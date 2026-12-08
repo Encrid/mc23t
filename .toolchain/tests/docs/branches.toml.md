@@ -17,12 +17,15 @@ Each case runs `test.py` on a project of `.toolchain/tests/data/branches`, with 
 | `expanded` | The program `macros`. Its conditions touch calls of `TWICE`, `SAME` and `PICK`. The test in `PICK`, the 2 tests of `BOTH` and the test of `IFPOS` hold only a part of a call. Its cases `none`, `two` and `three` reach each outcome. |
 | `embedded` | The program `show`, which embeds `word.txt` with `#embed` and no byte after it. `word.txt` is an input, which the run builds after the dump. With an argument the program writes the argument, else it writes `one`. Its cases `word` and `argument` reach each outcome. |
 | `variants` | The programs `plain` and `turned` compile `turn.c`. `turned` defines `TURNED`, which adds a condition. The case `plain` runs `plain` with no argument, and the cases `turned two` and `turned one` run `turned`. |
+| `named` | The C program `told`, with its own `static void tell`, a name of `io.h`. The C++ program `mixed`, which includes the probed header `sign.h` of `told`. Its kind `cxx_program` compiles with `-std=c++17 -Wall -Wextra -Werror`. 3 cases of `told` and 1 case of `mixed` reach each outcome. |
 | `shared` | The parts `core` and `app`. The program `core` builds `core.c` and `core_main.c`, and its 2 cases reach each outcome of `core`. The program `app` builds `app.c` and `core.c`, and includes `core.h`. Its 3 cases reach each outcome of `app.c`, but not each outcome of `core.c` and `core.h`. The case `app without memory` makes the first `malloc` fail. |
 
 | Case | Claim | False variant |
 | --- | --- | --- |
 | branches that no case reaches | `test` writes a line for a function, a label, a condition never false, a condition never true, a condition in a macro and a condition of the header. Then it writes `branches: 17 outcomes, 9 reached`, and stops. | The project `reached`. |
 | each branch reached | `test` writes `branches: 16 outcomes, 16 reached`, and ends with 0. | The project `missed`. |
+| a probed file can have a function with a name of io.h | `test` on `named` writes `branches: 9 outcomes, 9 reached`, and ends with 0. With the header of `main` before this fix, the build of `told` stops on `tell` on Windows. | `-k mixed`, thus only the C++ case runs. |
+| an outcome that only a C++ file reaches is not reached | `test -k mixed` on `named` builds the C++ program, runs its case as written, writes that no case makes the condition of `sign.h` true, writes `branches: 9 outcomes, 0 reached`, and stops. | No `-k`, thus the C cases reach each outcome. |
 | branches of a project with no source | `test` writes `branches: 0 outcomes, 0 reached`, and ends with 0. | The project `reached`. |
 | branches with a false variant | `test --branches --break` stops: `--branches runs each case one time`. | No `--break`. |
 | an exemption excuses an unreached branch | `test` writes `branches: 4 outcomes, 3 reached, 1 exempt`, and ends with 0. | The project `badexempt`. |
