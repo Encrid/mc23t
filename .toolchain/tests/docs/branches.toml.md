@@ -24,7 +24,8 @@ Each case runs `test.py` on a project of `.toolchain/tests/data/branches`, with 
 | --- | --- | --- |
 | branches that no case reaches | `test` writes a line for a function, a label, a condition never false, a condition never true, a condition in a macro and a condition of the header. Then it writes `branches: 17 outcomes, 9 reached`, and stops. | The project `reached`. |
 | each branch reached | `test` writes `branches: 16 outcomes, 16 reached`, and ends with 0. | The project `missed`. |
-| a probed header compiles in a C++ file, and next to a function with a name of io.h | `test` on `named` writes `branches: 9 outcomes, 9 reached`, and ends with 0. With the header of `main` before this fix, the build of `named` stops on the result of `c23_outcomes_map`, and on Windows also on `tell`. | The project `missed`. |
+| a probed file can have a function with a name of io.h | `test` on `named` writes `branches: 9 outcomes, 9 reached`, and ends with 0. With the header of `main` before this fix, the build of `told` stops on `tell` on Windows. | `-k mixed`, thus only the C++ case runs. |
+| an outcome that only a C++ file reaches is not reached | `test -k mixed` on `named` builds the C++ program, writes that no case makes the condition of `sign.h` true, writes `branches: 9 outcomes, 0 reached`, and stops. | No `-k`, thus the C cases reach each outcome. |
 | branches of a project with no source | `test` writes `branches: 0 outcomes, 0 reached`, and ends with 0. | The project `reached`. |
 | branches with a false variant | `test --branches --break` stops: `--branches runs each case one time`. | No `--break`. |
 | an exemption excuses an unreached branch | `test` writes `branches: 4 outcomes, 3 reached, 1 exempt`, and ends with 0. | The project `badexempt`. |
