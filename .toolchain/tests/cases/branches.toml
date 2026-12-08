@@ -11,6 +11,12 @@ claims = { status = 0, line = ["branches: 16 outcomes, 16 reached"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/missed", "--out", "{case}/out", "--branches"] }
 
 [[case]]
+name = "a probed header compiles in a C++ file, and next to a function with a name of io.h"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/named", "--out", "{case}/out", "--branches"]
+claims = { status = 0, line = ["branches: 9 outcomes, 9 reached"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/missed", "--out", "{case}/out", "--branches"] }
+
+[[case]]
 name = "branches of a project with no source"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/empty", "--out", "{case}/out", "--branches"]
 claims = { status = 0, line = ["branches: 0 outcomes, 0 reached"] }
