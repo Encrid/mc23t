@@ -202,6 +202,49 @@ No file has a comment that is not the legal notice.
 A function explains itself with its name, its arguments and its code.
 If a function needs a comment, make the function shorter or divide it.
 
+### F7 - The results
+
+A function that can fail tells it in its result. The caller examines that result.
+This rule takes each function that returns a value, since no tool knows which function can fail.
+Write `[[nodiscard]]` on the first declaration of each such function: the prototype in the header, or the definition of a `static` function.
+Then the compiler refuses a call that drops the result.
+
+To drop a result on purpose, cast the call to `void`. `main` is an exception.
+
+This code obeys the rule:
+
+```c
+[[nodiscard]] int open_file(const char *path);
+
+(void)close_file(file);
+```
+
+This code breaks the rule:
+
+```c
+int open_file(const char *path);
+```
+
+### F8 - The assertions
+
+A function of more than 10 lines holds at least one assertion: `assert` or `static_assert`.
+An assertion examines a condition that is true in correct code, for example a parameter or a result.
+An assertion has no side effect: it holds no assignment, and no `++` or `--`.
+The release build gives `-DNDEBUG`, so `assert` runs in a build of `--debug` only.
+An assertion does not replace the check of an error that can occur in correct code.
+
+This code obeys the rule:
+
+```c
+assert(count <= ROWS_WORDS);
+```
+
+This code breaks the rule:
+
+```c
+assert(count++ < ROWS_WORDS);
+```
+
 ## L - The layout in a function
 
 ### L1 - The contents of a line
@@ -299,7 +342,10 @@ int print_env(void) {
 
 ### L5 - The declarations of the variables
 
-Declare the variables at the start of the function.
+Declare each variable at the start of the block that uses it, before the first statement of that block.
+Thus each variable has the smallest scope.
+Do not declare a variable in the block of a `switch`. Put it in the block that holds the `switch`.
+
 You can declare the counter of a `for` loop in the loop.
 You can declare a variable and give it a value on the same line.
 Declare one variable on a line.
@@ -333,7 +379,7 @@ long calculate_gcd(long a, long b)
 
 ### L6 - The empty lines
 
-One empty line separates the declarations of the variables from the rest of the function.
+In each block, one empty line separates the declarations of the variables from the rest of the block.
 A function has no other empty line.
 
 This code obeys the rule:
@@ -443,6 +489,25 @@ This code breaks the rule:
 int* a;
 ```
 
+### V4 - The levels of the pointers
+
+A declaration has at most 2 levels of pointers: `char **words` is allowed, and `char ***pages` is not.
+A pointer to a function is only in a constant: a constant table, or a constant variable of the file.
+Do not give a pointer to a function as a parameter, and do not keep one in a local variable.
+To select a function, use a `switch`, or a constant table: C1.
+
+This code obeys the rule:
+
+```c
+static const struct command COMMANDS[] = {{"add", add_rows}, {"remove", remove_rows}};
+```
+
+This code breaks the rule two times:
+
+```c
+int sort_rows(char ***rows, int (*compare)(const char *, const char *));
+```
+
 ## C - The control structures
 
 Each control structure is allowed, if no rule refuses it.
@@ -450,7 +515,7 @@ Each control structure is allowed, if no rule refuses it.
 ### C1 - The conditional branches
 
 A chain of `if` and `else` has at most 3 branches.
-In place of a longer chain, use an array of pointers to functions, or a `switch`.
+In place of a longer chain, use a `switch`, or a constant table of pointers to functions: V4.
 
 Do not nest conditional branches more than 2 levels deep.
 If a function needs more levels, divide it into smaller functions.
@@ -482,8 +547,8 @@ else if (c)
 else
     do_one_last_thing();
 while (a)
-    for (;;)
-        if (b)
+    for (int i = 0; i < b; i++)
+        if (c)
             do_something();
 ```
 
@@ -511,6 +576,26 @@ already_checked ? go_there() : check();
 
 Do not use `goto`. It quickly makes the code difficult to read.
 In rare cases, `goto` makes the code clearer or faster, for example in the handling of errors. Then give the reason in an exception.
+
+### C5 - The bounds of the loops
+
+Give each loop a condition that ends it: a bound by a constant, a parameter or the size of a buffer.
+Do not write a loop with no condition: `for (;;)`, `while (1)` or `while (true)`.
+A loop that waits for events, such as the main loop of a program, is an exception with its reason.
+
+This code obeys the rule:
+
+```c
+for (int i = 0; i < count; i++)
+    send_row(rows[i]);
+```
+
+This code breaks the rule:
+
+```c
+for (;;)
+    send_row(next_row());
+```
 
 ## A - The advanced rules
 
@@ -717,6 +802,19 @@ This code breaks the rule:
 
 ```c
 #define POSITION_FIELDS { float x; float y; }
+```
+
+### H5 - The operators of the preprocessor
+
+Do not use `#` or `##` in a macro, and do not use `__VA_ARGS__` or `#undef`.
+A macro that makes a name or a text with them hides the code from a search and from the reader.
+A macro that takes `...` uses `__VA_ARGS__`, so a macro takes no `...`.
+
+This code breaks the rule two times:
+
+```c
+#define NAME_OF(kind) kind ## _name
+#undef LIMIT
 ```
 
 ## C23

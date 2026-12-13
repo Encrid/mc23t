@@ -12,6 +12,6 @@ box_t *box_open(int size);
 int box_close(box_t *box);
 int box_count(void);
 int box_number(int base, box_t *box);
-char *box_format(const char *text, ...);
+[[gnu::format(printf, 1, 2)]] char *box_format(const char *text, ...);
 
 #endif

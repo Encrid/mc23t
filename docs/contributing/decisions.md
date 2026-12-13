@@ -178,3 +178,33 @@ Conclusion: the template holds no configuration, guide or tool of one project. T
 | --- | --- |
 | Keep the presets, without the sources and the digests of Bridge. | The kinds still merge the accessors of BB-Wasm and write the section of the manifest of Bridge. Only Bridge needs them. |
 | Keep the cases of wasm on the release of BB-Wasm. | The tests of the template then fail when a project changes its release, and the template depends on a project that depends on the template. |
+
+### The guide of C++ is not needed
+
+Conclusion: `layout.py` allows `docs/contributing/coding_style_cxx.md`, but does not need it. The guide stays a work in progress until a tool checks it.
+
+| Rejected option | Reason |
+| --- | --- |
+| A checker of C++. | The template and its projects have no C++ code to check. A checker would cost more than the style of C, for no file. |
+| Need the guide in each project. | A rule that no tool checks drifts from the code, and the audit found the guide of C++ unchecked. |
+| Remove the guide. | A project with a part in C++ needs a start. The guide keeps the work done. |
+
+### The rules of Power of 10 in the style
+
+Conclusion: the style takes the rules of Power of 10 and of the JPL standard that a tool can check. Each rule has a check in `style.py`, a proof in its self-test, and an exception through `[[style.exception]]`.
+
+- F7 needs `[[nodiscard]]` on each function that returns a value (JPL 14). A tool cannot know which function can fail, so the rule takes each function with a result.
+- F8 needs an assertion in each function of more than 10 lines, and refuses an assertion with a side effect (JPL 16).
+- L5 declares a variable at the start of its block (JPL 13). It refuses a declaration in the block of a `switch`, as CERT DCL41-C asks.
+- V4 allows 2 levels of pointers, and a pointer to a function only in a constant (JPL 26 to 29).
+- C5 refuses a loop with no condition (JPL 3). H5 refuses `#`, `##`, `__VA_ARGS__` and `#undef` (JPL 20 and 22).
+- `language` adds `-Wconversion`, `-Wshadow`, `-Wcast-qual`, `-Wvla` and `-Wformat=2`.
+
+The macros of a text (H3, H4) and the `#if` on a processor (A5) are deviations from JPL 20. They keep 1 text for a type and its fields, and 1 portable branch for each processor.
+
+| Rejected option | Reason |
+| --- | --- |
+| `[[nodiscard]]` only on the functions that a person marks as able to fail. | No tool can check the mark, so a missing mark stays. |
+| An average of 2 assertions in each function, as Power of 10 asks. | A short function has nothing to assert. JPL 16 counts the functions of more than 10 lines. |
+| Refuse each pointer to a function. | A constant table of functions is the clear choice for a long chain of `if`: C1. |
+| Refuse each loop whose bound is not a constant. | A bound by a parameter or by the size of a buffer is also fixed, and a tool cannot prove each bound. |

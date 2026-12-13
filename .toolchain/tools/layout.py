@@ -6,14 +6,14 @@ import re
 import build
 from shared import LICENSE, arguments, config, document, ours, report
 
-GUIDES = ('agreement', 'coding_style', 'coding_style_cxx', 'commits', 'decisions', 'documentation_style', 'needs', 'pull_request', 'tests')
+GUIDES = ('agreement', 'coding_style', 'commits', 'decisions', 'documentation_style', 'needs', 'pull_request', 'tests')
 NEEDED = (('.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/cla.yml',
            '.github/workflows/warm.yml', '.gitattributes',
            '.gitignore', 'cla.md', LICENSE, 'project.py', '.toolchain/project.toml', 'readme.md')
           + tuple('docs/contributing/%s.md' % guide for guide in GUIDES))
 FOLDERS = ('.toolchain/tools',)
 DOCUMENT = r'docs/(?:extern|intern|tools)/.+\.md'
-ALLOWED = (r'architecture\.md|REUSE\.toml|LICENSES/[A-Za-z0-9.+-]+\.txt|\.github/workflows/toolchain\.yml|' + DOCUMENT + r'|include/.+\.(h|hpp)|src/.+|tools/.+'
+ALLOWED = (r'architecture\.md|docs/contributing/coding_style_cxx\.md|REUSE\.toml|LICENSES/[A-Za-z0-9.+-]+\.txt|\.github/workflows/toolchain\.yml|' + DOCUMENT + r'|include/.+\.(h|hpp)|src/.+|tools/.+'
            r'|\.toolchain/tools/[^/]+\.py|\.toolchain/toolchain\.toml|\.toolchain/config/.+\.toml'
            r'|\.toolchain/header\.txt|\.toolchain/graph\.zig|\.toolchain/docs/[^/]+\.md'
            r'|\.toolchain/runtime/[^/]+\.[ch]|(?:docs/extern|docs/intern|include)/\.gitkeep'

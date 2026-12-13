@@ -24,7 +24,7 @@ folder = "build"
 cache = "build/zig-cache"
 
 [variables]
-language = ["-std=c23", "-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
+language = ["-std=c23", "-pedantic-errors", "-Wall", "-Wextra", "-Wconversion", "-Wshadow", "-Wcast-qual", "-Wvla", "-Wformat=2", "-Werror"]
 optimize = ["-O2", "-DNDEBUG", "-g0", "-s", "-fno-sanitize=undefined", "-fno-stack-protector", "-fno-omit-frame-pointer"]
 float = ["-ffp-contract=off", "-fno-fast-math", "-fno-rounding-math"]
 strip = "-fstrip"
@@ -163,6 +163,7 @@ functions = 5
 arguments = 4
 branches = 3
 depth = 2
+asserted = 10
 
 [prose]
 tags = ["pseudo", "c", "cpp", "toml", "sh", "text", "mermaid"]
@@ -201,3 +202,28 @@ why = "___chkstk_ms has no frame and keeps each register, so the function is nak
 rule = "A5"
 path = ".toolchain/runtime/windows_x86_64_stack.c"
 why = "___chkstk_ms probes each page of the stack with the registers of its caller, which C cannot write."
+
+[[style.exception]]
+rule = "F7"
+path = ".toolchain/runtime/windows_x86_64.h"
+why = "The header declares memcpy, memmove, memset, memcmp and strlen of the C library, as ISO C declares them."
+
+[[style.exception]]
+rule = "F7"
+path = ".toolchain/runtime/rows.h:unsetenv"
+why = "unsetenv is the function of POSIX, which the header of the system declares only for some standards."
+
+[[style.exception]]
+rule = "F7"
+path = ".toolchain/runtime/sweep.h:putenv"
+why = "putenv is the function of POSIX, which the header of the system declares only for some standards."
+
+[[style.exception]]
+rule = "F8"
+path = ".toolchain/runtime/windows_x86_64_[fms]*.c"
+why = "The copies of memory and the probe of the stack replace the C library, so they cannot call assert, which is in that library."
+
+[[style.exception]]
+rule = "V4"
+path = ".toolchain/runtime/rows.h:rows_run"
+why = "rows_run is the loop of each test program of rows. Each program gives the function of its own row."
