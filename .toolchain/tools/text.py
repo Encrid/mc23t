@@ -93,7 +93,7 @@ def main():
     paths = ours(root)
     unicode = set(files(root, settings.get('check', {}).get('unicode', [])))
     words = settings.get('check', {}).get('retired', {})
-    worded = [path for path in ours(root, tests=True) if not path.startswith('.toolchain/')]
+    worded = [path for path in paths if not path.startswith('.toolchain/')]
     names = refused(args, settings)
     code = [path for path in paths if path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))]
     legal = notice()
@@ -103,7 +103,7 @@ def main():
                       for n, what in retired((root / path).read_text(encoding='utf-8', errors='replace'), words)]
                    + [(path, n, what) for path in code
                       for n, what in called((root / path).read_text(encoding='utf-8', errors='replace'), names)])
-    report(['%s:%d: %s' % fault for fault in found], len(set(paths) | set(worded)))
+    report(['%s:%d: %s' % fault for fault in found], len(paths))
 
 
 if __name__ == '__main__':

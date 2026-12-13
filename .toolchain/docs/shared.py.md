@@ -16,6 +16,8 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `TAG` | The pattern of the tag of a release: `v<major>.<minor>.<patch>`, after an optional part in snake_case and `-`. |
 | `SIDES` | The folder of `docs` that holds the documents of a folder: `extern` for `include`, `intern` for `src`, and `tools` for `tools`. |
 | `UNSET` | The reason of each variable that the tools give with no value on this host: *Variables*. |
+| `ORIGIN` | The place of each exception of the configuration: its file and its line, for example `.toolchain/config/checks.toml:6`. |
+| `EXCEPTION` | The pattern of the line that opens an exception, for example `[[style.exception]]`. |
 
 ## Functions
 
@@ -25,6 +27,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `known(table, what, where)` | Gives `table`. It stops if `table` has a key that `KEYS[what]` does not have. |
 | `merged(into, more, name, whence, above)` | Adds the keys of `more`, the file `name`, to `into`, as the section *The configuration* tells. `whence` gives the file of each key. |
 | `config(root, every)` | Gives the configuration of the project in `root`. It keeps only the targets of `[project] targets`, unless `every` is set. |
+| `traced(more, name, text)` | Keeps in `ORIGIN` the place of each exception of `more`, the tables of the file `name` with the text `text`: *The places of the exceptions*. |
 | `picked(whole)` | Gives the targets of `[project] targets`, or stops with a fault of `.toolchain/docs/project.toml.md`, *[project]*. |
 | `held(path, folder)` | Tells if a path is the folder of a part, or is in it. |
 | `part_of(config, path)` | Gives the part whose folder holds the path, or `None`. With nested folders, the longest folder wins. |
@@ -49,7 +52,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `document(path)` | Gives the document of a file, as the section *The documents* tells. |
 | `repository(root)` | Tells if the root is the top folder of a git repository. |
 | `base(root, branch)` | Gives the base of `HEAD` against a branch, as the section *The files of the project* tells. |
-| `ours(root, tests)` | Gives the files of the project, as the section *The files of the project* tells. |
+| `ours(root)` | Gives the files of the project, as the section *The files of the project* tells. |
 | `report(faults, count, items)` | Writes the faults of a check, and ends the check, as the section *The report of a check* tells. |
 
 ## The configuration
@@ -66,6 +69,13 @@ Then it reads each `.toml` file of `.toolchain/config` and of its folders, in th
 In a list of tables, the tables of the earlier file come first.
 The message names the later file, the full key and the earlier file, for example `project.toml states variables.language, and toolchain.toml states it too`.
 The name of a file is its path from `.toolchain`, for example `config/sources.toml` or `config/media/video.toml`.
+
+## The places of the exceptions
+
+Before `merged` adds a file, `traced` keeps the place of each exception of the file in `ORIGIN`.
+The place is the path of the file from the root and the line of its `[[<table>.exception]]`, for example `.toolchain/config/checks.toml:6`.
+If the file writes its exceptions in a different form, the line is 1.
+`.toolchain/tools/exceptions.py` writes the faults of an exception at its place.
 
 ## Variables
 
@@ -151,8 +161,6 @@ These are the files that git tracks, and the files that git does not ignore.
 Else, `ours` walks the folders of the root, as `.gitignore` tells: it skips `build` at the root, and each `__pycache__`.
 `ours` gives only the files that exist, as paths from the root.
 It leaves out the files of `tests`, and of `.toolchain/tests` in the repository `mc23t`. Thus no check reads the tests of the project or of the toolchain.
-
-With `tests=True`, `ours` keeps the files of `tests`, and leaves out only `.toolchain/tests`. The check of the retired words uses it.
 
 `repository` asks `git -C <root> rev-parse --show-toplevel` for the top folder of the repository of the root.
 Thus a project in a folder of a different repository, for example a case in `build`, is not a repository.

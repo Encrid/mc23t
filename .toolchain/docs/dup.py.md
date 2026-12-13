@@ -50,14 +50,12 @@ One message in 2 documents is a fault, and so is a sentence that repeats the wor
 
 ## Exceptions
 
-An exception of `[[dup.exception]]` lets a group of documents share passages:
-`.toolchain/docs/project.toml.md`, *[[dup.exception]]*.
-A passage makes no fault if each of its places is in a document that `paths` of one exception matches.
+An exception of `[[dup.exception]]` with the rule `dup` lets a group of documents share passages:
+`.toolchain/docs/project.toml.md`, *Exceptions*.
+A passage makes no fault if each of its places is in a document that `path` of one exception matches.
 A passage that also has a place in a different document is still a fault.
 
-`dup.py` reports an exception that states no reason: `the exception for '<paths>' states no reason`.
-It also reports an exception that excuses no passage: `the exception for '<paths>' excuses nothing`.
-`<paths>` is the list of `paths`, with a comma and a space between 2 paths.
+`dup.py` reports the faults of an exception, for example an exception that excuses no passage, as *Exceptions* of `.toolchain/docs/project.toml.md` tells.
 
 ## Output
 
@@ -75,8 +73,6 @@ The line is the first line of the unit of the passage. The passage is in lower c
 | `units(lines)` | Gives the sentences of a document: for each one, the first line of its unit, its words, and the code span of each word. |
 | `quoted(places)` | Tells if each place holds the passage inside a code span, and no 2 of these code spans are the same. |
 | `shared_runs(units_by_file, size)` | Gives each passage of `size` words or more that 2 documents share, with each of its places, as the sections *Passages* and *Quotes* tell. |
-| `excused(places, exceptions)` | Tells if an exception excuses the passage of these places, and counts the passage for each such exception. |
-| `exceptions(settings)` | Gives each exception of `[[dup.exception]]`, with its count of passages at 0. |
-| `stale(exceptions)` | Gives a fault for each exception that states no reason or that excuses nothing. |
+| `excused(places, listed)` | Tells if an exception of `listed` excuses the passage of these places, and counts the passage for each such exception. |
 | `scopes(documents)` | Gives the 2 scopes: the documents of the project, and the documents of the toolchain. |
 | `main()` | Reads the options, checks each scope, and writes the faults. |

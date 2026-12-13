@@ -5,6 +5,7 @@ import fnmatch
 import re
 from pathlib import Path
 
+import exceptions
 import shared
 
 ROOT = shared.arguments().root
@@ -34,6 +35,8 @@ DECLARES = re.compile(r'(?:\[\[[^\]]*\]\]\s*)*(?:(?:%s)\s+)*(?:%s)\b(?:\s+(?:%s|
 BLOCK_TYPE = re.compile(r'\b(?:struct|enum|union)\b(?:\s+\w+\s*;|(?:\s+\w+)?\s*\{)')
 HEADER = re.compile(r'/\*\n' + shared.header('**') + r'\*/\n')
 ASSIGNS = re.compile(r'(?<![=!<>+\-*/%&|^])=(?!=)')
+RULES = ('O1', 'O2', 'O3', 'O4', 'G1', 'G2', 'G3', 'G4', 'G5', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'L1', 'L2', 'L3',
+         'L4', 'L5', 'L6', 'V1', 'V2', 'V3', 'C1', 'C2', 'C3', 'A1', 'A2', 'A3', 'A4', 'A5', 'H1', 'H2', 'H3', 'H4')
 LABELS = re.compile(r'(?:\s*(?:\b__asm(?:__)?\s*\([^()]*\)|\b__attribute__\s*\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\)))+\s*\Z')
 
 
@@ -62,7 +65,8 @@ class Source:
                 out.append(body[:quote + 1] + 's' * (len(body) - quote - 2) + body[-1])
             last = m.end()
         out.append(self.text[last:])
-        lines = ''.join(out).split('\n')
+        self.plain = ''.join(out)
+        lines = self.plain.split('\n')
         self.directives = {}
         carried = False
         for n, line in enumerate(lines):
@@ -570,16 +574,8 @@ def check(path, text, declared):
     return src.found
 
 
-def exceptions():
-    listed = []
-    for exception in STYLE.get('exception', []):
-        where, _, function = exception['path'].partition(':')
-        listed.append([exception['rule'], where, function, 0])
-    return listed
-
-
 def ours():
-    return sorted(path for path in shared.ours(ROOT, tests=True)
+    return sorted(path for path in shared.ours(ROOT)
                   if path.endswith(('.c', '.h')) and not path.startswith('third_party/'))
 
 
@@ -655,23 +651,22 @@ def main():
         shared.die('the checker itself: %s' % '; '.join(wrong))
     paths = ours()
     declared = prototypes()
-    listed = exceptions()
+    listed, faults = exceptions.listed(exceptions.entries_of(CONFIG, 'style'), 'style', RULES)
     found = []
     for path in paths:
         found += check(path, (ROOT / path).read_text(encoding='utf-8'), declared)
-    kept = []
-    for path, line, rule, what, function in found:
-        excused = False
-        for entry in listed:
-            if entry[0] == rule and fnmatch.fnmatch(path, entry[1]) and entry[2] in ('', function or ''):
-                entry[3] += 1
-                excused = True
-        if not excused:
-            kept.append((path, line, rule, what))
+    kept = ['%s:%d: %s %s' % (path, line, rule, what) for path, line, rule, what, function in sorted(found)
+            if not excused(listed, rule, path, function)]
+    shared.report(kept + faults + exceptions.stale(listed), len(paths))
+
+
+def excused(listed, rule, path, function):
+    found = False
     for entry in listed:
-        if not entry[3]:
-            kept.append(('.toolchain/project.toml', 1, entry[0], "the exception for '%s' excuses nothing" % entry[1]))
-    shared.report(['%s:%d: %s %s' % fault for fault in sorted(kept)], len(paths))
+        where, _, name = entry['path'].partition(':')
+        if entry['rule'] == rule and fnmatch.fnmatch(path, where) and name in ('', function or ''):
+            found = exceptions.used(entry)
+    return found
 
 
 if __name__ == '__main__':

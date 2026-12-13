@@ -112,28 +112,28 @@ Then it writes these lines, in the order of the files, the lines and the columns
 - `<path>:<line>:<column>: no case reaches this case`
 - `<path>:<line>:<column>: no case calls this function`
 - `<path>:<line>:<column>: this condition is in a macro, and is not measured`, or `this case`, or `this function`
-- `<path>:<line>:<column>: this exemption states no reason`
-- `<path>:<line>:<column>: this exemption excuses no unreached outcome`
+- the faults of the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
 
 Then it writes `branches: <outcomes> outcomes, <reached> reached`, and `, <exempt> exempt` when an exemption excuses an outcome.
 If an outcome is not reached, or a branch is not measured, it stops: `outcomes not reached: <number>; branches not measured: <number>`.
 
 ## Exemptions
 
-`[[branches.exception]]` of `project.toml` marks a defensive branch that stays though no test drives it.
-Each exemption names a branch by `path`, `line`, `column` and `side`, and states a `why`.
+`[[branches.exception]]` marks a defensive branch that stays though no test drives it. Its rule is `branches`.
+Each exemption names a branch by `path`, `line`, `col` and `side`, and states a `why`.
+
 The `side` is `true`, `false`, `function`, `case` or `macro`. The side `macro` excuses a branch in the body of a macro, which no probe measures, for example a macro of a third party.
 An exemption can also name a `system`. It applies, and is checked, only on that system, so a platform-only branch gets a platform-only exemption.
 
 `reported` excuses an unreached outcome, or a branch in a macro, that an exemption matches, and counts it as exempt, not as missed.
-An exemption with no `why` excuses nothing and is a fault.
+An exemption with a fault excuses nothing.
 An exemption that matches no unreached outcome is a fault, so a branch that a case reaches again loses its exemption.
 
 An exemption with `may_reach = true` is for a branch that some runs reach and others do not, by an order outside the code. An example is the order of the callbacks of a library against the rounds.
 It excuses the branch when a run does not reach it, and it is no fault when a run reaches it. Its `why` names that order.
 
-It must still name a branch of the code: `this exemption names no outcome`. A `may_reach` that is not `true` or `false` is a fault: `may_reach is true or false`.
-`.toolchain/docs/project.toml.md`, *[[branches.exception]]*.
+It must still name a branch of the code, else it excuses nothing.
+`.toolchain/docs/project.toml.md`, *Exceptions*, gives the keys and the faults.
 
 ## Limits
 
@@ -169,5 +169,6 @@ It must still name a branch of the code: `this exemption names no outcome`. A `m
 | `written(root, where, edits, skips, outers)` | Copies `src` and `include` with `rewrite.copied`, and writes the probes and the layer of each file. `outers` gives the layer of each file. A source with a layer and no probes gets its layer with `wrapped` of `fail.py`. |
 | `parts(rows)` | Gives the first byte and the number of bytes of each file in the file of the hits, and the size of that file. `rows` gives the probes of each file. |
 | `joined(probes, hits)` | Gives the bits of each file, from its part of the file `hits`. |
+| `matched(entry, system, name, line, col, said)` | Tells if the exemption `entry` names this outcome on this system. |
 | `excused(listed, system, name, line, col, said)` | Tells if an exemption of `listed` matches this unreached outcome on this system, and counts the match. |
 | `reported(probes, gaps, hits, excepted, system, named)` | Writes the report, as *The report* tells. `excepted` holds the exemptions, and `system` is the system of the build. With `named`, it first names the measured parts. |
