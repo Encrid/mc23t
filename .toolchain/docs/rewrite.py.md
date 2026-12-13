@@ -85,7 +85,7 @@ The constructor finds its library with `dladdr`. It declares `dladdr` and `dlope
 
 ## The area
 
-`copied` writes `c23b_area.c` into the folder of the copies. The kind `wasm_module` adds it to each module of a run, with the key `probed`: `.toolchain/docs/presets.md`, *wasm_module*.
+`copied` writes `c23b_area.c` into the folder of the copies. A kind of wasm adds it to each module of a run, with the key `probed`: `.toolchain/docs/toolchain.toml.md`, *[kinds.\<kind\>]*.
 It defines `c23b_outcomes`, the area that a host reads, and `c23b_plan`, the plan of `fail` that a host writes: `.toolchain/docs/outcomes.h.md`, *The area*.
 The area holds the addresses of the sections `c23b` and `c23l`, which the linker gives as `__start_c23b`, `__stop_c23b`, `__start_c23l` and `__stop_c23l`.
 These 4 names are `[[gnu::weak]]`. Thus a module with no chunk in a section gets the address 0 for that section, and links.

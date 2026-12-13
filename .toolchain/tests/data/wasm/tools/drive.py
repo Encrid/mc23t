@@ -39,7 +39,7 @@ def planned(tools, project, out, words):
     target = module.with_suffix('.txt').read_text(encoding='utf-8')
     part = ''.join(word[5:] for word in words if word.startswith('part:'))
     failed = ''.join(' ' + word for word in words if not word.startswith('part:'))
-    host.run(Path(project) / 'build' / 'third_party' / 'bb_wasm' / target, module, failed, part)
+    host.run(next((Path(project) / 'build' / 'third_party' / 'wasmtime' / target).glob('*/lib')), module, failed, part)
 
 
 def pathed(tools, project, out, run):
