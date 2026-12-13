@@ -30,6 +30,7 @@ The job `check` of `ci.yml`, and the workflow `toolchain` on `x86_64-linux-gnu`,
 | --- | --- |
 | `.github/workflows/ci.yml` | `check` |
 | `.github/workflows/toolchain.yml` | `toolchain (<target>, <runner>, <architecture>)` for each row of its matrix |
+| `.github/workflows/pull_request.yml` | `description` |
 | `.github/workflows/cla.yml` | `cla`, unless `[check] without` names `cla` |
 
 A workflow that is off gives no check. For example, the repository `mc23t` turns off `ci.yml`, because the template has no project of its own.

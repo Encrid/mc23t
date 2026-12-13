@@ -438,6 +438,25 @@ claims = { status = 0, line = ["checker: 1 cases: 1 as written"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/runtime", "--out", "{case}/out", "--break"] }
 
 [[case]]
+name = "a program that writes past a local buffer stops before it returns"
+run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "program", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "64"]
+claims = { status = 0, line = ["the program stops before it returns"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "program", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "8"] }
+
+[[case]]
+name = "a library that writes past a local buffer stops before it returns"
+run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "library", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "64"]
+claims = { status = 0, line = ["the library stops before it returns"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "library", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "8"] }
+
+[[case]]
+name = "each run of a program of Windows fills its guard of the stack from the system"
+systems = ["windows"]
+run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "guard", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "guarded"]
+claims = { status = 0, line = ["2 runs of guarded have 2 guards"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "guard", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "bare_guarded"] }
+
+[[case]]
 name = "an unchanged artifact does not build again"
 run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; print(open(sys.argv[1]).read(), end='')", "{case}/p/log.txt"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/output/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/output/note.txt"] }
