@@ -38,7 +38,7 @@ static inline void sweep_refuse(const char *call, unsigned at)
     sweep_plan(calls);
 }
 
-static inline bool sweep_is_refused(void)
+[[nodiscard]] static inline bool sweep_is_refused(void)
 {
     const char *all = getenv("C23_FAIL");
 

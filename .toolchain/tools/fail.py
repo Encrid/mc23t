@@ -16,7 +16,7 @@ STATE = r'''#pragma clang diagnostic ignored "-Wcast-function-type-mismatch"
 #include <stddef.h>
 #ifdef __wasm__
 extern char c23b_plan[];
-static char *c23b_ffind(const char *all, const char *key)
+static const char *c23b_ffind(const char *all, const char *key)
 {
     for (; *all; all++) {
         size_t n = 0;
@@ -24,7 +24,7 @@ static char *c23b_ffind(const char *all, const char *key)
         while (key[n] && all[n] == key[n])
             n++;
         if (!key[n])
-            return ((char *)all);
+            return (all);
     }
     return (nullptr);
 }
@@ -52,10 +52,10 @@ static int c23b_fmine(const char *parts)
 static long long c23b_ft = -1;
 static void c23b_ftold(void)
 {
-    char *at = c23b_ffind(c23b_plan, " told=0");
+    const char *at = c23b_ffind(c23b_plan, " told=0");
 
     if (at)
-        at[6] = '1';
+        c23b_plan[at - c23b_plan + 6] = '1';
 }
 #else
 #include <stdlib.h>

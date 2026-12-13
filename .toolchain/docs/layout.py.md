@@ -26,7 +26,7 @@ The layout allows only the paths of this table.
 | `project.py`, `.toolchain/project.toml`, `readme.md` | Needed. |
 | `architecture.md` | The map of the project. |
 | `toolchain.yml` in `.github/workflows` | The workflow of the template, which runs the cases of the toolchain. A project does not need it, so this document names no path of it. |
-| `docs/contributing/<name>.md`, for each name of `GUIDES`: `agreement`, `coding_style`, `coding_style_cxx`, `commits`, `decisions`, `documentation_style`, `needs`, `pull_request` and `tests` | Needed. |
+| `docs/contributing/<name>.md`, for each name of `GUIDES`: `agreement`, `coding_style`, `commits`, `decisions`, `documentation_style`, `needs`, `pull_request` and `tests` | Needed. |
 | `docs/contributing/<name>`, for each name of `[check] guides` | A guide of the project. `agreement.md` is not needed if `[check] without` names `cla`: `.toolchain/docs/check.py.md`, *Without*. |
 | Each path of `[check] files` | Needed. A file of the project, for example its manifest. |
 | `<folder>/**`, for each folder of `[check] folders` | Any file. |
@@ -36,6 +36,7 @@ The layout allows only the paths of this table.
 | `include/**.h`, `include/**.hpp` | The public headers: a `.h` for C, or for C and C++, and a `.hpp` for C++ only. |
 | `src/**` | The sources, the private headers and the other inputs of a build. |
 | `tools/**` | The tools of the project. |
+| `docs/contributing/coding_style_cxx.md` | The guide of C++, which no tool checks yet. |
 | `third_party/**` | Any file. |
 | `.toolchain/tools/<name>.py` | Needed: one file or more. The tools of the toolchain. |
 | `.toolchain/toolchain.toml` and `.toolchain/header.txt` | The values and the legal notice of the toolchain. |

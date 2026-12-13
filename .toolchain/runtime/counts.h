@@ -6,6 +6,7 @@
 #ifndef C23_COUNTS_H
     #define C23_COUNTS_H
 
+    #include <assert.h>
     #include <fcntl.h>
     #include <stddef.h>
     #include <stdlib.h>
@@ -22,7 +23,7 @@
 
     #define C23_COUNTS_ROOM(length, slots) ((length) + 2 + 22 * (slots))
 
-static inline size_t c23_counts_put_number(char *line, size_t at,
+[[nodiscard]] static inline size_t c23_counts_put_number(char *line, size_t at,
     long long n)
 {
     char digits[24];
@@ -30,6 +31,7 @@ static inline size_t c23_counts_put_number(char *line, size_t at,
         : (unsigned long long)n;
     size_t count = 0;
 
+    assert(line != nullptr);
     if (n < 0)
         line[at++] = '-';
     do {
@@ -43,12 +45,14 @@ static inline size_t c23_counts_put_number(char *line, size_t at,
 
     #ifdef _WIN32
 
-static inline bool c23_counts_append(const char *line, size_t length)
+[[nodiscard]] static inline bool c23_counts_append(const char *line,
+    size_t length)
 {
     const char *path = getenv("C23_LEAKS");
     int fd = -1;
     bool written;
 
+    assert(line != nullptr);
     if (!path)
         return (false);
     do
@@ -64,7 +68,8 @@ static inline bool c23_counts_append(const char *line, size_t length)
 
     #else
 
-static inline bool c23_counts_append(const char *line, size_t length)
+[[nodiscard]] static inline bool c23_counts_append(const char *line,
+    size_t length)
 {
     const char *path = getenv("C23_LEAKS");
     int fd = path ? open(path, O_WRONLY | O_CREAT | O_APPEND, 0644) : -1;
@@ -79,7 +84,7 @@ static inline bool c23_counts_append(const char *line, size_t length)
 
     #endif
 
-static inline bool c23_counts_keep(char *line, const char *path,
+[[nodiscard]] static inline bool c23_counts_keep(char *line, const char *path,
     const long long *counts, size_t slots)
 {
     size_t at = strlen(path);
