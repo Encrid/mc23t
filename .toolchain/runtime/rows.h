@@ -91,12 +91,12 @@ static inline void rows_refuse(char *calls, bool on)
             return (printf("a row is too long\n"), 1);
         count = rows_split(line, words);
         first = rows_mark(words, count, true);
-        memcpy(given + 1, words + first,
-            sizeof(*words) * (size_t)(count - first));
+        for (int i = first; i < count; i++)
+            given[i - first + 1] = words[i];
         given[count - first + 1] = nullptr;
         printf("status %d\n\n", run(count - first + 1, given));
         (void)rows_mark(words, count, false);
-        fflush(stdout);
+        (void)fflush(stdout);
     }
     return (0);
 }

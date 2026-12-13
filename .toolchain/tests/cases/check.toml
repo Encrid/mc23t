@@ -34,7 +34,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{cas
 name = "a tool that is not there"
 run = ["{python}", "{case}/.toolchain/tools/check.py", "--root", "{case}"]
 folders = { "{case}/.toolchain/tools" = [".toolchain/tools/check.py", ".toolchain/tools/shared.py"], "{case}/.toolchain" = [".toolchain/toolchain.toml"] }
-claims = { status = 1, line = ["check.py: failed: layout workflows text prose pseudo xref dup cover licence commits style c23 parts"] }
+claims = { status = 1, line = ["check.py: failed: layout workflows text prose pseudo xref dup cover licence commits style calls c23 parts"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}"] }
 
 [[case]]

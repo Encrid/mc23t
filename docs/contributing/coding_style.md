@@ -577,6 +577,24 @@ already_checked ? go_there() : check();
 Do not use `goto`. It quickly makes the code difficult to read.
 In rare cases, `goto` makes the code clearer or faster, for example in the handling of errors. Then give the reason in an exception.
 
+### C4 - Recursion and the long jumps
+
+A function does not call itself, directly or through other functions.
+Thus the depth of the stack has a bound that a tool can find.
+Write a loop with a bound in place of the recursion: C5.
+Do not call `setjmp` or `longjmp`. They jump past the end of a function, and hide the control flow.
+
+This code breaks the rule:
+
+```c
+int count_nodes(const struct node *node)
+{
+    if (!node)
+        return (0);
+    return (1 + count_nodes(node->next));
+}
+```
+
 ### C5 - The bounds of the loops
 
 Give each loop a condition that ends it: a bound by a constant, a parameter or the size of a buffer.
@@ -719,6 +737,14 @@ This code breaks the rule:
 asm("pause");
 ```
 
+### A6 - The allocation of the memory
+
+A program takes its memory at the start, and then uses only that memory.
+Only the files of `[check] init` call `malloc`, `calloc`, `realloc`, `aligned_alloc`, `free`, `strdup` or `strndup`.
+A function of a different file does not call them, and does not call a function of those files that takes memory.
+Thus a program that started cannot fail for want of memory, and the use of its memory has a bound.
+`[check] init` of `.toolchain/project.toml` gives the paths of these files, for example `["src/start.c"]`. Its default is an empty list.
+
 ## H - The headers
 
 ### H1 - The contents of a header
@@ -854,6 +880,7 @@ why = "The table of the grammar is one long function."
 ```
 
 `rule` is the rule, `path` is the path of the file, and `why` is the reason. Each exception needs the 3 keys.
+For a fault of `clang-tidy`, `rule` is the name of its check, for example `clang-analyzer-core.NullDereference`: `.toolchain/docs/analyze.py.md`.
 `path` can contain `*`. In `[[style.exception]]`, it can end with `:` and the name of a function.
 
 The check refuses an exception that excuses no fault. Thus no exception stays after its reason or its file goes.

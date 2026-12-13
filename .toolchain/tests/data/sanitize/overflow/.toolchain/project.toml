@@ -1,0 +1,13 @@
+[project]
+name = "overflow"
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+
+[[artifact]]
+name = "overflow"
+kind = "program"
+test = true
+sources = ["tests/*.c"]
+
+[test]
+timeout = 60
+copies = 1

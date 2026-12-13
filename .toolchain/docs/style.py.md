@@ -82,6 +82,7 @@ If the self-test fails, `style.py` stops: `the checker itself: <faults>`.
 ## Exceptions
 
 `[[style.exception]]` gives the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
+`style.py` reads only the exceptions of its own rules. `calls.py` reads the exceptions of C4 and A6, and `analyze.py` the exceptions that name a check of `clang-tidy`.
 `style.py` reports each fault that no exception excuses, and each exception that excuses no fault.
 An exception whose path matches no file excuses no fault too.
 

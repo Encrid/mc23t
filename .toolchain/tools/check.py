@@ -8,7 +8,7 @@ from pathlib import Path
 
 from shared import HERE, arguments, base, config, die, repository
 
-TOOLS = ('layout', 'workflows', 'text', 'prose', 'pseudo', 'xref', 'dup', 'cover', 'licence', 'commits', 'style', 'c23',
+TOOLS = ('layout', 'workflows', 'text', 'prose', 'pseudo', 'xref', 'dup', 'cover', 'licence', 'commits', 'style', 'calls', 'c23',
          'parts')
 SWITCHES = ('cla', 'licence', 'workflows')
 

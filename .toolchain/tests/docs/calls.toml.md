@@ -1,0 +1,19 @@
+# .toolchain/tests/cases/calls.toml
+
+The group `calls` checks `.toolchain/tools/calls.py`.
+Each case runs it on a project of `.toolchain/tests/data/calls`, with `--out` in the folder of the case.
+
+| Project | Content |
+| --- | --- |
+| `graph` | `src/start.c` takes memory, and `[check] init` names it. `src/walk.c` holds a function that calls itself, 2 functions that call each other, a long jump, a call of `realloc`, and a call of `make_pool` of `src/start.c`. |
+| `excused` | The same sources, with an exception of C4 for `walk`, and an exception of A6 for `src/walk.c`. |
+| `flat` | 1 source with a loop and no fault. |
+
+| Case | Claim | False variant |
+| --- | --- | --- |
+| a function that calls itself | `src/walk.c:6: C4 'walk' calls itself`. | The project `flat`. |
+| two functions that call each other | A fault of C4 for `is_even` and for `is_odd`. | The project `flat`. |
+| a long jump | `src/walk.c:42: C4 'jump' calls longjmp`. | The project `flat`. |
+| a call of realloc outside the files of init | A fault of A6 for `grow`. | The project `flat`. |
+| a call of a function of init that takes memory | A fault of A6 for `refill`. No fault names `src/start.c`. | The project `flat`. |
+| an exception for one function and one for a file | 4 faults, and none names `walk` or A6. | The project `graph`. |

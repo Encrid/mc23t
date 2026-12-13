@@ -11,7 +11,7 @@ The command `check` runs it.
 | `cla.yml` | When `ci` or `toolchain` starts on a pull request, and on each new comment of a pull request. | It runs `cla`, which asks the author to sign `cla.md`, and sets the status `cla`. |
 | `release.yml` | On each push of a tag `v*` or `*-v*`. | It makes the release of the project or of a part, as *The release* tells. |
 | `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `build`, and saves the cache of zig: *The cache of zig*. |
-| `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py`. On a pull request into `main`, it also runs `test --toolchain --break`. |
+| `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py` and `fetch --llvm`. On a pull request into `main`, it also runs `test --toolchain --break`. |
 
 No workflow runs on the push of a branch. A change reaches `dev` or `main` only through a pull request, and the pull request runs the workflows.
 The step `Runner` of `ci.yml` and of `release.yml` gives the runner what the cases need: `.toolchain/docs/runner.py.md`.
@@ -31,7 +31,10 @@ The step keeps the output of `scope.py` in a variable first. Thus a fault of the
 
 The variable `PYTHONUNBUFFERED` makes the runner write each line at once. Thus a job that stops at its limit still shows its last case.
 
-The job `check` runs one time. It waits for all the jobs of `gate`, and passes only if each of them passed.
+The job `sanitize` runs on `x86_64-linux-gnu`. It runs `fetch` and `fetch --llvm`, then `analyze.py` and `test --sanitize` on the whole project.
+`analyze.py` analyzes the code for each target: `.toolchain/docs/analyze.py.md`. `test --sanitize` runs the cases with AddressSanitizer and UndefinedBehaviorSanitizer: `.toolchain/docs/build.py.md`, *Sanitizers*.
+
+The job `check` runs one time. It waits for all the jobs of `gate` and for `sanitize`, and passes only if each of them passed.
 Then it runs `repository.py` with the token of the run: `.toolchain/docs/repository.py.md`.
 The rules of the branches `dev` and `main` ask for the one name `check`. Thus a change of the targets does not change the rules.
 
@@ -46,6 +49,7 @@ A hosted runner of GitHub starts each job with an empty workspace, so it keeps n
 
 The jobs of `ci.yml` and `warm.yml` keep the global cache of zig with `actions/cache`.
 Its folder is `[build] cache` of `.toolchain/toolchain.toml`.
+The job `sanitize` and the workflow `toolchain` on `x86_64-linux-gnu` also keep the archive of LLVM, 2 GB, with the key `llvm-<sha256>`. Thus a new archive gets a new key.
 
 The key is the digest of `.toolchain/toolchain.toml`, `.toolchain/graph.zig`, `.toolchain/config` and `.toolchain/runtime`, and the target.
 These files give the version of zig, the steps of the build and the code that each build adds. A job that fails saves no cache.

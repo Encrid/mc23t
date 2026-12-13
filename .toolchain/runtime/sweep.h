@@ -6,6 +6,7 @@
 #ifndef SWEEP_H
     #define SWEEP_H
 
+    #include <assert.h>
     #include <stdio.h>
     #include <stdlib.h>
     #include <string.h>
@@ -21,8 +22,10 @@ static inline void sweep_plan(const char *calls)
     static char plan[256];
     static unsigned turn;
 
+    assert(calls);
     turn++;
-    snprintf(plan, sizeof(plan), "C23_FAIL= turn=%u %s told=0", turn, calls);
+    (void)snprintf(plan, sizeof(plan), "C23_FAIL= turn=%u %s told=0", turn,
+        calls);
     #ifdef _WIN32
     _putenv(plan);
     #else
@@ -34,7 +37,7 @@ static inline void sweep_refuse(const char *call, unsigned at)
 {
     char calls[128];
 
-    snprintf(calls, sizeof(calls), "%s=%u", call, at);
+    (void)snprintf(calls, sizeof(calls), "%s=%u", call, at);
     sweep_plan(calls);
 }
 

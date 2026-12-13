@@ -208,3 +208,47 @@ The macros of a text (H3, H4) and the `#if` on a processor (A5) are deviations f
 | An average of 2 assertions in each function, as Power of 10 asks. | A short function has nothing to assert. JPL 16 counts the functions of more than 10 lines. |
 | Refuse each pointer to a function. | A constant table of functions is the clear choice for a long chain of `if`: C1. |
 | Refuse each loop whose bound is not a constant. | A bound by a parameter or by the size of a buffer is also fixed, and a tool cannot prove each bound. |
+
+### The graph of the calls
+
+Conclusion: `calls.py` checks C4 and A6 on the graph of the calls that the syntax trees of clang give. Each reference to a function is an edge, so a table of functions is in the graph.
+A6 is on by default: with an empty `[check] init`, no file takes memory.
+
+| Rejected option | Reason |
+| --- | --- |
+| Find the calls in the text of the code. | A macro can hide a call, and the same name can be a `static` function in 2 files. The tree of clang resolves both. |
+| Refuse `malloc` with `[check] refuse`. | The files of the start need it, and a call through a function of those files is not in the text of the caller. |
+
+### The static analysis
+
+Conclusion: `analyze.py` runs `clang-tidy` of a pinned LLVM with `clang-analyzer-*`, `cert-*` and `bugprone-*`, once for each target, with the headers of zig for that target.
+`clang-analyzer-*` is the analyzer of `clang --analyze`, so one run gives both. The job `sanitize` of `ci.yml` runs it on `x86_64-linux-gnu`.
+An exception names the check as its rule.
+
+| Rejected option | Reason |
+| --- | --- |
+| The addon MISRA of cppcheck. | cppcheck has no binary to pin for Linux or macOS. Its parser does not know C23, and the texts of MISRA are not public. |
+| `clang --analyze` of zig. | zig gives no `clang-tidy`, so the checks of CERT would need a second tool. |
+| Run the analysis in `check` on each machine. | The archive of LLVM is 2 GB. One job of CI analyzes each target. |
+
+### The gate of the sanitizers
+
+Conclusion: `test --sanitize` builds with the `clang` of the pinned LLVM, with AddressSanitizer and UndefinedBehaviorSanitizer, on `x86_64-linux-gnu`. The job `sanitize` of `ci.yml` runs it, and keeps the archive of LLVM in the cache by its sha256.
+
+| Rejected option | Reason |
+| --- | --- |
+| `-fsanitize=address` with `zig cc`. | zig has no runtime of AddressSanitizer. |
+| The gate on each target. | The release of LLVM has the runtimes for Linux only in its Linux archive, and one gate finds the faults of the portable code. |
+
+### The map of SEI CERT C
+
+Conclusion: these tools cover the rules of CERT C. A rule that no tool covers is for a person to check in a review.
+
+| Tool | Rules |
+| --- | --- |
+| `cert-*` of `clang-tidy` | ARR39-C, CON36-C, DCL37-C, ENV33-C, ERR33-C, ERR34-C, EXP42-C, EXP45-C, FIO38-C, FLP30-C, FLP37-C, MSC30-C, MSC32-C, MSC33-C, POS44-C, POS47-C, SIG30-C, STR34-C |
+| `clang-analyzer-*` | EXP33-C, EXP34-C, INT33-C, INT34-C, ARR30-C, ARR36-C, DCL30-C, MEM30-C, MEM31-C, MEM34-C, ENV31-C, ENV34-C, ERR30-C, POS34-C, POS36-C, FIO42-C, FIO46-C, in part |
+| `test --sanitize` | ARR30-C, ARR38-C, MEM30-C, MEM31-C, STR31-C, STR32-C, INT32-C, INT33-C, INT34-C, EXP34-C, EXP36-C, FLP34-C, on the code that the cases run |
+| The flags of `language` | DCL31-C, MSC37-C, MSC40-C, ARR32-C (`-Wvla`), FIO30-C and FIO47-C (`-Wformat=2`), INT31-C and FLP36-C (`-Wconversion`), EXP40-C in part (`-Wcast-qual`) |
+| The style | DCL41-C (L5), EXP45-C (L1), and `setjmp` and `longjmp` (C4) |
+| `fail`, `--leaks`, `--copies`, `hold` | ERR33-C, POS54-C, MEM31-C, FIO42-C, CON43-C, in part |

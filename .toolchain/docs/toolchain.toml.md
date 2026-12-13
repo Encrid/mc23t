@@ -13,6 +13,18 @@ It is the same in each project, and a project does not change it.
 | `url` | The address of the archive. `fetch` puts the values in `{version}`, `{host}` and `{format}`. |
 | `archives.<target>` | For a machine of the target: the `host` and the `format` of the archive, and its `sha256` digest. |
 
+## [llvm]
+
+| Key | Value |
+| --- | --- |
+| `version` | The pinned version of LLVM. |
+| `folder` | The folder that `fetch --llvm` fills, from the folder of `project.py`. |
+| `url` | The address of the archive. `fetch` puts the values in `{version}` and `{file}`. |
+| `keep` | The files of the archive that `fetch --llvm` unpacks, as paths inside its top folder: `clang`, `clang-tidy`, and the files and libraries of clang. |
+| `archives.<target>` | For a machine of the target: the `file` of the archive and its `sha256` digest. Only `x86_64-linux-gnu` and `x86_64-windows-gnu` have one. |
+
+`analyze.py` and `test --sanitize` use LLVM: `.toolchain/docs/analyze.py.md`.
+
 ## [fetch]
 
 | Key | Value |

@@ -1,0 +1,46 @@
+# .toolchain/tools/analyze.py
+
+`analyze.py` runs `clang-tidy` of the pinned LLVM on each C source of `src`, one time for each target of the project.
+
+```sh
+python project.py fetch --llvm
+python .toolchain/tools/analyze.py [--root <folder>] [--out <folder>]
+```
+
+The job `sanitize` of `ci.yml` runs it on `x86_64-linux-gnu`: `.toolchain/docs/workflows.py.md`.
+It stops if the pinned LLVM is not there: `LLVM <version> is not fetched: run fetch --llvm`.
+
+## The checks
+
+`clang-tidy` runs the checks `clang-analyzer-*`, `cert-*` and `bugprone-*`, and no other check.
+It leaves out 2 of them. `bugprone-easily-swappable-parameters` reports each 2 parameters of one type.
+`clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling` asks for the functions of Annex K, such as `memcpy_s`, which zig and glibc do not give.
+
+`clang-analyzer-*` is the static analyzer of `clang --analyze`, so one run gives the faults of both tools.
+`cert-*` maps to the rules of the SEI CERT C Coding Standard, and `bugprone-*` finds code that is often wrong.
+A compile error is a fault too, with the check `clang-diagnostic-error`.
+
+## The targets
+
+For each target, `analyze.py` asks zig for the command of its compiler with `zig cc -###`.
+From that command, it takes the triple, the folders of the headers of the C library of the target, and the defines of zig.
+It leaves out the headers of the compiler of zig, so `clang-tidy` uses its own.
+Then the flags of the command `dump` of the kind follow, without `-target`, `-mcpu` and `-o`: `.toolchain/docs/rewrite.py.md`.
+Thus the code of each `#if` of a target is analyzed with the headers of that target.
+
+## Faults
+
+A fault is `<path>:<line>: <check> <what>`, for a file of `src` or `include`. A fault in a header of the system is no fault.
+`[[style.exception]]` excuses a fault, with the name of the check as `rule`, and the path of the file: `.toolchain/docs/project.toml.md`, *Exceptions*.
+`analyze.py` reads only the exceptions whose rule is the name of a check, and reports each of them that excuses no fault.
+
+## Functions
+
+| Function | Result |
+| --- | --- |
+| `system_of(zig, values)` | Gives the triple, the folders of the headers and the defines that zig gives the target. |
+| `flags_of(command, zig)` | Gives the flags of a command of zig, without the target, the processor, the output and the source. |
+| `jobs_of(config, values, zig)` | Gives each source of the target, with the flags of `clang-tidy`. |
+| `faults_of(tidy, root, source, flags)` | Runs `clang-tidy` on a source, and gives its faults. |
+| `excused(listed, check, path)` | Tells if an exception excuses a fault. |
+| `main()` | Runs the checks for each target. |
