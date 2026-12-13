@@ -9,17 +9,9 @@ import advanced
 import exceptions
 import shared
 
-ROOT = shared.arguments().root
-CONFIG = shared.config_of(ROOT)
-STYLE = CONFIG['style']
-
-COLUMNS = STYLE['columns']
-LINES = STYLE['lines']
-FUNCTIONS = STYLE['functions']
-ARGUMENTS = STYLE['arguments']
-BRANCHES = STYLE['branches']
-DEPTH = STYLE['depth']
-ASSERTED = STYLE['asserted']
+ROOT = shared.HERE
+CONFIG = {}
+COLUMNS = LINES = FUNCTIONS = ARGUMENTS = BRANCHES = DEPTH = ASSERTED = 0
 SNAKE = re.compile(r'[a-z_][a-z0-9_]*\Z')
 UPPER = re.compile(r'[A-Z_][A-Z0-9_]*\Z')
 CONTROL = ('if', 'while', 'for', 'switch')
@@ -928,7 +920,16 @@ def self_test():
     return wrong
 
 
+def configure(root):
+    global ROOT, CONFIG, COLUMNS, LINES, FUNCTIONS, ARGUMENTS, BRANCHES, DEPTH, ASSERTED
+    ROOT, CONFIG = root, shared.config_of(root)
+    limits = CONFIG['style']
+    COLUMNS, LINES, FUNCTIONS, ARGUMENTS = limits['columns'], limits['lines'], limits['functions'], limits['arguments']
+    BRANCHES, DEPTH, ASSERTED = limits['branches'], limits['depth'], limits['asserted']
+
+
 def main():
+    configure(shared.arguments().root)
     wrong = self_test()
     if wrong:
         shared.die('the checker itself: %s' % '; '.join(wrong))

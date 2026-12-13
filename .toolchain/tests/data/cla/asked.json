@@ -1,0 +1,18 @@
+{
+  "GET /pulls/7": {
+    "user": {
+      "login": "ann",
+      "id": 1
+    },
+    "number": 7,
+    "head": {
+      "sha": "abc"
+    }
+  },
+  "GET /issues/7/comments?per_page=100&page=1": [
+    {
+      "body": "Thank you for this pull request.\nBefore we can merge it, @ann must sign the agreement cla.md at the root of this repository.\nThe agreement is a licence. You keep the copyright of your work.\nThe holder can also sell the project under different terms, and these terms can include your contribution.\nRead cla.md before you sign it.\nTo sign it, write a comment that contains only this sentence:\n\n    I have read cla.md and I sign it.\n"
+    }
+  ],
+  "POST /statuses/abc": {}
+}

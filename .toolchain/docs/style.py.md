@@ -124,7 +124,8 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `checked_files()` | Gives the files that `style.py` checks. |
 | `prototypes()` | Gives the names that the headers of the project declare. It adds each `typedef` of a pointer to a function to `FUNCTION_TYPES`. |
 | `self_test()` | Gives the faults of the self-test. |
-| `main()` | Runs the self-test, checks the files, and writes the faults. |
+| `configure(root)` | Reads the configuration of the project in `root`, and sets the limits of `[style]`. `main` of `style.py` and of `c23.py` call it, so an import of `style` reads no option. |
+| `main()` | Reads the options, runs the self-test, checks the files, and writes the faults. |
 | `excused(listed, rule, path, function)` | Tells if an exception excuses the fault of `rule` in the file `path` and the function `function`. It counts each match. |
 | `check_layout(src, functions)` | Checks the rules G1, F6, O3 and G2 of a file. |
 | `check_define(src, n, define)` | Checks a macro: the rules V1, H5, H3 and H1. |

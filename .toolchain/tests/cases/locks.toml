@@ -1,0 +1,18 @@
+[[case]]
+name = "the uses are held in the order of their names"
+run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "0", "zeta", "alpha"]
+claims = { status = 0, line = ["held alpha zeta"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "0", "alpha"] }
+
+[[case]]
+name = "a use that another run holds"
+run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "0", "gpu"]
+helper = { run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "2", "gpu"], wait = "held gpu", stdin = "", claims = { status = 0 } }
+claims = { status = 0, order = ["locks: waits for the use gpu, which another run holds", "held gpu"] }
+false = { helper = { run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "2", "display"], wait = "held display", stdin = "", claims = { status = 0 } } }
+
+[[case]]
+name = "a run with no use"
+run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "0"]
+claims = { status = 1, has = ["usage: python locks.py <folder> <seconds> <use> ..."] }
+false = { run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "0", "gpu"] }

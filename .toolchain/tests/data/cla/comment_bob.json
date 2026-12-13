@@ -1,0 +1,12 @@
+{
+  "issue": {
+    "number": 7,
+    "pull_request": {}
+  },
+  "comment": {
+    "user": {
+      "login": "bob"
+    },
+    "body": "I have read cla.md and I sign it."
+  }
+}

@@ -1,12 +1,12 @@
 [need.alpha.linux]
-packages = ["zulu", "alfa"]
+packages = ["zulu=1.2-1", "alfa=3.0-2"]
 commands = ["alpha --ready"]
 
 [need.alpha.darwin]
 brews = ["zulu"]
 
 [need.second.linux]
-packages = ["mike"]
+packages = ["mike=0.9-1"]
 commands = ["second --ready"]
 
 [need.second.darwin]

@@ -391,3 +391,12 @@ Conclusion: a project that uses the template takes a release of `mc23t` as a who
 | --- | --- |
 | Merge each change of the template by hand. | The copies then drift, as the audit found: 7 tools were behind in 3 copies. |
 | Keep project changes in the files of the template. | A change of a tool that a project needs goes into `mc23t` first. Then each copy takes it. |
+
+### The packages of a runner
+
+Conclusion: each package of `apt` that a need installs has its version: `<package>=<version>`. `ci_setup.py` refuses a package with no version.
+
+| Rejected option | Reason |
+| --- | --- |
+| A version for each brew. | Homebrew installs only the current version of a formula. An old version needs a tap of its own. |
+| No version for the packages of `apt`. | A new version of a package can then change a run of a case with no change of the project. |

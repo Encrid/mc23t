@@ -1,0 +1,15 @@
+{
+  "GET /pulls/7": {
+    "user": {
+      "login": "ann",
+      "id": 1
+    },
+    "number": 7,
+    "head": {
+      "sha": "abc"
+    }
+  },
+  "GET /issues/7/comments?per_page=100&page=1": [],
+  "POST /issues/7/comments": {},
+  "POST /statuses/abc": {}
+}
