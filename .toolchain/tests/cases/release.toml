@@ -12,3 +12,8 @@ claims = { status = 0, line = ["mode=template"] }
 false = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n" } }
 [case.files]
 "{case}/.toolchain/project.toml" = "[project]\nname = \"\"\ntargets = [\"x86_64-linux-gnu\"]\n"
+[[case]]
+name = "the step that publishes a release needs no copy of the repository"
+run = ["{python}", "{root}/.toolchain/tests/data/release/publish.py", "{root}/.github/workflows/release.yml", "{case}"]
+claims = { status = 0, line = ["release v0.1.1: title v0.1.1, latest true, notes - the fix of the notes of a release, files repo-v0.1.1.zip sha256.txt"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/release/publish.py", "{root}/.toolchain/tests/data/release/notes_from_tag.yml", "{case}"] }

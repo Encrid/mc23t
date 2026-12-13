@@ -159,6 +159,10 @@ jobs:
           fi
           (cd release && sha256sum *.zip > sha256.txt)
           mv title.txt latest.txt release/
+      - name: The notes of the tag
+        run: |
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          git tag -l --format='%(contents:body)' "$TAG" > release/notes.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: release
@@ -189,5 +193,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          gh release create "$TAG" --repo "$REPO" --verify-tag --notes-from-tag \
+          gh release create "$TAG" --repo "$REPO" --verify-tag --notes-file release/notes.txt \
             --title "$(cat release/title.txt)" --latest="$(cat release/latest.txt)" release/*.zip release/sha256.txt
