@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import fnmatch
 import hashlib
 import http.client
 import os
@@ -33,6 +34,30 @@ def zig_found(zig):
     return found[0].as_posix() if version == zig['version'] else None
 
 
+def llvm_folder(llvm):
+    return shared.HERE / llvm['folder'].format(version=llvm['version'])
+
+
+def llvm_found(llvm):
+    folder = llvm_folder(llvm)
+    stamp = folder / STAMP
+    pinned = {archive['sha256'] for archive in llvm['archives'].values()}
+    if not stamp.is_file() or stamp.read_text(encoding='utf-8') not in pinned:
+        return None
+    found = [path for path in folder.glob('*/bin/clang*') if path.name in ('clang', 'clang.exe')]
+    return found[0].parent.as_posix() if found else None
+
+
+def fetch_llvm(config, home):
+    llvm = config['llvm']
+    archive = llvm['archives'].get(home) or die('LLVM is pinned for %s only' % ', '.join(llvm['archives']))
+    url = llvm['url'].format(version=llvm['version'], file=archive['file'])
+    folder = llvm_folder(llvm)
+    fetched(url, archive['sha256'], folder, config['fetch'], llvm['keep'])
+    (folder / STAMP).write_text(archive['sha256'], encoding='utf-8')
+    return llvm_found(llvm) or die('the archive holds no clang %s' % llvm['version'])
+
+
 def archives(fetch):
     asked = ['git', 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']
     said = subprocess.run(asked, cwd=shared.HERE, capture_output=True, text=True) if shutil.which('git') else None
@@ -41,12 +66,12 @@ def archives(fetch):
     return (Path(common).parent if own else shared.HERE) / fetch['archives']
 
 
-def fetched(url, digest, folder, fetch):
+def fetched(url, digest, folder, fetch, keep=None):
     archive = kept(url, digest, archives(fetch) / digest, fetch['timeout'])
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    unpacked(archive, folder)
+    unpacked(archive, folder, keep)
 
 
 def kept(url, digest, folder, timeout):
@@ -107,11 +132,17 @@ def held(lock):
             pass
 
 
-def unpacked(path, folder):
+def wanted(name, keep):
+    inner = name.split('/', 1)[1] if '/' in name else ''
+    return keep is None or any(fnmatch.fnmatchcase(inner, glob) for glob in keep)
+
+
+def unpacked(path, folder, keep=None):
     if path.suffix != '.zip':
         with tarfile.open(path) as packed:
             try:
-                return packed.extractall(folder, filter='data')
+                return packed.extractall(folder, members=(member for member in packed if wanted(member.name, keep)),
+                                         filter='data')
             except tarfile.FilterError as error:
                 die('%s: %s' % (path.name, error))
     with zipfile.ZipFile(path) as zipped:
@@ -179,9 +210,11 @@ def sources(config, values, fetching):
 
 
 def main():
-    args = shared.arguments(toolchain='--toolchain')
+    args = shared.arguments(toolchain='--toolchain', llvm='--llvm')
     config = shared.config(args.root, args.toolchain)
     home = shared.this_target(config['targets']) or die('fetch runs on a machine of a target')
+    if args.llvm:
+        return print(llvm_found(config['llvm']) or fetch_llvm(config, home))
     zig = zig_found(config['zig']) or fetch_zig(config, home)
     print(zig)
     values = shared.variables(config, args, home, zig)

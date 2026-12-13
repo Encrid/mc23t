@@ -1,0 +1,6 @@
+[[case]]
+name = "the sanitizers find a write past the end of a block"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/sanitize/overflow", "--out", "{case}/out", "--sanitize"]
+needs = ["sanitize"]
+claims = { status = 0, line = ["overflow: 1 cases: 1 as written"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/sanitize/overflow", "--out", "{case}/out"] }

@@ -118,7 +118,7 @@ A variable that `UNSET` names stops the tool with its reason: `{macos_sdk} needs
 
 ## The options
 
-`arguments` reads the options `--root`, `--target`, `--part`, `--group`, `--tag`, `--debug`, `--out` and `--set`.
+`arguments` reads the options `--root`, `--target`, `--part`, `--group`, `--tag`, `--debug`, `--sanitize`, `--out` and `--set`. `--sanitize` also sets `--debug`.
 A tool adds its own options:
 
 - `arguments('--commits')` adds the option `--commits <value>`. Its value is in `args.commits`, or `None` if the option is not given.

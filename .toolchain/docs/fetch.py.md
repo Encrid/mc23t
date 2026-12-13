@@ -10,13 +10,17 @@ Then it takes the dependencies with `take.py`.
 | --- | --- |
 | `zig_found(zig)` | Gives the path of the pinned zig, or nothing: *zig*. |
 | `archives(fetch)` | Gives the folder of the archives: *The shared archives*. `fetch` is the table `[fetch]` of `toolchain.toml`. |
-| `fetched(url, digest, folder, fetch)` | Gets an archive with `kept`, and unpacks it into an empty folder. `fetch` is the table `[fetch]` of `toolchain.toml`. |
+| `fetched(url, digest, folder, fetch, keep)` | Gets an archive with `kept`, and unpacks it into an empty folder. `fetch` is the table `[fetch]` of `toolchain.toml`. |
 | `digest_of(path)` | Gives the sha256 of a file. |
 | `kept(url, digest, folder, timeout)` | Gives the path of the archive in the shared folder `folder`. It downloads the archive first if it is not there, as *The shared archives* tells. |
 | `downloaded(url, part, had, timeout)` | Downloads the bytes of the address after the first `had` bytes, into the file `part`. It tells if the download came to its end. |
 | `held(lock)` | Waits until this process holds the lock of the file `lock`. |
-| `unpacked(path, folder)` | Unpacks an archive into a folder, as *Archives* tells. |
+| `unpacked(path, folder, keep)` | Unpacks an archive into a folder, as *Archives* tells. With `keep`, it unpacks only the files that `wanted` gives. |
 | `fetch_zig(zig, home)` | Downloads the pinned zig for the target of this machine. |
+| `llvm_folder(llvm)` | Gives the folder of the pinned LLVM. |
+| `llvm_found(llvm)` | Gives the folder of `clang` of the pinned LLVM, or nothing: *LLVM*. |
+| `fetch_llvm(config, home)` | Downloads the pinned LLVM for the target of this machine, and unpacks only the files of `[llvm] keep`. |
+| `wanted(name, keep)` | Tells if a file of an archive matches a path of `keep`, inside the top folder. With no `keep`, each file matches. |
 | `hunks(part)` | Gives each hunk of the part of a patch: its first line, its old lines and its new lines. |
 | `patched(tree, patch)` | Applies a patch to the files of a folder. |
 | `sources(config, values, fetching)` | Fetches each source, or checks that each source is fetched. |
@@ -29,6 +33,7 @@ Then it takes the dependencies with `take.py`.
 1. It reads the options and the configuration. With `--toolchain`, it fetches for each target of the toolchain: `.toolchain/docs/project.toml.md`, *[project]*.
 2. It stops if no target of the project runs on this machine: `fetch runs on a machine of a target`.
 3. If the pinned zig is not there, it downloads zig. Then it writes the path of zig.
+   With `--llvm`, it fetches only the pinned LLVM, writes the folder of `clang`, and stops.
 4. It makes the variables, with the target of this machine.
 5. It fetches each source.
 6. It takes the dependencies with `take.py`.
@@ -49,6 +54,12 @@ Then it takes the dependencies with `take.py`.
 `fetch_zig` makes the address of the archive from `[zig] url` and `[zig.archives.<home>]`.
 It stops if `[zig.archives]` has no archive for the target of this machine: `zig is fetched on a machine that runs a target`.
 It stops if the archive does not hold the pinned zig: `the archive holds no zig <version>`.
+
+## LLVM
+
+`fetch --llvm` gets the pinned LLVM of `[llvm]`: `.toolchain/docs/toolchain.toml.md`. Only the machines of `x86_64-linux-gnu` and `x86_64-windows-gnu` have an archive.
+The archive goes into the shared archives as each archive does. `fetch_llvm` unpacks only `clang`, `clang-tidy` and the files of clang, and writes `fetched.txt` with the sha256.
+`llvm_found` gives the folder of `clang` only if `fetched.txt` holds the sha256 of an archive of `[llvm.archives]`.
 
 ## Archives
 

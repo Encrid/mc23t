@@ -18,6 +18,7 @@ from pathlib import Path
 import branches
 import build
 import fail
+import fetch
 import leaks
 import locks
 import rewrite
@@ -26,6 +27,9 @@ import shared
 import signals
 from said import checked
 from shared import die, expand, expanded, files, known, located, status
+
+NEEDS = ('llvm', 'sanitize')
+SANITIZED = 'x86_64-linux-gnu'
 
 
 def environment(changes, values):
@@ -622,6 +626,9 @@ def groups_of(config, values, folder):
             for hold in (case.get('hold'), case.get('false', {}).get('hold')):
                 if hold is not None:
                     hold_checked(hold, case['name'], path, calls, values)
+            if not isinstance(case.get('needs', []), list) or set(case.get('needs', [])) - set(NEEDS):
+                die('%s: the case %s states needs %s, and each need is %s'
+                    % (path, case['name'], case.get('needs'), ', '.join(NEEDS)))
             if 'systems' in case and not (isinstance(case['systems'], list) and case['systems']
                                           and all(system in systems for system in case['systems'])):
                 die('%s: the case %s states systems %s, and each must be the system of a target: %s'
@@ -633,8 +640,17 @@ def groups_of(config, values, folder):
         if len(mine) < len(cases):
             print('%s: %d cases for another system: %s' % (group, len(cases) - len(mine),
                                                            ', '.join(case['name'] for case in cases if case not in mine)))
-        found.append((group, mine))
+        ready = [case for case in mine if all(had(config, values, need) for need in case.get('needs', []))]
+        if len(ready) < len(mine):
+            print('%s: %d cases need what this machine lacks: %s' % (group, len(mine) - len(ready), ', '.join(
+                '%s (%s)' % (case['name'], ' '.join(case['needs'])) for case in mine if case not in ready)))
+        found.append((group, ready))
     return [(group, cases) for group, cases in found if cases]
+
+
+def had(config, values, need):
+    found = 'llvm' in config and fetch.llvm_found(config['llvm'])
+    return bool(found) and (need == 'llvm' or values.get('home') == SANITIZED)
 
 
 def narrowed(case, text):

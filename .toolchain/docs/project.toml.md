@@ -415,6 +415,7 @@ needs = ["display", "vulkan"]
 | `tags` | Optional. The tags of blocks of code that the project adds to `[prose] tags` of `.toolchain/toolchain.toml`, for example `python`. `.toolchain/docs/prose.py.md`, *Blocks of code* tells the check. |
 | `retired` | Optional. A table of the retired words of the project. A key is a retired word, and its value is the word to write, or an empty text. `.toolchain/docs/text.py.md`, *Retired words* tells the check. |
 | `makes` | Optional. A table: each key is a macro whose call makes a public name of its first argument. The value is the end that the name gets, or an empty text. `.toolchain/docs/cover.py.md`, *The public names* tells the check. |
+| `init` | Optional. The paths of the files of the start of a program, with `*`. Only these files take memory: the rule A6 of `docs/contributing/coding_style.md`. The default is an empty list. `.toolchain/docs/calls.py.md` tells the check. |
 | `refuse` | Optional. The paths of the lists of the calls that the code must not make, with one name on each line. A path can hold variables. The default is an empty list. `.toolchain/docs/text.py.md`, *Refused calls* tells the check. |
 | `files` | Optional. The paths of the files that the layout of the project needs, beside the files of `.toolchain/docs/layout.py.md`, *The paths*. |
 | `folders` | Optional. The folders whose files the layout allows, for example `content`. The names of their files are still in snake_case. |

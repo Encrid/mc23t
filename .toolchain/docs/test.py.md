@@ -61,6 +61,7 @@
 | `rowed(case, path)` | Checks the rows of a table, and stops at a fault: *A table*. |
 | `ruled(path, cases)` | Stops for a group that breaks a rule of `[test] tables`: `docs/contributing/tests.md`, *Its own process*. |
 | `groups_of(config, values, folder)` | Reads and checks the groups of a folder: `tests/cases`, or `.toolchain/tests/cases` of the repository `mc23t`. |
+| `had(config, values, need)` | Tells if the machine has a need of a case: `llvm`, or `sanitize` on `x86_64-linux-gnu`. |
 | `changed(args, run, write, prepared)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. |
 | `scoped(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
 | `measured(args)` | Runs the command `test --branches`, as *The branches* tells. |
@@ -124,6 +125,7 @@ A file with no case gives no group.
 With `tables = true` in `[test]`, `groups_of` then gives the cases of each file to `ruled`.
 
 Then `groups_of` keeps only the cases with no `systems`, or whose `systems` holds the `system` of the target. If it leaves a case out, it writes `<group>: <n> cases for another system: <names>`.
+Then it keeps only the cases whose `needs` the machine has, with `had`. If it leaves a case out, it writes `<group>: <n> cases need what this machine lacks: <names>`.
 So a case that it leaves out runs in no run of `test`, also with `--branches` or `--leaks`.
 
 ## A case

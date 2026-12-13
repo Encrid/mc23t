@@ -42,7 +42,9 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `viewed(config, part)` | Gives the configuration of one part as the configuration of a project, as *Parts* tells. |
 | `views(config, parts)` | Gives the configuration of each part of `parts`, or of each part of the project with no `parts`. A project with no part gives its own configuration. |
 | `joined(args)` | Runs the command `join`, as *The join* tells. |
-| `prepared(args, here)` | Gives the configuration and the variables, as steps 1 to 8 of *build* tell. It sets the variable `paths` with `path_defines`. |
+| `sanitizer(config, home, target)` | Gives the path of `clang` of the pinned LLVM for `--sanitize`: *Sanitizers*. |
+| `sanitized(argv, values)` | Gives a command of `zig cc` as a command of `clang` with the sanitizers: *Sanitizers*. |
+| `prepared(args, here)` | Gives the configuration and the variables, as steps 1 to 8 of *build* tell. It sets the variable `paths` with `path_defines`, and with `--sanitize` the variable `clang`. |
 | `ready(args, here)` | Does the steps 1 to 10 of *build*, and gives the configuration and the variables. |
 | `made(config, values, tree, tests)` | Builds each artifact and writes `package.txt`: step 11 of *build*. It gives the name and the files of each artifact. With `tests` false, it skips an artifact with `test = true`. |
 | `build(args, here, tests)` | Does all the steps of a build. With `here`, it stops if the target does not run here. With `tests` false, it builds no test artifact. |
@@ -327,6 +329,16 @@ The release of a part puts the zips of all the targets into one zip: `.toolchain
 4. It writes the path of `<build>/<name>.zip`.
 
 The targets are the targets of the project, from `[project] targets`. With no `--part`, `joined` joins nothing and writes nothing.
+
+## Sanitizers
+
+With `--sanitize`, the build uses the `clang` of the pinned LLVM in place of `zig cc`, and `--sanitize` also turns on `--debug`.
+`sanitized` changes each command `{zig} cc` or `{zig} c++` of a step: it calls `clang` or `clang++`, and leaves out `-target` and `-mcpu`.
+It also leaves out `-fsanitize=undefined` and `-fno-sanitize=undefined`, and adds `-fsanitize=address,undefined` and `-fno-sanitize-recover=all`.
+The build links with the C library of the machine, because the runtime of AddressSanitizer is not in zig.
+
+Thus `--sanitize` builds only for `x86_64-linux-gnu`, on a machine of `x86_64-linux-gnu`. Else it stops: `--sanitize builds for x86_64-linux-gnu on a machine of x86_64-linux-gnu only`.
+The outputs go into `<build>/<target>-debug-sanitize`.
 
 ## Limits
 
