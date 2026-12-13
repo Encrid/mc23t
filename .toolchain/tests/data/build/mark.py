@@ -4,12 +4,22 @@
 import shutil
 import sys
 import time
+from pathlib import Path
 
-log, word, seconds = sys.argv[1], sys.argv[2], float(sys.argv[3])
+MEET = 20.0
+
+log, word, wait = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 start = time.time()
 with open(log, 'a', encoding='utf-8') as out:
     out.write('start %s\n' % word)
-time.sleep(seconds)
+if wait == 'meet':
+    mine = log.with_name('%s.%s.start' % (log.name, word))
+    mine.touch()
+    while time.time() - start < MEET and not [other for other in log.parent.glob(log.name + '.*.start')
+                                               if other != mine]:
+        time.sleep(0.05)
+else:
+    time.sleep(float(wait))
 with open(log, 'a', encoding='utf-8') as out:
     out.write('end %s\n' % word)
 with open('%s.%s' % (log, word), 'w', encoding='utf-8') as times:
