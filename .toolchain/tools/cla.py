@@ -36,7 +36,8 @@ def decide(author, signed, by=None, said=None):
 
 def call(method, path, body=None, empty=(404,)):
     request = urllib.request.Request(
-        'https://api.github.com/repos/%s%s' % (os.environ['GITHUB_REPOSITORY'], path), method=method,
+        '%s/repos/%s%s' % (os.environ.get('GITHUB_API_URL', 'https://api.github.com'), os.environ['GITHUB_REPOSITORY'],
+                           path), method=method,
         data=json.dumps(body).encode() if body is not None else None,
         headers={'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'],
                  'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'})

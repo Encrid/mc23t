@@ -102,7 +102,7 @@ For example, a project names the list of the functions that a library which it l
 A call is the name, then `(`, with only spaces between them. A letter, a digit or `_` just before the name makes a different name.
 
 A path of `[check] refuse` can hold variables.
-`content.py` makes the variables of the build of this machine with `prepared` of `build.py`. Thus it needs the pinned zig.
+`content.py` gets the variables from `shared.variables`, for `--target` or for the target that runs here. It needs no zig, and only the sources that the paths name.
 Then it adds the variable of each source with `sources` of `fetch.py`, which stops if a source is not fetched.
 The variable of a dependency or of a tool is not there.
 

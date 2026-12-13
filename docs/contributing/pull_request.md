@@ -12,6 +12,9 @@ When `dev` is ready for a release, a pull request from `dev` into `main` adds it
 `docs/contributing/commits.md` tells how each pull request merges.
 The rulesets of the repository protect `main` and `dev`: a change comes only through a pull request, after its required checks pass.
 
+The required checks are `check` of the workflow `ci`, and `cla`. In `mc23t`, each job of the workflow `toolchain` is required too.
+`.toolchain/tools/repository.py` checks that the rulesets ask for these checks.
+
 ## The release
 
 A release is a tag `v<major>.<minor>.<patch>` on a merge commit of `main`, for example `v0.1.1`.

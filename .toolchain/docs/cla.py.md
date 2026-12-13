@@ -121,7 +121,12 @@ With a different number of values, `cla.py` stops: `usage: cla.py --decide <auth
 
 `call` stops if GitHub answers with an error that is not in `empty`: `<method> <path> answered <code>: <text>`.
 
+## The address of GitHub
+
+`call` sends each request to `$GITHUB_API_URL`, which each run of a workflow of GitHub gives. Without it, the address is `https://api.github.com`.
+Thus the cases give `cla.py` the address of a local server, which answers as GitHub does.
+
 ## Limits
 
-No case runs `main`, `pulls`, `settle_pull`, `call`, `agreement`, `signatures`, `record` or `asked`, because they need GitHub, a pull request or the checkout of the workflow.
-The cases run `decide` through `--decide`.
+The cases run `main` with a local server: `.toolchain/tests/docs/cla.toml.md`. No case reaches the real GitHub.
+No case runs a record that changes 3 times, or a list of comments with more than 1 page.
