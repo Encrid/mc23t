@@ -1,10 +1,10 @@
-# .toolchain/tools/runner.py
+# .toolchain/tools/ci_setup.py
 
-`runner.py` writes the commands that give a runner of GitHub what the cases of the project need, for example a display or a graphics driver.
+`ci_setup.py` writes the commands that give a runner of GitHub what the cases of the project need, for example a display or a graphics driver.
 The workflows `ci` and `release` write these commands to a file, and run the file with `bash`, before the step `Fetch`:
 
 ```sh
-python .toolchain/tools/runner.py --target <target> > "$RUNNER_TEMP/runner.sh"
+python .toolchain/tools/ci_setup.py --target <target> > "$RUNNER_TEMP/runner.sh"
 bash -e "$RUNNER_TEMP/runner.sh"
 ```
 
@@ -33,7 +33,7 @@ A placeholder is `{name}` in lower case. A command writes a name of shell in bra
 
 ## The commands
 
-`runner.py` writes the commands for the target of `--target`, or for the target of this machine.
+`ci_setup.py` writes the commands for the target of `--target`, or for the target of this machine.
 `runs_on` of the target gives its system and its processor.
 The commands do these steps:
 
@@ -44,12 +44,12 @@ The commands do these steps:
    2 archives with the same `into` share 1 variable and 1 `mkdir`.
 4. The `commands` of the need, with the placeholders filled.
 
-With no need, or with no need on the system, `runner.py` writes nothing. Then `bash` does nothing.
+With no need, or with no need on the system, `ci_setup.py` writes nothing. Then `bash` does nothing.
 The commands of a need run after the installs and the archives of every need before them.
 
 ## Output
 
-`runner.py` writes each command on its own line, with the line end of Linux on each system. `bash` reads a carriage return as a part of a command.
+`ci_setup.py` writes each command on its own line, with the line end of Linux on each system. `bash` reads a carriage return as a part of a command.
 It stops with these messages:
 
 - `[ci] needs: <need> is not a need: <declared names>`

@@ -12,7 +12,7 @@ The tools run on each machine of a target, with the Python of that machine. Thus
 Each file starts with the legal notice of `.toolchain/header.txt`, with `#` before each line.
 A file has no other comment, no docstring and no other string statement. The documents of `.toolchain/docs` tell what the code does.
 A function or a class is defined only one time in a block.
-`text.py` checks this rule: `.toolchain/docs/text.py.md`.
+`content.py` checks this rule: `.toolchain/docs/content.py.md`.
 
 ## P2 - The size of a line
 

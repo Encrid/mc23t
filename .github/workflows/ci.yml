@@ -49,7 +49,7 @@ jobs:
           key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.platform.target }}
       - name: Runner
         run: |
-          python .toolchain/tools/runner.py --target ${{ matrix.platform.target }} > "$RUNNER_TEMP/runner.sh"
+          python .toolchain/tools/ci_setup.py --target ${{ matrix.platform.target }} > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
       - name: Fetch
         run: python project.py fetch

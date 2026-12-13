@@ -1,7 +1,7 @@
 # .toolchain/header.txt
 
 `header.txt` holds the legal notice that starts each file of code.
-`shared.header` reads it, and `text.py` and `style.py` check each file against it.
+`shared.header` reads it, and `content.py` and `style.py` check each file against it.
 
 ```text
 SPDX-FileCopyrightText: <year> <holder>

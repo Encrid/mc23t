@@ -26,7 +26,7 @@ import rewrite
 import scope
 import shared
 import signals
-from said import check_messages
+from messages import check_messages
 from shared import die, expand, expanded, files, known, located, status
 
 if os.name == 'nt':

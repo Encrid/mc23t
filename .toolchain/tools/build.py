@@ -12,9 +12,9 @@ import time
 import zipfile
 from pathlib import Path
 
+import dependencies
 import fetch
 import shared
-import take
 from shared import die, expand, expanded, files, known, located, run, sha256
 
 CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
@@ -557,7 +557,7 @@ def ready(args, here=False):
     config, values = prepared(args, here)
     fetch.sources(config, values, False)
     tools(config, values)
-    take.take(config, values)
+    dependencies.take(config, values)
     return config, values
 
 

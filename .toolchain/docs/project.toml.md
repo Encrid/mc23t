@@ -397,7 +397,7 @@ A project with no `[parts]` states no part, and each command acts on the full pr
 
 | Key | Value |
 | --- | --- |
-| `needs` | Optional. The needs of the cases of a runner of the workflows, for example a display. Each name is a need that the project declares. The default is an empty list. `.toolchain/docs/runner.py.md`, *The needs*, tells the tables of a need. |
+| `needs` | Optional. The needs of the cases of a runner of the workflows, for example a display. Each name is a need that the project declares. The default is an empty list. `.toolchain/docs/ci_setup.py.md`, *The needs*, tells the tables of a need. |
 
 For example, the cases of a module that opens a window and draws with Vulkan need these:
 
@@ -413,14 +413,14 @@ needs = ["display", "vulkan"]
 | `unicode` | Optional. The paths of the files that can hold text that is not ASCII. A path can contain `*`. The default is an empty list. |
 | `guides` | Optional. The names of the guides that the project adds to `docs/contributing`, beside the guides of the repository `mc23t`, for example `timings.md`. `.toolchain/docs/layout.py.md`, *The paths* allows them. |
 | `tags` | Optional. The tags of blocks of code that the project adds to `[prose] tags` of `.toolchain/toolchain.toml`, for example `python`. `.toolchain/docs/prose.py.md`, *Blocks of code* tells the check. |
-| `retired` | Optional. A table of the retired words of the project. A key is a retired word, and its value is the word to write, or an empty text. `.toolchain/docs/text.py.md`, *Retired words* tells the check. |
-| `makes` | Optional. A table: each key is a macro whose call makes a public name of its first argument. The value is the end that the name gets, or an empty text. `.toolchain/docs/cover.py.md`, *The public names* tells the check. |
+| `retired` | Optional. A table of the retired words of the project. A key is a retired word, and its value is the word to write, or an empty text. `.toolchain/docs/content.py.md`, *Retired words* tells the check. |
+| `makes` | Optional. A table: each key is a macro whose call makes a public name of its first argument. The value is the end that the name gets, or an empty text. `.toolchain/docs/public_names.py.md`, *The public names* tells the check. |
 | `init` | Optional. The paths of the files of the start of a program, with `*`. Only these files take memory: the rule A6 of `docs/contributing/coding_style.md`. The default is an empty list. `.toolchain/docs/calls.py.md` tells the check. |
-| `refuse` | Optional. The paths of the lists of the calls that the code must not make, with one name on each line. A path can hold variables. The default is an empty list. `.toolchain/docs/text.py.md`, *Refused calls* tells the check. |
+| `refuse` | Optional. The paths of the lists of the calls that the code must not make, with one name on each line. A path can hold variables. The default is an empty list. `.toolchain/docs/content.py.md`, *Refused calls* tells the check. |
 | `files` | Optional. The paths of the files that the layout of the project needs, beside the files of `.toolchain/docs/layout.py.md`, *The paths*. |
 | `folders` | Optional. The folders whose files the layout allows, for example `content`. The names of their files are still in snake_case. |
 | `ignore` | Optional. The folders that no check reads, for example the assets of a different tool. `.toolchain/docs/shared.py.md`, *The files of the project*. |
-| `without` | Optional. The parts of the template that the project does not have: `cla`, `licence` or `workflows`. `.toolchain/docs/check.py.md`, *Without* tells what each one removes. |
+| `without` | Optional. The parts of the template that the project does not have: `cla`, `license` or `workflows`. `.toolchain/docs/check.py.md`, *Without* tells what each one removes. |
 
 For example:
 
@@ -451,7 +451,7 @@ Each exception has the 3 keys `rule`, `path` and `why`. A table can take more ke
 | --- | --- | --- | --- |
 | `[[style.exception]]` | A rule of `docs/contributing/coding_style.md`, for example `F4`. | A file of C. It can end with `:` and the name of a function. | None. |
 | `[[c23.exception]]` | A rule of `docs/contributing/coding_style.md`, *C23*, for example `N1`. | A file of C. | None. |
-| `[[dup.exception]]` | `dup`: `docs/contributing/documentation_style.md`, *Each fact in one place*. | The documents that can share passages. | None. |
+| `[[repeats.exception]]` | `repeats`: `docs/contributing/documentation_style.md`, *Each fact in one place*. | The documents that can share passages. | None. |
 | `[[branches.exception]]` | `branches`: `docs/contributing/tests.md`, *The branches*. | A file of C. | `line`, `col` and `side` name the branch. With the side `macro` and no `line` or `col`, it names each branch of the file in a macro. `system` and `may_reach` are optional. |
 | `[[leaks.exception]]` | `leaks`: `docs/contributing/tests.md`, *The leaks*. | A file of cases. | `kind` names the kind of the resource. `case` and `system` are optional. |
 
@@ -481,8 +481,8 @@ rule = "N1"
 path = "src/sdl/*.c"
 why = "SDL builds it with -std=gnu11."
 
-[[dup.exception]]
-rule = "dup"
+[[repeats.exception]]
+rule = "repeats"
 path = "docs/contributing/coding_style*.md"
 why = "Each coding guide states each of its rules in full, for a reader of one language."
 

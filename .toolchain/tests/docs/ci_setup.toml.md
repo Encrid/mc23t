@@ -1,14 +1,14 @@
-# .toolchain/tests/cases/runner.toml
+# .toolchain/tests/cases/ci_setup.toml
 
-The group `runner` checks `.toolchain/tools/runner.py`.
-Each case writes `.toolchain/project.toml` into `{case}` with `files`, and copies 1 needs file of `.toolchain/tests/data/runner/<set>/needs.toml` into `{case}/.toolchain/config` with `folders`. Then it runs `runner.py --root {case}` for a named target.
-A case cannot install a package or download an archive on each machine. Thus each case checks the commands that `runner.py` writes, and runs none of them.
+The group `ci_setup` checks `.toolchain/tools/ci_setup.py`.
+Each case writes `.toolchain/project.toml` into `{case}` with `files`, and copies 1 needs file of `.toolchain/tests/data/ci_setup/<set>/needs.toml` into `{case}/.toolchain/config` with `folders`. Then it runs `ci_setup.py --root {case}` for a named target.
+A case cannot install a package or download an archive on each machine. Thus each case checks the commands that `ci_setup.py` writes, and runs none of them.
 Each machine writes the same commands for a named target. So each case gives the same output on each machine.
 The needs of the cases are made up: no name of a real need, so the group stays free of every field.
 
 | Case | Claim | False variant |
 | --- | --- | --- |
-| a project with no needs gives no command | `runner.py` writes nothing. | The project needs `alpha`. |
+| a project with no needs gives no command | `ci_setup.py` writes nothing. | The project needs `alpha`. |
 | the packages of each need in one install, then the commands of each need | On Linux, 1 sorted install holds the packages of the 2 needs, then the commands of each need come in the order of `[ci] needs`. | The project needs only `alpha`. |
 | the brews of each need in one install on macOS | On macOS, 1 brew install holds the brews of the 2 needs, and the Linux tables give nothing. | The Linux target. |
 | an archive for x86_64 of Windows, with the values of the cpu and the folders of the member dropped | The 2 archives of `beta` share 1 folder. The url and the digest take the texts of `AMD64`. The member drops its folder. The commands come last. | The `arm64` target. |

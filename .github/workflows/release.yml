@@ -37,7 +37,7 @@ jobs:
           python-version: '3.13'
       - name: Runner
         run: |
-          python .toolchain/tools/runner.py --target x86_64-linux-gnu > "$RUNNER_TEMP/runner.sh"
+          python .toolchain/tools/ci_setup.py --target x86_64-linux-gnu > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
       - name: Fetch
         run: python project.py fetch
@@ -77,7 +77,7 @@ jobs:
           architecture: ${{ matrix.architecture }}
       - name: Runner
         run: |
-          python .toolchain/tools/runner.py --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
+          python .toolchain/tools/ci_setup.py --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
       - name: Fetch
         run: python project.py fetch

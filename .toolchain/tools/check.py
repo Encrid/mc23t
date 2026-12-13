@@ -8,9 +8,9 @@ from pathlib import Path
 
 from shared import HERE, arguments, base, config_of, die, repository
 
-TOOLS = ('layout', 'workflows', 'text', 'prose', 'pseudo', 'xref', 'dup', 'cover', 'licence', 'commits', 'style',
-         'calls', 'python_style', 'c23', 'parts')
-SWITCHES = ('cla', 'licence', 'workflows')
+TOOLS = ('layout', 'workflows', 'content', 'prose', 'pseudo', 'citations', 'repeats', 'public_names', 'license',
+         'commits', 'style', 'calls', 'python_style', 'c23', 'parts')
+SWITCHES = ('cla', 'license', 'workflows')
 
 
 def without(settings):

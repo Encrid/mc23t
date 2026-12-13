@@ -2,7 +2,7 @@
 name = "every check"
 run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
 folders = { "{case}/p/LICENSES" = ["LICENSES/AGPL-3.0-only.txt"], "{case}/p" = ["project.py"], "{case}/p/.toolchain/tools" = [".toolchain/tools/check.py"] }
-claims = { status = 0, order = ["layout.py", "workflows.py", "text.py", "prose.py", "pseudo.py", "xref.py", "dup.py", "cover.py", "licence.py", "commits.py", "style.py", "c23.py", "parts.py", "scope.py", "every check passes"] }
+claims = { status = 0, order = ["layout.py", "workflows.py", "content.py", "prose.py", "pseudo.py", "citations.py", "repeats.py", "public_names.py", "license.py", "commits.py", "style.py", "c23.py", "parts.py", "scope.py", "every check passes"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}"] }
 
 [case.files]
@@ -35,20 +35,20 @@ false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{cas
 name = "a tool that is not there"
 run = ["{python}", "{case}/.toolchain/tools/check.py", "--root", "{case}"]
 folders = { "{case}/.toolchain/tools" = [".toolchain/tools/check.py", ".toolchain/tools/shared.py"], "{case}/.toolchain" = [".toolchain/toolchain.toml"] }
-claims = { status = 1, line = ["check.py: failed: layout workflows text prose pseudo xref dup cover licence commits style calls python_style c23 parts"] }
+claims = { status = 1, line = ["check.py: failed: layout workflows content prose pseudo citations repeats public_names license commits style calls python_style c23 parts"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}"] }
 
 [[case]]
-name = "a project without cla, licence and workflows"
+name = "a project without cla, license and workflows"
 run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
 folders = { "{case}/p" = ["project.py"], "{case}/p/.toolchain/tools" = [".toolchain/tools/check.py"] }
-claims = { status = 0, order = ["layout.py", "text.py", "prose.py", "pseudo.py", "xref.py", "dup.py", "cover.py", "commits.py", "style.py", "c23.py", "parts.py", "scope.py", "every check passes"], lacks = ["licence.py", "workflows.py"] }
+claims = { status = 0, order = ["layout.py", "content.py", "prose.py", "pseudo.py", "citations.py", "repeats.py", "public_names.py", "commits.py", "style.py", "c23.py", "parts.py", "scope.py", "every check passes"], lacks = ["license.py", "workflows.py"] }
 false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
 
 [case.files]
 "{case}/p/.gitattributes" = ""
 "{case}/p/.gitignore" = ""
-"{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla\", \"licence\", \"workflows\"]\n"
+"{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla\", \"license\", \"workflows\"]\n"
 "{case}/p/readme.md" = "# p\n\nA project.\n\n## Security\n\nReport it: https://example.com/report.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nSend a change: https://example.com/issues.\n\n## License\n\nThe licence.\n"
 "{case}/p/docs/contributing/coding_style.md" = ""
 "{case}/p/docs/contributing/coding_style_python.md" = ""
@@ -63,5 +63,5 @@ false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\
 name = "a name that [check] without does not take"
 run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
 files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla.md\"]\n" }
-claims = { status = 1, line = ["check.py: [check] without names cla.md, and it takes cla, licence, workflows"] }
+claims = { status = 1, line = ["check.py: [check] without names cla.md, and it takes cla, license, workflows"] }
 false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla\"]\n" } }

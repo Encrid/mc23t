@@ -18,7 +18,7 @@ The command `check` of `project.py` runs it.
 
 `<tools>` is the names of the tools that failed, in the order of `TOOLS`, then `repository` and `scope`, with a space between two names.
 
-`TOOLS` names the tools in this order: `layout`, `workflows`, `text`, `prose`, `pseudo`, `xref`, `dup`, `cover`, `licence`, `commits`, `style`, `calls`, `python_style`, `c23` and `parts`.
+`TOOLS` names the tools in this order: `layout`, `workflows`, `content`, `prose`, `pseudo`, `citations`, `repeats`, `public_names`, `license`, `commits`, `style`, `calls`, `python_style`, `c23` and `parts`.
 The document of a tool is `.toolchain/docs/<tool>.py.md`.
 
 `main` runs the tools of the folder `.toolchain/tools` in `HERE`. Thus these tools check the project in the root.
@@ -32,10 +32,10 @@ A failure does not stop the other checks. Thus the output shows the faults of ev
 | Name | What `check.py` and `layout.py` remove |
 | --- | --- |
 | `cla` | The files `cla.md`, `.github/workflows/cla.yml` and `docs/contributing/agreement.md` are not needed. |
-| `licence` | `licence.py` does not run, and the file `LICENSES/AGPL-3.0-only.txt` is not needed. |
+| `license` | `license.py` does not run, and the file `LICENSES/AGPL-3.0-only.txt` is not needed. |
 | `workflows` | `workflows.py` does not run, and the 4 workflows of `.github/workflows` are not needed. |
 
-A different name stops the check: `[check] without names <name>, and it takes cla, licence, workflows`.
+A different name stops the check: `[check] without names <name>, and it takes cla, license, workflows`.
 
 ## scope
 

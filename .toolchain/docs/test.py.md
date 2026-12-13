@@ -89,14 +89,14 @@ Else `main` does these steps:
 5. With `--part`, it keeps only the groups of the named parts. With `--group`, it keeps only the named groups. With `-k`, it keeps only the cases whose name contains the text.
 6. If a case states `fail` or `sweep`, it makes the run `fail`: *A changed run*, with `failed` of `fail.py`.
 7. It runs the groups, one time for each round of `--rounds`. Before each round of 2 rounds or more, it writes `round <n> of <rounds>`.
-8. With no `--break`, `--toolchain` or `-k`, it checks the messages of the code with `check_messages` of `said.py`.
+8. With no `--break`, `--toolchain` or `-k`, it checks the messages of the code with `check_messages` of `messages.py`.
 
 With `--break`, the false variant of a case tells if the case states `fail` or `sweep` at step 6.
 The number of copies is `--copies`, or `[test] copies`. If neither gives it, `main` stops: `.toolchain/project.toml: write [test] copies`.
 The number of workers is `--workers`, or `[test] workers`, or the count of the processors: *The workers*.
 
 `main` stops at step 7 if a case failed. Thus step 8 runs only if each case passed.
-`.toolchain/docs/said.py.md` gives the checks of step 8.
+`.toolchain/docs/messages.py.md` gives the checks of step 8.
 
 `.toolchain/docs/workflows.py.md`, *The workflows*, tells which workflow runs the cases of the toolchain on each target.
 
@@ -266,7 +266,7 @@ After each group, it writes the number of its cases and the number of the cases 
 
 Unless the options of the run are `--break`, `--toolchain` or `-k`, `test` then writes `<out>/said.txt`.
 The file holds the output of each command and of each helper, in the order of the cases.
-`said.py` reads it. A run with `--break` writes no `said.txt`, because a false variant does not run as the project runs.
+`messages.py` reads it. A run with `--break` writes no `said.txt`, because a false variant does not run as the project runs.
 If a case failed, `test` stops with the names of the cases that failed, after it writes `said.txt`.
 
 ## Claims

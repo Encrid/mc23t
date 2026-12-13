@@ -7,7 +7,7 @@ python .toolchain/tools/python_style.py [--root <folder>]
 ```
 
 `check` runs it after `calls.py`: `.toolchain/docs/check.py.md`.
-It checks each file of `.toolchain/tools` and of `tools` whose name ends with `.py`. `text.py` checks the rule P1.
+It checks each file of `.toolchain/tools` and of `tools` whose name ends with `.py`. `content.py` checks the rule P1.
 
 ## The checks
 

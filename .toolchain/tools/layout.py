@@ -21,7 +21,7 @@ ALLOWED = (r'architecture\.md|docs/contributing/coding_style_cxx\.md|REUSE\.toml
            r'|\.toolchain/runtime/[^/]+\.[ch]|(?:docs/extern|docs/intern|include)/\.gitkeep'
            r'|docs/(?!contributing/|extern/|intern/|tools/).+')
 SWITCHED = {'cla': ('.github/workflows/cla.yml', 'cla.md', 'docs/contributing/agreement.md'),
-            'licence': (LICENSE,),
+            'license': (LICENSE,),
             'workflows': ('.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/cla.yml',
                           '.github/workflows/warm.yml')}
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
