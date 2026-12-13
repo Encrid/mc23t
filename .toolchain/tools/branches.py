@@ -12,8 +12,11 @@ DECIDED = {'IfStmt': 0, 'WhileStmt': 0, 'DoStmt': 1, 'ConditionalOperator': 0, '
 LOGICAL = ('&&', '||')
 UNMEASURED = ('ConstantExpr', 'UnaryExprOrTypeTraitExpr', 'GenericSelectionExpr', 'StaticAssertDecl', 'EnumDecl')
 WRAPPERS = ('ParenExpr', 'ImplicitCastExpr')
-SAID = {'function': ['no case calls this function'], 'case': ['no case reaches this case'],
-        'condition': ['no case makes this condition false', 'no case makes this condition true']}
+OUTCOMES = {'true': 'no case makes this condition true',
+            'false': 'no case makes this condition false',
+            'function': 'no case calls this function',
+            'case': 'no case reaches this case'}
+SIDES = {'function': ('function',), 'case': ('case',), 'condition': ('false', 'true')}
 TOP = r'''#ifdef __wasm__
 [[gnu::section("c23b"), gnu::used]] static struct {
     unsigned bits;
@@ -324,15 +327,11 @@ def joined(probes, hits):
             for name, (start, bits) in found.items()}
 
 
-BRANCH_SIDE = {'true': 'no case makes this condition true',
-               'false': 'no case makes this condition false',
-               'function': 'no case calls this function',
-               'case': 'no case reaches this case'}
 MACRO = 'is in a macro, and is not measured'
 
 
 def sided(side, said):
-    return BRANCH_SIDE.get(side) == said or (side == 'macro' and said.endswith(MACRO))
+    return OUTCOMES.get(side) == said or (side == 'macro' and said.endswith(MACRO))
 
 
 def matched(entry, system, name, line, col, said):
@@ -352,7 +351,7 @@ def reported(probes, gaps, hits, excepted=(), system=None, named=()):
     for name, rows in probes.items():
         bits = seen[name]
         for number, row in enumerate(rows):
-            sides = SAID[row['kind']]
+            sides = [OUTCOMES[side] for side in SIDES[row['kind']]]
             for side, said in zip(range(2 - len(sides), 2), sides):
                 every.append((name, row['line'], row['col'], said))
                 if bits[2 * number + side] == '0':

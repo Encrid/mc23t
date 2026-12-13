@@ -330,40 +330,53 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
     return ends, [use.get('claims', {})] + ([helper.get('claims', {})] if helper else []), mine
 
 
+def lacks_of(config, group):
+    return [rule['lacks'] for rule in config['test'].get('rule', []) if group not in rule.get('exempt', [])]
+
+
+def refused(config, run):
+    ends, _, mine = run
+    if mine[WROTE]:
+        return 'wrote into the build output %s' % ', '.join(mine[WROTE])
+    if any(code is None for code, _ in ends):
+        return 'did not end in %d seconds' % config['test']['timeout']
+    return None
+
+
+def graded(held, broken):
+    if broken:
+        return not held, 'still as written' if held else 'fails, as it must'
+    return held, 'as written' if held else 'differs'
+
+
 def judged(config, group, broken, run):
     ends, claims, mine = run
-    if mine[WROTE]:
-        return False, 'wrote into the build output %s' % ', '.join(mine[WROTE]), ends
-    lacks = [rule['lacks'] for rule in config['test'].get('rule', []) if group not in rule.get('exempt', [])]
-    if any(code is None for code, _ in ends):
-        return False, 'did not end in %d seconds' % config['test']['timeout'], ends
+    why = refused(config, run)
+    if why:
+        return False, why, ends
+    lacks = lacks_of(config, group)
     held = all(holds(claim, lacks, code, said, mine) for claim, (code, said) in zip(claims, ends))
-    if broken:
-        return not held, 'still as written' if held else 'fails, as it must', ends
-    return held, 'as written' if held else 'differs', ends
+    return graded(held, broken) + (ends,)
 
 
 def answered(config, group, broken, run, rows, order):
     ends, claims, mine = run
     code, said = ends[0]
-    if mine[WROTE]:
-        return [(False, 'wrote into the build output %s' % ', '.join(mine[WROTE]))] * len(rows)
-    lacks = [rule['lacks'] for rule in config['test'].get('rule', []) if group not in rule.get('exempt', [])]
     blocks = said.split('\n\n')[:-1]
-    if any(end is None for end, _ in ends):
-        return [(False, 'did not end in %d seconds' % config['test']['timeout'])] * len(rows)
-    if len(blocks) > len(rows):
-        return [(False, 'is one of %d rows, and the command gave %d answers' % (len(rows), len(blocks)))] * len(rows)
-    if not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(claims, ends)):
-        return [(False, 'is in a run that differs')] * len(rows)
+    why = refused(config, run)
+    if not why and len(blocks) > len(rows):
+        why = 'is one of %d rows, and the command gave %d answers' % (len(rows), len(blocks))
+    lacks = lacks_of(config, group)
+    if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(claims, ends)):
+        why = 'is in a run that differs'
+    if why:
+        return [(False, why)] * len(rows)
     found = [(False, 'has no answer')] * len(rows)
     for place, at in enumerate(order[:len(blocks) + 1]):
         if place == len(blocks):
             found[at] = (False, 'has no answer: the command ended at this row')
             continue
-        held = claimed(rows[at]['claims'], lacks, code, blocks[place], mine)
-        found[at] = (not held, 'still as written' if held else 'fails, as it must') if broken \
-            else (held, 'as written' if held else 'differs')
+        found[at] = graded(claimed(rows[at]['claims'], lacks, code, blocks[place], mine), broken)
     return found
 
 
@@ -376,11 +389,15 @@ def joined(founds, count):
     return rows
 
 
-def raced(config, values, outputs, group, where, case, broken, count, counted, failing, order):
+def copied(config, values, outputs, group, where, case, broken, count, counted, failing, order=None):
     wheres = [where] if count == 1 else ['%s/%d' % (where, copy) for copy in range(count)]
     with concurrent.futures.ThreadPoolExecutor(count) as pool:
-        runs = list(pool.map(lambda place: tried(config, values, outputs, place, case, broken, counted, failing,
+        return list(pool.map(lambda place: tried(config, values, outputs, place, case, broken, counted, failing,
                                                  owner(config, group), order), wheres))
+
+
+def raced(config, values, outputs, group, where, case, broken, count, counted, failing, order):
+    runs = copied(config, values, outputs, group, where, case, broken, count, counted, failing, order)
     founds = [answered(config, group, broken, run, case['rows'], order) for run in runs]
     failed = [run for run, found in zip(runs, founds) if not all(ok for ok, _ in found)]
     return joined(founds, count), (failed or runs)[0][0]
@@ -401,11 +418,7 @@ def tabled(config, values, outputs, group, index, case, broken, copies, counted=
 
 def verdict(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
     count = 1 if case.get('alone') else copies
-    where = '%s/%d' % (group, index)
-    wheres = [where] if count == 1 else ['%s/%d' % (where, copy) for copy in range(count)]
-    with concurrent.futures.ThreadPoolExecutor(count) as pool:
-        runs = list(pool.map(lambda where: tried(config, values, outputs, where, case, broken, counted, failing,
-                                                 owner(config, group)), wheres))
+    runs = copied(config, values, outputs, group, '%s/%d' % (group, index), case, broken, count, counted, failing)
     verdicts = [judged(config, group, broken, run) for run in runs]
     bad = [one for one in verdicts if not one[0]]
     if not bad:

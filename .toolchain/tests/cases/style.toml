@@ -639,7 +639,7 @@ union {
     float f;
     uint32_t u;
 } const BITS = {1.0f};
-static const _Atomic struct {
+static const volatile struct {
     int a;
 } SHARED = {1};
 alignas(16) static const struct {
@@ -847,3 +847,12 @@ int long_one(void)
     g();
 }
 '''
+
+[[case]]
+name = "an exception of the toolchain excuses a file of the runtime"
+run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/p"]
+folders = { "{case}/p/.toolchain/runtime" = [".toolchain/runtime/windows_x86_64_stack.c", ".toolchain/runtime/windows_x86_64.h"] }
+files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\"]\n" }
+claims = { status = 0, line = ["no fault in 2 files"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/q"], folders = { "{case}/q/.toolchain/other" = [".toolchain/runtime/windows_x86_64_stack.c", ".toolchain/runtime/windows_x86_64.h"] }, files = { "{case}/q/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\"]\n" } }
+
