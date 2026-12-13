@@ -8,10 +8,10 @@ The command `check` runs it.
 | Workflow | When it runs | What it does |
 | --- | --- | --- |
 | `ci.yml` | On each pull request. | On each target, it runs the five commands and `pack`, as *The jobs of ci.yml* tells. `docs/contributing/pull_request.md`, *Before you open a pull request*, gives the five commands. |
-| `cla.yml` | When `ci` starts on a pull request, and on each new comment of a pull request. | It runs `cla`, which asks the author to sign `cla.md`, and sets the status `cla`. |
+| `cla.yml` | When `ci` or `toolchain` starts on a pull request, and on each new comment of a pull request. | It runs `cla`, which asks the author to sign `cla.md`, and sets the status `cla`. |
 | `release.yml` | On each push of a tag `v*` or `*-v*`. | It makes the release of the project or of a part, as *The release* tells. |
 | `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `build`, and saves the cache of zig: *The cache of zig*. |
-| `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On a pull request into `main`, it also runs `test --toolchain --break`. |
+| `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py`. On a pull request into `main`, it also runs `test --toolchain --break`. |
 
 No workflow runs on the push of a branch. A change reaches `dev` or `main` only through a pull request, and the pull request runs the workflows.
 The step `Runner` of `ci.yml` and of `release.yml` gives the runner what the cases need: `.toolchain/docs/runner.py.md`.
@@ -32,6 +32,7 @@ The step keeps the output of `scope.py` in a variable first. Thus a fault of the
 The variable `PYTHONUNBUFFERED` makes the runner write each line at once. Thus a job that stops at its limit still shows its last case.
 
 The job `check` runs one time. It waits for all the jobs of `gate`, and passes only if each of them passed.
+Then it runs `repository.py` with the token of the run: `.toolchain/docs/repository.py.md`.
 The rules of the branches `dev` and `main` ask for the one name `check`. Thus a change of the targets does not change the rules.
 
 ## The cache of zig
@@ -41,9 +42,9 @@ Thus each other file that git does not track goes. A runner that keeps its works
 
 zig hashes the content of each input, and `fetch` checks the stamp of each source. Thus a kept cache or source gives the same result as a new one.
 A hosted runner of GitHub starts each job with an empty workspace, so it keeps nothing, and `actions/cache` gives it the global cache.
-`release.yml` cleans its whole workspace, so that a release comes from no kept file.
+`release.yml` keeps no cache and no workspace, so that a release comes from no kept file.
 
-The jobs of `ci.yml`, `release.yml` and `warm.yml` keep the global cache of zig with `actions/cache`.
+The jobs of `ci.yml` and `warm.yml` keep the global cache of zig with `actions/cache`.
 Its folder is `[build] cache` of `.toolchain/toolchain.toml`.
 
 The key is the digest of `.toolchain/toolchain.toml`, `.toolchain/graph.zig`, `.toolchain/config` and `.toolchain/runtime`, and the target.
@@ -55,15 +56,18 @@ Thus each pull request into `dev` starts with the cache of `warm.yml`.
 
 `release.yml` runs on the tag of a release: `docs/contributing/pull_request.md`, *The release*.
 It gives the tag to the tools with `--tag`. A tag `<part>-v<major>.<minor>.<patch>` names a part, and a tag `v<major>.<minor>.<patch>` names the project.
-`release.yml` does these steps:
+`release.yml` has 4 jobs. Each job gets only the permissions that it needs.
 
-1. It makes a draft release, with the name of the tag.
-2. On each target of its matrix, it prepares the runner with `runner.py`, then runs `fetch` and `pack --target <target>`. It runs no test, because the pull request from `dev` into `main` tested the tree of the tag.
-3. On each target, it adds the zip of the target to the draft.
-4. It runs `join`, which joins the zips of the targets of the part of the tag. For the tag of the project, `join` joins nothing.
-5. For the tag of the project, it adds `sha256.txt`, with the sha256 of each zip, to the draft.
-6. For the tag of a part, it removes the zips of the targets from the draft. It adds `<name>.zip` and its `sha256.txt` in their place.
-7. It publishes the release. The title of the release of a part is `<name> v<major>.<minor>.<patch>`, and it is not the latest release.
+1. `verify`, which can only read, checks the tag. It stops if the tag is not annotated, or is not on a merge commit of `main`. It also stops on a message with no release notes.
+   Then it prepares the runner of `x86_64-linux-gnu`, and runs `fetch`, `check` and `test`.
+2. `pack`, which can only read, runs `fetch` and `pack --target <target>` on each target of its matrix. It keeps the zip of the target as an artifact of the run.
+3. `join`, which can only read, runs `join`, which joins the zips of the targets of the part of the tag. For the tag of the project, `join` joins nothing.
+   It writes `sha256.txt` with the sha256 of each zip of the release, and the title of the release.
+4. `publish` runs no code of the project. It signs the provenance of each zip with `actions/attest-build-provenance`.
+   Then it makes the release with the zips and `sha256.txt`. The notes of the release come from the message of the tag.
+
+The title of the release of a part is `<name> v<major>.<minor>.<patch>`, and it is not the latest release.
+The provenance gives SLSA Build level 2: GitHub signs where, when and from which commit each zip was built. `gh attestation verify <zip> --repo <owner>/<repository>` checks it.
 
 Thus the release of a part has 2 files: `<name>.zip`, with a folder for each target, and `sha256.txt`.
 

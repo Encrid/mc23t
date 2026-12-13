@@ -13,9 +13,9 @@ targets = ["x86_64-linux-gnu"]
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 '''
 
@@ -46,16 +46,16 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 '''
 
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 */
 '''
 
@@ -99,9 +99,9 @@ why = "The case needs a long function."
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 static int long_one(void)
 {
@@ -157,18 +157,18 @@ why = "The case needs a long function."
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 '''
 
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 static int long_one(void)
 {
@@ -228,9 +228,9 @@ why = "The case needs an exception for a file that is not there."
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 '''
 
@@ -249,9 +249,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 static int pick(int a)
 {
@@ -270,9 +270,9 @@ static int use(int a)
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 static int pick(int a)
 {
@@ -300,9 +300,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 static double sum_of(double *from)
 {
@@ -317,9 +317,9 @@ static double sum_of(double *from)
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 static double sum_of(double *from)
 {
@@ -343,9 +343,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 static double scale(double x)
 {
@@ -356,9 +356,9 @@ static double scale(double x)
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 static double scale(double x)
 {
@@ -378,9 +378,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -395,9 +395,9 @@ enum mode;
 [case.false.files]
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -421,9 +421,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -438,9 +438,9 @@ struct rigid {
 [case.false.files]
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -464,9 +464,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -480,9 +480,9 @@ void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
 [case.false.files]
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -505,9 +505,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -523,9 +523,9 @@ void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
 [case.false.files]
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -550,9 +550,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -580,9 +580,9 @@ static const int FIRST, SECOND = 2;
 [case.false.files]
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -619,9 +619,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #include <stdint.h>
 
@@ -661,9 +661,9 @@ static int sized(void)
 '''
 "{case}/p/src/p.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef P_H
     #define P_H
@@ -679,9 +679,9 @@ typedef struct p point_t;
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #include "p.h"
 
@@ -710,9 +710,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/b.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #include "p.h"
 
@@ -730,9 +730,9 @@ static struct p make_point(int a)
 '''
 "{case}/p/src/p.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef P_H
     #define P_H
@@ -748,9 +748,9 @@ typedef struct p point_t;
 [case.false.files]
 "{case}/p/src/b.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #include "p.h"
 

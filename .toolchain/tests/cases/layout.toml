@@ -13,7 +13,7 @@ false = { files = { "{case}/project/notes.txt" = "" } }
 "{case}/project/.gitattributes" = ""
 "{case}/project/.gitignore" = ""
 "{case}/project/cla.md" = ""
-"{case}/project/license" = ""
+"{case}/project/LICENSES/AGPL-3.0-only.txt" = ""
 "{case}/project/project.py" = ""
 "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n"
 "{case}/project/readme.md" = ""
@@ -67,8 +67,8 @@ false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{ca
 name = "a file that the layout needs"
 run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
 files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" }
-claims = { status = 1, line = ["license: the layout needs this file"] }
-false = { files = { "{case}/project/license" = "" } }
+claims = { status = 1, line = ["LICENSES/AGPL-3.0-only.txt: the layout needs this file"] }
+false = { files = { "{case}/project/LICENSES/AGPL-3.0-only.txt" = "" } }
 
 [[case]]
 name = "the guide of the needs that the layout needs"
@@ -130,7 +130,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{ca
 name = "the documents of a part are in the folders of the part"
 run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
 files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/include/video/video.h" = "", "{case}/project/docs/extern/video/video.h.md" = "# include/video/video.h\n", "{case}/project/src/video/window.c" = "", "{case}/project/docs/intern/video/window.c.md" = "# src/video/window.c\n", "{case}/project/src/mouse/window.c" = "", "{case}/project/docs/intern/mouse/window.c.md" = "# src/mouse/window.c\n" }
-claims = { status = 1, line = ["license: the layout needs this file"], lacks = ["video", "mouse"] }
+claims = { status = 1, line = ["LICENSES/AGPL-3.0-only.txt: the layout needs this file"], lacks = ["video", "mouse"] }
 false = { files = { "{case}/project/docs/intern/mouse/window.c.md" = "# src/video/window.c\n" } }
 
 

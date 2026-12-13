@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -52,6 +53,11 @@ jobs:
         with:
           path: build/zig-cache/global
           key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}
+      - name: Repository
+        if: matrix.target == 'x86_64-linux-gnu'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .toolchain/tools/repository.py
       - name: Fetch
         run: python project.py fetch --toolchain
       - name: Toolchain

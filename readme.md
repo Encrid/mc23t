@@ -2,6 +2,11 @@
 
 One line that tells what the project does.
 
+## Security
+
+Report a vulnerability in private: https://github.com/Encrid/mc23t/security/advisories/new.
+Do not write a vulnerability in a public issue.
+
 ## Install
 
 Python 3.11.4 or a later version.
@@ -23,6 +28,8 @@ Python 3.11.4 or a later version.
 
 ## Contributing
 
+Report a bug or ask for a change in an issue: https://github.com/Encrid/mc23t/issues.
+
 | Document | Content |
 | --- | --- |
 | `docs/contributing/needs.md` | The needs that each decision meets. |
@@ -37,5 +44,5 @@ Python 3.11.4 or a later version.
 
 ## License
 
-The GNU Affero General Public License, version 3 only. The file `license` holds the text.
+The GNU Affero General Public License, version 3 only. The file `LICENSES/AGPL-3.0-only.txt` holds the text.
 Each source of third-party code has its notice in `third_party/<source>/license`.

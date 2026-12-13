@@ -231,7 +231,7 @@ The build makes each artifact in the scratch folder `out`. A built binary is not
 2. each header of `headers` of each table of `[compose]`, in the folder `into`, at its path from the folder `from`,
 3. each asset of `assets` of each table of `[compose]`, at the top of `dist`.
 
-It also copies `license`, and `license` of each folder of `third_party`, at their paths from the root.
+It also copies each file `LICENSES/*.txt`, and `license` of each folder of `third_party`, at their paths from the root.
 The deliverable of a part holds only the licences of the folders of its `third_party`.
 The deliverable of a part also holds its readme, `docs/usage/<folder>.md`, as `readme.md` at its top.
 `composed` stops if such a folder has no licence: `third_party/<folder>/license is not there, and the deliverable needs it`.
@@ -239,7 +239,7 @@ The deliverable of a part also holds its readme, `docs/usage/<folder>.md`, as `r
 `.toolchain/docs/project.toml.md`, *[compose]*, tells the keys `from`, `headers`, `into` and `assets`.
 
 With `--leave <name>`, `composed` does not copy the file `<name>` into `dist`, and does not write its path.
-`<name>` is a path that `composed` writes, for example `license`.
+`<name>` is a path that `composed` writes, for example `LICENSES/AGPL-3.0-only.txt`.
 `composed` stops if the deliverable holds no such file: `--leave <name>: the deliverable holds no <name>`.
 Thus the false variant of a case can make a zip that lacks one file.
 

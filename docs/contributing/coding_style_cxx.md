@@ -59,9 +59,9 @@ A file of C++ writes the notice between `/*` and `*/`, with each line after `** 
 
 ```text
 /*
-** Copyright (C) <year> <holder>
+** SPDX-FileCopyrightText: <year> <holder>
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 ```
 
@@ -72,10 +72,10 @@ If a file holds code of a different holder, add a line of the copyright for that
 
 ```text
 /*
-** Copyright (C) 2026 <holder>
-** Copyright (C) 2005-2020 Rich Felker, et al. (musl, MIT)
+** SPDX-FileCopyrightText: 2026 <holder>
+** SPDX-FileCopyrightText: 2005-2020 Rich Felker, et al. (musl, MIT)
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 ```
 

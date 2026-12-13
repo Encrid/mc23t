@@ -132,3 +132,39 @@ Conclusion: `.toolchain/runtime/outcomes.h` uses `atomic_uchar` and `atomic_stor
 | --- | --- |
 | An exception for `_Atomic`. | The named type is the same type, and the header then follows its own guide. |
 
+### The REUSE tags
+
+Conclusion: `.toolchain/header.txt` gives the tags `SPDX-FileCopyrightText` and `SPDX-License-Identifier: AGPL-3.0-only`. The text of the licence is `LICENSES/AGPL-3.0-only.txt`. `REUSE.toml` gives the tags to each file with no notice.
+
+| Rejected option | Reason |
+| --- | --- |
+| Keep the notice in prose and `license` at the root. | A program cannot read the licence of a file from prose, and the REUSE specification 3.3 names the folder `LICENSES`. |
+| A file `<name>.license` beside each file with no notice. | It doubles the count of files. One annotation of `REUSE.toml` covers them, and a notice in a file still wins. |
+
+### The provenance of a release
+
+Conclusion: the job `publish` of `release.yml` signs the provenance of each zip with `actions/attest-build-provenance`. This gives SLSA Build level 2. No job of a release reads a cache.
+
+| Rejected option | Reason |
+| --- | --- |
+| SLSA Build level 3 with a reusable workflow that builds and signs. | The builder must run the build itself. Its pinned images give no zig and no runner of the 6 targets, so each project would build twice. |
+| Sign the zips with a key of the project. | A key needs a store and a rotation. The provenance of GitHub ties each zip to its commit and its workflow with no key. |
+
+### The gate of a release
+
+Conclusion: the job `verify` of `release.yml` checks that the tag is annotated, is on a merge commit of `main`, and has release notes. It then runs `check` and `test`. Only the job `publish`, which runs no code of the project, can write.
+
+| Rejected option | Reason |
+| --- | --- |
+| Trust the pull request from `dev` into `main`. | Any person who can push a tag can release, also a tag on a commit that no pull request tested. |
+| Notes from the titles of the pull requests. | The owner decides what a release tells its users. The message of the annotated tag already holds the words of the owner. |
+| Notes on each fixed vulnerability. | The OpenSSF criterion `release_notes_vulns` applies only when the notes name a vulnerability. The section Security of the readme gives the private path of a report. |
+
+### The settings of the repository
+
+Conclusion: `repository.py` checks the rulesets, the merge methods, the default branch, the branch of the signatures and the private reports with `gh api`. The workflow `toolchain` runs it, and `check --remote` runs it with the token of an owner.
+
+| Rejected option | Reason |
+| --- | --- |
+| Write the settings only in `docs/contributing`. | A setting can change in the page of the repository with no pull request, and no check sees it. |
+| Fail on a setting that the token of a run cannot read. | The token of a run cannot read each setting, so each run would fail. `check --remote` reads them all. |

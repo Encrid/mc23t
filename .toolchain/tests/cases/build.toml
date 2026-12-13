@@ -19,20 +19,20 @@ false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{roo
 [[case]]
 name = "a package in a zip"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack"]
-claims = { status = 0, line = ["{case}/out/built-{target}.zip", "greet{library}", "greet_static.a", "include/greet.h", "include/sub/extra.h", "license", "third_party/sample/license", "package proof: built ran"], matches_not = ["(?m)^greeter_static/"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "license"] }
+claims = { status = 0, line = ["{case}/out/built-{target}.zip", "greet{library}", "greet_static.a", "include/greet.h", "include/sub/extra.h", "LICENSES/AGPL-3.0-only.txt", "third_party/sample/license", "package proof: built ran"], matches_not = ["(?m)^greeter_static/"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "LICENSES/AGPL-3.0-only.txt"] }
 
 [[case]]
 name = "a file that --leave names is not in the deliverable and not in the zip"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "license"]
-claims = { status = 0, line = ["{case}/out/built-{target}.zip", "third_party/sample/license", "package proof: built ran"], matches_not = ["(?m)^license$"] }
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "LICENSES/AGPL-3.0-only.txt"]
+claims = { status = 0, line = ["{case}/out/built-{target}.zip", "third_party/sample/license", "package proof: built ran"], matches_not = ["(?m)^LICENSES/"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "third_party/sample/license"] }
 
 [[case]]
 name = "a --leave of a file that the deliverable does not hold is refused"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--leave", "none.txt"]
 claims = { status = 1, has = ["build.py: --leave none.txt: the deliverable holds no none.txt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--leave", "license"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--leave", "LICENSES/AGPL-3.0-only.txt"] }
 
 [[case]]
 name = "the proof links the files of [package] link"
@@ -329,7 +329,7 @@ false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\
 [[case]]
 name = "a pack of a part writes the zip of the part"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--pack", "--part", "beta"]
-claims = { status = 0, line = ["{case}/out/Family-Beta-{target}.zip", "beta.txt", "include/beta.h", "license", "package proof: Family-Beta ran"], matches_not = ["(?m)^alpha[.]txt$", "(?m)^third_party/"] }
+claims = { status = 0, line = ["{case}/out/Family-Beta-{target}.zip", "beta.txt", "include/beta.h", "LICENSES/AGPL-3.0-only.txt", "package proof: Family-Beta ran"], matches_not = ["(?m)^alpha[.]txt$", "(?m)^third_party/"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--pack", "--part", "alpha"] }
 
 [[case]]
@@ -410,7 +410,7 @@ false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\
 [[case]]
 name = "the variable toolchain names the toolchain of the tools"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/toolchained", "--out", "{case}/out"]
-claims = { status = 0, files = { "{case}/out/{target}/notice.txt" = "Under the GNU Affero General Public License" } }
+claims = { status = 0, files = { "{case}/out/{target}/notice.txt" = "SPDX-License-Identifier: AGPL-3.0-only" } }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/toolchained", "--out", "{case}/out", "--set", "place=other"] }
 
 [[case]]
