@@ -99,6 +99,8 @@ There are six targets: three operating systems on two types of processor. Each p
 | `stack` | The flag of the linker for the size of the stack. |
 | `errno` | The flag that tells if a function of the math library sets `errno`. |
 | `runtime` | The sources that each shared library of the target adds to its own: `.toolchain/docs/windows_x86_64.h.md`. Only `x86_64-windows-gnu` has them. Each other target states an empty list. |
+| `guard` | The sources that give each program and each shared library of the target its guard of the stack: `.toolchain/docs/windows_guard.c.md`. Only the 2 targets of Windows have them. Each other target states an empty list. |
+| `guard_libraries` | The libraries of the system that `guard` imports from. Only the 2 targets of Windows have them. |
 
 `.toolchain/docs/windows_x86_64.h.md`, *Why*, tells why only `x86_64-windows-gnu` needs a runtime.
 
@@ -106,8 +108,8 @@ There are six targets: three operating systems on two types of processor. Each p
 
 | Kind | Output | Steps |
 | --- | --- | --- |
-| `program` | `{name}{exe}` | `each`: `zig cc -c` compiles one source. Then `zig cc` links the objects with the files of `link`. |
-| `library` | `{name}{library}` | `each`: `zig cc -c` compiles one source, with `{pic}`. Then `zig cc -shared` links the objects, and compiles `runtime`, into a shared library. A program gets no `runtime`. |
+| `program` | `{name}{exe}` | `each`: `zig cc -c` compiles one source. Then `zig cc` links the objects with the files of `link`, and compiles `guard`. |
+| `library` | `{name}{library}` | `each`: `zig cc -c` compiles one source, with `{pic}`. Then `zig cc -shared` links the objects, and compiles `runtime` and `guard`, into a shared library. A program gets no `runtime`. |
 | `archive` | `{name}.a` | `each`: `zig cc -c` compiles one source. Then `zig build-lib -static` puts the objects into a static library, with `{strip}`. Without `-fstrip`, zig asks the compiler for CodeView, and each object of a Windows archive holds its own path. |
 
 Each step `each` passes `-MD -MF {deps}`, so zig knows the headers of each source.

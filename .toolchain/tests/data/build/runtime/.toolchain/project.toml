@@ -6,6 +6,12 @@ targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-mac
 timeout = 60
 copies = 1
 
+[kinds.bare_program]
+output = "{name}{exe}"
+steps = [
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "{define}", "{defines}", "{include}", "{sources}", "{link}", "{flags}", "-o", "{output}"] },
+]
+
 [kinds.bare_library]
 output = "{name}{library}"
 steps = [
@@ -36,3 +42,26 @@ sources = ["src/checker.c", "src/{system}/guard.c"]
 include = ["src"]
 link = ["{out}/checked{library}"]
 beside = ["{out}/checked{library}"]
+
+[[artifact]]
+name = "smashed"
+kind = "library"
+sources = ["src/smashed.c"]
+include = ["src"]
+
+[[artifact]]
+name = "smasher"
+kind = "program"
+sources = ["src/smasher.c"]
+include = ["src"]
+link = ["{out}/smashed{library}"]
+
+[[artifact]]
+name = "guarded"
+kind = "program"
+sources = ["src/guarded.c"]
+
+[[artifact]]
+name = "bare_guarded"
+kind = "bare_program"
+sources = ["src/guarded.c"]

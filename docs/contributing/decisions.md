@@ -302,7 +302,7 @@ Conclusion: the JPL Institutional Coding Standard for C, D-60411, is covered as 
 | 1 | Met, with recorded deviations | `-std=c23 -pedantic-errors`, and the exceptions of A4 and A5. |
 | 3 | Met in part | C5 refuses a loop with no condition. A person checks the bound of the other loops. |
 | 6, 7, 8, 9 | Rejected | The template has no task. The OS layer of a project gives the tasks, and its review checks them. |
-| 10 | Met in part | The debug build has `-fstack-protector-strong` and the sanitizers. The release build has no protector. |
+| 10 | Met | Each build has `-fstack-protector-strong`, and the debug build has the sanitizers: *The guard of the stack*. |
 | 12 | Met | V5. |
 | 15 | Met in part | F8 needs assertions. A person checks the values that a function gets. |
 | 17 | Met | A2. |
@@ -313,6 +313,21 @@ Conclusion: the JPL Institutional Coding Standard for C, D-60411, is covered as 
 | 27, 28 | Met | V4 refuses 3 levels of `->`, and a `typedef` of a pointer. A person checks a dereference in a macro. |
 | 29, 30 | Met in part | V4 and G4 check the pointers to a function. `-Wextra -Werror` refuses most casts of them. |
 | 31 | Met | H6. |
+
+### The guard of the stack
+
+Conclusion: each build has `-fstack-protector-strong`. Each program and each shared library of Windows gets its guard from `.toolchain/runtime/windows_guard.c`: `.toolchain/docs/windows_guard.c.md`.
+
+The guard of zig, in `compiler_rt/ssp.zig`, is a constant, and its failure is a panic.
+Linux and macOS take a random guard from their C library, so only Windows needs the file.
+On `x86_64-windows-gnu`, the guard of zig also made each shared library link the whole compiler_rt, 72 KB in place of 11 KB.
+The cases of `build` show that a program and a library stop before they return, and that each run has its own guard.
+
+| Rejected | Why |
+| --- | --- |
+| No guard in the release build | The release build ran with no check of a frame, and a shared library of Windows was 72 KB. |
+| The guard of zig | Each binary has the same guard, so a write past a buffer can write the guard too. |
+| `__fastfail` in assembly | It is 2 codes, one for each processor. `RaiseFailFastException` is one documented call. |
 
 ### The coverage of the OpenSSF badge
 
@@ -329,7 +344,7 @@ Conclusion: the template meets the criteria of the passing level that a template
 | `build_standard_variables`, `installation_common`, `installation_standard_variables` | Rejected | A project installs a zip with `[[source]]`, and not with a system installer. |
 | `dependency_monitoring` | Rejected | Each source has a pinned sha256. An update is a change of the configuration, with its review. |
 | `version_tags_signed` | Rejected | The release has the signed provenance of SLSA: *The provenance of a release*. |
-| `hardening` | Met in part | The flags of `language` and the debug build. The release build has no stack protector. |
+| `hardening` | Met | The flags of `language`, the sanitizers of the debug build, and the guard of the stack of each build: *The guard of the stack*. |
 | `achieve_passing`, `achieve_silver` | Rejected for the template | A badge is for a project with users. |
 
 ### The coverage of REUSE
