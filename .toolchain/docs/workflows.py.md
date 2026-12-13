@@ -9,6 +9,7 @@ The command `check` runs it.
 | --- | --- | --- |
 | `ci.yml` | On each pull request. | On each target, it runs the five commands and `pack`, as *The jobs of ci.yml* tells. `docs/contributing/pull_request.md`, *Before you open a pull request*, gives the five commands. |
 | `cla.yml` | When `ci` or `toolchain` starts on a pull request, and on each new comment of a pull request. | It runs `cla`, which asks the author to sign `cla.md`, and sets the status `cla`. |
+| `pull_request.yml` | On each pull request: when it opens, and on each new title, description or commit. | It runs `commits.py --event`, which checks the title and the headings of the description: `.toolchain/docs/commits.py.md`, *The pull request*. |
 | `release.yml` | On each push of a tag `v*` or `*-v*`. | It makes the release of the project or of a part, as *The release* tells. |
 | `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `build`, and saves the cache of zig: *The cache of zig*. |
 | `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py` and `fetch --llvm`. On a pull request into `main`, it also runs `test --toolchain --break`. |

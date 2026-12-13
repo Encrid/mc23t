@@ -11,6 +11,12 @@
     #include <stddef.h>
     #include <stdlib.h>
 
+    #ifndef _WIN32
+        #include <fcntl.h>
+        #include <sys/mman.h>
+        #include <unistd.h>
+    #endif
+
     #ifdef _WIN32
 
 int c23_outcomes_open(const char *path, int flags, ...) __asm__("_open");
@@ -28,10 +34,6 @@ void *c23_outcomes_create_mapping(void *file, void *security,
 void *c23_outcomes_map_view(void *mapping, unsigned long access,
     unsigned long offset_high, unsigned long offset_low, size_t size)
     __asm__("MapViewOfFile");
-    #else
-        #include <fcntl.h>
-        #include <sys/mman.h>
-        #include <unistd.h>
     #endif
 
 typedef struct {

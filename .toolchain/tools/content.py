@@ -50,6 +50,8 @@ def faults(path, data, pattern, unicode):
                                 for n, line in enumerate(data.split(b'\n'), 1) if not line.isascii()]
     if path.endswith('.py'):
         found += python(text, pattern)
+    if path.endswith('.zig') and not re.compile(header('//')).match(text):
+        found.append((1, 'the file does not start with the legal notice'))
     if path.endswith(('.toml', '.yml')):
         found += [(text.count('\n', 0, m.start()) + 1, 'a comment') for m in QUOTED.finditer(text) if m.group() == '#']
     if path.endswith('.md'):

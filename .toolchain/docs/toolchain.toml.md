@@ -192,3 +192,5 @@ These keys are the tags and the limits of the documents. The check of the docume
 | --- | --- |
 | `types` | The types that the line of a commit can have, for `.toolchain/tools/commits.py`. |
 | `words` | The maximum number of words in the description of a commit. |
+| `verbs` | The verbs that can start the description of a commit, in their base form. |
+| `headings` | The headings that the description of a pull request has, in this order. |

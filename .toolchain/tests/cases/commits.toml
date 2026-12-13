@@ -64,3 +64,33 @@ name = "a line with no scope"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix: correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
 claims = { status_not = 0, has = ["the line is not type(scope): description"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
+
+[[case]]
+name = "a description that does not start with a verb"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): the sum is right", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
+claims = { status_not = 0, has = ["the description starts with 'the', which is not a verb of [commits] verbs"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
+
+[[case]]
+name = "a pull request with the title and the headings of the guide"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/good.json"]
+claims = { status = 0, line = ["no fault in 1 pull request"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/title.json"] }
+
+[[case]]
+name = "a pull request with a title of a different form"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/title.json"]
+claims = { status = 1, line = ["the title: the line is not type(scope): description", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/good.json"] }
+
+[[case]]
+name = "a pull request with no heading Cases"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/missing.json"]
+claims = { status = 1, line = ["the description has no heading ## Cases", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/good.json"] }
+
+[[case]]
+name = "a pull request with the headings in a different order"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/order.json"]
+claims = { status = 1, line = ["the headings of the description are not in the order Change, Reason, Cases", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/good.json"] }

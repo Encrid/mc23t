@@ -26,6 +26,7 @@ They check the files that `style.py` reads, and the exceptions.
 | an exception with no reason | The exception for `src/a.c` has no `why`. `style.py` writes `.toolchain/project.toml:4: the exception for 'src/a.c' states no why`. | The exception has its `why`. |
 | an exception of a file of the configuration | `.toolchain/config/checks.toml` holds 2 exceptions, and the second one, at line 6, excuses F4 in a file with no long function. `style.py` writes `.toolchain/config/checks.toml:6: F4 the exception for 'src/a.c' excuses nothing`. | `src/a.c` has a body of 21 lines. |
 | an exception of the toolchain excuses a file of the runtime | `folders` copies `windows_x86_64_stack.c` and `windows_x86_64.h` into `.toolchain/runtime`. The exceptions of `.toolchain/toolchain.toml` excuse their A4 and A5: `no fault in 2 files`. | The files are in `.toolchain/other`, which no exception names. |
+| a type with no fixed width | `src/a.c` declares `long many` in `main`. `style.py` writes `src/a.c:8: A2 'long' has no fixed width: use a type such as int32_t or size_t` and `faults: 1`. The signature of `main` and `unsigned char` give no fault. | The variable is `int64_t`, thus `style.py` writes no fault. |
 
 ## Limits
 

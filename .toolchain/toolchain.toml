@@ -195,7 +195,46 @@ own = 6
 [commits]
 types = ["feat", "fix", "refactor", "chore", "docs", "test", "build", "perf", "style", "ci", "revert"]
 words = 20
+verbs = ["accept", "add", "adjust", "allow", "apply", "avoid", "build", "bump", "cache", "call", "cast", "catch",
+    "change", "check", "claim", "clean", "close", "compare", "compile", "copy", "correct", "count", "cover",
+    "create", "declare", "define", "delete", "deprecate", "describe", "detect", "disable", "divide", "document",
+    "drop", "enable", "ensure", "extract", "fetch", "find", "fix", "format", "free", "generate", "give", "guard",
+    "handle", "harden", "hide", "ignore", "implement", "improve", "include", "initialize", "inline", "introduce",
+    "isolate", "join", "keep", "know", "limit", "link", "list", "load", "lower", "make", "map", "mark", "measure",
+    "merge", "migrate", "move", "name", "open", "optimize", "pack", "parse", "pass", "pin", "prepare", "print",
+    "probe", "promote", "protect", "prove", "publish", "raise", "read", "record", "reduce", "refactor", "refuse",
+    "register", "reject", "release", "remove", "rename", "reorder", "replace", "report", "require", "restore",
+    "revert", "rework", "rewrite", "run", "say", "scope", "separate", "set", "show", "sign", "simplify", "skip",
+    "sort", "split", "start", "state", "stop", "store", "strip", "support", "swap", "sync", "take", "tell", "test",
+    "trace", "track", "translate", "turn", "unify", "unpack", "update", "upgrade", "use", "validate", "verify",
+    "warn", "wrap", "write"]
+headings = ["Change", "Reason", "Cases"]
 
+
+[[style.exception]]
+rule = "A2"
+path = ".toolchain/runtime/counts.h"
+why = "The counts are long long, the type of the arrays that leaks.py and rewrite.py write. int64_t is long on Linux, so its pointer is of a different type. A file descriptor is the int of the system."
+
+[[style.exception]]
+rule = "A2"
+path = ".toolchain/runtime/outcomes.h"
+why = "The calls of Windows and of POSIX, and their constants, keep the types that the system gives them."
+
+[[style.exception]]
+rule = "A2"
+path = ".toolchain/runtime/rows.h"
+why = "rows_run calls the function of the row of a test program, which has the form of main: int run(int count, char **words). unsetenv is the function of POSIX."
+
+[[style.exception]]
+rule = "A2"
+path = ".toolchain/runtime/sweep.h"
+why = "putenv is the function of POSIX, which returns an int."
+
+[[style.exception]]
+rule = "A2"
+path = ".toolchain/runtime/windows_x86_64*"
+why = "memset and memcmp have the types that ISO C gives them."
 
 [[style.exception]]
 rule = "A4"

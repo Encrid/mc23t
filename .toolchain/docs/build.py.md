@@ -91,6 +91,8 @@ Then for each configuration of `views`, it composes the deliverable with `compos
 With `--pack`, it then writes the zip with `packed`, and proves the package with `prove`.
 Thus a project with parts gets a deliverable, a zip and a proof for each part.
 
+A project with parts releases each part alone. Thus with a tag `v<major>.<minor>.<patch>`, which names no part, `main` stops: `the project has parts, so the tag <tag> must name a part: <part>-v<major>.<minor>.<patch>`.
+
 ## The graph
 
 `graphed` builds each artifact with `zig build`. zig runs only the steps whose inputs changed, and runs the steps that do not wait for each other at the same time.

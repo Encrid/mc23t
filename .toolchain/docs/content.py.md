@@ -28,6 +28,10 @@ The default of `[check] unicode` is an empty list.
 The message is `<path>:<line>: a character that is not ASCII`.
 `content.py` writes it one time for each line that has such a character.
 
+## The Zig files
+
+A file `.zig` starts with the legal notice of `.toolchain/header.txt`, with `// ` before each line, and `//` for the empty line.
+
 ## The Python files
 
 A file `.py` starts with the legal notice of `.toolchain/header.txt`, each line after `# `:

@@ -9,7 +9,7 @@ from shared import LICENSE, arguments, config_of, document, ours, report
 GUIDES = ('agreement', 'coding_style', 'coding_style_python', 'commits', 'decisions', 'documentation_style', 'needs',
           'pull_request', 'tests')
 NEEDED = (('.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/cla.yml',
-           '.github/workflows/warm.yml', '.gitattributes',
+           '.github/workflows/warm.yml', '.github/workflows/pull_request.yml', '.gitattributes',
            '.gitignore', 'cla.md', LICENSE, 'project.py', '.toolchain/project.toml', 'readme.md')
           + tuple('docs/contributing/%s.md' % guide for guide in GUIDES))
 FOLDERS = ('.toolchain/tools',)
@@ -23,7 +23,7 @@ ALLOWED = (r'architecture\.md|docs/contributing/coding_style_cxx\.md|REUSE\.toml
 SWITCHED = {'cla': ('.github/workflows/cla.yml', 'cla.md', 'docs/contributing/agreement.md'),
             'license': (LICENSE,),
             'workflows': ('.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/cla.yml',
-                          '.github/workflows/warm.yml')}
+                          '.github/workflows/warm.yml', '.github/workflows/pull_request.yml')}
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
 REUSE = re.compile(r'REUSE\.toml|LICENSES/[A-Za-z0-9.+-]+\.txt')
 DOTTED = ('.github', '.gitattributes', '.gitignore', '.gitkeep', '.toolchain')
