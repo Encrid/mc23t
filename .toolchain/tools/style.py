@@ -45,6 +45,8 @@ THREE_LEVELS = re.compile(r'[\w)]\s*(?:\*\s*(?:(?:const|restrict|volatile)\b\s*)
 ENDLESS = re.compile(r'\(\s*(?:true|0*[1-9]\d*[uUlL]*)\s*\)\Z')
 ASSERTION = re.compile(r'\b(?:assert|static_assert)\s*\(')
 FUNCTION_TYPES = set()
+ELSEWHERE = ('C4', 'A6')
+CHECKED = re.compile(r'[a-z]+(?:-[A-Za-z0-9_.]+)+\Z')
 LABELS = re.compile(r'(?:\s*(?:\b__asm(?:__)?\s*\([^()]*\)|\b__attribute__\s*\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\)))+\s*\Z')
 
 
@@ -795,13 +797,17 @@ def main():
         shared.die('the checker itself: %s' % '; '.join(wrong))
     paths = ours()
     declared = prototypes()
-    listed, faults = exceptions.listed(exceptions.entries_of(CONFIG, 'style', ROOT), 'style', RULES)
+    listed, faults = exceptions.listed(mine(exceptions.entries_of(CONFIG, 'style', ROOT)), 'style', RULES)
     found = []
     for path in paths:
         found += check(path, (ROOT / path).read_text(encoding='utf-8'), declared)
     kept = ['%s:%d: %s %s' % (path, line, rule, what) for path, line, rule, what, function in sorted(found)
             if not excused(listed, rule, path, function)]
     shared.report(kept + faults + exceptions.stale(listed), len(paths))
+
+
+def mine(entries):
+    return [entry for entry in entries if entry.get('rule') not in ELSEWHERE and not CHECKED.match(str(entry.get('rule')))]
 
 
 def excused(listed, rule, path, function):

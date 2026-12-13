@@ -60,6 +60,14 @@ jobs:
         run: python .toolchain/tools/repository.py
       - name: Fetch
         run: python project.py fetch --toolchain
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: matrix.target == 'x86_64-linux-gnu'
+        with:
+          path: build/archives/18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          key: llvm-18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+      - name: LLVM
+        if: matrix.target == 'x86_64-linux-gnu'
+        run: python project.py fetch --toolchain --llvm
       - name: Toolchain
         run: python project.py test --toolchain
       - name: Break

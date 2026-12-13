@@ -31,6 +31,8 @@ pub fn build(b: *std.Build) void {
                 made.put(name, run.addPrefixedOutputFileArg(prefix, value)) catch @panic("out of memory");
             } else if (std.mem.eql(u8, kind, "deps")) {
                 _ = run.addPrefixedDepFileOutputArg(prefix, value);
+            } else {
+                @panic("the graph has an argument of an unknown kind");
             }
         }
         if (step.object.get("install")) |install| {

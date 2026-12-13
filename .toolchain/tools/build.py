@@ -21,6 +21,9 @@ CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
 INPUT = '\x01input\x01'
 STAGE = 'stage'
+SANITIZED = 'x86_64-linux-gnu'
+SANITIZERS = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all']
+UNSANITIZED = ('-fno-sanitize=undefined', '-fsanitize=undefined')
 
 
 def tools(config, values):
@@ -42,7 +45,7 @@ def run_in(step, values):
                  output=(root / values['output']).as_posix(), objects=[(root / path).as_posix() for path in values['objects']],
                  link=[(root / path).as_posix() for path in values['link']],
                  archives=[(root / path).as_posix() for path in values['archives']])
-    run(expanded(step['run'], whole), folder)
+    run(sanitized(expanded(step['run'], whole), values), folder)
 
 
 def do(step, values, unstamped):
@@ -50,7 +53,7 @@ def do(step, values, unstamped):
     if 'run' in step and 'cwd' in step:
         run_in(step, values)
     elif 'run' in step:
-        run(expanded(step['run'], values), values['root'])
+        run(sanitized(expanded(step['run'], values), values), values['root'])
     if 'section' in step and not unstamped:
         name = step['section'].encode('utf-8')
         content = leb(len(name)) + name + expand(step['text'], values).encode('utf-8')
@@ -185,7 +188,7 @@ def graphed(config, values, chosen, tree=None):
         objects, inputs = [], makers_of(artifact, mine, makers, index)
         marks = dict(mine, inputs=['--embed-dir=' + INPUT + maker for maker in inputs], **MARKS)
         for number, source in enumerate(mine['sources'] if 'each' in kind else []):
-            argv = expanded(kind['each']['run'], marks)
+            argv = sanitized(expanded(kind['each']['run'], marks), values)
             steps.append({'name': 'c%d_%d' % (index, number), 'program': argv[0], 'cwd': root.as_posix(),
                           'args': [marked(item, source, number) for item in argv[1:]]})
             objects.append(arg('made', 'c%d_%d' % (index, number)))
@@ -473,6 +476,27 @@ def joined(args):
         print(archive.as_posix())
 
 
+def sanitizer(config, home, target):
+    if home != SANITIZED or target != SANITIZED:
+        die('--sanitize builds for %s on a machine of %s only' % (SANITIZED, SANITIZED))
+    folder = fetch.llvm_found(config['llvm']) or die('LLVM %s is not fetched: run fetch --llvm' % config['llvm']['version'])
+    return folder + '/clang'
+
+
+def sanitized(argv, values):
+    if not values.get('clang') or len(argv) < 2 or argv[0] != values['zig'] or argv[1] not in ('cc', 'c++'):
+        return argv
+    kept, skip = [values['clang'] + ('++' if argv[1] == 'c++' else '')], False
+    for word in argv[2:]:
+        if skip:
+            skip = False
+        elif word == '-target':
+            skip = True
+        elif not word.startswith('-mcpu=') and word not in UNSANITIZED:
+            kept.append(word)
+    return kept + SANITIZERS
+
+
 def prepared(args, here=False):
     config = shared.config(args.root, getattr(args, 'toolchain', False))
     home = shared.this_target(config['targets'])
@@ -486,6 +510,8 @@ def prepared(args, here=False):
     os.environ.update({name: str(cache / leaf) for name, leaf in CACHES.items()})
     zig = fetch.zig_found(config['zig']) or die('zig %s is not fetched: run fetch' % config['zig']['version'])
     values = shared.variables(config, args, target, zig)
+    if getattr(args, 'sanitize', False):
+        values['clang'] = sanitizer(config, home, target)
     owned(config)
     values['paths'] = path_defines(config)
     return (kept(config, needed(config, args.part)) if args.part else config), values

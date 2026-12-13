@@ -1,0 +1,13 @@
+[[case]]
+name = "the analyzer finds a null pointer for each target"
+run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{root}/.toolchain/tests/data/analyze/null", "--out", "{case}/out"]
+needs = ["llvm"]
+claims = { status = 1, line = ["src/main.c:5: clang-analyzer-core.NullDereference Array access (from variable 'values') results in a null pointer dereference", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{root}/.toolchain/tests/data/calls/flat", "--out", "{case}/out"] }
+
+[[case]]
+name = "an exception names the check of the analyzer"
+run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{root}/.toolchain/tests/data/analyze/excused", "--out", "{case}/out"]
+needs = ["llvm"]
+claims = { status = 0, line = ["no fault in 1 files"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{root}/.toolchain/tests/data/analyze/null", "--out", "{case}/out"] }

@@ -17,7 +17,7 @@ WAIT = 0.2
 NAME = re.compile(r'\{([a-z_][a-z0-9_]*)(?::([^{}]*))?\}')
 KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
         'case': {'name', 'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold', 'claims', 'false', 'alone',
-                 'ignore', 'rows', 'sweep', 'process', 'systems'},
+                 'ignore', 'rows', 'sweep', 'process', 'systems', 'needs'},
         'row': {'name', 'in', 'claims', 'false'},
         'claim of a row': {'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output'},
         'false': {'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold', 'ignore'},
@@ -199,7 +199,7 @@ def macos_sdk():
 
 def variables(config, args, target, zig):
     build = (args.out or args.root / config['build']['folder']).resolve()
-    sub = target + ('-debug' if args.debug else '')
+    sub = target + ('-debug' if args.debug else '') + ('-sanitize' if getattr(args, 'sanitize', False) else '')
     values = {'root': args.root.as_posix(), 'build': build.as_posix(), 'home': this_target(config['targets']) or '',
               'dist': (build / sub).as_posix(), 'out': (build / sub / 'scratch').as_posix(), 'target': target,
               'python': Path(sys.executable).as_posix(), 'zig': zig, 'toolchain': (HERE / '.toolchain').as_posix()}
@@ -293,6 +293,7 @@ def arguments(*valued, **flags):
     ap.add_argument('--group', action='append')
     ap.add_argument('--tag')
     ap.add_argument('--debug', action='store_true')
+    ap.add_argument('--sanitize', action='store_true')
     ap.add_argument('--out', type=Path)
     ap.add_argument('--set', action='append', default=[], metavar='NAME=VALUE')
     for option in valued:
@@ -302,6 +303,7 @@ def arguments(*valued, **flags):
         ap.add_argument(flag, dest=name, action='store_true')
     args = ap.parse_args()
     args.root = args.root.resolve()
+    args.debug = args.debug or args.sanitize
     tag = args.tag and (TAG.fullmatch(args.tag) or die('the tag %s is not v<major>.<minor>.<patch> or '
                                                        '<part>-v<major>.<minor>.<patch>' % args.tag))
     if tag and tag.group(1):

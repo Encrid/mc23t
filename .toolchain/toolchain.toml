@@ -11,6 +11,16 @@ aarch64-linux-gnu = { host = "aarch64-linux", format = "tar.xz", sha256 = "a1546
 x86_64-macos = { host = "x86_64-macos", format = "tar.xz", sha256 = "9af07b20319fbd0c92ee46ad23e81d6a782b1aaea2cfb8dcbff35f1d2c7ddbb7" }
 aarch64-windows-gnu = { host = "aarch64-windows", format = "zip", sha256 = "4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15" }
 
+[llvm]
+version = "23.1.7"
+folder = "build/llvm/{version}"
+url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/{file}"
+keep = ["bin/clang", "bin/clang++", "bin/clang-[0-9]*", "bin/clang.exe", "bin/clang-tidy", "bin/clang-tidy.exe", "lib/clang/**", "lib/libLLVM*", "lib/libclang-cpp*"]
+
+[llvm.archives]
+x86_64-linux-gnu = { file = "LLVM-23.1.7-Linux-X64.tar.xz", sha256 = "18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78" }
+x86_64-windows-gnu = { file = "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz", sha256 = "3e54d03209f260e806a303304766ce1c8451b931f846fbfb94938416c632eac0" }
+
 [branches]
 work = "dev"
 release = "main"

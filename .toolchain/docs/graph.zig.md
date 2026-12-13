@@ -29,4 +29,6 @@ Each argument has a `kind`, a `value`, and a `prefix`, the text before the value
 | `output` | The name of the output file of the step, in the cache of zig. |
 | `deps` | The name of the dependency file of the step. zig takes each header that it names as an input. |
 
+An argument of a different kind stops the build: `the graph has an argument of an unknown kind`.
+
 zig hashes the program, the folder, the texts and the inputs of a step. `.toolchain/docs/build.py.md`, *The graph*, tells when a step runs again.
