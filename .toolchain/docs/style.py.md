@@ -9,8 +9,7 @@ python .toolchain/tools/style.py [--root <folder>]
 
 ## The files
 
-`style.py` checks each file `.c` and `.h` that `ours` gives, also the files of `tests`.
-The code of a test has the style of the code that it tests.
+`style.py` checks each file `.c` and `.h` that `ours` gives. As `docs/contributing/tests.md` tells, no check reads `tests`.
 `[style]` of `.toolchain/toolchain.toml` gives the limits of the rules F3, F4, F5, O3 and C1.
 
 Before the checks, `style.py` hides the text of each comment, each string and each character constant, so no check reads it.
@@ -71,10 +70,9 @@ If the self-test fails, `style.py` stops: `the checker itself: <faults>`.
 
 ## Exceptions
 
-`[[style.exception]]` of `.toolchain/project.toml` gives the exceptions. `.toolchain/docs/project.toml.md`, *[[style.exception]]* gives its keys.
+`[[style.exception]]` gives the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
 `style.py` reports each fault that no exception excuses, and each exception that excuses no fault.
-An exception whose path matches no file excuses no fault too. Thus no exception stays after its reason or its file goes.
-The line of an exception that excuses nothing is `.toolchain/project.toml:1: <rule> the exception for '<path>' excuses nothing`.
+An exception whose path matches no file excuses no fault too.
 
 ## Output
 
@@ -102,8 +100,8 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `check_parameters(src, line, params, name, foreign)` | Checks the parameters of a function: F5. With `foreign`, the declaration names a symbol of the system, and the check does not count the parameters. |
 | `check_function(src, f)` | Checks the body of a function: F2, F4, F5, L1, L2, L4, L5, L6, V1, C1, C2 and C3. |
 | `check(path, text, declared)` | Gives the faults of one file. `declared` holds the names that the headers of the project declare. |
-| `exceptions()` | Gives the exceptions of `[[style.exception]]`. |
 | `ours()` | Gives the files that `style.py` checks. |
 | `prototypes()` | Gives the names that the headers of the project declare. |
 | `self_test()` | Gives the faults of the self-test. |
 | `main()` | Runs the self-test, checks the files, and writes the faults. |
+| `excused(listed, rule, path, function)` | Tells if an exception excuses the fault of `rule` in the file `path` and the function `function`. It counts each match. |

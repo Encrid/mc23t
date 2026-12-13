@@ -7,7 +7,7 @@ import subprocess
 from shared import arguments, base, config, die, report, repository
 
 BRANCH = 'dev'
-LINE = re.compile(r'(\w+)(?:\([^()\s]+\))?: (\S.*)')
+LINE = re.compile(r'(\w+)\([^()\s]+\): (\S.*)')
 
 
 def faults(message, rules):

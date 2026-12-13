@@ -8,6 +8,8 @@ kind = "program"
 sources = ["src/*.c"]
 
 [[leaks.exception]]
+rule = "leaks"
+path = "tests/cases/keep.toml"
 case = "kept"
 kind = "memory"
 system = "elsewhere"

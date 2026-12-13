@@ -80,13 +80,13 @@ false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root
 [[case]]
 name = "an exemption for a different system does not apply"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/systemed", "--out", "{case}/out", "--leaks"]
-claims = { status = 1, line = ["leaks: kept keeps 1 memory"], lacks = ["excuses no kept resource"] }
+claims = { status = 1, line = ["leaks: kept keeps 1 memory"], lacks = ["excuses nothing"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/excused", "--out", "{case}/out", "--leaks"] }
 
 [[case]]
 name = "an exemption with no reason or no target is a fault"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/badexempt", "--out", "{case}/out", "--leaks"]
-claims = { status = 1, line = ["leaks: kept keeps 1 memory", "leaks: the exemption of kept for memory states no reason", "leaks: the exemption of kept for nothing excuses no kept resource"] }
+claims = { status = 1, line = ["leaks: kept keeps 1 memory", ".toolchain/project.toml:10: the exception for 'tests/cases/keep.toml' states no why", ".toolchain/project.toml:16: leaks the exception for 'tests/cases/keep.toml' excuses nothing"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/excused", "--out", "{case}/out", "--leaks"] }
 
 [[case]]

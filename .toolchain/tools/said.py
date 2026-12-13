@@ -42,7 +42,7 @@ def pattern(message):
     return '[^\n]*?'.join(re.escape(part.replace('%%', '%')) for part in parts), sum(len(part) for part in parts)
 
 
-def checked(root, out):
+def checked(root, out, mine=None):
     said = out / 'said.txt'
     if not said.is_file():
         die('%s is not there: run test first' % said.as_posix())
@@ -52,7 +52,8 @@ def checked(root, out):
                        if path == 'readme.md' or path.startswith(('docs/extern/', 'docs/usage/')))
     settings = config(root)
     writers = settings.get('test', {}).get('writers', [])
-    code = [path for path in files if writers and path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))]
+    code = [path for path in files if writers and path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))
+            and (mine is None or mine(path))]
     found, count = [], 0
     for path in code:
         for line, message in messages((root / path).read_text(encoding='utf-8'), writers):

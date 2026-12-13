@@ -704,9 +704,10 @@ def tallied(args):
     folder = Path(values['out']) / 'cases'
     cleared(folder)
     test(config, values, outputs, groups, False, False, 1, True, workers=workers_of(args, config))
-    cases = [(case['name'], folder / group / ('%d.leaks' % index)) for group, listed in groups
-             for index, case in enumerate(listed)]
-    excepted = scoped(args, config.get('leaks', {}).get('exception', []), 'case', [name for name, _ in cases])
+    where = config.get('test', {}).get('cases', 'tests/cases')
+    cases = [(case['name'], '%s/%s.toml' % (where, group), folder / group / ('%d.leaks' % index))
+             for group, listed in groups for index, case in enumerate(listed)]
+    excepted = scoped(args, config.get('leaks', {}).get('exception', []), 'path', [file for _, file, _ in cases])
     leaks.reported(files, kinds, cases, excepted, values['system'])
 
 
@@ -737,7 +738,7 @@ def main():
         return print('no case: %s holds no case' % folder)
     groups = picked(config, groups, args)
     copies = args.copies or config['test'].get('copies') or die('.toolchain/project.toml: write [test] copies')
-    own = not (args.broken or args.toolchain or args.k or args.part or args.group)
+    own = not (args.broken or args.toolchain or args.k)
     rounds = args.rounds or 1
     failing = None
     if any(use.get('fail') or use.get('sweep') or use.get('hold') for use in ((made_false(case) if args.broken else case)
@@ -757,7 +758,9 @@ def main():
             die(('still as written with their claims made false: ' if args.broken else 'not as written: ')
                 + ', '.join(wrong))
     if own:
-        checked(Path(values['root']), Path(values['out']))
+        root = Path(values['root'])
+        mine = scope.claimed(config, root, [group for group, _ in groups]) if args.part or args.group else None
+        checked(root, Path(values['out']), mine)
 
 
 if __name__ == '__main__':

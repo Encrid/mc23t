@@ -1,9 +1,9 @@
 # Copyright (C) 2026 Enkrid
 #
 # Under the GNU Affero General Public License, version 3 only: see license.
-import fnmatch
 from pathlib import Path
 
+import exceptions
 import fail
 import rewrite
 from shared import die, part_of
@@ -306,14 +306,13 @@ def sided(side, said):
     return BRANCH_SIDE.get(side) == said or (side == 'macro' and said.endswith(MACRO))
 
 
-def excused(listed, system, name, line, col, said):
-    for entry in listed:
-        if (entry.get('why') and entry.get('line') == line and entry.get('col') == col
-                and sided(entry.get('side'), said) and fnmatch.fnmatch(name, entry['path'])
-                and (not entry.get('system') or entry['system'] == system)):
-            entry['hits'] = entry.get('hits', 0) + 1
-            return True
-    return False
+def matched(entry, system, name, line, col, said):
+    return (entry.get('line') == line and entry.get('col') == col and sided(entry.get('side'), said)
+            and exceptions.is_path(entry, name) and exceptions.is_system(entry, system))
+
+
+def excused(listed, system, *fault):
+    return any(exceptions.used(entry) for entry in listed if matched(entry, system, *fault))
 
 
 def reported(probes, gaps, hits, excepted=(), system=None, named=()):
@@ -331,26 +330,18 @@ def reported(probes, gaps, hits, excepted=(), system=None, named=()):
     total = len(every)
     gapped = [(name, row['line'], row['col'], 'this %s %s' % (row['kind'], MACRO))
               for name, rows in gaps.items() for row in rows]
-    listed = [dict(entry) for entry in excepted]
+    listed, wrong = exceptions.listed(excepted, 'branches', ('branches',))
     missed = [fault for fault in outcomes if not excused(listed, system, *fault)]
     macros = [fault for fault in gapped if not excused(listed, system, *fault)]
     exempt = len(outcomes) - len(missed) + len(gapped) - len(macros)
-    stale = []
     for entry in listed:
-        if entry.get('system') and entry['system'] != system:
-            continue
-        where = (entry.get('path', '?'), entry.get('line', 0), entry.get('col', 0))
-        reach = entry.get('may_reach', False)
-        if not isinstance(reach, bool):
-            stale.append(where + ('may_reach is true or false',))
-        elif not entry.get('why'):
-            stale.append(where + ('this exemption states no reason',))
-        elif reach and not entry.get('hits') and not any(excused([dict(entry)], system, *one) for one in every):
-            stale.append(where + ('this exemption names no outcome',))
-        elif not reach and not entry.get('hits'):
-            stale.append(where + ('this exemption excuses no unreached outcome',))
-    for fault in sorted(missed + macros + stale):
+        if entry.get('may_reach') and any(matched(entry, system, *one) for one in every):
+            exceptions.used(entry)
+    stale = wrong + exceptions.stale(listed, system)
+    for fault in sorted(missed + macros):
         print('%s:%d:%d: %s' % fault)
+    for fault in stale:
+        print(fault)
     print('branches: %d outcomes, %d reached%s'
           % (total, total - len(outcomes), ', %d exempt' % exempt if exempt else ''))
     if missed or macros or stale:

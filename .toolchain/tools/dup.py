@@ -2,9 +2,9 @@
 #
 # Under the GNU Affero General Public License, version 3 only: see license.
 import collections
-import fnmatch
 import re
 
+import exceptions
 import prose
 from shared import arguments, config, report
 
@@ -77,29 +77,12 @@ def shared_runs(units_by_file, size):
             if not any(run != other and ' %s ' % run in ' %s ' % other and places <= more for other, more in kept)]
 
 
-def excused(places, exceptions):
+def excused(places, listed):
     names = {name for name, _ in places}
     found = False
-    for exception in exceptions:
-        if all(any(fnmatch.fnmatch(name, path) for path in exception['paths']) for name in names):
-            exception['excused'] += 1
-            found = True
-    return found
-
-
-def exceptions(settings):
-    listed = settings['dup'].get('exception', [])
-    return [{'paths': entry.get('paths', []), 'why': entry.get('why', ''), 'excused': 0} for entry in listed]
-
-
-def stale(exceptions):
-    found = []
-    for exception in exceptions:
-        named = ', '.join(exception['paths'])
-        if not exception['why']:
-            found.append("the exception for '%s' states no reason" % named)
-        if not exception['excused']:
-            found.append("the exception for '%s' excuses nothing" % named)
+    for entry in listed:
+        if all(exceptions.is_path(entry, name) for name in names):
+            found = exceptions.used(entry)
     return found
 
 
@@ -112,13 +95,13 @@ def main():
     root = arguments().root
     settings = config(root)
     documents = prose.documents(root)
-    listed = exceptions(settings)
+    listed, wrong = exceptions.listed(exceptions.entries_of(settings, 'dup'), 'dup', ('dup',))
     faults = []
     for scope in scopes(documents):
         found = shared_runs({path: units(lines) for path, lines in scope.items()}, settings['dup']['words'])
         faults += ['%s: %s' % (', '.join('%s:%d' % place for place in places), run)
                    for run, places in sorted(found, key=lambda item: item[1]) if not excused(places, listed)]
-    report(faults + stale(listed), len(documents), 'documents')
+    report(faults + wrong + exceptions.stale(listed), len(documents), 'documents')
 
 
 if __name__ == '__main__':

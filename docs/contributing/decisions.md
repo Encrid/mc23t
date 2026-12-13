@@ -16,3 +16,42 @@ A decision goes through each step, in this order. A step that does not apply to 
 | 6. The needs | How each option meets each need of `docs/contributing/needs.md`, and other aims when the situation needs them. |
 | 7. Tailor | Whether the project can make an option that fits its needs and its context better. |
 | 8. Conclusion | The chosen option. For each other option, the condition that brings it back. |
+
+## The records
+
+Each record gives a decision of the project: its conclusion, and the options that it rejects, each with its reason.
+
+### The checks do not read tests
+
+Conclusion: no check reads `tests`, as `docs/contributing/tests.md` tells. `style.py`, `c23.py` and `text.py` follow it.
+
+| Rejected option | Reason |
+| --- | --- |
+| The checks read `tests` too. | The code of a test has a different aim, and a case writes data that breaks the style on purpose. 3 of the 5 copies already follow the guide. |
+
+### One form of an exception
+
+Conclusion: each table of exceptions has the keys `rule`, `path` and `why`, and `.toolchain/tools/exceptions.py` reads each table in one way.
+A table can take more keys, for example `line` for a branch. Each fault names the file and the line of its exception.
+
+| Rejected option | Reason |
+| --- | --- |
+| One table `[[exception]]` for all the checks. | Each check knows its own rules. One table per check keeps the copies of the projects close to their current form. |
+| Keep 5 forms. | An exception with no `why` passed in `[[style.exception]]`, and each form had its own faults. |
+
+### The messages in a run of some groups
+
+Conclusion: a run of `test` with `--part` or `--group` checks the messages of the files that its groups test. Thus the workflow `ci` checks the messages.
+
+| Rejected option | Reason |
+| --- | --- |
+| Check the messages only in a full run. | The workflow `ci` always gives `--group`, so it never checked the messages. |
+| Run all the cases in `ci`. | It costs the time of the whole project on each change. |
+
+### A scope in each commit
+
+Conclusion: `commits.py` refuses a line with no scope, as `docs/contributing/commits.md` tells.
+
+| Rejected option | Reason |
+| --- | --- |
+| Make the scope optional in the guide. | The history of the project has a scope in each commit. |
