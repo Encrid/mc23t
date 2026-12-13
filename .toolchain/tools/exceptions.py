@@ -6,14 +6,21 @@ import fnmatch
 import shared
 
 NEEDED = ('rule', 'path', 'why')
+TOOLCHAIN = '.toolchain/toolchain.toml:'
 KINDS = {'line': int, 'col': int, 'may_reach': bool, 'side': str, 'system': str, 'case': str, 'kind': str}
 NAMES = {int: 'a whole number', bool: 'true or false', str: 'a text'}
 MORE = {'style': (), 'c23': (), 'dup': (), 'branches': ('line', 'col', 'side', 'system', 'may_reach'),
         'leaks': ('case', 'kind', 'system')}
 
 
-def entries_of(settings, table):
-    return settings.get(table, {}).get('exception', [])
+def entries_of(settings, table, root=None):
+    entries = settings.get(table, {}).get('exception', [])
+    return [entry for entry in entries if root is None or not place_of(entry).startswith(TOOLCHAIN) or held(root, entry)]
+
+
+def held(root, entry):
+    where = str(entry.get('path', '')).partition(':')[0]
+    return bool(where) and any(root.glob(where))
 
 
 def place_of(entry):

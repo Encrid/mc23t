@@ -317,6 +317,19 @@ def header(mark):
     return pattern
 
 
+def split_top(text, what):
+    parts, depth, last = [], 0, 0
+    for i, c in enumerate(text):
+        if c in '([{':
+            depth += 1
+        elif c in ')]}':
+            depth -= 1
+        elif c == what and not depth:
+            parts.append(text[last:i])
+            last = i + 1
+    return parts + [text[last:]]
+
+
 def project_name(config):
     return config.get('project', {}).get('name') or die('.toolchain/project.toml: write the name of the project in [project] name')
 

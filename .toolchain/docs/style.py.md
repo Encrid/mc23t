@@ -27,22 +27,27 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | G2 | One empty line after each function that is not at the end of the file. |
 | G3 | The level of each directive, and no space after `#`. |
 | G4 | Each global variable that `const` or `constexpr` does not mark. For a pointer, the `const` of the variable is after the last `*` before its name. |
-| G5 | Each function of a file `.c` that is not `static`, if no header of the project declares it. The section *G5* gives the exceptions. |
+| G5 | Each function and each global variable of a file `.c` that is not `static`, if no header of the project declares it. A header declares a variable with `extern`. *G5* gives the exceptions. |
 | F1 | No program checks it. |
-| F2 | The snake case. A person checks the verb. |
+| F2 | The snake case of each function, also of a declaration with no body. A person checks the verb, and `is_`, `has_` and `get_`. |
 | F3 | The columns of each line. A tab moves the next character to the next multiple of 8 columns. |
 | F4 | The lines between the line of the opening bracket and the line of the closing bracket. |
-| F5 | `void` in a declaration with no argument, and the number of the arguments. A `...` is one argument. A declaration counts its arguments too when `__attribute__((...))` follows them. A declaration with `__asm__(...)` or `__asm(...)` after its arguments names a symbol of the system, and `style.py` does not count its arguments. |
+| F5 | `void` in a declaration with no argument, and the number of the arguments. A `...` is one argument. A declaration counts its arguments too when `__attribute__((...))` follows them. A declaration with `__asm__(...)` or `__asm(...)` after its arguments names a symbol of the system, and `style.py` does not count its arguments. Each argument whose type is `struct <tag>` with no `*`, which is a copy. A person checks a copy through a name of `typedef`. |
 | F6 | Each comment that is not the legal notice. |
 | L1 | Each line with more than one statement or assignment, an assignment in a condition, and a condition with its statement. |
 | L2, L3, L4, L5, L6 | Each rule. |
-| V1 | The case of each identifier, and `_t`. A person checks the English. |
+| V1 | The case of each identifier, also of each argument, each tag, and each field of a type at the level of the file, and `_t`. A person checks the English. |
 | V2, A1, A2 | No program checks them. |
+| A3 | The keyword `_Atomic`, `<threads.h>`, each call that has an `_explicit` form, and each operator on an atomic value: `.toolchain/docs/advanced.py.md`, *The atomics*. |
+| A4 | Each `__builtin_` and each attribute with `::` that the table of A4 does not allow. `__attribute__` and `__declspec` are faults of `.toolchain/tools/c23.py`. |
+| A5 | Each `asm` in a function or as a statement, and each `#if` on a processor whose code has no `#else`: `.toolchain/docs/advanced.py.md`, *The processors*. A label `__asm__("symbol")` after a declaration is no fault. |
 | V3 | The `*` of each pointer. |
 | C1 | The branches of each chain of `if` and `else`, and the depth of the levels. |
 | C2, C3 | Each rule. |
 | H1 | The items of a header. Each variable that a header gives a value to has `constexpr`. Each type that a file `.c` declares, also with a variable, and also after a qualifier, a storage class or `alignas`, for example `static const struct {`. This includes a declaration with no body, such as `struct p;`, and a type in a function, such as `sizeof(struct { int a; })`. A variable of a named type declares no type. A person checks the includes. |
-| H2, H3, H4 | Each rule. |
+| H2 | The first 2 directives of a header, and each `#pragma once`. |
+| H3 | Each constant macro: its text is a number, a string, a character or one name in upper case. Each macro with more than one statement. |
+| H4 | Each rule. |
 
 For C1, `if`, `while`, `for`, `switch` and `do` are levels, and an `else if` is not a new level.
 For L1, a comma that joins two statements makes a line with more than one statement.
@@ -61,8 +66,8 @@ For G4, V1 and H1, `style.py` checks each variable of a declaration. This includ
 
 Before it reads the files, `style.py` checks itself:
 
-1. For each rule that it checks, it reads a short text that breaks the rule. The rule must find a fault in the text.
-2. It reads a short clean text. No rule but G1, H1 and H2 can find a fault in it.
+1. For each rule that it checks, it reads a short text that breaks the rule. G1 has a text with no legal notice, and H2 a header with no guard. A3, A4, A5, V1, F2 and F5 have a text for each form. The rule must find a fault in each text.
+2. It reads short clean texts. Each starts with the legal notice of `.toolchain/header.txt`, and each header has a guard. No rule but H1 can find a fault in them. The clean C is a header there, and H1 refuses its function that is not `static inline`.
 3. It reads a short clean header. No rule but G1 and H2 can find a fault in it. The header holds a function `static inline` with an assignment, a macro with an assignment, declarations `extern` and variables `constexpr`.
 4. It reads a short clean source. No rule but G1 can find a fault in it. The source holds variables of a named type, `static_assert`, and a function that gives a `struct`.
 

@@ -523,10 +523,12 @@ This applies to a parameter and to a variable of the function.
 
 Use the most precise type for the data, for example `size_t`, `ptrdiff_t`, `uint8_t` or `int32_t`.
 
+Use a type of fixed width, for example `uint32_t`, in place of `unsigned int`, `long` or `short`.
+
 This code obeys the rule:
 
 ```c
-unsigned int counter;
+uint32_t counter;
 size_t get_obj_size(void const *object);
 ```
 
@@ -584,6 +586,7 @@ Each other extension is refused, also an extension that this rule does not name.
 | `[[gnu::format(...)]]` and `[[gnu::nonnull]]` | Allowed. They add a check. |
 | `[[gnu::visibility("hidden")]]` and `[[gnu::visibility("default")]]` | Allowed. |
 | `[[clang::ext_vector_type(...)]]` and `[[clang::matrix_type(...)]]` | Allowed, for the vector and matrix types. |
+| `__asm__("symbol")` after a declaration | Allowed, to name a symbol of the system, F5. It holds no instruction. |
 | `__builtin_assume` and `__builtin_unreachable` | Refused. A false condition gives undefined behavior. Examine the condition with `if` or with `assert`. |
 | `[[gnu::constructor]]` and `[[gnu::destructor]]` | Refused. Code runs before or after `main`, G4. |
 | `[[gnu::packed]]` | Refused. It changes the layout of a structure. |
@@ -605,7 +608,7 @@ This code breaks the rule:
 
 The intrinsics of a family of processors are allowed, for example `<immintrin.h>` or `<arm_neon.h>`.
 Put each use behind `#if` on a macro of the processor, for example `__x86_64__` or `__aarch64__`.
-Each such `#if` has an `#else` with the portable code, so that each target builds.
+Each such `#if` has an `#else` with the portable code, so that each target builds. A `#if` that only includes the header of the intrinsics needs no `#else`.
 Do not write `asm`. The compiler does not examine its instructions.
 
 This code obeys the rule:
@@ -668,7 +671,7 @@ static const struct {
 ### H2 - The include guard
 
 Protect each header from a second inclusion.
-The first two directives are `#ifndef` and `#define` of the same name, or one of them is `#pragma once`.
+The first two directives are `#ifndef` and `#define` of the same name. `#pragma once` is refused, because ISO C does not define it.
 
 ### H3 - The macros
 
@@ -683,6 +686,8 @@ This code obeys the rule:
 constexpr double PI = 3.14159265358979323846;
 #define DELTA(a, b, c) ((b) * (b) - 4 * (a) * (c))
 ```
+
+A macro with no arguments whose text is one name in upper case is a constant too, for example `#define LIMIT OTHER_LIMIT`.
 
 This code breaks the rule:
 

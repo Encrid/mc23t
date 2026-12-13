@@ -1,6 +1,6 @@
 # .toolchain/graph.zig
 
-`graph.zig` is the build file that `zig build` runs for the runner `zig`: `.toolchain/docs/build.py.md`, *The runner zig*.
+`graph.zig` is the build file that `zig build` runs for each build: `.toolchain/docs/build.py.md`, *The graph*.
 It reads the graph that `-Dgraph=<path>` names, and makes a step of zig for each step of the graph. It has no logic of its own.
 It tells zig that its work depends on the content of the graph. Thus zig runs `graph.zig` again only when the graph changes.
 
@@ -29,4 +29,4 @@ Each argument has a `kind`, a `value`, and a `prefix`, the text before the value
 | `output` | The name of the output file of the step, in the cache of zig. |
 | `deps` | The name of the dependency file of the step. zig takes each header that it names as an input. |
 
-zig hashes the program, the folder, the texts and the inputs of a step. `.toolchain/docs/build.py.md`, *The runner zig*, tells when a step runs again.
+zig hashes the program, the folder, the texts and the inputs of a step. `.toolchain/docs/build.py.md`, *The graph*, tells when a step runs again.

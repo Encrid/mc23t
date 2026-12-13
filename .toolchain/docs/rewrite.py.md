@@ -52,7 +52,7 @@ A use is a reference to a function. A variable with the name of a function, for 
 A library that loads its calls at run time declares each call as a global variable of a pointer to a function. volk for Vulkan is an example.
 `found` also takes such a variable as a function, when `names` lists it and its type is a pointer to a function.
 `pointed` reads the result and the parameters from the type `R (*)(P1, P2)`.
-`split_top` cuts the parameters at the commas that no parentheses hold.
+`shared.split_top` cuts the parameters at the commas that no brackets hold. `pointed` then drops `void`.
 
 `typeof(*name)` is the type of the function for a function and for a pointer to it. So the rename and the result of `signed` are the same for both.
 A file that assigns a value to a listed variable does not build, because the new name is a function. A call site only calls the variable.
@@ -151,7 +151,6 @@ The build of the copies embeds the files that the run builds.
 | `plain(kind)` | Gives a type of the syntax tree with each `typedef` replaced, if the dump gives it. The checks of `leaks.py` read it, for example to find a pointer. |
 | `spelled(text)` | Gives a type as the declaration spells it, with no nullability mark and no calling convention that *The rename* names. |
 | `declaration(node, typedefs)` | Gives the type of the result and the types of the parameters of the declaration of a function. A result whose type is a name of `typedefs` gets the type of that `typedef`. It also gives the types of the parameters as the declaration spells them, for `signed`. |
-| `split_top(text)` | Gives the parameters of a list, cut at the commas outside parentheses, with no `void`. |
 | `pointed(node)` | Gives the declaration of a variable of a pointer to a function, as `declaration` gives it, or `None` for a different type. |
 | `found(root, path, tree, names, callbacks)` | Gives the functions and the pointer variables of `names` that a file uses, as *The rename* tells, and the declaration of each of them. It also gives the end of the definition of each function of `callbacks` that the file defines and uses. |
 | `directive(line)` | Gives the name of the directive of a line, an empty text for a blank line, or `None` for a line of code. |

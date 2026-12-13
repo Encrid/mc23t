@@ -18,7 +18,6 @@ import take
 from shared import die, expand, expanded, files, known, located, run, sha256
 
 CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
-RUNNERS = ('mpbt', 'zig')
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
 INPUT = '\x01input\x01'
 STAGE = 'stage'
@@ -43,8 +42,7 @@ def run_in(step, values):
                  output=(root / values['output']).as_posix(), objects=[(root / path).as_posix() for path in values['objects']],
                  link=[(root / path).as_posix() for path in values['link']],
                  archives=[(root / path).as_posix() for path in values['archives']])
-    caches = {name: str(root / os.environ[name]) for name in CACHES}
-    run(expanded(step['run'], whole), folder, dict(os.environ, **caches))
+    run(expanded(step['run'], whole), folder)
 
 
 def do(step, values, unstamped):
@@ -124,54 +122,9 @@ def read(artifact, mine):
     return expanded(artifact.get('inputs', []), mine)
 
 
-def built(config, values, artifact, tree=None):
-    kind, mine = planned(config, values, artifact, tree)
-    name, output, work = mine['name'], Path(mine['output']), Path(mine['work'])
-    for file in read(artifact, mine):
-        if not Path(file).is_file():
-            die('%s is not there, and %s reads it' % (file, name))
-    output.parent.mkdir(parents=True, exist_ok=True)
-    work.parent.mkdir(parents=True, exist_ok=True)
-    missing = [file for file in mine['link'] + mine['archives'] if not Path(file).is_file()]
-    if missing and 'unlinked' not in kind:
-        die('%s is not there, and %s is linked with it' % (missing[0], name))
-    if missing:
-        print('compiled, not linked: %s: %s is not there' % (name, missing[0]))
-    compiled(kind, mine)
-    for step in kind['unlinked' if missing else 'steps']:
-        do(known(step, 'step', artifact['kind']), mine, artifact.get('unstamped', False))
-    if missing:
-        return name, []
-    wrote(name, output)
-    besides = [Path(file) for file in expanded(artifact.get('beside', []), mine)]
-    for file in besides:
-        put(output.parent / file.name, file)
-    return name, [output] + [output.parent / file.name for file in besides]
-
-
 def wrote(name, output):
     if not Path(output).is_file():
         die('the steps of %s wrote no %s' % (name, Path(output).name))
-
-
-def compiled(kind, mine):
-    if 'each' not in kind:
-        return
-    root, folder = Path(mine['root']).resolve(), Path(mine['work']).resolve()
-    folder.mkdir(parents=True, exist_ok=True)
-    folder = folder.relative_to(root) if folder.is_relative_to(root) else folder
-    for number, source in enumerate(mine['sources']):
-        made = folder / ('%d.o' % number)
-        each = dict(mine, source=source, object=made.as_posix(), deps=made.with_suffix('.d').as_posix())
-        do(known(kind['each'], 'step', mine['name']), each, True)
-        mine['objects'].append(made.as_posix())
-
-
-def runner(config):
-    chosen = config.get('build', {}).get('runner', 'zig')
-    if chosen not in RUNNERS:
-        die('[build] runner: %s is not a runner: %s' % (chosen, ' '.join(RUNNERS)))
-    return chosen
 
 
 def specified(config, values, artifact, tree=None):
@@ -404,7 +357,7 @@ def prove(config, values):
                 'include': includes,
                 'link': [(clean / name).as_posix() for name in archives(config, values)]
                 + expanded(config['package'].get('link', []), values)}
-    _, made = built(config, dict(values, out=(clean / 'host').as_posix()), artifact)
+    [(_, made)] = graphed(config, dict(values, out=(clean / 'host').as_posix()), [artifact])
     if values['target'] == shared.this_target(config['targets']):
         run([made[0].as_posix()], values['root'])
     print('package proof: %s %s' % (shared.project_name(config),
@@ -549,10 +502,7 @@ def ready(args, here=False):
 def made(config, values, tree=None, tests=True):
     chosen = [artifact for artifact in artifacts(config) if tests or not artifact.get('test')]
     clashed(config, values, chosen)
-    if runner(config) == 'zig':
-        done = graphed(config, values, chosen, tree)
-    else:
-        done = [built(config, values, artifact, tree) for artifact in chosen]
+    done = graphed(config, values, chosen, tree)
     packaged(config, values, [path for artifact, (_, paths) in zip(chosen, done) if not artifact.get('test')
                               for path in paths])
     return done
