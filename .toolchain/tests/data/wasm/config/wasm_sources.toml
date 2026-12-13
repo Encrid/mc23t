@@ -1,0 +1,6 @@
+[[source]]
+name = "wasmtime"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.5/{wasmtime_archive}"
+sha256 = "{wasmtime_sha256}"
+into = "build/third_party/wasmtime/{target}"
+top = "{wasmtime_top}"
