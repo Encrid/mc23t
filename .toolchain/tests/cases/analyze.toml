@@ -11,3 +11,10 @@ run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{root}/.tool
 needs = ["llvm"]
 claims = { status = 0, line = ["no fault in 1 files"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{root}/.toolchain/tests/data/analyze/null", "--out", "{case}/out"] }
+
+[[case]]
+name = "a pointer parameter that can point to const"
+run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{root}/.toolchain/tests/data/analyze/mutable", "--out", "{case}/out"]
+needs = ["llvm"]
+claims = { status = 1, line = ["src/main.c:3: readability-non-const-parameter pointer parameter 'values' can be pointer to const", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{root}/.toolchain/tests/data/calls/flat", "--out", "{case}/out"] }

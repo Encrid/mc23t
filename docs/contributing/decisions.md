@@ -253,6 +253,97 @@ Conclusion: these tools cover the rules of CERT C. A rule that no tool covers is
 | The style | DCL41-C (L5), EXP45-C (L1), and `setjmp` and `longjmp` (C4) |
 | `fail`, `--leaks`, `--copies`, `hold` | ERR33-C, POS54-C, MEM31-C, FIO42-C, CON43-C, in part |
 
+No tool checks the other rules. Each family has its reason:
+
+| Family | Rules | Reason |
+| --- | --- | --- |
+| Threads and signals | CON30-C to CON41-C except CON36-C, POS48-C to POS53-C, SIG31-C, SIG34-C, SIG35-C | The template has no thread and no handler of a signal. A3 refuses `<threads.h>`, and the OS layer of a project has them. |
+| Calls of the system | POS30-C, POS35-C, POS37-C, POS38-C, POS39-C, FIO32-C, FIO34-C, FIO37-C, FIO39-C to FIO41-C, FIO44-C, FIO45-C, ENV30-C, ENV32-C, MSC38-C, MSC39-C, MSC41-C | The code calls the system only in the OS layer of a project. The review of that layer checks them. |
+| Expressions and types | PRE31-C, PRE32-C, DCL36-C, DCL38-C, DCL39-C, DCL42-C, EXP35-C, EXP39-C, EXP43-C, EXP44-C, EXP46-C, EXP47-C, INT30-C, INT35-C, INT36-C, FLP32-C, FLP38-C, ARR37-C, STR30-C, STR37-C, STR38-C, MEM33-C, MEM35-C, MEM36-C, ERR32-C | No check of LLVM decides them on C23. The sanitizers find some of them when a case runs the code. |
+
+### The parts of the rules that a person checks
+
+Conclusion: a program checks each rule or part of a rule that it can decide. A person checks the rest in the review.
+
+| Rule | A program checks | A person checks | Reason |
+| --- | --- | --- | --- |
+| O1 | The needed and the allowed files. | That each file is necessary. | Only a person knows the need of a file. |
+| O3 | The number of the functions. | One logical entity in a file. | An entity is a choice of design. |
+| O4 | The snake case. | The English. | The check has no dictionary. |
+| G1 | The notice of C, Python and Zig. | No other file: `REUSE.toml` gives their notice. | Other files can have no comment. |
+| G5 | A name that no header declares. | A name before `(` that is no declaration. | The check reads the text, and not the types. |
+| F1, V2 | Nothing. | Each rule. | Each one is a choice of design. |
+| F2 | The snake case. | The verb, `is_`, `has_` and `get_`. | A name can hold its verb at any place. |
+| F5 | The arguments, and a `struct` by value. | A copy through a name of `typedef`. | The check reads no type of another file. |
+| L2 | The indentation of the blocks. | The indentation of a continued line. | A continued line has more than one good place. |
+| L3 | The spaces that the text shows. | The spaces of a cast. | The text cannot always tell a cast from a product. |
+| L4 | The braces of the functions and of the blocks. | The braces of a type at the level of the file. | The text of a type has many forms. |
+| V1 | The case and `_t`. | The English. | The check has no dictionary. |
+| V3 | The `*` of the base types and of the types `_t`. | The `*` of other types. | The text cannot tell a type from a variable. |
+| V4 | The parameters, the variables and the constants. | A pointer to a function in a field of a local structure. | The check reads no type of a field. |
+| C2 | Where a `?` can be. | That it is simple. | Simple is a judgement. |
+| A1 | A parameter that points to a number. | The other pointers. | The check of the variables of `clang-tidy` is only for C++. |
+| A3 | The atomics of the file. | An atomic field of a type of another file. | The check reads one file. |
+| A4 | `__builtin_`, attributes, `__attribute__` and `__declspec`. | Other extensions. | `-pedantic-errors` refuses most of them. |
+| H1 | The items of a header. | The includes. | Only a person knows the need of an include. |
+| `docs/contributing/tests.md`, *Test a part* | `test --branches` measures the rows. | The choice of the rows, and one part for each program. | The classes of the inputs are a judgement. |
+| `docs/contributing/tests.md`, *Write a case* | The claims and the false variant. | A case for each behavior, and a false variant that runs the code. | Only a person reads the documents as behaviors. |
+| `docs/contributing/tests.md`, *Write a case* | The writes into the outputs of a build. | Each other write outside `{case}`. | A process can write at any place. |
+| `docs/contributing/commits.md` | The form, the type, the length and the first verb. | That the description is a command. | The check reads no grammar. |
+| `docs/contributing/pull_request.md` | The title and the headings. | One purpose, and the parts that the change needs. | A purpose is a judgement. |
+| `docs/contributing/documentation_style.md` | The citations of a path with a `/`. | The other citations and the names of the pseudo code. | These names are not always names of the code. |
+
+### The coverage of JPL C
+
+Conclusion: the JPL Institutional Coding Standard for C, D-60411, is covered as this table tells. The other rules are Met.
+
+| Rule | State | How or why |
+| --- | --- | --- |
+| 1 | Met, with recorded deviations | `-std=c23 -pedantic-errors`, and the exceptions of A4 and A5. |
+| 3 | Met in part | C5 refuses a loop with no condition. A person checks the bound of the other loops. |
+| 6, 7, 8, 9 | Rejected | The template has no task. The OS layer of a project gives the tasks, and its review checks them. |
+| 10 | Met in part | The debug build has `-fstack-protector-strong` and the sanitizers. The release build has no protector. |
+| 12 | Met | V5. |
+| 15 | Met in part | F8 needs assertions. A person checks the values that a function gets. |
+| 17 | Met | A2. |
+| 18, 19 | Met in part | `-Wall -Werror` refuses an order that the compiler finds unclear. L1 refuses an assignment in a condition. |
+| 20 | Met, with a recorded deviation | H3, H4 and H5: *The macros of a type and the processors*. |
+| 21 | Met in part | H1 refuses a `#define` in a source. A person checks a macro in a block of a header. |
+| 23, 24, 25, 26 | Met | G3, L1, F4 and F5, V4. |
+| 27, 28 | Met | V4 refuses 3 levels of `->`, and a `typedef` of a pointer. A person checks a dereference in a macro. |
+| 29, 30 | Met in part | V4 and G4 check the pointers to a function. `-Wextra -Werror` refuses most casts of them. |
+| 31 | Met | H6. |
+
+### The coverage of the OpenSSF badge
+
+Conclusion: the template meets the criteria of the passing level that a template can meet. The other criteria are for a project.
+
+| Criterion | State | Reason |
+| --- | --- | --- |
+| `release_notes_vulns` | Rejected | *The gate of a release*: a release names no vulnerability. |
+| `no_leaked_credentials` | Met | The workflows give no secret to the code of a pull request, and the template holds no key. |
+| `build_common_tools`, `test_invocation` | Met | `python project.py build` and `python project.py test`. |
+| `code_of_conduct`, `governance`, `roles_responsibilities` | Rejected for the template | `cla.md` names the Project Owner. Each project writes its own rules for people. |
+| `documentation_roadmap`, `documentation_security`, `assurance_case`, `security_review` | Rejected for the template | They describe the product of a project. |
+| `vulnerability_response_process`, `vulnerability_report_credit` | Rejected for the template | The section Security of the readme of a project gives them. |
+| `build_standard_variables`, `installation_common`, `installation_standard_variables` | Rejected | A project installs a zip with `[[source]]`, and not with a system installer. |
+| `dependency_monitoring` | Rejected | Each source has a pinned sha256. An update is a change of the configuration, with its review. |
+| `version_tags_signed` | Rejected | The release has the signed provenance of SLSA: *The provenance of a release*. |
+| `hardening` | Met in part | The flags of `language` and the debug build. The release build has no stack protector. |
+| `achieve_passing`, `achieve_silver` | Rejected for the template | A badge is for a project with users. |
+
+### The coverage of REUSE
+
+Conclusion: the template follows REUSE 3.3 for its own files.
+
+| Part | State | Reason |
+| --- | --- | --- |
+| The licence of the project in `LICENSES` | Met | `LICENSES/AGPL-3.0-only.txt`, which `license.py` checks. |
+| The licence of the code of other holders | Rejected | It stays in `third_party/<source>/license`, beside its code, and `readme.md` names it. |
+| The tags of snippets | Rejected | A file with code of 2 holders has 2 lines of copyright: G1. |
+| A file of contact of the holder | Rejected | `cla.md` names the Project Owner. |
+| `reuse lint` | Rejected | `content.py`, `style.py` and `REUSE.toml` cover each file with no tool of REUSE. |
+
 ### The style of the Python code
 
 Conclusion: `docs/contributing/coding_style_python.md` gives the rules P1 to P8 of the tools, and `python_style.py` checks them with the syntax tree of Python.

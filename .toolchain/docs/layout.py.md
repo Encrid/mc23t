@@ -19,7 +19,7 @@ The layout allows only the paths of this table.
 
 | Path | Rule |
 | --- | --- |
-| `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/cla.yml`, `.github/workflows/warm.yml` | Needed, unless `[check] without` names `workflows`. `.github/workflows/cla.yml` is also not needed if it names `cla`. `.toolchain/docs/workflows.py.md` tells what they run. |
+| `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/cla.yml`, `.github/workflows/warm.yml`, `.github/workflows/pull_request.yml` | Needed, unless `[check] without` names `workflows`. `.github/workflows/cla.yml` is also not needed if it names `cla`. `.toolchain/docs/workflows.py.md` tells what they run. |
 | `.gitattributes`, `.gitignore` | Needed. |
 | `cla.md` | Needed, unless `[check] without` names `cla`. |
 | `LICENSES/AGPL-3.0-only.txt` | Needed, unless `[check] without` names `license`. The REUSE specification names the folder `LICENSES` and the file. |

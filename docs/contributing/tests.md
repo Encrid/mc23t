@@ -5,6 +5,9 @@ A case runs a command, and makes claims about its exit status, its output and it
 `python project.py test --break` runs the false variant of each case. Each case must then fail.
 `tests` can also hold other files, for example the data that the cases read. No check reads `tests`.
 
+`test` stops on a case that breaks a rule of this guide that a program decides. The review covers the rest.
+Each file of `src`, `include`, `tests` and `tools` has a group that tests it: `.toolchain/docs/scope.py.md`.
+
 ## Test a part
 
 A test is for a part, and it can reach each outcome of the part. Do not write a test for each outcome.
@@ -290,7 +293,7 @@ false = { fail = {} }
 `.toolchain/docs/project.toml.md`, *[fail]*, gives its keys. Only the calls of the code of `src` count, and the files of one program share one count.
 
 A case refuses the calls only in the programs of its part, in each run. A case in no part refuses them in each program.
-The false variant states no `fail`, or a different number.
+The false variant can state no `fail`, or a different number.
 
 `test` runs each case that states `fail` on a copy of the code in which these calls can fail. It judges the claims of the case.
 `test --branches` and `test --leaks` make the calls fail too. Thus a case reaches each `if (!p)`, and gives back what the code took on that path.
@@ -317,7 +320,7 @@ false = { run = ["{out}/greet-unit{exe}", "short"] }
 The program includes `sweep.h` of `.toolchain/runtime`. Its artifact has `{toolchain}/runtime` in `include`.
 
 ```c
-unsigned at = 0;
+uint32_t at = 0;
 
 do {
     at++;

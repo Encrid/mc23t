@@ -129,6 +129,7 @@ Thus each machine checks a file that holds a path of its machine without the fix
 | a join makes one zip with a folder for each target | A short Python program packs `alpha` of `family` for each of the 6 targets, then runs `build --join --part alpha`. `Family-Alpha.zip` holds `<target>/alpha.txt` for each target. | The program packs 5 targets, thus `join` stops. |
 | a join with no part joins nothing | `build --join` on `family` writes no zip and ends with 0. | `--part alpha`: the zips of the targets are not there. |
 | the tag of a part names the part | `build --tag alpha-v0.1.0` on `family` builds `alpha.txt` and not `beta.txt`. The name of the part does not start with `v`. | `--tag v0.1.0`, the tag of the project. |
+| the tag of the project in a project with parts | `build --tag v0.1.0` on `family` stops: `the project has parts, so the tag v0.1.0 must name a part: <part>-v<major>.<minor>.<patch>`. | `--tag alpha-v0.1.0`. |
 | a tag that is not the tag of a release | `build --tag alpha-0.1.0` stops: `the tag alpha-0.1.0 is not v<major>.<minor>.<patch> or <part>-v<major>.<minor>.<patch>`. | `--tag alpha-v0.1.0`. |
 | a build makes each part after the parts that it uses | `build` on `ordered` builds `zeta.txt`, then `alpha.txt`, though `alpha.toml` comes first. | `unordered`: `alpha.txt` comes first, and its link is not there. |
 | a build of a part makes the parts that it uses first | `build --part alpha` on `ordered` builds `zeta.txt`, then `alpha.txt`. | `unordered`, which builds only `alpha.txt`. |

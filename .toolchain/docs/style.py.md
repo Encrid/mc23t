@@ -28,7 +28,7 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | G3 | The level of each directive, and no space after `#`. |
 | G4 | Each global variable that `const` or `constexpr` does not mark. For a pointer, the `const` of the variable is after the last `*` before its name. |
 | G5 | Each function and each global variable of a file `.c` that is not `static`, if no header of the project declares it. A header declares a variable with `extern`. *G5* gives the exceptions. |
-| F1 | No program checks it. |
+| F1 | No program checks it. A person checks it. |
 | F2 | The snake case of each function, also of a declaration with no body. A person checks the verb, and `is_`, `has_` and `get_`. |
 | F3 | The columns of each line. A tab moves the next character to the next multiple of 8 columns. |
 | F4 | The lines between the line of the opening bracket and the line of the closing bracket. |
@@ -40,12 +40,15 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | L2, L3, L4, L6 | Each rule. |
 | L5 | Each declaration after a statement of its block, and each declaration in the block of a `switch`. |
 | V1 | The case of each identifier, also of each argument, each tag, and each field of a type at the level of the file, and `_t`. A person checks the English. |
-| V2, A1, A2 | No program checks them. |
+| V2 | No program checks it. A person checks it. |
+| A1 | `.toolchain/tools/analyze.py` checks the parameters with `readability-non-const-parameter`. A person checks the variables. |
+| A2 | Each `int`, `short`, `long`, `signed` and `unsigned`, except in `signed char`, `unsigned char` and the line of `int main(`. |
 | A3 | The keyword `_Atomic`, `<threads.h>`, each call that has an `_explicit` form, and each operator on an atomic value: `.toolchain/docs/advanced.py.md`, *The atomics*. |
 | A4 | Each `__builtin_` and each attribute with `::` that the table of A4 does not allow. `__attribute__` and `__declspec` are faults of `.toolchain/tools/c23.py`. |
 | A5 | Each `asm` in a function or as a statement, and each `#if` on a processor whose code has no `#else`: `.toolchain/docs/advanced.py.md`, *The processors*. A label `__asm__("symbol")` after a declaration is no fault. |
 | V3 | The `*` of each pointer. |
-| V4 | Each line with 3 `*` after a name. Each parameter and each local variable that is a pointer to a function, also through a `typedef` of such a pointer. |
+| V4 | Each line with 3 `*` after a name. Each parameter and each local variable that is a pointer to a function, also through a `typedef` of such a pointer. Each `typedef` of a pointer to an object. Each chain of 3 `->` or more. |
+| V5 | Each enumeration in which some elements have a value, and not only the first. |
 | C1 | The branches of each chain of `if` and `else`, and the depth of the levels. |
 | C2, C3 | Each rule. |
 | C5 | Each `for` with no condition, and each `while` or `do` whose condition is `true` or a number that is not 0. |
@@ -54,6 +57,7 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | H3 | Each constant macro: its text is a number, a string, a character or one name in upper case. Each macro with more than one statement. |
 | H4 | Each rule. |
 | H5 | Each `#undef`, and each macro whose text holds `#`, `##`, `__VA_ARGS__` or `...`. |
+| H6 | Each `#include` after a line of code or of a declaration. |
 
 For C1, `if`, `while`, `for`, `switch` and `do` are levels, and an `else if` is not a new level.
 For L1, a comma that joins two statements makes a line with more than one statement.
@@ -105,9 +109,10 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `Function(...)` | A function of a file: its name, its parameters, its brackets and the text before its name. |
 | `file_scope(src)` | Gives the functions and the statements of the file scope. |
 | `blank_lines(src, first, last)` | Gives the empty lines from `first` to `last`. |
-| `check_lines(src)` | Checks each line: F3, L2, L3, V3 and V4. |
+| `check_lines(src)` | Checks each line: F3, L2 and L3, then `check_types`. |
+| `check_types(src, n, code)` | Checks the types of the line `n`: V3, V4 and A2. |
 | `check_text_macro(src, first, last, name)` | Checks the lines `first` to `last` of a macro of a text: H4. |
-| `check_file(src, functions)` | Checks the file: G1, F6, O3, G2, G3, V1, H1, H2, H3, H4 and H5. |
+| `check_file(src, functions)` | Checks the file: G1, F6, O3, G2, G3, V1, V4, V5, H1, H2, H3, H4, H5 and H6. |
 | `check_operators(src, line, name, body)` | Checks the text of a macro: H5. |
 | `check_result(src, line, text, function)` | Checks that a declaration of a function that gives a value has `[[nodiscard]]`: F7. |
 | `check_bound(say, kind, head, line)` | Checks the condition of a loop: C5. |
@@ -125,6 +130,9 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `check_define(src, n, define)` | Checks a macro: the rules V1, H5, H3 and H1. |
 | `check_directives(src)` | Checks the indentation of each directive, `#undef`, and each macro. |
 | `check_guard(src)` | Checks the include guard of a header: the rule H2. |
+| `check_enums(src)` | Checks the values of each enumeration: the rule V5. |
+| `check_hidden(src)` | Checks each `typedef` of a pointer to an object, and each chain of `->`: the rule V4. |
+| `check_includes(src)` | Checks that each `#include` comes before the code: the rule H6. |
 | `check_kind(src, line, text, bare, declared)` | Checks a declaration outside a function by its kind: a type, a prototype or a variable. |
 | `check_global(src, line, bare, declared)` | Checks a variable outside a function: the rules V1 and G5. |
 | `check_tags(src, line, bare)` | Checks the names of the tags, the fields and the values of an enum: the rule V1. |

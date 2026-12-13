@@ -39,11 +39,15 @@ BLOCK_TYPE = re.compile(r'\b(?:struct|enum|union)\b(?:\s+\w+\s*;|(?:\s+\w+)?\s*\
 HEADER = re.compile(r'/\*\n' + shared.header('**') + r'\*/\n')
 ASSIGNS = re.compile(r'(?<![=!<>+\-*/%&|^])=(?!=)')
 RULES = ('O1', 'O2', 'O3', 'O4', 'G1', 'G2', 'G3', 'G4', 'G5', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'L1',
-         'L2', 'L3', 'L4', 'L5', 'L6', 'V1', 'V2', 'V3', 'V4', 'C1', 'C2', 'C3', 'C5', 'A1', 'A2', 'A3', 'A4', 'A5',
-         'H1',
-         'H2', 'H3', 'H4', 'H5')
+         'L2', 'L3', 'L4', 'L5', 'L6', 'V1', 'V2', 'V3', 'V4', 'V5', 'C1', 'C2', 'C3', 'C5', 'A1', 'A2', 'A3', 'A4',
+         'A5', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6')
+ENUM = re.compile(r'\benum\b[^{};()]*\{([^{}]*)\}')
+CHAIN = re.compile(r'(?:->\s*\w+\s*(?:\[[^\]]*\]\s*)*){3}')
+HIDDEN = re.compile(r'\btypedef\b[^;(){}]*\*\s*\w+\s*;')
 TYPED_POINTER = re.compile(r'\btypedef\b[^;{}]*\(\s*\*\s*(\w+)\s*\)\s*\(')
 THREE_LEVELS = re.compile(r'[\w)]\s*(?:\*\s*(?:(?:const|restrict|volatile)\b\s*)*){3}')
+LOOSE = re.compile(r'\b(?:short|long|int|(?:un)?signed(?!\s+char\b))\b')
+MAIN = re.compile(r'\s*(?:\[\[[^\]]*\]\]\s*)?int\s+main\s*\(')
 ENDLESS = re.compile(r'\(\s*(?:true|0*[1-9]\d*[uUlL]*)\s*\)\Z')
 ASSERTION = re.compile(r'\b(?:assert|static_assert)\s*\(')
 FUNCTION_TYPES = set()
@@ -234,12 +238,19 @@ def check_lines(src):
                                                                 spaced)) and not re.search(r'\+\+|--', spaced):
             if not re.search(r'\(\s*\w[\w\s]*\*+\s*\)', spaced):
                 src.say('L3', n, 'a binary operator with no space on both sides')
-        if re.search(r'[A-Za-z0-9_]\*+\s+[A-Za-z_(]', code) and re.search(r'\b(?:%s)\*' % BASE, code):
-            src.say('V3', n, 'the pointer symbol is attached to the type, and belongs on the name')
-        if re.search(r'\b(?:%s)\s+\*+\s+[A-Za-z_]' % BASE, code):
-            src.say('V3', n, 'the pointer symbol stands apart from the name it belongs to')
-        if THREE_LEVELS.search(code):
-            src.say('V4', n, 'more than 2 levels of pointers')
+        check_types(src, n, code)
+
+
+def check_types(src, n, code):
+    if re.search(r'[A-Za-z0-9_]\*+\s+[A-Za-z_(]', code) and re.search(r'\b(?:%s)\*' % BASE, code):
+        src.say('V3', n, 'the pointer symbol is attached to the type, and belongs on the name')
+    if re.search(r'\b(?:%s)\s+\*+\s+[A-Za-z_]' % BASE, code):
+        src.say('V3', n, 'the pointer symbol stands apart from the name it belongs to')
+    if THREE_LEVELS.search(code):
+        src.say('V4', n, 'more than 2 levels of pointers')
+    loose = LOOSE.search(code)
+    if loose and not MAIN.match(code):
+        src.say('A2', n, "'%s' has no fixed width: use a type such as int32_t or size_t" % loose.group(0).strip())
 
 
 def check_text_macro(src, first, last, name):
@@ -328,6 +339,34 @@ def check_file(src, functions):
     check_layout(src, functions)
     check_directives(src)
     check_guard(src)
+    check_enums(src)
+    check_hidden(src)
+    check_includes(src)
+
+
+def check_enums(src):
+    for m in ENUM.finditer(src.code):
+        items = [item for item in m.group(1).split(',') if item.strip()]
+        valued = [ASSIGNS.search(item) is not None for item in items]
+        if any(valued) and not all(valued) and valued != [True] + [False] * (len(items) - 1):
+            src.say('V5', src.line_of(m.start()), 'only some elements of the enumeration have a value')
+
+
+def check_hidden(src):
+    for m in HIDDEN.finditer(src.code):
+        src.say('V4', src.line_of(m.start()), 'a type hides a pointer')
+    for m in CHAIN.finditer(src.code):
+        src.say('V4', src.line_of(m.start()), 'more than 2 levels of dereference in one expression')
+
+
+def check_includes(src):
+    code = False
+    for n, line in enumerate(src.code.split('\n'), 1):
+        bare = line.strip()
+        if re.match(r'\s*#\s*include\b', src.lines[n - 1]) and code:
+            src.say('H6', n, 'an include after code or a declaration')
+        elif bare and not bare.startswith('#'):
+            code = True
 
 
 def check_kind(src, line, text, bare, declared):
@@ -769,6 +808,9 @@ def prototypes():
 
 
 PROVES = {
+    'A2': 'long f(void);\n',
+    'V5': 'enum color { RED, GREEN = 2, BLUE };\n',
+    'H6': 'int32_t f(void);\n#include <stdint.h>\n',
     'F3': 'int a_function_with_a_name_long_enough(void);' + ' ' * 40 + 'int x;\n',
     'F4': 'int f(void)\n{\n' + '    g();\n' * 21 + '}\n',
     'F5': 'int f(int a, int b, int c, int d, int e);\n',
@@ -817,6 +859,7 @@ PROVES_IN_C = (
     ('F7', 'static int f(void)\n{\n    return (0);\n}\n'),
     ('F8', 'static void f(int a)\n{\n    assert(a++ > 0);\n}\n'),
     ('V4', 'static void f(void)\n{\n    int (*pick)(int) = g;\n\n    pick(1);\n}\n'),
+    ('V4', 'static int32_t f(const struct a *a)\n{\n    return (a->b->c->d);\n}\n'),
     ('C5', 'static void f(void)\n{\n    while (1)\n        g();\n}\n'),
     ('C5', 'static void f(void)\n{\n    do {\n        g();\n    } while (true);\n}\n'),
     ('L5',
@@ -836,6 +879,7 @@ PROVES_IN_HEADER = (
     ('F5', 'int f(struct point p);\n'),
     ('V4', 'void f(int (*pick)(int));\n'),
     ('V4', 'typedef int (*pick_t)(int);\nvoid f(pick_t pick);\n'),
+    ('V4', 'typedef struct node *node_t;\n'),
     ('H5', '#define JOIN(a, b) a ## b\n'),
     ('H5', '#define NAME(a) #a\n'),
     ('H5', '#define LOG(...) g(__VA_ARGS__)\n'),
@@ -843,16 +887,18 @@ PROVES_IN_HEADER = (
 CLEAN_SOURCE = ('static const struct p X = {1};\nextern const struct p Y;\nstatic const x_t A = (x_t){1};\n'
                 'static_assert(sizeof(struct p) == 8);\n\n[[nodiscard]] static struct p make(void)\n{\n'
                 '    return ((struct p){1});\n}\n')
-CLEAN = ('[[nodiscard]] static int add_them(int first, int second)\n{\n    int sum = first + second;\n\n'
+CLEAN = ('[[nodiscard]] static int32_t add_them(int32_t first, int32_t second)\n{\n'
+         '    int32_t sum = first + second;\n\n'
          '    assert(sum >= first);\n    if (sum < 0)\n        return (0);\n'
-         '    for (int i = 0; i < 2; i++) {\n        int step = i;\n\n        sum += step;\n    }\n'
+         '    for (int32_t i = 0; i < 2; i++) {\n        int32_t step = i;\n\n        sum += step;\n    }\n'
          '    while (sum > 10)\n        sum--;\n    switch (sum) {\n        case 1:\n            sum++;\n    }\n'
          '    return (sum);\n}\n\n#define POSITION_FIELDS { \\\n    float x; \\\n    float y; \\\n}\n')
-CLEAN_HEADER = ('[[nodiscard]] static inline int pick(int first)\n{\n    int second = first;\n\n'
+CLEAN_HEADER = ('[[nodiscard]] static inline int32_t pick(int32_t first)\n{\n    int32_t second = first;\n\n'
                 '    return (second);\n}\n\n'
-                '#define SET(a, b) ((a) = (b))\nextern const int LIMIT;\nextern int (*const HANDLER)(int);\n'
-                'constexpr int COUNT = 4;\nstatic constexpr int (*PICK)(int) = pick;\nvoid set(char **words);\n'
-                'typedef int (*run_t)(int);\nstatic constexpr struct row { run_t run; } ROWS[] = {{pick}};\n')
+                '#define SET(a, b) ((a) = (b))\nextern const int32_t LIMIT;\n'
+                'extern int32_t (*const HANDLER)(int32_t);\nconstexpr int32_t COUNT = 4;\n'
+                'static constexpr int32_t (*PICK)(int32_t) = pick;\nvoid set(char **words);\n'
+                'typedef int32_t (*run_t)(int32_t);\nstatic constexpr struct row { run_t run; } ROWS[] = {{pick}};\n')
 
 
 def noticed(text, guard=None):

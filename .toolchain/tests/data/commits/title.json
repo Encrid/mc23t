@@ -1,0 +1,6 @@
+{
+  "pull_request": {
+    "title": "Correct the sum",
+    "body": "## Change\n\nThe sum adds each value.\n\n## Reason\n\nThe sum was wrong.\n\n## Cases\n\nThe group sum.\n"
+  }
+}

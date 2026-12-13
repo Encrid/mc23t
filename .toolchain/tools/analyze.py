@@ -16,7 +16,7 @@ import rewrite
 import shared
 from shared import die
 
-CHECKS = ('-*,clang-analyzer-*,cert-*,bugprone-*,-bugprone-easily-swappable-parameters,'
+CHECKS = ('-*,clang-analyzer-*,cert-*,bugprone-*,readability-non-const-parameter,-bugprone-easily-swappable-parameters,'
           '-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling')
 SAID = re.compile(r'^(?P<path>.+?):(?P<line>\d+):\d+: (?:warning|error): (?P<what>.+?) \[(?P<check>[\w.,-]+)\]$')
 CHECKED = re.compile(r'[a-z]+(?:-[A-Za-z0-9_.]+)+\Z')

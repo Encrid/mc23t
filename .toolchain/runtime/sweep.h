@@ -7,6 +7,7 @@
     #define SWEEP_H
 
     #include <assert.h>
+    #include <stdint.h>
     #include <stdio.h>
     #include <stdlib.h>
     #include <string.h>
@@ -20,7 +21,7 @@ int putenv(char *text);
 static inline void sweep_plan(const char *calls)
 {
     static char plan[256];
-    static unsigned turn;
+    static uint32_t turn;
 
     assert(calls);
     turn++;
@@ -33,7 +34,7 @@ static inline void sweep_plan(const char *calls)
     #endif
 }
 
-static inline void sweep_refuse(const char *call, unsigned at)
+static inline void sweep_refuse(const char *call, uint32_t at)
 {
     char calls[128];
 
