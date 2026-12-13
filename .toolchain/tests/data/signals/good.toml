@@ -1,0 +1,4 @@
+[[case]]
+name = "stop"
+script = [{ wait = "ready", signal = "interrupt" }, { close = "output" }]
+ignore = ["interrupt"]

@@ -14,6 +14,9 @@ def installs(needs, system, declared):
                    for value in declared[name].get(system, {}).get(keys[system], []))
     if not named:
         return []
+    loose = [value for value in named if system == 'linux' and not value.partition('=')[2]]
+    if loose:
+        die('the package %s of apt has no version: write %s=<version>' % (loose[0], loose[0]))
     if system == 'linux':
         return ['sudo apt-get update', 'sudo apt-get install -y ' + ' '.join(named)]
     return ['brew install ' + ' '.join(named)]

@@ -9,7 +9,7 @@ folders = { "{case}/.toolchain/config" = [".toolchain/tests/data/ci_setup/full/n
 [[case]]
 name = "the packages of each need in one install, then the commands of each need"
 run = ["{python}", "{root}/.toolchain/tools/ci_setup.py", "--root", "{case}", "--target", "x86_64-linux-gnu"]
-claims = { status = 0, order = ["sudo apt-get update", "sudo apt-get install -y alfa mike zulu", "second --ready", "alpha --ready"] }
+claims = { status = 0, order = ["sudo apt-get update", "sudo apt-get install -y alfa=3.0-2 mike=0.9-1 zulu=1.2-1", "second --ready", "alpha --ready"] }
 false = { files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[ci]\nneeds = [\"alpha\"]\n" } }
 folders = { "{case}/.toolchain/config" = [".toolchain/tests/data/ci_setup/full/needs.toml"] }
 [case.files]
@@ -78,3 +78,12 @@ false = { run = ["{python}", "{root}/.toolchain/tools/ci_setup.py", "--root", "{
 folders = { "{case}/.toolchain/config" = [".toolchain/tests/data/ci_setup/full/needs.toml"] }
 [case.files]
 "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[ci]\nneeds = [\"alpha\"]\n"
+
+[[case]]
+name = "a package of apt with no version"
+run = ["{python}", "{root}/.toolchain/tools/ci_setup.py", "--root", "{case}", "--target", "x86_64-linux-gnu"]
+claims = { status = 1, line = ["ci_setup.py: the package zulu of apt has no version: write zulu=<version>"] }
+false = { files = { "{case}/.toolchain/config/needs.toml" = "[need.alpha.linux]\npackages = [\"zulu=1.2-1\"]\n" } }
+[case.files]
+"{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[ci]\nneeds = [\"alpha\"]\n"
+"{case}/.toolchain/config/needs.toml" = "[need.alpha.linux]\npackages = [\"zulu\"]\n"

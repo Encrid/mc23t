@@ -5,7 +5,8 @@ import re
 
 import exceptions
 import shared
-from style import CONFIG, ROOT, Source, checked_files
+import style
+from style import Source, checked_files
 
 OLDER = {
     'N1': (r'\bNULL\b', 'nullptr'),
@@ -43,9 +44,10 @@ def excused(listed, path, rule):
 
 
 def main():
+    style.configure(shared.arguments().root)
     paths = checked_files()
-    listed, faults = exceptions.listed(exceptions.entries_of(CONFIG, 'c23', ROOT), 'c23', OLDER)
-    found = [fault for path in paths for fault in found_in(path, (ROOT / path).read_text(encoding='utf-8'))]
+    listed, faults = exceptions.listed(exceptions.entries_of(style.CONFIG, 'c23', style.ROOT), 'c23', OLDER)
+    found = [fault for path in paths for fault in found_in(path, (style.ROOT / path).read_text(encoding='utf-8'))]
     kept = ['%s:%d: %s %s  ->  %s' % fault for fault in found if not excused(listed, fault[0], fault[2])]
     shared.report(kept + faults + exceptions.stale(listed), len(paths))
 

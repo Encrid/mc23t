@@ -23,8 +23,8 @@ A need with no table for a system gives nothing on that system.
 
 | Key | Value |
 | --- | --- |
-| `packages` | Linux: the packages of `apt`. |
-| `brews` | macOS: the packages of Homebrew. |
+| `packages` | Linux: the packages of `apt`, each with its version: `<package>=<version>`. |
+| `brews` | macOS: the packages of Homebrew. Homebrew installs only its current version, so a brew has no version. |
 | `values.<cpu>` | A table of texts for 1 processor, as `runs_on` names it, for example `AMD64` or `arm64`. The placeholders `{name}` of `commands`, of `url`, of `sha256` and of the `members` take their text from the row of the processor of the target. |
 | `archive` | An array of tables. Each archive has `url` and `sha256`, and both take the placeholders. The key `into` names a folder under `$RUNNER_TEMP` and the shell variable that holds it; the default is the name of the need. The key `file` names the downloaded file; the last part of the url is the default. The key `members` lists the parts to unpack; the whole archive is the default. The folders of the path of each member drop from it, so the member lands in the folder. |
 | `commands` | Lines of shell, after the installs and the archives. They write `$GITHUB_ENV` and `$GITHUB_PATH` themselves. |
@@ -53,6 +53,7 @@ The commands of a need run after the installs and the archives of every need bef
 It stops with these messages:
 
 - `[ci] needs: <need> is not a need: <declared names>`
+- `the package <package> of apt has no version: write <package>=<version>`
 - `no machine runs the target <target>`
 - `an archive into <folder> has no <key>`
 - `the archive into <folder> is not a name of a shell variable`

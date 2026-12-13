@@ -6,8 +6,8 @@ import io
 import re
 import tokenize
 
-import build
 import fetch
+import shared
 from shared import arguments, config_of, die, files, header, located, ours, report
 
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
@@ -72,7 +72,8 @@ def refused_names(args, settings):
     lists = settings.get('check', {}).get('refuse', [])
     if not lists:
         return []
-    _, values = build.prepared(args)
+    target = args.target or shared.this_target(settings['targets']) or die('no target runs here: name one')
+    values = shared.variables(settings, args, target, '')
     fetch.sources(settings, values, False)
     names = []
     for written in lists:

@@ -7,19 +7,22 @@ The command `check` runs it.
 
 | Workflow | When it runs | What it does |
 | --- | --- | --- |
-| `ci.yml` | On each pull request. | On each target, it runs the five commands and `pack`, as *The jobs of ci.yml* tells. `docs/contributing/pull_request.md`, *Before you open a pull request*, gives the five commands. |
+| `ci.yml` | On each pull request, and on each push to `main`. | On each target, it runs the five commands and `pack`, as *The jobs of ci.yml* tells. `docs/contributing/pull_request.md`, *Before you open a pull request*, gives the five commands. |
 | `cla.yml` | When `ci` or `toolchain` starts on a pull request, and on each new comment of a pull request. | It runs `cla`, which asks the author to sign `cla.md`, and sets the status `cla`. |
 | `pull_request.yml` | On each pull request: when it opens, and on each new title, description or commit. | It runs `commits.py --event`, which checks the title and the headings of the description: `.toolchain/docs/commits.py.md`, *The pull request*. |
 | `release.yml` | On each push of a tag `v*` or `*-v*`. | It makes the release of the project or of a part, as *The release* tells. |
 | `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `build`, and saves the cache of zig: *The cache of zig*. |
 | `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py` and `fetch --llvm`. On a pull request into `main`, it also runs `test --toolchain --break`. |
 
-No workflow runs on the push of a branch. A change reaches `dev` or `main` only through a pull request, and the pull request runs the workflows.
+A change reaches `dev` or `main` only through a pull request, and the pull request runs the workflows.
+`ci.yml` runs again on the merge commit of each push to `main`, which is the commit of a release.
+`warm.yml` runs on each push to `dev`. No other workflow runs on the push of a branch.
 The step `Runner` of `ci.yml` and of `release.yml` gives the runner what the cases need: `.toolchain/docs/ci_setup.py.md`.
 
 ## The jobs of ci.yml
 
 The job `gate` has a job for each target and each gate. A pull request into `dev` has the gates `test` and `test --debug`. A pull request into `main` has the 5 gates: `test`, `test --break`, `test --branches`, `test --leaks` and `test --debug`.
+A push to `main` has the 5 gates too. Its base is the commit before the push, and its head is the commit of the push.
 
 Thus a job runs 1 gate, under its limit of 60 minutes. A project whose whole scope takes longer raises `timeout-minutes` in its copy of `ci.yml`.
 Each such job prepares its runner with `ci_setup.py`, then runs `fetch` and its gate. The job of `test` also runs `check` before its gate, and `pack` after it.
@@ -40,9 +43,6 @@ Then it runs `repository.py` with the token of the run: `.toolchain/docs/reposit
 The rules of the branches `dev` and `main` ask for the one name `check`. Thus a change of the targets does not change the rules.
 
 ## The cache of zig
-
-The checkout of `ci.yml` and of `warm.yml` keeps the folder `build`: it states `clean: false`, and the step `Clean` then runs `git clean -ffdx -- . ':!/build/'`.
-Thus each other file that git does not track goes. A runner that keeps its workspace keeps its caches of zig, its fetched sources and its outputs.
 
 zig hashes the content of each input, and `fetch` checks the stamp of each source. Thus a kept cache or source gives the same result as a new one.
 A hosted runner of GitHub starts each job with an empty workspace, so it keeps nothing, and `actions/cache` gives it the global cache.

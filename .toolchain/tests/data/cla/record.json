@@ -1,0 +1,25 @@
+{
+  "GET /pulls/7": {
+    "user": {
+      "login": "ann",
+      "id": 1
+    },
+    "number": 7,
+    "head": {
+      "sha": "abc"
+    }
+  },
+  "GET ": {
+    "default_branch": "main"
+  },
+  "GET /git/ref/heads/main": {
+    "object": {
+      "sha": "base"
+    }
+  },
+  "POST /git/refs": {},
+  "PUT /contents/signatures.json": {
+    "content": {}
+  },
+  "POST /statuses/abc": {}
+}

@@ -1,0 +1,3 @@
+[[case]]
+name = "both"
+script = [{ signal = "interrupt" }, { signal = "termination" }]

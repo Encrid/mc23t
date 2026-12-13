@@ -1,0 +1,23 @@
+[[case]]
+name = "a script that the checks allow"
+run = ["{python}", "{root}/.toolchain/tests/data/signals/drive.py", "good.toml"]
+claims = { status = 0, line = ["allowed: stop"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/signals/drive.py", "both.toml"] }
+
+[[case]]
+name = "an interrupt and a termination in 1 case"
+run = ["{python}", "{root}/.toolchain/tests/data/signals/drive.py", "both.toml"]
+claims = { status = 1, has = ["both.toml: the case both sends an interrupt and a termination, and on Windows a termination turns off the interrupt"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/signals/drive.py", "good.toml"] }
+
+[[case]]
+name = "a signal other than interrupt that the case ignores"
+run = ["{python}", "{root}/.toolchain/tests/data/signals/drive.py", "ignored.toml"]
+claims = { status = 1, has = ["ignored.toml: the case ignored ignores ['termination'], and only interrupt can be ignored"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/signals/drive.py", "good.toml"] }
+
+[[case]]
+name = "a wait after the output is closed"
+run = ["{python}", "{root}/.toolchain/tests/data/signals/drive.py", "closed.toml"]
+claims = { status = 1, has = ["closed.toml: the case closed waits for a line after it closes the output"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/signals/drive.py", "good.toml"] }
