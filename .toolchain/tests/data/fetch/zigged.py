@@ -9,7 +9,7 @@ import fetch
 import shared
 
 case, stamp = Path(sys.argv[2]).resolve(), sys.argv[3]
-zig = shared.config(shared.HERE)['zig']
+zig = shared.config_of(shared.HERE)['zig']
 if stamp != 'pinned':
     zig = dict(zig, folder=(case / 'zig').as_posix())
     (case / 'zig' / 'bin').mkdir(parents=True)

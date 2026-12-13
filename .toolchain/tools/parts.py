@@ -7,14 +7,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-from shared import HERE, arguments, config, die, report, this_target
+from shared import HERE, arguments, config_of, die, report, this_target
+
+if os.name == 'nt':
+    import _winapi
 
 FOLDER = 'parts'
 
 
 def link(source, place):
     if os.name == 'nt':
-        import _winapi
         _winapi.CreateJunction(str(source), str(place))
     else:
         os.symlink(source, place, target_is_directory=True)
@@ -33,7 +35,8 @@ def alone(root, build, target, part):
     out.mkdir(parents=True)
     link(build / 'third_party', out / 'third_party')
     program = HERE / '.toolchain' / 'tools' / 'build.py'
-    done = subprocess.run([sys.executable, str(program), '--pack', '--root', str(root), '--target', target, '--part', part,
+    done = subprocess.run([sys.executable, str(program), '--pack', '--root', str(root), '--target', target, '--part',
+                           part,
                            '--out', str(out)], capture_output=True, text=True, encoding='utf-8', errors='replace')
     unlink(out / 'third_party')
     shutil.rmtree(out, ignore_errors=True)
@@ -43,7 +46,7 @@ def alone(root, build, target, part):
 
 def main():
     args = arguments()
-    settings = config(args.root)
+    settings = config_of(args.root)
     parts = sorted(settings.get('parts', {}))
     target = this_target(settings['targets'])
     if not parts:

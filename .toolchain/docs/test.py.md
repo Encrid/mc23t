@@ -11,38 +11,38 @@
 | `bound(kind, port)` | Binds a socket of a kind, TCP or UDP, on `127.0.0.1` and a port. It gives the bound port, or 0 if the system refuses the port. Port 0 asks the system for a free port. |
 | `free_port()` | Gives a port of this machine that is free for TCP and for UDP. UDP gives a free port, and TCP must accept the same number. Else it tries again. |
 | `watched(timeout, stop)` | Starts a timer that calls `stop` after `timeout` seconds, and gives it. |
-| `started(argv, root, timeout, env, use)` | Starts a command with `started` of `signals.py`, with a timer of `watched` that stops it after `timeout` seconds. `use` is the case, or nothing for a helper. |
+| `timed_start(argv, root, timeout, env, use)` | Starts a command with `timed_start` of `signals.py`, with a timer of `watched` that stops it after `timeout` seconds. `use` is the case, or nothing for a helper. |
 | `waited(running, text)` | Reads the output until a line contains the text. It gives false if the output ends first. |
-| `typed(running, text)` | Writes a text to the command. |
-| `fed(running, text)` | Writes the text with `typed`, and closes the input. |
+| `type_text(running, text)` | Writes a text to the command. |
+| `fed(running, text)` | Writes the text with `type_text`, and closes the input. |
 | `paced(running)` | Reads the output line by line. At each empty line, which ends the answer to a row, it starts the timer again. |
 | `ended(running, text, rows)` | Starts `fed` on a thread of its own, reads the output, and waits for the end of the command. With `rows`, it reads the output with `paced`. It gives the status and the output. It reads no output that a step closed. |
 | `ordered(wanted, lines)` | Tells if the lines have each wanted line, in order. |
 | `holding(path, text)` | Tells if a file is there and contains the text. |
 | `same(path, said)` | Tells if a file is there and holds the same text as the output. |
 | `holds(claims, lacks, code, said, values)` | Tells if each claim is true. |
-| `claimed(claims, lacks, code, answer, values)` | Tells if each claim of a row is true on its answer, as *A table* tells. |
+| `claims_hold(claims, lacks, code, answer, values)` | Tells if each claim of a row is true on its answer, as *A table* tells. |
 | `source_of(item, outputs, values)` | Gives the file of an artifact, or a file of the project. |
-| `placed(use, outputs, values)` | Fills the `folders` of a case with `put`, and then writes its `files`. It removes a file first, so that it never writes into a linked file. It gives the stamp of each file that it linked. |
-| `put(source, target, values)` | Places a file: a link to a file of the build folder, or else a copy. It removes the target first, and tells if it made a link. |
+| `place_files(use, outputs, values)` | Fills the `folders` of a case with `place_file`, and then writes its `files`. It removes a file first, so that it never writes into a linked file. It gives the stamp of each file that it linked. |
+| `place_file(source, target, values)` | Places a file: a link to a file of the build folder, or else a copy. It removes the target first, and tells if it made a link. |
 | `stamp(path)` | Gives the size and the time of the last write of a file, or nothing if it is not there. |
 | `sources_of(item, outputs, values)` | Gives the files of 1 item of `folders`: the artifact or the file, or each file of the project that a pattern with `*` matches. It stops the run if a pattern matches no file. |
 | `cleared(folder)` | Removes a folder with all its files, also a file that is read-only on Windows, such as an object of git. It changes the mode of no other file, so a link keeps the mode of its build output. |
 | `renamed(source, target)` | Renames a file onto its target. On Windows, it renames with the POSIX semantics, so the rename succeeds while a program holds the target open with a share of the delete. If the file system refuses it, it renames with `os.replace`. |
 | `scripted(running, script, outputs, values)` | Does the steps of a script. It stops the command, and then stops `test`, when a file that `remove` names does not exist. |
 | `expanded_hold(hold, values)` | Gives the hold with the variables replaced in `file`, `call` and `until`: *The hold*. |
-| `held(hold, values)` | Gives the text of a hold in `C23_FAIL`, or the empty text with no hold: *The hold*. |
+| `hold_text(hold, values)` | Gives the text of a hold in `C23_FAIL`, or the empty text with no hold: *The hold*. |
 | `hold_checked(hold, name, path, calls, values)` | Stops if the hold of the case `name` of the file `path` has a fault: *The hold*. |
 | `made_false(case)` | Gives the false variant of a case. |
 | `typed_rows(use, broken, order, values)` | Gives the text that `test` writes to the command of a table. It is the input of each row of `order`, each on one line. With `broken`, it is the false input. |
 | `tried(config, values, outputs, where, case, broken, counted, failing, part, order)` | Runs one case. With `order`, the case is a table, and the command gets the inputs of its rows in that order. With `counted`, it sets the variable `C23_LEAKS` of the case. `failing` gives the variables and the artifacts of the run `fail`, or `None`. `part` is the part of the case, or `False`. |
 | `lacks_of(config, group)` | Gives the `lacks` of each rule that does not exempt the group. |
-| `refused(config, run)` | Gives the verdict of a run that wrote into the build output or did not end in time, or nothing. |
+| `run_refusal(config, run)` | Gives the verdict of a run that wrote into the build output or did not end in time, or nothing. |
 | `graded(held, broken)` | Gives the verdict of claims that hold or not, with `--break` or without it: *Verdicts*. |
 | `judged(config, group, broken, run)` | Gives the verdict of one run of a case. |
 | `answered(config, group, broken, run, rows, order)` | Gives the verdict of each row of a table from one run, as *A table* tells. |
-| `joined(founds, count)` | Gives one verdict for each row from the verdicts of the copies of a table, as *A table* tells. |
-| `copied(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a case or a table at the same time, in threads, and gives each run. |
+| `table_verdicts(founds, count)` | Gives one verdict for each row from the verdicts of the copies of a table, as *A table* tells. |
+| `run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a case or a table at the same time, in threads, and gives each run. |
 | `raced(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a table at the same time, with the rows in `order`. It gives the verdict of each row, and the output of the first copy that failed. |
 | `tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs the copies of a table in its order, and then the table in the reverse order. It gives the verdict of each row, and the output of the run that failed. |
 | `verdict(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs the copies of one case at the same time, and gives their verdict. |
@@ -51,22 +51,28 @@
 | `slow_of(config)` | Gives `[test] slow`, or 10. A value below 0, or one that is no number, stops the run: `[test] slow is a count of seconds, 0 or more`. |
 | `timed(slow, took, seconds)` | Writes the slowest cases, the line of each slow case, and the time of the run, as *The times* tells. |
 | `lanes_of(jobs, uses)` | Gives the lanes of the cases. The cases of the groups with the same uses are 1 lane. Each case of a group with no use is 1 lane. |
-| `one(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs one case or table, and gives the name, the verdict and the outputs of each case or row. |
+| `run_one(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs one case or table, and gives the name, the verdict and the outputs of each case or row. |
 | `told(named, ends, broken)` | Writes the verdict of each case or row, and the output of a run that failed. |
 | `workers_of(args, config)` | Gives `--workers`, or `[test] workers`, or the count of the processors. It stops if the count is not 1 or more: `[test] workers and --workers are a count of 1 or more`. |
 | `narrowed(case, text)` | Gives a case whose name contains `text`, or a table with only its rows whose name contains it, or nothing. |
 | `chosen(groups, text)` | Gives only the cases and the rows whose name contains `text`. It stops if no case has it: `no case has <text> in its name`. |
-| `owner(config, group)` | Gives the part of a group from `part_of` of `shared.py`, with a space before and after it, or `False`. |
-| `picked(config, groups, args)` | Gives only the groups of the parts of `--part` and the groups of `--group`, as *Groups* tells, then only the cases of `-k`, with `chosen`. |
+| `part_of_group(config, group)` | Gives the part of a group from `part_of` of `shared.py`, with a space before and after it, or `False`. |
+| `chosen_groups(config, groups, args)` | Gives only the groups of the parts of `--part` and the groups of `--group`, as *Groups* tells, then only the cases of `-k`, with `chosen`. |
 | `rowed(case, path)` | Checks the rows of a table, and stops at a fault: *A table*. |
 | `ruled(path, cases)` | Stops for a group that breaks a rule of `[test] tables`: `docs/contributing/tests.md`, *Its own process*. |
 | `groups_of(config, values, folder)` | Reads and checks the groups of a folder: `tests/cases`, or `.toolchain/tests/cases` of the repository `mc23t`. |
 | `had(config, values, need)` | Tells if the machine has a need of a case: `llvm`, or `sanitize` on `x86_64-linux-gnu`. |
 | `changed(args, run, write, prepared)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. |
-| `scoped(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
+| `scoped_exemptions(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
 | `measured(args)` | Runs the command `test --branches`, as *The branches* tells. |
 | `tallied(args)` | Runs the command `test --leaks`, as *The leaks* tells. |
 | `main()` | Runs the command `test`. |
+| `case_checked(case, path, config)` | Stops if a case has a key that is not known, no claim, no false variant, or a wrong `process` or `fail_parts`. |
+| `case_needs_checked(case, path, calls, values, systems)` | Stops if a case makes a call fail that `[fail.calls]` does not list, or states a wrong `hold`, `needs` or `systems`. |
+| `ready_cases(config, values, group, cases)` | Gives the cases of a group that run on this machine, and writes the cases that it leaves out. |
+| `group_results(group, mine, broken, lists)` | Waits for each case of a group, adds its time, its output and its wrong names to `lists`, and writes the line of the group. |
+| `built_of(args)` | Gives the configuration, the variables and the built artifacts, as steps 1 to 4 of *main* tell. |
+| `failing_of(args, config, values, groups)` | Builds the layer of `fail.py` if a case of the groups states `fail`, `sweep` or `hold`, and gives its outputs. |
 
 ## main
 
@@ -83,7 +89,7 @@ Else `main` does these steps:
 5. With `--part`, it keeps only the groups of the named parts. With `--group`, it keeps only the named groups. With `-k`, it keeps only the cases whose name contains the text.
 6. If a case states `fail` or `sweep`, it makes the run `fail`: *A changed run*, with `failed` of `fail.py`.
 7. It runs the groups, one time for each round of `--rounds`. Before each round of 2 rounds or more, it writes `round <n> of <rounds>`.
-8. With no `--break`, `--toolchain` or `-k`, it checks the messages of the code with `checked` of `said.py`.
+8. With no `--break`, `--toolchain` or `-k`, it checks the messages of the code with `check_messages` of `said.py`.
 
 With `--break`, the false variant of a case tells if the case states `fail` or `sweep` at step 6.
 The number of copies is `--copies`, or `[test] copies`. If neither gives it, `main` stops: `.toolchain/project.toml: write [test] copies`.
@@ -103,9 +109,9 @@ The name of a group is the path of its file in `tests/cases`, without `.toml`.
 
 A group is in a part if its name is the folder of the part, or begins with the folder and a slash.
 The folder of a part is its key `folder`: `.toolchain/docs/project.toml.md`, *[parts]*.
-`picked` stops if no group is in the named parts: `no case group is in the parts <parts>`.
+`chosen_groups` stops if no group is in the named parts: `no case group is in the parts <parts>`.
 
-`--group <group>` names one group, and the option can be given more than one time. `picked` stops if a named group is not there: `no case group <group>`.
+`--group <group>` names one group, and the option can be given more than one time. `chosen_groups` stops if a named group is not there: `no case group <group>`.
 A group can state the code that it tests: `.toolchain/docs/scope.py.md`, *The code of a group*.
 
 A file with no case gives no group.
@@ -117,7 +123,7 @@ A file with no case gives no group.
 - has no false variant: `<path>: the case <name> has no false variant`,
 - states a `process` that is no reason: `<path>: the case <name> states the process <word>, and a process is status, signal, helper, command, state, script`,
 - states the process `script` with no key `script` and no key `stdin`: `<path>: the case <name> states the process script, and it has no script and no stdin`,
-- states a call in `fail`, also in its false variant, that `listed` of `fail.py` does not give: `<path>: the case <name> makes <call> fail, and [fail.calls] does not list it`,
+- states a call in `fail`, also in its false variant, that `failing_calls` of `fail.py` does not give: `<path>: the case <name> makes <call> fail, and [fail.calls] does not list it`,
 - states such a call whose value is the empty text: `<path>: the case <name> makes <call> fail, and <call> gives no result, so no case can make it fail`,
 - states a `hold` that `hold_checked` refuses, also in its false variant: *The hold*,
 - states `systems` that is not a list of 1 or more systems of the targets: `<path>: the case <name> states systems <list>, and each must be the system of a target: <systems>`.
@@ -147,21 +153,21 @@ With `counted`, the command and the helper get the variable `C23_LEAKS`: the pat
 The environment of the command and of its helper is the one of `test`, with the changes of `[test] env`, then the changes of the case. So the `env` of a case replaces a variable of `[test] env`.
 If the case states `fail` or `hold`, the command gets the variable `C23_FAIL`: `.toolchain/docs/fail.py.md`, *The layer*. Else `tried` removes `C23_FAIL` from the environment of the command.
 
-A case that states `fail`, `sweep` or `hold` also gives the command `C23_FAIL_PART`, the part that `owner` gives for the group of the case. With no such part, `tried` removes `C23_FAIL_PART` too.
+A case that states `fail`, `sweep` or `hold` also gives the command `C23_FAIL_PART`, the part that `part_of_group` gives for the group of the case. With no such part, `tried` removes `C23_FAIL_PART` too.
 A case that states `fail_parts` gives the parts that it names in place of its own: `.toolchain/docs/fail.py.md`, *The layer*.
 `groups_of` stops if `fail_parts` is empty or names no part of the project: `<file>: the case <name> states fail_parts <names>, and each must name a part of the project`.
 With `failing`, a case that states `fail`, `sweep` or `hold` runs on the build of the run `fail`. Its folder, its `{out}` and its artifacts are those of that run.
 
 A case that states `hold` makes 1 call of 1 file wait until another call has run a number of times: `.toolchain/docs/fail.py.md`, *The hold*.
-`held` gives its part of `C23_FAIL`.
+`hold_text` gives its part of `C23_FAIL`.
 
 `tried` runs each command in the root, with a timer of `[test] timeout` seconds. For a table, the timer starts again at each answer: the time is for one row.
 The timer stops a command that does not end in time.
-`placed` and the steps `put` copy each file with its permissions. Thus a copy of a program can run on Linux and on macOS.
+`place_files` and the steps `put` copy each file with its permissions. Thus a copy of a program can run on Linux and on macOS.
 
-`placed` links each file of the build folder, for example an artifact or a fetched program, in place of a copy. A link is the same file, so it keeps the permissions too.
+`place_files` links each file of the build folder, for example an artifact or a fetched program, in place of a copy. A link is the same file, so it keeps the permissions too.
 On Windows, a new copy of a program costs a scan of the antivirus at its first load. A link costs no copy and no new scan.
-If the system refuses a link, for example across 2 disks, `placed` copies the file.
+If the system refuses a link, for example across 2 disks, `place_files` copies the file.
 
 A link shares its bytes with the build output. A case that opens a placed file for a write changes the output for each later case. A replace by a rename is safe.
 So `tried` takes the stamp of each linked file again when the case ends. If a stamp changed, the case fails: `wrote into the build output <paths>`.
@@ -214,8 +220,8 @@ A case with `rows` is a table. `docs/contributing/tests.md`, *Tables*, gives its
 `tabled` runs the command with `raced` and `tried`. `tried` writes the inputs with `typed_rows`.
 `answered` cuts the output at each empty line. An answer is the text before an empty line; a text after the last empty line is no answer.
 
-`claimed` judges the claims of a row on its answer with `holds`. The answer has no line end after its last line.
-For the claim `output`, `claimed` adds that line end, and compares the answer with the text of the file. Thus the file of a row is the lines of its answer, each with its line end.
+`claims_hold` judges the claims of a row on its answer with `holds`. The answer has no line end after its last line.
+For the claim `output`, `claims_hold` adds that line end, and compares the answer with the text of the file. Thus the file of a row is the lines of its answer, each with its line end.
 `answered` gives each row its verdict:
 
 | The run | The verdict of a row | The row |
@@ -230,7 +236,7 @@ For the claim `output`, `claimed` adds that line end, and compares the answer wi
 `raced` runs the copies of a table at the same time, in threads, as `verdict` does for a case.
 The number of copies is `[test] copies` or `--copies`, or one copy if the table has `alone = true`.
 The folder of a copy is `<number>/<copy>`. A row passes only if it passes in each copy.
-If a row fails in copies, `joined` gives it the verdict of the first copy in which it failed.
+If a row fails in copies, `table_verdicts` gives it the verdict of the first copy in which it failed.
 That verdict ends with `in <failed> of <copies> copies`.
 
 `tabled` runs a table of 2 rows or more a second time, with the rows in the reverse order. That run has one copy.
@@ -278,9 +284,9 @@ A claim `line` compares full lines. A claim `order` ignores the spaces at the st
 3. It writes the changed copies of the sources, with the function `write` of the run. With `--part`, `write` gets only the named parts.
 4. It builds the artifacts from these copies, with `made` of `build.py`.
 5. It stops if an artifact is not linked, as step 2 of *main* tells.
-6. It reads the groups of `tests/cases`, and keeps the groups and the cases that `picked` gives.
+6. It reads the groups of `tests/cases`, and keeps the groups and the cases that `chosen_groups` gives.
 
-At step 3, `kept` of `build.py` gives `write` the artifacts of the named parts only. Thus the probes, the counts and the layers are only in their sources.
+At step 3, `parts_config` of `build.py` gives `write` the artifacts of the named parts only. Thus the probes, the counts and the layers are only in their sources.
 The scope of `fail` does not come from this step: each layer refuses calls only for the cases of its parts.
 The parts of their `uses` are built from their own sources, at step 4.
 
@@ -296,14 +302,14 @@ The run `fail` gives `prepared`: the configuration and the variables of step 1 o
 2. It does the steps of *A changed run*, with the run `branches` and `probed` of `branches.py`.
 3. It writes `<build>/branches/<target>/hits.bin` with a byte 0 for each outcome. The variable `C23_BRANCHES` names it.
 4. It runs each case one time, and writes its verdict.
-5. It writes the report, with `reported` of `branches.py`.
+5. It writes the report, with `report_branches` of `branches.py`.
 
 With `--part`, step 2 gives the named parts to `probed`, so only their files get probes: `.toolchain/docs/branches.py.md`, *The files of the named parts*.
 
-With `--group`, step 2 gives `claimed` of `scope.py` to `probed`: `.toolchain/docs/branches.py.md`, *The files of the named groups*.
+With `--group`, step 2 gives `group_filter` of `scope.py` to `probed`: `.toolchain/docs/branches.py.md`, *The files of the named groups*.
 Step 5 then first writes `branches: measured the code of the groups <groups>`.
 
-Step 5 then reads only the exemptions whose `path` matches a file with probes, with `scoped`. Thus an exemption of a different part is no fault.
+Step 5 then reads only the exemptions whose `path` matches a file with probes, with `scoped_exemptions`. Thus an exemption of a different part is no fault.
 The message of step 1 is `--branches runs each case one time: it takes no --break, --toolchain, --copies or --rounds`.
 `.toolchain/docs/branches.py.md` tells what the probes measure, and what the report contains.
 
@@ -315,9 +321,9 @@ The message of step 1 is `--branches runs each case one time: it takes no --brea
 2. It does the steps of *A changed run*, with the run `leaks` and `counted` of `leaks.py`.
 3. It empties the folder `<build>/leaks/<target>/cases`.
 4. It runs each case one time with `counted`, and writes its verdict. Each case gets its own file of lines.
-5. It writes the report, with `reported` of `leaks.py`.
+5. It writes the report, with `report_leaks` of `leaks.py`.
 
-With `--part` or `--group`, step 5 reads only the exemptions whose `path` matches a file of cases of the run, with `scoped`. Thus an exemption of a different part is no fault.
+With `--part` or `--group`, step 5 reads only the exemptions whose `path` matches a file of cases of the run, with `scoped_exemptions`. Thus an exemption of a different part is no fault.
 The message of step 1 is `--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches`.
 `.toolchain/docs/leaks.py.md` tells what the run counts, and what the report contains.
 

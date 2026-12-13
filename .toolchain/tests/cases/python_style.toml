@@ -1,0 +1,47 @@
+[[case]]
+name = "the size of a line and of a function"
+run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/bad"]
+claims = { status = 1, line = ["tools/bad.py:77: P2 the line is 126 columns, and 120 is the most", "tools/bad.py:18: P3 'long_one' is 42 lines, and 40 is the most"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/good"] }
+
+[[case]]
+name = "the imports"
+run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/bad"]
+claims = { status = 1, line = ["tools/bad.py:5: P4 the import of os is out of order", "tools/bad.py:8: P4 an import after the code", "tools/bad.py:68: P4 an import that is not at the top of the file"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/good"] }
+
+[[case]]
+name = "the forms of the names"
+run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/bad"]
+claims = { status = 1, line = ["tools/bad.py:7: P5 the name 'lower' of the module is not in uppercase words", "tools/bad.py:11: P5 the argument 'Name' is not in lowercase words", "tools/bad.py:11: P5 the function 'Wide' is not in lowercase words"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/good"] }
+
+[[case]]
+name = "a name of a function in two files, and an argument that takes it"
+run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/bad"]
+claims = { status = 1, line = ["tools/bad.py:62: P6 the function 'reader' is also a function of tools/other.py", "tools/other.py:7: P6 the function 'reader' is also a function of tools/bad.py", "tools/bad.py:72: P6 'reader' takes the name of a function or an import of the module"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/good"] }
+
+[[case]]
+name = "the calls to the system"
+run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/bad"]
+claims = { status = 1, line = ["tools/bad.py:14: P7 an except that names no error", "tools/bad.py:63: P7 a call of open that states no encoding", "tools/bad.py:69: P7 a call with shell"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/good"] }
+
+[[case]]
+name = "a function of a tool with no row in its document"
+run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/bad"]
+claims = { status = 1, line = [".toolchain/tools/thing.py:4: P8 'go' has no row in .toolchain/docs/thing.py.md", "faults: 15"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/good"] }
+
+[[case]]
+name = "an exception excuses a long line, and an exception that excuses nothing"
+run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/excused"]
+claims = { status = 1, line = [".toolchain/project.toml:10: P3 the exception for 'tools/one.py' excuses nothing", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/bad"] }
+
+[[case]]
+name = "the tools of the template"
+run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}"]
+claims = { status = 0, line = ["no fault in 36 files"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/bad"] }

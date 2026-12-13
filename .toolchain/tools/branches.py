@@ -56,21 +56,21 @@ MAP = r'''#if !defined(__wasm__) && !defined(__cplusplus)
 COUNTER = '_Pragma("clang diagnostic ignored \\"-Wc2y-extensions\\"")'
 
 
-def placed(loc, end, root):
+def byte_of(loc, end, root):
     if not loc:
         return None, None
     if rewrite.is_macro(loc):
         loc = loc['expansionLoc']
         if loc.get('isMacroArgExpansion') or 'offset' not in loc:
-            return 'macro', rewrite.owned(loc, root)
+            return 'macro', rewrite.project_path(loc, root)
     if 'offset' not in loc:
         return None, None
-    return loc['offset'] + (loc.get('tokLen', 0) if end else 0), rewrite.owned(loc, root)
+    return loc['offset'] + (loc.get('tokLen', 0) if end else 0), rewrite.project_path(loc, root)
 
 
 def stripped(node):
     while node.get('kind') in WRAPPERS or (node.get('kind') == 'UnaryOperator' and node.get('opcode') == '!'):
-        inner = [child for child in node.get('inner', []) if isinstance(child, dict) and child]
+        inner = [kid for kid in node.get('inner', []) if isinstance(kid, dict) and kid]
         if not inner:
             return node
         node = inner[0]
@@ -87,7 +87,7 @@ def child(raw, index):
     return one if isinstance(one, dict) and one else None
 
 
-def traced(top):
+def parents_of(top):
     parents, calls, stack = {}, {}, [(top, None)]
     while stack:
         node, parent = stack.pop()
@@ -116,7 +116,7 @@ class Probing:
         self.edits.setdefault(path, {})[key] = edit
 
     def skip(self, loc, kind):
-        at, path = placed(loc, False, self.root)
+        at, path = byte_of(loc, False, self.root)
         loc = loc.get('expansionLoc', loc) if isinstance(loc, dict) else {}
         at = loc.get('offset', 0) if not isinstance(at, int) else at
         if path and isinstance(at, int):
@@ -124,7 +124,8 @@ class Probing:
 
     def walk(self, node, inside=False, depth=0):
         kind = node.get('kind')
-        if kind in UNMEASURED or (kind == 'VarDecl' and (node.get('storageClass') == 'static' or node.get('constexpr'))):
+        stored = node.get('storageClass') == 'static' or node.get('constexpr')
+        if kind in UNMEASURED or (kind == 'VarDecl' and stored):
             return
         raw = node.get('inner', [])
         if kind == 'FunctionDecl':
@@ -144,24 +145,24 @@ class Probing:
     def function(self, node, raw, depth):
         body = next((one for one in raw if isinstance(one, dict) and one.get('kind') == 'CompoundStmt'), None)
         begin = body.get('range', {}).get('begin') if body else None
-        at, path = placed(begin, False, self.root)
+        at, path = byte_of(begin, False, self.root)
         if self.inward(begin):
             return
         if at == 'macro' or rewrite.is_macro(begin):
             self.skip(begin, 'function')
         if not isinstance(at, int) or not path or rewrite.is_macro(begin):
             return
-        named = placed(node.get('loc'), False, self.root)[0]
+        named = byte_of(node.get('loc'), False, self.root)[0]
         self.add(path, ('function', at), ('function', at + 1, named if isinstance(named, int) else at))
-        self.parents, self.calls = traced(body)
+        self.parents, self.calls = parents_of(body)
         self.walk(body, True, depth + 1)
 
     def inward(self, begin):
         if not rewrite.is_macro(begin):
             return False
         spelled, call = begin.get('spellingLoc', {}), begin['expansionLoc']
-        path = rewrite.owned(spelled, self.root)
-        if not path or path != rewrite.owned(call, self.root) or 'offset' not in spelled or 'offset' not in call:
+        path = rewrite.project_path(spelled, self.root)
+        if not path or path != rewrite.project_path(call, self.root) or 'offset' not in spelled or 'offset' not in call:
             return False
         self.written += 1
         self.add(path, ('macro', call['offset'], self.written), ('macro', spelled['offset'] + 1, call['offset'],
@@ -169,10 +170,10 @@ class Probing:
         return True
 
     def label(self, node, raw):
-        shown, path = placed(node.get('range', {}).get('begin'), False, self.root)
+        shown, path = byte_of(node.get('range', {}).get('begin'), False, self.root)
         if node['kind'] == 'CaseStmt':
             first = child(raw, 0) or {}
-            at, path = placed(first.get('range', {}).get('end'), True, self.root)
+            at, path = byte_of(first.get('range', {}).get('end'), True, self.root)
         else:
             at = shown + len('default') if isinstance(shown, int) else shown
         if 'macro' in (at, shown):
@@ -194,13 +195,13 @@ class Probing:
         self.add(path, ('condition', begin, end), ('condition', begin, end, depth))
 
     def edge(self, loc, end):
-        at, path = placed(loc, end, self.root)
+        at, path = byte_of(loc, end, self.root)
         if at == 'macro' and 'offset' in loc['expansionLoc']:
-            return placed(loc['expansionLoc'], end, self.root)
+            return byte_of(loc['expansionLoc'], end, self.root)
         return at, path
 
     def partial(self, node):
-        inner, held = traced(node)
+        inner, held = parents_of(node)
         mine = {call: set().union(*found.values()) for call, found in held.items()}
         above, at = set(), self.parents.get(node.get('id'))
         while at:
@@ -232,18 +233,18 @@ def walked(root, path, found):
 
 
 def inward(text, rows, pieces, edits, prefix):
-    written = sorted((one for one in edits.values() if one[0] == 'macro'), key=lambda one: (one[2], one[3]))
-    if not written:
+    text_written = sorted((one for one in edits.values() if one[0] == 'macro'), key=lambda one: (one[2], one[3]))
+    if not text_written:
         return
     first = len(rows)
-    line = text.rindex(b'\n', 0, written[0][2]) + 1 if b'\n' in text[:written[0][2]] else 0
+    line = text.rindex(b'\n', 0, text_written[0][2]) + 1 if b'\n' in text[:text_written[0][2]] else 0
     pieces.append(((line, -1, 0), '%s enum { %scount = __COUNTER__ + 1 }; ' % (COUNTER, prefix)))
-    for at in sorted({one[1] for one in written}):
+    for at in sorted({one[1] for one in text_written}):
         pieces.append(((at, 2, 0), ' %shit_(%d + __COUNTER__ - %scount);' % (prefix, first, prefix)))
-    rows += [('function', one[2]) for one in written]
+    rows += [('function', one[2]) for one in text_written]
 
 
-def rewritten(text, path, edits, prefix, part, outer=(0, '', '')):
+def probed_text(text, path, edits, prefix, part, outer=(0, '', '')):
     rows, pieces = [], [((outer[0], -1, 0), outer[1])]
     for edit in sorted((one for one in edits.values() if one[0] != 'macro'), key=lambda one: (one[1], one[0])):
         number = len(rows)
@@ -272,7 +273,7 @@ def rewritten(text, path, edits, prefix, part, outer=(0, '', '')):
     return out, [dict(zip(('kind', 'line', 'col'), (kind,) + rewrite.placing(text, at))) for kind, at in rows]
 
 
-def mine(config, path, named, claimed=None):
+def gets_probes(config, path, named, claimed=None):
     top, _, inner = path.partition('/')
     if claimed and not claimed(path):
         return False
@@ -280,7 +281,7 @@ def mine(config, path, named, claimed=None):
 
 
 def probed(config, values, named=(), claimed=None):
-    calls, root = fail.listed(config, values), Path(values['root'])
+    calls, root = fail.failing_calls(config, values), Path(values['root'])
     edits, skips, outers = {}, {}, {}
     trees = rewrite.each(config, values, lambda top, path, tree: (walked(top, path, tree),
                                                                   rewrite.found(top, path, tree, calls)))
@@ -289,25 +290,26 @@ def probed(config, values, named=(), claimed=None):
             edits.setdefault(path, {}).update(table)
         for path, table in probing.skips.items():
             skips.setdefault(path, {}).update(table)
-    for (name, used, declared, _), parts in rewrite.united([(found, parts) for (_, found), parts in trees]):
-        outers[name] = fail.layer((root / name).read_bytes(), used, declared, calls, parts, Path(name).as_posix())
-    edits = {path: table for path, table in edits.items() if mine(config, path, named, claimed)}
-    skips = {path: table for path, table in skips.items() if mine(config, path, named, claimed)}
+    for (name, used, declared, _), named_parts in rewrite.united([(found, named_parts) for (_, found),
+                                                                  named_parts in trees]):
+        outers[name] = fail.layer((root / name).read_bytes(), used, declared, calls, named_parts, Path(name).as_posix())
+    edits = {path: table for path, table in edits.items() if gets_probes(config, path, named, claimed)}
+    skips = {path: table for path, table in skips.items() if gets_probes(config, path, named, claimed)}
     return written(root, rewrite.tree(values, 'branches'), edits, skips, outers)
 
 
 def written(root, where, edits, skips, outers):
-    rewrite.copied(root, where)
+    rewrite.copy_area(root, where)
     headers = sorted(path for path in edits if path.endswith('.h'))
     probes, (found, _) = {}, parts(edits)
     for path in sorted(edits):
         prefix = 'c23b_h%d_' % headers.index(path) if path in headers else 'c23b_'
         outer = outers.get(path, (0, '', ''))
-        out, probes[path] = rewritten((root / path).read_bytes(), path, edits[path], prefix, found[path], outer)
+        out, probes[path] = probed_text((root / path).read_bytes(), path, edits[path], prefix, found[path], outer)
         (where / path).write_bytes(out)
     for path, outer in outers.items():
         if path not in edits and outer[2]:
-            (where / path).write_bytes(fail.wrapped((root / path).read_bytes(), outer))
+            (where / path).write_bytes(fail.layered((root / path).read_bytes(), outer))
     gaps = {path: [dict(zip(('kind', 'line', 'col'), (kind,) + rewrite.placing((root / path).read_bytes(), at)))
                    for at, kind in sorted(table.items())] for path, table in skips.items()}
     return probes, gaps
@@ -321,7 +323,7 @@ def parts(rows):
     return found, size
 
 
-def joined(probes, hits):
+def bits_of(probes, hits):
     data, (found, _) = hits.read_bytes(), parts(probes)
     return {name: ''.join('1' if one else '0' for one in data[start:start + bits])
             for name, (start, bits) in found.items()}
@@ -344,10 +346,10 @@ def excused(listed, system, *fault):
     return any(exceptions.used(entry) for entry in listed if matched(entry, system, *fault))
 
 
-def reported(probes, gaps, hits, excepted=(), system=None, named=()):
+def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
     if named:
         print('branches: measured parts %s' % ', '.join(named))
-    seen, outcomes, every = joined(probes, hits), [], []
+    seen, outcomes, every = bits_of(probes, hits), [], []
     for name, rows in probes.items():
         bits = seen[name]
         for number, row in enumerate(rows):

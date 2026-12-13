@@ -89,7 +89,7 @@ def check_processors(src):
                 block['code'] = True
 
 
-def check(src, functions, statements):
+def advanced_faults(src, functions, statements):
     check_atomics(src)
     check_extensions(src)
     check_asm(src, functions, statements)

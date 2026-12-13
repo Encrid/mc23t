@@ -21,4 +21,4 @@ if where == 'worktree':
 if where == 'inner':
     (main / 'inner').mkdir()
     shared.HERE = main / 'inner'
-print(fetch.archives({'archives': 'build/archives'}).relative_to(case).as_posix())
+print(fetch.archive_folder({'archives': 'build/archives'}).relative_to(case).as_posix())

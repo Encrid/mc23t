@@ -116,12 +116,12 @@ With a different number of values, `cla.py` stops: `usage: cla.py --decide <auth
 | `record(user, digest, number)` | Adds the account of the author to the record, with the digest. The first time, it makes the branch. |
 | `asked(number, question)` | Tells if a comment of the pull request holds the question. |
 | `pulls(event)` | Gives the open pull requests of the event: *The pull request*. |
-| `check(pull, comment, digest, signed)` | Decides for one pull request, asks or records, and sets the status. It writes `#<number>: <reason>`. |
+| `settle_pull(pull, comment, digest, signed)` | Decides for one pull request, asks or records, and sets the status. It writes `#<number>: <reason>`. |
 | `main()` | Reads the event of GitHub, and checks each of its pull requests. |
 
 `call` stops if GitHub answers with an error that is not in `empty`: `<method> <path> answered <code>: <text>`.
 
 ## Limits
 
-No case runs `main`, `pulls`, `check`, `call`, `agreement`, `signatures`, `record` or `asked`, because they need GitHub, a pull request or the checkout of the workflow.
+No case runs `main`, `pulls`, `settle_pull`, `call`, `agreement`, `signatures`, `record` or `asked`, because they need GitHub, a pull request or the checkout of the workflow.
 The cases run `decide` through `--decide`.

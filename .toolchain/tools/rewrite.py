@@ -81,7 +81,7 @@ def tree(values, run):
     return Path(values['build']) / run / 'tree'
 
 
-def located(item, state):
+def file_of_location(item, state):
     if 'offset' in item or 'spellingLoc' in item or 'expansionLoc' in item:
         state[0] = item.get('file', state[0])
         item['_file'] = state[0]
@@ -90,11 +90,12 @@ def located(item, state):
 
 def is_ours(node, root):
     sides = [node.get('loc')] + list(node.get('range', {}).values())
-    return any(isinstance(side, dict) and (owned(side, root, KEPT) or owned(side.get('expansionLoc', {}), root, KEPT))
+    return any(isinstance(side, dict) and (project_path(side, root, KEPT) or project_path(side.get('expansionLoc', {}),
+                                                                                          root, KEPT))
                for side in sides)
 
 
-def kept(node, root):
+def top_node(node, root):
     if is_ours(node, root):
         return node
     if node.get('kind') not in DECLARED:
@@ -107,7 +108,7 @@ def kept(node, root):
 
 def parsed(path, root):
     state = [None]
-    decoder = json.JSONDecoder(object_hook=lambda item: located(item, state))
+    decoder = json.JSONDecoder(object_hook=lambda item: file_of_location(item, state))
     with open(path, encoding='utf-8', newline='') as file:
         text = file.read(CHUNK)
         at = text.index('[', text.index('"inner"')) + 1
@@ -126,7 +127,7 @@ def parsed(path, root):
                     raise
                 text, at = text[at:] + more, 0
                 continue
-            node = kept(node, root)
+            node = top_node(node, root)
             if node:
                 top['inner'].append(node)
             if at > CHUNK:
@@ -137,7 +138,7 @@ def is_macro(loc):
     return isinstance(loc, dict) and 'expansionLoc' in loc
 
 
-def owned(loc, root, tops=TOPS):
+def project_path(loc, root, tops=TOPS):
     path = (loc.get('_file') or '').replace('\\', '/')
     whole = root.as_posix() + '/'
     if path.lower().startswith(whole.lower()):
@@ -152,20 +153,20 @@ def dumped(command, root):
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=folder, suffix='.tree', delete=False) as out:
         done = subprocess.run(command, cwd=root, stdout=out, stderr=subprocess.PIPE)
-    tree = Path(out.name)
+    top = Path(out.name)
     errors = [line for line in done.stderr.decode('utf-8', 'replace').splitlines()
               if ' error: ' in line and not line.endswith('FileNotFound')]
     try:
         if errors:
             die('the tree of %s cannot be read:\n%s' % (command[-1], '\n'.join(errors)))
-        found = parsed(tree, Path(root))
+        hits = parsed(top, Path(root))
     except ValueError:
         die('the tree of %s is not JSON' % command[-1])
     except MemoryError:
         die('the tree of %s needs more memory than this machine has free' % command[-1])
     finally:
-        tree.unlink(missing_ok=True)
-    return found
+        top.unlink(missing_ok=True)
+    return hits
 
 
 def stood_in(artifact, mine):
@@ -177,7 +178,7 @@ def stood_in(artifact, mine):
     return ['--embed-dir=' + folder.as_posix()] if names else []
 
 
-def sources(config, values, tests=False):
+def dump_jobs(config, values, tests=False):
     jobs, parts = {}, {}
     for artifact in build.artifacts(config):
         if 'target' in artifact:
@@ -199,21 +200,21 @@ def sources(config, values, tests=False):
 
 def each(config, values, use, tests=False):
     root = Path(values['root'])
-    jobs = sources(config, values, tests)
+    jobs = dump_jobs(config, values, tests)
     with concurrent.futures.ThreadPoolExecutor(values['jobs']) as pool:
         return list(pool.map(lambda job: (use(root, job[0][0], dumped(job[1][0], root)), sorted(job[1][1])),
                              jobs.items()))
 
 
 def united(files):
-    found = {}
+    hits = {}
     for (path, used, declared, ends), parts in files:
-        _, was, known, at, _ = found.get(path, (path, [], {}, {}, parts))
-        found[path] = path, sorted(set(was) | set(used)), {**declared, **known}, {**ends, **at}, parts
-    return [(one[:4], one[4]) for one in found.values()]
+        _, was, known, at, _ = hits.get(path, (path, [], {}, {}, parts))
+        hits[path] = path, sorted(set(was) | set(used)), {**declared, **known}, {**ends, **at}, parts
+    return [(one[:4], one[4]) for one in hits.values()]
 
 
-def copied(root, where, more=()):
+def copy_area(root, where, more=()):
     shutil.rmtree(where, ignore_errors=True)
     where.mkdir(parents=True)
     (where / 'c23b_area.c').write_text(AREA, encoding='utf-8')
@@ -249,7 +250,7 @@ def pointed(node):
     return (match.group(1).strip(), parameters, '...' in parameters, parameters)
 
 
-def found(root, path, tree, names, callbacks=()):
+def found(root, path, top, names, callbacks=()):
     used, defined, declared, ends, typedefs = set(), set(), {}, {}, {}
 
     def walk(node):
@@ -259,7 +260,7 @@ def found(root, path, tree, names, callbacks=()):
             name = referenced.get('name') if referenced.get('kind') in ('FunctionDecl', 'VarDecl') else None
             if referenced.get('kind') == 'VarDecl' and name not in declared:
                 name = None
-            if name in names and owned(node.get('range', {}).get('begin', {}), root, None) == path:
+            if name in names and project_path(node.get('range', {}).get('begin', {}), root, None) == path:
                 used.add(name)
         elif kind == 'TypedefDecl':
             typedefs.setdefault(name, plain(node.get('type', {})))
@@ -268,14 +269,14 @@ def found(root, path, tree, names, callbacks=()):
         elif kind == 'FunctionDecl' and name in names and not node.get('isImplicit'):
             declared.setdefault(name, declaration(node, typedefs))
             body = any(isinstance(one, dict) and one.get('kind') == 'CompoundStmt' for one in node.get('inner', []))
-            if body and owned(node.get('loc', {}), root, None) == path:
+            if body and project_path(node.get('loc', {}), root, None) == path:
                 defined.add(name)
                 end = node.get('range', {}).get('end', {})
                 ends[name] = (end['expansionLoc'] if is_macro(end) else end).get('offset', 0)
         for one in node.get('inner', []):
             if isinstance(one, dict) and one:
                 walk(one)
-    walk(tree)
+    walk(top)
     named = used - (defined - set(callbacks))
     return path, sorted(named), declared, {name: ends[name] for name in named & defined}
 
@@ -304,8 +305,8 @@ def included(text):
     return sum(len(line) + 1 for line in lines[:end + 1])
 
 
-def signed(name, declaration, prefix):
-    _, _, variadic, parameters = declaration
+def signed(name, declared, prefix):
+    _, _, variadic, parameters = declared
     if variadic:
         die('%s takes a list of arguments of no fixed length' % name)
     arguments = ', '.join('typeof(%s) a%d' % (one, n) for n, one in enumerate(parameters)) or 'void'

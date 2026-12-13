@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from shared import arguments, config, ours, report
+from shared import arguments, config_of, ours, report
 
 WORKFLOW = re.compile(r'\.github/workflows/[^/]+\.yml')
 TARGET = re.compile(r'^\s*- target: (\S+)\s*$', re.M)
@@ -25,7 +25,7 @@ def faults(root, paths, targets, every):
 def main():
     root = arguments().root
     paths = sorted(path for path in ours(root) if WORKFLOW.fullmatch(path))
-    report(faults(root, paths, set(config(root)['targets']), set(config(root, True)['targets'])), len(paths),
+    report(faults(root, paths, set(config_of(root)['targets']), set(config_of(root, True)['targets'])), len(paths),
            'workflows')
 
 

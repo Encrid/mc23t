@@ -8,6 +8,13 @@ python .toolchain/tools/parts.py --root <root>
 
 A pack of the whole project builds the archives of every part. Thus it does not find a part that needs an archive of a part that it does not use. The release packs each part alone: `.toolchain/docs/workflows.py.md`, *The release*. `parts.py` does the same.
 
+## Functions
+
+| Function | Result |
+| --- | --- |
+| `link(source, place)` | Links the folder `place` to `source`: a junction on Windows, else a symbolic link. |
+| `unlink(place)` | Removes a link of `link`, and not the folder that it links to. |
+
 ## main
 
 `main` does these steps:

@@ -39,7 +39,7 @@ def defined(root, tree):
     for node in tree.get('inner', []):
         if node.get('kind') != 'FunctionDecl' or node.get('isImplicit') or not has_body(node):
             continue
-        path = rewrite.owned(node.get('loc', {}), root)
+        path = rewrite.project_path(node.get('loc', {}), root)
         if path:
             functions.append((path, node['name'], node.get('storageClass') == 'static', offset_of(node),
                               references(node, [])))
@@ -119,7 +119,8 @@ def faults(root, nodes, edges, init):
         for key in group:
             path, name, at, _ = nodes[key]
             others = [nodes[one][1] for one in group if one != key]
-            what = "'%s' calls itself" % name if not others else "'%s' calls itself through %s" % (name, ', '.join(others))
+            what = "'%s' calls itself" % name if not others else "'%s' calls itself through %s" % (name,
+                                                                                                   ', '.join(others))
             found.append((path, line_of(root, path, at, texts), 'C4', what, name))
     reach = allocating(nodes, edges)
     for key, (path, name, _, _) in nodes.items():

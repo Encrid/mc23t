@@ -1,0 +1,13 @@
+[project]
+name = "excused"
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+
+[[style.exception]]
+rule = "P2"
+path = "tools/one.py"
+why = "The case needs a long line that an exception excuses."
+
+[[style.exception]]
+rule = "P3"
+path = "tools/one.py"
+why = "The case needs an exception that excuses nothing."

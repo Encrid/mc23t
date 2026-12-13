@@ -99,7 +99,7 @@ def pulls(event):
     return [pull for pull in found if pull['head']['sha'] == run['head_sha']]
 
 
-def check(pull, comment, digest, signed):
+def settle_pull(pull, comment, digest, signed):
     user, number, tip = pull['user'], pull['number'], pull['head']['sha']
     names = [user['login']] if any(one.get('id') == user['id'] and one.get('cla') == digest for one in signed) else []
     what, passes, why = decide(user['login'], names, comment.get('user', {}).get('login'), comment.get('body'))
@@ -108,7 +108,8 @@ def check(pull, comment, digest, signed):
     question = ASK % (user['login'], SENTENCE)
     if what == 'ask' and not asked(number, question):
         call('POST', '/issues/%d/comments' % number, {'body': question})
-    call('POST', '/statuses/' + tip, {'state': 'success' if passes else 'failure', 'context': 'cla', 'description': why})
+    call('POST', '/statuses/' + tip, {'state': 'success' if passes else 'failure', 'context': 'cla',
+                                      'description': why})
     print('#%d: %s' % (number, why))
 
 
@@ -120,7 +121,7 @@ def main():
     digest = agreement()
     signed, _ = signatures()
     for pull in found:
-        check(pull, event.get('comment', {}), digest, signed)
+        settle_pull(pull, event.get('comment', {}), digest, signed)
 
 
 if __name__ == '__main__':

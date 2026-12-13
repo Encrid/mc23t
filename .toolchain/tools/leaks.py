@@ -42,7 +42,7 @@ static _Atomic long long %(p)skept[%(slots)d];
 }
 '''
 
-def listed(config, values):
+def counted_effects(config, values):
     tables = shared.tables(config, values, 'leaks')
     names ={name: [role + (True,)] for name, role in BUILT.items()}
     for table in tables:
@@ -99,7 +99,7 @@ def tested(effect, kinds):
     return TESTED % (guard, value, value, PREFIX, kinds.index(kind), '++' if act == 'take' else '--')
 
 
-def wrapped(name, effects, kinds, declaration):
+def counter_of(name, effects, kinds, declaration):
     head, call = rewrite.signed(name, declaration, PREFIX)
     returned, parameters, _, _ = declaration
     fitted(name, effects, returned, parameters)
@@ -115,7 +115,7 @@ def wrapped(name, effects, kinds, declaration):
     return head + before + '    typeof(%s) r = %s;\n\n' % (call, call) + after + '    return (r);\n}\n'
 
 
-def rewritten(text, path, used, ends, declared, names, kinds, outer=(0, '', '')):
+def counted_text(text, path, used, ends, declared, names, kinds, outer=(0, '', '')):
     text = text.rstrip(b'\r\n') + b'\n'
     at = rewrite.included(text)
     slots = len(kinds) + 1
@@ -128,20 +128,20 @@ def rewritten(text, path, used, ends, declared, names, kinds, outer=(0, '', ''))
         out += text[last:where] + (block + '#line %d\n' % (text.count(b'\n', 0, where) + 1)).encode()
         last = where
     tail = ''.join('#pragma pop_macro("%s")\n' % name for name in used) + COUNTS % values
-    tail += ''.join(wrapped(name, names[name], kinds, declared[name]) for name in used)
+    tail += ''.join(counter_of(name, names[name], kinds, declared[name]) for name in used)
     return out + text[last:] + b'\n' + (tail + outer[2] + rewrite.writer(values)).encode()
 
 
 def counted(config, values):
-    names, kinds = listed(config, values)
-    calls = fail.listed(config, values)
+    names, kinds = counted_effects(config, values)
+    calls = fail.failing_calls(config, values)
     callbacks = {name for name, effects in names.items()
                  if any((act, place) == ('give', 'result') or (act == 'take' and place[0].isdigit())
                         for act, _, place, _ in effects)}
     root, where = Path(values['root']), rewrite.tree(values, 'leaks')
     files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(
         top, path, tree, {**calls, **names}, callbacks), True))
-    rewrite.copied(root, where, [path for (path, _, _, _), _ in files])
+    rewrite.copy_area(root, where, [path for (path, _, _, _), _ in files])
     counting = []
     for (path, used, declared, ends), parts in files:
         if not used:
@@ -149,7 +149,7 @@ def counted(config, values):
         text = (root / path).read_bytes()
         failing = [name for name in used if name in calls and path.startswith('src/')]
         outer = fail.layer(text, failing, declared, calls, parts, Path(path).as_posix())
-        (where / path).write_bytes(rewritten(text, path, [name for name in used if name in names], ends, declared,
+        (where / path).write_bytes(counted_text(text, path, [name for name in used if name in names], ends, declared,
                                              names, kinds, outer))
         counting.append(path)
     return counting, kinds
@@ -175,7 +175,7 @@ def excused(listed, system, case, file, kind):
                and exceptions.is_path(entry, file) and exceptions.is_system(entry, system))
 
 
-def reported(files, kinds, cases, excepted=(), system=None):
+def report_leaks(files, kinds, cases, excepted=(), system=None):
     (listed, wrong), faults, exempt, balanced = exceptions.listed(excepted, 'leaks', ('leaks',)), [], 0, 0
     for name, file, path in cases:
         sums, own, excuses = added(path, files, len(kinds) + 1), [], 0

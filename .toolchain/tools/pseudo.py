@@ -41,11 +41,11 @@ def want(t, i, token):
     return need(at(t, i) == token, i + 1)
 
 
-def named(t, i):
+def read_name(t, i):
     return need(NAME.fullmatch(at(t, i)) and at(t, i) not in KEYWORDS, i + 1)
 
 
-def listed(t, i, item, end):
+def read_list(t, i, item, end):
     i = item(t, i)
     while at(t, i) == ',':
         i = item(t, i + 1)
@@ -59,15 +59,15 @@ def operand(t, i):
         return i + 1
     if at(t, i) == '(':
         return want(t, expression(t, i + 1), ')')
-    i = named(t, i)
+    i = read_name(t, i)
     if at(t, i) == '(':
-        i = i + 2 if at(t, i + 1) == ')' else listed(t, i + 1, expression, ')')
+        i = i + 2 if at(t, i + 1) == ')' else read_list(t, i + 1, expression, ')')
     return selected(t, i)
 
 
 def selected(t, i):
     while at(t, i) in ('.', '['):
-        i = named(t, i + 1) if at(t, i) == '.' else listed(t, i + 1, expression, ']')
+        i = read_name(t, i + 1) if at(t, i) == '.' else read_list(t, i + 1, expression, ']')
     return i
 
 
@@ -78,12 +78,12 @@ def expression(t, i):
     return i
 
 
-def typed(t, i):
+def read_type(t, i):
     if at(t, i) in TYPES:
         return i + 1
     if at(t, i) == 'ARRAY':
-        return typed(t, want(t, listed(t, want(t, i + 1, '['), bounds, ']'), 'OF'))
-    return named(t, need(at(t, i).upper() not in TYPES, i))
+        return read_type(t, want(t, read_list(t, want(t, i + 1, '['), bounds, ']'), 'OF'))
+    return read_name(t, need(at(t, i).upper() not in TYPES, i))
 
 
 def bounds(t, i):
@@ -93,36 +93,36 @@ def bounds(t, i):
 def parameter(t, i):
     if at(t, i) in ('BYREF', 'BYVAL'):
         i += 1
-    return typed(t, want(t, named(t, i), ':'))
+    return read_type(t, want(t, read_name(t, i), ':'))
 
 
 def statement(t):
     head = at(t, 0)
     if head == 'DECLARE':
-        return typed(t, want(t, named(t, 1), ':'))
+        return read_type(t, want(t, read_name(t, 1), ':'))
     if head == 'CONSTANT':
-        i = want(t, named(t, 1), '=')
+        i = want(t, read_name(t, 1), '=')
         if at(t, i) == '-':
             i += 1
         return need(LITERAL.fullmatch(at(t, i)), i + 1)
     if head in ('TYPE', 'NEXT'):
-        return named(t, 1)
+        return read_name(t, 1)
     if head == 'IF':
         return want(t, expression(t, 1), 'THEN')
     if head in ('WHILE', 'UNTIL', 'RETURN'):
         return expression(t, 1)
     if head == 'CASE':
-        return selected(t, named(t, want(t, 1, 'OF')))
+        return selected(t, read_name(t, want(t, 1, 'OF')))
     if head == 'FOR':
-        i = expression(t, want(t, expression(t, want(t, named(t, 1), '<-')), 'TO'))
+        i = expression(t, want(t, expression(t, want(t, read_name(t, 1), '<-')), 'TO'))
         return expression(t, i + 1) if at(t, i) == 'STEP' else i
     if head in ('PROCEDURE', 'FUNCTION', 'CALL'):
-        i = want(t, named(t, 1), '(')
-        i = i + 1 if at(t, i) == ')' else listed(t, i, expression if head == 'CALL' else parameter, ')')
-        return typed(t, want(t, i, 'RETURNS')) if head == 'FUNCTION' else i
+        i = want(t, read_name(t, 1), '(')
+        i = i + 1 if at(t, i) == ')' else read_list(t, i, expression if head == 'CALL' else parameter, ')')
+        return read_type(t, want(t, i, 'RETURNS')) if head == 'FUNCTION' else i
     if head in ALONE:
         return 1
-    return expression(t, want(t, selected(t, named(t, 0)), '<-'))
+    return expression(t, want(t, selected(t, read_name(t, 0)), '<-'))
 
 
 def clause(t):
@@ -133,7 +133,7 @@ def clause(t):
     return need(at(t, i) not in KEYWORDS - {'CALL', 'RETURN'}, i) + statement(t[i:])
 
 
-def checked(lines, first):
+def block_faults(lines, first):
     found, stack = [], [['none', set(), 0]]
     for n, line in enumerate(lines, first):
         t = TOKEN.findall(line)
@@ -161,7 +161,8 @@ def checked(lines, first):
                 need(statement(t) == len(t), 0)
         except ValueError:
             lower = [word for word in t if word != word.upper() and word.upper() in KEYWORDS]
-            found.append((n, 'the keyword %s is not in upper case' % lower[0] if lower else 'not a line of the profile'))
+            found.append((n,
+                          'the keyword %s is not in upper case' % lower[0] if lower else 'not a line of the profile'))
         if head in CLOSERS:
             key = ' '.join(t[:2]) if head == 'NEXT' else head
             if key in top[1]:
@@ -177,7 +178,7 @@ def main():
     root = arguments().root
     read = documents(root)
     found = [(path, n, what) for path, lines in read for start, end, tag in blocks(lines) if tag == 'pseudo'
-             for n, what in checked(lines[start + 1:end], start + 2)]
+             for n, what in block_faults(lines[start + 1:end], start + 2)]
     report(['%s:%d: %s' % fault for fault in sorted(found)], len(read))
 
 

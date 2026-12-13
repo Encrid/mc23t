@@ -516,7 +516,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{cas
 
 [[case]]
 name = "a library with a path gets its macro in any folder"
-run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import build, shared; [print(line.replace('{', '<').replace('}', '>')) for line in build.path_defines(shared.config(Path(sys.argv[2])))]", "{root}/.toolchain/tools", "{case}/p"]
+run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import build, shared; [print(line.replace('{', '<').replace('}', '>')) for line in build.path_defines(shared.config_of(Path(sys.argv[2])))]", "{root}/.toolchain/tools", "{case}/p"]
 claims = { status = 0, line = ['FAR_LIB_PATH="<out>/side/far-lib<library>"', 'BARE_PATH="<out>/bare<library>"'] }
 
 [case.files]

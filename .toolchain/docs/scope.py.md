@@ -80,15 +80,15 @@ A project with no case group gives nothing.
 | Function | Result |
 | --- | --- |
 | `main()` | Reads the options and the list, and writes the line. |
-| `scoped(settings, root, paths, into)` | Gives the sorted names of the groups of the scope. |
+| `scope_groups(settings, root, paths, into)` | Gives the sorted names of the groups of the scope. |
 | `groups(settings, root)` | Gives each group of `[test] cases` that has a case: its name, its file, its `code`, its `whole` and its part. |
 | `tests(settings, root, found, group, path)` | Tells if a group tests a path. `found` holds each group of the project. |
-| `claimed(settings, root, names)` | Gives the function that tells if the named groups hold each group that tests a file: `.toolchain/docs/branches.py.md`, *The files of the named groups*. |
+| `group_filter(settings, root, names)` | Gives the function that tells if the named groups hold each group that tests a file: `.toolchain/docs/branches.py.md`, *The files of the named groups*. |
 | `versions(root, path, into)` | Gives the tables of a file at the base and now. It gives `None` out of a repository of its own, with no file at the base, or with a form that is no TOML. |
 | `deleted(root, path, into)` | Tells if a path is not there, and git gives it at the base: the branch deletes it. |
 | `checked_only(root, into)` | Tells if `.toolchain/project.toml` differs from its form at the base only in the tables `[check]`, `[dup]`, `[prose]` and `[style]`. |
 | `failed_only(root, path, into)` | Gives the sorted names of the changed entries of `[fail.calls]` of a config file, or `None` if the file differs in any other place. |
 | `calling(root, names)` | Gives each file out of `.toolchain/config` that names one of the functions as a whole word. |
 | `git(root, *argv)` | Runs git in the project, and gives its output, or `None` if git fails. |
-| `owner(settings, root, path)` | Gives the part of one path, or `None`. |
+| `part_of_path(settings, root, path)` | Gives the part of one path, or `None`. |
 | `stated(root, path)` | Gives the part that a config file states alone, or `None`. |

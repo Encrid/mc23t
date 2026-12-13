@@ -14,8 +14,8 @@ It reads the line ends of Windows and of Linux.
 | `python(text, notice)` | Gives the faults of a Python file: its notice, its comments, its string statements, and the faults of `again`. |
 | `faults(path, data, notice, unicode)` | Gives the faults of one file. `unicode` is true if the file can hold characters that are not ASCII. |
 | `retired(text, words)` | Gives a fault for each retired word of `words` in `text`. |
-| `refused(args, settings)` | Gives each name of the files of `[check] refuse`, with the file as the configuration writes it. |
-| `called(text, names)` | Gives a fault for each call of a refused name in `text`. |
+| `refused_names(args, settings)` | Gives each name of the files of `[check] refuse`, with the file as the configuration writes it. |
+| `refused_calls(text, names)` | Gives a fault for each call of a refused name in `text`. |
 | `main()` | Runs the check. |
 
 ## The characters

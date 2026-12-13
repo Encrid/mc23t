@@ -20,4 +20,4 @@ if held == 'changed':
 if held == 'part':
     (folder / (archive.name + '.part')).write_bytes(b'xyz')
 url = (archive if address == 'archive' else case / 'gone' / archive.name).as_uri()
-print(fetch.kept(url, digest, folder, shared.config(case)['fetch']['timeout']).name)
+print(fetch.shared_archive(url, digest, folder, shared.config_of(case)['fetch']['timeout']).name)

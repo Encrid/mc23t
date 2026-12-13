@@ -4,13 +4,13 @@
 import re
 from pathlib import Path
 
-from shared import arguments, config, die, ours, report, this_target, variables
+from shared import arguments, config_of, die, ours, report, this_target, variables
 
 SPEC = r'%[-+ #0]*(?:\*|\d+)?(?:\.(?:\*|\d+))?(?:hh|h|ll|l|z|j|t)?[diouxXcsfgeEp]'
 LITERAL = r'"((?:[^"\\\n]|\\.)*)"'
 
 
-def called(text, at):
+def call_arguments(text, at):
     depth, i, quoted = 0, at, False
     while True:
         c = text[i]
@@ -30,7 +30,7 @@ def called(text, at):
 
 def messages(text, writers):
     for m in re.finditer(r'\b(?:%s)\s*\(' % '|'.join(map(re.escape, writers)), text):
-        run = re.search(r'%s(?:\s*%s)*' % (LITERAL, LITERAL), called(text, m.end() - 1))
+        run = re.search(r'%s(?:\s*%s)*' % (LITERAL, LITERAL), call_arguments(text, m.end() - 1))
         if run:
             said = ''.join(re.findall(LITERAL, run.group(0)))
             said = said.replace('\\"', '"').replace('\\n', '\n').replace('\\\\', '\\')
@@ -42,7 +42,7 @@ def pattern(message):
     return '[^\n]*?'.join(re.escape(part.replace('%%', '%')) for part in parts), sum(len(part) for part in parts)
 
 
-def checked(root, out, mine=None):
+def check_messages(root, out, mine=None):
     said = out / 'said.txt'
     if not said.is_file():
         die('%s is not there: run test first' % said.as_posix())
@@ -50,7 +50,7 @@ def checked(root, out, mine=None):
     files = sorted(ours(root))
     quoted = '\n'.join((root / path).read_text(encoding='utf-8') for path in files
                        if path == 'readme.md' or path.startswith(('docs/extern/', 'docs/usage/')))
-    settings = config(root)
+    settings = config_of(root)
     writers = settings.get('test', {}).get('writers', [])
     code = [path for path in files if writers and path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))
             and (mine is None or mine(path))]
@@ -70,8 +70,9 @@ def checked(root, out, mine=None):
 
 def main():
     args = arguments()
-    settings = config(args.root)
-    checked(args.root, Path(variables(settings, args, args.target or this_target(settings['targets']), '')['out']))
+    settings = config_of(args.root)
+    check_messages(args.root, Path(variables(settings, args, args.target or this_target(settings['targets']),
+                                             '')['out']))
 
 
 if __name__ == '__main__':
