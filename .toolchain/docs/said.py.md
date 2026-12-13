@@ -8,8 +8,8 @@ A message is the format of a call of a writer, in a file `.c` or `.h` of `src` o
 python .toolchain/tools/said.py [--root <folder>] [--target <target>] [--debug] [--out <folder>]
 ```
 
-At the end of a run with no `--break`, `--toolchain` or `-k`, `test.py` calls `checked` of `said.py`, if each case passed.
-In a run with `--part` or `--group`, `checked` reads only the files that the groups of the run test. Thus the workflow `ci` checks the messages of each change.
+At the end of a run with no `--break`, `--toolchain` or `-k`, `test.py` calls `check_messages` of `said.py`, if each case passed.
+In a run with `--part` or `--group`, `check_messages` reads only the files that the groups of the run test. Thus the workflow `ci` checks the messages of each change.
 
 ## The checks
 
@@ -52,8 +52,8 @@ If `<out>/said.txt` is not there, `said.py` stops: `<out>/said.txt is not there:
 
 | Function | Result |
 | --- | --- |
-| `called(text, at)` | Gives the arguments of a call: the text between the parenthesis at `at` and the parenthesis that closes it. |
+| `call_arguments(text, at)` | Gives the arguments of a call: the text between the parenthesis at `at` and the parenthesis that closes it. |
 | `messages(text, writers)` | Gives the line and the format of each call of a writer in the text. |
 | `pattern(message)` | Gives the pattern that matches the message, and the number of its own characters. |
-| `checked(root, out, mine)` | Checks each message of the project in `root`, with the output of the cases in `out`, and writes the faults. With `mine`, it checks only the files for which `mine` gives true. |
-| `main()` | Reads the options, finds the output folder of the target, and calls `checked`. |
+| `check_messages(root, out, mine)` | Checks each message of the project in `root`, with the output of the cases in `out`, and writes the faults. With `mine`, it checks only the files for which `mine` gives true. |
+| `main()` | Reads the options, finds the output folder of the target, and calls `check_messages`. |

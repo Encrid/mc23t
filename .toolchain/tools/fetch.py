@@ -19,6 +19,11 @@ import shared
 import take
 from shared import die, expand, located
 
+if os.name == 'nt':
+    import msvcrt
+else:
+    import fcntl
+
 
 STAMP = 'fetched.txt'
 
@@ -58,7 +63,7 @@ def fetch_llvm(config, home):
     return llvm_found(llvm) or die('the archive holds no clang %s' % llvm['version'])
 
 
-def archives(fetch):
+def archive_folder(fetch):
     asked = ['git', 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']
     said = subprocess.run(asked, cwd=shared.HERE, capture_output=True, text=True) if shutil.which('git') else None
     top, common = (said.stdout.split('\n') + ['', ''])[:2] if said and said.returncode == 0 else ('', '')
@@ -67,19 +72,19 @@ def archives(fetch):
 
 
 def fetched(url, digest, folder, fetch, keep=None):
-    archive = kept(url, digest, archives(fetch) / digest, fetch['timeout'])
+    archive = shared_archive(url, digest, archive_folder(fetch) / digest, fetch['timeout'])
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
     unpacked(archive, folder, keep)
 
 
-def kept(url, digest, folder, timeout):
+def shared_archive(url, digest, folder, timeout):
     path = folder / url.rsplit('/', 1)[1]
     part = path.with_name(path.name + '.part')
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / 'lock', 'a+b') as lock:
-        held(lock)
+        lock_file(lock)
         if path.is_file() and digest_of(path) != digest:
             path.unlink()
             print('%s in the archives has a different sha256: downloading it again' % path.name, file=sys.stderr,
@@ -108,7 +113,8 @@ def digest_of(path):
 def downloaded(url, part, had, timeout):
     asked = urllib.request.Request(url, headers={'Range': 'bytes=%d-' % had} if had else {})
     try:
-        with urllib.request.urlopen(asked, timeout=timeout) as got, open(part, 'ab' if got.getcode() == 206 else 'wb') as f:
+        with urllib.request.urlopen(asked, timeout=timeout) as got, open(part,
+                                                                         'ab' if got.getcode() == 206 else 'wb') as f:
             shutil.copyfileobj(got, f)
         return True
     except urllib.error.HTTPError as error:
@@ -119,11 +125,9 @@ def downloaded(url, part, had, timeout):
         return False
 
 
-def held(lock):
+def lock_file(lock):
     if os.name != 'nt':
-        import fcntl
         return fcntl.flock(lock, fcntl.LOCK_EX)
-    import msvcrt
     lock.seek(0)
     while True:
         try:
@@ -211,7 +215,7 @@ def sources(config, values, fetching):
 
 def main():
     args = shared.arguments(toolchain='--toolchain', llvm='--llvm')
-    config = shared.config(args.root, args.toolchain)
+    config = shared.config_of(args.root, args.toolchain)
     home = shared.this_target(config['targets']) or die('fetch runs on a machine of a target')
     if args.llvm:
         return print(llvm_found(config['llvm']) or fetch_llvm(config, home))

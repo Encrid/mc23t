@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from shared import arguments, config, ours, report
+from shared import arguments, config_of, ours, report
 
 ORDER = {'Table of Contents': 0, 'Security': 1, 'Background': 2, 'Install': 3, 'Usage': 4, 'API': 6, 'Maintainer': 7,
          'Maintainers': 7, 'Thanks': 8, 'Credits': 8, 'Acknowledgements': 8, 'Contributing': 9, 'License': 10}
@@ -108,7 +108,7 @@ def section_text(lines, start):
 
 def main():
     root = arguments().root
-    settings = config(root)
+    settings = config_of(root)
     read = documents(root)
     parts = {'docs/usage/%s.md' % part['folder']: part['name'] for part in settings.get('parts', {}).values()
              if 'folder' in part and 'name' in part}

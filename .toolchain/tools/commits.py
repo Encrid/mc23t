@@ -4,7 +4,7 @@
 import re
 import subprocess
 
-from shared import arguments, base, config, die, report, repository
+from shared import arguments, base, config_of, die, report, repository
 
 LINE = re.compile(r'(\w+)\([^()\s]+\): (\S.*)')
 
@@ -26,7 +26,7 @@ def main():
     head = subprocess.run(['git', '-C', str(args.root), 'rev-parse', '--verify', '-q', 'HEAD'], capture_output=True)
     if args.commits is None and not (repository(args.root) and head.returncode == 0):
         return report([], 0, 'commits')
-    settings = config(args.root)
+    settings = config_of(args.root)
     since = base(args.root, settings['branches']['work']) if args.commits is None else None
     span = [args.commits] if args.commits is not None else ['-1', 'HEAD']
     if since and since != head.stdout.decode('ascii').strip():

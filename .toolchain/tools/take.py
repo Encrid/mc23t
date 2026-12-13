@@ -8,7 +8,7 @@ from shared import die, expand, expanded, located, run, sha256
 DIGEST = re.compile(r'[0-9a-f]{64}')
 
 
-def listed(path):
+def list_digests(path):
     keys, digests = {}, {}
     for line in path.read_text(encoding='utf-8').splitlines():
         head, _, rest = line.partition(' ')
@@ -50,7 +50,7 @@ def take(config, values):
         if not listing.is_file():
             print('not taken: %s is not there' % listing.as_posix())
             continue
-        keys, digests = listed(listing)
+        keys, digests = list_digests(listing)
         found[dependency['name']] = {'source': source, 'listing': listing, 'into': into, 'keys': keys,
                                      'digests': digests}
     for rule in config.get('agree', []):

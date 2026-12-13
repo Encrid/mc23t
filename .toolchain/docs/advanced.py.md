@@ -1,6 +1,6 @@
 # .toolchain/tools/advanced.py
 
-`advanced.py` checks the rules A3, A4 and A5 of `docs/contributing/coding_style.md` in a file of C. `.toolchain/tools/style.py` calls `check` for each file, and writes the faults.
+`advanced.py` checks the rules A3, A4 and A5 of `docs/contributing/coding_style.md` in a file of C. `.toolchain/tools/style.py` calls `advanced_faults` for each file, and writes the faults.
 
 ## Constants
 
@@ -22,7 +22,7 @@
 | `check_extensions(src)` | Adds the faults of A4: `the extension <name> is not in the list of A4`, and `the attribute <name> is not in the list of A4`. |
 | `check_asm(src, functions, statements)` | Adds `asm: the compiler does not examine its instructions` for an `asm` in a function, or at the start of a statement. |
 | `check_processors(src)` | Adds `the #if on a processor has no #else with the portable code`: *The processors*. |
-| `check(src, functions, statements)` | Runs the 4 checks. |
+| `advanced_faults(src, functions, statements)` | Runs the 4 checks. |
 
 ## The atomics
 

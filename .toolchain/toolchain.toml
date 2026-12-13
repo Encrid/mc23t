@@ -175,6 +175,10 @@ branches = 3
 depth = 2
 asserted = 10
 
+[style.python]
+columns = 120
+lines = 40
+
 [prose]
 tags = ["pseudo", "c", "cpp", "toml", "sh", "text", "mermaid"]
 sentence = 25

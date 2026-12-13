@@ -9,12 +9,12 @@ Then it takes the dependencies with `take.py`.
 | Function | Result |
 | --- | --- |
 | `zig_found(zig)` | Gives the path of the pinned zig, or nothing: *zig*. |
-| `archives(fetch)` | Gives the folder of the archives: *The shared archives*. `fetch` is the table `[fetch]` of `toolchain.toml`. |
-| `fetched(url, digest, folder, fetch, keep)` | Gets an archive with `kept`, and unpacks it into an empty folder. `fetch` is the table `[fetch]` of `toolchain.toml`. |
+| `archive_folder(fetch)` | Gives the folder of the archives: *The shared archives*. `fetch` is the table `[fetch]` of `toolchain.toml`. |
+| `fetched(url, digest, folder, fetch, keep)` | Gets an archive with `shared_archive`, and unpacks it into an empty folder. `fetch` is the table `[fetch]` of `toolchain.toml`. |
 | `digest_of(path)` | Gives the sha256 of a file. |
-| `kept(url, digest, folder, timeout)` | Gives the path of the archive in the shared folder `folder`. It downloads the archive first if it is not there, as *The shared archives* tells. |
+| `shared_archive(url, digest, folder, timeout)` | Gives the path of the archive in the shared folder `folder`. It downloads the archive first if it is not there, as *The shared archives* tells. |
 | `downloaded(url, part, had, timeout)` | Downloads the bytes of the address after the first `had` bytes, into the file `part`. It tells if the download came to its end. |
-| `held(lock)` | Waits until this process holds the lock of the file `lock`. |
+| `lock_file(lock)` | Waits until this process holds the lock of the file `lock`. |
 | `unpacked(path, folder, keep)` | Unpacks an archive into a folder, as *Archives* tells. With `keep`, it unpacks only the files that `wanted` gives. |
 | `fetch_zig(zig, home)` | Downloads the pinned zig for the target of this machine. |
 | `llvm_folder(llvm)` | Gives the folder of the pinned LLVM. |
@@ -65,7 +65,7 @@ The archive goes into the shared archives as each archive does. `fetch_llvm` unp
 
 `fetched` does these steps:
 
-1. It gets the archive with `kept`: *The shared archives*.
+1. It gets the archive with `shared_archive`: *The shared archives*.
 2. It removes the folder, and makes it again. If the system cannot remove the folder, `fetched` stops with the error of the system.
 3. It unpacks the archive with `unpacked`.
 
@@ -74,11 +74,11 @@ The archive goes into the shared archives as each archive does. `fetch_llvm` unp
 `[fetch] archives` of `toolchain.toml` names the folder of the archives, from the folder of the main checkout of the project.
 Each archive is in the folder of its digest, in that folder. Thus each worktree of a checkout, and each case that it runs, uses the same archive, and downloads it 1 time.
 
-`archives` gives that folder. If git names the folder of `project.py` as the top of a worktree, the main checkout holds the common folder of git.
+`archive_folder` gives that folder. If git names the folder of `project.py` as the top of a worktree, the main checkout holds the common folder of git.
 Else the main checkout is the folder of `project.py`.
 Thus a project in a folder of another repository, and not at its top, keeps its own archives.
 
-`kept` does these steps:
+`shared_archive` does these steps:
 
 1. It holds the lock of the folder of the digest. Thus 2 processes do not download 1 archive at the same time. The system frees the lock when a process ends, also when a process is killed.
 2. If the archive is there, it checks its digest again. If the digest is different, it writes `<archive> in the archives has a different sha256: downloading it again` to the standard error, and removes the archive. Else it gives it.

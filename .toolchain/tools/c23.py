@@ -5,7 +5,7 @@ import re
 
 import exceptions
 import shared
-from style import CONFIG, ROOT, Source, ours
+from style import CONFIG, ROOT, Source, checked_files
 
 OLDER = {
     'N1': (r'\bNULL\b', 'nullptr'),
@@ -43,7 +43,7 @@ def excused(listed, path, rule):
 
 
 def main():
-    paths = ours()
+    paths = checked_files()
     listed, faults = exceptions.listed(exceptions.entries_of(CONFIG, 'c23', ROOT), 'c23', OLDER)
     found = [fault for path in paths for fault in found_in(path, (ROOT / path).read_text(encoding='utf-8'))]
     kept = ['%s:%d: %s %s  ->  %s' % fault for fault in found if not excused(listed, fault[0], fault[2])]

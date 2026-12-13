@@ -6,10 +6,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from shared import HERE, arguments, base, config, die, repository
+from shared import HERE, arguments, base, config_of, die, repository
 
-TOOLS = ('layout', 'workflows', 'text', 'prose', 'pseudo', 'xref', 'dup', 'cover', 'licence', 'commits', 'style', 'calls', 'c23',
-         'parts')
+TOOLS = ('layout', 'workflows', 'text', 'prose', 'pseudo', 'xref', 'dup', 'cover', 'licence', 'commits', 'style',
+         'calls', 'python_style', 'c23', 'parts')
 SWITCHES = ('cla', 'licence', 'workflows')
 
 
@@ -39,7 +39,7 @@ def scope(root, into):
 
 def main():
     args = arguments('--commits', remote='--remote')
-    settings = config(args.root)
+    settings = config_of(args.root)
     off = without(settings)
     failed = []
     for tool in (tool for tool in TOOLS if tool not in off):
@@ -51,7 +51,8 @@ def main():
             failed.append(tool)
     if args.remote:
         print('repository.py', flush=True)
-        done = subprocess.run([sys.executable, str(HERE / '.toolchain' / 'tools' / 'repository.py'), '--root', str(args.root)])
+        done = subprocess.run([sys.executable, str(HERE / '.toolchain' / 'tools' / 'repository.py'), '--root',
+                               str(args.root)])
         if done.returncode:
             failed.append('repository')
     print('scope.py', flush=True)

@@ -35,7 +35,7 @@ def removed(folder, kept):
 
 def main():
     args = arguments(everything='--all')
-    config = shared.config(args.root)
+    config = shared.config_of(args.root)
     target = args.target or shared.this_target(config['targets']) or die('no target runs here: name one')
     values = shared.variables(config, args, target, '')
     build = Path(values['build'])

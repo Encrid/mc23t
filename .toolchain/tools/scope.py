@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tomllib
 
-from shared import arguments, base, config, die, part_of, repository
+from shared import arguments, base, config_of, die, part_of, repository
 
 TOPS = ('src/', 'include/', 'tests/')
 CONFIG = '.toolchain/config/'
@@ -25,7 +25,7 @@ def stated(root, path):
     return next(iter(found)) if len(found) == 1 else None
 
 
-def owner(settings, root, path):
+def part_of_path(settings, root, path):
     if path.startswith(CONFIG):
         return stated(root, path)
     top = next((top for top in TOPS if path.startswith(top)), None)
@@ -107,10 +107,10 @@ def tests(settings, root, found, group, path):
     if group['whole']:
         return False
     built = path.startswith(CODE + (CONFIG,)) or path == PROJECT
-    return built and owner(settings, root, path) == group['part']
+    return built and part_of_path(settings, root, path) == group['part']
 
 
-def claimed(settings, root, names):
+def group_filter(settings, root, names):
     found = groups(settings, root)
 
     def measured(path):
@@ -119,7 +119,7 @@ def claimed(settings, root, names):
     return measured
 
 
-def scoped(settings, root, paths, into):
+def scope_groups(settings, root, paths, into):
     found = groups(settings, root)
     wholes = [group['name'] for group in found if group['whole']] or [group['name'] for group in found]
     if not found:
@@ -151,7 +151,7 @@ def main():
     except OSError:
         die('cannot read the list %s' % args.changed)
     paths = [line.strip().replace('\\', '/') for line in text.splitlines() if line.strip()]
-    found = scoped(config(args.root), args.root, paths, args.into)
+    found = scope_groups(config_of(args.root), args.root, paths, args.into)
     if found:
         sys.stdout.buffer.write((' '.join('--group %s' % group for group in found) + '\n').encode('utf-8'))
 

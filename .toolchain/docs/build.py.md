@@ -3,7 +3,7 @@
 `build.py` builds the artifacts of the project into the scratch folder, and lists them in `package.txt`.
 It then composes the deliverable into the folder `dist`.
 With `--pack`, it also puts the deliverable into a zip file. With `--join`, it joins the zips of the targets of a part.
-`test.py` uses its functions `build`, `prepared`, `ready`, `made` and `kept`. `rewrite.py` uses `artifacts` and `planned`.
+`test.py` uses its functions `build`, `prepared`, `ready`, `made` and `parts_config`. `rewrite.py` uses `artifacts` and `planned`.
 
 ## Functions
 
@@ -13,7 +13,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `leb(n)` | Gives a number as an unsigned LEB128, the format of the numbers of WebAssembly. |
 | `run_in(step, values)` | Runs the command of a step in its folder `cwd`, as *Steps* tells. |
 | `do(step, values, unstamped)` | Does one step of a kind. |
-| `put(path, source)` | Writes a copy of `source` only if it is not there or is different. Then it gives the copy the mode of `source`, as *The deliverable* tells. |
+| `copy_file(path, source)` | Writes a copy of `source` only if it is not there or is different. Then it gives the copy the mode of `source`, as *The deliverable* tells. |
 | `moved(path, tree)` | Gives the path in `tree` for a path of `src` or of `include`, and for each other path that `tree` holds. Else it gives the path. With no tree, it gives the path. |
 | `output_of(config, values, artifact)` | Gives the variables of one artifact with its expanded `name`, and the path of its output file. |
 | `clashed(config, values, chosen)` | Stops if 2 artifacts make the same file, as *Artifacts* tells. |
@@ -25,23 +25,23 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `arg(kind, value, prefix)` | Gives one argument of a step of the graph: `.toolchain/docs/graph.zig.md`. |
 | `marked(item, source, number)` | Gives the argument of the graph for one item of the step `each`: the source, `{object}`, `{deps}`, or a text. |
 | `graphed(config, values, chosen, tree)` | Builds the artifacts of `chosen` with `zig build`: *The graph*. It gives the name and the files of each artifact. |
-| `one(spec)` | Does the steps of one artifact from its spec, as `build.py --one` asks. |
+| `build_one(spec)` | Does the steps of one artifact from its spec, as `build.py --one` asks. |
 | `packaged(config, values, made)` | Writes `package.txt`. |
 | `leaked(values, kit)` | Stops if a file of the deliverable `kit` holds the folder of the project or of the build, as *The zip* tells. |
 | `packed(config, values, kit)` | Writes the zip of the deliverable `kit`, after `leaked`. Then it writes the path of the zip and the names in it. |
 | `artifacts(config)` | Gives each module of `[[modules]]` over the defaults of `[module]`, then each artifact of `[[artifact]]`, and after each one its variants. In a project with parts, it gives them in the order of `ranked`. |
 | `ranked(config)` | Gives the rank of each part in the order of the build, as *Parts* tells. |
 | `path_defines(config)` | Gives the `*_PATH` macros of the test libraries, for the variable `paths`. |
-| `archives(config, values)` | Gives the path of each shipped archive, from the output folder. |
+| `shipped_archives(config, values)` | Gives the path of each shipped archive, from the output folder. |
 | `prove(config, values)` | Proves the package, as *The package proof* tells. It does nothing if `[package]` has no `proof`. |
 | `composed(config, values, leave)` | Composes the deliverable, as *The deliverable* tells. It gives the files of the deliverable. `leave` is the value of `--leave`, or `None`. |
 | `part_table(config, part)` | Gives the table `[parts.<part>]`, as *Parts* tells. It stops if the part or a part of its `uses` is not there, or if the table is not complete. |
-| `owned(config)` | Stops if an artifact or a table of `[compose]` does not state its part as *Parts* tells. |
+| `check_parts(config)` | Stops if an artifact or a table of `[compose]` does not state its part as *Parts* tells. |
 | `needed(config, parts)` | Gives `parts`, and each part that they use, directly or through a different part. |
-| `kept(config, parts)` | Gives the configuration with only the artifacts and the tables of `[compose]` of `parts`. |
+| `parts_config(config, parts)` | Gives the configuration with only the artifacts and the tables of `[compose]` of `parts`. |
 | `viewed(config, part)` | Gives the configuration of one part as the configuration of a project, as *Parts* tells. |
 | `views(config, parts)` | Gives the configuration of each part of `parts`, or of each part of the project with no `parts`. A project with no part gives its own configuration. |
-| `joined(args)` | Runs the command `join`, as *The join* tells. |
+| `join(args)` | Runs the command `join`, as *The join* tells. |
 | `sanitizer(config, home, target)` | Gives the path of `clang` of the pinned LLVM for `--sanitize`: *Sanitizers*. |
 | `sanitized(argv, values)` | Gives a command of `zig cc` as a command of `clang` with the sanitizers: *Sanitizers*. |
 | `prepared(args, here)` | Gives the configuration and the variables, as steps 1 to 8 of *build* tell. It sets the variable `paths` with `path_defines`, and with `--sanitize` the variable `clang`. |
@@ -49,6 +49,13 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `made(config, values, tree, tests)` | Builds each artifact and writes `package.txt`: step 11 of *build*. It gives the name and the files of each artifact. With `tests` false, it skips an artifact with `test = true`. |
 | `build(args, here, tests)` | Does all the steps of a build. With `here`, it stops if the target does not run here. With `tests` false, it builds no test artifact. |
 | `main()` | Runs the commands `build`, `pack` and `join`. It builds only the shippable artifacts, composes the deliverable, and after a `pack` makes the zip and proves the package. |
+| `read(artifact, mine)` | Gives the files that an artifact reads with `#embed`: its `inputs`. |
+| `makers_of(artifact, mine, makers, index)` | Gives the earlier step that makes each file that an artifact reads. It stops if no earlier step makes one. |
+| `missing_of(kind, mine, makers)` | Gives the files that an artifact links, and the ones that are not there. It stops if the kind has no `unlinked` steps. |
+| `compile_steps(kind, mine, inputs, index, values, root)` | Gives the step of the graph that compiles each source of an artifact, and the objects of the steps. |
+| `artifact_step(plan, index, makers, values, staging)` | Gives the steps of the graph for one artifact: *The graph*. |
+| `run_graph(values, steps, root, out)` | Writes the graph, if it changed, and runs `zig build` on it. |
+| `results_of(done)` | Writes the messages of each step, copies the files of `beside`, and gives the outputs of each artifact. |
 
 ## build
 
@@ -105,10 +112,10 @@ The graph has these steps:
    Windows refuses a command of more than 32767 characters.
 3. For each artifact, a step that copies its output to its path in `{out}`.
 
-A file of `link` or of `archives` that a different artifact of the build makes is the output of the step of that artifact. Thus the step waits for it.
+A file of `link` or of `shipped_archives` that a different artifact of the build makes is the output of the step of that artifact. Thus the step waits for it.
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
 
-`build.py --one` runs `one`. It does the steps of the kind in order with `do`, with `{output}` at the file that zig gives.
+`build.py --one` runs `build_one`. It does the steps of the kind in order with `do`, with `{output}` at the file that zig gives.
 With `[build] staged = true`, each step of 3 installs its output into `{out}/stage` in place of `{out}`.
 After `zig build`, `staged` then moves each output whose bytes changed from `{out}/stage` to its path in `{out}`, one after another.
 Thus a program that watches `{out}`, for example a host that loads the modules again, sees the outputs of one build change within milliseconds.
@@ -134,7 +141,7 @@ These are the steps for an artifact. `planned` does the steps 1 to 4, and the gr
    A file that is not there stops the build before it: `<file> is not there, and <name> reads it`.
 5. It makes the folder of the output, and the folder `obj`.
 6. With `each`, the step `each` runs for each source: *Each source*.
-7. If a file of `link` or of `archives` is not there, it does the `unlinked` steps of the kind.
+7. If a file of `link` or of `shipped_archives` is not there, it does the `unlinked` steps of the kind.
 8. Else, it does the `steps` of the kind, and copies the `beside` files into the folder of the output.
 
 *The graph* tells these steps.
@@ -248,8 +255,8 @@ Thus the false variant of a case can make a zip that lacks one file.
 A program can call `composed` after `prepared` alone, with no step of `ready`.
 Thus `from` and `into` can use the variables of `prepared`, but not the variable of a source, of a dependency or of a tool.
 
-Each file that `composed` copies into `dist` keeps the mode of its source, with `put`. So a program of the deliverable keeps its execute bits.
-`put` also lets the owner write the copy, so a later build can replace it.
+Each file that `composed` copies into `dist` keeps the mode of its source, with `copy_file`. So a program of the deliverable keeps its execute bits.
+`copy_file` also lets the owner write the copy, so a later build can replace it.
 On Windows, a file has no execute bit: the name `<name>.exe` makes a program.
 
 ## The zip
@@ -276,7 +283,7 @@ It puts the folder `include` and each sub-folder of `include` on the include pat
 It runs the program if the target runs here, and `shared.run` stops the tool if the program does not end with 0.
 It then writes `package proof: <project> ran`, or `package proof: <project> built` when the target does not run here.
 
-`archives` gives the shipped archives that the proof links.
+`shipped_archives` gives the shipped archives that the proof links.
 `[package] link` names more files that the proof links, after the shipped archives.
 Such a file is not in the package, for example an archive of a different project that `[[source]]` fetches.
 `prove` expands each name with the variables of the build, before it gives the proof its own `out`.
@@ -291,25 +298,25 @@ Such a folder holds headers that the headers of the package include, for example
 `prepared` checks them at step 8 of *build*:
 
 1. `part_table` checks each table of `[parts]`.
-2. `owned` checks the part of each artifact and of each table of `[compose]`.
+2. `check_parts` checks the part of each artifact and of each table of `[compose]`.
 3. With `--part`, `needed` gives the named parts and each part that they use.
-4. `kept` gives the configuration with only the artifacts and the tables of `[compose]` of these parts.
+4. `parts_config` gives the configuration with only the artifacts and the tables of `[compose]` of these parts.
 
 `.toolchain/docs/project.toml.md`, *[parts]*, gives the messages of steps 1 and 2.
 
 `part_table` stops if a part, or a part of its `uses`, is not in `[parts]`: `no part <part>; the parts: <parts>`. `needed` uses it for each part.
-`kept` keeps each module and each variant by its own `part`. Thus each later step, also `test`, reads only these artifacts.
+`parts_config` keeps each module and each variant by its own `part`. Thus each later step, also `test`, reads only these artifacts.
 `prepared` sets the variable `paths` before step 4, so the macros of a build do not change with `--part`.
 
 `artifacts` gives the artifacts in the order of `ranked`, so `made` builds each part after the parts of its `uses`.
 `ranked` gives this order with `TopologicalSorter` of the module `graphlib` of Python. Inside a part, the order is the order of the configuration.
 Thus a part can link a library of a part that it uses, also when the file of the part sorts first in `.toolchain/config`.
-`kept` and the changed runs of `test` read `artifacts`, so they keep this order.
+`parts_config` and the changed runs of `test` read `artifacts`, so they keep this order.
 `ranked` stops on a cycle of `uses`, with the message that `.toolchain/docs/project.toml.md`, *[parts]*, gives.
 
 `viewed` gives the configuration of one part as the configuration of a project:
 
-- the artifacts and the tables of `[compose]` of the part, with `kept`,
+- the artifacts and the tables of `[compose]` of the part, with `parts_config`,
 - the name of the part as `[project] name`,
 - `[parts.<part>.package]` as `[package]`,
 - the `third_party` of the part,
@@ -321,14 +328,14 @@ Thus a part can link a library of a part that it uses, also when the file of the
 ## The join
 
 The release of a part puts the zips of all the targets into one zip: `.toolchain/docs/workflows.py.md`, *The release*.
-`joined` does these steps for each part of `--part`:
+`join` does these steps for each part of `--part`:
 
 1. It reads the configuration, and makes the variables for the target of this machine, with no zig.
 2. It stops if the zip of a target is not there: `<zip> is not there: pack <part> for <target> first`.
 3. It writes `<build>/<name>.zip`. Each file of `<build>/<name>-<target>.zip` goes into the folder `<target>`, with its mode.
 4. It writes the path of `<build>/<name>.zip`.
 
-The targets are the targets of the project, from `[project] targets`. With no `--part`, `joined` joins nothing and writes nothing.
+The targets are the targets of the project, from `[project] targets`. With no `--part`, `join` joins nothing and writes nothing.
 
 ## Sanitizers
 
