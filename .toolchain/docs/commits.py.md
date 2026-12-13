@@ -4,10 +4,13 @@
 
 ```sh
 python .toolchain/tools/commits.py [--root <folder>] [--commits <range>]
+python .toolchain/tools/commits.py [--root <folder>] --event <file>
 ```
 
 With `--commits <range>`, `commits.py` checks each commit that `git log <range>` gives, also each merge commit.
 The workflow `ci` gives the range of the pull request.
+
+With `--event <file>`, `commits.py` checks the pull request of the event of GitHub in `<file>`, as *The pull request* tells.
 
 Without `--commits`, `commits.py` checks the commits of the branch, when `shared.repository` gives true and the repository has a commit.
 These are the commits of `git log <base>..HEAD`, and `shared.base` gives the base of the branch against `[branches] work`, which is `dev`: `.toolchain/docs/toolchain.toml.md`, *[branches]*.
@@ -20,8 +23,20 @@ With no repository, or a repository with no commit, it has no commit to check, a
 2. The line is `<type>(<scope>): <description>`. The scope has no space and no parenthesis.
 3. The type is one of `[commits] types` of `.toolchain/toolchain.toml`.
 4. The description has at most `[commits] words` words. Each group of characters between 2 spaces counts.
+5. The first word of the description is in `[commits] verbs` of `.toolchain/toolchain.toml`, or in `[commits] added_verbs` of the project. Thus the description starts with a verb in its base form, as a command does.
 
-`commits.py` cannot check that the description is a command of STE. The reviewer of the pull request checks it.
+The list holds the verbs of a change. A project adds its own verbs with `[commits] added_verbs`.
+`commits.py` does not check the rest of the description. The reviewer of the pull request checks that it is a command of STE.
+
+## The pull request
+
+The workflow `pull_request` gives the event of the pull request with `--event "$GITHUB_EVENT_PATH"`. It runs when the pull request opens, and when its title, its description or its commits change.
+
+1. The title obeys the checks of a commit. The fault starts with `the title: `.
+2. The description has a line `## <heading>` for each heading of `[commits] headings`: `Change`, `Reason` and `Cases`.
+3. These headings come in the order of `[commits] headings`.
+
+The count of the report is 1 pull request.
 
 ## Output
 
@@ -35,6 +50,9 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | The line has a different form. | `<commit>: the line is not type(scope): description` |
 | The type is not in the list. | `<commit>: the type <type> is not in the list` |
 | The description is too long. | `<commit>: the description has <count> words, and <most> is the most` |
+| The first word is not a verb of the list. | `<commit>: the description starts with '<word>', which is not a verb of [commits] verbs` |
+| A heading is not in the description. | `the description has no heading ## <heading>` |
+| The headings are in a different order. | `the headings of the description are not in the order Change, Reason, Cases` |
 
 If `git log` fails, `commits.py` stops: `git log <range>: <error>`.
 
@@ -43,4 +61,5 @@ If `git log` fails, `commits.py` stops: `git log <range>: <error>`.
 | Function | Result |
 | --- | --- |
 | `faults(message, rules)` | Gives the faults of one message. `rules` is `[commits]` of the configuration. |
-| `main()` | Reads the options, reads the messages with `git log`, and writes the faults. |
+| `pull_request_faults(event, rules)` | Gives the faults of the title and the description of the pull request of `event`. |
+| `main()` | Reads the options, reads the messages with `git log` or the event, and writes the faults. |

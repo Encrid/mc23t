@@ -2,6 +2,7 @@
 
 A pull request asks to add a change to the project.
 This document tells how to write a pull request that is easy to review.
+The workflows check the rules that a program can check. A person checks the other rules in the review.
 
 ## The branches
 
@@ -19,7 +20,7 @@ A release comes when the package changes: a header, a library or another file of
 A change of only the toolchain, the documents or the cases makes no release.
 
 The number follows Semantic Versioning 2.0.0: https://semver.org.
-A fix that keeps the interface increments the patch.
+A fix that keeps the interface increments the patch. The Project Owner checks the number.
 The tag is annotated. Its message is its name, an empty line, then the release notes: one line for each change that the package gets.
 The release shows these notes.
 
@@ -51,7 +52,7 @@ The workflow `release` then checks the tag, and makes the release. `.toolchain/d
 
 1. Make sure that `python project.py check` passes.
 2. Make sure that `python project.py test` passes for the case groups that test the change. `python .toolchain/tools/scope.py --changed <file> --into dev` reads the list of the changed paths in `<file>`, and writes `--group <group>` for each such group. Give these options to the command.
-3. If no group tests the change, run no case.
+3. If the change has no file of code, run no case. Each file of code has a group: `docs/contributing/tests.md`.
 4. Read the full change, and remove each part that the change does not need.
 5. Make sure that the documents describe the change, and that a case checks each new behavior.
 
@@ -78,6 +79,7 @@ If a change becomes large, divide it into smaller pull requests, each with one p
 
 The title tells the change in one line, in the form of a commit: `type(scope): description`.
 `docs/contributing/commits.md` gives the types, and the rules of the description.
+The workflow `pull_request` checks the title and the headings of the description: `.toolchain/docs/commits.py.md`, *The pull request*.
 
 ## The description
 

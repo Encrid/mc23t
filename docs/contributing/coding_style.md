@@ -10,7 +10,9 @@ If no rule decides a choice, select the option that makes the code clearer.
 Do not write unclear code that this document does not name.
 
 `python project.py check` checks the rules of this guide that a program can check.
-`[style]` of `.toolchain/toolchain.toml` gives the limits of the rules F3, F4, F5, O3 and C1.
+`[style]` of `.toolchain/toolchain.toml` gives the limits of the rules F3, F4, F5, F8, O3 and C1.
+`docs/contributing/decisions.md`, *The parts of the rules that a person checks*, names the parts that no program checks.
+`[check] refuse` names the lists of the calls that the code of a project must not make. The check refuses each such call in `src` and `include`.
 
 ## O - The files
 
@@ -21,10 +23,15 @@ Do not track a file that a build makes, for example a file `.o`, `.a`, `.so`, `.
 Do not track a temporary file, for example `a.out`, a file `.d`, or a name that ends with `~`.
 A build puts its files into `build`, which git ignores.
 
+The check needs the files that `.toolchain/docs/layout.py.md` names, and refuses a file that its table does not allow.
+For example, the repository needs `readme.md`, `cla.md`, the guides of `docs/contributing` and the tools of `.toolchain/tools`.
+The configuration gives each key in one file only: `.toolchain/toolchain.toml`, `.toolchain/project.toml` or a file of `.toolchain/config`.
+Two artifacts do not make the same file. Only 2 artifacts of 2 parts can, if neither is a test artifact.
+
 ### O2 - The extension of a file
 
 A source in C has the extension `.c` or `.h`, and no other extension.
-`include` holds only files `.h`. `src` can also hold other inputs of a build.
+`include` holds only files `.h`, and the files `.hpp` of `docs/contributing/coding_style_cxx.md`. `src` can also hold other inputs of a build.
 
 ### O3 - The coherence of a file
 
@@ -71,7 +78,9 @@ If a file holds code of a different holder, add a line of the copyright for that
 ```
 
 The legal notice gives no path and no description of the file.
-A file of Python writes each line of the notice after `# `, and an empty line as `#`.
+No file says that all rights are reserved. The text of the licence is `LICENSES/AGPL-3.0-only.txt`, as published.
+The code of another holder in `third_party/<source>` keeps its licence in `third_party/<source>/license`, and `readme.md` names that file.
+A file of Python writes each line of the notice after `# `, and an empty line as `#`. A file of Zig writes them after `// `, and an empty line as `//`.
 
 ### G2 - The separation of the functions
 
@@ -114,7 +123,7 @@ Be careful: `static` has more than one use.
 
 ### F1 - The coherence of a function
 
-A function does one thing only. It does not mix levels of abstraction.
+A person checks this rule. A function does one thing only. It does not mix levels of abstraction.
 A function has one responsibility: only one reason can change it.
 For example, a call to `malloc()`, a call to `allocate_user()` and a call to `create_user()` are at three different levels of abstraction.
 
@@ -214,7 +223,7 @@ To drop a result on purpose, cast the call to `void`. `main` is an exception.
 This code obeys the rule:
 
 ```c
-[[nodiscard]] int open_file(const char *path);
+[[nodiscard]] int32_t open_file(const char *path);
 
 (void)close_file(file);
 ```
@@ -355,10 +364,10 @@ This code obeys the rule:
 ```c
 int main(void)
 {
-    int forty_two = 42;
-    int max = 12;
+    int32_t forty_two = 42;
+    int32_t max = 12;
 
-    for (int i = 0; i < max; i++)
+    for (int32_t i = 0; i < max; i++)
         calculate_gcd(forty_two, max);
     return (0);
 }
@@ -385,9 +394,9 @@ A function has no other empty line.
 This code obeys the rule:
 
 ```c
-int sys_open(char const *path)
+int32_t sys_open(char const *path)
 {
-    int fd = thread_reserve_fd();
+    int32_t fd = thread_reserve_fd();
     struct filehandler *fhandler = nullptr;
 
     if (fd < 0)
@@ -445,7 +454,7 @@ typedef int age;
 
 ### V2 - The structures
 
-Put variables into a structure only if they make one coherent entity.
+A person checks this rule. Put variables into a structure only if they make one coherent entity.
 Keep a structure as small as possible.
 
 This code obeys the rule:
@@ -453,7 +462,7 @@ This code obeys the rule:
 ```c
 struct person {
     char *name;
-    unsigned int age;
+    uint32_t age;
     float salary;
 };
 ```
@@ -478,9 +487,9 @@ This rule applies to a pointer only. A multiplication is not a pointer.
 This code obeys the rule:
 
 ```c
-int *a;
-int a = 3 * b;
-int strlen(char const *str);
+int32_t *a;
+int32_t a = 3 * b;
+int32_t strlen(char const *str);
 ```
 
 This code breaks the rule:
@@ -493,6 +502,7 @@ int* a;
 
 A declaration has at most 2 levels of pointers: `char **words` is allowed, and `char ***pages` is not.
 A pointer to a function is only in a constant: a constant table, or a constant variable of the file.
+A `typedef` does not hide a pointer to an object. An expression has at most 2 levels of `->`, for example `a->b->c`.
 Do not give a pointer to a function as a parameter, and do not keep one in a local variable.
 To select a function, use a `switch`, or a constant table: C1.
 
@@ -506,6 +516,17 @@ This code breaks the rule two times:
 
 ```c
 int sort_rows(char ***rows, int (*compare)(const char *, const char *));
+```
+
+### V5 - The values of an enumeration
+
+Give a value to no element of an enumeration, to the first element only, or to each element.
+A value on some elements only hides the value of the others.
+
+This code breaks the rule:
+
+```c
+enum color { RED, GREEN = 4, BLUE };
 ```
 
 ## C - The control structures
@@ -604,7 +625,7 @@ A loop that waits for events, such as the main loop of a program, is an exceptio
 This code obeys the rule:
 
 ```c
-for (int i = 0; i < count; i++)
+for (int32_t i = 0; i < count; i++)
     send_row(rows[i]);
 ```
 
@@ -621,12 +642,15 @@ for (;;)
 
 If a function does not change the data of a pointer, mark the pointer `const`.
 This applies to a parameter and to a variable of the function.
+The analyzer checks a parameter that points to a number. A person checks the other pointers.
 
 ### A2 - The types
 
 Use the most precise type for the data, for example `size_t`, `ptrdiff_t`, `uint8_t` or `int32_t`.
 
 Use a type of fixed width, for example `uint32_t`, in place of `unsigned int`, `long` or `short`.
+The check refuses `int`, `short`, `long`, `signed` and `unsigned`, except in `signed char` and `unsigned char`.
+The signature of `main` keeps `int`. A call of the system that takes such a type keeps it through an exception.
 
 This code obeys the rule:
 
@@ -842,6 +866,11 @@ This code breaks the rule two times:
 #define NAME_OF(kind) kind ## _name
 #undef LIMIT
 ```
+
+### H6 - The place of the includes
+
+Each `#include` comes before the code and the declarations of the file.
+Only the notice, the include guard and other directives come before an `#include`.
 
 ## C23
 

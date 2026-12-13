@@ -581,6 +581,8 @@ def main():
     args = shared.arguments('--leave', pack='--pack', join='--join')
     if args.join:
         return join(args)
+    if args.tag and not args.part and shared.config_of(args.root).get('parts'):
+        die('the project has parts, so the tag %s must name a part: <part>-v<major>.<minor>.<patch>' % args.tag)
     config, values, built = build(args, tests=False)
     print('\n'.join(paths[0].as_posix() for _, paths in built if paths))
     for view in views(config, args.part):

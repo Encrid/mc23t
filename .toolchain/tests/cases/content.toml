@@ -38,6 +38,14 @@ claims = { status = 1, line = ["project.py:1: the file does not start with the l
 false = { run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}/fixed"], folders = { "{case}/fixed/.toolchain" = [".toolchain/tests/data/content/project.toml"], "{case}/fixed" = ["project.py"] } }
 
 [[case]]
+name = "a Zig file without the legal notice"
+run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
+files = { "{case}/build.zig" = "const std = @import(\"std\");\n" }
+claims = { status = 1, line = ["build.zig:1: the file does not start with the legal notice"] }
+false = { files = { "{case}/build.zig" = "// SPDX-FileCopyrightText: 2026 Enkrid\n//\n// SPDX-License-Identifier: AGPL-3.0-only\nconst std = @import(\"std\");\n" } }
+
+[[case]]
 name = "a notice with two holders"
 run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }

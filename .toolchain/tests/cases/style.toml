@@ -103,9 +103,9 @@ why = "The case needs a long function."
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-[[nodiscard]] static int long_one(void)
+[[nodiscard]] static int32_t long_one(void)
 {
-    int n = 0;
+    int32_t n = 0;
 
     n++;
     n++;
@@ -170,9 +170,9 @@ why = "The case needs a long function."
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-[[nodiscard]] static int long_one(void)
+[[nodiscard]] static int32_t long_one(void)
 {
-    int n = 0;
+    int32_t n = 0;
 
     n++;
     n++;
@@ -253,15 +253,15 @@ targets = ["x86_64-linux-gnu"]
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-[[nodiscard]] static int pick(int a)
+[[nodiscard]] static int32_t pick(int32_t a)
 {
-    int wide = L'?' + u'?' + U'?' + u8'?';
-    long many = 1'000 + 0xFF'FF;
+    int32_t wide = L'?' + u'?' + U'?' + u8'?';
+    int64_t many = 1'000 + 0xFF'FF;
 
-    return (a ? wide : (int)many);
+    return (a ? wide : (int32_t)many);
 }
 
-[[nodiscard]] static int use(int a)
+[[nodiscard]] static int32_t use(int32_t a)
 {
     return (a?pick(a):0);
 }
@@ -274,15 +274,15 @@ targets = ["x86_64-linux-gnu"]
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-[[nodiscard]] static int pick(int a)
+[[nodiscard]] static int32_t pick(int32_t a)
 {
-    int wide = L'?' + u'?' + U'?' + u8'?';
-    long many = 1'000 + 0xFF'FF;
+    int32_t wide = L'?' + u'?' + U'?' + u8'?';
+    int64_t many = 1'000 + 0xFF'FF;
 
-    return (a ? wide : (int)many);
+    return (a ? wide : (int32_t)many);
 }
 
-[[nodiscard]] static int use(int a)
+[[nodiscard]] static int32_t use(int32_t a)
 {
     return (a ? pick(a) : 0);
 }
@@ -429,7 +429,7 @@ targets = ["x86_64-linux-gnu"]
     #define A_H
 
 struct rigid {
-    int a;
+    int32_t a;
 } r;
 
 #endif
@@ -446,7 +446,7 @@ struct rigid {
     #define A_H
 
 struct rigid {
-    int a;
+    int32_t a;
 };
 
 #endif
@@ -471,8 +471,8 @@ targets = ["x86_64-linux-gnu"]
 #ifndef A_H
     #define A_H
 
-void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
-    unsigned long e) __attribute__((nonnull(1)));
+void *view_map(void *a, uint32_t b, uint32_t c, uint32_t d,
+    uint32_t e) __attribute__((nonnull(1)));
 
 #endif
 '''
@@ -487,7 +487,7 @@ void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
 #ifndef A_H
     #define A_H
 
-void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d)
+void *view_map(void *a, uint32_t b, uint32_t c, uint32_t d)
     __attribute__((nonnull(1)));
 
 #endif
@@ -512,10 +512,10 @@ targets = ["x86_64-linux-gnu"]
 #ifndef A_H
     #define A_H
 
-void *open_map(void *a, void *b, unsigned long c, unsigned long d,
-    unsigned long e, const char *f) __asm__("CreateFileMappingA");
-void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
-    unsigned long e) __asm("MapViewOfFile") __attribute__((nonnull(1)));
+void *open_map(void *a, void *b, uint32_t c, uint32_t d,
+    uint32_t e, const char *f) __asm__("CreateFileMappingA");
+void *view_map(void *a, uint32_t b, uint32_t c, uint32_t d,
+    uint32_t e) __asm("MapViewOfFile") __attribute__((nonnull(1)));
 
 #endif
 '''
@@ -530,10 +530,10 @@ void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
 #ifndef A_H
     #define A_H
 
-void *open_map(void *a, void *b, unsigned long c, unsigned long d,
-    unsigned long e, const char *f);
-void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
-    unsigned long e) __attribute__((nonnull(1)));
+void *open_map(void *a, void *b, uint32_t c, uint32_t d,
+    uint32_t e, const char *f);
+void *view_map(void *a, uint32_t b, uint32_t c, uint32_t d,
+    uint32_t e) __attribute__((nonnull(1)));
 
 #endif
 '''
@@ -557,22 +557,22 @@ targets = ["x86_64-linux-gnu"]
 #ifndef A_H
     #define A_H
 
-[[nodiscard]] static inline int pick(int first)
+[[nodiscard]] static inline int32_t pick(int32_t first)
 {
-    int second = first;
+    int32_t second = first;
 
     return (second);
 }
 
     #define SET(a, b) ((a) = (b))
-extern const int COUNT;
-extern int (*const HANDLER)(int);
-constexpr int SIZE = 4;
-static constexpr int (*PICK)(int) = pick;
-static const int LIMIT = 4;
-static const struct point { int x; } ORIGIN = { 0 };
-static int (*const CHOOSE)(int) = pick;
-static const int FIRST, SECOND = 2;
+extern const int32_t COUNT;
+extern int32_t (*const HANDLER)(int32_t);
+constexpr int32_t SIZE = 4;
+static constexpr int32_t (*PICK)(int32_t) = pick;
+static const int32_t LIMIT = 4;
+static const struct point { int32_t x; } ORIGIN = { 0 };
+static int32_t (*const CHOOSE)(int32_t) = pick;
+static const int32_t FIRST, SECOND = 2;
 
 #endif
 '''
@@ -587,22 +587,22 @@ static const int FIRST, SECOND = 2;
 #ifndef A_H
     #define A_H
 
-[[nodiscard]] static inline int pick(int first)
+[[nodiscard]] static inline int32_t pick(int32_t first)
 {
-    int second = first;
+    int32_t second = first;
 
     return (second);
 }
 
     #define SET(a, b) ((a) = (b))
-extern const int COUNT;
-extern int (*const HANDLER)(int);
-constexpr int SIZE = 4;
-static constexpr int (*PICK)(int) = pick;
-constexpr int LIMIT = 4;
-constexpr struct point { int x; } ORIGIN = { 0 };
-static constexpr int (*CHOOSE)(int) = pick;
-constexpr int FIRST = 1, SECOND = 2;
+extern const int32_t COUNT;
+extern int32_t (*const HANDLER)(int32_t);
+constexpr int32_t SIZE = 4;
+static constexpr int32_t (*PICK)(int32_t) = pick;
+constexpr int32_t LIMIT = 4;
+constexpr struct point { int32_t x; } ORIGIN = { 0 };
+static constexpr int32_t (*CHOOSE)(int32_t) = pick;
+constexpr int32_t FIRST = 1, SECOND = 2;
 
 #endif
 '''
@@ -626,10 +626,10 @@ targets = ["x86_64-linux-gnu"]
 #include <stdint.h>
 
 static const struct {
-    int a;
+    int32_t a;
 } TABLE[] = {{1}};
 [[maybe_unused]] static const struct place {
-    int a;
+    int32_t a;
 } PLACE = {1};
 static const enum mode : uint32_t {
     FIRST,
@@ -640,22 +640,22 @@ union {
     uint32_t u;
 } const BITS = {1.0f};
 static const volatile struct {
-    int a;
+    int32_t a;
 } SHARED = {1};
 alignas(16) static const struct {
-    int a;
+    int32_t a;
 } ALIGNED[] = {{1}};
 struct later;
 
-[[nodiscard]] static int sized(void)
+[[nodiscard]] static int32_t sized(void)
 {
     struct {
-        int a;
+        int32_t a;
     } kept = {1};
     return (kept.a + (struct {
-        int b;
-    }){1}.b + (int)sizeof(struct {
-        int c;
+        int32_t b;
+    }){1}.b + (int32_t)sizeof(struct {
+        int32_t c;
     }));
 }
 '''
@@ -669,7 +669,7 @@ struct later;
     #define P_H
 
 struct p {
-    int a;
+    int32_t a;
 };
 typedef struct p point_t;
 
@@ -690,9 +690,9 @@ extern const struct p SHARED;
 static const point_t CORNER = (point_t){1};
 static const struct p *const FIRST = &ORIGIN;
 
-static_assert(sizeof(struct p) == sizeof(int));
+static_assert(sizeof(struct p) == sizeof(int32_t));
 
-[[nodiscard]] static struct p make_point(int a)
+[[nodiscard]] static struct p make_point(int32_t a)
 {
     return ((struct p){.a = a});
 }
@@ -721,9 +721,9 @@ extern const struct p SHARED;
 static const point_t CORNER = (point_t){1};
 static const struct p *const FIRST = &ORIGIN;
 
-static_assert(sizeof(struct p) == sizeof(int));
+static_assert(sizeof(struct p) == sizeof(int32_t));
 
-[[nodiscard]] static struct p make_point(int a)
+[[nodiscard]] static struct p make_point(int32_t a)
 {
     return ((struct p){.a = a});
 }
@@ -738,7 +738,7 @@ static_assert(sizeof(struct p) == sizeof(int));
     #define P_H
 
 struct p {
-    int a;
+    int32_t a;
 };
 typedef struct p point_t;
 
@@ -756,15 +756,15 @@ typedef struct p point_t;
 
 static const struct p ORIGIN = {1};
 static const struct {
-    int a;
+    int32_t a;
 } TABLE[] = {{1}};
 extern const struct p SHARED;
 static const point_t CORNER = (point_t){1};
 static const struct p *const FIRST = &ORIGIN;
 
-static_assert(sizeof(struct p) == sizeof(int));
+static_assert(sizeof(struct p) == sizeof(int32_t));
 
-[[nodiscard]] static struct p make_point(int a)
+[[nodiscard]] static struct p make_point(int32_t a)
 {
     return ((struct p){.a = a});
 }
@@ -822,7 +822,7 @@ why = "The case needs a long function."
 
 [case.false.files]
 "{case}/p/src/a.c" = '''
-int long_one(void)
+int32_t long_one(void)
 {
     g();
     g();
@@ -856,3 +856,44 @@ files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-l
 claims = { status = 0, line = ["no fault in 2 files"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/q"], folders = { "{case}/q/.toolchain/other" = [".toolchain/runtime/windows_x86_64_stack.c", ".toolchain/runtime/windows_x86_64.h"] }, files = { "{case}/q/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\"]\n" } }
 
+
+[[case]]
+name = "a type with no fixed width"
+run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/p"]
+claims = { status = 1, line = ["src/a.c:8: A2 'long' has no fixed width: use a type such as int32_t or size_t", "faults: 1"] }
+
+[case.files]
+"{case}/p/.toolchain/project.toml" = '''
+[project]
+targets = ["x86_64-linux-gnu"]
+'''
+"{case}/p/src/a.c" = '''
+/*
+** SPDX-FileCopyrightText: 2026 Enkrid
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+int main(int count, char **words)
+{
+    long many = count;
+    unsigned char first = (uint8_t)words[0][0];
+
+    return (many + first > 0);
+}
+'''
+
+[case.false.files]
+"{case}/p/src/a.c" = '''
+/*
+** SPDX-FileCopyrightText: 2026 Enkrid
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+int main(int count, char **words)
+{
+    int64_t many = count;
+    unsigned char first = (uint8_t)words[0][0];
+
+    return (many + first > 0);
+}
+'''
