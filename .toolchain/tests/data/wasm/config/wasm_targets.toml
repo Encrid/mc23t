@@ -1,0 +1,29 @@
+[targets.x86_64-windows-gnu]
+wasmtime_archive = "wasmtime-v48.0.5-x86_64-mingw-c-api.zip"
+wasmtime_top = "wasmtime-v48.0.5-x86_64-mingw-c-api"
+wasmtime_sha256 = "7842335b4199bb5cdf3031c0d9084db17ab3d0619829726ed19576d48b5b8ead"
+
+[targets.x86_64-linux-gnu]
+wasmtime_archive = "wasmtime-v48.0.5-x86_64-linux-c-api.tar.xz"
+wasmtime_top = "wasmtime-v48.0.5-x86_64-linux-c-api"
+wasmtime_sha256 = "81fffe5fe895c7f8f84a744f4d4d165dda28793d00ee943ee71fcfb6ab5ed923"
+
+[targets.aarch64-macos]
+wasmtime_archive = "wasmtime-v48.0.5-aarch64-macos-c-api.tar.xz"
+wasmtime_top = "wasmtime-v48.0.5-aarch64-macos-c-api"
+wasmtime_sha256 = "92e74e76ef06ae699beec893cf3268d439da4d05dbca020e8f608ca3f0c1e862"
+
+[targets.aarch64-linux-gnu]
+wasmtime_archive = "wasmtime-v48.0.5-aarch64-linux-c-api.tar.xz"
+wasmtime_top = "wasmtime-v48.0.5-aarch64-linux-c-api"
+wasmtime_sha256 = "3fd35813cf4a922b968fa3dbd12a300ecea032181a895c4ffe7b1f6f2824fca6"
+
+[targets.x86_64-macos]
+wasmtime_archive = "wasmtime-v48.0.5-x86_64-macos-c-api.tar.xz"
+wasmtime_top = "wasmtime-v48.0.5-x86_64-macos-c-api"
+wasmtime_sha256 = "47789d6be9ae03d4ba0ff13821e1d069bbaa3a8926bcd4b701482c3149539556"
+
+[targets.aarch64-windows-gnu]
+wasmtime_archive = "wasmtime-v48.0.5-aarch64-windows-c-api.zip"
+wasmtime_top = "wasmtime-v48.0.5-aarch64-windows-c-api"
+wasmtime_sha256 = "a1b598234681cc04f56f7cb79bcd83f8e001f5545c26ad51363c38102c0065d8"

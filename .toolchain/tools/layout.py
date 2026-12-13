@@ -15,7 +15,7 @@ FOLDERS = ('.toolchain/tools',)
 DOCUMENT = r'docs/(?:extern|intern|tools)/.+\.md'
 ALLOWED = (r'architecture\.md|REUSE\.toml|LICENSES/[A-Za-z0-9.+-]+\.txt|\.github/workflows/toolchain\.yml|' + DOCUMENT + r'|include/.+\.(h|hpp)|src/.+|tools/.+'
            r'|\.toolchain/tools/[^/]+\.py|\.toolchain/toolchain\.toml|\.toolchain/config/.+\.toml'
-           r'|\.toolchain/header\.txt|\.toolchain/graph\.zig|\.toolchain/docs/[^/]+\.md|\.toolchain/presets/[^/]+/[^/]+\.(?:toml|md)'
+           r'|\.toolchain/header\.txt|\.toolchain/graph\.zig|\.toolchain/docs/[^/]+\.md'
            r'|\.toolchain/runtime/[^/]+\.[ch]|(?:docs/extern|docs/intern|include)/\.gitkeep'
            r'|docs/(?!contributing/|extern/|intern/|tools/).+')
 SWITCHED = {'cla': ('.github/workflows/cla.yml', 'cla.md', 'docs/contributing/agreement.md'),

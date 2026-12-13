@@ -87,7 +87,7 @@ Thus such a C++ file compiles with clang, with no `-pedantic-errors`.
 ## A wasm module
 
 In a wasm module, the probes cannot map a file or read the environment. Thus they choose the target with `__wasm__`, which clang defines for wasm.
-The tree of a wasm source comes from the command `dump` of its kind, with the flags of wasm: `.toolchain/docs/presets.md`, *wasm_module*.
+The tree of a wasm source comes from the command `dump` of its kind, with the flags of wasm: `.toolchain/tests/docs/wasm.toml.md`.
 
 - The bytes of a file are in a chunk in the section `c23b` of the module. The chunk also tells where the bytes go in the file of the hits.
 - The end of the file has no constructor and includes no header.

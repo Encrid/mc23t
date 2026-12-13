@@ -168,3 +168,13 @@ Conclusion: `repository.py` checks the rulesets, the merge methods, the default 
 | --- | --- |
 | Write the settings only in `docs/contributing`. | A setting can change in the page of the repository with no pull request, and no check sees it. |
 | Fail on a setting that the token of a run cannot read. | The token of a run cannot read each setting, so each run would fail. `check --remote` reads them all. |
+
+### No project in the template
+
+Conclusion: the template holds no configuration, guide or tool of one project. The presets of Bridge, BB-Native, BB-Wasm and Bridge-Host, and `wasm_guard.py`, left the template. The cases of wasm take the C API of `wasmtime` and a kind of their own, in `.toolchain/tests/data/wasm`.
+`wasmtime` gives no build of its C API for `aarch64-windows-gnu`. That target takes the build of `aarch64-windows`, since `host.py` loads its DLL with `ctypes` and links nothing with it.
+
+| Rejected option | Reason |
+| --- | --- |
+| Keep the presets, without the sources and the digests of Bridge. | The kinds still merge the accessors of BB-Wasm and write the section of the manifest of Bridge. Only Bridge needs them. |
+| Keep the cases of wasm on the release of BB-Wasm. | The tests of the template then fail when a project changes its release, and the template depends on a project that depends on the template. |
