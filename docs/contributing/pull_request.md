@@ -48,10 +48,12 @@ The workflow `release` then makes the release. `.toolchain/docs/workflows.py.md`
 
 A test belongs to the code that it tests. A change does not run the cases of the code that it uses, or of the code that uses it.
 The workflow `ci` runs `check` and `test` again on a machine of each target of the project: `[project] targets` of `.toolchain/project.toml`.
-It runs `test` only for the groups that `scope.py` gives: `.toolchain/docs/scope.py.md`.
-When `dev` goes into `main`, it runs the 4 test commands. They run for the groups of each path that changed since `main`, and for the groups of the whole:
+It runs `test` and `test --debug` only for the groups that `scope.py` gives: `.toolchain/docs/scope.py.md`.
+
+When `dev` goes into `main`, it runs the 5 test commands. They run for the groups of each path that changed since `main`, and for the groups of the whole:
 
 - `python project.py test`;
+- `python project.py test --debug`: each case passes on the build of `[debug]`, with the checks of undefined behavior;
 - `python project.py test --break`: each case fails, as it must;
 - `python project.py test --branches`: each branch of the code runs in a case;
 - `python project.py test --leaks`: each case gives back what the code takes.

@@ -113,6 +113,12 @@ The readme of the project, the readme of a part in `docs/usage`, or a document o
 `docs/contributing/tests.md`, *The messages of the code*, names the functions that write them.
 In a quote, write `<name>` in place of a conversion such as `%s`.
 
+## Each fact in one place
+
+A document states each fact one time. Another document cites it: *Citations*.
+The check refuses a run of `[dup] words` words or more that 2 documents share, as `.toolchain/docs/dup.py.md` tells.
+An exception with the rule `dup` lets a group of documents share passages: `.toolchain/docs/project.toml.md`, *Exceptions*.
+
 ## Characters
 
 Each character is a character of ASCII, except in the files that `[check] unicode` of `.toolchain/project.toml` names.

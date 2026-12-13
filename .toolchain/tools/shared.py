@@ -30,6 +30,8 @@ KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
 SIDES = {'include': 'docs/extern', 'src': 'docs/intern', 'tools': 'docs/tools'}
 TAG = re.compile(r'(?:([a-z0-9_]+)-)?v\d+\.\d+\.\d+')
 UNSET = {}
+ORIGIN = {}
+EXCEPTION = re.compile(r'^[ \t]*\[\[[ \t]*([a-z0-9_]+)\.exception[ \t]*\]\]', re.M)
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stderr.reconfigure(encoding='utf-8')
 
@@ -68,10 +70,24 @@ def config(root, every=False):
     where = root / '.toolchain' / 'config'
     files += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))]
     for name, path in files:
-        merged(whole, tomllib.loads(path.read_text(encoding='utf-8')), name, whence)
+        text = path.read_text(encoding='utf-8')
+        more = tomllib.loads(text)
+        traced(more, '.toolchain/' + name, text)
+        merged(whole, more, name, whence)
     if own.is_file() and not every:
         whole['targets'] = picked(whole)
     return whole
+
+
+def traced(more, name, text):
+    heads = {}
+    for m in EXCEPTION.finditer(text):
+        heads.setdefault(m.group(1), []).append(text.count('\n', 0, m.start()) + 1)
+    for table, value in more.items():
+        entries = value.get('exception', []) if isinstance(value, dict) else []
+        lines = heads.get(table, [])
+        for k, entry in enumerate(entries if isinstance(entries, list) else []):
+            ORIGIN[id(entry)] = '%s:%d' % (name, lines[k] if len(lines) == len(entries) else 1)
 
 
 def picked(whole):
@@ -320,7 +336,7 @@ def base(root, branch):
     return None
 
 
-def ours(root, tests=False):
+def ours(root):
     if repository(root):
         found = subprocess.run(['git', 'ls-files', '-co', '--exclude-standard'], cwd=root, capture_output=True,
                                text=True).stdout.split('\n')
@@ -330,8 +346,7 @@ def ours(root, tests=False):
             subfolders[:] = [name for name in subfolders
                              if name != '__pycache__' and not (name == 'build' and Path(folder) == root)]
             found += [(Path(folder) / name).relative_to(root).as_posix() for name in names]
-    left_out = ('.toolchain/tests/',) if tests else ('tests/', '.toolchain/tests/')
-    return [path for path in found if path and not path.startswith(left_out) and (root / path).is_file()]
+    return [path for path in found if path and not path.startswith(('tests/', '.toolchain/tests/')) and (root / path).is_file()]
 
 
 def report(faults, count, items='files'):

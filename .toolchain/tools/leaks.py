@@ -5,6 +5,7 @@ import fnmatch
 import re
 from pathlib import Path
 
+import exceptions
 import fail
 import rewrite
 import shared
@@ -168,21 +169,18 @@ def added(path, files, slots):
     return sums
 
 
-def excused(listed, system, case, kind):
-    for entry in listed:
-        if (entry.get('why') and entry.get('kind') == kind and fnmatch.fnmatch(case, entry.get('case', ''))
-                and (not entry.get('system') or entry['system'] == system)):
-            entry['hits'] = entry.get('hits', 0) + 1
-            return True
-    return False
+def excused(listed, system, case, file, kind):
+    return any(exceptions.used(entry) for entry in listed
+               if entry.get('kind') == kind and fnmatch.fnmatch(case, entry.get('case', '*'))
+               and exceptions.is_path(entry, file) and exceptions.is_system(entry, system))
 
 
 def reported(files, kinds, cases, excepted=(), system=None):
-    listed, faults, exempt, balanced = [dict(entry) for entry in excepted], [], 0, 0
-    for name, path in cases:
+    (listed, wrong), faults, exempt, balanced = exceptions.listed(excepted, 'leaks', ('leaks',)), [], 0, 0
+    for name, file, path in cases:
         sums, own, excuses = added(path, files, len(kinds) + 1), [], 0
         for kind, count in zip(kinds, sums):
-            if count > 0 and excused(listed, system, name, kind):
+            if count > 0 and excused(listed, system, name, file, kind):
                 excuses += 1
             elif count > 0:
                 own.append('leaks: %s keeps %d %s' % (name, count, kind))
@@ -193,15 +191,7 @@ def reported(files, kinds, cases, excepted=(), system=None):
         faults += own
         balanced += not own and not excuses
         exempt += not own and bool(excuses)
-    stale = []
-    for entry in listed:
-        if entry.get('system') and entry['system'] != system:
-            continue
-        where = (entry.get('case', '?'), entry.get('kind', '?'))
-        if not entry.get('why'):
-            stale.append('leaks: the exemption of %s for %s states no reason' % where)
-        elif not entry.get('hits'):
-            stale.append('leaks: the exemption of %s for %s excuses no kept resource' % where)
+    stale = wrong + exceptions.stale(listed, system)
     for line in faults + stale:
         print(line)
     print('leaks: %d cases, %d give back what they take%s'

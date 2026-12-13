@@ -140,11 +140,11 @@ claims = { status = 0, line = ["no fault in 2 files"] }
 false = { files = { "{case}/docs/a.md" = "# a\n\nWe utilise it.\n" } }
 
 [[case]]
-name = "a retired word in the tests"
+name = "a retired word in the tests is not read"
 run = ["{python}", "{root}/.toolchain/tools/text.py", "--root", "{case}"]
 files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.retired]\nutilise = \"use\"\n", "{case}/tests/a.md" = "We utilise it.\n" }
-claims = { status = 1, line = ["tests/a.md:1: 'utilise' is retired: write 'use'"] }
-false = { files = { "{case}/tests/a.md" = "We use it.\n" } }
+claims = { status = 0, line = ["no fault in 1 files"] }
+false = { files = { "{case}/docs/a.md" = "# a\n\nWe utilise it.\n" } }
 
 [[case]]
 name = "a retired word in the toolchain"

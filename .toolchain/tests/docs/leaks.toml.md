@@ -9,7 +9,7 @@ Each case runs `test.py` on a project of `.toolchain/tests/data/leaks`, with its
 | `tested` | The program `tested`, from `src/give.c` and the test sources `tests/main.c` and `tests/modes.h`. `give` of `src` takes memory, and `drop` of `src` frees a block. The 4 cases of the project give the argument `frees`, `gives`, `keeps` or `two`. The test source writes its answer with `sprintf`, which the headers of macOS declare as deprecated when `_FORTIFY_SOURCE` is 0: the dump must still read its tree. |
 | `opened` | The library `chunk`, which takes memory in `chunk_make` and frees it in `chunk_drop`, and the test program `loader`. `loader` opens the library, calls it and closes it. |
 | `excused` | The program `keep`, which keeps one block of memory, and an exemption of `project.toml` that excuses it. |
-| `badexempt` | The same program, with an exemption that states no reason and an exemption for a kind that no case keeps. |
+| `badexempt` | The same program, with an exemption that states no `why` and an exemption for a kind that no case keeps. |
 | `systemed` | The same program, with an exemption for the system `elsewhere`. |
 | `flagged` | The program `flagged`, whose source includes `side.h` of the folder `side`. Only the `flags` of its kind name that folder, through the variable `side`. |
 
@@ -57,7 +57,7 @@ The kind `part` takes at `*2` of `part_new`, at `*2.part` of `sheet_fill`, and a
 | a closed library gives its counts | `test` on the case `dropped` of `opened` writes `leaks: 1 cases, 1 give back what they take`, and ends with 0. | The case `kept`, which closes the library with its memory. |
 | an exemption excuses a kept resource | `test` on `excused` writes `leaks: 1 cases, 0 give back what they take, 1 exempt`, and ends with 0. | The project `badexempt`. |
 | an exemption for a different system does not apply | `test` on `systemed` writes `leaks: kept keeps 1 memory`, and does not write that the exemption excuses nothing. | The project `excused`. |
-| an exemption with no reason or no target is a fault | `test` on `badexempt` writes the kept memory, `states no reason` and `excuses no kept resource`, and stops. | The project `excused`. |
+| an exemption with no reason or no target is a fault | `test` on `badexempt` writes the kept memory, `states no why` and `excuses nothing`, and stops. | The project `excused`. |
 | leaks with a false variant | `test --leaks --break` stops: `--leaks runs each case one time`. | No `--break`. |
 | a file of [leaks] with that is not there | With `--set counted=tests/none.toml`, `test` stops: `[leaks] with: <file> is not there`. | No `--set`. |
 | a take that gives no pointer | With `tests/misfit_take.toml`, the pair `box_count` gives an `int`, and `test` stops: `box_count takes a resource, and does not give a pointer`. | No `--set`. |

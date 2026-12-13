@@ -434,15 +434,31 @@ SAMPLE_MAKE_TYPE = ""
 SAMPLE_MAKE_DESC = "_desc"
 ```
 
-## [[style.exception]]
+## Exceptions
 
-An exception lets one file break one rule of the style.
+An exception lets a path break one rule. `.toolchain/tools/exceptions.py` reads each table of exceptions in one way.
+Each exception has the 3 keys `rule`, `path` and `why`. A table can take more keys:
+
+| Table | Its rules | Its paths | Its other keys |
+| --- | --- | --- | --- |
+| `[[style.exception]]` | A rule of `docs/contributing/coding_style.md`, for example `F4`. | A file of C. It can end with `:` and the name of a function. | None. |
+| `[[c23.exception]]` | A rule of `docs/contributing/coding_style.md`, *C23*, for example `N1`. | A file of C. | None. |
+| `[[dup.exception]]` | `dup`: `docs/contributing/documentation_style.md`, *Each fact in one place*. | The documents that can share passages. | None. |
+| `[[branches.exception]]` | `branches`: `docs/contributing/tests.md`, *The branches*. | A file of C. | `line`, `col` and `side` name the branch. `system` and `may_reach` are optional. |
+| `[[leaks.exception]]` | `leaks`: `docs/contributing/tests.md`, *The leaks*. | A file of cases. | `kind` names the kind of the resource. `case` and `system` are optional. |
 
 | Key | Value |
 | --- | --- |
-| `rule` | The rule, for example `F4`. |
-| `path` | The path of the file. It can contain `*`. It can end with `:` and the name of a function. |
+| `rule` | The rule that the exception excuses. |
+| `path` | The path of the files. It can contain `*`, `?` and `[...]`. |
 | `why` | The reason for the exception. |
+| `line` | A whole number: the line of the branch. |
+| `col` | A whole number: the column of the branch. |
+| `side` | `true`, `false`, `function`, `case` or `macro`: `.toolchain/docs/branches.py.md`, *Exemptions*. |
+| `system` | The system that the exception applies on, for a branch or a resource that only one platform has. With no `system`, the exception applies on each system. |
+| `may_reach` | `true` or `false`. `true` for a branch that some runs reach, by an order outside the code: `.toolchain/docs/branches.py.md`, *Exemptions*. |
+| `kind` | The kind of the resource: `memory`, the function that takes the resource of a pair, or a kind of `kinds`. |
+| `case` | The name of the case. It can contain `*`. With no `case`, the exception applies to each case of the file. |
 
 For example:
 
@@ -451,76 +467,42 @@ For example:
 rule = "F4"
 path = "src/parse.c:parse"
 why = "The table of the grammar is one long function."
-```
 
-The check of the style reports an exception that excuses nothing.
-
-## [[c23.exception]]
-
-An exception lets the files of a path keep the older spellings of C, for `.toolchain/tools/c23.py`.
-
-| Key | Value |
-| --- | --- |
-| `path` | The path of the files. It can contain `*`. |
-| `why` | The reason for the exception. |
-
-For example:
-
-```toml
 [[c23.exception]]
-path = "tests/sdl/*.c"
+rule = "N1"
+path = "src/sdl/*.c"
 why = "SDL builds it with -std=gnu11."
-```
 
-`c23.py` reports its faults: `.toolchain/docs/c23.py.md`, *Exceptions*.
-
-## [[dup.exception]]
-
-An exception lets a group of documents share passages, for `.toolchain/tools/dup.py`.
-A project writes it in `checks.toml` of `.toolchain/config`.
-
-| Key | Value |
-| --- | --- |
-| `paths` | The paths of the documents. A path can contain `*`. |
-| `why` | The reason the documents share passages. |
-
-For example:
-
-```toml
 [[dup.exception]]
-paths = ["docs/contributing/coding_style.md", "docs/contributing/coding_style_cxx.md"]
+rule = "dup"
+path = "docs/contributing/coding_style*.md"
 why = "Each coding guide states each of its rules in full, for a reader of one language."
-```
 
-`.toolchain/docs/dup.py.md`, *Exceptions*, tells the faults of an exception.
-
-## [[branches.exception]]
-
-An exception lets a project keep a defensive branch that no case can reach, for `test --branches`.
-
-| Key | Value |
-| --- | --- |
-| `path` | The path of the file. It can contain `*`. |
-| `line` | The line of the branch. |
-| `col` | The column of the branch. |
-| `side` | `true`, `false`, `function`, `case` or `macro`: `.toolchain/docs/branches.py.md`, *Exemptions*. |
-| `why` | The reason the branch is unreachable. |
-| `system` | Optional. The system the exemption applies on, for a branch that only one platform has. |
-| `may_reach` | Optional, `true` or `false`. `true` for a branch that some runs reach, by an order outside the code: `.toolchain/docs/branches.py.md`, *Exemptions*. |
-
-For example:
-
-```toml
 [[branches.exception]]
+rule = "branches"
 path = "src/own.c"
 line = 23
 col = 9
 side = "true"
 why = "A wasm32 memory holds at most 65536 pages, which is the reserve, so a grow never exceeds it."
+
+[[leaks.exception]]
+rule = "leaks"
+path = "tests/cases/os.toml"
+case = "a library with no unload stays open"
+kind = "os_lib_open"
+why = "A backend library that cannot unload stays open, and the next world uses it."
 ```
 
-`test --branches` reports an exception that states no reason, or that matches no unreached outcome.
-An exemption with a `system` is applied and checked only on that system.
+The check of each table reports each fault of its exceptions at the file and the line of the exception, for example `.toolchain/config/checks.toml:6`:
+
+- `<file>:<line>: the exception has no key <keys>`: a key that the table does not take.
+- `<file>:<line>: the exception for '<path>' states no <key>`: `rule`, `path` or `why` is not there, or is empty.
+- `<file>:<line>: the exception for '<path>' has a <key> that is not <kind>`: for example a `line` that is not a whole number.
+- `<file>:<line>: the exception for '<path>' names the rule <rule>, and [[<table>.exception]] takes <rules>`.
+- `<file>:<line>: <rule> the exception for '<path>' excuses nothing`: the exception excuses no fault. Thus no exception stays after its reason or its file goes.
+
+An exception with a fault excuses nothing. An exception with a `system` is checked only on that system.
 
 ## [leaks]
 
@@ -555,28 +537,6 @@ gives = { wasmtime_module_delete = "1" }
 
 A project that uses a package can name the file of the package: `with = ["{package}/leaks.toml"]`.
 `.toolchain/docs/leaks.py.md` tells what a function of a pair must give and get. `.toolchain/docs/leaks.py.md`, *The places*, tells the places of a kind.
-
-## [[leaks.exception]]
-
-An exception lets a case keep a resource by design, for `test --leaks`.
-
-| Key | Value |
-| --- | --- |
-| `case` | The name of the case. It can contain `*`. |
-| `kind` | The kind of the resource: `memory`, the function that takes the resource of a pair, or a kind of `kinds`. |
-| `why` | The reason the case keeps the resource. |
-| `system` | The system that the exemption applies on. An exemption with no `system` applies on each system. |
-
-For example:
-
-```toml
-[[leaks.exception]]
-case = "a library with no unload stays open"
-kind = "os_lib_open"
-why = "A backend library that cannot unload stays open, and the next world uses it."
-```
-
-`test --leaks` reports an exemption that states no reason, or that excuses no kept resource.
 
 ## [fail]
 

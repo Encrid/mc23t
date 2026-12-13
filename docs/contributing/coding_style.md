@@ -717,30 +717,31 @@ This code breaks the rule:
 ## C23
 
 The code uses the newer spellings of C23. Each older spelling is a fault.
+Each row is a rule, and an exception names it by its identifier.
 
-| Older spelling | Newer spelling |
-| --- | --- |
-| `NULL` | `nullptr` |
-| `#include <stdbool.h>` | Nothing. `bool`, `true` and `false` are keywords. |
-| `_Bool` | `bool` |
-| `_Alignof` | `alignof` |
-| `_Alignas` | `alignas` |
-| `_Static_assert` | `static_assert` |
-| `_Thread_local` or `THREAD_LOCAL` | `thread_local` |
-| `_Noreturn` | `[[noreturn]]` |
-| `__attribute__` or `__declspec` | An attribute in brackets, for example `[[gnu::cold]]` |
-| `enum {`, an `enum` with no name | A named `enum` with its width, for example `enum kind : uint32_t {` |
-| `enum kind {`, an `enum` with no width | The `enum` with its width |
-| `(void)name;` | `[[maybe_unused]]` on the declaration of the parameter |
-| `= {0};` | `= {};` |
-| `#define NAME 4`, a macro for a number | A typed `constexpr`, for example `constexpr int NAME = 4;` |
+| Rule | Older spelling | Newer spelling |
+| --- | --- | --- |
+| N1 | `NULL` | `nullptr` |
+| N2 | `#include <stdbool.h>` | Nothing. `bool`, `true` and `false` are keywords. |
+| N3 | `_Bool` | `bool` |
+| N4 | `_Alignof` | `alignof` |
+| N5 | `_Alignas` | `alignas` |
+| N6 | `_Static_assert` | `static_assert` |
+| N7 | `_Thread_local` or `THREAD_LOCAL` | `thread_local` |
+| N8 | `_Noreturn` | `[[noreturn]]` |
+| N9 | `__attribute__` or `__declspec` | An attribute in brackets, for example `[[gnu::cold]]` |
+| N10 | `enum {` or `enum : uint32_t {`, an `enum` with no name | A named `enum` with its width, for example `enum kind : uint32_t {` |
+| N11 | `enum kind {`, an `enum` with no width | The `enum` with its width |
+| N12 | `(void)name;` | `[[maybe_unused]]` on the declaration of the parameter |
+| N13 | `= {0};` or `= {0},` | `= {};` |
+| H3 | `#define NAME 4`, a macro for a number | A typed `constexpr`, for example `constexpr int NAME = 4;` |
 
 ## Exceptions
 
 A file can break a rule only if an exception names the rule and the file, and gives a full and correct reason.
 A good reason looks at the long term: clean code, easy reading, flexibility, or a speed that you measured.
 Write the reason in the exception, and not in a comment of the code.
-Write each exception as a table `[[style.exception]]` of `.toolchain/project.toml`:
+Write each exception as a table `[[style.exception]]`, or `[[c23.exception]]` for a rule of *C23*, in `.toolchain/project.toml` or in a file of `.toolchain/config`:
 
 ```toml
 [[style.exception]]
@@ -749,9 +750,11 @@ path = "src/parse.c:parse"
 why = "The table of the grammar is one long function."
 ```
 
-`rule` is the rule, and `why` is the reason.
-`path` is the path of the file. It can contain `*`, and it can end with `:` and the name of a function.
+`rule` is the rule, `path` is the path of the file, and `why` is the reason. Each exception needs the 3 keys.
+`path` can contain `*`. In `[[style.exception]]`, it can end with `:` and the name of a function.
+
 The check refuses an exception that excuses no fault. Thus no exception stays after its reason or its file goes.
+`.toolchain/docs/project.toml.md`, *Exceptions*, gives the keys of each table of exceptions.
 
 ## Attribution
 

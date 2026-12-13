@@ -42,7 +42,7 @@ A Python file of a case has no legal notice if the fault of the case is a differ
 | a retired word | `[check.retired]` gives `utilise` the new word `use`, and `a.md` holds `utilise`: `docs/a.md:3: 'utilise' is retired: write 'use'`. | `a.md` holds `use`. |
 | a retired word with no new word | `[check.retired]` gives `whilst` an empty text, and `a.md` holds `Whilst`: `docs/a.md:3: 'Whilst' is retired`. | The table gives the new word `while`. |
 | a word that holds a retired word | `a.md` holds `utilised`, which is not the whole word `utilise`. `text.py` writes `no fault in 2 files`. | `a.md` holds `utilise`. |
-| a retired word in the tests | `tests/a.md` holds `utilise`: `tests/a.md:1: 'utilise' is retired: write 'use'`. | `tests/a.md` holds `use`. |
+| a retired word in the tests is not read | `tests/a.md` holds `utilise`, and no check reads `tests`: `no fault in 1 files`. | `docs/a.md` holds `utilise`. |
 | a retired word in the toolchain | `.toolchain/docs/a.md` holds `utilise`, and so does the table in `.toolchain/project.toml`. Neither is a fault: `no fault in 2 files`. | `docs/a.md` holds `utilise` too. |
 | a call that [check] refuse names | `gaps.txt` names `wgpuInstanceWaitAny` and `wgpuBufferGetMapState`, with an empty line between them. `src/a.c` and `include/a.h` call them: `src/a.c:3: 'wgpuInstanceWaitAny' is refused by {gaps}/gaps.txt`, and the same for the header. The empty line names nothing. | The calls are `wgpuInstanceWaitAnyLater` and `my_wgpuBufferGetMapState`, which are different names. |
 | a file of [check] refuse that is not there | The source is fetched, and `gaps.txt` is not there: `[check] refuse: <path> is not there`. | `gaps.txt` is there. |

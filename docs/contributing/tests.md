@@ -235,6 +235,11 @@ It runs each case one time. Then it writes a line for each branch that no case r
 
 For each line, find the class of inputs or the edge that the table of the part lacks, and add its row.
 If no input can run the branch, remove the branch. Do not write a case only to run a line.
+
+A branch that must stay, though no case can run it, needs an exception with the rule `branches` and its reason.
+An example is a check of a result that the system can give, but that no case can make the system give.
+`.toolchain/docs/project.toml.md`, *Exceptions*, gives its keys.
+
 A condition in an argument or in the body of a macro cannot get a probe. The run writes it, and stops.
 Thus write such a condition outside the macro.
 
@@ -259,8 +264,8 @@ The kind `memory` counts `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup
 `leaks.toml` of `.toolchain/config` names more functions, pairs and kinds, for example the pair `os_reserve` and `os_release`.
 `.toolchain/docs/project.toml.md`, *[leaks]*, gives its keys.
 
-For each line, make the code give the resource back. If a case keeps a resource by design, write an exemption with its reason.
-`.toolchain/docs/project.toml.md`, *[[leaks.exception]]*, tells how.
+For each line, make the code give the resource back. If a case keeps a resource by design, write an exception with the rule `leaks` and its reason.
+`.toolchain/docs/project.toml.md`, *Exceptions*, tells how.
 The counts change the program, thus the run does not judge the claims. It writes the verdicts only for information.
 `.toolchain/docs/leaks.py.md` tells how the count works.
 

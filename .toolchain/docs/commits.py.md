@@ -17,7 +17,7 @@ With no repository, or a repository with no commit, it has no commit to check, a
 ## The checks
 
 1. The message has 1 line. Thus it has no body, no trailer and no footer.
-2. The line is `<type>(<scope>): <description>` or `<type>: <description>`. The scope has no space and no parenthesis.
+2. The line is `<type>(<scope>): <description>`. The scope has no space and no parenthesis.
 3. The type is one of `[commits] types` of `.toolchain/toolchain.toml`.
 4. The description has at most `[commits] words` words. Each group of characters between 2 spaces counts.
 

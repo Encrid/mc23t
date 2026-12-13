@@ -8,10 +8,14 @@ kind = "program"
 sources = ["src/*.c"]
 
 [[leaks.exception]]
+rule = "leaks"
+path = "tests/cases/keep.toml"
 case = "kept"
 kind = "memory"
 
 [[leaks.exception]]
+rule = "leaks"
+path = "tests/cases/keep.toml"
 case = "kept"
 kind = "nothing"
 why = "No case keeps a resource of this kind, so this exemption excuses nothing."
