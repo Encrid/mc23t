@@ -1,0 +1,14 @@
+[[case]]
+name = "a project with a name makes the release of a project"
+run = ["{python}", "{root}/.toolchain/tools/release.py", "--root", "{case}"]
+claims = { status = 0, line = ["mode=project"] }
+false = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"\"\ntargets = [\"x86_64-linux-gnu\"]\n" } }
+[case.files]
+"{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n"
+[[case]]
+name = "the template with no name makes the release of the template"
+run = ["{python}", "{root}/.toolchain/tools/release.py", "--root", "{case}"]
+claims = { status = 0, line = ["mode=template"] }
+false = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n" } }
+[case.files]
+"{case}/.toolchain/project.toml" = "[project]\nname = \"\"\ntargets = [\"x86_64-linux-gnu\"]\n"

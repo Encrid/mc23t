@@ -63,10 +63,14 @@ It gives the tag to the tools with `--tag`. A tag `<part>-v<major>.<minor>.<patc
 `release.yml` has 4 jobs. Each job gets only the permissions that it needs.
 
 1. `verify`, which can only read, checks the tag. It stops if the tag is not annotated, or is not on a merge commit of `main`. It also stops on a message with no release notes.
-   Then it prepares the runner of `x86_64-linux-gnu`, and runs `fetch`, `check` and `test`.
+   Then `release.py` gives the mode: `project` or `template`, as `.toolchain/docs/release.py.md` tells.
+   In the mode `project`, it prepares the runner of `x86_64-linux-gnu`, and runs `fetch`, `check` and `test`.
+   In the mode `template`, it runs `fetch --toolchain`, `fetch --toolchain --llvm` and `test --toolchain`.
 2. `pack`, which can only read, runs `fetch` and `pack --target <target>` on each target of its matrix. It keeps the zip of the target as an artifact of the run.
+   It runs only in the mode `project`.
 3. `join`, which can only read, runs `join`, which joins the zips of the targets of the part of the tag. For the tag of the project, `join` joins nothing.
    It writes `sha256.txt` with the sha256 of each zip of the release, and the title of the release.
+   In the mode `template`, `git archive` makes 1 zip `<repository>-<tag>.zip` of the files of the tag.
 4. `publish` runs no code of the project. It signs the provenance of each zip with `actions/attest-build-provenance`.
    Then it makes the release with the zips and `sha256.txt`. The notes of the release come from the message of the tag.
 

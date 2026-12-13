@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
     env:
       TAG: ${{ github.ref_name }}
       PYTHONUNBUFFERED: '1'
@@ -35,19 +37,35 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'
+      - name: Mode
+        id: mode
+        run: python .toolchain/tools/release.py >> "$GITHUB_OUTPUT"
       - name: Runner
+        if: steps.mode.outputs.mode == 'project'
         run: |
           python .toolchain/tools/ci_setup.py --target x86_64-linux-gnu > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
       - name: Fetch
+        if: steps.mode.outputs.mode == 'project'
         run: python project.py fetch
       - name: Check
+        if: steps.mode.outputs.mode == 'project'
         run: python project.py check
       - name: Test
+        if: steps.mode.outputs.mode == 'project'
         run: python project.py test
+      - name: Fetch the toolchain
+        if: steps.mode.outputs.mode == 'template'
+        run: |
+          python project.py fetch --toolchain
+          python project.py fetch --toolchain --llvm
+      - name: Test the toolchain
+        if: steps.mode.outputs.mode == 'template'
+        run: python project.py test --toolchain
 
   pack:
     needs: verify
+    if: needs.verify.outputs.mode == 'project'
     strategy:
       fail-fast: false
       matrix:
@@ -90,7 +108,8 @@ jobs:
           if-no-files-found: error
 
   join:
-    needs: pack
+    needs: [verify, pack]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.pack.result == 'success' || needs.pack.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -108,11 +127,23 @@ jobs:
         with:
           python-version: '3.13'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.verify.outputs.mode == 'project'
         with:
           pattern: pack-*
           path: assets
           merge-multiple: true
+      - name: Zip the files of the template
+        if: needs.verify.outputs.mode == 'template'
+        env:
+          NAME: ${{ github.event.repository.name }}
+        run: |
+          mkdir release
+          git archive --format=zip --prefix="$NAME-$TAG/" -o "release/$NAME-$TAG.zip" HEAD
+          (cd release && sha256sum *.zip > sha256.txt)
+          echo "$TAG" > release/title.txt
+          echo true > release/latest.txt
       - name: Join the zips of a part
+        if: needs.verify.outputs.mode == 'project'
         run: |
           joined=$(python project.py join --tag "$TAG" --out assets)
           mkdir release
@@ -136,6 +167,7 @@ jobs:
 
   publish:
     needs: join
+    if: ${{ !cancelled() && needs.join.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
