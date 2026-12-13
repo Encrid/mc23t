@@ -94,3 +94,21 @@ name = "a pull request with the headings in a different order"
 run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/order.json"]
 claims = { status = 1, line = ["the headings of the description are not in the order Change, Reason, Cases", "faults: 1"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/good.json"] }
+
+[[case]]
+name = "a branch from main checks only its own commits"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+main", "@dev", "fix(sum): grow the sum", "@main", "*dev:Merge branch dev into main", "+fix", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
+claims = { status = 0, line = ["no fault in 1 commits"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+main", "@dev", "fix(sum): grow the sum", "@main", "*dev:Merge branch dev into main", "+fix", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo", "--commits", "dev..HEAD"] }
+
+[[case]]
+name = "a branch from main faults its own bad commit"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+main", "@dev", "fix(sum): grow the sum", "@main", "*dev:Merge branch dev into main", "+fix", "Correct the sum", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
+claims = { status_not = 0, has = ["the line is not type(scope): description", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+main", "@dev", "fix(sum): grow the sum", "@main", "*dev:Merge branch dev into main", "+fix", "fix(sum): correct the sum", "fix(sum): correct the sum again", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
+
+[[case]]
+name = "a branch from the work branch checks only its own commits"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+main", "@dev", "fix(sum): grow the sum", "@main", "*dev:Merge branch dev into main", "@dev", "+topic", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
+claims = { status = 0, line = ["no fault in 1 commits"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+main", "@dev", "fix(sum): grow the sum", "@main", "*dev:Merge branch dev into main", "@dev", "+topic", "Correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }

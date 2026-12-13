@@ -5,7 +5,7 @@ import json
 import re
 import subprocess
 
-from shared import arguments, base, config_of, die, report, repository
+from shared import arguments, config_of, die, report, repository
 
 LINE = re.compile(r'(\w+)\([^()\s]+\): (\S.*)')
 
@@ -37,6 +37,27 @@ def pull_request_faults(event, rules):
     return found
 
 
+def branch_refs(root, branches):
+    found = []
+    for branch in (branches['work'], branches['release']):
+        for name in ('origin/' + branch, branch):
+            done = subprocess.run(['git', '-C', str(root), 'rev-parse', '--verify', '-q', name + '^{commit}'],
+                                  capture_output=True)
+            if done.returncode == 0:
+                found.append(name)
+                break
+    return found
+
+
+def own_span(root, branches):
+    refs = branch_refs(root, branches)
+    if not refs:
+        return ['-1', 'HEAD']
+    done = subprocess.run(['git', '-C', str(root), 'rev-list', '-1', 'HEAD', '--not'] + refs,
+                          capture_output=True, text=True)
+    return ['HEAD', '--not'] + refs if done.stdout.strip() else ['-1', 'HEAD']
+
+
 def main():
     args = arguments('--commits', '--event')
     if args.event is not None:
@@ -47,10 +68,7 @@ def main():
     if args.commits is None and not (repository(args.root) and head.returncode == 0):
         return report([], 0, 'commits')
     settings = config_of(args.root)
-    since = base(args.root, settings['branches']['work']) if args.commits is None else None
-    span = [args.commits] if args.commits is not None else ['-1', 'HEAD']
-    if since and since != head.stdout.decode('ascii').strip():
-        span = [since + '..HEAD']
+    span = [args.commits] if args.commits is not None else own_span(args.root, settings['branches'])
     done = subprocess.run(['git', '-C', str(args.root), 'log', '-z', '--format=%h%n%B'] + span,
                           capture_output=True, text=True, encoding='utf-8')
     if done.returncode:
