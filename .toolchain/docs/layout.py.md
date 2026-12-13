@@ -7,7 +7,7 @@ It reads the files that `ours` gives, so no rule of `layout.py` applies to a fil
 
 | Function | Result |
 | --- | --- |
-| `own(root)` | Checks the parts with `owned` of `build.py`. Gives the paths of the guides that `[check] guides` of the configuration adds, and the path of the readme of each part. |
+| `own(root)` | Checks the parts with `owned` of `build.py`. Gives the guides of `[check] guides`, the readme of each part, the needed files, and the folders of `[check] folders`. |
 | `faults(root, paths)` | Gives the faults of the tree. |
 | `main()` | Runs the check. |
 
@@ -19,13 +19,17 @@ The layout allows only the paths of this table.
 
 | Path | Rule |
 | --- | --- |
-| `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/cla.yml`, `.github/workflows/warm.yml` | Needed. `.toolchain/docs/workflows.py.md` tells what they run. |
-| `.gitattributes`, `.gitignore`, `cla.md`, `license` | Needed. |
+| `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/cla.yml`, `.github/workflows/warm.yml` | Needed, unless `[check] without` names `workflows`. `.github/workflows/cla.yml` is also not needed if it names `cla`. `.toolchain/docs/workflows.py.md` tells what they run. |
+| `.gitattributes`, `.gitignore` | Needed. |
+| `cla.md` | Needed, unless `[check] without` names `cla`. |
+| `license` | Needed, unless `[check] without` names `licence`. |
 | `project.py`, `.toolchain/project.toml`, `readme.md` | Needed. |
 | `architecture.md` | The map of the project. |
 | `toolchain.yml` in `.github/workflows` | The workflow of the template, which runs the cases of the toolchain. A project does not need it, so this document names no path of it. |
 | `docs/contributing/<name>.md`, for each name of `GUIDES`: `agreement`, `coding_style`, `coding_style_cxx`, `commits`, `decisions`, `documentation_style`, `needs`, `pull_request` and `tests` | Needed. |
-| `docs/contributing/<name>`, for each name of `[check] guides` | A guide of the project. |
+| `docs/contributing/<name>`, for each name of `[check] guides` | A guide of the project. `agreement.md` is not needed if `[check] without` names `cla`: `.toolchain/docs/check.py.md`, *Without*. |
+| Each path of `[check] files` | Needed. A file of the project, for example its manifest. |
+| `<folder>/**`, for each folder of `[check] folders` | Any file. |
 | `docs/usage/<folder>.md`, for the `folder` of each part of `[parts]` | Needed. The readme of the part. |
 | `docs/extern/**.md`, `docs/intern/**.md`, `docs/tools/**.md` | The documents of the files. The section *The documents* gives their rules. |
 | `docs/<folder>/**`, for a `<folder>` that is not `contributing`, `extern`, `intern` or `tools` | Any file. A project organizes its other documents as it wants. |

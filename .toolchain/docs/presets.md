@@ -55,18 +55,20 @@ An artifact of the kind `wasm_module` names the accessors in `link`, for example
 
 The kind `wasm_module` makes a module in 6 steps:
 
-1. zig compiles the sources for `wasm32-freestanding`, with no library of C, into `<name>.raw.wasm`. It links the files of `archives`.
+1. zig links the objects for `wasm32-freestanding`, with no library of C, into `<name>.raw.wasm`. It links the files of `archives`.
 2. `.toolchain/tools/wasm_guard.py` checks the imports of that module: `.toolchain/docs/wasm_guard.py.md`.
 3. `wasm-opt` optimizes the code of the module with `-O3`.
 4. `wasm-merge` merges the accessors of `link` into the module, under the name `acc`.
 5. `wasm-opt` removes the exports of the accessors and each part that nothing uses. It runs no other pass, so each accessor keeps the body that BB-Wasm checks at load.
 6. It writes the items of `manifest` into the custom section `bridge:manifest`, with a zero byte after each item. Bridge-Host reads the manifest there.
 
-`wasm_compile` holds the flags of the target and of the language of step 1: `-target wasm32-freestanding`, `{language}`, `-Wno-missing-field-initializers`, `-O2`, `{debug_info}`, `{float}`, `{wasm_simd}` and `-nostdlib`.
+Before step 1, the step `each` compiles each source into an object with `zig cc -c`, as the native kinds do. `-MD` and `-MF` write the headers of the source, so a changed header compiles the source again.
+`wasm_compile` holds the flags of the target and of the language of each object: `-target wasm32-freestanding`, `{language}`, `-Wno-missing-field-initializers`, `-O2`, `{debug_info}`, `{float}`, `{wasm_simd}` and `-nostdlib`.
 With `{debug_info}`, the module or library of a release holds no debug information, so no folder of the machine that built it.
-The step 1 and the command `dump` of the kind both use it. Thus the syntax tree of a changed copy sees the code as the module compiles it, also the code under `__wasm__`.
+The step `each`, the step 1 and the command `dump` of the kind use it. Thus the syntax tree of a changed copy sees the code as the module compiles it, also the code under `__wasm__`.
 
-In the build of the tree of a run, the key `probed` of the kind adds 2 flags to step 1: `.toolchain/docs/toolchain.toml.md`, *[kinds.\<kind\>]*.
+In the build of the tree of a run, the key `probed` of the kind gives 2 items to `{probed}` of step 1: `.toolchain/docs/toolchain.toml.md`, *[kinds.\<kind\>]*.
+`{probed}` comes after `{objects}`, and no object of the step `each` gets it.
 
 - `{tree}/c23b_area.c` holds the area of the probes: `.toolchain/docs/rewrite.py.md`, *The area*.
 - `-Wl,--export=c23b_outcomes` exports the address of the area as a global, for the host: `.toolchain/docs/outcomes.h.md`, *A host of wasm modules*.
@@ -74,7 +76,7 @@ In the build of the tree of a run, the key `probed` of the kind adds 2 flags to 
 A normal build gets neither, so a module of a normal build has no export of the probes. zig refuses `--export-if-defined`, so the area comes with the flag that exports it.
 
 The kind `wasm_library` makes a static library `<name>.a` for `wasm32-freestanding`, which a wasm module links.
-Its step `each` compiles each source with `wasm_compile`, `{flags}`, `{defines}` and `{include}`, as step 1 of `wasm_module` does.
+Its step `each` compiles each source with `wasm_compile`, `{flags}`, `{defines}` and `{include}`, as the step `each` of `wasm_module` does.
 Then `zig build-lib -static` makes the library from the objects, with `{strip}`. The library has its own command `dump`, the same as the one of `wasm_module`.
 A module names the library in `archives`, for example `archives = ["{out}/convex.a"]`.
 

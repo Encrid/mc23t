@@ -69,6 +69,13 @@ claims = { status_not = 0, has = ["include/sample.h: sample_pair is not in docs/
 false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`a` is the first of `sample_pair`.\n" } }
 
 [[case]]
+name = "a layout takes no name from the next line"
+run = ["{python}", "{root}/.toolchain/tools/cover.py", "--root", "{case}/p"]
+files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "struct sample_pair {\n    int a;\n}\nsample_make(void);\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`a` is the first. `sample_make` makes one.\n" }
+claims = { status_not = 0, has = ["include/sample.h: sample_pair is not in docs/extern/sample.h.md"] }
+false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`a` is the first of `sample_pair`. `sample_make` makes one.\n" } }
+
+[[case]]
 name = "a type that a macro makes"
 run = ["{python}", "{root}/.toolchain/tools/cover.py", "--root", "{case}/p"]
 files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.makes]\nSAMPLE_MAKE_TYPE = \"\"\n", "{case}/p/include/sample.h" = "#define SAMPLE_POINT_FIELDS { int x; }\nSAMPLE_MAKE_TYPE(sample_point_t, SAMPLE_POINT_FIELDS);\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_POINT_FIELDS` gives `x`.\n" }

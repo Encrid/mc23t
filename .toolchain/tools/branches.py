@@ -50,6 +50,7 @@ MAP = r'''#if !defined(__wasm__) && !defined(__cplusplus)
 }
 #endif
 '''
+COUNTER = '_Pragma("clang diagnostic ignored \\"-Wc2y-extensions\\"")'
 
 
 def placed(loc, end, root):
@@ -106,6 +107,7 @@ class Probing:
         self.texts = {}
         self.parents = {}
         self.calls = {}
+        self.written = 0
 
     def add(self, path, key, edit):
         self.edits.setdefault(path, {})[key] = edit
@@ -113,7 +115,7 @@ class Probing:
     def skip(self, loc, kind):
         at, path = placed(loc, False, self.root)
         loc = loc.get('expansionLoc', loc) if isinstance(loc, dict) else {}
-        at = loc.get('offset') if not isinstance(at, int) else at
+        at = loc.get('offset', 0) if not isinstance(at, int) else at
         if path and isinstance(at, int):
             self.skips.setdefault(path, {})[at] = kind
 
@@ -140,14 +142,28 @@ class Probing:
         body = next((one for one in raw if isinstance(one, dict) and one.get('kind') == 'CompoundStmt'), None)
         begin = body.get('range', {}).get('begin') if body else None
         at, path = placed(begin, False, self.root)
-        if at == 'macro':
+        if self.inward(begin):
+            return
+        if at == 'macro' or rewrite.is_macro(begin):
             self.skip(begin, 'function')
-        if not isinstance(at, int) or not path:
+        if not isinstance(at, int) or not path or rewrite.is_macro(begin):
             return
         named = placed(node.get('loc'), False, self.root)[0]
         self.add(path, ('function', at), ('function', at + 1, named if isinstance(named, int) else at))
         self.parents, self.calls = traced(body)
         self.walk(body, True, depth + 1)
+
+    def inward(self, begin):
+        if not rewrite.is_macro(begin):
+            return False
+        spelled, call = begin.get('spellingLoc', {}), begin['expansionLoc']
+        path = rewrite.owned(spelled, self.root)
+        if not path or path != rewrite.owned(call, self.root) or 'offset' not in spelled or 'offset' not in call:
+            return False
+        self.written += 1
+        self.add(path, ('macro', call['offset'], self.written), ('macro', spelled['offset'] + 1, call['offset'],
+                                                                 self.written))
+        return True
 
     def label(self, node, raw):
         shown, path = placed(node.get('range', {}).get('begin'), False, self.root)
@@ -212,9 +228,21 @@ def walked(root, path, found):
     return probing
 
 
+def inward(text, rows, pieces, edits, prefix):
+    written = sorted((one for one in edits.values() if one[0] == 'macro'), key=lambda one: (one[2], one[3]))
+    if not written:
+        return
+    first = len(rows)
+    line = text.rindex(b'\n', 0, written[0][2]) + 1 if b'\n' in text[:written[0][2]] else 0
+    pieces.append(((line, -1, 0), '%s enum { %scount = __COUNTER__ + 1 }; ' % (COUNTER, prefix)))
+    for at in sorted({one[1] for one in written}):
+        pieces.append(((at, 2, 0), ' %shit_(%d + __COUNTER__ - %scount);' % (prefix, first, prefix)))
+    rows += [('function', one[2]) for one in written]
+
+
 def rewritten(text, path, edits, prefix, part, outer=(0, '', '')):
     rows, pieces = [], [((outer[0], -1, 0), outer[1])]
-    for edit in sorted(edits.values(), key=lambda one: (one[1], one[0])):
+    for edit in sorted((one for one in edits.values() if one[0] != 'macro'), key=lambda one: (one[1], one[0])):
         number = len(rows)
         if edit[0] == 'condition':
             _, begin, end, depth = edit
@@ -225,6 +253,7 @@ def rewritten(text, path, edits, prefix, part, outer=(0, '', '')):
         at = text.index(b':', at) + 1 if kind == 'case' else at
         rows.append((kind, shown))
         pieces.append(((at, 2, 0), ' %shit_(%d);' % (prefix, number)))
+    inward(text, rows, pieces, edits, prefix)
     out, last = bytearray(), 0
     for (at, _, _), piece in sorted(pieces, key=lambda one: one[0]):
         out += text[last:at] + piece.encode()
@@ -307,7 +336,8 @@ def sided(side, said):
 
 
 def matched(entry, system, name, line, col, said):
-    return (entry.get('line') == line and entry.get('col') == col and sided(entry.get('side'), said)
+    whole = entry.get('side') == 'macro' and 'line' not in entry and 'col' not in entry
+    return ((whole or (entry.get('line') == line and entry.get('col') == col)) and sided(entry.get('side'), said)
             and exceptions.is_path(entry, name) and exceptions.is_system(entry, system))
 
 

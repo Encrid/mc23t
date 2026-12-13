@@ -109,6 +109,15 @@ void sheet_fill(int ok, sheet_t *sheet)
         sheet->part = malloc(sizeof(part_t));
 }
 
+sheet_t sheet_make(int ok)
+{
+    sheet_t sheet = {};
+
+    if (ok)
+        sheet.part = malloc(sizeof(part_t));
+    return (sheet);
+}
+
 void part_lend(void (*take)(int ok, part_t *part), int ok)
 {
     take(ok, ok ? malloc(sizeof(part_t)) : nullptr);

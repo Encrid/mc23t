@@ -8,9 +8,10 @@ Then it takes the dependencies with `take.py`.
 
 | Function | Result |
 | --- | --- |
-| `zig_found(zig)` | Gives the path of the pinned zig, or nothing. |
+| `zig_found(zig)` | Gives the path of the pinned zig, or nothing: *zig*. |
 | `archives(fetch)` | Gives the folder of the archives: *The shared archives*. `fetch` is the table `[fetch]` of `toolchain.toml`. |
 | `fetched(url, digest, folder, fetch)` | Gets an archive with `kept`, and unpacks it into an empty folder. `fetch` is the table `[fetch]` of `toolchain.toml`. |
+| `digest_of(path)` | Gives the sha256 of a file. |
 | `kept(url, digest, folder, timeout)` | Gives the path of the archive in the shared folder `folder`. It downloads the archive first if it is not there, as *The shared archives* tells. |
 | `downloaded(url, part, had, timeout)` | Downloads the bytes of the address after the first `had` bytes, into the file `part`. It tells if the download came to its end. |
 | `held(lock)` | Waits until this process holds the lock of the file `lock`. |
@@ -34,9 +35,16 @@ Then it takes the dependencies with `take.py`.
 
 ## zig
 
-`zig_found` looks for `zig` or `zig.exe` in a folder of `[zig] folder`, in `HERE`.
-If it finds no zig there, it uses the zig on the path.
-It gives the zig only if `zig version` writes the value of `[zig] version`.
+`[zig] folder` names the folder of zig, from `HERE`. `{version}` in it is `[zig] version`, so each version has its own folder, for example `build/zig/0.17.1`.
+`zig_folder` of `shared.py` gives it. `clean` keeps it, and removes the folders of the other versions.
+
+`zig_found` gives the zig of that folder only if these are true:
+
+- The file `fetched.txt` of the folder holds the sha256 of an archive of `[zig.archives]`. `fetch_zig` writes it after it unpacks a checked archive.
+- The folder holds `zig` or `zig.exe` in one of its folders.
+- `zig version` writes the value of `[zig] version`.
+
+`zig_found` does not look for zig on the path: `.toolchain/docs/project.py.md`.
 
 `fetch_zig` makes the address of the archive from `[zig] url` and `[zig.archives.<home>]`.
 It stops if `[zig.archives]` has no archive for the target of this machine: `zig is fetched on a machine that runs a target`.
@@ -62,7 +70,7 @@ Thus a project in a folder of another repository, and not at its top, keeps its 
 `kept` does these steps:
 
 1. It holds the lock of the folder of the digest. Thus 2 processes do not download 1 archive at the same time. The system frees the lock when a process ends, also when a process is killed.
-2. If the archive is there, it gives it.
+2. If the archive is there, it checks its digest again. If the digest is different, it writes `<archive> in the archives has a different sha256: downloading it again` to the standard error, and removes the archive. Else it gives it.
 3. Else it writes `downloading <archive> from byte <count>` to the standard error, and downloads the archive into the file `<archive>.part`. If that file holds bytes already, it asks the server only for the next bytes. Thus a killed download goes on. If the server sends all the bytes, it writes the file again.
 4. If the download stops before its end, it goes on from the new end. If the download gives no new byte, it stops: `<archive> stops at <count> bytes: run fetch again`.
 5. If the file has a different digest, it removes the file and stops: `<archive> is not what the maker publishes`.
@@ -73,7 +81,9 @@ A read that waits for more than `[fetch] timeout` seconds stops the download, so
 After `fetched`, `sources` stops if the source states a `top` whose folder the archive does not have: `<source>: the archive has no folder <top>`.
 Thus a release with no folder for a target stops the fetch, and not the build later.
 
-`unpacked` gives an archive that is not a zip to `shutil.unpack_archive` of Python, which keeps the execute bits of its files.
+`unpacked` unpacks an archive that is not a zip with `tarfile` of Python and the filter `data`, which keeps the execute bits of its files.
+The filter refuses a file or a link outside the folder, and a device. Thus an archive cannot write outside its folder.
+
 Python keeps no mode of the files of a zip. Thus `unpacked` unpacks each file of a zip, then adds the execute bits that the zip records for it.
 So a program of a zip can run on Linux and on macOS. Windows has no execute bit, so the bits change nothing there.
 

@@ -27,6 +27,7 @@ It is the same in each project, and a project does not change it.
 | `folder` | The default output folder, in the root. |
 | `cache` | The folder of the caches of zig, from the folder of `project.py`. |
 | `job_memory` | The memory of 1 job, in bytes: *The jobs*. The default is 1610612736, 1.5 GiB. |
+| `staged` | Optional, in `.toolchain/project.toml`. With `true`, the build writes each output into `{out}/stage`, then moves each changed output into its place. `.toolchain/docs/build.py.md`, *The runner zig* tells it. The default is `false`. |
 
 ## [variables] and [debug]
 
@@ -107,7 +108,7 @@ A kind can also have these keys:
 | --- | --- |
 | `flags` | The flags that the kind adds to `{flags}` of each artifact of the kind. |
 | `dump` | The command that gives the syntax tree of one source of the kind. With no `dump`, the kind uses `[rewrite] dump`. |
-| `probed` | The flags that the kind adds to `{flags}` only when it builds the tree of a run of `rewrite.py`: `.toolchain/docs/rewrite.py.md`. They can name `{tree}`, the folder of that tree. The syntax tree does not get them. |
+| `probed` | The flags and the files of `{probed}`, only when the kind builds the tree of a run of `rewrite.py`: `.toolchain/docs/rewrite.py.md`. In each other build, `{probed}` is empty. They can name `{tree}`, the folder of that tree. A step that links names `{probed}`, so a step that compiles 1 source does not get a second file. The syntax tree does not get them. |
 
 ## [rewrite]
 
@@ -155,6 +156,15 @@ These keys are the tags and the limits of the documents. The check of the docume
 | Key | Value |
 | --- | --- |
 | `own` | The minimum number of own characters of a format that `.toolchain/tools/said.py` checks. |
+
+## [branches]
+
+| Key | Value |
+| --- | --- |
+| `work` | The branch that each pull request goes into: `dev`. `check.py`, `commits.py` and `scope.py` compare a change with it. |
+| `release` | The branch of the releases: `main`. A pull request into it runs the groups of the whole: `.toolchain/docs/scope.py.md`. |
+
+`docs/contributing/pull_request.md`, *The branches* tells the flow. A project that names its branches in a different way changes these values in its copy.
 
 ## [commits]
 

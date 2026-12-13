@@ -27,11 +27,11 @@ The case `aligned` takes a block with `aligned_alloc` and frees it, and `alignlo
 
 `third_party/grab/grab.c` also holds a small library that the count does not count. It has notes, and parts that `part_new` writes through its second argument.
 It has tickets, which are handles by value, and texts, which `text_fill` fills through a `restrict` pointer and `text_join` gives back two at a time.
-`sheet_fill` writes a part into the field `part` of a sheet, and `part_lend` gives a part to a function of the code as its argument 2.
+`sheet_fill` writes a part into the field `part` of a sheet, `sheet_make` gives a sheet by value with a part in its field `part`, and `part_lend` gives a part to a function of the code as its argument 2.
 `note_hand` calls a function of the code, and deletes the note that the function gives it.
 
-`src/kinds.c` uses the library in the cases `tickets`, `stub`, `parts`, `texts`, `hands`, `sheets` and `lends`, and `tests/leaks.toml` names its kinds.
-The kind `part` takes at `*2` of `part_new`, at `*2.part` of `sheet_fill`, and at `2` of `part_got`, the callback of `src/kinds.c`.
+`src/kinds.c` uses the library in the cases `tickets`, `stub`, `parts`, `texts`, `hands`, `sheets`, `sheetmade`, `sheetlost` and `lends`, and `tests/leaks.toml` names its kinds.
+The kind `part` takes at `*2` of `part_new`, at `*2.part` of `sheet_fill`, at `result.part` of `sheet_make`, and at `2` of `part_got`, the callback of `src/kinds.c`.
 `refuse` of `src/kinds.c` and `pool_refuse` of `src/pool.c` give back a note at `result`, because `note_hand` deletes it.
 `project.toml` of `held` names the give `note_delete` again, with a number as its place.
 
@@ -75,6 +75,7 @@ The kind `part` takes at `*2` of `part_new`, at `*2.part` of `sheet_fill`, and a
 | a take through an argument that is not a pointer | With `tests/misfit_deref.toml`, `ticket_drop` takes at `*1`, and `test` stops: `ticket_drop does not get a pointer as argument 1`. | No `--set`. |
 | a pair whose take gives a typedef of a pointer | `test` on `handled` writes `leaks: handled keeps 1 handle_open`, and stops. | The case `whole`, which closes its handle. |
 | a take at a field counts what the call writes into the field | `test` on `sheets` writes that the case is as written, and that 1 case gives back what it takes. | The case `stub`. |
+| a take at a field of the result counts the field | `sheetmade` frees the part of the sheet that `sheet_make` gives: `sheetmade: as written`, and 1 case gives back what it takes. | The case `sheetlost`, which keeps the part. |
 | a callback counts what a library gives it | `test` on `lends` writes that the case is as written, and that 1 case gives back what it takes. | The case `stub`. |
 | the tree of a source gets the flags of its kind | `test` on `flagged` reads the tree of `src/main.c`, and writes `leaks: 1 cases, 1 give back what they take`. | `--set side=none`: the tree of `src/main.c` cannot be read. |
 | a pair through pointer variables that the case gives back | `test --leaks -k whole` on `pointed` writes `leaks: 1 cases, 1 give back what they take`: `open_thing` and `close_thing` are pointer variables. | The case `kept`. |

@@ -417,6 +417,10 @@ needs = ["display", "vulkan"]
 | `retired` | Optional. A table of the retired words of the project. A key is a retired word, and its value is the word to write, or an empty text. `.toolchain/docs/text.py.md`, *Retired words* tells the check. |
 | `makes` | Optional. A table: each key is a macro whose call makes a public name of its first argument. The value is the end that the name gets, or an empty text. `.toolchain/docs/cover.py.md`, *The public names* tells the check. |
 | `refuse` | Optional. The paths of the lists of the calls that the code must not make, with one name on each line. A path can hold variables. The default is an empty list. `.toolchain/docs/text.py.md`, *Refused calls* tells the check. |
+| `files` | Optional. The paths of the files that the layout of the project needs, beside the files of `.toolchain/docs/layout.py.md`, *The paths*. |
+| `folders` | Optional. The folders whose files the layout allows, for example `content`. The names of their files are still in snake_case. |
+| `ignore` | Optional. The folders that no check reads, for example the assets of a different tool. `.toolchain/docs/shared.py.md`, *The files of the project*. |
+| `without` | Optional. The parts of the template that the project does not have: `cla`, `licence` or `workflows`. `.toolchain/docs/check.py.md`, *Without* tells what each one removes. |
 
 For example:
 
@@ -424,6 +428,10 @@ For example:
 [check]
 unicode = ["docs/extern/names.md"]
 refuse = ["{sample}/gaps.txt"]
+files = ["plugin.json"]
+folders = ["content"]
+ignore = ["unreal"]
+without = ["cla", "workflows"]
 
 [check.retired]
 utilise = "use"
@@ -444,7 +452,7 @@ Each exception has the 3 keys `rule`, `path` and `why`. A table can take more ke
 | `[[style.exception]]` | A rule of `docs/contributing/coding_style.md`, for example `F4`. | A file of C. It can end with `:` and the name of a function. | None. |
 | `[[c23.exception]]` | A rule of `docs/contributing/coding_style.md`, *C23*, for example `N1`. | A file of C. | None. |
 | `[[dup.exception]]` | `dup`: `docs/contributing/documentation_style.md`, *Each fact in one place*. | The documents that can share passages. | None. |
-| `[[branches.exception]]` | `branches`: `docs/contributing/tests.md`, *The branches*. | A file of C. | `line`, `col` and `side` name the branch. `system` and `may_reach` are optional. |
+| `[[branches.exception]]` | `branches`: `docs/contributing/tests.md`, *The branches*. | A file of C. | `line`, `col` and `side` name the branch. With the side `macro` and no `line` or `col`, it names each branch of the file in a macro. `system` and `may_reach` are optional. |
 | `[[leaks.exception]]` | `leaks`: `docs/contributing/tests.md`, *The leaks*. | A file of cases. | `kind` names the kind of the resource. `case` and `system` are optional. |
 
 | Key | Value |

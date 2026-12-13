@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.error
 import urllib.request
 import zipfile
@@ -18,11 +19,18 @@ import take
 from shared import die, expand, located
 
 
+STAMP = 'fetched.txt'
+
+
 def zig_found(zig):
-    fetched = [p for p in (shared.HERE / zig['folder']).glob('*/zig*') if p.name in ('zig', 'zig.exe')]
-    path = str(fetched[0]) if fetched else shutil.which('zig')
-    version = path and subprocess.run([path, 'version'], capture_output=True, text=True).stdout.strip()
-    return Path(path).as_posix() if version == zig['version'] else None
+    folder = shared.zig_folder(zig)
+    stamp = folder / STAMP
+    pinned = {archive['sha256'] for archive in zig['archives'].values()}
+    if not stamp.is_file() or stamp.read_text(encoding='utf-8') not in pinned:
+        return None
+    found = [p for p in folder.glob('*/zig*') if p.name in ('zig', 'zig.exe')]
+    version = found and subprocess.run([str(found[0]), 'version'], capture_output=True, text=True).stdout.strip()
+    return found[0].as_posix() if version == zig['version'] else None
 
 
 def archives(fetch):
@@ -47,6 +55,10 @@ def kept(url, digest, folder, timeout):
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / 'lock', 'a+b') as lock:
         held(lock)
+        if path.is_file() and digest_of(path) != digest:
+            path.unlink()
+            print('%s in the archives has a different sha256: downloading it again' % path.name, file=sys.stderr,
+                  flush=True)
         while not path.is_file():
             had = part.stat().st_size if part.is_file() else 0
             print('downloading %s from byte %d' % (path.name, had), file=sys.stderr, flush=True)
@@ -55,13 +67,17 @@ def kept(url, digest, folder, timeout):
                 if now == had:
                     die('%s stops at %d bytes: run fetch again' % (path.name, now))
                 continue
-            with open(part, 'rb') as f:
-                found = hashlib.file_digest(f, 'sha256').hexdigest()
+            found = digest_of(part)
             if found != digest:
                 part.unlink()
                 die('%s is not what the maker publishes: its sha256 is %s' % (path.name, found))
             part.replace(path)
     return path
+
+
+def digest_of(path):
+    with open(path, 'rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
 def downloaded(url, part, had, timeout):
@@ -93,7 +109,11 @@ def held(lock):
 
 def unpacked(path, folder):
     if path.suffix != '.zip':
-        return shutil.unpack_archive(path, folder)
+        with tarfile.open(path) as packed:
+            try:
+                return packed.extractall(folder, filter='data')
+            except tarfile.FilterError as error:
+                die('%s: %s' % (path.name, error))
     with zipfile.ZipFile(path) as zipped:
         for member in zipped.infolist():
             made = Path(zipped.extract(member, folder))
@@ -105,7 +125,9 @@ def fetch_zig(config, home):
     zig = config['zig']
     archive = zig['archives'].get(home) or die('zig is fetched on a machine that runs a target')
     url = zig['url'].format(version=zig['version'], host=archive['host'], format=archive['format'])
-    fetched(url, archive['sha256'], shared.HERE / zig['folder'], config['fetch'])
+    folder = shared.zig_folder(zig)
+    fetched(url, archive['sha256'], folder, config['fetch'])
+    (folder / STAMP).write_text(archive['sha256'], encoding='utf-8')
     return zig_found(zig) or die('the archive holds no zig %s' % zig['version'])
 
 

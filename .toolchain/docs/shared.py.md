@@ -16,6 +16,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `TAG` | The pattern of the tag of a release: `v<major>.<minor>.<patch>`, after an optional part in snake_case and `-`. |
 | `SIDES` | The folder of `docs` that holds the documents of a folder: `extern` for `include`, `intern` for `src`, and `tools` for `tools`. |
 | `UNSET` | The reason of each variable that the tools give with no value on this host: *Variables*. |
+| `IGNORED` | The folders of `[check] ignore` of each root, after `ignored` reads them one time. |
 | `ORIGIN` | The place of each exception of the configuration: its file and its line, for example `.toolchain/config/checks.toml:6`. |
 | `EXCEPTION` | The pattern of the line that opens an exception, for example `[[style.exception]]`. |
 
@@ -53,6 +54,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `repository(root)` | Tells if the root is the top folder of a git repository. |
 | `base(root, branch)` | Gives the base of `HEAD` against a branch, as the section *The files of the project* tells. |
 | `ours(root)` | Gives the files of the project, as the section *The files of the project* tells. |
+| `ignored(root)` | Gives the folders of `[check] ignore` of the root, each with a `/` at its end. |
 | `report(faults, count, items)` | Writes the faults of a check, and ends the check, as the section *The report of a check* tells. |
 
 ## The configuration
@@ -158,9 +160,11 @@ The check of the layout and the check of the cover use `document`.
 
 If `repository` tells that the root is the top folder of a git repository, `ours` asks git for its files.
 These are the files that git tracks, and the files that git does not ignore.
+
 Else, `ours` walks the folders of the root, as `.gitignore` tells: it skips `build` at the root, and each `__pycache__`.
 `ours` gives only the files that exist, as paths from the root.
 It leaves out the files of `tests`, and of `.toolchain/tests` in the repository `mc23t`. Thus no check reads the tests of the project or of the toolchain.
+It also leaves out each folder of `[check] ignore`, for example a folder of assets of a different tool: `.toolchain/docs/project.toml.md`, *[check]*.
 
 `repository` asks `git -C <root> rev-parse --show-toplevel` for the top folder of the repository of the root.
 Thus a project in a folder of a different repository, for example a case in `build`, is not a repository.

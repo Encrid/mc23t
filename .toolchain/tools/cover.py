@@ -26,7 +26,7 @@ def names(text, makes):
     found += re.findall(r'\bconstexpr\b[^;=]*?\b(\w+)\s*(?:\[[^\]]*\]\s*)*=', text)
     for body in re.findall(r'\benum\b[^{;]*\{([^}]*)\}', text):
         found += inside(body)
-    for tag, body, name in re.findall(r'\b(?:struct|union)\s*(\w*)\s*\{([^}]*)\}\s*(\w*)', text):
+    for tag, body, name in re.findall(r'\b(?:struct|union)\s*(\w*)\s*\{([^}]*)\}[ \t]*(\w*)', text):
         found += [name or tag] + inside(body)
     return list(dict.fromkeys(found))
 
