@@ -26,7 +26,7 @@ The patch `wrong` has a line of context that the file does not have.
 | a tar archive unpacks into its folder | `tarred.py` writes the file `inside.txt`, and the folder holds `['inside.txt']`. | The file `../outside.txt`. |
 | a zig with no stamp of its digest is not used | `zigged.py` makes a folder of zig with `bin/zig` and `bin/zig.exe`, and no `fetched.txt`. `zig_found` gives nothing: `not found`. | The zig that `fetch` put in `[zig] folder` of the toolchain, with its stamp. |
 | a zig with the stamp of a different digest is not used | The folder holds `fetched.txt` with 64 zeros. `zig_found` gives nothing: `not found`. | The zig of the toolchain. |
-| a worktree keeps its archives in the folder of its main checkout | `archives.py` makes a repository `main` and its worktree `tree`. From `tree`, `archives` gives `main/build/archives`. | The project is the folder `inner` of `main`. |
+| a worktree keeps its archives in the folder of its main checkout | `archives.py` makes a repository `main` and its worktree `tree`. From `tree`, `archive_folder` gives `main/build/archives`. | The project is the folder `inner` of `main`. |
 | a project in a folder of another repository keeps its own archives | The project is the folder `inner` of the repository `main`, and not its top. `archives` gives `main/inner/build/archives`. | The project is the worktree `tree`. |
 
 The case `a source with a folder for each target` uses the project in `.toolchain/tests/data/fetch/everywhere`.
@@ -36,10 +36,10 @@ The artifact `name.txt` copies `name.txt` from the folder of the source.
 
 The cases of `kept` run `.toolchain/tests/data/fetch/kept.py` with the folder of the case, `sample.zip`, what the folder of the digest holds, and the address.
 The folder holds `archive`, `part` or `none`. The address is `archive`, the address of `sample.zip`, or `gone`, an address with no file.
-`kept.py` makes the folder `{case}/archives/<digest>`, calls `kept`, and writes the name of the archive that `kept` gives.
+`kept.py` makes the folder `{case}/archives/<digest>`, calls `shared_archive` of `fetch.py`, and writes the name of the archive that it gives.
 
 The cases of `archives` run `.toolchain/tests/data/fetch/archives.py` with the folder of the case and the place of the project: `worktree` or `inner`.
-The program makes the repository `{case}/main` with 1 empty commit, sets the folder of the project, and writes the folder that `archives` gives, from the folder of the case.
+The program makes the repository `{case}/main` with 1 empty commit, sets the folder of the project, and writes the folder that `archive_folder` of `fetch.py` gives, from the folder of the case.
 
 The case `a zip keeps the execute bits of its programs` runs `.toolchain/tests/data/fetch/moded.py`, which makes a zip with no network.
 The zip records the mode 755 for `tool` and for `tool.exe`, and 644 for `note.txt`.

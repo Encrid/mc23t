@@ -2,7 +2,7 @@
 
 `.toolchain/toolchain.toml` holds the values of the tools.
 It is the same in each project, and a project does not change it.
-`shared.config` adds `.toolchain/project.toml` to it, and refuses a key that the two files give.
+`shared.config_of` adds `.toolchain/project.toml` to it, and refuses a key that the two files give.
 
 ## [zig]
 
@@ -145,6 +145,13 @@ These keys are the limits of the style of the code. The check of the style reads
 | `branches` | The maximum number of branches in one `if`. |
 | `depth` | The maximum depth of nested branches. |
 | `asserted` | The number of lines of a body above which the function needs an assertion: F8. |
+
+`[style.python]` gives the limits of the Python code: `docs/contributing/coding_style_python.md`. `.toolchain/tools/python_style.py` reads them.
+
+| Key | Value |
+| --- | --- |
+| `columns` | The maximum number of columns in a line: P2. |
+| `lines` | The maximum number of lines of a function: P3. |
 
 ## [prose]
 

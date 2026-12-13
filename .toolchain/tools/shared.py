@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import argparse
+import ctypes
 import hashlib
 import os
 import platform
@@ -16,14 +17,17 @@ HERE = Path(__file__).resolve().parents[2]
 WAIT = 0.2
 NAME = re.compile(r'\{([a-z_][a-z0-9_]*)(?::([^{}]*))?\}')
 KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
-        'case': {'name', 'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold', 'claims', 'false', 'alone',
+        'case': {'name', 'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold',
+                 'claims', 'false', 'alone',
                  'ignore', 'rows', 'sweep', 'process', 'systems', 'needs'},
         'row': {'name', 'in', 'claims', 'false'},
         'claim of a row': {'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output'},
-        'false': {'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold', 'ignore'},
+        'false': {'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold',
+                  'ignore'},
         'helper': {'run', 'wait', 'stdin', 'claims'},
         'script': {'wait', 'put', 'remove', 'type', 'close', 'signal', 'pause'},
-        'claims': {'status', 'status_not', 'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output', 'files'},
+        'claims': {'status', 'status_not', 'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output',
+                   'files'},
         'source': {'name', 'url', 'sha256', 'into', 'top', 'patches'},
         'part': {'name', 'folder', 'uses', 'third_party', 'package'},
         'kind': {'takes', 'gives'}}
@@ -65,23 +69,24 @@ def merged(into, more, name, whence, above=()):
     return into
 
 
-def config(root, every=False):
+def config_of(root, every=False):
     whole, whence = {}, {}
     own = root / '.toolchain' / 'project.toml'
-    files = [('toolchain.toml', HERE / '.toolchain' / 'toolchain.toml')] + ([('project.toml', own)] if own.is_file() else [])
+    matched = [('toolchain.toml', HERE / '.toolchain' / 'toolchain.toml')] + ([('project.toml',
+                                                                                own)] if own.is_file() else [])
     where = root / '.toolchain' / 'config'
-    files += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))]
-    for name, path in files:
+    matched += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))]
+    for name, path in matched:
         text = path.read_text(encoding='utf-8')
         more = tomllib.loads(text)
-        traced(more, '.toolchain/' + name, text)
+        trace_places(more, '.toolchain/' + name, text)
         merged(whole, more, name, whence)
     if own.is_file() and not every:
-        whole['targets'] = picked(whole)
+        whole['targets'] = targets_of(whole)
     return whole
 
 
-def traced(more, name, text):
+def trace_places(more, name, text):
     heads = {}
     for m in EXCEPTION.finditer(text):
         heads.setdefault(m.group(1), []).append(text.count('\n', 0, m.start()) + 1)
@@ -92,7 +97,7 @@ def traced(more, name, text):
             ORIGIN[id(entry)] = '%s:%d' % (name, lines[k] if len(lines) == len(entries) else 1)
 
 
-def picked(whole):
+def targets_of(whole):
     names = whole.get('project', {}).get('targets')
     if names is None:
         die('.toolchain/project.toml: write the targets of the project in [project] targets')
@@ -104,13 +109,13 @@ def picked(whole):
     return {name: row for name, row in whole['targets'].items() if name in names}
 
 
-def held(path, folder):
+def in_part(path, folder):
     return path == folder or path.startswith(folder + '/')
 
 
 def part_of(config, path):
     found = [(len(table['folder']), part) for part, table in config.get('parts', {}).items()
-             if held(path, table['folder'])]
+             if in_part(path, table['folder'])]
     return max(found)[1] if found else None
 
 
@@ -238,16 +243,14 @@ def free_memory():
     if said is not None:
         return int(said) if said.isdigit() else die('C23_FREE_MEMORY is %s, and it must be a count of bytes' % said)
     if os.name == 'nt':
-        import ctypes
-
         class Status(ctypes.Structure):
             _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong)] + [
                 (name, ctypes.c_ulonglong) for name in ('phys', 'free_phys', 'commit', 'free_commit', 'virtual',
                                                         'free_virtual', 'free_extended')]
-        status = Status(length=ctypes.sizeof(Status))
-        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        code = Status(length=ctypes.sizeof(Status))
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(code)):
             return None
-        return min(status.free_phys, status.free_commit)
+        return min(code.free_phys, code.free_commit)
     if platform.system() == 'Darwin':
         try:
             said = subprocess.run(['vm_stat'], capture_output=True, text=True, check=True).stdout
@@ -334,7 +337,8 @@ def split_top(text, what):
 
 
 def project_name(config):
-    return config.get('project', {}).get('name') or die('.toolchain/project.toml: write the name of the project in [project] name')
+    return config.get('project',
+                      {}).get('name') or die('.toolchain/project.toml: write the name of the project in [project] name')
 
 
 def document(path):
@@ -373,7 +377,7 @@ def ours(root):
 
 def ignored(root):
     if root not in IGNORED:
-        folders = config(root).get('check', {}).get('ignore', [])
+        folders = config_of(root).get('check', {}).get('ignore', [])
         IGNORED[root] = tuple(folder.rstrip('/') + '/' for folder in folders)
     return IGNORED[root]
 

@@ -42,7 +42,8 @@ def run_in(step, values):
         die('%s is not there, and a step of %s runs in it' % (folder.as_posix(), values['name']))
     whole = dict(values, sources=[(root / path).as_posix() for path in values['sources']],
                  include=['-I' + (root / path[2:]).as_posix() for path in values['include']],
-                 output=(root / values['output']).as_posix(), objects=[(root / path).as_posix() for path in values['objects']],
+                 output=(root / values['output']).as_posix(),
+                 objects=[(root / path).as_posix() for path in values['objects']],
                  link=[(root / path).as_posix() for path in values['link']],
                  archives=[(root / path).as_posix() for path in values['archives']])
     run(sanitized(expanded(step['run'], whole), values), folder)
@@ -59,7 +60,8 @@ def do(step, values, unstamped):
         content = leb(len(name)) + name + expand(step['text'], values).encode('utf-8')
         with open(values['output'], 'ab') as f:
             f.write(b'\0' + leb(len(content)) + content)
-    if 'contains' in step and expand(step['contains'], values).encode('utf-8') not in Path(values['output']).read_bytes():
+    if 'contains' in step and expand(step['contains'],
+                                     values).encode('utf-8') not in Path(values['output']).read_bytes():
         die('%s does not hold %r' % (values['output'], expand(step['contains'], values)))
     if 'copy' in step:
         shutil.copyfile(*[root / path for path in expanded(step['copy'], values)])
@@ -67,7 +69,7 @@ def do(step, values, unstamped):
         os.replace(*[root / path for path in expanded(step['rename'], values)])
 
 
-def put(path, source):
+def copy_file(path, source):
     data = source.read_bytes()
     if not path.is_file() or path.read_bytes() != data:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -86,7 +88,8 @@ def output_of(config, values, artifact):
     if 'target' in artifact:
         mine.update(config['targets'][artifact['target']], target=artifact['target'])
     mine['name'] = expand(artifact['name'], mine)
-    return mine, Path(values['out']) / artifact.get('folder', '') / expand(config['kinds'][artifact['kind']]['output'], mine)
+    return mine, Path(values['out']) / artifact.get('folder', '') / expand(config['kinds'][artifact['kind']]['output'],
+                                                                           mine)
 
 
 def made_source(values, pattern):
@@ -101,9 +104,9 @@ def planned(config, values, artifact, tree=None):
     mine, output = output_of(config, values, artifact)
     name = mine['name']
     patterns = expanded(artifact['sources'], mine)
-    made = {pattern: made_source(values, pattern) for pattern in patterns}
-    sources = (files(Path(values['root']), [item for item in patterns if not made[item]])
-               + [made[item] for item in patterns if made[item]])
+    built = {pattern: made_source(values, pattern) for pattern in patterns}
+    sources = (files(Path(values['root']), [item for item in patterns if not built[item]])
+               + [built[item] for item in patterns if built[item]])
     if not sources:
         die('no file matches the sources of %s' % name)
     work = Path(values['out']) / 'obj' / output.relative_to(values['out'])
@@ -113,7 +116,8 @@ def planned(config, values, artifact, tree=None):
                 link=expanded(artifact.get('link', []), mine), archives=expanded(artifact.get('archives', []), mine),
                 manifest=expanded(artifact.get('manifest', []), mine),
                 objects=[])
-    mine['inputs'] = ['--embed-dir=' + folder for folder in dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine))]
+    folders = dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine))
+    mine['inputs'] = ['--embed-dir=' + folder for folder in folders]
     if tree:
         mine['tree'] = Path(tree).as_posix()
     mine['probed'] = expanded(kind.get('probed', []), mine) if tree else []
@@ -150,7 +154,8 @@ def arg(kind, value, prefix=''):
 
 
 def marked(item, source, number):
-    for mark, kind, value in (('source', 'file', source), ('object', 'output', '%d.o' % number), ('deps', 'deps', '%d.d' % number)):
+    for mark, kind, value in (('source', 'file', source), ('object', 'output', '%d.o' % number), ('deps', 'deps',
+                                                                                                  '%d.d' % number)):
         if item.endswith(MARKS[mark]):
             return arg(kind, value, item[:-len(MARKS[mark])])
     if INPUT in item:
@@ -168,53 +173,63 @@ def makers_of(artifact, mine, makers, index):
     return list(dict.fromkeys(found))
 
 
-def graphed(config, values, chosen, tree=None):
-    if not chosen:
-        return []
+def missing_of(kind, mine, makers):
+    links = [Path(file).resolve() for file in mine['link'] + mine['archives']]
+    missing = [file for file, path in zip(mine['link'] + mine['archives'], links)
+               if path not in makers and not path.is_file()]
+    if missing and 'unlinked' not in kind:
+        die('%s is not there, and %s is linked with it' % (missing[0], mine['name']))
+    if missing:
+        print('compiled, not linked: %s: %s is not there' % (mine['name'], missing[0]))
+    return links, missing
+
+
+def compile_steps(kind, mine, inputs, index, values, root):
+    steps, objects = [], []
+    marks = dict(mine, inputs=['--embed-dir=' + INPUT + maker for maker in inputs], **MARKS)
+    for number, source in enumerate(mine['sources'] if 'each' in kind else []):
+        argv = sanitized(expanded(kind['each']['run'], marks), values)
+        steps.append({'name': 'c%d_%d' % (index, number), 'program': argv[0], 'cwd': root.as_posix(),
+                      'args': [marked(item, source, number) for item in argv[1:]]})
+        objects.append(arg('made', 'c%d_%d' % (index, number)))
+    return steps, objects
+
+
+def artifact_step(plan, index, makers, values, staging):
+    artifact, kind, mine, spec = plan
     root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
-    staging = config['build'].get('staged', False)
-    plans = [(artifact,) + specified(config, values, artifact, tree) for artifact in chosen]
-    makers = {Path(mine['output']).resolve(): 'a%d' % index for index, (_, _, mine, _) in enumerate(plans)}
-    steps, done = [], []
-    for index, (artifact, kind, mine, spec) in enumerate(plans):
-        name = mine['name']
-        links = [Path(file).resolve() for file in mine['link'] + mine['archives']]
-        missing = [file for file, path in zip(mine['link'] + mine['archives'], links)
-                   if path not in makers and not path.is_file()]
-        if missing and 'unlinked' not in kind:
-            die('%s is not there, and %s is linked with it' % (missing[0], name))
-        if missing:
-            print('compiled, not linked: %s: %s is not there' % (name, missing[0]))
-        objects, inputs = [], makers_of(artifact, mine, makers, index)
-        marks = dict(mine, inputs=['--embed-dir=' + INPUT + maker for maker in inputs], **MARKS)
-        for number, source in enumerate(mine['sources'] if 'each' in kind else []):
-            argv = sanitized(expanded(kind['each']['run'], marks), values)
-            steps.append({'name': 'c%d_%d' % (index, number), 'program': argv[0], 'cwd': root.as_posix(),
-                          'args': [marked(item, source, number) for item in argv[1:]]})
-            objects.append(arg('made', 'c%d_%d' % (index, number)))
-        args = [arg('text', Path(__file__).resolve().as_posix()), arg('text', '--one'), arg('file', spec.resolve().as_posix())]
-        args += objects
-        args += [arg('made', makers[path]) if path in makers else arg('file', path.as_posix()) for path in ([] if missing else links)]
-        args += [arg('folder', maker) for maker in inputs]
-        inputs = [(root / source).as_posix() for source in mine['sources']] + expanded(mine.get('runtime', []), mine)
-        args += [arg('input', Path(root / item).as_posix()) for item in inputs]
-        args += [arg('text', 'unlinked' if missing else 'steps'), arg('output', Path(mine['output']).name)]
-        step = {'name': 'a%d' % index, 'program': Path(sys.executable).as_posix(), 'cwd': root.as_posix(), 'args': args}
-        if not missing:
-            place = Path(mine['output']).resolve().relative_to(out).as_posix()
-            step['install'] = STAGE + '/' + place if staging else place
-        steps.append(step)
-        done.append((artifact, mine, missing))
+    links, missing = missing_of(kind, mine, makers)
+    inputs = makers_of(artifact, mine, makers, index)
+    steps, objects = compile_steps(kind, mine, inputs, index, values, root)
+    args = [arg('text', Path(__file__).resolve().as_posix()), arg('text', '--one'), arg('file',
+                                                                                        spec.resolve().as_posix())]
+    args += objects
+    args += [arg('made', makers[path]) if path in makers else arg('file', path.as_posix())
+             for path in ([] if missing else links)]
+    args += [arg('folder', maker) for maker in inputs]
+    read_files = [(root / source).as_posix() for source in mine['sources']] + expanded(mine.get('runtime', []), mine)
+    args += [arg('input', Path(root / item).as_posix()) for item in read_files]
+    args += [arg('text', 'unlinked' if missing else 'steps'), arg('output', Path(mine['output']).name)]
+    step = {'name': 'a%d' % index, 'program': Path(sys.executable).as_posix(), 'cwd': root.as_posix(), 'args': args}
+    if not missing:
+        place = Path(mine['output']).resolve().relative_to(out).as_posix()
+        step['install'] = STAGE + '/' + place if staging else place
+    return steps + [step], (artifact, mine, missing)
+
+
+def run_graph(values, steps, root, out):
     graph = out / 'obj' / 'graph.json'
     graph.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps({'steps': steps}, sort_keys=True)
     if not graph.is_file() or graph.read_text(encoding='utf-8') != text:
         graph.write_text(text, encoding='utf-8')
     caches = {name: str(root / os.environ[name]) for name in CACHES}
-    run([values['zig'], 'build', '-j%d' % values['jobs'], '--build-file', (shared.HERE / '.toolchain' / 'graph.zig').as_posix(),
-         '--prefix', out.as_posix(), '-Dgraph=' + graph.as_posix()], values['root'], dict(os.environ, **caches))
-    if staging:
-        staged(out, done)
+    run([values['zig'], 'build', '-j%d' % values['jobs'], '--build-file',
+         (shared.HERE / '.toolchain' / 'graph.zig').as_posix(), '--prefix', out.as_posix(),
+         '-Dgraph=' + graph.as_posix()], values['root'], dict(os.environ, **caches))
+
+
+def results_of(done):
     found = []
     for artifact, mine, missing in done:
         said = Path(mine['work'] + '.said')
@@ -226,9 +241,27 @@ def graphed(config, values, chosen, tree=None):
         output = Path(mine['output'])
         besides = [Path(file) for file in expanded(artifact.get('beside', []), mine)]
         for file in besides:
-            put(output.parent / file.name, file)
+            copy_file(output.parent / file.name, file)
         found.append((mine['name'], [output] + [output.parent / file.name for file in besides]))
     return found
+
+
+def graphed(config, values, chosen, tree=None):
+    if not chosen:
+        return []
+    root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
+    staging = config['build'].get('staged', False)
+    plans = [(artifact,) + specified(config, values, artifact, tree) for artifact in chosen]
+    makers = {Path(mine['output']).resolve(): 'a%d' % index for index, (_, _, mine, _) in enumerate(plans)}
+    steps, done = [], []
+    for index, plan in enumerate(plans):
+        more, one_done = artifact_step(plan, index, makers, values, staging)
+        steps += more
+        done.append(one_done)
+    run_graph(values, steps, root, out)
+    if staging:
+        staged(out, done)
+    return results_of(done)
 
 
 def staged(out, done):
@@ -248,27 +281,28 @@ def staged(out, done):
               % (len(times), (times[-1] - times[0]) * 1000))
 
 
-def one(spec, files):
+def build_one(spec, paths_of_spec):
     held = json.loads(Path(spec).read_text(encoding='utf-8'))
     kind, mine = held['kind'], held['values']
     shared.UNSET.update(held['unset'])
     sys.stdout = open(mine['work'] + '.said', 'w', encoding='utf-8')
     count = len(mine['sources']) if 'each' in kind else 0
-    linked = 0 if files[-2] == 'unlinked' else len(mine['link']) + len(mine['archives'])
-    folders = files[count + linked:count + linked + held['inputs']]
-    joined = files[count:count + linked]
-    mine.update(objects=files[:count], link=joined[:len(mine['link'])], archives=joined[len(mine['link']):], output=files[-1],
+    linked = 0 if paths_of_spec[-2] == 'unlinked' else len(mine['link']) + len(mine['archives'])
+    folders = paths_of_spec[count + linked:count + linked + held['inputs']]
+    joined = paths_of_spec[count:count + linked]
+    mine.update(objects=paths_of_spec[:count], link=joined[:len(mine['link'])], archives=joined[len(mine['link']):],
+                output=paths_of_spec[-1],
                 inputs=['--embed-dir=' + folder for folder in folders])
-    for step in kind[files[-2]]:
+    for step in kind[paths_of_spec[-2]]:
         do(known(step, 'step', held['kind_name']), mine, held['unstamped'])
-    if files[-2] == 'steps':
+    if paths_of_spec[-2] == 'steps':
         wrote(mine['name'], mine['output'])
 
 
-def packaged(config, values, made):
+def packaged(config, values, built):
     out = Path(values['out'])
     lines = ['package %s' % shared.project_name(config), 'target %s' % values['target']]
-    lines += ['%s  %s' % (sha256(path.read_bytes()), path.relative_to(out).as_posix()) for path in dict.fromkeys(made)]
+    lines += ['%s  %s' % (sha256(path.read_bytes()), path.relative_to(out).as_posix()) for path in dict.fromkeys(built)]
     out.mkdir(parents=True, exist_ok=True)
     (out / 'package.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
 
@@ -334,7 +368,7 @@ def path_defines(config):
     return found
 
 
-def archives(config, values):
+def shipped_archives(config, values):
     out = Path(values['out'])
     found = []
     for artifact in artifacts(config):
@@ -358,11 +392,11 @@ def prove(config, values):
     includes += expanded(config['package'].get('include', []), values)
     artifact = {'name': 'proof', 'kind': 'program', 'sources': [proof],
                 'include': includes,
-                'link': [(clean / name).as_posix() for name in archives(config, values)]
+                'link': [(clean / name).as_posix() for name in shipped_archives(config, values)]
                 + expanded(config['package'].get('link', []), values)}
-    [(_, made)] = graphed(config, dict(values, out=(clean / 'host').as_posix()), [artifact])
+    [(_, built)] = graphed(config, dict(values, out=(clean / 'host').as_posix()), [artifact])
     if values['target'] == shared.this_target(config['targets']):
-        run([made[0].as_posix()], values['root'])
+        run([built[0].as_posix()], values['root'])
     print('package proof: %s %s' % (shared.project_name(config),
           'ran' if values['target'] == shared.this_target(config['targets']) else 'built'))
 
@@ -397,7 +431,7 @@ def composed(config, values, leave):
             die('--leave %s: the deliverable holds no %s' % (leave, leave))
         del kit[leave]
     for name, source in kit.items():
-        put(dist / name, source)
+        copy_file(dist / name, source)
     print('\n'.join(kit))
     return list(kit)
 
@@ -414,7 +448,7 @@ def part_table(config, part):
     return table
 
 
-def owned(config):
+def check_parts(config):
     parts = config.get('parts', {})
     for part in parts:
         part_table(config, part)
@@ -438,16 +472,17 @@ def needed(config, parts):
     return found
 
 
-def kept(config, parts):
+def parts_config(config, parts):
     return dict(config, module={}, modules=[],
-                artifact=[dict(artifact, variants=[]) for artifact in artifacts(config) if artifact.get('part') in parts],
+                artifact=[dict(artifact,
+                               variants=[]) for artifact in artifacts(config) if artifact.get('part') in parts],
                 compose={name: table for name, table in config.get('compose', {}).items()
                          if isinstance(table, dict) and table.get('part') in parts})
 
 
 def viewed(config, part):
     table = part_table(config, part)
-    return dict(kept(config, {part}), project={'name': table['name']}, package=table.get('package', {}),
+    return dict(parts_config(config, {part}), project={'name': table['name']}, package=table.get('package', {}),
                 third_party=table['third_party'], readme='docs/usage/%s.md' % table['folder'])
 
 
@@ -455,17 +490,17 @@ def views(config, parts):
     return [viewed(config, part) for part in parts or config.get('parts', {})] or [config]
 
 
-def joined(args):
-    config = shared.config(args.root)
+def join(args):
+    config = shared.config_of(args.root)
     target = args.target or shared.this_target(config['targets']) or die('no target runs here: name one')
-    build = Path(shared.variables(config, args, target, '')['build'])
+    builder = Path(shared.variables(config, args, target, '')['build'])
     for part in args.part or []:
         name = part_table(config, part)['name']
-        zips = {each: build / ('%s-%s.zip' % (name, each)) for each in config['targets']}
+        zips = {each: builder / ('%s-%s.zip' % (name, each)) for each in config['targets']}
         missing = [each for each, zipped in zips.items() if not zipped.is_file()]
         if missing:
             die('%s is not there: pack %s for %s first' % (zips[missing[0]].as_posix(), part, missing[0]))
-        archive = build / (name + '.zip')
+        archive = builder / (name + '.zip')
         with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as joining:
             for each, zipped in zips.items():
                 with zipfile.ZipFile(zipped) as packing:
@@ -479,7 +514,8 @@ def joined(args):
 def sanitizer(config, home, target):
     if home != SANITIZED or target != SANITIZED:
         die('--sanitize builds for %s on a machine of %s only' % (SANITIZED, SANITIZED))
-    folder = fetch.llvm_found(config['llvm']) or die('LLVM %s is not fetched: run fetch --llvm' % config['llvm']['version'])
+    folder = fetch.llvm_found(config['llvm']) or die('LLVM %s is not fetched: run fetch --llvm'
+                                                     % config['llvm']['version'])
     return folder + '/clang'
 
 
@@ -498,7 +534,7 @@ def sanitized(argv, values):
 
 
 def prepared(args, here=False):
-    config = shared.config(args.root, getattr(args, 'toolchain', False))
+    config = shared.config_of(args.root, getattr(args, 'toolchain', False))
     home = shared.this_target(config['targets'])
     target = args.target or home or die('no target runs on %s %s: name one' % (platform.system(), platform.machine()))
     if target not in config['targets']:
@@ -512,9 +548,9 @@ def prepared(args, here=False):
     values = shared.variables(config, args, target, zig)
     if getattr(args, 'sanitize', False):
         values['clang'] = sanitizer(config, home, target)
-    owned(config)
+    check_parts(config)
     values['paths'] = path_defines(config)
-    return (kept(config, needed(config, args.part)) if args.part else config), values
+    return (parts_config(config, needed(config, args.part)) if args.part else config), values
 
 
 def ready(args, here=False):
@@ -541,12 +577,12 @@ def build(args, here=False, tests=True):
 
 def main():
     if sys.argv[1:2] == ['--one']:
-        return one(sys.argv[2], sys.argv[3:])
+        return build_one(sys.argv[2], sys.argv[3:])
     args = shared.arguments('--leave', pack='--pack', join='--join')
     if args.join:
-        return joined(args)
-    config, values, made = build(args, tests=False)
-    print('\n'.join(paths[0].as_posix() for _, paths in made if paths))
+        return join(args)
+    config, values, built = build(args, tests=False)
+    print('\n'.join(paths[0].as_posix() for _, paths in built if paths))
     for view in views(config, args.part):
         kit = composed(view, values, args.leave)
         if args.pack:

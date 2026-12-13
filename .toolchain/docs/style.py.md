@@ -9,7 +9,7 @@ python .toolchain/tools/style.py [--root <folder>]
 
 ## The files
 
-`style.py` checks each file `.c` and `.h` that `ours` gives. As `docs/contributing/tests.md` tells, no check reads `tests`.
+`style.py` checks each file `.c` and `.h` that `checked_files` gives. As `docs/contributing/tests.md` tells, no check reads `tests`.
 `[style]` of `.toolchain/toolchain.toml` gives the limits of the rules F3, F4, F5, F8, O3 and C1.
 
 Before the checks, `style.py` hides the text of each comment, each string and each character constant, so no check reads it.
@@ -82,7 +82,7 @@ If the self-test fails, `style.py` stops: `the checker itself: <faults>`.
 ## Exceptions
 
 `[[style.exception]]` gives the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
-`style.py` reads only the exceptions of its own rules. `calls.py` reads the exceptions of C4 and A6, and `analyze.py` the exceptions that name a check of `clang-tidy`.
+`style.py` reads only the exceptions of its own rules. `calls.py` reads the exceptions of C4 and A6, `python_style.py` the exceptions of the rules P, and `analyze.py` the exceptions that name a check of `clang-tidy`.
 `style.py` reports each fault that no exception excuses, and each exception that excuses no fault.
 An exception whose path matches no file excuses no fault too.
 
@@ -115,9 +115,23 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `check_outside(src, statements, functions, declared)` | Checks the file scope: V1, H1, G4, F5, F7 and G5. |
 | `check_parameters(src, line, params, name, foreign)` | Checks the parameters of a function: F5, V1 and V4. With `foreign`, the declaration names a symbol of the system, and the check does not count the parameters. |
 | `check_function(src, f)` | Checks the body of a function: F2, F4, F5, F8, L1, L2, L4, L5, L6, V1, V4, C1, C2, C3 and C5. |
-| `check(path, text, declared)` | Gives the faults of one file. `declared` holds the names that the headers of the project declare. |
-| `ours()` | Gives the files that `style.py` checks. |
+| `file_faults(path, text, declared)` | Gives the faults of one file. `declared` holds the names that the headers of the project declare. |
+| `checked_files()` | Gives the files that `style.py` checks. |
 | `prototypes()` | Gives the names that the headers of the project declare. It adds each `typedef` of a pointer to a function to `FUNCTION_TYPES`. |
 | `self_test()` | Gives the faults of the self-test. |
 | `main()` | Runs the self-test, checks the files, and writes the faults. |
 | `excused(listed, rule, path, function)` | Tells if an exception excuses the fault of `rule` in the file `path` and the function `function`. It counts each match. |
+| `check_layout(src, functions)` | Checks the rules G1, F6, O3 and G2 of a file. |
+| `check_define(src, n, define)` | Checks a macro: the rules V1, H5, H3 and H1. |
+| `check_directives(src)` | Checks the indentation of each directive, `#undef`, and each macro. |
+| `check_guard(src)` | Checks the include guard of a header: the rule H2. |
+| `check_kind(src, line, text, bare, declared)` | Checks a declaration outside a function by its kind: a type, a prototype or a variable. |
+| `check_global(src, line, bare, declared)` | Checks a variable outside a function: the rules V1 and G5. |
+| `check_tags(src, line, bare)` | Checks the names of the tags, the fields and the values of an enum: the rule V1. |
+| `check_prototypes(src, statements)` | Checks the parameters and the names of the prototypes and of the pointers to a function. |
+| `check_defined(src, functions, declared)` | Checks each function that a file defines: the rules H1, F7 and G5. |
+| `check_variables(src, line, text, in_header)` | Checks each variable of a declaration: the rules V1, G4, F5 and H1. |
+| `block_of(level, opened, control, do, switch)` | Gives a new block of a function for `Walk`. |
+| `Walk(src, f)` | Walks the tokens of the body of a function, and checks the rules L1, L2, L4, L5, V1, V4, C1, C2, C3 and C5. |
+| `noticed(text, guard)` | Gives a text of a self-test with the legal notice, and with an include guard if `guard` names one. |
+| `style_exceptions(entries)` | Gives only the exceptions of the rules of `style.py`: not those of `ELSEWHERE`, and not those that name a check of `clang-tidy`. |

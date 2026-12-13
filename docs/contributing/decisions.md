@@ -252,3 +252,15 @@ Conclusion: these tools cover the rules of CERT C. A rule that no tool covers is
 | The flags of `language` | DCL31-C, MSC37-C, MSC40-C, ARR32-C (`-Wvla`), FIO30-C and FIO47-C (`-Wformat=2`), INT31-C and FLP36-C (`-Wconversion`), EXP40-C in part (`-Wcast-qual`) |
 | The style | DCL41-C (L5), EXP45-C (L1), and `setjmp` and `longjmp` (C4) |
 | `fail`, `--leaks`, `--copies`, `hold` | ERR33-C, POS54-C, MEM31-C, FIO42-C, CON43-C, in part |
+
+### The style of the Python code
+
+Conclusion: `docs/contributing/coding_style_python.md` gives the rules P1 to P8 of the tools, and `python_style.py` checks them with the syntax tree of Python.
+A line has at most 120 columns, and a function at most 40 lines. The names of the functions are unique across the tools: P6.
+Thus the tools were divided into smaller functions, and about 40 functions took names that tell their job.
+
+| Rejected option | Reason |
+| --- | --- |
+| A linter such as `ruff` or `flake8`. | The tools use only the standard library, and each machine of a target runs them. A linter is a program to pin and fetch for each machine. |
+| A limit of the lines of a file. | A file of a tool holds one job. A case of the limit needs a fixture of more than 1000 lines. |
+| The C limits of 80 columns and 20 lines. | The tools are Python, with deeper names. These limits would divide a function that does one job. |

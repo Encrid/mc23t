@@ -51,7 +51,7 @@ A fault is `<header>: <name> is not in <document>`.
 
 | Function | Result |
 | --- | --- |
-| `named(name, text)` | Tells if the text has the name as a word. |
+| `has_word(name, text)` | Tells if the text has the name as a word. |
 | `inside(body)` | Gives the fields or the constants of the text between two braces. |
 | `names(text, makes)` | Gives the public names of the text of a header. `makes` is the table `[check.makes]`. |
 | `spans(root, doc)` | Gives the code spans of a document, one on each line. |

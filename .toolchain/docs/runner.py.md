@@ -69,3 +69,4 @@ It stops with these messages:
 | `need_lines(name, system, cpu, declared)` | Gives the commands of the archives and the `commands` of 1 need. |
 | `commands(needs, machine, settings)` | Gives the commands of the needs for a machine, as `runs_on` names the machine. |
 | `main()` | Reads the options and the needs, and writes the commands. |
+| `unpack(archive, folder, file, members, system)` | Gives the commands that unpack the members of an archive into a folder, on the system of the target. It drops the folders above the members. |

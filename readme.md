@@ -34,7 +34,8 @@ Report a bug or ask for a change in an issue: https://github.com/Encrid/mc23t/is
 | --- | --- |
 | `docs/contributing/needs.md` | The needs that each decision meets. |
 | `docs/contributing/decisions.md` | The steps of a decision. |
-| `docs/contributing/coding_style.md` | How to write the code. |
+| `docs/contributing/coding_style.md` | How to write the C code. |
+| `docs/contributing/coding_style_python.md` | How to write the Python code of the tools. |
 | `docs/contributing/coding_style_cxx.md` | How to write the code of C++. This guide is a work in progress, and no tool checks it. |
 | `docs/contributing/documentation_style.md` | How to write the documents. |
 | `docs/contributing/tests.md` | How to write the tests. |

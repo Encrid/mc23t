@@ -15,10 +15,11 @@ MORE = {'style': (), 'c23': (), 'dup': (), 'branches': ('line', 'col', 'side', '
 
 def entries_of(settings, table, root=None):
     entries = settings.get(table, {}).get('exception', [])
-    return [entry for entry in entries if root is None or not place_of(entry).startswith(TOOLCHAIN) or held(root, entry)]
+    return [entry for entry in entries
+            if root is None or not place_of(entry).startswith(TOOLCHAIN) or path_found(root, entry)]
 
 
-def held(root, entry):
+def path_found(root, entry):
     where = str(entry.get('path', '')).partition(':')[0]
     return bool(where) and any(root.glob(where))
 

@@ -8,7 +8,7 @@ import tokenize
 
 import build
 import fetch
-from shared import arguments, config, die, files, header, located, ours, report
+from shared import arguments, config_of, die, files, header, located, ours, report
 
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
 QUOTED = re.compile(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\'|#')
@@ -32,8 +32,8 @@ def again(tree):
     return found
 
 
-def python(text, notice):
-    start = notice.match(text)
+def python(text, pattern):
+    start = pattern.match(text)
     last = text.count('\n', 0, start.end()) if start else 0
     found = [] if start else [(1, 'the file does not start with the legal notice')]
     found += [(token.start[0], 'a comment') for token in tokenize.generate_tokens(io.StringIO(text).readline)
@@ -44,12 +44,12 @@ def python(text, notice):
                                   and isinstance(node.value.value, str)]
 
 
-def faults(path, data, notice, unicode):
+def faults(path, data, pattern, unicode):
     text = data.decode('utf-8', 'replace').replace('\r\n', '\n')
     found = [] if unicode else [(n, 'a character that is not ASCII')
                                 for n, line in enumerate(data.split(b'\n'), 1) if not line.isascii()]
     if path.endswith('.py'):
-        found += python(text, notice)
+        found += python(text, pattern)
     if path.endswith(('.toml', '.yml')):
         found += [(text.count('\n', 0, m.start()) + 1, 'a comment') for m in QUOTED.finditer(text) if m.group() == '#']
     if path.endswith('.md'):
@@ -66,7 +66,7 @@ def retired(text, words):
     return found
 
 
-def refused(args, settings):
+def refused_names(args, settings):
     lists = settings.get('check', {}).get('refuse', [])
     if not lists:
         return []
@@ -81,7 +81,7 @@ def refused(args, settings):
     return names
 
 
-def called(text, names):
+def refused_calls(text, names):
     return [(text.count('\n', 0, m.start()) + 1, "'%s' is refused by %s" % (name, written))
             for name, written in names for m in re.finditer(r'(?<!\w)%s *\(' % re.escape(name), text)]
 
@@ -89,12 +89,12 @@ def called(text, names):
 def main():
     args = arguments()
     root = args.root
-    settings = config(root)
+    settings = config_of(root)
     paths = ours(root)
     unicode = set(files(root, settings.get('check', {}).get('unicode', [])))
     words = settings.get('check', {}).get('retired', {})
     worded = [path for path in paths if not path.startswith('.toolchain/')]
-    names = refused(args, settings)
+    names = refused_names(args, settings)
     code = [path for path in paths if path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))]
     legal = notice()
     found = sorted([(path, n, what) for path in paths
@@ -102,7 +102,7 @@ def main():
                    + [(path, n, what) for path in worded
                       for n, what in retired((root / path).read_text(encoding='utf-8', errors='replace'), words)]
                    + [(path, n, what) for path in code
-                      for n, what in called((root / path).read_text(encoding='utf-8', errors='replace'), names)])
+                      for n, what in refused_calls((root / path).read_text(encoding='utf-8', errors='replace'), names)])
     report(['%s:%d: %s' % fault for fault in found], len(paths))
 
 

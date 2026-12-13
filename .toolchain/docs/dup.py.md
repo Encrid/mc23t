@@ -23,7 +23,7 @@ A project does not change `.toolchain/docs`, so it cannot fix such a pair.
 
 A passage is a run of words that 2 documents of one scope share, inside one sentence of each.
 It has at least the number of words of `[dup] words` of `.toolchain/toolchain.toml`.
-`units` gets the sentences of a document in these steps:
+`sentences_of` gets the sentences of a document in these steps:
 
 1. It replaces each fenced block with empty lines. Thus a block of examples or of quotes holds no passage.
 2. It removes each citation whose code span names a file `.md`. A citation points to a fact, and does not state it.
@@ -70,7 +70,7 @@ The line is the first line of the unit of the passage. The passage is in lower c
 | --- | --- |
 | `unwrap(line)` | Gives the line with no citation, and with the text of each other code span. |
 | `words(sentence)` | Gives the words of a sentence, in lower case and with no punctuation. With each word, it gives the words of the code span that holds it, or an empty text. |
-| `units(lines)` | Gives the sentences of a document: for each one, the first line of its unit, its words, and the code span of each word. |
+| `sentences_of(lines)` | Gives the sentences of a document: for each one, the first line of its unit, its words, and the code span of each word. |
 | `quoted(places)` | Tells if each place holds the passage inside a code span, and no 2 of these code spans are the same. |
 | `shared_runs(units_by_file, size)` | Gives each passage of `size` words or more that 2 documents share, with each of its places, as the sections *Passages* and *Quotes* tell. |
 | `excused(places, listed)` | Tells if an exception of `listed` excuses the passage of these places, and counts the passage for each such exception. |

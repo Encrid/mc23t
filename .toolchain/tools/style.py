@@ -10,7 +10,7 @@ import exceptions
 import shared
 
 ROOT = shared.arguments().root
-CONFIG = shared.config(ROOT)
+CONFIG = shared.config_of(ROOT)
 STYLE = CONFIG['style']
 
 COLUMNS = STYLE['columns']
@@ -31,23 +31,26 @@ ANY = BASE + r'|[A-Za-z_]\w*'
 QUALIFIER = (r'static|const|constexpr|volatile|register|thread_local|extern|inline|_Atomic|'
              r'(?:alignas|_Alignas)\s*\((?:[^()]|\([^()]*\))*\)')
 DECLARES = re.compile(r'(?:\[\[[^\]]*\]\]\s*)*(?:(?:%s)\s+)*(?:%s)\b(?:\s+(?:%s|const|long|int|char))*'
-                      r'(?:[\s*]|(?:const|restrict|volatile)\b)*(?:\(\s*\*\s*(?:(?:const|volatile)\s+)*)?(?P<name>[A-Za-z_]\w*)\s*'
+                      r'(?:[\s*]|(?:const|restrict|volatile)\b)*'
+                      r'(?:\(\s*\*\s*(?:(?:const|volatile)\s+)*)?(?P<name>[A-Za-z_]\w*)\s*'
                       r'(?:\)\s*\([^)]*\)\s*)?(?:\[[^\]]*\]\s*)*(?:=|,|\Z)'
                       % (QUALIFIER, ANY, BASE))
 BLOCK_TYPE = re.compile(r'\b(?:struct|enum|union)\b(?:\s+\w+\s*;|(?:\s+\w+)?\s*\{)')
 HEADER = re.compile(r'/\*\n' + shared.header('**') + r'\*/\n')
 ASSIGNS = re.compile(r'(?<![=!<>+\-*/%&|^])=(?!=)')
 RULES = ('O1', 'O2', 'O3', 'O4', 'G1', 'G2', 'G3', 'G4', 'G5', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'L1',
-         'L2', 'L3', 'L4', 'L5', 'L6', 'V1', 'V2', 'V3', 'V4', 'C1', 'C2', 'C3', 'C5', 'A1', 'A2', 'A3', 'A4', 'A5', 'H1',
+         'L2', 'L3', 'L4', 'L5', 'L6', 'V1', 'V2', 'V3', 'V4', 'C1', 'C2', 'C3', 'C5', 'A1', 'A2', 'A3', 'A4', 'A5',
+         'H1',
          'H2', 'H3', 'H4', 'H5')
 TYPED_POINTER = re.compile(r'\btypedef\b[^;{}]*\(\s*\*\s*(\w+)\s*\)\s*\(')
 THREE_LEVELS = re.compile(r'[\w)]\s*(?:\*\s*(?:(?:const|restrict|volatile)\b\s*)*){3}')
 ENDLESS = re.compile(r'\(\s*(?:true|0*[1-9]\d*[uUlL]*)\s*\)\Z')
 ASSERTION = re.compile(r'\b(?:assert|static_assert)\s*\(')
 FUNCTION_TYPES = set()
-ELSEWHERE = ('C4', 'A6')
+ELSEWHERE = ('C4', 'A6', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
 CHECKED = re.compile(r'[a-z]+(?:-[A-Za-z0-9_.]+)+\Z')
-LABELS = re.compile(r'(?:\s*(?:\b__asm(?:__)?\s*\([^()]*\)|\b__attribute__\s*\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\)))+\s*\Z')
+LABELS = re.compile(r'(?:\s*(?:\b__asm(?:__)?\s*\([^()]*\)'
+                    r'|\b__attribute__\s*\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\)))+\s*\Z')
 
 
 class Source:
@@ -60,7 +63,8 @@ class Source:
 
     def silenced(self):
         out = []
-        pattern = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|(?<![0-9A-Za-z])(?:u8|[LuU])?\'(?:\\.|[^\'\\\n])*\'',
+        pattern = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"'
+                             r'|(?<![0-9A-Za-z])(?:u8|[LuU])?\'(?:\\.|[^\'\\\n])*\'',
                              re.S)
         last = 0
         for m in pattern.finditer(self.text):
@@ -217,7 +221,8 @@ def check_lines(src):
         call = re.search(r'\b([a-z_]\w*)\s+\((?!\s*\*)', code)
         if call and call.group(1) not in KEYWORDS and not re.match(r'(?:%s|%s)\Z' % (BASE, QUALIFIER), call.group(1)):
             src.say('L3', n, "a space between the name '%s' and its parenthesis" % call.group(1))
-        if re.search(r'[!~]\s', code) or re.search(r'(?:\+\+|--)\s+[\w(*]', code) or re.search(r'[\w)\]]\s+(?:\+\+|--)', code):
+        if re.search(r'[!~]\s', code) or re.search(r'(?:\+\+|--)\s+[\w(*]',
+                                                   code) or re.search(r'[\w)\]]\s+(?:\+\+|--)', code):
             src.say('L3', n, 'a space between a unary operator and what it is applied to')
         spaced = code.replace('->', '  ')
         for m in re.finditer(r'<<=|>>=|[=!<>+\-*/%&|^]=|&&|\|\||<<|>>|[<>?/%^]|(?<![=!<>+\-*/%&|^])=(?!=)', spaced):
@@ -225,7 +230,8 @@ def check_lines(src):
             if (before.strip() and not before.endswith(' ')) or (after.strip() and not after.startswith(' ')):
                 src.say('L3', n, "no space on both sides of '%s'" % m.group(0))
                 break
-        if re.search(r'[\w\]][+\-*&|][\w(]|\)[+|][\w(]', re.sub(r'0[xX][0-9a-fA-F.]*[pP][+-]\d|\d[eE][+-]\d', 'x', spaced)) and not re.search(r'\+\+|--', spaced):
+        if re.search(r'[\w\]][+\-*&|][\w(]|\)[+|][\w(]', re.sub(r'0[xX][0-9a-fA-F.]*[pP][+-]\d|\d[eE][+-]\d', 'x',
+                                                                spaced)) and not re.search(r'\+\+|--', spaced):
             if not re.search(r'\(\s*\w[\w\s]*\*+\s*\)', spaced):
                 src.say('L3', n, 'a binary operator with no space on both sides')
         if re.search(r'[A-Za-z0-9_]\*+\s+[A-Za-z_(]', code) and re.search(r'\b(?:%s)\*' % BASE, code):
@@ -246,8 +252,7 @@ def check_text_macro(src, first, last, name):
         src.say('H4', first, "the macro '%s' does not put each item of its text on its own line" % name)
 
 
-def check_file(src, functions):
-    path = Path(src.path)
+def check_layout(src, functions):
     notice = HEADER.match(src.text)
     if not notice:
         src.say('G1', 1, 'the file does not start with the legal notice')
@@ -264,6 +269,30 @@ def check_file(src, functions):
             gap += 1
         if after + gap <= len(src.lines) and gap != 1:
             src.say('G2', after, '%d empty lines after a function, and it is one' % gap, f.name)
+
+
+def check_define(src, n, define):
+    name, takes, body = define.groups()
+    more = n
+    while src.directives[more].rstrip().endswith('\\') and more + 1 in src.directives:
+        more += 1
+        body += ' ' + src.directives[more]
+    if not UPPER.match(name):
+        src.say('V1', n, "the macro '%s' is not in UPPER_CASE" % name)
+    check_operators(src, n, name, body)
+    if not takes and (re.match(r'[-+(]*(?:\d|"|\')', body.strip()) or UPPER.fullmatch(body.strip())):
+        src.say('H3', n, "the macro '%s' is a constant" % name)
+    whole = ' '.join(body.replace('\\', ' ').split())
+    fields = not takes and whole.startswith('{') and whole.endswith('}')
+    if fields:
+        check_text_macro(src, n, more, name)
+    if ';' in re.sub(r'"[^"]*"', '', body) and not fields:
+        src.say('H3', n, "the macro '%s' is more than one statement" % name)
+    if Path(src.path).suffix == '.c':
+        src.say('H1', n, "the macro '%s' is defined in a source file" % name)
+
+
+def check_directives(src):
     depth = 0
     for n in sorted(src.directives):
         line = src.directives[n]
@@ -280,25 +309,11 @@ def check_file(src, functions):
             src.say('H5', n, '#undef')
         define = re.match(r'\s*#\s*define\s+(\w+)(\(?)\s*(.*)', line)
         if define:
-            name, takes, body = define.groups()
-            more = n
-            while src.directives[more].rstrip().endswith('\\') and more + 1 in src.directives:
-                more += 1
-                body += ' ' + src.directives[more]
-            if not UPPER.match(name):
-                src.say('V1', n, "the macro '%s' is not in UPPER_CASE" % name)
-            check_operators(src, n, name, body)
-            if not takes and (re.match(r'[-+(]*(?:\d|"|\')', body.strip()) or UPPER.fullmatch(body.strip())):
-                src.say('H3', n, "the macro '%s' is a constant" % name)
-            whole = ' '.join(body.replace('\\', ' ').split())
-            fields = not takes and whole.startswith('{') and whole.endswith('}')
-            if fields:
-                check_text_macro(src, n, more, name)
-            if ';' in re.sub(r'"[^"]*"', '', body) and not fields:
-                src.say('H3', n, "the macro '%s' is more than one statement" % name)
-            if path.suffix == '.c':
-                src.say('H1', n, "the macro '%s' is defined in a source file" % name)
-    if path.suffix == '.h':
+            check_define(src, n, define)
+
+
+def check_guard(src):
+    if Path(src.path).suffix == '.h':
         opened = [src.directives[n] for n in sorted(src.directives)][:2]
         guarded = len(opened) == 2 and re.match(r'\s*#\s*ifndef\s+(\w+)', opened[0]) \
             and re.match(r'\s*#\s*define\s+(\w+)\s*$', opened[1])
@@ -309,60 +324,69 @@ def check_file(src, functions):
             src.say('H2', n, '#pragma once: protect the header with #ifndef and #define')
 
 
-def check_outside(src, statements, functions, declared):
-    code = src.code
+def check_file(src, functions):
+    check_layout(src, functions)
+    check_directives(src)
+    check_guard(src)
+
+
+def check_kind(src, line, text, bare, declared):
     in_header = src.path.endswith('.h')
-    for begun, end in statements:
-        text = ' '.join(code[begun:end].split())
-        line = src.line_of(begun + len(code[begun:end]) - len(code[begun:end].lstrip()))
-        if not text:
-            continue
-        bare = re.sub(r'\[\[[^\]]*\]\]\s*', '', text)
-        if bare.startswith('typedef'):
-            last = re.search(r'(\w+)\s*(?:\[[^\]]*\])?\Z', bare)
-            name = last if '{' in bare else re.search(r'\(\s*\*\s*(\w+)\s*\)\s*\(', bare) or last
-            if name and not name.group(1).endswith('_t'):
-                src.say('V1', line, "the type '%s' does not end with _t" % name.group(1))
-            if not in_header:
-                src.say('H1', line, 'a type is declared in a source file')
-        elif re.match(r'(?:(?:%s)\s+)*(?:struct|enum|union)\b[^=(]*\{' % QUALIFIER, bare):
-            if not in_header:
-                src.say('H1', line, 'a type is declared in a source file')
-            start = bare.index('{')
-            rest = bare[closing(bare, start) + 1:].strip()
-            if rest:
-                kind = re.sub(r'\b(?:struct|enum|union)\b(?:\s+\w+)?\s*\Z', 'int ', bare[:start])
-                check_variables(src, line, kind + rest, in_header)
-        elif re.match(r'(?:struct|enum|union)\s+\w+\Z', bare):
-            if not in_header:
-                src.say('H1', line, 'a type is declared in a source file')
-        elif re.match(r'static_assert\b', bare):
-            pass
-        elif re.match(r'[A-Z_][A-Z0-9_]*\s*\(', bare):
-            pass
-        elif re.search(r'\)\s*\Z', bare) and not ASSIGNS.search(bare):
-            if not in_header:
-                src.say('H1', line, 'a function is declared in a source file')
-            check_result(src, line, text, None)
-        elif DECLARES.match(bare):
-            check_variables(src, line, bare, in_header)
-            outside = re.search(r'\b(?:static|extern)\b', bare.split('=')[0])
-            named = DECLARES.match(bare)
-            if not in_header and not outside and named.group('name') not in declared:
-                src.say('G5', line, "'%s' is used in this file alone, and is not static" % named.group('name'))
-        for m in re.finditer(r'\b(?:struct|union|enum)\s+([A-Za-z_]\w*)', bare):
-            if not SNAKE.match(m.group(1)):
-                src.say('V1', line, "the tag '%s' is not in snake_case" % m.group(1))
-        for m in re.finditer(r'\b(?:struct|union)\b[^{;]*\{', bare):
-            for field in shared.split_top(bare[m.end():closing(bare, m.end() - 1)], ';'):
-                named = re.search(r'([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?::\s*\d+\s*)?\Z', field.strip())
-                if named and '{' not in field and not SNAKE.match(named.group(1)):
-                    src.say('V1', line, "the field '%s' is not in snake_case" % named.group(1))
-        for m in re.finditer(r'\benum\b[^{;]*\{([^}]*)\}', bare):
-            for item in m.group(1).split(','):
-                name = item.split('=')[0].strip()
-                if name and not UPPER.match(name):
-                    src.say('V1', line, "'%s', of an enum, is not in UPPER_CASE" % name)
+    if bare.startswith('typedef'):
+        last = re.search(r'(\w+)\s*(?:\[[^\]]*\])?\Z', bare)
+        name = last if '{' in bare else re.search(r'\(\s*\*\s*(\w+)\s*\)\s*\(', bare) or last
+        if name and not name.group(1).endswith('_t'):
+            src.say('V1', line, "the type '%s' does not end with _t" % name.group(1))
+        if not in_header:
+            src.say('H1', line, 'a type is declared in a source file')
+    elif re.match(r'(?:(?:%s)\s+)*(?:struct|enum|union)\b[^=(]*\{' % QUALIFIER, bare):
+        if not in_header:
+            src.say('H1', line, 'a type is declared in a source file')
+        start = bare.index('{')
+        rest = bare[closing(bare, start) + 1:].strip()
+        if rest:
+            kind = re.sub(r'\b(?:struct|enum|union)\b(?:\s+\w+)?\s*\Z', 'int ', bare[:start])
+            check_variables(src, line, kind + rest, in_header)
+    elif re.match(r'(?:struct|enum|union)\s+\w+\Z', bare):
+        if not in_header:
+            src.say('H1', line, 'a type is declared in a source file')
+    elif re.match(r'static_assert\b', bare) or re.match(r'[A-Z_][A-Z0-9_]*\s*\(', bare):
+        pass
+    elif re.search(r'\)\s*\Z', bare) and not ASSIGNS.search(bare):
+        if not in_header:
+            src.say('H1', line, 'a function is declared in a source file')
+        check_result(src, line, text, None)
+    elif DECLARES.match(bare):
+        check_global(src, line, bare, declared)
+
+
+def check_global(src, line, bare, declared):
+    in_header = src.path.endswith('.h')
+    check_variables(src, line, bare, in_header)
+    outside = re.search(r'\b(?:static|extern)\b', bare.split('=')[0])
+    named = DECLARES.match(bare)
+    if not in_header and not outside and named.group('name') not in declared:
+        src.say('G5', line, "'%s' is used in this file alone, and is not static" % named.group('name'))
+
+
+def check_tags(src, line, bare):
+    for m in re.finditer(r'\b(?:struct|union|enum)\s+([A-Za-z_]\w*)', bare):
+        if not SNAKE.match(m.group(1)):
+            src.say('V1', line, "the tag '%s' is not in snake_case" % m.group(1))
+    for m in re.finditer(r'\b(?:struct|union)\b[^{;]*\{', bare):
+        for field in shared.split_top(bare[m.end():closing(bare, m.end() - 1)], ';'):
+            named = re.search(r'([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?::\s*\d+\s*)?\Z', field.strip())
+            if named and '{' not in field and not SNAKE.match(named.group(1)):
+                src.say('V1', line, "the field '%s' is not in snake_case" % named.group(1))
+    for m in re.finditer(r'\benum\b[^{;]*\{([^}]*)\}', bare):
+        for item in m.group(1).split(','):
+            name = item.split('=')[0].strip()
+            if name and not UPPER.match(name):
+                src.say('V1', line, "'%s', of an enum, is not in UPPER_CASE" % name)
+
+
+def check_prototypes(src, statements):
+    code = src.code
     for m in re.finditer(r'\(\s*\*\s*(?:(?:const|volatile)\s+)*\w+\s*\)\s*\(([^()]*)\)', code):
         check_parameters(src, src.line_of(m.start()), m.group(1), None)
     for begun, end in statements:
@@ -375,6 +399,10 @@ def check_outside(src, statements, functions, declared):
             check_parameters(src, src.line_of(begun + m.start()), m.group(2), m.group(1), foreign)
             if not SNAKE.match(m.group(1)) and not foreign:
                 src.say('F2', src.line_of(begun + m.start()), "the function '%s' is not in snake_case" % m.group(1))
+
+
+def check_defined(src, functions, declared):
+    in_header = src.path.endswith('.h')
     for f in functions:
         static = re.search(r'\bstatic\b', f.prefix)
         exported = re.search(r'\b\w*(?:EXPORT|_API)\b|\bdllexport\b|\bvisibility\b', f.prefix) or f.macro
@@ -386,8 +414,21 @@ def check_outside(src, statements, functions, declared):
             check_result(src, src.line_of(f.start), f.prefix + '(' + f.params + ')', f.name)
         if not in_header and not static and not exported and f.name != 'main' and f.name not in declared:
             src.say('G5', src.line_of(f.start), "'%s' is used in this file alone, and is not static" % f.name, f.name)
-        for m in [] if in_header else BLOCK_TYPE.finditer(code, f.open_at, f.close_at):
+        for m in [] if in_header else BLOCK_TYPE.finditer(src.code, f.open_at, f.close_at):
             src.say('H1', src.line_of(m.start()), 'a type is declared in a source file', f.name)
+
+
+def check_outside(src, statements, functions, declared):
+    code = src.code
+    for begun, end in statements:
+        text = ' '.join(code[begun:end].split())
+        line = src.line_of(begun + len(code[begun:end]) - len(code[begun:end].lstrip()))
+        if text:
+            bare = re.sub(r'\[\[[^\]]*\]\]\s*', '', text)
+            check_kind(src, line, text, bare, declared)
+            check_tags(src, line, bare)
+    check_prototypes(src, statements)
+    check_defined(src, functions, declared)
 
 
 def check_variables(src, line, text, in_header):
@@ -464,144 +505,144 @@ def check_assertions(src, f, lines):
             src.say('F8', src.line_of(m.start()), 'an assertion with a side effect', f.name)
 
 
-def check_function(src, f):
-    code = src.code
-    first, opens, closes = src.line_of(f.start), src.line_of(f.open_at), src.line_of(f.close_at)
+class Walk:
+    def __init__(self, src, f):
+        self.src, self.f, self.code = src, f, src.code
+        self.tokens = tokens_of(self.code, f.open_at + 1, f.close_at)
+        self.blocks = [block_of(1, 0, 0, False, False)]
+        self.extra, self.chain, self.allowed, self.ended, self.i = 0, {}, set(), 0, 0
 
-    def say(rule, line, what):
-        src.say(rule, line, what, f.name)
+    def say(self, rule, line, what):
+        self.src.say(rule, line, what, self.f.name)
 
-    if not SNAKE.match(f.name):
-        say('F2', first, "the function '%s' is not in snake_case" % f.name)
-    if not f.macro:
-        check_parameters(src, first, f.params, f.name)
-    if closes - opens - 1 > LINES:
-        say('F4', opens, 'the body is %d lines, and %d is the most' % (closes - opens - 1, LINES))
-    check_assertions(src, f, closes - opens - 1)
-    if src.lines[opens - 1].strip() != '{':
-        say('L4', opens, "a function's opening bracket is alone on its line")
-    if src.lines[closes - 1].strip() != '}':
-        say('L4', closes, "a function's closing bracket is alone on its line")
+    def level(self):
+        return self.blocks[-1]['level'] + self.blocks[-1]['case'] + self.extra
 
-    tokens = tokens_of(code, f.open_at + 1, f.close_at)
-    blocks = [{'level': 1, 'case': 0, 'opened': 0, 'control': 0, 'do': False, 'coded': False, 'switch': False}]
-    state = {'extra': 0, 'chain': {}, 'allowed': set(), 'ended': 0}
+    def column(self, at):
+        return at - (self.code.rfind('\n', 0, at) + 1)
 
-    def level():
-        return blocks[-1]['level'] + blocks[-1]['case'] + state['extra']
-
-    def starts(at, expected):
-        n = src.line_of(at)
-        line = src.lines[n - 1]
-        column = at - (code.rfind('\n', 0, at) + 1)
-        if not line[:column].strip():
+    def starts(self, at, expected):
+        n = self.src.line_of(at)
+        column = self.column(at)
+        if not self.src.lines[n - 1][:column].strip():
             if column != 4 * expected:
-                say('L2', n, 'indented by %d, and its level is %d' % (column, expected))
-        elif n == state['ended']:
-            say('L1', n, 'more than one statement on the line')
+                self.say('L2', n, 'indented by %d, and its level is %d' % (column, expected))
+        elif n == self.ended:
+            self.say('L1', n, 'more than one statement on the line')
         return n
 
-    def coded():
-        block = blocks[-1]
+    def coded(self):
+        block = self.blocks[-1]
         if not block['coded'] and block.get('last'):
-            state['allowed'].add(block['last'] + 1)
+            self.allowed.add(block['last'] + 1)
         block['coded'] = True
 
-    def nested():
-        return sum(b['control'] for b in blocks) + state['extra']
+    def nested(self):
+        return sum(block['control'] for block in self.blocks) + self.extra
 
-    i = 0
-    while i < len(tokens):
-        word, at = tokens[i]
-        if word == '}':
-            block = blocks.pop() if len(blocks) > 1 else blocks[0]
-            n = src.line_of(at)
-            if src.lines[n - 1][:at - (code.rfind('\n', 0, at) + 1)].strip():
-                say('L4', n, 'a closing bracket is not first on its line')
-            elif at - (code.rfind('\n', 0, at) + 1) != 4 * block['opened']:
-                say('L2', n, 'a closing bracket is not at the level of what it closes')
-            state['extra'] = 0
-            i += 1
-            if block['do'] and i < len(tokens) and tokens[i][0] == 'while':
-                end = closing(code, tokens[i + 1][1])
-                check_bound(say, 'while', code[tokens[i + 1][1]:end + 1], n)
-                while i < len(tokens) and tokens[i][1] <= end + 1:
-                    i += 1
-            elif i < len(tokens) and src.line_of(tokens[i][1]) == n and tokens[i][0] != 'else':
-                say('L4', n, 'a closing bracket is followed by something that is not an else')
-            state['ended'] = 0
-            continue
-        if word == '{':
-            starts(at, level())
-            coded()
-            blocks.append({'level': level() + 1, 'case': 0, 'opened': level(), 'control': 0, 'do': False,
-                           'coded': False, 'switch': False})
-            state['extra'] = 0
-            i += 1
-            continue
-        if i + 2 < len(tokens) and tokens[i + 1][0] == ':' and tokens[i + 2][0] != ':' \
-                and re.match(r'[A-Za-z_]\w*\Z', word) and word not in ('case', 'default') \
-                and state['ended'] != src.line_of(at):
-            i += 2
-            continue
-        if word in ('case', 'default'):
-            blocks[-1]['case'] = 0
-            starts(at, level())
-            blocks[-1]['case'] = 1
-            while i < len(tokens) and tokens[i][0] != ':':
-                i += 1
-            i += 1
-            continue
-        if word in CONTROL or word in ('else', 'do'):
-            mine = level()
-            n = starts(at, mine)
-            last = at + len(word) - 1
-            kind = word
-            if word == 'else' and i + 1 < len(tokens) and tokens[i + 1][0] == 'if':
-                i += 1
-                kind = 'else if'
-            if kind != 'else' and kind != 'do':
-                last = closing(code, tokens[i + 1][1])
-                head = code[tokens[i + 1][1]:last + 1]
-                if kind != 'for' and ASSIGNS.search(head):
-                    say('L1', n, 'a condition and an assignment on one line')
-                if head.count('?') > 1:
-                    say('C2', n, 'nested or chained ternaries')
-                check_bound(say, kind, head, n)
-            if word == 'if':
-                state['chain'][mine] = 1
-            elif word == 'else':
-                state['chain'][mine] = state['chain'].get(mine, 1) + 1
-                if state['chain'][mine] == BRANCHES + 1:
-                    say('C1', n, 'more than %d branchings in one if' % BRANCHES)
-            if word != 'else' and nested() + 1 > DEPTH:
-                say('C1', n, 'conditional branchings nested %d deep, and %d is the most' % (nested() + 1, DEPTH))
-            while i < len(tokens) and tokens[i][1] <= last:
-                i += 1
-            if i < len(tokens) and tokens[i][0] == '{':
-                brace = tokens[i][1]
-                if src.line_of(brace) != src.line_of(last):
-                    say('L4', src.line_of(brace), 'an opening bracket is at the end of the line it belongs to')
-                elif src.lines[src.line_of(brace) - 1].rstrip()[-1:] != '{' and code[brace + 1:code.find('\n', brace)].strip():
-                    say('L4', src.line_of(brace), 'an opening bracket is not at the end of its line')
-                coded()
-                blocks.append({'level': mine + 1, 'case': 0, 'opened': mine, 'control': 1, 'do': kind == 'do',
-                               'coded': False, 'switch': kind == 'switch'})
-                state['extra'] = 0
-                i += 1
-            else:
-                if i < len(tokens) and src.line_of(tokens[i][1]) == src.line_of(last) and tokens[i][0] != ';':
-                    say('L1', n, 'a condition and its statement on one line')
-                coded()
-                state['extra'] += 1
-            state['ended'] = 0
-            continue
-        mine = level()
-        n = starts(at, mine)
-        end = at
-        depth = 0
-        while end < f.close_at:
-            c = code[end]
+    def skip_to(self, end):
+        while self.i < len(self.tokens) and self.tokens[self.i][1] <= end:
+            self.i += 1
+
+    def next_word(self):
+        return self.tokens[self.i][0] if self.i < len(self.tokens) else None
+
+    def close_block(self, at):
+        block = self.blocks.pop() if len(self.blocks) > 1 else self.blocks[0]
+        n = self.src.line_of(at)
+        if self.src.lines[n - 1][:self.column(at)].strip():
+            self.say('L4', n, 'a closing bracket is not first on its line')
+        elif self.column(at) != 4 * block['opened']:
+            self.say('L2', n, 'a closing bracket is not at the level of what it closes')
+        self.extra = 0
+        self.i += 1
+        if block['do'] and self.next_word() == 'while':
+            end = closing(self.code, self.tokens[self.i + 1][1])
+            check_bound(self.say, 'while', self.code[self.tokens[self.i + 1][1]:end + 1], n)
+            self.skip_to(end + 1)
+        elif self.i < len(self.tokens) and self.src.line_of(self.tokens[self.i][1]) == n \
+                and self.next_word() != 'else':
+            self.say('L4', n, 'a closing bracket is followed by something that is not an else')
+        self.ended = 0
+
+    def open_block(self, at):
+        self.starts(at, self.level())
+        self.coded()
+        self.blocks.append(block_of(self.level() + 1, self.level(), 0, False, False))
+        self.extra = 0
+        self.i += 1
+
+    def is_label(self, word, at):
+        tokens, i = self.tokens, self.i
+        return i + 2 < len(tokens) and tokens[i + 1][0] == ':' and tokens[i + 2][0] != ':' \
+            and re.match(r'[A-Za-z_]\w*\Z', word) and word not in ('case', 'default') \
+            and self.ended != self.src.line_of(at)
+
+    def case(self, at):
+        self.blocks[-1]['case'] = 0
+        self.starts(at, self.level())
+        self.blocks[-1]['case'] = 1
+        while self.next_word() not in (':', None):
+            self.i += 1
+        self.i += 1
+
+    def head(self, kind, n):
+        last = closing(self.code, self.tokens[self.i + 1][1])
+        text = self.code[self.tokens[self.i + 1][1]:last + 1]
+        if kind != 'for' and ASSIGNS.search(text):
+            self.say('L1', n, 'a condition and an assignment on one line')
+        if text.count('?') > 1:
+            self.say('C2', n, 'nested or chained ternaries')
+        check_bound(self.say, kind, text, n)
+        return last
+
+    def branches(self, word, own, n):
+        if word == 'if':
+            self.chain[own] = 1
+        elif word == 'else':
+            self.chain[own] = self.chain.get(own, 1) + 1
+            if self.chain[own] == BRANCHES + 1:
+                self.say('C1', n, 'more than %d branchings in one if' % BRANCHES)
+        if word != 'else' and self.nested() + 1 > DEPTH:
+            self.say('C1', n, 'conditional branchings nested %d deep, and %d is the most' % (self.nested() + 1, DEPTH))
+
+    def control(self, word, at):
+        own = self.level()
+        n = self.starts(at, own)
+        last, kind = at + len(word) - 1, word
+        if word == 'else' and self.i + 1 < len(self.tokens) and self.tokens[self.i + 1][0] == 'if':
+            self.i += 1
+            kind = 'else if'
+        if kind not in ('else', 'do'):
+            last = self.head(kind, n)
+        self.branches(word, own, n)
+        self.skip_to(last)
+        if self.next_word() == '{':
+            self.control_block(kind, own, last)
+        else:
+            if self.i < len(self.tokens) and self.src.line_of(self.tokens[self.i][1]) == self.src.line_of(last) \
+                    and self.next_word() != ';':
+                self.say('L1', n, 'a condition and its statement on one line')
+            self.coded()
+            self.extra += 1
+        self.ended = 0
+
+    def control_block(self, kind, own, last):
+        brace = self.tokens[self.i][1]
+        line = self.src.line_of(brace)
+        if line != self.src.line_of(last):
+            self.say('L4', line, 'an opening bracket is at the end of the line it belongs to')
+        elif self.src.lines[line - 1].rstrip()[-1:] != '{' and self.code[brace + 1:self.code.find('\n', brace)].strip():
+            self.say('L4', line, 'an opening bracket is not at the end of its line')
+        self.coded()
+        self.blocks.append(block_of(own + 1, own, 1, kind == 'do', kind == 'switch'))
+        self.extra = 0
+        self.i += 1
+
+    def end_of(self, at):
+        end, depth = at, 0
+        while end < self.f.close_at:
+            c = self.code[end]
             if c in '([{':
                 depth += 1
             elif c in ')]}':
@@ -609,70 +650,116 @@ def check_function(src, f):
             elif c == ';' and not depth:
                 break
             end += 1
-        text = ' '.join(code[at:end].split())
+        return end
+
+    def declaration(self, declares, text, n, end):
+        if self.blocks[-1]['switch']:
+            self.say('L5', n, 'a variable is declared in the block of a switch')
+        elif self.extra or self.blocks[-1]['coded']:
+            self.say('L5', n, 'a variable is declared after a statement of its block')
+        else:
+            self.blocks[-1]['last'] = self.src.line_of(end)
+        kind = [word for word in re.findall(r'[A-Za-z_]\w*', text) if word not in ('const', 'volatile', 'static')][:1]
+        if re.search(r'\(\s*\*', text.split('=')[0]) or (kind and kind[0] in FUNCTION_TYPES):
+            self.say('V4', n, "the local variable '%s' is a pointer to a function" % declares.group('name'))
+        if top_level(text, ','):
+            self.say('L5', n, 'more than one variable declared on a line')
+        name = declares.group('name')
+        if not SNAKE.match(name) and not (UPPER.match(name) and constant_in(declares)):
+            self.say('V1', n, "'%s' is not in snake_case" % name)
+
+    def expression(self, text, n):
+        self.coded()
+        if top_level(text, ','):
+            self.say('L1', n, 'several statements joined by a comma')
+        if len(ASSIGNS.findall(re.sub(r'\([^()]*\)|\[[^\]]*\]|\{[^{}]*\}', '', text))) > 1:
+            self.say('L1', n, 'several assignments on one line')
+        if text.count('?') > 1:
+            self.say('C2', n, 'nested or chained ternaries')
+        elif top_level(text, '?') and not re.search(r'(?<![=!<>])=(?!=)', text) and not text.startswith('return'):
+            self.say('C2', n, 'a ternary used to control the flow')
+
+    def statement(self, at):
+        n = self.starts(at, self.level())
+        end = self.end_of(at)
+        text = ' '.join(self.code[at:end].split())
         if text.startswith('goto') and re.match(r'goto\b', text):
-            say('C3', n, 'goto')
+            self.say('C3', n, 'goto')
         declares = not re.match(r'(?:return|goto|break|continue)\b', text) and DECLARES.match(text)
         if declares:
-            if blocks[-1]['switch']:
-                say('L5', n, 'a variable is declared in the block of a switch')
-            elif state['extra'] or blocks[-1]['coded']:
-                say('L5', n, 'a variable is declared after a statement of its block')
-            else:
-                blocks[-1]['last'] = src.line_of(end)
-            kind = [word for word in re.findall(r'[A-Za-z_]\w*', text) if word not in ('const', 'volatile', 'static')][:1]
-            if re.search(r'\(\s*\*', text.split('=')[0]) or (kind and kind[0] in FUNCTION_TYPES):
-                say('V4', n, "the local variable '%s' is a pointer to a function" % declares.group('name'))
-            if top_level(text, ','):
-                say('L5', n, 'more than one variable declared on a line')
-            name = declares.group('name')
-            if not SNAKE.match(name) and not (UPPER.match(name) and constant_in(declares)):
-                say('V1', n, "'%s' is not in snake_case" % name)
+            self.declaration(declares, text, n, end)
         elif text:
-            coded()
-            if top_level(text, ','):
-                say('L1', n, 'several statements joined by a comma')
-            if len(ASSIGNS.findall(re.sub(r'\([^()]*\)|\[[^\]]*\]|\{[^{}]*\}', '', text))) > 1:
-                say('L1', n, 'several assignments on one line')
-            if text.count('?') > 1:
-                say('C2', n, 'nested or chained ternaries')
-            elif top_level(text, '?') and not re.search(r'(?<![=!<>])=(?!=)', text) \
-                    and not text.startswith('return'):
-                say('C2', n, 'a ternary used to control the flow')
-        state['extra'] = 0
-        state['ended'] = src.line_of(end)
-        while i < len(tokens) and tokens[i][1] <= end:
-            i += 1
+            self.expression(text, n)
+        self.extra = 0
+        self.ended = self.src.line_of(end)
+        self.skip_to(end)
 
+    def walk(self):
+        while self.i < len(self.tokens):
+            word, at = self.tokens[self.i]
+            if word == '}':
+                self.close_block(at)
+            elif word == '{':
+                self.open_block(at)
+            elif self.is_label(word, at):
+                self.i += 2
+            elif word in ('case', 'default'):
+                self.case(at)
+            elif word in CONTROL or word in ('else', 'do'):
+                self.control(word, at)
+            else:
+                self.statement(at)
+
+
+def block_of(level, opened, control, do, switch):
+    return {'level': level, 'case': 0, 'opened': opened, 'control': control, 'do': do, 'coded': False,
+            'switch': switch}
+
+
+def check_function(src, f):
+    first, opens, closes = src.line_of(f.start), src.line_of(f.open_at), src.line_of(f.close_at)
+    if not SNAKE.match(f.name):
+        src.say('F2', first, "the function '%s' is not in snake_case" % f.name, f.name)
+    if not f.macro:
+        check_parameters(src, first, f.params, f.name)
+    if closes - opens - 1 > LINES:
+        src.say('F4', opens, 'the body is %d lines, and %d is the most' % (closes - opens - 1, LINES), f.name)
+    check_assertions(src, f, closes - opens - 1)
+    if src.lines[opens - 1].strip() != '{':
+        src.say('L4', opens, "a function's opening bracket is alone on its line", f.name)
+    if src.lines[closes - 1].strip() != '}':
+        src.say('L4', closes, "a function's closing bracket is alone on its line", f.name)
+    walk = Walk(src, f)
+    walk.walk()
     empty = blank_lines(src, opens + 1, closes - 1)
     for n in empty:
-        if n not in state['allowed']:
-            say('L6', n, 'an empty line inside a function')
-    for n in sorted(state['allowed'] - set(empty)):
-        say('L6', n, 'no empty line after the declarations')
+        if n not in walk.allowed:
+            src.say('L6', n, 'an empty line inside a function', f.name)
+    for n in sorted(walk.allowed - set(empty)):
+        src.say('L6', n, 'no empty line after the declarations', f.name)
 
 
-def check(path, text, declared):
+def file_faults(path, text, declared):
     src = Source(path, text)
     FUNCTION_TYPES.update(TYPED_POINTER.findall(src.code))
     functions, statements = file_scope(src)
     check_lines(src)
     check_file(src, functions)
     check_outside(src, statements, functions, declared)
-    advanced.check(src, functions, statements)
+    advanced.advanced_faults(src, functions, statements)
     for f in functions:
         check_function(src, f)
     return src.found
 
 
-def ours():
+def checked_files():
     return sorted(path for path in shared.ours(ROOT)
                   if path.endswith(('.c', '.h')) and not path.startswith('third_party/'))
 
 
 def prototypes():
     names = set()
-    for path in ours():
+    for path in checked_files():
         if path.endswith('.h'):
             src = Source(path, (ROOT / path).read_text(encoding='utf-8'))
             names.update(re.findall(r'\b([A-Za-z_]\w*)\s*\(', src.code))
@@ -694,7 +781,8 @@ PROVES = {
     'L6': 'int f(void)\n{\n    g();\n\n    return (0);\n}\n',
     'V1': 'typedef int age;\n',
     'V3': 'int f(char* name);\n',
-    'C1': 'int f(int a)\n{\n    while (a)\n        for (;;)\n            if (a)\n                g();\n    return (0);\n}\n',
+    'C1': 'int f(int a)\n{\n    while (a)\n        for (;;)\n            if (a)\n'
+          '                g();\n    return (0);\n}\n',
     'C2': 'int f(int a)\n{\n    a ? g() : h();\n    return (0);\n}\n',
     'C3': 'int f(void)\n{\n    goto out;\n    return (0);\n}\n',
     'G4': 'int counter;\n',
@@ -731,8 +819,10 @@ PROVES_IN_C = (
     ('V4', 'static void f(void)\n{\n    int (*pick)(int) = g;\n\n    pick(1);\n}\n'),
     ('C5', 'static void f(void)\n{\n    while (1)\n        g();\n}\n'),
     ('C5', 'static void f(void)\n{\n    do {\n        g();\n    } while (true);\n}\n'),
-    ('L5', 'static void f(int a)\n{\n    g();\n    if (a) {\n        g();\n        int b = a;\n\n        h(b);\n    }\n}\n'),
-    ('L5', 'static void f(int a)\n{\n    switch (a) {\n        case 1:\n            int b = a;\n\n            h(b);\n    }\n}\n'),
+    ('L5',
+     'static void f(int a)\n{\n    g();\n    if (a) {\n        g();\n        int b = a;\n\n        h(b);\n    }\n}\n'),
+    ('L5', 'static void f(int a)\n{\n    switch (a) {\n        case 1:\n            int b = a;\n\n'
+           '            h(b);\n    }\n}\n'),
 )
 PROVES_IN_HEADER = (
     ('G1', 'int f(void);\n'),
@@ -758,7 +848,8 @@ CLEAN = ('[[nodiscard]] static int add_them(int first, int second)\n{\n    int s
          '    for (int i = 0; i < 2; i++) {\n        int step = i;\n\n        sum += step;\n    }\n'
          '    while (sum > 10)\n        sum--;\n    switch (sum) {\n        case 1:\n            sum++;\n    }\n'
          '    return (sum);\n}\n\n#define POSITION_FIELDS { \\\n    float x; \\\n    float y; \\\n}\n')
-CLEAN_HEADER = ('[[nodiscard]] static inline int pick(int first)\n{\n    int second = first;\n\n    return (second);\n}\n\n'
+CLEAN_HEADER = ('[[nodiscard]] static inline int pick(int first)\n{\n    int second = first;\n\n'
+                '    return (second);\n}\n\n'
                 '#define SET(a, b) ((a) = (b))\nextern const int LIMIT;\nextern int (*const HANDLER)(int);\n'
                 'constexpr int COUNT = 4;\nstatic constexpr int (*PICK)(int) = pick;\nvoid set(char **words);\n'
                 'typedef int (*run_t)(int);\nstatic constexpr struct row { run_t run; } ROWS[] = {{pick}};\n')
@@ -781,11 +872,11 @@ def self_test():
     wrong = []
     for path, proves in (('x.h', PROVES.items()), ('x.c', PROVES_IN_C), ('x.h', PROVES_IN_HEADER)):
         for rule, text in proves:
-            if rule not in {f[2] for f in check(path, text, set())}:
+            if rule not in {f[2] for f in file_faults(path, text, set())}:
                 wrong.append('%s is not found in what infringes it' % rule)
-    stray = [f for f in check('x.h', noticed(CLEAN, 'X_H'), set()) if f[2] != 'H1']
-    stray += check('x.h', noticed(CLEAN_HEADER, 'X_H'), set())
-    stray += check('x.c', noticed(CLEAN_SOURCE), set())
+    stray = [f for f in file_faults('x.h', noticed(CLEAN, 'X_H'), set()) if f[2] != 'H1']
+    stray += file_faults('x.h', noticed(CLEAN_HEADER, 'X_H'), set())
+    stray += file_faults('x.c', noticed(CLEAN_SOURCE), set())
     if stray:
         wrong.append('clean C is reported: %s' % stray)
     return wrong
@@ -795,19 +886,20 @@ def main():
     wrong = self_test()
     if wrong:
         shared.die('the checker itself: %s' % '; '.join(wrong))
-    paths = ours()
+    paths = checked_files()
     declared = prototypes()
-    listed, faults = exceptions.listed(mine(exceptions.entries_of(CONFIG, 'style', ROOT)), 'style', RULES)
+    listed, faults = exceptions.listed(style_exceptions(exceptions.entries_of(CONFIG, 'style', ROOT)), 'style', RULES)
     found = []
     for path in paths:
-        found += check(path, (ROOT / path).read_text(encoding='utf-8'), declared)
+        found += file_faults(path, (ROOT / path).read_text(encoding='utf-8'), declared)
     kept = ['%s:%d: %s %s' % (path, line, rule, what) for path, line, rule, what, function in sorted(found)
             if not excused(listed, rule, path, function)]
     shared.report(kept + faults + exceptions.stale(listed), len(paths))
 
 
-def mine(entries):
-    return [entry for entry in entries if entry.get('rule') not in ELSEWHERE and not CHECKED.match(str(entry.get('rule')))]
+def style_exceptions(entries):
+    return [entry for entry in entries
+            if entry.get('rule') not in ELSEWHERE and not CHECKED.match(str(entry.get('rule')))]
 
 
 def excused(listed, rule, path, function):

@@ -66,14 +66,14 @@ The count reads the value only after the call, because before the call the value
 
 `counted` does these steps:
 
-1. `listed` reads the counted functions and their kinds. `listed` of `fail.py` reads the functions that can fail.
+1. `counted_effects` reads the counted functions and their kinds. `failing_calls` of `fail.py` reads the functions that can fail.
 2. `rewrite.each` gives a syntax tree for each compiled file `.c` of `src`, one tree for each different command: `.toolchain/docs/rewrite.py.md`.
 3. In each tree, `rewrite.found` finds the functions of the two lists that the file uses, and their declarations. It skips a function that the file defines, but not a callback.
    `rewrite.united` joins the trees of a file.
-4. `rewrite.copied` copies `src` and `include` into `<build>/leaks/tree`.
-5. `rewritten` writes the count and the layer of `fail.py` into each copy of a file that uses such a function.
+4. `rewrite.copy_area` copies `src` and `include` into `<build>/leaks/tree`.
+5. `counted_text` writes the count and the layer of `fail.py` into each copy of a file that uses such a function.
 
-Then `test.py` builds the copies and runs the cases, and `reported` writes the report: `.toolchain/docs/test.py.md`, *The leaks*.
+Then `test.py` builds the copies and runs the cases, and `report_leaks` writes the report: `.toolchain/docs/test.py.md`, *The leaks*.
 
 ## The count in a file
 
@@ -91,7 +91,7 @@ At the end of the file, the count writes these parts:
 - the writer of `rewrite.py`: `.toolchain/docs/rewrite.py.md`, *The writer*.
 
 Each program writes one line `<path> <counts>` for each file into the file of the variable `C23_LEAKS`.
-The line has a count for each kind, in the order of `listed`, and then the count of the calls of `realloc` with 0 bytes.
+The line has a count for each kind, in the order of `counted_effects`, and then the count of the calls of `realloc` with 0 bytes.
 `c23_counts_keep` of `.toolchain/runtime/counts.h` writes the line: `.toolchain/docs/counts.h.md`.
 
 Under `__wasm__`, the counts are in a chunk in the section `c23l`, with their number and the path of the file.
@@ -113,7 +113,7 @@ The file has no writer. The host of the module writes the line of each chunk at 
 
 ## The report
 
-`reported` adds the lines of each case, kind by kind. It writes one line for each fault, case after case:
+`report_leaks` adds the lines of each case, kind by kind. It writes one line for each fault, case after case:
 
 - `leaks: <case> keeps <number> <kind>`
 - `leaks: <case> gives back <number> <kind> that it did not take`
@@ -131,7 +131,7 @@ A line whose counts do not fit the kinds stops the report: `<file>: a line of <p
 Each exemption names the file of the cases in `path`, and a `kind`, and states a `why`. A `case` names one case of the file, and can contain `*`.
 An exemption can also name a `system`. Then the exemption is used and checked on that system alone.
 
-`reported` excuses a kept resource that an exemption matches. A case whose kept resources are all excused counts as exempt.
+`report_leaks` excuses a kept resource that an exemption matches. A case whose kept resources are all excused counts as exempt.
 An exemption with a fault excuses no resource.
 An exemption that excuses no kept resource is a fault, so a case that gives the resource back again loses its exemption.
 `.toolchain/docs/project.toml.md`, *Exceptions*, gives the keys and the faults.
@@ -156,13 +156,14 @@ An exemption that excuses no kept resource is a fault, so a case that gives the 
 
 | Function | Result |
 | --- | --- |
-| `listed(config, values)` | Gives the effects of each counted function, and the list of the kinds. An effect is a role, a kind, a place, and whether the function must fit a pointer. It reads the files of `[leaks] with`. |
+| `counted_effects(config, values)` | Gives the effects of each counted function, and the list of the kinds. An effect is a role, a kind, a place, and whether the function must fit a pointer. It reads the files of `[leaks] with`. |
 | `kinded(names, kind, acts)` | Adds the effects of one table `[leaks.kinds.<kind>]` to `names`. It stops on a key or a place that does not fit. |
 | `fitted(name, effects, returned, parameters)` | Stops if a place of a function does not fit its declaration. |
 | `tested(effect, kinds)` | Gives the line that counts one effect, when its value is not zero. |
-| `wrapped(name, effects, kinds, declaration)` | Gives the `static` function that counts the calls of a function. |
-| `rewritten(text, path, used, ends, declared, names, kinds, outer)` | Gives a file with its count, inside `outer`, the layer of `fail.py`. |
+| `counter_of(name, effects, kinds, declaration)` | Gives the `static` function that counts the calls of a function. |
+| `counted_text(text, path, used, ends, declared, names, kinds, outer)` | Gives a file with its count, inside `outer`, the layer of `fail.py`. |
 | `counted(config, values)` | Writes the copies with the counts and the layers, as *The steps* tells. It gives the files that count, and the kinds. |
 | `added(path, files, slots)` | Gives the counts of one case, added kind by kind from the lines of its file. |
-| `excused(listed, system, case, file, kind)` | Tells if `listed` holds an exemption for this kept resource of the case `case` of the file `file` on this system, and counts the match. |
-| `reported(files, kinds, cases, excepted, system)` | Writes the report, as *The report* tells. `cases` gives the name, the file of the case and the file of the lines of each case. |
+| `excused(listed, system, case, file, kind)` | Tells if `counted_effects` holds an exemption for this kept resource of the case `case` of the file `file` on this system, and counts the match. |
+| `report_leaks(files, kinds, cases, excepted, system)` | Writes the report, as *The report* tells. `cases` gives the name, the file of the case and the file of the lines of each case. |
+| `pointer(kind)` | Tells if a type is a pointer, without its qualifiers. |

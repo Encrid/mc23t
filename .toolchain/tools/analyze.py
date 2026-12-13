@@ -62,9 +62,9 @@ def flags_of(command, zig):
     return kept
 
 
-def jobs_of(config, values, zig):
+def tidy_jobs(config, values, zig):
     system = system_of(zig, values)
-    return [(command[-1], system + flags_of(command, zig)) for command, _ in rewrite.sources(config, values).values()]
+    return [(command[-1], system + flags_of(command, zig)) for command, _ in rewrite.dump_jobs(config, values).values()]
 
 
 def faults_of(tidy, root, source, flags):
@@ -76,7 +76,8 @@ def faults_of(tidy, root, source, flags):
         if not m:
             continue
         path = Path(m.group('path'))
-        path = path.resolve().relative_to(root).as_posix() if path.is_absolute() and path.resolve().is_relative_to(root) \
+        inside = path.is_absolute() and path.resolve().is_relative_to(root)
+        path = path.resolve().relative_to(root).as_posix() if inside \
             else path.as_posix().removeprefix('./')
         if path.startswith(('src/', 'include/')):
             for check in m.group('check').split(','):
@@ -98,13 +99,14 @@ def main():
     args = shared.arguments()
     config, values = build.prepared(args)
     root = Path(values['root'])
-    folder = fetch.llvm_found(config['llvm']) or die('LLVM %s is not fetched: run fetch --llvm' % config['llvm']['version'])
+    folder = fetch.llvm_found(config['llvm']) or die('LLVM %s is not fetched: run fetch --llvm'
+                                                     % config['llvm']['version'])
     tidy = (Path(folder) / ('clang-tidy.exe' if os.name == 'nt' else 'clang-tidy')).as_posix()
     jobs = []
     for target in config['targets']:
         args.target = target
         mine, chosen = build.prepared(args)
-        jobs += jobs_of(mine, chosen, chosen['zig'])
+        jobs += tidy_jobs(mine, chosen, chosen['zig'])
     with concurrent.futures.ThreadPoolExecutor(values['jobs']) as pool:
         found = sorted(set(fault for faults in pool.map(lambda job: faults_of(tidy, root, *job), jobs)
                            for fault in faults))

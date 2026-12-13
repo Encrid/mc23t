@@ -7,7 +7,7 @@ It reads the files that `ours` gives, so no rule of `layout.py` applies to a fil
 
 | Function | Result |
 | --- | --- |
-| `own(root)` | Checks the parts with `owned` of `build.py`. Gives the guides of `[check] guides`, the readme of each part, the needed files, and the folders of `[check] folders`. |
+| `own(root)` | Checks the parts with `check_parts` of `build.py`. Gives the guides of `[check] guides`, the readme of each part, the needed files, and the folders of `[check] folders`. |
 | `faults(root, paths)` | Gives the faults of the tree. |
 | `main()` | Runs the check. |
 
@@ -26,7 +26,7 @@ The layout allows only the paths of this table.
 | `project.py`, `.toolchain/project.toml`, `readme.md` | Needed. |
 | `architecture.md` | The map of the project. |
 | `toolchain.yml` in `.github/workflows` | The workflow of the template, which runs the cases of the toolchain. A project does not need it, so this document names no path of it. |
-| `docs/contributing/<name>.md`, for each name of `GUIDES`: `agreement`, `coding_style`, `commits`, `decisions`, `documentation_style`, `needs`, `pull_request` and `tests` | Needed. |
+| `docs/contributing/<name>.md`, for each name of `GUIDES`: `agreement`, `coding_style`, `coding_style_python`, `commits`, `decisions`, `documentation_style`, `needs`, `pull_request` and `tests` | Needed. |
 | `docs/contributing/<name>`, for each name of `[check] guides` | A guide of the project. `agreement.md` is not needed if `[check] without` names `cla`: `.toolchain/docs/check.py.md`, *Without*. |
 | Each path of `[check] files` | Needed. A file of the project, for example its manifest. |
 | `<folder>/**`, for each folder of `[check] folders` | Any file. |
@@ -91,7 +91,7 @@ The messages are:
 
 ## The parts
 
-Before it reads the tree, `layout.py` checks `[parts]` and the key `part` of each artifact with `owned` of `build.py`.
+Before it reads the tree, `layout.py` checks `[parts]` and the key `part` of each artifact with `check_parts` of `build.py`.
 Thus `python project.py check` stops for each message of `.toolchain/docs/project.toml.md`, *[parts]*, before a build does.
 For example, it stops with `layout.py: no part <part>; the parts: <parts>` for a part in `uses` that the project does not state.
 

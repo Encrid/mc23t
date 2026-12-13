@@ -6,7 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from shared import arguments, config, report
+from shared import arguments, config_of, report
 
 CI, CLA, TOOLCHAIN = '.github/workflows/ci.yml', '.github/workflows/cla.yml', '.github/workflows/toolchain.yml'
 ROW = re.compile(r'^\s*- target: (\S+)\s*\n\s*runner: (\S+)\s*\n\s*architecture: (\S+)\s*$', re.M)
@@ -76,7 +76,8 @@ def faults(root, settings, answers=None):
     rulesets = [ruleset for ruleset in rulesets if ruleset]
     work, release = branches['work'], branches['release']
     found += rule_faults(work, ruleset_of(rulesets, ['refs/heads/' + work]),
-                         PROTECTS + ('required_linear_history', 'pull_request', 'required_status_checks'), 'rebase', checks)
+                         PROTECTS + ('required_linear_history', 'pull_request',
+                                     'required_status_checks'), 'rebase', checks)
     found += rule_faults(release, ruleset_of(rulesets, ['refs/heads/' + release, '~DEFAULT_BRANCH']),
                          PROTECTS + ('pull_request', 'required_status_checks'), 'merge', checks)
     if cla:
@@ -92,7 +93,7 @@ def faults(root, settings, answers=None):
 def main():
     args = arguments('--answers')
     answers = json.loads(Path(args.answers).read_text(encoding='utf-8')) if args.answers else None
-    found, unread = faults(args.root, config(args.root), answers)
+    found, unread = faults(args.root, config_of(args.root), answers)
     for name in unread:
         print('not read with this token: %s' % name)
     report(found, 1, 'repositories')

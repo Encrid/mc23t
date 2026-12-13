@@ -7,14 +7,14 @@
 
 | Function | Result |
 | --- | --- |
-| `listed(path)` | Reads a list. It gives the keys of the list and the digest of each file of the list. |
+| `list_digests(path)` | Reads a list. It gives the keys of the list and the digest of each file of the list. |
 | `copies(found)` | Gives each copy to write, with its bytes. It stops if a file is not as its list states. |
 | `take(config, values)` | Takes each dependency, and writes what it took. |
 
 ## Lists
 
 A line of a list is `<key> <value>`, or `<digest>  <file>`.
-`listed` reads a line as a digest if its first word has 64 hexadecimal digits.
+`list_digests` reads a line as a digest if its first word has 64 hexadecimal digits.
 An empty line does not count.
 
 ## take

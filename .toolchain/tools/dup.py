@@ -6,7 +6,7 @@ import re
 
 import exceptions
 import prose
-from shared import arguments, config, report
+from shared import arguments, config_of, report
 
 CITATION = re.compile(r'`[^`\n]*\.md`(?:,\s*\*[^*\n]+\*)?')
 PUNCTUATION = re.compile(r'[^a-z0-9]')
@@ -26,7 +26,7 @@ def words(sentence):
     return found
 
 
-def units(lines):
+def sentences_of(lines):
     text = list(lines)
     for start, end, _ in prose.blocks(lines):
         text[start:end + 1] = [''] * (end + 1 - start)
@@ -46,30 +46,30 @@ def quoted(places):
 def shared_runs(units_by_file, size):
     grams = collections.defaultdict(dict)
     for name, found in sorted(units_by_file.items()):
-        for line, words, held in found:
-            for i in range(len(words) - size + 1):
+        for line, said_words, held in found:
+            for i in range(len(said_words) - size + 1):
                 span = held[i] if len(set(held[i:i + size])) == 1 else ''
-                grams[' '.join(words[i:i + size])].setdefault((name, line), set()).add(span)
+                grams[' '.join(said_words[i:i + size])].setdefault((name, line), set()).add(span)
 
-    def shared(words, i):
-        return len({name for name, _ in grams[' '.join(words[i:i + size])]}) > 1
+    def shared(said_words, i):
+        return len({name for name, _ in grams[' '.join(said_words[i:i + size])]}) > 1
 
     runs = {}
     for name, found in sorted(units_by_file.items()):
-        for line, words, _ in found:
+        for line, said_words, _ in found:
             i = 0
-            while i <= len(words) - size:
-                if not shared(words, i):
+            while i <= len(said_words) - size:
+                if not shared(said_words, i):
                     i += 1
                     continue
                 end = i
-                while end < len(words) - size and shared(words, end + 1):
+                while end < len(said_words) - size and shared(said_words, end + 1):
                     end += 1
                 places = {}
                 for k in range(i, end + 1):
-                    for place, spans in grams[' '.join(words[k:k + size])].items():
+                    for place, spans in grams[' '.join(said_words[k:k + size])].items():
                         places.setdefault(place, set()).update(spans)
-                run = ' '.join(words[i:end + size])
+                run = ' '.join(said_words[i:end + size])
                 runs[(run, tuple(sorted(places)))] = places
                 i = end + 1
     kept = [(run, set(places)) for (run, _), places in runs.items() if not quoted(places)]
@@ -93,12 +93,12 @@ def scopes(documents):
 
 def main():
     root = arguments().root
-    settings = config(root)
+    settings = config_of(root)
     documents = prose.documents(root)
     listed, wrong = exceptions.listed(exceptions.entries_of(settings, 'dup'), 'dup', ('dup',))
     faults = []
     for scope in scopes(documents):
-        found = shared_runs({path: units(lines) for path, lines in scope.items()}, settings['dup']['words'])
+        found = shared_runs({path: sentences_of(lines) for path, lines in scope.items()}, settings['dup']['words'])
         faults += ['%s: %s' % (', '.join('%s:%d' % place for place in places), run)
                    for run, places in sorted(found, key=lambda item: item[1]) if not excused(places, listed)]
     report(faults + wrong + exceptions.stale(listed), len(documents), 'documents')

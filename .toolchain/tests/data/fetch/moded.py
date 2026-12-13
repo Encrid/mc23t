@@ -19,5 +19,5 @@ with zipfile.ZipFile(archive, 'w') as packed:
         member.external_attr = mode << 16
         packed.writestr(member, 'x')
 fetch.fetched(archive.as_uri(), hashlib.sha256(archive.read_bytes()).hexdigest(), case / 'out',
-              dict(shared.config(case)['fetch'], archives=case / 'archives'))
+              dict(shared.config_of(case)['fetch'], archives=case / 'archives'))
 print(os.stat(case / 'out' / 'tools' / sys.argv[3]).st_mode & 0o100 != 0)

@@ -12,6 +12,9 @@
 | `sent(proc, name)` | Sends the signal `name` to the command. |
 | `drained(screen)` | Reads the screen of a console until the screen closes, and drops the text. |
 | `Console(argv, root, env, grouped)` | Starts a command on a console of its own, on Windows. With `grouped`, the command gets a process group of its own. |
+| `console_types()` | Gives the structures of Windows that `Console` needs: the size of a console, the start of a process and its handles. |
+| `kernel(coord)` | Gives `kernel32.dll` with the types of the arguments of each function that `Console` calls. |
+| `environment_block(env)` | Gives the variables of `env` as a block of Windows, in the order of their names in uppercase, or nothing with no `env`. |
 
 ## The start
 
