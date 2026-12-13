@@ -1,6 +1,6 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import hashlib
 import sys
 from pathlib import Path
@@ -15,7 +15,9 @@ folder = case / 'archives' / digest
 folder.mkdir(parents=True)
 if held == 'archive':
     (folder / archive.name).write_bytes(archive.read_bytes())
+if held == 'changed':
+    (folder / archive.name).write_bytes(b'not the archive')
 if held == 'part':
     (folder / (archive.name + '.part')).write_bytes(b'xyz')
 url = (archive if address == 'archive' else case / 'gone' / archive.name).as_uri()
-print(fetch.kept(url, digest, folder, shared.config(case)['fetch']['timeout']).name)
+print(fetch.shared_archive(url, digest, folder, shared.config_of(case)['fetch']['timeout']).name)

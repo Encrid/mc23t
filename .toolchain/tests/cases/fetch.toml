@@ -76,3 +76,33 @@ name = "a project in a folder of another repository keeps its own archives"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/archives.py", "{root}/.toolchain/tools", "{case}", "inner"]
 claims = { status = 0, line = ["main/inner/build/archives"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/archives.py", "{root}/.toolchain/tools", "{case}", "worktree"] }
+
+[[case]]
+name = "an archive in the shared folder with a different digest is downloaded again"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/kept.py", "{root}/.toolchain/tools", "{case}", "{root}/.toolchain/tests/data/fetch/sample.zip", "changed", "archive"]
+claims = { status = 0, has = ["sample.zip in the archives has a different sha256: downloading it again"], line = ["sample.zip"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/kept.py", "{root}/.toolchain/tools", "{case}", "{root}/.toolchain/tests/data/fetch/sample.zip", "archive", "archive"] }
+
+[[case]]
+name = "a tar archive with a file outside its folder stops"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/tarred.py", "{root}/.toolchain/tools", "{case}", "../outside.txt"]
+claims = { status = 1, has = ["tarred.py: sample.tar.gz: ", "outside.txt"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/tarred.py", "{root}/.toolchain/tools", "{case}", "inside.txt"] }
+
+[[case]]
+name = "a tar archive unpacks into its folder"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/tarred.py", "{root}/.toolchain/tools", "{case}", "inside.txt"]
+claims = { status = 0, line = ["['inside.txt']"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/tarred.py", "{root}/.toolchain/tools", "{case}", "../outside.txt"] }
+
+[[case]]
+name = "a zig with no stamp of its digest is not used"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/zigged.py", "{root}/.toolchain/tools", "{case}", "none"]
+claims = { status = 0, line = ["not found"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/zigged.py", "{root}/.toolchain/tools", "{case}", "pinned"] }
+
+[[case]]
+name = "a zig with the stamp of a different digest is not used"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/zigged.py", "{root}/.toolchain/tools", "{case}", "other"]
+claims = { status = 0, line = ["not found"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/zigged.py", "{root}/.toolchain/tools", "{case}", "pinned"] }

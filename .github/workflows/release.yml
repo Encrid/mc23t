@@ -7,21 +7,65 @@ on:
 permissions: {}
 
 jobs:
-  draft:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 60
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+    env:
+      TAG: ${{ github.ref_name }}
+      PYTHONUNBUFFERED: '1'
+    defaults:
+      run:
+        shell: bash
     steps:
-      - name: Draft the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          REPO: ${{ github.repository }}
-        run: gh release create "$TAG" --repo "$REPO" --draft --verify-tag --title "$TAG" --notes "$TAG"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The tag
+        run: |
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          if [ "$(git cat-file -t "refs/tags/$TAG")" != tag ]; then echo "$TAG is not an annotated tag"; exit 1; fi
+          commit=$(git rev-list -n 1 "refs/tags/$TAG")
+          if ! git merge-base --is-ancestor "$commit" origin/main; then echo "$TAG is not on main"; exit 1; fi
+          if [ "$(git rev-list --parents -n 1 "$commit" | wc -w)" -lt 3 ]; then echo "$TAG is not on a merge commit"; exit 1; fi
+          if [ "$(git tag -l --format='%(contents:subject)' "$TAG")" != "$TAG" ]; then echo "the message of $TAG does not start with its name"; exit 1; fi
+          if [ -z "$(git tag -l --format='%(contents:body)' "$TAG" | tr -d '[:space:]')" ]; then echo "the message of $TAG has no release notes"; exit 1; fi
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: Mode
+        id: mode
+        run: python .toolchain/tools/release.py >> "$GITHUB_OUTPUT"
+      - name: Runner
+        if: steps.mode.outputs.mode == 'project'
+        run: |
+          python .toolchain/tools/ci_setup.py --target x86_64-linux-gnu > "$RUNNER_TEMP/runner.sh"
+          bash -e "$RUNNER_TEMP/runner.sh"
+      - name: Fetch
+        if: steps.mode.outputs.mode == 'project'
+        run: python project.py fetch
+      - name: Check
+        if: steps.mode.outputs.mode == 'project'
+        run: python project.py check
+      - name: Test
+        if: steps.mode.outputs.mode == 'project'
+        run: python project.py test
+      - name: Fetch the toolchain
+        if: steps.mode.outputs.mode == 'template'
+        run: |
+          python project.py fetch --toolchain
+          python project.py fetch --toolchain --llvm
+      - name: Test the toolchain
+        if: steps.mode.outputs.mode == 'template'
+        run: python project.py test --toolchain
 
   pack:
-    needs: draft
+    needs: verify
+    if: needs.verify.outputs.mode == 'project'
     strategy:
       fail-fast: false
       matrix:
@@ -35,7 +79,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
-      contents: write
+      contents: read
     env:
       TAG: ${{ github.ref_name }}
     defaults:
@@ -49,30 +93,32 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.architecture }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: build/zig-cache/global
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ matrix.target }}
       - name: Runner
         run: |
-          python .toolchain/tools/runner.py --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
+          python .toolchain/tools/ci_setup.py --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
       - name: Fetch
         run: python project.py fetch
       - name: Pack
         run: python project.py pack --target ${{ matrix.target }} --tag "$TAG"
-      - name: Upload
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: gh release upload "$TAG" build/*.zip --repo "$REPO"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pack-${{ matrix.target }}
+          path: build/*.zip
+          if-no-files-found: error
 
-  publish:
-    needs: pack
+  join:
+    needs: [verify, pack]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.pack.result == 'success' || needs.pack.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
+    env:
+      TAG: ${{ github.ref_name }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -80,22 +126,68 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'
-      - name: Publish the release with the digests of its archives
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.verify.outputs.mode == 'project'
+        with:
+          pattern: pack-*
+          path: assets
+          merge-multiple: true
+      - name: Zip the files of the template
+        if: needs.verify.outputs.mode == 'template'
+        env:
+          NAME: ${{ github.event.repository.name }}
+        run: |
+          mkdir release
+          git archive --format=zip --prefix="$NAME-$TAG/" -o "release/$NAME-$TAG.zip" HEAD
+          (cd release && sha256sum *.zip > sha256.txt)
+          echo "$TAG" > release/title.txt
+          echo true > release/latest.txt
+      - name: Join the zips of a part
+        if: needs.verify.outputs.mode == 'project'
+        run: |
+          joined=$(python project.py join --tag "$TAG" --out assets)
+          mkdir release
+          if [ -z "$joined" ]; then
+            mv assets/*.zip release/
+            echo "$TAG" > title.txt
+            echo true > latest.txt
+          else
+            name=$(basename "$joined" .zip)
+            mv "$joined" release/
+            echo "$name v${TAG##*-v}" > title.txt
+            echo false > latest.txt
+          fi
+          (cd release && sha256sum *.zip > sha256.txt)
+          mv title.txt latest.txt release/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+
+  publish:
+    needs: join
+    if: ${{ !cancelled() && needs.join.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release
+          path: release
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: release/*.zip
+      - name: Publish the release with its notes and the digests of its archives
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
-          gh release download "$TAG" --repo "$REPO" --dir assets --pattern '*.zip'
-          joined=$(python project.py join --tag "$TAG" --out assets)
-          if [ -z "$joined" ]; then
-            (cd assets && sha256sum *.zip > sha256.txt)
-            gh release upload "$TAG" assets/sha256.txt --repo "$REPO"
-            gh release edit "$TAG" --repo "$REPO" --draft=false
-            exit 0
-          fi
-          name=$(basename "$joined" .zip)
-          for zip in assets/"$name"-*.zip; do gh release delete-asset "$TAG" "${zip#assets/}" --repo "$REPO" --yes; done
-          (cd assets && sha256sum "$name.zip" > sha256.txt)
-          gh release upload "$TAG" "$joined" assets/sha256.txt --repo "$REPO"
-          gh release edit "$TAG" --repo "$REPO" --title "$name v${TAG##*-v}" --draft=false --latest=false
+          gh release create "$TAG" --repo "$REPO" --verify-tag --notes-from-tag \
+            --title "$(cat release/title.txt)" --latest="$(cat release/latest.txt)" release/*.zip release/sha256.txt

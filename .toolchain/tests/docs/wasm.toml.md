@@ -1,7 +1,7 @@
 # .toolchain/tests/cases/wasm.toml
 
 The group `wasm` checks the probes of `test --branches` and the counts of `test --leaks` in a wasm module.
-Its one case is a table. It copies the files of the preset `wasm_module` and the files of `.toolchain/tests/data/wasm` into a project in `{case}/proj`.
+Its one case is a table. It copies the files of `.toolchain/tests/data/wasm` into a project in `{case}/proj`, with the 3 files of `config` in `.toolchain/config`.
 Then it runs `tools/drive.py` of `.toolchain/tests/data/wasm`, which fetches the sources of the project 1 time, and answers each row.
 
 `drive.py` reads 1 line for each row: a run, and the words of `-k`. `build` runs `build.py`, `branches` runs `test.py --branches`, and `leaks` runs `test.py --leaks`.
@@ -10,13 +10,16 @@ It writes the line of the group `stand_in` and the last line of the run, then th
 
 The run `fail` builds the module of `test --branches` 1 time, and keeps it. Then `tools/host.py` runs it, as a host of wasm modules does.
 The words after `fail` are the plan: each word `<name>=<value>` goes into the text of `C23_FAIL`, after a space, and `part:<name>` gives the text of `C23_FAIL_PART`.
-`host.py` loads `wasmtime` of the source `bb_wasm`, and starts an instance with no import. It writes the plan into the area, and calls `pick(1)`, `pick(2)` and `pick(3)`.
+`host.py` loads the library of the source `wasmtime`, and starts an instance with no import. It writes the plan into the area, and calls `pick(1)`, `pick(2)` and `pick(3)`.
 Then it writes `pick:` and the 3 results, and `plan:` and the text of `C23_FAIL` that the module holds after the calls.
 `area.py` reads the module as a host reads it: the global `c23b_outcomes`, the area, and each chunk: `.toolchain/docs/outcomes.h.md`, *A host of wasm modules*.
 
 | File | Content |
 | --- | --- |
 | `project.toml` | The artifact `probe` of the kind `wasm_module`, from `src/heap.c` and `src/probe.c`, and the test program `stand_in`. |
+| `config/wasm_sources.toml` | The source `wasmtime`: the release `v48.0.5` of its C API. |
+| `config/wasm_targets.toml` | For each target, the archive of `wasmtime`, its top folder and its sha256. `x86_64-windows-gnu` takes the build of `mingw`. |
+| `config/wasm_kinds.toml` | The variables `wasm_simd` and `wasm_compile`, and the kind `wasm_module`: the step `each` compiles each source, and one step links the module with `-Wl,--no-entry`. |
 | `src/heap.c` | `malloc` and `free` of the module. `malloc` gives bytes of a static array. |
 | `src/probe.c` | The export `pick`, which takes a block with `malloc`, tests it, and frees it. Thus its file gets the layer of `fail` and the count of `memory`. |
 | `tests/stand_in.c` | A stand-in of a host. It gives bytes 1 to `c23_outcomes_keep`, for the first byte and the number of bytes of its arguments, and writes `kept` or `refused`. |
@@ -38,4 +41,5 @@ Then it writes `pick:` and the 3 results, and `plan:` and the text of `C23_FAIL`
 ## Limits
 
 `host.py` does only the steps 1 and 2 of the host. The stand-in gives the bytes that a host reads at the end of an instance.
-The run `fail` needs `wasmtime` in the release of `bb_wasm` for the target of the machine.
+The run `fail` needs the C API of `wasmtime` for the target of the machine.
+`wasmtime` has no build of its C API for `aarch64-windows-gnu`, so that target takes the build of `aarch64-windows`. `host.py` loads its DLL with `ctypes`, which needs no library of C of the build.

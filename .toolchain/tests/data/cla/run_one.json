@@ -1,0 +1,21 @@
+{
+  "GET /pulls?state=open&per_page=100&head=ann%3Afix": [
+    {
+      "user": {
+        "login": "ann",
+        "id": 1
+      },
+      "number": 7,
+      "head": {
+        "sha": "abc"
+      }
+    }
+  ],
+  "signed": [
+    {
+      "name": "ann",
+      "id": 1
+    }
+  ],
+  "POST /statuses/abc": {}
+}

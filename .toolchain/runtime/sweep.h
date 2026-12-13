@@ -1,11 +1,13 @@
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef SWEEP_H
     #define SWEEP_H
 
+    #include <assert.h>
+    #include <stdint.h>
     #include <stdio.h>
     #include <stdlib.h>
     #include <string.h>
@@ -19,10 +21,12 @@ int putenv(char *text);
 static inline void sweep_plan(const char *calls)
 {
     static char plan[256];
-    static unsigned turn;
+    static uint32_t turn;
 
+    assert(calls);
     turn++;
-    snprintf(plan, sizeof(plan), "C23_FAIL= turn=%u %s told=0", turn, calls);
+    (void)snprintf(plan, sizeof(plan), "C23_FAIL= turn=%u %s told=0", turn,
+        calls);
     #ifdef _WIN32
     _putenv(plan);
     #else
@@ -30,15 +34,15 @@ static inline void sweep_plan(const char *calls)
     #endif
 }
 
-static inline void sweep_refuse(const char *call, unsigned at)
+static inline void sweep_refuse(const char *call, uint32_t at)
 {
     char calls[128];
 
-    snprintf(calls, sizeof(calls), "%s=%u", call, at);
+    (void)snprintf(calls, sizeof(calls), "%s=%u", call, at);
     sweep_plan(calls);
 }
 
-static inline bool sweep_is_refused(void)
+[[nodiscard]] static inline bool sweep_is_refused(void)
 {
     const char *all = getenv("C23_FAIL");
 

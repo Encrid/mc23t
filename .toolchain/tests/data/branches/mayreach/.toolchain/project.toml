@@ -9,6 +9,7 @@ sources = ["src/*.c"]
 include = ["src"]
 
 [[branches.exception]]
+rule = "branches"
 path = "src/defend.c"
 line = 10
 col = 9

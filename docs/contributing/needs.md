@@ -21,4 +21,6 @@ This document gives the needs of the project.
 
 ## The needs of a project
 
-A project can add needs of its own below the table, each with its meaning.
+A project keeps the table above as it is, and gives its own needs in a table of its own, below this section.
+Each row of that table gives a need and its meaning. A row can name a need above, and tell what it asks of the project.
+Thus an update of the template changes the table above, and keeps the needs of the project.

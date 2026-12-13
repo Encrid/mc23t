@@ -1,6 +1,6 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import subprocess
 import sys
 from pathlib import Path
@@ -21,4 +21,4 @@ if where == 'worktree':
 if where == 'inner':
     (main / 'inner').mkdir()
     shared.HERE = main / 'inner'
-print(fetch.archives({'archives': 'build/archives'}).relative_to(case).as_posix())
+print(fetch.archive_folder({'archives': 'build/archives'}).relative_to(case).as_posix())

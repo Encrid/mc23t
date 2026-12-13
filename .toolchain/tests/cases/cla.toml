@@ -21,3 +21,33 @@ name = "a decision with too few values"
 run = ["{python}", "{root}/.toolchain/tools/cla.py", "--decide", "ann"]
 claims = { status_not = 0, has = ["usage: cla.py --decide <author> <signed> [<by> <said>]"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/cla.py", "--decide", "ann", "bob"] }
+
+[[case]]
+name = "a pull request of an author who signed"
+run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "signed.json", "comment_other.json", "{root}/.toolchain/tools/cla.py"]
+claims = { status = 0, line = ["asked: POST /statuses/abc success: ann has signed cla.md"], lacks = ["asked: POST /issues/7/comments"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "unsigned.json", "comment_other.json", "{root}/.toolchain/tools/cla.py"] }
+
+[[case]]
+name = "an author who has not signed gets the question"
+run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "unsigned.json", "comment_other.json", "{root}/.toolchain/tools/cla.py"]
+claims = { status = 0, order = ["asked: POST /issues/7/comments", "asked: POST /statuses/abc failure: ann has not signed cla.md"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "asked.json", "comment_other.json", "{root}/.toolchain/tools/cla.py"] }
+
+[[case]]
+name = "the question comes only once"
+run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "asked.json", "comment_other.json", "{root}/.toolchain/tools/cla.py"]
+claims = { status = 0, line = ["asked: POST /statuses/abc failure: ann has not signed cla.md"], lacks = ["asked: POST /issues/7/comments"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "unsigned.json", "comment_other.json", "{root}/.toolchain/tools/cla.py"] }
+
+[[case]]
+name = "the sentence of the author records the signature"
+run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "record.json", "comment_signs.json", "{root}/.toolchain/tools/cla.py"]
+claims = { status = 0, order = ["asked: POST /git/refs", "asked: PUT /contents/signatures.json", "asked: POST /statuses/abc success: ann signs cla.md"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "record.json", "comment_bob.json", "{root}/.toolchain/tools/cla.py"] }
+
+[[case]]
+name = "a run with no open pull request"
+run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "run_none.json", "run.json", "{root}/.toolchain/tools/cla.py"]
+claims = { status = 0, line = ["no open pull request has this commit"], lacks = ["asked: POST /statuses/abc"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "run_one.json", "run.json", "{root}/.toolchain/tools/cla.py"] }

@@ -6,7 +6,7 @@ The persons who write and review a document check the other rules. `docs/contrib
 ## The documents
 
 `prose.py` checks `readme.md`, each file `docs/**.md` and each file `.toolchain/docs/**.md`.
-It does not check `license` and `cla.md`, because they are legal texts.
+It does not check the files of `LICENSES` and `cla.md`, because they are legal texts.
 
 ## Functions
 
@@ -17,6 +17,7 @@ It does not check `license` and `cla.md`, because they are legal texts.
 | `units(lines)` | Gives each paragraph, each item of a list and each cell of a table, with its first line. |
 | `faults(lines, limits, tags)` | Gives the faults of a document. `tags` is the list of the tags of the blocks of code. |
 | `readme(lines, name, most, needed)` | Gives the faults of a readme whose title is `name`, and which needs the sections of `needed`. |
+| `section_text(lines, start)` | Gives the text of a section, from the line after its title to the next title. |
 | `main()` | Runs the check. |
 
 ## The limits
@@ -61,7 +62,8 @@ Standard Readme is a specification of the readme of a project: https://github.co
 2. The description is the first line with text after the title. It is not a heading.
 3. The description has at most `[prose] description` characters.
 4. The sections follow the order of Standard Readme. A section starts with `##`.
-5. The readme has the sections Install, Usage, Contributing and License.
+5. The readme has the sections Security, Install, Usage, Contributing and License.
+6. The section Security gives a link where a person reports a vulnerability in private. The section Contributing gives a link where a person reports a bug.
 
 The readme of a part, `docs/usage/<folder>.md`, follows the same rules, with 2 changes.
 Its title is `# <name>` with the `name` of the part. It needs only the sections Install and Usage.
@@ -81,6 +83,7 @@ The messages are:
 - `readme.md:<line>: <number> characters in the description, and <maximum> is the most`
 - `readme.md:<line>: the section <title> must come before <title>`
 - `readme.md:1: no section <title>`
+- `readme.md:<line>: the section <title> gives no link`
 
 ## Output
 

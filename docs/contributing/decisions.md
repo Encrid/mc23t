@@ -16,3 +16,4 @@ A decision goes through each step, in this order. A step that does not apply to 
 | 6. The needs | How each option meets each need of `docs/contributing/needs.md`, and other aims when the situation needs them. |
 | 7. Tailor | Whether the project can make an option that fits its needs and its context better. |
 | 8. Conclusion | The chosen option. For each other option, the condition that brings it back. |
+

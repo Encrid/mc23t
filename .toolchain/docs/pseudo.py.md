@@ -200,17 +200,17 @@ It raises `ValueError` through `need` if the tokens do not have its form.
 | `at(t, i)` | Gives the token at `i`, or an empty text after the last token. |
 | `need(holds, i)` | Gives `i` if `holds` is true. Else it raises `ValueError`. |
 | `want(t, i, token)` | Reads the token `token`. |
-| `named(t, i)` | Reads a name. |
-| `listed(t, i, item, end)` | Reads items with a comma between two items, then the token `end`. `item` reads one item. |
+| `read_name(t, i)` | Reads a name. |
+| `read_list(t, i, item, end)` | Reads items with a comma between two items, then the token `end`. `item` reads one item. |
 | `operand(t, i)` | Reads an operand. |
 | `selected(t, i)` | Reads the fields and the elements after a name or a call. |
 | `expression(t, i)` | Reads an expression. |
-| `typed(t, i)` | Reads a type. |
+| `read_type(t, i)` | Reads a type. |
 | `bounds(t, i)` | Reads the bounds of one dimension of an array. |
 | `parameter(t, i)` | Reads a parameter. |
 | `statement(t)` | Reads a line that is not a clause. |
 | `clause(t)` | Reads a clause of a `CASE`. |
-| `checked(lines, first)` | Gives the faults of the lines of a block. `first` is the number of the first line in the document. |
+| `block_faults(lines, first)` | Gives the faults of the lines of a block. `first` is the number of the first line in the document. |
 | `main()` | Runs the check. |
 
 ## Output

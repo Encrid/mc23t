@@ -27,6 +27,7 @@ part = "beta"
 sources = ["src/deep/beta/beta.c"]
 
 [[branches.exception]]
+rule = "branches"
 path = "src/deep/beta/beta.c"
 line = 11
 col = 9
@@ -34,6 +35,8 @@ side = "true"
 why = "The case of beta gives no word, so that a run of alpha meets an exemption of a different part."
 
 [[leaks.exception]]
+rule = "leaks"
+path = "tests/cases/deep/beta/beta.toml"
 case = "beta"
 kind = "memory"
 why = "The case of beta keeps one block, so that a run of alpha meets an exemption of a different part."

@@ -1,0 +1,11 @@
+[[case]]
+name = "both"
+run = ["{out}/written{exe}", "2"]
+claims = { status = 0, line = ["first", "second"] }
+false = { run = ["{out}/written{exe}"] }
+
+[[case]]
+name = "one"
+run = ["{out}/written{exe}"]
+claims = { status = 0, line = ["first"], lacks = ["second"] }
+false = { run = ["{out}/written{exe}", "2"] }

@@ -1,6 +1,6 @@
-// Copyright (C) 2026 Enkrid
+// SPDX-FileCopyrightText: 2026 Enkrid
 //
-// Under the GNU Affero General Public License, version 3 only: see license.
+// SPDX-License-Identifier: AGPL-3.0-only
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {
@@ -31,6 +31,8 @@ pub fn build(b: *std.Build) void {
                 made.put(name, run.addPrefixedOutputFileArg(prefix, value)) catch @panic("out of memory");
             } else if (std.mem.eql(u8, kind, "deps")) {
                 _ = run.addPrefixedDepFileOutputArg(prefix, value);
+            } else {
+                @panic("the graph has an argument of an unknown kind");
             }
         }
         if (step.object.get("install")) |install| {

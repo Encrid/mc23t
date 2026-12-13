@@ -1,10 +1,11 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import fnmatch
 import re
 from pathlib import Path
 
+import exceptions
 import fail
 import rewrite
 import shared
@@ -12,7 +13,7 @@ from shared import die, known
 
 BUILT = {**dict.fromkeys(('malloc', 'calloc', 'aligned_alloc', 'strdup', 'strndup'), ('take', 'memory', 'result')),
          'realloc': ('move', 'memory', None), 'free': ('give', 'memory', '1')}
-PLACES = {'take': re.compile(r'result|\*?[1-9][0-9]*|\*[1-9][0-9]*\.[A-Za-z_]\w*'),
+PLACES = {'take': re.compile(r'result(\.[A-Za-z_]\w*)?|\*?[1-9][0-9]*|\*[1-9][0-9]*\.[A-Za-z_]\w*'),
           'give': re.compile(r'result|\*?[1-9][0-9]*')}
 VERBS = {'take': 'take', 'give': 'give back'}
 PREFIX = 'c23b_l_'
@@ -41,7 +42,7 @@ static _Atomic long long %(p)skept[%(slots)d];
 }
 '''
 
-def listed(config, values):
+def counted_effects(config, values):
     tables = shared.tables(config, values, 'leaks')
     names ={name: [role + (True,)] for name, role in BUILT.items()}
     for table in tables:
@@ -78,9 +79,9 @@ def fitted(name, effects, returned, parameters):
             die('%s takes a resource, and does not give a pointer' % name)
         if strict and act == 'give' and not (parameters and pointer(parameters[0])):
             die('%s gives back a resource, and does not get a pointer first' % name)
-        if place == 'result' and returned == 'void':
+        if place and place.startswith('result') and returned == 'void':
             die('%s gives no result' % name)
-        if place in (None, 'result'):
+        if place is None or place.startswith('result'):
             continue
         number = int(place.lstrip('*').partition('.')[0])
         if number > len(parameters):
@@ -92,13 +93,13 @@ def fitted(name, effects, returned, parameters):
 def tested(effect, kinds):
     act, kind, place, _ = effect
     number, _, field = place.lstrip('*').partition('.')
-    value = 'r' if place == 'result' else 'a%d' % (int(number) - 1)
+    value = 'r' if number == 'result' else 'a%d' % (int(number) - 1)
     guard = value + ' && ' if place.startswith('*') else ''
     value = ('(*%s)' % value if guard else value) + ('.' + field if field else '')
     return TESTED % (guard, value, value, PREFIX, kinds.index(kind), '++' if act == 'take' else '--')
 
 
-def wrapped(name, effects, kinds, declaration):
+def counter_of(name, effects, kinds, declaration):
     head, call = rewrite.signed(name, declaration, PREFIX)
     returned, parameters, _, _ = declaration
     fitted(name, effects, returned, parameters)
@@ -108,13 +109,13 @@ def wrapped(name, effects, kinds, declaration):
                 % (call, PREFIX, len(kinds), call, PREFIX, kinds.index(effects[0][1])))
         return head + body + '}\n'
     before = ''.join(tested(one, kinds) for one in effects if one[0] == 'give' and one[2] != 'result')
-    after = ''.join(tested(one, kinds) for one in effects if one[0] == 'take' or one[2] == 'result')
+    after = ''.join(tested(one, kinds) for one in effects if one[0] == 'take' or one[2].startswith('result'))
     if returned == 'void':
         return head + before + '    %s;\n' % call + after + '}\n'
     return head + before + '    typeof(%s) r = %s;\n\n' % (call, call) + after + '    return (r);\n}\n'
 
 
-def rewritten(text, path, used, ends, declared, names, kinds, outer=(0, '', '')):
+def counted_text(text, path, used, ends, declared, names, kinds, outer=(0, '', '')):
     text = text.rstrip(b'\r\n') + b'\n'
     at = rewrite.included(text)
     slots = len(kinds) + 1
@@ -127,20 +128,20 @@ def rewritten(text, path, used, ends, declared, names, kinds, outer=(0, '', ''))
         out += text[last:where] + (block + '#line %d\n' % (text.count(b'\n', 0, where) + 1)).encode()
         last = where
     tail = ''.join('#pragma pop_macro("%s")\n' % name for name in used) + COUNTS % values
-    tail += ''.join(wrapped(name, names[name], kinds, declared[name]) for name in used)
+    tail += ''.join(counter_of(name, names[name], kinds, declared[name]) for name in used)
     return out + text[last:] + b'\n' + (tail + outer[2] + rewrite.writer(values)).encode()
 
 
 def counted(config, values):
-    names, kinds = listed(config, values)
-    calls = fail.listed(config, values)
+    names, kinds = counted_effects(config, values)
+    calls = fail.failing_calls(config, values)
     callbacks = {name for name, effects in names.items()
                  if any((act, place) == ('give', 'result') or (act == 'take' and place[0].isdigit())
                         for act, _, place, _ in effects)}
     root, where = Path(values['root']), rewrite.tree(values, 'leaks')
     files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(
         top, path, tree, {**calls, **names}, callbacks), True))
-    rewrite.copied(root, where, [path for (path, _, _, _), _ in files])
+    rewrite.copy_area(root, where, [path for (path, _, _, _), _ in files])
     counting = []
     for (path, used, declared, ends), parts in files:
         if not used:
@@ -148,7 +149,7 @@ def counted(config, values):
         text = (root / path).read_bytes()
         failing = [name for name in used if name in calls and path.startswith('src/')]
         outer = fail.layer(text, failing, declared, calls, parts, Path(path).as_posix())
-        (where / path).write_bytes(rewritten(text, path, [name for name in used if name in names], ends, declared,
+        (where / path).write_bytes(counted_text(text, path, [name for name in used if name in names], ends, declared,
                                              names, kinds, outer))
         counting.append(path)
     return counting, kinds
@@ -168,21 +169,18 @@ def added(path, files, slots):
     return sums
 
 
-def excused(listed, system, case, kind):
-    for entry in listed:
-        if (entry.get('why') and entry.get('kind') == kind and fnmatch.fnmatch(case, entry.get('case', ''))
-                and (not entry.get('system') or entry['system'] == system)):
-            entry['hits'] = entry.get('hits', 0) + 1
-            return True
-    return False
+def excused(listed, system, case, file, kind):
+    return any(exceptions.used(entry) for entry in listed
+               if entry.get('kind') == kind and fnmatch.fnmatch(case, entry.get('case', '*'))
+               and exceptions.is_path(entry, file) and exceptions.is_system(entry, system))
 
 
-def reported(files, kinds, cases, excepted=(), system=None):
-    listed, faults, exempt, balanced = [dict(entry) for entry in excepted], [], 0, 0
-    for name, path in cases:
+def report_leaks(files, kinds, cases, excepted=(), system=None):
+    (listed, wrong), faults, exempt, balanced = exceptions.listed(excepted, 'leaks', ('leaks',)), [], 0, 0
+    for name, file, path in cases:
         sums, own, excuses = added(path, files, len(kinds) + 1), [], 0
         for kind, count in zip(kinds, sums):
-            if count > 0 and excused(listed, system, name, kind):
+            if count > 0 and excused(listed, system, name, file, kind):
                 excuses += 1
             elif count > 0:
                 own.append('leaks: %s keeps %d %s' % (name, count, kind))
@@ -193,15 +191,7 @@ def reported(files, kinds, cases, excepted=(), system=None):
         faults += own
         balanced += not own and not excuses
         exempt += not own and bool(excuses)
-    stale = []
-    for entry in listed:
-        if entry.get('system') and entry['system'] != system:
-            continue
-        where = (entry.get('case', '?'), entry.get('kind', '?'))
-        if not entry.get('why'):
-            stale.append('leaks: the exemption of %s for %s states no reason' % where)
-        elif not entry.get('hits'):
-            stale.append('leaks: the exemption of %s for %s excuses no kept resource' % where)
+    stale = wrong + exceptions.stale(listed, system)
     for line in faults + stale:
         print(line)
     print('leaks: %d cases, %d give back what they take%s'
