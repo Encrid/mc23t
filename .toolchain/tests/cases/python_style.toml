@@ -43,5 +43,5 @@ false = { run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root"
 [[case]]
 name = "the tools of the template"
 run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}"]
-claims = { status = 0, line = ["no fault in 36 files"] }
+claims = { status = 0, line = ["no fault in 37 files"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/python_style.py", "--root", "{root}/.toolchain/tests/data/python_style/bad"] }
