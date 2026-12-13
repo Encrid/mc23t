@@ -482,6 +482,7 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-
 name = "2 artifacts that do not wait for each other build at the same time"
 run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "{root}/.toolchain/tests/data/build/order.py", "{case}/p/log.txt", "a", "b"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/together/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/together/a.txt", ".toolchain/tests/data/build/graph/together/b.txt"] }
+env = { C23_FREE_MEMORY = "107374182400" }
 claims = { status = 0, line = ["together"] }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/linked/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/linked/a.txt", ".toolchain/tests/data/build/graph/linked/b.txt"] } }
 
