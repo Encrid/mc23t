@@ -1,0 +1,205 @@
+{
+ "repos/{owner}/{repo}": {
+  "allow_merge_commit": true,
+  "allow_rebase_merge": true,
+  "allow_squash_merge": false,
+  "default_branch": "main",
+  "delete_branch_on_merge": true,
+  "merge_commit_title": "PR_TITLE"
+ },
+ "repos/{owner}/{repo}/actions/workflows": {
+  "workflows": [
+   {
+    "path": ".github/workflows/ci.yml",
+    "state": "disabled_manually"
+   },
+   {
+    "path": ".github/workflows/cla.yml",
+    "state": "active"
+   },
+   {
+    "path": ".github/workflows/release.yml",
+    "state": "active"
+   },
+   {
+    "path": ".github/workflows/toolchain.yml",
+    "state": "active"
+   },
+   {
+    "path": ".github/workflows/warm.yml",
+    "state": "disabled_manually"
+   }
+  ]
+ },
+ "repos/{owner}/{repo}/rulesets": [
+  {
+   "id": 29405315
+  },
+  {
+   "id": 25857698
+  },
+  {
+   "id": 25857699
+  }
+ ],
+ "repos/{owner}/{repo}/rulesets/25857698": {
+  "conditions": {
+   "ref_name": {
+    "exclude": [],
+    "include": [
+     "refs/heads/dev"
+    ]
+   }
+  },
+  "enforcement": "active",
+  "name": "dev",
+  "rules": [
+   {
+    "parameters": null,
+    "type": "deletion"
+   },
+   {
+    "parameters": null,
+    "type": "non_fast_forward"
+   },
+   {
+    "parameters": null,
+    "type": "required_linear_history"
+   },
+   {
+    "parameters": {
+     "allowed_merge_methods": [
+      "rebase"
+     ],
+     "dismiss_stale_reviews_on_push": false,
+     "require_code_owner_review": false,
+     "require_extra_approval_for_unattributed_changes": true,
+     "require_last_push_approval": false,
+     "required_approving_review_count": 0,
+     "required_review_thread_resolution": false,
+     "required_reviewers": []
+    },
+    "type": "pull_request"
+   },
+   {
+    "parameters": {
+     "do_not_enforce_on_create": false,
+     "required_status_checks": [
+      {
+       "context": "toolchain (x86_64-linux-gnu, ubuntu-latest, x64)"
+      },
+      {
+       "context": "toolchain (aarch64-linux-gnu, ubuntu-24.04-arm, arm64)"
+      },
+      {
+       "context": "toolchain (aarch64-macos, macos-latest, arm64)"
+      },
+      {
+       "context": "toolchain (x86_64-macos, macos-15-intel, x64)"
+      },
+      {
+       "context": "toolchain (x86_64-windows-gnu, windows-latest, x64)"
+      },
+      {
+       "context": "toolchain (aarch64-windows-gnu, windows-11-arm, arm64)"
+      },
+      {
+       "context": "cla"
+      }
+     ],
+     "strict_required_status_checks_policy": false
+    },
+    "type": "required_status_checks"
+   }
+  ]
+ },
+ "repos/{owner}/{repo}/rulesets/25857699": {
+  "conditions": {
+   "ref_name": {
+    "exclude": [],
+    "include": [
+     "~DEFAULT_BRANCH"
+    ]
+   }
+  },
+  "enforcement": "active",
+  "name": "main",
+  "rules": [
+   {
+    "parameters": null,
+    "type": "deletion"
+   },
+   {
+    "parameters": null,
+    "type": "non_fast_forward"
+   },
+   {
+    "parameters": {
+     "allowed_merge_methods": [
+      "merge"
+     ],
+     "dismiss_stale_reviews_on_push": false,
+     "require_code_owner_review": false,
+     "require_extra_approval_for_unattributed_changes": true,
+     "require_last_push_approval": false,
+     "required_approving_review_count": 0,
+     "required_review_thread_resolution": false,
+     "required_reviewers": []
+    },
+    "type": "pull_request"
+   },
+   {
+    "parameters": {
+     "do_not_enforce_on_create": false,
+     "required_status_checks": [
+      {
+       "context": "toolchain (x86_64-linux-gnu, ubuntu-latest, x64)"
+      },
+      {
+       "context": "toolchain (aarch64-linux-gnu, ubuntu-24.04-arm, arm64)"
+      },
+      {
+       "context": "toolchain (aarch64-macos, macos-latest, arm64)"
+      },
+      {
+       "context": "toolchain (x86_64-macos, macos-15-intel, x64)"
+      },
+      {
+       "context": "toolchain (x86_64-windows-gnu, windows-latest, x64)"
+      },
+      {
+       "context": "toolchain (aarch64-windows-gnu, windows-11-arm, arm64)"
+      },
+      {
+       "context": "cla"
+      }
+     ],
+     "strict_required_status_checks_policy": false
+    },
+    "type": "required_status_checks"
+   }
+  ]
+ },
+ "repos/{owner}/{repo}/rulesets/29405315": {
+  "conditions": {
+   "ref_name": {
+    "exclude": [],
+    "include": [
+     "refs/heads/cla-signatures"
+    ]
+   }
+  },
+  "enforcement": "active",
+  "name": "cla-signatures",
+  "rules": [
+   {
+    "parameters": null,
+    "type": "deletion"
+   },
+   {
+    "parameters": null,
+    "type": "non_fast_forward"
+   }
+  ]
+ }
+}

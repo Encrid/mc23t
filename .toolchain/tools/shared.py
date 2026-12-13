@@ -1,6 +1,6 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import argparse
 import hashlib
 import os
@@ -27,6 +27,7 @@ KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
         'source': {'name', 'url', 'sha256', 'into', 'top', 'patches'},
         'part': {'name', 'folder', 'uses', 'third_party', 'package'},
         'kind': {'takes', 'gives'}}
+LICENSE = 'LICENSES/AGPL-3.0-only.txt'
 SIDES = {'include': 'docs/extern', 'src': 'docs/intern', 'tools': 'docs/tools'}
 TAG = re.compile(r'(?:([a-z0-9_]+)-)?v\d+\.\d+\.\d+')
 UNSET = {}

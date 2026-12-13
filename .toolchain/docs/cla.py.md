@@ -8,9 +8,14 @@ python .toolchain/tools/cla.py
 python .toolchain/tools/cla.py --decide <author> <signed> [<by> <said>]
 ```
 
-The workflow `cla` runs `python project.py cla` when the workflow `ci` starts on a pull request, and when a person writes a comment on a pull request.
+The workflow `cla` runs `python project.py cla` on 2 events:
 
-GitHub blocks the event `pull_request_target` on a public repository. So the workflow runs on `workflow_run` of `ci`, and on `issue_comment`.
+- the start of the workflow `ci` or `toolchain` for a pull request,
+- a new comment of a pull request.
+
+The repository `mc23t` turns off `ci`, so there `toolchain` starts it.
+
+GitHub blocks the event `pull_request_target` on a public repository. So the workflow runs on `workflow_run` of `ci` and of `toolchain`, and on `issue_comment`.
 Both events run the workflow of the default branch. It has the rights to write a status and a comment, also for a pull request from a fork.
 The workflow uses `cla.py` of the default branch. `cla.py` reads the pull request as data, and runs no code of it.
 
@@ -42,6 +47,9 @@ Thus an author signs again after each change of `cla.md`.
 ## The record
 
 The record is `signatures.json` on the branch `cla-signatures` of the repository. Thus the record stays with the project.
+A ruleset of the repository refuses a deletion and a force push of `cla-signatures`, so no one can remove a signature. `.toolchain/docs/repository.py.md` checks it.
+The workflow `cla` writes to the branch with the token of its run, and adds one commit for each signature.
+
 It is a list. Each item has these keys:
 
 | Key | Value |

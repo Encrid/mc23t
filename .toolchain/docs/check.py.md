@@ -7,15 +7,16 @@ The command `check` of `project.py` runs it.
 
 `main` does these steps:
 
-1. It reads the options `--root` and `--commits`, and the configuration.
+1. It reads the options `--root`, `--commits` and `--remote`, and the configuration.
 2. It runs each tool of `TOOLS` in the order of `TOOLS`, with the Python that runs `check.py`. It skips a tool that `[check] without` removes: *Without*.
 3. Before a tool runs, `main` writes the name of the file of the tool.
 4. It gives `--root <root>` to each tool. It gives `--commits <range>` only to `commits.py`.
 5. A tool fails if it ends with a status that is not 0.
-6. It writes `scope.py`, and runs `scope`, after the tools.
-7. If a tool or `scope` failed, `main` stops: `failed: <tools>`. Else it writes `every check passes`.
+6. With `--remote`, it writes `repository.py`, and runs it: `.toolchain/docs/repository.py.md`. It needs `gh`, so no check runs it without `--remote`.
+7. It writes `scope.py`, and runs `scope`, after the tools.
+8. If a tool or `scope` failed, `main` stops: `failed: <tools>`. Else it writes `every check passes`.
 
-`<tools>` is the names of the tools that failed, in the order of `TOOLS`, then `scope`, with a space between two names.
+`<tools>` is the names of the tools that failed, in the order of `TOOLS`, then `repository` and `scope`, with a space between two names.
 
 `TOOLS` names the tools in this order: `layout`, `workflows`, `text`, `prose`, `pseudo`, `xref`, `dup`, `cover`, `licence`, `commits`, `style`, `c23` and `parts`.
 The document of a tool is `.toolchain/docs/<tool>.py.md`.
@@ -31,7 +32,7 @@ A failure does not stop the other checks. Thus the output shows the faults of ev
 | Name | What `check.py` and `layout.py` remove |
 | --- | --- |
 | `cla` | The files `cla.md`, `.github/workflows/cla.yml` and `docs/contributing/agreement.md` are not needed. |
-| `licence` | `licence.py` does not run, and the file `license` is not needed. |
+| `licence` | `licence.py` does not run, and the file `LICENSES/AGPL-3.0-only.txt` is not needed. |
 | `workflows` | `workflows.py` does not run, and the 4 workflows of `.github/workflows` are not needed. |
 
 A different name stops the check: `[check] without names <name>, and it takes cla, licence, workflows`.

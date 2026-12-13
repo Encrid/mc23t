@@ -33,9 +33,9 @@ The message is `<path>:<line>: a character that is not ASCII`.
 A file `.py` starts with the legal notice of `.toolchain/header.txt`, each line after `# `:
 
 ```text
-# Copyright (C) <year> <holder>
+# SPDX-FileCopyrightText: <year> <holder>
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 ```
 
 `.toolchain/docs/header.txt.md` gives the values of `<year>` and `<holder>`.

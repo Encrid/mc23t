@@ -22,7 +22,7 @@ The layout allows only the paths of this table.
 | `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/cla.yml`, `.github/workflows/warm.yml` | Needed, unless `[check] without` names `workflows`. `.github/workflows/cla.yml` is also not needed if it names `cla`. `.toolchain/docs/workflows.py.md` tells what they run. |
 | `.gitattributes`, `.gitignore` | Needed. |
 | `cla.md` | Needed, unless `[check] without` names `cla`. |
-| `license` | Needed, unless `[check] without` names `licence`. |
+| `LICENSES/AGPL-3.0-only.txt` | Needed, unless `[check] without` names `licence`. The REUSE specification names the folder `LICENSES` and the file. |
 | `project.py`, `.toolchain/project.toml`, `readme.md` | Needed. |
 | `architecture.md` | The map of the project. |
 | `toolchain.yml` in `.github/workflows` | The workflow of the template, which runs the cases of the toolchain. A project does not need it, so this document names no path of it. |
@@ -75,7 +75,8 @@ The messages are:
 
 Each name of a path is in snake_case.
 Such a name has lower-case letters, digits and `_`, then each extension: a `.`, then lower-case letters and digits.
-`.github`, `.gitattributes`, `.gitignore` and `.gitkeep` are the only exceptions.
+`.github`, `.gitattributes`, `.gitignore` and `.gitkeep` are exceptions.
+The REUSE specification names `REUSE.toml` and `LICENSES/<SPDX name>.txt`, so these paths are exceptions too.
 
 A file that a build or an editor makes is a fault. Its name has one of these forms:
 
