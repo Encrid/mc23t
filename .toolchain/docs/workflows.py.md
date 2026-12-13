@@ -14,14 +14,14 @@ The command `check` runs it.
 | `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py` and `fetch --llvm`. On a pull request into `main`, it also runs `test --toolchain --break`. |
 
 No workflow runs on the push of a branch. A change reaches `dev` or `main` only through a pull request, and the pull request runs the workflows.
-The step `Runner` of `ci.yml` and of `release.yml` gives the runner what the cases need: `.toolchain/docs/runner.py.md`.
+The step `Runner` of `ci.yml` and of `release.yml` gives the runner what the cases need: `.toolchain/docs/ci_setup.py.md`.
 
 ## The jobs of ci.yml
 
 The job `gate` has a job for each target and each gate. A pull request into `dev` has the gates `test` and `test --debug`. A pull request into `main` has the 5 gates: `test`, `test --break`, `test --branches`, `test --leaks` and `test --debug`.
 
 Thus a job runs 1 gate, under its limit of 60 minutes. A project whose whole scope takes longer raises `timeout-minutes` in its copy of `ci.yml`.
-Each such job prepares its runner with `runner.py`, then runs `fetch` and its gate. The job of `test` also runs `check` before its gate, and `pack` after it.
+Each such job prepares its runner with `ci_setup.py`, then runs `fetch` and its gate. The job of `test` also runs `check` before its gate, and `pack` after it.
 
 The gate runs only for the groups that `scope.py` gives for the pull request: `.toolchain/docs/scope.py.md`. A pull request into `main` runs it for those groups and for the groups that state `whole = true`.
 If no group tests the change, the step writes `no case group tests this change`, and runs no case.

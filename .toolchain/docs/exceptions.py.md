@@ -1,7 +1,7 @@
 # .toolchain/tools/exceptions.py
 
 `exceptions.py` reads the exceptions of each check in one way: `.toolchain/docs/project.toml.md`, *Exceptions*.
-The checks `style.py`, `c23.py`, `dup.py`, `branches.py` and `leaks.py` use it. It is not a command.
+The checks `style.py`, `c23.py`, `repeats.py`, `branches.py` and `leaks.py` use it. It is not a command.
 
 ## The steps
 

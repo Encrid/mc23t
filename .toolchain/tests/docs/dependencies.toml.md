@@ -1,7 +1,7 @@
-# .toolchain/tests/cases/take.toml
+# .toolchain/tests/cases/dependencies.toml
 
-The group `take` checks `.toolchain/tools/take.py`.
-Its cases run `fetch.py` on the project in `.toolchain/tests/data/take`, with the output in `{case}/out`.
+The group `dependencies` checks `.toolchain/tools/dependencies.py`.
+Its cases run `fetch.py` on the project in `.toolchain/tests/data/dependencies`, with the output in `{case}/out`.
 That project has four dependencies:
 
 - `sample` takes the folder `{sample}`. The default of `sample` is `sample`.

@@ -186,10 +186,10 @@ step = 20
 paragraph = 6
 description = 119
 
-[dup]
+[repeats]
 words = 8
 
-[said]
+[messages]
 own = 6
 
 [commits]

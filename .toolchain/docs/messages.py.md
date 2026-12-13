@@ -1,14 +1,14 @@
-# .toolchain/tools/said.py
+# .toolchain/tools/messages.py
 
-`said.py` checks the messages of the code.
+`messages.py` checks the messages of the code.
 A message is the format of a call of a writer, in a file `.c` or `.h` of `src` or `include`.
 `[test] writers` of `.toolchain/project.toml` names the writers, for example `fprintf` or a function of the project.
 
 ```sh
-python .toolchain/tools/said.py [--root <folder>] [--target <target>] [--debug] [--out <folder>]
+python .toolchain/tools/messages.py [--root <folder>] [--target <target>] [--debug] [--out <folder>]
 ```
 
-At the end of a run with no `--break`, `--toolchain` or `-k`, `test.py` calls `check_messages` of `said.py`, if each case passed.
+At the end of a run with no `--break`, `--toolchain` or `-k`, `test.py` calls `check_messages` of `messages.py`, if each case passed.
 In a run with `--part` or `--group`, `check_messages` reads only the files that the groups of the run test. Thus the workflow `ci` checks the messages of each change.
 
 ## The checks
@@ -16,13 +16,13 @@ In a run with `--part` or `--group`, `check_messages` reads only the files that 
 1. A case wrote the message: the output of the cases has a line that matches the message.
 2. A document quotes the message: `readme.md`, or a document of `docs/extern` or `docs/usage`, has a matching line.
 
-`said.py` reads the output of the cases in `<out>/said.txt`. `test.py` writes this file in each run that is not a run with `--break`.
+`messages.py` reads the output of the cases in `<out>/said.txt`. `test.py` writes this file in each run that is not a run with `--break`.
 `<out>` is the output folder of the target, as `.toolchain/docs/project.py.md`, *Output* tells.
 
 ## The format
 
 The format is the first string of the arguments of the call. If more strings follow it directly, the format is all the strings together.
-`said.py` changes the escapes `\"`, `\n` and `\\` to their characters, and removes the white space at the start and at the end.
+`messages.py` changes the escapes `\"`, `\n` and `\\` to their characters, and removes the white space at the start and at the end.
 A call with no string gives no message, for example the definition of the writer.
 
 A conversion of the format, for example `%s` or `%d`, matches any text on the line.
@@ -34,7 +34,7 @@ For example, this line of a document matches the format `"no file %s\n"`:
 ```
 
 The own characters of a format are the characters that are not in a conversion.
-`said.py` does not check a format with fewer own characters than `[said] own` of `.toolchain/toolchain.toml`, for example `"%s\n"`. Such a format has no words to find.
+`messages.py` does not check a format with fewer own characters than `[messages] own` of `.toolchain/toolchain.toml`, for example `"%s\n"`. Such a format has no words to find.
 
 ## Output
 
@@ -46,7 +46,7 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | No case wrote the message. | `<file>:<line>: no case wrote: <message>` |
 | No document quotes the message. | `<file>:<line>: no document quotes: <message>` |
 
-If `<out>/said.txt` is not there, `said.py` stops: `<out>/said.txt is not there: run test first`.
+If `<out>/said.txt` is not there, `messages.py` stops: `<out>/said.txt is not there: run test first`.
 
 ## Functions
 

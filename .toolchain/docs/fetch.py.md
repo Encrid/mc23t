@@ -1,7 +1,7 @@
 # .toolchain/tools/fetch.py
 
 `fetch.py` gets zig and the sources of the project.
-Then it takes the dependencies with `take.py`.
+Then it takes the dependencies with `dependencies.py`.
 `build.py` uses the functions `zig_found` and `sources` of `fetch.py`.
 
 ## Functions
@@ -36,7 +36,7 @@ Then it takes the dependencies with `take.py`.
    With `--llvm`, it fetches only the pinned LLVM, writes the folder of `clang`, and stops.
 4. It makes the variables, with the target of this machine.
 5. It fetches each source.
-6. It takes the dependencies with `take.py`.
+6. It takes the dependencies with `dependencies.py`.
 
 ## zig
 

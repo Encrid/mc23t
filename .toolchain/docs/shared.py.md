@@ -140,7 +140,7 @@ A tag `<part>-v<major>.<minor>.<patch>` adds `<part>` to `args.part`. A tag `v<m
 2. `<year>` matches a year as `.toolchain/docs/header.txt.md` gives it.
 3. `<holder>` matches any text. A line with `<holder>` matches one time or more.
 
-`text.py` gives the mark `#`. `style.py` gives the mark `**`, and adds `/*` before the notice and `*/` after it.
+`content.py` gives the mark `#`. `style.py` gives the mark `**`, and adds `/*` before the notice and `*/` after it.
 
 ## The name of the project
 

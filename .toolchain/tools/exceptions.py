@@ -9,7 +9,7 @@ NEEDED = ('rule', 'path', 'why')
 TOOLCHAIN = '.toolchain/toolchain.toml:'
 KINDS = {'line': int, 'col': int, 'may_reach': bool, 'side': str, 'system': str, 'case': str, 'kind': str}
 NAMES = {int: 'a whole number', bool: 'true or false', str: 'a text'}
-MORE = {'style': (), 'c23': (), 'dup': (), 'branches': ('line', 'col', 'side', 'system', 'may_reach'),
+MORE = {'style': (), 'c23': (), 'repeats': (), 'branches': ('line', 'col', 'side', 'system', 'may_reach'),
         'leaks': ('case', 'kind', 'system')}
 
 

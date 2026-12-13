@@ -15,8 +15,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import dependencies
 import shared
-import take
 from shared import die, expand, located
 
 if os.name == 'nt':
@@ -223,7 +223,7 @@ def main():
     print(zig)
     values = shared.variables(config, args, home, zig)
     sources(config, values, True)
-    take.take(config, values)
+    dependencies.take(config, values)
 
 
 if __name__ == '__main__':
