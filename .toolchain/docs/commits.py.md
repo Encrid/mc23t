@@ -13,8 +13,11 @@ The workflow `ci` gives the range of the pull request.
 With `--event <file>`, `commits.py` checks the pull request of the event of GitHub in `<file>`, as *The pull request* tells.
 
 Without `--commits`, `commits.py` checks the commits of the branch, when `shared.repository` gives true and the repository has a commit.
-These are the commits of `git log <base>..HEAD`, and `shared.base` gives the base of the branch against `[branches] work`, which is `dev`: `.toolchain/docs/toolchain.toml.md`, *[branches]*.
-If git gives no base, or the base is `HEAD`, `commits.py` checks only the last commit, `HEAD`. Thus a commit on `dev` checks only itself.
+These are the commits of `git log HEAD --not <work> <release>`: the commits that neither `[branches] work` nor `[branches] release` holds, `dev` and `main` by default: `.toolchain/docs/toolchain.toml.md`, *[branches]*.
+`branch_refs` takes `origin/<branch>` first, else the local branch.
+So a branch made from `main` checks only its own commits, and not the merges that only `main` holds.
+
+If git knows neither branch, or each commit is on one of them, `commits.py` checks only the last commit, `HEAD`. Thus a commit on `dev` checks only itself.
 With no repository, or a repository with no commit, it has no commit to check, and it passes. Thus a copy of the project without git passes.
 
 ## The checks
@@ -62,4 +65,6 @@ If `git log` fails, `commits.py` stops: `git log <range>: <error>`.
 | --- | --- |
 | `faults(message, rules)` | Gives the faults of one message. `rules` is `[commits]` of the configuration. |
 | `pull_request_faults(event, rules)` | Gives the faults of the title and the description of the pull request of `event`. |
+| `branch_refs(root, branches)` | Gives the names of `[branches] work` and `[branches] release` that git knows: `origin/<branch>` first, else the local branch. |
+| `own_span(root, branches)` | Gives the arguments of `git log` for the commits that neither branch holds, or `-1 HEAD` when there is none. |
 | `main()` | Reads the options, reads the messages with `git log` or the event, and writes the faults. |
