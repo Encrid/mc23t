@@ -18,6 +18,10 @@ ALLOWED = (r'architecture\.md|\.github/workflows/toolchain\.yml|' + DOCUMENT + r
            r'|\.toolchain/header\.txt|\.toolchain/graph\.zig|\.toolchain/docs/[^/]+\.md|\.toolchain/presets/[^/]+/[^/]+\.(?:toml|md)'
            r'|\.toolchain/runtime/[^/]+\.[ch]|(?:docs/extern|docs/intern|include)/\.gitkeep'
            r'|docs/(?!contributing/|extern/|intern/|tools/).+')
+SWITCHED = {'cla': ('.github/workflows/cla.yml', 'cla.md', 'docs/contributing/agreement.md'),
+            'licence': ('license',),
+            'workflows': ('.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/cla.yml',
+                          '.github/workflows/warm.yml')}
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
 DOTTED = ('.github', '.gitattributes', '.gitignore', '.gitkeep', '.toolchain')
 MADE = re.compile(r'.*\.(?:o|obj|a|so|dll|dylib|exe|gch|d|pyc)|.*~|#.*#|a\.out')
@@ -26,16 +30,20 @@ MADE = re.compile(r'.*\.(?:o|obj|a|so|dll|dylib|exe|gch|d|pyc)|.*~|#.*#|a\.out')
 def own(root):
     settings = config(root)
     build.owned(settings)
-    guides = tuple('docs/contributing/%s' % name for name in settings.get('check', {}).get('guides', []))
+    check = settings.get('check', {})
+    guides = tuple('docs/contributing/%s' % name for name in check.get('guides', []))
     readmes = tuple('docs/usage/%s.md' % part['folder'] for part in settings.get('parts', {}).values()
                     if 'folder' in part)
-    return guides, readmes
+    off = {path for name in check.get('without', []) for path in SWITCHED.get(name, ())}
+    needed = tuple(path for path in NEEDED if path not in off) + tuple(check.get('files', []))
+    return guides, readmes, needed, tuple(folder.rstrip('/') for folder in check.get('folders', []))
 
 
 def faults(root, paths):
-    guides, readmes = own(root)
-    allowed = re.compile('|'.join(map(re.escape, NEEDED + guides)) + '|' + ALLOWED)
-    found = ['%s: the layout needs this file' % path for path in NEEDED + readmes if path not in paths]
+    guides, readmes, needed, folders = own(root)
+    inside = ''.join('|%s/.+' % re.escape(folder) for folder in folders)
+    allowed = re.compile('|'.join(map(re.escape, NEEDED + needed + guides)) + inside + '|' + ALLOWED)
+    found = ['%s: the layout needs this file' % path for path in needed + readmes if path not in paths]
     found += ['%s/: the layout needs this folder' % folder for folder in FOLDERS
               if not any(path.startswith(folder + '/') for path in paths)]
     described = {}

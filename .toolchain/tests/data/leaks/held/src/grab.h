@@ -40,6 +40,7 @@ int note_hand(note_t *(*make)(int ok), int ok);
 handle_t handle_open(void);
 void handle_close(handle_t handle);
 void sheet_fill(int ok, sheet_t *sheet);
+sheet_t sheet_make(int ok);
 void part_lend(void (*take)(int ok, part_t *part), int ok);
 note_t *pool_refuse(int ok);
 int kinds(const char *mode);

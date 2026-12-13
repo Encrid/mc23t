@@ -15,6 +15,8 @@ folder = case / 'archives' / digest
 folder.mkdir(parents=True)
 if held == 'archive':
     (folder / archive.name).write_bytes(archive.read_bytes())
+if held == 'changed':
+    (folder / archive.name).write_bytes(b'not the archive')
 if held == 'part':
     (folder / (archive.name + '.part')).write_bytes(b'xyz')
 url = (archive if address == 'archive' else case / 'gone' / archive.name).as_uri()

@@ -13,7 +13,7 @@ from shared import die, known
 
 BUILT = {**dict.fromkeys(('malloc', 'calloc', 'aligned_alloc', 'strdup', 'strndup'), ('take', 'memory', 'result')),
          'realloc': ('move', 'memory', None), 'free': ('give', 'memory', '1')}
-PLACES = {'take': re.compile(r'result|\*?[1-9][0-9]*|\*[1-9][0-9]*\.[A-Za-z_]\w*'),
+PLACES = {'take': re.compile(r'result(\.[A-Za-z_]\w*)?|\*?[1-9][0-9]*|\*[1-9][0-9]*\.[A-Za-z_]\w*'),
           'give': re.compile(r'result|\*?[1-9][0-9]*')}
 VERBS = {'take': 'take', 'give': 'give back'}
 PREFIX = 'c23b_l_'
@@ -79,9 +79,9 @@ def fitted(name, effects, returned, parameters):
             die('%s takes a resource, and does not give a pointer' % name)
         if strict and act == 'give' and not (parameters and pointer(parameters[0])):
             die('%s gives back a resource, and does not get a pointer first' % name)
-        if place == 'result' and returned == 'void':
+        if place and place.startswith('result') and returned == 'void':
             die('%s gives no result' % name)
-        if place in (None, 'result'):
+        if place is None or place.startswith('result'):
             continue
         number = int(place.lstrip('*').partition('.')[0])
         if number > len(parameters):
@@ -93,7 +93,7 @@ def fitted(name, effects, returned, parameters):
 def tested(effect, kinds):
     act, kind, place, _ = effect
     number, _, field = place.lstrip('*').partition('.')
-    value = 'r' if place == 'result' else 'a%d' % (int(number) - 1)
+    value = 'r' if number == 'result' else 'a%d' % (int(number) - 1)
     guard = value + ' && ' if place.startswith('*') else ''
     value = ('(*%s)' % value if guard else value) + ('.' + field if field else '')
     return TESTED % (guard, value, value, PREFIX, kinds.index(kind), '++' if act == 'take' else '--')
@@ -109,7 +109,7 @@ def wrapped(name, effects, kinds, declaration):
                 % (call, PREFIX, len(kinds), call, PREFIX, kinds.index(effects[0][1])))
         return head + body + '}\n'
     before = ''.join(tested(one, kinds) for one in effects if one[0] == 'give' and one[2] != 'result')
-    after = ''.join(tested(one, kinds) for one in effects if one[0] == 'take' or one[2] == 'result')
+    after = ''.join(tested(one, kinds) for one in effects if one[0] == 'take' or one[2].startswith('result'))
     if returned == 'void':
         return head + before + '    %s;\n' % call + after + '}\n'
     return head + before + '    typeof(%s) r = %s;\n\n' % (call, call) + after + '    return (r);\n}\n'

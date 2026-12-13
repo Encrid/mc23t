@@ -237,3 +237,21 @@ run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/projec
 files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/third_party/sample/tool.exe" = "" }
 claims = { status = 1, lacks = ["tool.exe"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/fixed/sample/tool.exe" = "" } }
+
+[[case]]
+name = "a file that [check] files needs"
+run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "files"]
+claims = { status = 1, line = ["plugin.json: the layout needs this file"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "files", "plugin.json"] }
+
+[[case]]
+name = "a file in a folder of [check] folders"
+run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "folders", "content/maps/one.map"]
+claims = { status = 0, line = ["no fault"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "none", "content/maps/one.map"] }
+
+[[case]]
+name = "a project without cla needs no cla.md"
+run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "without"]
+claims = { status = 0, line = ["no fault"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "none"] }

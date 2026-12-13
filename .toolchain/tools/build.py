@@ -8,6 +8,7 @@ import platform
 import shutil
 import stat
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -20,6 +21,7 @@ CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
 RUNNERS = ('mpbt', 'zig')
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
 INPUT = '\x01input\x01'
+STAGE = 'stage'
 
 
 def tools(config, values):
@@ -86,11 +88,21 @@ def output_of(config, values, artifact):
     return mine, Path(values['out']) / artifact.get('folder', '') / expand(config['kinds'][artifact['kind']]['output'], mine)
 
 
+def made_source(values, pattern):
+    root, path = Path(values['root']).resolve(), Path(values['root'], pattern).resolve()
+    if not path.is_relative_to(Path(values['out']).resolve()):
+        return None
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix()
+
+
 def planned(config, values, artifact, tree=None):
     kind = config['kinds'][artifact['kind']]
     mine, output = output_of(config, values, artifact)
     name = mine['name']
-    sources = files(Path(values['root']), expanded(artifact['sources'], mine))
+    patterns = expanded(artifact['sources'], mine)
+    made = {pattern: made_source(values, pattern) for pattern in patterns}
+    sources = (files(Path(values['root']), [item for item in patterns if not made[item]])
+               + [made[item] for item in patterns if made[item]])
     if not sources:
         die('no file matches the sources of %s' % name)
     work = Path(values['out']) / 'obj' / output.relative_to(values['out'])
@@ -103,8 +115,8 @@ def planned(config, values, artifact, tree=None):
     mine['inputs'] = ['--embed-dir=' + folder for folder in dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine))]
     if tree:
         mine['tree'] = Path(tree).as_posix()
-    mine['flags'] = expanded(kind.get('flags', []) + (kind.get('probed', []) if tree else []) + artifact.get('flags', []),
-                             mine)
+    mine['probed'] = expanded(kind.get('probed', []), mine) if tree else []
+    mine['flags'] = expanded(kind.get('flags', []) + artifact.get('flags', []), mine)
     return kind, mine
 
 
@@ -204,6 +216,7 @@ def graphed(config, values, chosen, tree=None):
     if not chosen:
         return []
     root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
+    staging = config['build'].get('staged', False)
     plans = [(artifact,) + specified(config, values, artifact, tree) for artifact in chosen]
     makers = {Path(mine['output']).resolve(): 'a%d' % index for index, (_, _, mine, _) in enumerate(plans)}
     steps, done = [], []
@@ -232,7 +245,8 @@ def graphed(config, values, chosen, tree=None):
         args += [arg('text', 'unlinked' if missing else 'steps'), arg('output', Path(mine['output']).name)]
         step = {'name': 'a%d' % index, 'program': Path(sys.executable).as_posix(), 'cwd': root.as_posix(), 'args': args}
         if not missing:
-            step['install'] = Path(mine['output']).resolve().relative_to(out).as_posix()
+            place = Path(mine['output']).resolve().relative_to(out).as_posix()
+            step['install'] = STAGE + '/' + place if staging else place
         steps.append(step)
         done.append((artifact, mine, missing))
     graph = out / 'obj' / 'graph.json'
@@ -243,6 +257,8 @@ def graphed(config, values, chosen, tree=None):
     caches = {name: str(root / os.environ[name]) for name in CACHES}
     run([values['zig'], 'build', '-j%d' % values['jobs'], '--build-file', (shared.HERE / '.toolchain' / 'graph.zig').as_posix(),
          '--prefix', out.as_posix(), '-Dgraph=' + graph.as_posix()], values['root'], dict(os.environ, **caches))
+    if staging:
+        staged(out, done)
     found = []
     for artifact, mine, missing in done:
         said = Path(mine['work'] + '.said')
@@ -257,6 +273,23 @@ def graphed(config, values, chosen, tree=None):
             put(output.parent / file.name, file)
         found.append((mine['name'], [output] + [output.parent / file.name for file in besides]))
     return found
+
+
+def staged(out, done):
+    moves = []
+    for _, mine, missing in done:
+        output = Path(mine['output'])
+        stage = out / STAGE / output.resolve().relative_to(out)
+        if not missing and stage.is_file() and (not output.is_file() or output.read_bytes() != stage.read_bytes()):
+            moves.append((stage, output))
+    times = []
+    for stage, output in moves:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(stage, output)
+        times.append(time.perf_counter())
+    if len(times) > 1:
+        print('build.py: moved %d files into place, %.2f ms from the first to the last'
+              % (len(times), (times[-1] - times[0]) * 1000))
 
 
 def one(spec, files):
@@ -498,7 +531,7 @@ def prepared(args, here=False):
     cache, root = (shared.HERE / config['build']['cache']).resolve(), Path(args.root).resolve()
     cache = cache.relative_to(root) if cache.is_relative_to(root) else cache
     os.environ.update({name: str(cache / leaf) for name, leaf in CACHES.items()})
-    zig = fetch.zig_found(config['zig']) or die('zig %s is neither fetched nor on the path' % config['zig']['version'])
+    zig = fetch.zig_found(config['zig']) or die('zig %s is not fetched: run fetch' % config['zig']['version'])
     values = shared.variables(config, args, target, zig)
     owned(config)
     values['paths'] = path_defines(config)

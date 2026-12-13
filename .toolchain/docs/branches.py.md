@@ -101,6 +101,12 @@ A module holds only the chunks of its own files, so its memory grows only with i
 - An end of a condition in a macro with no arguments, such as `UINT32_MAX`, gets its probe after the name of the macro.
 - If a condition starts or ends in a call of a macro, its probe starts or ends at the edge of the full call. This is also true for an argument, such as `y` in `x == SAME(y)`.
 - If a condition holds only a part of a call, it cannot get a probe. An example is `x == y` in `x == PICK(y) + 1`, with `#define PICK(c) c ? 0 : 1`. The report writes it as not measured, at the name of the call.
+- A function whose body a `#define` of its own file writes, such as `MAKE(x) { ... }`, gets one probe after the `{` of the `#define`.
+  The probe is `c23b_hit_(<first> + __COUNTER__ - c23b_count)`, and the line of the first call of the macro starts with `enum { c23b_count = __COUNTER__ + 1 };`.
+  So each call of the macro gets its own row, at the call, in the order of the calls. clang names `__COUNTER__` a C2y extension, so a `_Pragma` before the `enum` turns off that warning.
+- The branches of a body that a `#define` writes get no probe.
+- A function whose body a macro of another file writes gets no probe, and neither do the branches of its body. The report writes it as not measured, at the call of the macro.
+  clang writes an offset only when it differs from the last one, so a place in a macro can lack the offset of its call. Then the report writes it at the first byte of the file.
 
 ## The report
 
@@ -123,6 +129,7 @@ If an outcome is not reached, or a branch is not measured, it stops: `outcomes n
 Each exemption names a branch by `path`, `line`, `col` and `side`, and states a `why`.
 
 The `side` is `true`, `false`, `function`, `case` or `macro`. The side `macro` excuses a branch in the body of a macro, which no probe measures, for example a macro of a third party.
+An exemption of the side `macro` with no `line` and no `col` excuses each branch of its file that is not measured. Its `why` tells why no branch of the file needs a probe.
 An exemption can also name a `system`. It applies, and is checked, only on that system, so a platform-only branch gets a platform-only exemption.
 
 `reported` excuses an unreached outcome, or a branch in a macro, that an exemption matches, and counts it as exempt, not as missed.
@@ -155,6 +162,7 @@ It must still name a branch of the code, else it excuses nothing.
 | `Probing` | Finds the probes of one syntax tree. |
 | `Probing.walk(node, inside, depth)` | Walks the tree. `inside` tells that the node is in the body of a function. |
 | `Probing.function(node, raw, depth)` | Adds the probe of a function, traces its body with `traced`, and walks it. |
+| `Probing.inward(begin)` | Adds the probe of a function whose body a `#define` of its own file writes, and tells if it added it: *Macros*. |
 | `Probing.label(node, raw)` | Adds the probe of a `case` or a `default`. |
 | `Probing.condition(node, depth)` | Adds the probe of a condition, or of each part of a test with `&&` or `||`. A condition that holds only a part of a call is not measured. |
 | `Probing.edge(loc, end)` | Gives the byte and the path of an end of a condition, as `placed`. An end in an argument of a macro goes to the name of the call. |
@@ -169,6 +177,7 @@ It must still name a branch of the code, else it excuses nothing.
 | `written(root, where, edits, skips, outers)` | Copies `src` and `include` with `rewrite.copied`, and writes the probes and the layer of each file. `outers` gives the layer of each file. A source with a layer and no probes gets its layer with `wrapped` of `fail.py`. |
 | `parts(rows)` | Gives the first byte and the number of bytes of each file in the file of the hits, and the size of that file. `rows` gives the probes of each file. |
 | `joined(probes, hits)` | Gives the bits of each file, from its part of the file `hits`. |
+| `inward(text, rows, pieces, edits, prefix)` | Adds the `enum` of the count and the probe of each `#define` that writes a body, and a row for each call: *Macros*. |
 | `matched(entry, system, name, line, col, said)` | Tells if the exemption `entry` names this outcome on this system. |
-| `excused(listed, system, name, line, col, said)` | Tells if an exemption of `listed` matches this unreached outcome on this system, and counts the match. |
+| `excused(listed, system, name, line, col, said)` | Tells if an exemption of `listed` matches this unreached outcome on this system, and counts the match: *Exemptions*. |
 | `reported(probes, gaps, hits, excepted, system, named)` | Writes the report, as *The report* tells. `excepted` holds the exemptions, and `system` is the system of the build. With `named`, it first names the measured parts. |

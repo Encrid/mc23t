@@ -6,7 +6,6 @@ import subprocess
 
 from shared import arguments, base, config, die, report, repository
 
-BRANCH = 'dev'
 LINE = re.compile(r'(\w+)\([^()\s]+\): (\S.*)')
 
 
@@ -27,7 +26,8 @@ def main():
     head = subprocess.run(['git', '-C', str(args.root), 'rev-parse', '--verify', '-q', 'HEAD'], capture_output=True)
     if args.commits is None and not (repository(args.root) and head.returncode == 0):
         return report([], 0, 'commits')
-    since = base(args.root, BRANCH) if args.commits is None else None
+    settings = config(args.root)
+    since = base(args.root, settings['branches']['work']) if args.commits is None else None
     span = [args.commits] if args.commits is not None else ['-1', 'HEAD']
     if since and since != head.stdout.decode('ascii').strip():
         span = [since + '..HEAD']
@@ -36,7 +36,7 @@ def main():
     if done.returncode:
         die('git log %s: %s' % (' '.join(span), done.stderr.strip()))
     commits = [entry.strip('\n').partition('\n') for entry in done.stdout.split('\0') if entry.strip()]
-    rules = config(args.root)['commits']
+    rules = settings['commits']
     report(['%s: %s' % (name, fault) for name, _, message in commits for fault in faults(message.strip(), rules)],
            len(commits), 'commits')
 

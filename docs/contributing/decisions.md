@@ -55,3 +55,29 @@ Conclusion: `commits.py` refuses a line with no scope, as `docs/contributing/com
 | Rejected option | Reason |
 | --- | --- |
 | Make the scope optional in the guide. | The history of the project has a scope in each commit. |
+
+### Only the fetched zig
+
+Conclusion: the tools use only the zig that `fetch` unpacks from an archive whose sha256 `[zig.archives]` pins, and whose folder holds that digest in `fetched.txt`. Each version of zig has its own folder.
+
+| Rejected option | Reason |
+| --- | --- |
+| A zig on the path with the pinned version. | Its version is a text that any program can write, and nothing pins its digest. |
+| Hash the program `zig` on each run. | The archive has the pinned digest, and its folder holds hundreds of files. The stamp of the checked archive is enough. |
+
+### The parts of the template that a project leaves out
+
+Conclusion: `[check] without` names `cla`, `licence` or `workflows`, and `[check] ignore` names the folders that no check reads. A project does not edit the tools for them.
+
+| Rejected option | Reason |
+| --- | --- |
+| Each project removes the tools and edits `layout.py`. | The copy of the tools then differs from the template, and each update of the toolchain must redo the edit. |
+
+### Staged outputs as an option
+
+Conclusion: `[build] staged = true` writes the outputs into `{out}/stage`, and moves the changed ones into place after `zig build`. The default stays off.
+
+| Rejected option | Reason |
+| --- | --- |
+| Stage each build. | Only a project whose host loads the outputs again while it runs needs it, and each other build pays one more copy. |
+

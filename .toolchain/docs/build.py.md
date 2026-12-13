@@ -17,6 +17,8 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `moved(path, tree)` | Gives the path in `tree` for a path of `src` or of `include`, and for each other path that `tree` holds. Else it gives the path. With no tree, it gives the path. |
 | `output_of(config, values, artifact)` | Gives the variables of one artifact with its expanded `name`, and the path of its output file. |
 | `clashed(config, values, chosen)` | Stops if 2 artifacts make the same file, as *Artifacts* tells. |
+| `made_source(values, pattern)` | Gives the path of a source in the output folder, from the root if it is in the root, or nothing for a different source. |
+| `staged(out, done)` | Moves each changed output from `{out}/stage` into its place, one after another, after `zig build`. |
 | `planned(config, values, artifact, tree)` | Gives the kind and the variables of one artifact, as steps 1 to 4 of *Artifacts* tell. |
 | `built(config, values, artifact, tree)` | Builds one artifact with the runner `mpbt`. It gives the name of the artifact and its files. |
 | `wrote(name, output)` | Stops if the steps of an artifact did not write its output. |
@@ -119,6 +121,11 @@ A file of `link` or of `archives` that a different artifact of the build makes i
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
 
 `build.py --one` runs `one`. It does the steps of the kind in order with `do`, as the runner `mpbt` does, with `{output}` at the file that zig gives.
+With `[build] staged = true`, each step of 3 installs its output into `{out}/stage` in place of `{out}`.
+After `zig build`, `staged` then moves each output whose bytes changed from `{out}/stage` to its path in `{out}`, one after another.
+Thus a program that watches `{out}`, for example a host that loads the modules again, sees the outputs of one build change within milliseconds.
+With more than one move, it writes `build.py: moved <count> files into place, <ms> ms from the first to the last`.
+
 After `zig build`, `graphed` copies the files of `beside`.
 A step that fails stops `zig build`. Then `run` writes the command `zig build`, its status and its output, which names the command that failed.
 The first `zig build` of a version of zig on a machine takes longer, because zig builds its build runner into its global cache.
@@ -130,9 +137,11 @@ The first `zig build` of a version of zig on a machine takes longer, because zig
 1. If the artifact gives a `target`, it uses the keys of that target and its name as `{target}`.
 2. It replaces the variables of the name, and finds the sources. In `sources`, an item that is only a list variable gives the patterns of that list.
 3. It stops if no file matches the sources: `no file matches the sources of <name>`.
+   `made_source` takes a source in the output folder as named, with no match. A command before the build makes such a source.
+   An artifact of the same build cannot make it, because each output is in its place only after `zig build`.
 4. It sets `{output}`, then `{work}`, `{sources}`, `{defines}`, `{include}`, `{link}`, `{archives}` and `{manifest}`, then `{flags}`, which can use them.
    `{flags}` holds the `flags` of the kind, then the `flags` of the artifact.
-   For the build of a changed copy, `tree` names its folder. Then it sets `{tree}`, and `{flags}` also holds the `probed` of the kind.
+   For a changed copy in the folder `tree`, it sets `{tree}`, and `{probed}` holds the `probed` of the kind. Else `{probed}` is empty.
    With `inputs`, it also sets `{inputs}`: a folder after `--embed-dir=` for each file of the key.
    A file that is not there stops the build before it: `<file> is not there, and <name> reads it`.
 5. It makes the folder of the output, and the folder `obj`.
