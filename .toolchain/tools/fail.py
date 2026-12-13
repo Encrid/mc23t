@@ -1,6 +1,6 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 from pathlib import Path
 
 import rewrite
@@ -16,7 +16,7 @@ STATE = r'''#pragma clang diagnostic ignored "-Wcast-function-type-mismatch"
 #include <stddef.h>
 #ifdef __wasm__
 extern char c23b_plan[];
-static char *c23b_ffind(const char *all, const char *key)
+static const char *c23b_ffind(const char *all, const char *key)
 {
     for (; *all; all++) {
         size_t n = 0;
@@ -24,7 +24,7 @@ static char *c23b_ffind(const char *all, const char *key)
         while (key[n] && all[n] == key[n])
             n++;
         if (!key[n])
-            return ((char *)all);
+            return (all);
     }
     return (nullptr);
 }
@@ -52,10 +52,10 @@ static int c23b_fmine(const char *parts)
 static long long c23b_ft = -1;
 static void c23b_ftold(void)
 {
-    char *at = c23b_ffind(c23b_plan, " told=0");
+    const char *at = c23b_ffind(c23b_plan, " told=0");
 
     if (at)
-        at[6] = '1';
+        c23b_plan[at - c23b_plan + 6] = '1';
 }
 #else
 #include <stdlib.h>
@@ -149,13 +149,14 @@ MINE = ('#ifndef __wasm__\n[[gnu::constructor]]\n#endif\nstatic void c23b_fread(
         '        return;\n    c23b_fn = c23b_fget(" @times=");\n')
 WRAP = ('    c23b_fturn(&c23b_fc_%(n)s, &c23b_fg_%(n)s);\n    c23b_fwait(&c23b_fk_%(n)s, c23b_fa_%(n)s);\n'
         '    if (++c23b_fc_%(n)s == c23b_fs_%(n)s) {\n        c23b_ftold();\n        return (%(v)s);\n    }\n'
-        '    if (c23b_fu_%(n)s) {\n        auto c23b_fr = %(c)s;\n\n        c23b_fh++;\n        return (c23b_fr);\n    }\n'
+        '    if (c23b_fu_%(n)s) {\n        auto c23b_fr = %(c)s;\n\n'
+        '        c23b_fh++;\n        return (c23b_fr);\n    }\n'
         '    return (%(c)s);\n}\n')
 EMPTY = ('    c23b_fturn(&c23b_fc_%(n)s, &c23b_fg_%(n)s);\n    c23b_fwait(&c23b_fk_%(n)s, c23b_fa_%(n)s);\n'
          '    %(c)s;\n    if (c23b_fu_%(n)s)\n        c23b_fh++;\n}\n')
 
 
-def listed(config, values):
+def failing_calls(config, values):
     calls = dict(BUILT)
     for table in tables(config, values, 'fail'):
         for name, value in table.get('calls', {}).items():
@@ -223,18 +224,18 @@ def layer(text, used, declared, calls, parts, path):
     return at, block + '#line %d\n' % (text.count(b'\n', 0, at) + 1), tail
 
 
-def wrapped(text, outer):
+def layered(text, outer):
     at, block, tail = outer
     return text[:at] + block.encode() + text[at:] + b'\n' + tail.encode()
 
 
 def failed(config, values):
-    calls = listed(config, values)
+    calls = failing_calls(config, values)
     root, where = Path(values['root']), rewrite.tree(values, 'fail')
     files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(top, path, tree, calls)))
-    rewrite.copied(root, where)
+    rewrite.copy_area(root, where)
     for (path, used, declared, _), parts in files:
         if not used:
             continue
         text = (root / path).read_bytes()
-        (where / path).write_bytes(wrapped(text, layer(text, used, declared, calls, parts, Path(path).as_posix())))
+        (where / path).write_bytes(layered(text, layer(text, used, declared, calls, parts, Path(path).as_posix())))

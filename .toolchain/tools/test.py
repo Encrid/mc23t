@@ -1,8 +1,9 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import concurrent.futures
 import copy
+import ctypes
 import fnmatch
 import os
 import re
@@ -18,14 +19,21 @@ from pathlib import Path
 import branches
 import build
 import fail
+import fetch
 import leaks
 import locks
 import rewrite
 import scope
 import shared
 import signals
-from said import checked
+from messages import check_messages
 from shared import die, expand, expanded, files, known, located, status
+
+if os.name == 'nt':
+    from ctypes import wintypes as w
+
+NEEDS = ('llvm', 'sanitize')
+SANITIZED = 'x86_64-linux-gnu'
 
 
 def environment(changes, values):
@@ -66,7 +74,7 @@ def watched(timeout, stop):
     return watch
 
 
-def started(argv, root, timeout, env=None, use=None):
+def timed_start(argv, root, timeout, env=None, use=None):
     proc = signals.started(argv, root, env, use or {})
     late = threading.Event()
 
@@ -85,7 +93,7 @@ def waited(running, text):
     return False
 
 
-def typed(running, text):
+def type_text(running, text):
     try:
         running['proc'].stdin.write(text.encode('utf-8'))
         running['proc'].stdin.flush()
@@ -94,7 +102,7 @@ def typed(running, text):
 
 
 def fed(running, text):
-    typed(running, text)
+    type_text(running, text)
     try:
         running['proc'].stdin.close()
     except OSError:
@@ -151,7 +159,7 @@ def holds(claims, lacks, code, said, values):
                     for path, text in claims.get('files', {}).items())])
 
 
-def claimed(claims, lacks, code, answer, values):
+def claims_hold(claims, lacks, code, answer, values):
     rest = {key: claim for key, claim in claims.items() if key != 'output'}
     return holds(rest, lacks, code, answer, values) \
         and ('output' not in claims or same(located(claims['output'], values), answer + '\n'))
@@ -171,7 +179,7 @@ def cleared(folder):
     shutil.rmtree(folder)
 
 
-def put(source, target, values):
+def place_file(source, target, values):
     target.unlink(missing_ok=True)
     if Path(source).resolve().is_relative_to(Path(values['build'])):
         try:
@@ -199,13 +207,13 @@ def sources_of(item, outputs, values):
     return found or shared.die('%s: no file matches the pattern' % name)
 
 
-def placed(use, outputs, values):
+def place_files(use, outputs, values):
     linked = {}
     for folder, held in use.get('folders', {}).items():
         located(folder, values).mkdir(parents=True, exist_ok=True)
         for item in held:
             for source in sources_of(item, outputs, values):
-                if put(source, located(folder, values) / source.name, values):
+                if place_file(source, located(folder, values) / source.name, values):
                     linked[Path(source)] = stamp(source)
     for path, text in use.get('files', {}).items():
         located(path, values).parent.mkdir(parents=True, exist_ok=True)
@@ -216,13 +224,11 @@ def placed(use, outputs, values):
 
 def renamed(source, target):
     if os.name == 'nt':
-        import ctypes
-        from ctypes import wintypes as w
-
         name = os.path.abspath(target)
 
         class Rename(ctypes.Structure):
-            _fields_ = [('flags', w.DWORD), ('root', w.HANDLE), ('length', w.DWORD), ('name', w.WCHAR * (len(name) + 1))]
+            _fields_ = [('flags', w.DWORD), ('root', w.HANDLE), ('length', w.DWORD), ('name',
+                                                                                      w.WCHAR * (len(name) + 1))]
         k = ctypes.WinDLL('kernel32', use_last_error=True)
         k.CreateFileW.restype = w.HANDLE
         k.CreateFileW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, ctypes.c_void_p, w.DWORD, w.DWORD, w.HANDLE]
@@ -254,7 +260,7 @@ def scripted(running, script, outputs, values):
                 die('the script removes %s, and it does not exist' % located(path, values).as_posix())
             located(path, values).unlink()
         if 'type' in step:
-            typed(running, expand(step['type'], values) + '\n')
+            type_text(running, expand(step['type'], values) + '\n')
         if 'close' in step:
             running['proc'].stdout.close()
         if 'signal' in step:
@@ -264,23 +270,27 @@ def scripted(running, script, outputs, values):
 
 
 def expanded_hold(hold, values):
-    return dict(hold, **{key: expand(hold[key], values) for key in ('file', 'call', 'until') if isinstance(hold[key], str)})
+    return dict(hold, **{key: expand(hold[key], values) for key in ('file', 'call', 'until') if isinstance(hold[key],
+                                                                                                           str)})
 
 
-def held(hold, values):
-    return ' hold@%(file)s@%(call)s=%(at)d until@%(until)s=1 @times=%(times)d' % expanded_hold(hold, values) if hold else ''
+def hold_text(hold, values):
+    return ' hold@%(file)s@%(call)s=%(at)d until@%(until)s=1 @times=%(times)d' % expanded_hold(hold,
+                                                                                               values) if hold else ''
 
 
 def hold_checked(hold, name, path, calls, values):
     if not isinstance(hold, dict) or set(hold) != {'file', 'call', 'at', 'until', 'times'}:
-        die('%s: the case %s states hold, and a hold has exactly the keys file, call, at, until and times' % (path, name))
+        die('%s: the case %s states hold, and a hold has exactly the keys file, call, at, until and times' % (path,
+                                                                                                              name))
     hold, root = expanded_hold(hold, values), Path(values['root'])
     for key in ('call', 'until'):
         if hold[key] not in calls:
             die('%s: the case %s holds at %s %s, and [fail.calls] does not list it' % (path, name, key, hold[key]))
     if not (isinstance(hold['file'], str) and hold['file'].endswith('.c') and ' ' not in hold['file']
             and (root / hold['file']).is_file()):
-        die('%s: the case %s holds in %s, and the file of a hold is a C file of the project' % (path, name, hold['file']))
+        die('%s: the case %s holds in %s, and the file of a hold is a C file of the project' % (path, name,
+                                                                                                hold['file']))
     for key in ('at', 'times'):
         if not (isinstance(hold[key], int) and not isinstance(hold[key], bool) and hold[key] >= 1):
             die('%s: the case %s states the hold %s %s, and it is a count of 1 or more' % (path, name, key, hold[key]))
@@ -300,7 +310,8 @@ def typed_rows(use, broken, order, values):
 
 def tried(config, values, outputs, where, case, broken, counted=False, failing=None, part=False, order=None):
     use = made_false(case) if broken else case
-    values, outputs = failing if failing and (use.get('fail') or use.get('sweep') or use.get('hold')) else (values, outputs)
+    values, outputs = failing if failing and (use.get('fail') or use.get('sweep') or use.get('hold')) else (values,
+                                                                                                            outputs)
     folder = Path(values['out']) / 'cases' / where
     cleared(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -308,17 +319,18 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
     if '{port}' in str(use):
         mine['port'] = free_port()
     counting = {'C23_LEAKS': folder.as_posix() + '.leaks'} if counted else {}
-    plan = ''.join(' %s=%s' % pair for pair in use.get('fail', {}).items()) + held(use.get('hold'), mine) or False
+    plan = ''.join(' %s=%s' % pair for pair in use.get('fail', {}).items()) + hold_text(use.get('hold'), mine) or False
     part = ''.join(' %s ' % name for name in use['fail_parts']) if 'fail_parts' in use else part
-    linked = placed(use, outputs, mine)
+    linked = place_files(use, outputs, mine)
     root, timeout, helper = values['root'], config['test']['timeout'], use.get('helper')
     common = common_env(config)
-    beside = started(expanded(helper['run'], mine), root, timeout, environment({**common, **counting}, mine)) \
+    beside = timed_start(expanded(helper['run'], mine), root, timeout, environment({**common, **counting}, mine)) \
         if helper else None
     if helper:
         waited(beside, expand(helper['wait'], mine))
-    running = started(expanded(use['run'], mine), root, timeout,
-                      environment({**common, **counting, 'C23_FAIL': plan, 'C23_FAIL_PART': bool(plan or use.get('sweep')) and part,
+    running = timed_start(expanded(use['run'], mine), root, timeout,
+                      environment({**common, **counting, 'C23_FAIL': plan,
+                                   'C23_FAIL_PART': bool(plan or use.get('sweep')) and part,
                                    **use.get('env', {})},
                                   mine), use)
     scripted(running, use.get('script', []), outputs, mine)
@@ -330,60 +342,78 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
     return ends, [use.get('claims', {})] + ([helper.get('claims', {})] if helper else []), mine
 
 
+def lacks_of(config, group):
+    return [rule['lacks'] for rule in config['test'].get('rule', []) if group not in rule.get('exempt', [])]
+
+
+def run_refusal(config, run):
+    ends, _, mine = run
+    if mine[WROTE]:
+        return 'wrote into the build output %s' % ', '.join(mine[WROTE])
+    if any(code is None for code, _ in ends):
+        return 'did not end in %d seconds' % config['test']['timeout']
+    return None
+
+
+def graded(held, broken):
+    if broken:
+        return not held, 'still as written' if held else 'fails, as it must'
+    return held, 'as written' if held else 'differs'
+
+
 def judged(config, group, broken, run):
     ends, claims, mine = run
-    if mine[WROTE]:
-        return False, 'wrote into the build output %s' % ', '.join(mine[WROTE]), ends
-    lacks = [rule['lacks'] for rule in config['test'].get('rule', []) if group not in rule.get('exempt', [])]
-    if any(code is None for code, _ in ends):
-        return False, 'did not end in %d seconds' % config['test']['timeout'], ends
+    why = run_refusal(config, run)
+    if why:
+        return False, why, ends
+    lacks = lacks_of(config, group)
     held = all(holds(claim, lacks, code, said, mine) for claim, (code, said) in zip(claims, ends))
-    if broken:
-        return not held, 'still as written' if held else 'fails, as it must', ends
-    return held, 'as written' if held else 'differs', ends
+    return graded(held, broken) + (ends,)
 
 
 def answered(config, group, broken, run, rows, order):
     ends, claims, mine = run
     code, said = ends[0]
-    if mine[WROTE]:
-        return [(False, 'wrote into the build output %s' % ', '.join(mine[WROTE]))] * len(rows)
-    lacks = [rule['lacks'] for rule in config['test'].get('rule', []) if group not in rule.get('exempt', [])]
     blocks = said.split('\n\n')[:-1]
-    if any(end is None for end, _ in ends):
-        return [(False, 'did not end in %d seconds' % config['test']['timeout'])] * len(rows)
-    if len(blocks) > len(rows):
-        return [(False, 'is one of %d rows, and the command gave %d answers' % (len(rows), len(blocks)))] * len(rows)
-    if not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(claims, ends)):
-        return [(False, 'is in a run that differs')] * len(rows)
+    why = run_refusal(config, run)
+    if not why and len(blocks) > len(rows):
+        why = 'is one of %d rows, and the command gave %d answers' % (len(rows), len(blocks))
+    lacks = lacks_of(config, group)
+    if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(claims, ends)):
+        why = 'is in a run that differs'
+    if why:
+        return [(False, why)] * len(rows)
     found = [(False, 'has no answer')] * len(rows)
     for place, at in enumerate(order[:len(blocks) + 1]):
         if place == len(blocks):
             found[at] = (False, 'has no answer: the command ended at this row')
             continue
-        held = claimed(rows[at]['claims'], lacks, code, blocks[place], mine)
-        found[at] = (not held, 'still as written' if held else 'fails, as it must') if broken \
-            else (held, 'as written' if held else 'differs')
+        found[at] = graded(claims_hold(rows[at]['claims'], lacks, code, blocks[place], mine), broken)
     return found
 
 
-def joined(founds, count):
+def table_verdicts(founds, count):
     rows = []
     for verdicts in zip(*founds):
         bad = [one for one in verdicts if not one[0]]
         several = bad and count > 1
-        rows.append((False, '%s in %d of %d copies' % (bad[0][1], len(bad), count)) if several else (bad or verdicts)[0])
+        rows.append((False, '%s in %d of %d copies' % (bad[0][1], len(bad),
+                                                       count)) if several else (bad or verdicts)[0])
     return rows
 
 
-def raced(config, values, outputs, group, where, case, broken, count, counted, failing, order):
-    wheres = [where] if count == 1 else ['%s/%d' % (where, copy) for copy in range(count)]
+def run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order=None):
+    wheres = [where] if count == 1 else ['%s/%d' % (where, one_copy) for one_copy in range(count)]
     with concurrent.futures.ThreadPoolExecutor(count) as pool:
-        runs = list(pool.map(lambda place: tried(config, values, outputs, place, case, broken, counted, failing,
-                                                 owner(config, group), order), wheres))
+        return list(pool.map(lambda place: tried(config, values, outputs, place, case, broken, counted, failing,
+                                                 part_of_group(config, group), order), wheres))
+
+
+def raced(config, values, outputs, group, where, case, broken, count, counted, failing, order):
+    runs = run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order)
     founds = [answered(config, group, broken, run, case['rows'], order) for run in runs]
     failed = [run for run, found in zip(runs, founds) if not all(ok for ok, _ in found)]
-    return joined(founds, count), (failed or runs)[0][0]
+    return table_verdicts(founds, count), (failed or runs)[0][0]
 
 
 def tabled(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
@@ -401,11 +431,7 @@ def tabled(config, values, outputs, group, index, case, broken, copies, counted=
 
 def verdict(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
     count = 1 if case.get('alone') else copies
-    where = '%s/%d' % (group, index)
-    wheres = [where] if count == 1 else ['%s/%d' % (where, copy) for copy in range(count)]
-    with concurrent.futures.ThreadPoolExecutor(count) as pool:
-        runs = list(pool.map(lambda where: tried(config, values, outputs, where, case, broken, counted, failing,
-                                                 owner(config, group)), wheres))
+    runs = run_copies(config, values, outputs, group, '%s/%d' % (group, index), case, broken, count, counted, failing)
     verdicts = [judged(config, group, broken, run) for run in runs]
     bad = [one for one in verdicts if not one[0]]
     if not bad:
@@ -446,6 +472,23 @@ def uses_of(config, values, running):
     return named
 
 
+def group_results(group, mine, broken, lists):
+    took, texts, wrong = lists
+    right, count, spent = 0, 0, 0.0
+    for _, _, case, future in mine:
+        (named, ends), seconds = future.result()
+        took.append((seconds, group, case['name']))
+        spent += seconds
+        texts += [said for _, said in ends]
+        told(named, ends, broken)
+        right += sum(ok for _, ok, _ in named)
+        count += len(named)
+        wrong += [name for name, ok, _ in named if not ok]
+    print('%s: %d claims made false: %d cases failed' % (group, count, right) if broken else
+          '%s: %d cases: %d as written' % (group, count, right))
+    print('%s: its cases took %.1f s' % (group, spent))
+
+
 def test(config, values, outputs, groups, broken, said, copies, counted=False, failing=None, workers=1):
     wrong, texts, uses = [], [], uses_of(config, values, {group for group, _ in groups})
     jobs = [[(group, index, case, concurrent.futures.Future()) for index, case in enumerate(cases)]
@@ -457,9 +500,9 @@ def test(config, values, outputs, groups, broken, said, copies, counted=False, f
             if stop.is_set():
                 return
             try:
-                with room, locks.held(uses.get(group, []), group):
+                with room, locks.uses_locked(uses.get(group, []), group):
                     start = time.monotonic()
-                    found = one(config, values, outputs, group, index, case, broken, copies, counted, failing)
+                    found = run_one(config, values, outputs, group, index, case, broken, copies, counted, failing)
                     future.set_result((found, time.monotonic() - start))
             except BaseException as error:
                 future.set_exception(error)
@@ -471,19 +514,7 @@ def test(config, values, outputs, groups, broken, said, copies, counted=False, f
             pool.submit(ran, lane)
         try:
             for (group, _), mine in zip(groups, jobs):
-                right, count, spent = 0, 0, 0.0
-                for _, _, case, future in mine:
-                    (named, ends), seconds = future.result()
-                    took.append((seconds, group, case['name']))
-                    spent += seconds
-                    texts += [said for _, said in ends]
-                    told(named, ends, broken)
-                    right += sum(ok for _, ok, _ in named)
-                    count += len(named)
-                    wrong += [name for name, ok, _ in named if not ok]
-                print('%s: %d claims made false: %d cases failed' % (group, count, right) if broken else
-                      '%s: %d cases: %d as written' % (group, count, right))
-                print('%s: its cases took %.1f s' % (group, spent))
+                group_results(group, mine, broken, (took, texts, wrong))
         except BaseException:
             stop.set()
             raise
@@ -512,17 +543,17 @@ def timed(slow, took, seconds):
 
 
 def lanes_of(jobs, uses):
-    shared, free = {}, []
+    in_common, free = {}, []
     for job in (job for mine in jobs for job in mine):
         key = tuple(sorted(uses.get(job[0], [])))
         if key:
-            shared.setdefault(key, []).append(job)
+            in_common.setdefault(key, []).append(job)
         else:
             free.append([job])
-    return list(shared.values()) + free
+    return list(in_common.values()) + free
 
 
-def one(config, values, outputs, group, index, case, broken, copies, counted, failing):
+def run_one(config, values, outputs, group, index, case, broken, copies, counted, failing):
     if 'rows' in case:
         found, ends = tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)
         return [(row['name'], ok, how) for row, (ok, how) in zip(case['rows'], found)], ends
@@ -574,54 +605,78 @@ def ruled(path, cases):
                 % (path, len(names), call, names[0]))
 
 
+def case_checked(case, path, config):
+    known(case, 'case', path)
+    known(case.get('false', {}), 'false', path)
+    known(case.get('helper', {}), 'helper', path)
+    signals.allowed(case, path)
+    signals.allowed(made_false(case), path)
+    if not case.get('claims'):
+        die('%s: the case %s claims nothing' % (path, case['name']))
+    if 'rows' in case:
+        rowed(case, path)
+    elif 'false' not in case:
+        die('%s: the case %s has no false variant' % (path, case['name']))
+    if case.get('process', PROCESS[0]) not in PROCESS:
+        die('%s: the case %s states the process %s, and a process is %s'
+            % (path, case['name'], case['process'], ', '.join(PROCESS)))
+    if case.get('process') == 'script' and 'script' not in case and 'stdin' not in case:
+        die('%s: the case %s states the process script, and it has no script and no stdin' % (path, case['name']))
+    for named in (case.get('fail_parts'), case.get('false', {}).get('fail_parts')):
+        if named is not None and (not named or any(name not in config.get('parts', {}) for name in named)):
+            die('%s: the case %s states fail_parts %s, and each must name a part of the project'
+                % (path, case['name'], ' '.join(named) or 'with no part'))
+
+
+def case_needs_checked(case, path, calls, values, systems):
+    for call in [*case.get('fail', {}), *case.get('false', {}).get('fail', {}), *case.get('sweep', [])]:
+        if call not in calls:
+            die('%s: the case %s makes %s fail, and [fail.calls] does not list it' % (path, case['name'], call))
+        if calls[call] == '':
+            die('%s: the case %s makes %s fail, and %s gives no result, so no case can make it fail'
+                % (path, case['name'], call, call))
+    for hold in (case.get('hold'), case.get('false', {}).get('hold')):
+        if hold is not None:
+            hold_checked(hold, case['name'], path, calls, values)
+    if not isinstance(case.get('needs', []), list) or set(case.get('needs', [])) - set(NEEDS):
+        die('%s: the case %s states needs %s, and each need is %s'
+            % (path, case['name'], case.get('needs'), ', '.join(NEEDS)))
+    if 'systems' in case and not (isinstance(case['systems'], list) and case['systems']
+                                  and all(system in systems for system in case['systems'])):
+        die('%s: the case %s states systems %s, and each must be the system of a target: %s'
+            % (path, case['name'], case['systems'], ' '.join(sorted(systems))))
+
+
+def ready_cases(config, values, group, cases):
+    mine = [case for case in cases if values.get('system') in case.get('systems', [values.get('system')])]
+    if len(mine) < len(cases):
+        print('%s: %d cases for another system: %s' % (group, len(cases) - len(mine),
+                                                       ', '.join(case['name'] for case in cases if case not in mine)))
+    ready = [case for case in mine if all(had(config, values, need) for need in case.get('needs', []))]
+    if len(ready) < len(mine):
+        print('%s: %d cases need what this machine lacks: %s' % (group, len(mine) - len(ready), ', '.join(
+            '%s (%s)' % (case['name'], ' '.join(case['needs'])) for case in mine if case not in ready)))
+    return ready
+
+
 def groups_of(config, values, folder):
-    root, found, calls = Path(values['root']), [], fail.listed(config, values)
+    root, found, calls = Path(values['root']), [], fail.failing_calls(config, values)
     systems = {target.get('system') for target in config['targets'].values()}
     for path in files(root, [folder + '/**/*.toml']):
         cases = tomllib.loads((root / path).read_text(encoding='utf-8')).get('case', [])
         for case in cases:
-            known(case, 'case', path)
-            known(case.get('false', {}), 'false', path)
-            known(case.get('helper', {}), 'helper', path)
-            signals.allowed(case, path)
-            signals.allowed(made_false(case), path)
-            if not case.get('claims'):
-                die('%s: the case %s claims nothing' % (path, case['name']))
-            if 'rows' in case:
-                rowed(case, path)
-            elif 'false' not in case:
-                die('%s: the case %s has no false variant' % (path, case['name']))
-            if case.get('process', PROCESS[0]) not in PROCESS:
-                die('%s: the case %s states the process %s, and a process is %s'
-                    % (path, case['name'], case['process'], ', '.join(PROCESS)))
-            if case.get('process') == 'script' and 'script' not in case and 'stdin' not in case:
-                die('%s: the case %s states the process script, and it has no script and no stdin' % (path, case['name']))
-            for named in (case.get('fail_parts'), case.get('false', {}).get('fail_parts')):
-                if named is not None and (not named or any(name not in config.get('parts', {}) for name in named)):
-                    die('%s: the case %s states fail_parts %s, and each must name a part of the project'
-                        % (path, case['name'], ' '.join(named) or 'with no part'))
-            for call in [*case.get('fail', {}), *case.get('false', {}).get('fail', {}), *case.get('sweep', [])]:
-                if call not in calls:
-                    die('%s: the case %s makes %s fail, and [fail.calls] does not list it' % (path, case['name'], call))
-                if calls[call] == '':
-                    die('%s: the case %s makes %s fail, and %s gives no result, so no case can make it fail'
-                        % (path, case['name'], call, call))
-            for hold in (case.get('hold'), case.get('false', {}).get('hold')):
-                if hold is not None:
-                    hold_checked(hold, case['name'], path, calls, values)
-            if 'systems' in case and not (isinstance(case['systems'], list) and case['systems']
-                                          and all(system in systems for system in case['systems'])):
-                die('%s: the case %s states systems %s, and each must be the system of a target: %s'
-                    % (path, case['name'], case['systems'], ' '.join(sorted(systems))))
+            case_checked(case, path, config)
+            case_needs_checked(case, path, calls, values, systems)
         if config.get('test', {}).get('tables'):
             ruled(path, cases)
         group = Path(path).relative_to(folder).with_suffix('').as_posix()
-        mine = [case for case in cases if values.get('system') in case.get('systems', [values.get('system')])]
-        if len(mine) < len(cases):
-            print('%s: %d cases for another system: %s' % (group, len(cases) - len(mine),
-                                                           ', '.join(case['name'] for case in cases if case not in mine)))
-        found.append((group, mine))
+        found.append((group, ready_cases(config, values, group, cases)))
     return [(group, cases) for group, cases in found if cases]
+
+
+def had(config, values, need):
+    found = 'llvm' in config and fetch.llvm_found(config['llvm'])
+    return bool(found) and (need == 'llvm' or values.get('home') == SANITIZED)
 
 
 def narrowed(case, text):
@@ -636,15 +691,16 @@ def chosen(groups, text):
     return [(group, cases) for group, cases in found if cases] or die('no case has %s in its name' % text)
 
 
-def owner(config, group):
+def part_of_group(config, group):
     found = shared.part_of(config, group)
     return ' %s ' % found if found else False
 
 
-def picked(config, groups, args):
+def chosen_groups(config, groups, args):
     if args.part:
         folders = [config['parts'][part]['folder'] for part in args.part]
-        groups = [(group, cases) for group, cases in groups if any(shared.held(group, folder) for folder in folders)] \
+        groups = [(group, cases) for group, cases in groups if any(shared.in_part(group,
+                                                                                  folder) for folder in folders)] \
             or die('no case group is in the parts %s' % ' '.join(args.part))
     if args.group:
         missing = [name for name in args.group if name not in dict(groups)]
@@ -657,17 +713,17 @@ def picked(config, groups, args):
 def changed(args, run, write, prepared=None):
     config, values = prepared or build.ready(args, True)
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
-    written = write(build.kept(config, set(args.part)) if args.part else config, values)
+    written = write(build.parts_config(config, set(args.part)) if args.part else config, values)
     made = build.made(config, values, rewrite.tree(values, run))
     unlinked = [name for name, paths in made if not paths]
     if unlinked:
         die('the cases need what is linked: ' + ' '.join(unlinked))
     groups = groups_of(config, values, config.get('test', {}).get('cases', 'tests/cases'))
-    groups = picked(config, groups, args) if groups else groups
+    groups = chosen_groups(config, groups, args) if groups else groups
     return config, values, written, {name: paths[0] for name, paths in made}, groups
 
 
-def scoped(args, entries, key, names):
+def scoped_exemptions(args, entries, key, names):
     if not (args.part or args.group):
         return entries
     return [entry for entry in entries if any(fnmatch.fnmatch(name, entry.get(key, '')) for name in names)]
@@ -679,15 +735,15 @@ def measured(args):
     named = args.part or []
     config, values, (probes, gaps), outputs, groups = changed(
         args, 'branches', lambda config, values: branches.probed(
-            config, values, named, args.group and scope.claimed(config, Path(values['root']), args.group)))
+            config, values, named, args.group and scope.group_filter(config, Path(values['root']), args.group)))
     hits = Path(values['out']) / 'hits.bin'
     hits.write_bytes(bytes(branches.parts(probes)[1]))
     os.environ['C23_BRANCHES'] = str(hits)
     test(config, values, outputs, groups, False, False, 1, workers=workers_of(args, config))
-    excepted = scoped(args, config.get('branches', {}).get('exception', []), 'path', probes)
+    excepted = scoped_exemptions(args, config.get('branches', {}).get('exception', []), 'path', probes)
     if args.group:
         print('branches: measured the code of the groups %s' % ', '.join(args.group))
-    branches.reported(probes, gaps, hits, excepted, values['system'], named)
+    branches.report_branches(probes, gaps, hits, excepted, values['system'], named)
 
 
 def workers_of(args, config):
@@ -700,54 +756,64 @@ def workers_of(args, config):
 def tallied(args):
     if args.broken or args.toolchain or args.copies or args.rounds or args.branches:
         die('--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches')
-    config, values, (files, kinds), outputs, groups = changed(args, 'leaks', leaks.counted)
+    config, values, (paths, kinds), outputs, groups = changed(args, 'leaks', leaks.counted)
     folder = Path(values['out']) / 'cases'
     cleared(folder)
     test(config, values, outputs, groups, False, False, 1, True, workers=workers_of(args, config))
-    cases = [(case['name'], folder / group / ('%d.leaks' % index)) for group, listed in groups
-             for index, case in enumerate(listed)]
-    excepted = scoped(args, config.get('leaks', {}).get('exception', []), 'case', [name for name, _ in cases])
-    leaks.reported(files, kinds, cases, excepted, values['system'])
+    where = config.get('test', {}).get('cases', 'tests/cases')
+    cases = [(case['name'], '%s/%s.toml' % (where, group), folder / group / ('%d.leaks' % index))
+             for group, listed in groups for index, case in enumerate(listed)]
+    excepted = scoped_exemptions(args, config.get('leaks', {}).get('exception', []), 'path', [file for _, file,
+                                                                                              _ in cases])
+    leaks.report_leaks(paths, kinds, cases, excepted, values['system'])
 
 
-def main():
-    args = shared.arguments('-k', ('--copies', int), ('--rounds', int), ('--workers', int), broken='--break', toolchain='--toolchain',
-                            branches='--branches', leaks='--leaks', built='--build')
+def built_of(args):
     if args.built and (args.toolchain or args.branches or args.leaks or args.broken):
         die('--build builds each artifact and runs no case: it takes no --toolchain, --branches, --leaks or --break')
-    if args.leaks:
-        return tallied(args)
-    if args.branches:
-        return measured(args)
     if args.toolchain:
         config, values = build.prepared(args, True)
-        made = []
-    else:
-        start = time.monotonic()
-        config, values, made = build.build(args, True)
-        print('the build took %.1f s' % (time.monotonic() - start))
+        return config, values, []
+    start = time.monotonic()
+    config, values, made = build.build(args, True)
+    print('the build took %.1f s' % (time.monotonic() - start))
     unlinked = [name for name, paths in made if not paths]
     if unlinked:
         die('the cases need what is linked: ' + ' '.join(unlinked))
+    return config, values, made
+
+
+def failing_of(args, config, values, groups):
+    uses = [made_false(case) if args.broken else case for _, cases in groups for case in cases]
+    if not any(use.get('fail') or use.get('sweep') or use.get('hold') for use in uses):
+        return None
+    wider = copy.copy(args)
+    if args.part:
+        wider.part = sorted(set(args.part) | {name for _, cases in groups for case in cases
+                                              for use in (case, made_false(case)) for name in use.get('fail_parts',
+                                                                                                      [])})
+    _, mine, _, outputs, _ = changed(wider, 'fail', fail.failed, (config, values))
+    return mine, outputs
+
+
+def main():
+    args = shared.arguments('-k', ('--copies', int), ('--rounds', int), ('--workers', int), broken='--break',
+                            toolchain='--toolchain', branches='--branches', leaks='--leaks', built='--build')
+    if args.leaks and not args.built:
+        return tallied(args)
+    if args.branches and not args.built:
+        return measured(args)
+    config, values, made = built_of(args)
     if args.built:
         return print('built %d artifacts' % len(made))
     folder = '.toolchain/tests/cases' if args.toolchain else config.get('test', {}).get('cases', 'tests/cases')
     groups = groups_of(config, values, folder)
     if not groups:
         return print('no case: %s holds no case' % folder)
-    groups = picked(config, groups, args)
+    groups = chosen_groups(config, groups, args)
     copies = args.copies or config['test'].get('copies') or die('.toolchain/project.toml: write [test] copies')
-    own = not (args.broken or args.toolchain or args.k or args.part or args.group)
-    rounds = args.rounds or 1
-    failing = None
-    if any(use.get('fail') or use.get('sweep') or use.get('hold') for use in ((made_false(case) if args.broken else case)
-                                                            for _, cases in groups for case in cases)):
-        wider = copy.copy(args)
-        if args.part:
-            wider.part = sorted(set(args.part) | {name for _, cases in groups for case in cases
-                                                  for use in (case, made_false(case)) for name in use.get('fail_parts', [])})
-        _, mine, _, outputs, _ = changed(wider, 'fail', fail.failed, (config, values))
-        failing = mine, outputs
+    own, rounds, failing = not (args.broken or args.toolchain or args.k), args.rounds or 1, failing_of(
+        args, config, values, groups)
     for done in range(rounds):
         if rounds > 1:
             print('round %d of %d' % (done + 1, rounds))
@@ -757,7 +823,9 @@ def main():
             die(('still as written with their claims made false: ' if args.broken else 'not as written: ')
                 + ', '.join(wrong))
     if own:
-        checked(Path(values['root']), Path(values['out']))
+        root = Path(values['root'])
+        mine = scope.group_filter(config, root, [group for group, _ in groups]) if args.part or args.group else None
+        check_messages(root, Path(values['out']), mine)
 
 
 if __name__ == '__main__':

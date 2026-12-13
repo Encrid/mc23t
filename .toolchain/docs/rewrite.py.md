@@ -6,7 +6,7 @@ It holds the parts that these runs share.
 
 ## The steps
 
-1. `sources` finds each artifact that the build makes for this target.
+1. `dump_jobs` finds each artifact that the build makes for this target.
 2. It takes each file `.c` of `src` that such an artifact compiles, with its command `dump`: *The syntax tree*.
    A file gets 1 job for each different command, with no regard to the output of the command. Thus a variant with a different `defines` gets a tree of its own.
 
@@ -16,7 +16,7 @@ It holds the parts that these runs share.
    It also keeps the parts of all the artifacts that compile the file. A file of a project with no parts has no part.
 3. `each` runs the command of each job, `{jobs}` jobs at the same time: `.toolchain/docs/toolchain.toml.md`, *The jobs*. It gives each syntax tree to the run, and gives the parts of the file with its result.
 4. `united` joins the results of `found` for 1 file: the functions that each tree uses, and their declarations.
-5. `copied` copies `src` and `include` into `<build>/<run>/tree`, and writes the area: *The area*. The run then writes its changes into the copies.
+5. `copy_area` copies `src` and `include` into `<build>/<run>/tree`, and writes the area: *The area*. The run then writes its changes into the copies.
 
 `test.py` then builds the copies, and runs the cases: `.toolchain/docs/test.py.md`.
 
@@ -24,7 +24,7 @@ It holds the parts that these runs share.
 
 A test source is a file `.c` of `tests` that an artifact of the kind `program`, `library` or `archive` compiles.
 Only the run of the leaks asks for the test sources: `.toolchain/docs/leaks.py.md`, *What it counts*.
-`copied` then copies the whole folder of each test source, so that a copy still finds a header beside it.
+`copy_area` then copies the whole folder of each test source, so that a copy still finds a header beside it.
 A source of a different kind, for example a module of a kind of the project, gets no copy and no count.
 
 ## The rename
@@ -52,7 +52,7 @@ A use is a reference to a function. A variable with the name of a function, for 
 A library that loads its calls at run time declares each call as a global variable of a pointer to a function. volk for Vulkan is an example.
 `found` also takes such a variable as a function, when `names` lists it and its type is a pointer to a function.
 `pointed` reads the result and the parameters from the type `R (*)(P1, P2)`.
-`split_top` cuts the parameters at the commas that no parentheses hold.
+`shared.split_top` cuts the parameters at the commas that no brackets hold. `pointed` then drops `void`.
 
 `typeof(*name)` is the type of the function for a function and for a pointer to it. So the rename and the result of `signed` are the same for both.
 A file that assigns a value to a listed variable does not build, because the new name is a function. A call site only calls the variable.
@@ -85,7 +85,7 @@ The constructor finds its library with `dladdr`. It declares `dladdr` and `dlope
 
 ## The area
 
-`copied` writes `c23b_area.c` into the folder of the copies. The kind `wasm_module` adds it to each module of a run, with the key `probed`: `.toolchain/docs/presets.md`, *wasm_module*.
+`copy_area` writes `c23b_area.c` into the folder of the copies. A kind of wasm adds it to each module of a run, with the key `probed`: `.toolchain/docs/toolchain.toml.md`, *[kinds.\<kind\>]*.
 It defines `c23b_outcomes`, the area that a host reads, and `c23b_plan`, the plan of `fail` that a host writes: `.toolchain/docs/outcomes.h.md`, *The area*.
 The area holds the addresses of the sections `c23b` and `c23l`, which the linker gives as `__start_c23b`, `__stop_c23b`, `__start_c23l` and `__stop_c23l`.
 These 4 names are `[[gnu::weak]]`. Thus a module with no chunk in a section gets the address 0 for that section, and links.
@@ -108,7 +108,7 @@ The tree holds each header that the file includes, for example `windows.h`. Thus
 - each declaration of a function, a variable or a `typedef` in a different file, with only its type and the types of its parameters.
 
 `found` reads these declarations. Thus the memory of a tree holds mostly the code of the project, and not the headers of the system.
-The dump writes the file of a location only when it changes. Thus `located` gives each location its file while `parsed` reads the text, in the order of the text.
+The dump writes the file of a location only when it changes. Thus `file_of_location` gives each location its file while `parsed` reads the text, in the order of the text.
 
 A node can continue into the next part. `parsed` then reads the next part, and reads the node again from its start, with the file of the location before the node.
 A tree that ends before the `]` of the top is not JSON.
@@ -136,22 +136,21 @@ The build of the copies embeds the files that the run builds.
 | Function | Result |
 | --- | --- |
 | `tree(values, run)` | Gives the folder of the copies of a run, `<build>/<run>/tree`. |
-| `located(item, state)` | Gives a location of the syntax tree the file that it is in, as `_file`. The dump writes a file only when it changes, so `state` holds the last file. |
+| `file_of_location(item, state)` | Gives a location of the syntax tree the file that it is in, as `_file`. The dump writes a file only when it changes, so `state` holds the last file. |
 | `is_ours(node, root)` | Tells if a node of the top of the tree is in `src`, in `include` or in `tests`, also through the expansion of a macro. |
-| `kept(node, root)` | Gives the node of the top of the tree that `parsed` keeps: *The syntax tree*. It gives `None` for a node that no run reads. |
-| `parsed(path, root)` | Reads the syntax tree in the file `path`, 1 node of the top at a time, and keeps the nodes of `kept`. |
+| `top_node(node, root)` | Gives the node of the top of the tree that `parsed` keeps: *The syntax tree*. It gives `None` for a node that no run reads. |
+| `parsed(path, root)` | Reads the syntax tree in the file `path`, 1 node of the top at a time, and keeps the nodes of `top_node`. |
 | `is_macro(loc)` | Tells if a location comes from a macro. |
-| `owned(loc, root, tops)` | Gives the path of a location in `src` or in `include`, or `None`. With `tops` at `None`, it gives the path of a location in any folder of the project. |
+| `project_path(loc, root, tops)` | Gives the path of a location in `src` or in `include`, or `None`. With `tops` at `None`, it gives the path of a location in any folder of the project. |
 | `dumped(command, root)` | Runs the command `dump`, and gives the syntax tree, with the file of each location. |
 | `stood_in(artifact, mine)` | Writes a file of 1 zero byte for each file of `inputs`, and gives the flag `--embed-dir` of their folder, or no flag. |
-| `sources(config, values, tests)` | Gives a job for each file `.c` of `src` that an artifact of this target compiles, and for each different command `dump` of the file. A job holds its command and the set of the parts of the file. With `tests`, it gives the test sources too: *The test sources*. |
-| `each(config, values, use, tests)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `sources`, `{jobs}` jobs at the same time. |
+| `dump_jobs(config, values, tests)` | Gives a job for each file `.c` of `src` that an artifact of this target compiles, and for each different command `dump` of the file. A job holds its command and the set of the parts of the file. With `tests`, it gives the test sources too: *The test sources*. |
+| `each(config, values, use, tests)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `dump_jobs`, `{jobs}` jobs at the same time. |
 | `united(files)` | Gives 1 result of `found` for each file of `files`: the functions that each of its trees uses, their declarations and their ends. |
-| `copied(root, where, more)` | Empties `where`, copies `src` and `include` into it, and writes `c23b_area.c`: *The area*. It also copies the folder of each path of `more` that is not in them. |
+| `copy_area(root, where, more)` | Empties `where`, copies `src` and `include` into it, and writes `c23b_area.c`: *The area*. It also copies the folder of each path of `more` that is not in them. |
 | `plain(kind)` | Gives a type of the syntax tree with each `typedef` replaced, if the dump gives it. The checks of `leaks.py` read it, for example to find a pointer. |
 | `spelled(text)` | Gives a type as the declaration spells it, with no nullability mark and no calling convention that *The rename* names. |
 | `declaration(node, typedefs)` | Gives the type of the result and the types of the parameters of the declaration of a function. A result whose type is a name of `typedefs` gets the type of that `typedef`. It also gives the types of the parameters as the declaration spells them, for `signed`. |
-| `split_top(text)` | Gives the parameters of a list, cut at the commas outside parentheses, with no `void`. |
 | `pointed(node)` | Gives the declaration of a variable of a pointer to a function, as `declaration` gives it, or `None` for a different type. |
 | `found(root, path, tree, names, callbacks)` | Gives the functions and the pointer variables of `names` that a file uses, as *The rename* tells, and the declaration of each of them. It also gives the end of the definition of each function of `callbacks` that the file defines and uses. |
 | `directive(line)` | Gives the name of the directive of a line, an empty text for a blank line, or `None` for a line of code. |

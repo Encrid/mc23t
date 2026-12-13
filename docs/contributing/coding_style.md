@@ -10,7 +10,9 @@ If no rule decides a choice, select the option that makes the code clearer.
 Do not write unclear code that this document does not name.
 
 `python project.py check` checks the rules of this guide that a program can check.
-`[style]` of `.toolchain/toolchain.toml` gives the limits of the rules F3, F4, F5, O3 and C1.
+`[style]` of `.toolchain/toolchain.toml` gives the limits of the rules F3, F4, F5, F8, O3 and C1.
+`docs/contributing/decisions.md`, *The parts of the rules that a person checks*, names the parts that no program checks.
+`[check] refuse` names the lists of the calls that the code of a project must not make. The check refuses each such call in `src` and `include`.
 
 ## O - The files
 
@@ -21,10 +23,15 @@ Do not track a file that a build makes, for example a file `.o`, `.a`, `.so`, `.
 Do not track a temporary file, for example `a.out`, a file `.d`, or a name that ends with `~`.
 A build puts its files into `build`, which git ignores.
 
+The check needs the files that `.toolchain/docs/layout.py.md` names, and refuses a file that its table does not allow.
+For example, the repository needs `readme.md`, `cla.md`, the guides of `docs/contributing` and the tools of `.toolchain/tools`.
+The configuration gives each key in one file only: `.toolchain/toolchain.toml`, `.toolchain/project.toml` or a file of `.toolchain/config`.
+Two artifacts do not make the same file. Only 2 artifacts of 2 parts can, if neither is a test artifact.
+
 ### O2 - The extension of a file
 
 A source in C has the extension `.c` or `.h`, and no other extension.
-`include` holds only files `.h`. `src` can also hold other inputs of a build.
+`include` holds only files `.h`, and the files `.hpp` of `docs/contributing/coding_style_cxx.md`. `src` can also hold other inputs of a build.
 
 ### O3 - The coherence of a file
 
@@ -50,9 +57,9 @@ A file of C writes the notice between `/*` and `*/`, with each line after `** `:
 
 ```text
 /*
-** Copyright (C) <year> <holder>
+** SPDX-FileCopyrightText: <year> <holder>
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 ```
 
@@ -63,15 +70,17 @@ If a file holds code of a different holder, add a line of the copyright for that
 
 ```text
 /*
-** Copyright (C) 2026 <holder>
-** Copyright (C) 2005-2020 Rich Felker, et al. (musl, MIT)
+** SPDX-FileCopyrightText: 2026 <holder>
+** SPDX-FileCopyrightText: 2005-2020 Rich Felker, et al. (musl, MIT)
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 ```
 
 The legal notice gives no path and no description of the file.
-A file of Python writes each line of the notice after `# `, and an empty line as `#`.
+No file says that all rights are reserved. The text of the licence is `LICENSES/AGPL-3.0-only.txt`, as published.
+The code of another holder in `third_party/<source>` keeps its licence in `third_party/<source>/license`, and `readme.md` names that file.
+A file of Python writes each line of the notice after `# `, and an empty line as `#`. A file of Zig writes them after `// `, and an empty line as `//`.
 
 ### G2 - The separation of the functions
 
@@ -114,7 +123,7 @@ Be careful: `static` has more than one use.
 
 ### F1 - The coherence of a function
 
-A function does one thing only. It does not mix levels of abstraction.
+A person checks this rule. A function does one thing only. It does not mix levels of abstraction.
 A function has one responsibility: only one reason can change it.
 For example, a call to `malloc()`, a call to `allocate_user()` and a call to `create_user()` are at three different levels of abstraction.
 
@@ -201,6 +210,49 @@ void *map_view(void *mapping, unsigned long access, unsigned long offset_high,
 No file has a comment that is not the legal notice.
 A function explains itself with its name, its arguments and its code.
 If a function needs a comment, make the function shorter or divide it.
+
+### F7 - The results
+
+A function that can fail tells it in its result. The caller examines that result.
+This rule takes each function that returns a value, since no tool knows which function can fail.
+Write `[[nodiscard]]` on the first declaration of each such function: the prototype in the header, or the definition of a `static` function.
+Then the compiler refuses a call that drops the result.
+
+To drop a result on purpose, cast the call to `void`. `main` is an exception.
+
+This code obeys the rule:
+
+```c
+[[nodiscard]] int32_t open_file(const char *path);
+
+(void)close_file(file);
+```
+
+This code breaks the rule:
+
+```c
+int open_file(const char *path);
+```
+
+### F8 - The assertions
+
+A function of more than 10 lines holds at least one assertion: `assert` or `static_assert`.
+An assertion examines a condition that is true in correct code, for example a parameter or a result.
+An assertion has no side effect: it holds no assignment, and no `++` or `--`.
+The release build gives `-DNDEBUG`, so `assert` runs in a build of `--debug` only.
+An assertion does not replace the check of an error that can occur in correct code.
+
+This code obeys the rule:
+
+```c
+assert(count <= ROWS_WORDS);
+```
+
+This code breaks the rule:
+
+```c
+assert(count++ < ROWS_WORDS);
+```
 
 ## L - The layout in a function
 
@@ -299,7 +351,10 @@ int print_env(void) {
 
 ### L5 - The declarations of the variables
 
-Declare the variables at the start of the function.
+Declare each variable at the start of the block that uses it, before the first statement of that block.
+Thus each variable has the smallest scope.
+Do not declare a variable in the block of a `switch`. Put it in the block that holds the `switch`.
+
 You can declare the counter of a `for` loop in the loop.
 You can declare a variable and give it a value on the same line.
 Declare one variable on a line.
@@ -309,10 +364,10 @@ This code obeys the rule:
 ```c
 int main(void)
 {
-    int forty_two = 42;
-    int max = 12;
+    int32_t forty_two = 42;
+    int32_t max = 12;
 
-    for (int i = 0; i < max; i++)
+    for (int32_t i = 0; i < max; i++)
         calculate_gcd(forty_two, max);
     return (0);
 }
@@ -333,15 +388,15 @@ long calculate_gcd(long a, long b)
 
 ### L6 - The empty lines
 
-One empty line separates the declarations of the variables from the rest of the function.
+In each block, one empty line separates the declarations of the variables from the rest of the block.
 A function has no other empty line.
 
 This code obeys the rule:
 
 ```c
-int sys_open(char const *path)
+int32_t sys_open(char const *path)
 {
-    int fd = thread_reserve_fd();
+    int32_t fd = thread_reserve_fd();
     struct filehandler *fhandler = nullptr;
 
     if (fd < 0)
@@ -399,7 +454,7 @@ typedef int age;
 
 ### V2 - The structures
 
-Put variables into a structure only if they make one coherent entity.
+A person checks this rule. Put variables into a structure only if they make one coherent entity.
 Keep a structure as small as possible.
 
 This code obeys the rule:
@@ -407,7 +462,7 @@ This code obeys the rule:
 ```c
 struct person {
     char *name;
-    unsigned int age;
+    uint32_t age;
     float salary;
 };
 ```
@@ -432,15 +487,46 @@ This rule applies to a pointer only. A multiplication is not a pointer.
 This code obeys the rule:
 
 ```c
-int *a;
-int a = 3 * b;
-int strlen(char const *str);
+int32_t *a;
+int32_t a = 3 * b;
+int32_t strlen(char const *str);
 ```
 
 This code breaks the rule:
 
 ```c
 int* a;
+```
+
+### V4 - The levels of the pointers
+
+A declaration has at most 2 levels of pointers: `char **words` is allowed, and `char ***pages` is not.
+A pointer to a function is only in a constant: a constant table, or a constant variable of the file.
+A `typedef` does not hide a pointer to an object. An expression has at most 2 levels of `->`, for example `a->b->c`.
+Do not give a pointer to a function as a parameter, and do not keep one in a local variable.
+To select a function, use a `switch`, or a constant table: C1.
+
+This code obeys the rule:
+
+```c
+static const struct command COMMANDS[] = {{"add", add_rows}, {"remove", remove_rows}};
+```
+
+This code breaks the rule two times:
+
+```c
+int sort_rows(char ***rows, int (*compare)(const char *, const char *));
+```
+
+### V5 - The values of an enumeration
+
+Give a value to no element of an enumeration, to the first element only, or to each element.
+A value on some elements only hides the value of the others.
+
+This code breaks the rule:
+
+```c
+enum color { RED, GREEN = 4, BLUE };
 ```
 
 ## C - The control structures
@@ -450,7 +536,7 @@ Each control structure is allowed, if no rule refuses it.
 ### C1 - The conditional branches
 
 A chain of `if` and `else` has at most 3 branches.
-In place of a longer chain, use an array of pointers to functions, or a `switch`.
+In place of a longer chain, use a `switch`, or a constant table of pointers to functions: V4.
 
 Do not nest conditional branches more than 2 levels deep.
 If a function needs more levels, divide it into smaller functions.
@@ -482,8 +568,8 @@ else if (c)
 else
     do_one_last_thing();
 while (a)
-    for (;;)
-        if (b)
+    for (int i = 0; i < b; i++)
+        if (c)
             do_something();
 ```
 
@@ -512,21 +598,64 @@ already_checked ? go_there() : check();
 Do not use `goto`. It quickly makes the code difficult to read.
 In rare cases, `goto` makes the code clearer or faster, for example in the handling of errors. Then give the reason in an exception.
 
+### C4 - Recursion and the long jumps
+
+A function does not call itself, directly or through other functions.
+Thus the depth of the stack has a bound that a tool can find.
+Write a loop with a bound in place of the recursion: C5.
+Do not call `setjmp` or `longjmp`. They jump past the end of a function, and hide the control flow.
+
+This code breaks the rule:
+
+```c
+int count_nodes(const struct node *node)
+{
+    if (!node)
+        return (0);
+    return (1 + count_nodes(node->next));
+}
+```
+
+### C5 - The bounds of the loops
+
+Give each loop a condition that ends it: a bound by a constant, a parameter or the size of a buffer.
+Do not write a loop with no condition: `for (;;)`, `while (1)` or `while (true)`.
+A loop that waits for events, such as the main loop of a program, is an exception with its reason.
+
+This code obeys the rule:
+
+```c
+for (int32_t i = 0; i < count; i++)
+    send_row(rows[i]);
+```
+
+This code breaks the rule:
+
+```c
+for (;;)
+    send_row(next_row());
+```
+
 ## A - The advanced rules
 
 ### A1 - The constant pointers
 
 If a function does not change the data of a pointer, mark the pointer `const`.
 This applies to a parameter and to a variable of the function.
+The analyzer checks a parameter that points to a number. A person checks the other pointers.
 
 ### A2 - The types
 
 Use the most precise type for the data, for example `size_t`, `ptrdiff_t`, `uint8_t` or `int32_t`.
 
+Use a type of fixed width, for example `uint32_t`, in place of `unsigned int`, `long` or `short`.
+The check refuses `int`, `short`, `long`, `signed` and `unsigned`, except in `signed char` and `unsigned char`.
+The signature of `main` keeps `int`. A call of the system that takes such a type keeps it through an exception.
+
 This code obeys the rule:
 
 ```c
-unsigned int counter;
+uint32_t counter;
 size_t get_obj_size(void const *object);
 ```
 
@@ -584,6 +713,7 @@ Each other extension is refused, also an extension that this rule does not name.
 | `[[gnu::format(...)]]` and `[[gnu::nonnull]]` | Allowed. They add a check. |
 | `[[gnu::visibility("hidden")]]` and `[[gnu::visibility("default")]]` | Allowed. |
 | `[[clang::ext_vector_type(...)]]` and `[[clang::matrix_type(...)]]` | Allowed, for the vector and matrix types. |
+| `__asm__("symbol")` after a declaration | Allowed, to name a symbol of the system, F5. It holds no instruction. |
 | `__builtin_assume` and `__builtin_unreachable` | Refused. A false condition gives undefined behavior. Examine the condition with `if` or with `assert`. |
 | `[[gnu::constructor]]` and `[[gnu::destructor]]` | Refused. Code runs before or after `main`, G4. |
 | `[[gnu::packed]]` | Refused. It changes the layout of a structure. |
@@ -605,7 +735,7 @@ This code breaks the rule:
 
 The intrinsics of a family of processors are allowed, for example `<immintrin.h>` or `<arm_neon.h>`.
 Put each use behind `#if` on a macro of the processor, for example `__x86_64__` or `__aarch64__`.
-Each such `#if` has an `#else` with the portable code, so that each target builds.
+Each such `#if` has an `#else` with the portable code, so that each target builds. A `#if` that only includes the header of the intrinsics needs no `#else`.
 Do not write `asm`. The compiler does not examine its instructions.
 
 This code obeys the rule:
@@ -630,6 +760,14 @@ This code breaks the rule:
 ```c
 asm("pause");
 ```
+
+### A6 - The allocation of the memory
+
+A program takes its memory at the start, and then uses only that memory.
+Only the files of `[check] init` call `malloc`, `calloc`, `realloc`, `aligned_alloc`, `free`, `strdup` or `strndup`.
+A function of a different file does not call them, and does not call a function of those files that takes memory.
+Thus a program that started cannot fail for want of memory, and the use of its memory has a bound.
+`[check] init` of `.toolchain/project.toml` gives the paths of these files, for example `["src/start.c"]`. Its default is an empty list.
 
 ## H - The headers
 
@@ -668,7 +806,7 @@ static const struct {
 ### H2 - The include guard
 
 Protect each header from a second inclusion.
-The first two directives are `#ifndef` and `#define` of the same name, or one of them is `#pragma once`.
+The first two directives are `#ifndef` and `#define` of the same name. `#pragma once` is refused, because ISO C does not define it.
 
 ### H3 - The macros
 
@@ -683,6 +821,8 @@ This code obeys the rule:
 constexpr double PI = 3.14159265358979323846;
 #define DELTA(a, b, c) ((b) * (b) - 4 * (a) * (c))
 ```
+
+A macro with no arguments whose text is one name in upper case is a constant too, for example `#define LIMIT OTHER_LIMIT`.
 
 This code breaks the rule:
 
@@ -714,33 +854,52 @@ This code breaks the rule:
 #define POSITION_FIELDS { float x; float y; }
 ```
 
+### H5 - The operators of the preprocessor
+
+Do not use `#` or `##` in a macro, and do not use `__VA_ARGS__` or `#undef`.
+A macro that makes a name or a text with them hides the code from a search and from the reader.
+A macro that takes `...` uses `__VA_ARGS__`, so a macro takes no `...`.
+
+This code breaks the rule two times:
+
+```c
+#define NAME_OF(kind) kind ## _name
+#undef LIMIT
+```
+
+### H6 - The place of the includes
+
+Each `#include` comes before the code and the declarations of the file.
+Only the notice, the include guard and other directives come before an `#include`.
+
 ## C23
 
 The code uses the newer spellings of C23. Each older spelling is a fault.
+Each row is a rule, and an exception names it by its identifier.
 
-| Older spelling | Newer spelling |
-| --- | --- |
-| `NULL` | `nullptr` |
-| `#include <stdbool.h>` | Nothing. `bool`, `true` and `false` are keywords. |
-| `_Bool` | `bool` |
-| `_Alignof` | `alignof` |
-| `_Alignas` | `alignas` |
-| `_Static_assert` | `static_assert` |
-| `_Thread_local` or `THREAD_LOCAL` | `thread_local` |
-| `_Noreturn` | `[[noreturn]]` |
-| `__attribute__` or `__declspec` | An attribute in brackets, for example `[[gnu::cold]]` |
-| `enum {`, an `enum` with no name | A named `enum` with its width, for example `enum kind : uint32_t {` |
-| `enum kind {`, an `enum` with no width | The `enum` with its width |
-| `(void)name;` | `[[maybe_unused]]` on the declaration of the parameter |
-| `= {0};` | `= {};` |
-| `#define NAME 4`, a macro for a number | A typed `constexpr`, for example `constexpr int NAME = 4;` |
+| Rule | Older spelling | Newer spelling |
+| --- | --- | --- |
+| N1 | `NULL` | `nullptr` |
+| N2 | `#include <stdbool.h>` | Nothing. `bool`, `true` and `false` are keywords. |
+| N3 | `_Bool` | `bool` |
+| N4 | `_Alignof` | `alignof` |
+| N5 | `_Alignas` | `alignas` |
+| N6 | `_Static_assert` | `static_assert` |
+| N7 | `_Thread_local` or `THREAD_LOCAL` | `thread_local` |
+| N8 | `_Noreturn` | `[[noreturn]]` |
+| N9 | `__attribute__` or `__declspec` | An attribute in brackets, for example `[[gnu::cold]]` |
+| N10 | `enum {` or `enum : uint32_t {`, an `enum` with no name | A named `enum` with its width, for example `enum kind : uint32_t {` |
+| N11 | `enum kind {`, an `enum` with no width | The `enum` with its width |
+| N12 | `(void)name;` | `[[maybe_unused]]` on the declaration of the parameter |
+| N13 | `= {0};` or `= {0},` | `= {};` |
+| H3 | `#define NAME 4`, a macro for a number | A typed `constexpr`, for example `constexpr int NAME = 4;` |
 
 ## Exceptions
 
 A file can break a rule only if an exception names the rule and the file, and gives a full and correct reason.
 A good reason looks at the long term: clean code, easy reading, flexibility, or a speed that you measured.
 Write the reason in the exception, and not in a comment of the code.
-Write each exception as a table `[[style.exception]]` of `.toolchain/project.toml`:
+Write each exception as a table `[[style.exception]]`, or `[[c23.exception]]` for a rule of *C23*, in `.toolchain/project.toml` or in a file of `.toolchain/config`:
 
 ```toml
 [[style.exception]]
@@ -749,9 +908,12 @@ path = "src/parse.c:parse"
 why = "The table of the grammar is one long function."
 ```
 
-`rule` is the rule, and `why` is the reason.
-`path` is the path of the file. It can contain `*`, and it can end with `:` and the name of a function.
+`rule` is the rule, `path` is the path of the file, and `why` is the reason. Each exception needs the 3 keys.
+For a fault of `clang-tidy`, `rule` is the name of its check, for example `clang-analyzer-core.NullDereference`: `.toolchain/docs/analyze.py.md`.
+`path` can contain `*`. In `[[style.exception]]`, it can end with `:` and the name of a function.
+
 The check refuses an exception that excuses no fault. Thus no exception stays after its reason or its file goes.
+`.toolchain/docs/project.toml.md`, *Exceptions*, gives the keys of each table of exceptions.
 
 ## Attribution
 

@@ -13,9 +13,9 @@ targets = ["x86_64-linux-gnu"]
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 '''
 
@@ -46,16 +46,16 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 '''
 
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 */
 '''
 
@@ -99,13 +99,13 @@ why = "The case needs a long function."
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
-static int long_one(void)
+[[nodiscard]] static int32_t long_one(void)
 {
-    int n = 0;
+    int32_t n = 0;
 
     n++;
     n++;
@@ -124,7 +124,7 @@ static int long_one(void)
     n++;
     n++;
     n++;
-    n++;
+    assert(n > 0);
     return (n);
 }
 '''
@@ -143,7 +143,7 @@ why = "The case needs a long function."
 [[case]]
 name = "an exception that excuses nothing"
 run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/p"]
-claims = { status = 1, has = [".toolchain/project.toml:1: F4 the exception for 'src/a.c' excuses nothing"] }
+claims = { status = 1, has = [".toolchain/project.toml:4: F4 the exception for 'src/a.c' excuses nothing"] }
 
 [case.files]
 "{case}/p/.toolchain/project.toml" = '''
@@ -157,22 +157,22 @@ why = "The case needs a long function."
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 '''
 
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
-static int long_one(void)
+[[nodiscard]] static int32_t long_one(void)
 {
-    int n = 0;
+    int32_t n = 0;
 
     n++;
     n++;
@@ -191,15 +191,15 @@ static int long_one(void)
     n++;
     n++;
     n++;
-    n++;
+    assert(n > 0);
     return (n);
 }
 '''
 
 [[case]]
-name = "a file of tests"
+name = "a file of tests is not read"
 run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/p"]
-claims = { status = 1, line = ["tests/a.c:1: G1 the file does not start with the legal notice"] }
+claims = { status = 0, line = ["no fault in 0 files"] }
 
 [case.files]
 "{case}/p/.toolchain/project.toml" = '''
@@ -209,18 +209,12 @@ targets = ["x86_64-linux-gnu"]
 "{case}/p/tests/a.c" = ""
 
 [case.false.files]
-"{case}/p/tests/a.c" = '''
-/*
-** Copyright (C) 2026 Enkrid
-**
-** Under the GNU Affero General Public License, version 3 only: see license.
-*/
-'''
+"{case}/p/src/a.c" = ""
 
 [[case]]
 name = "an exception for a file that is not there"
 run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/p"]
-claims = { status = 1, has = [".toolchain/project.toml:1: G1 the exception for 'src/gone.c' excuses nothing"] }
+claims = { status = 1, has = [".toolchain/project.toml:4: G1 the exception for 'src/gone.c' excuses nothing"] }
 
 [case.files]
 "{case}/p/.toolchain/project.toml" = '''
@@ -234,9 +228,9 @@ why = "The case needs an exception for a file that is not there."
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 '''
 
@@ -255,19 +249,19 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
-static int pick(int a)
+[[nodiscard]] static int32_t pick(int32_t a)
 {
-    int wide = L'?' + u'?' + U'?' + u8'?';
-    long many = 1'000 + 0xFF'FF;
+    int32_t wide = L'?' + u'?' + U'?' + u8'?';
+    int64_t many = 1'000 + 0xFF'FF;
 
-    return (a ? wide : (int)many);
+    return (a ? wide : (int32_t)many);
 }
 
-static int use(int a)
+[[nodiscard]] static int32_t use(int32_t a)
 {
     return (a?pick(a):0);
 }
@@ -276,19 +270,19 @@ static int use(int a)
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
-static int pick(int a)
+[[nodiscard]] static int32_t pick(int32_t a)
 {
-    int wide = L'?' + u'?' + U'?' + u8'?';
-    long many = 1'000 + 0xFF'FF;
+    int32_t wide = L'?' + u'?' + U'?' + u8'?';
+    int64_t many = 1'000 + 0xFF'FF;
 
-    return (a ? wide : (int)many);
+    return (a ? wide : (int32_t)many);
 }
 
-static int use(int a)
+[[nodiscard]] static int32_t use(int32_t a)
 {
     return (a ? pick(a) : 0);
 }
@@ -306,11 +300,11 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
-static double sum_of(double *from)
+[[nodiscard]] static double sum_of(double *from)
 {
     double *restrict place = from;
     double sum = 0;
@@ -323,11 +317,11 @@ static double sum_of(double *from)
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
-static double sum_of(double *from)
+[[nodiscard]] static double sum_of(double *from)
 {
     double *restrict place = from;
 
@@ -349,11 +343,11 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
-static double scale(double x)
+[[nodiscard]] static double scale(double x)
 {
     return (x * 0x1p-500 + 0X1.8P+3);
 }
@@ -362,11 +356,11 @@ static double scale(double x)
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
-static double scale(double x)
+[[nodiscard]] static double scale(double x)
 {
     return (x*0x1p-500 + 0X1.8P+3);
 }
@@ -384,9 +378,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -401,9 +395,9 @@ enum mode;
 [case.false.files]
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
@@ -427,15 +421,15 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
 
 struct rigid {
-    int a;
+    int32_t a;
 } r;
 
 #endif
@@ -444,15 +438,15 @@ struct rigid {
 [case.false.files]
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
 
 struct rigid {
-    int a;
+    int32_t a;
 };
 
 #endif
@@ -470,15 +464,15 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
 
-void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
-    unsigned long e) __attribute__((nonnull(1)));
+void *view_map(void *a, uint32_t b, uint32_t c, uint32_t d,
+    uint32_t e) __attribute__((nonnull(1)));
 
 #endif
 '''
@@ -486,14 +480,14 @@ void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
 [case.false.files]
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
 
-void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d)
+void *view_map(void *a, uint32_t b, uint32_t c, uint32_t d)
     __attribute__((nonnull(1)));
 
 #endif
@@ -511,17 +505,17 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
 
-void *open_map(void *a, void *b, unsigned long c, unsigned long d,
-    unsigned long e, const char *f) __asm__("CreateFileMappingA");
-void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
-    unsigned long e) __asm("MapViewOfFile") __attribute__((nonnull(1)));
+void *open_map(void *a, void *b, uint32_t c, uint32_t d,
+    uint32_t e, const char *f) __asm__("CreateFileMappingA");
+void *view_map(void *a, uint32_t b, uint32_t c, uint32_t d,
+    uint32_t e) __asm("MapViewOfFile") __attribute__((nonnull(1)));
 
 #endif
 '''
@@ -529,17 +523,17 @@ void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
 [case.false.files]
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
 
-void *open_map(void *a, void *b, unsigned long c, unsigned long d,
-    unsigned long e, const char *f);
-void *view_map(void *a, unsigned long b, unsigned long c, unsigned long d,
-    unsigned long e) __attribute__((nonnull(1)));
+void *open_map(void *a, void *b, uint32_t c, uint32_t d,
+    uint32_t e, const char *f);
+void *view_map(void *a, uint32_t b, uint32_t c, uint32_t d,
+    uint32_t e) __attribute__((nonnull(1)));
 
 #endif
 '''
@@ -556,29 +550,29 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
 
-static inline int pick(int first)
+[[nodiscard]] static inline int32_t pick(int32_t first)
 {
-    int second = first;
+    int32_t second = first;
 
     return (second);
 }
 
     #define SET(a, b) ((a) = (b))
-extern const int COUNT;
-extern int (*const HANDLER)(int);
-constexpr int SIZE = 4;
-static constexpr int (*PICK)(int) = pick;
-static const int LIMIT = 4;
-static const struct point { int x; } ORIGIN = { 0 };
-static int (*const CHOOSE)(int) = pick;
-static const int FIRST, SECOND = 2;
+extern const int32_t COUNT;
+extern int32_t (*const HANDLER)(int32_t);
+constexpr int32_t SIZE = 4;
+static constexpr int32_t (*PICK)(int32_t) = pick;
+static const int32_t LIMIT = 4;
+static const struct point { int32_t x; } ORIGIN = { 0 };
+static int32_t (*const CHOOSE)(int32_t) = pick;
+static const int32_t FIRST, SECOND = 2;
 
 #endif
 '''
@@ -586,29 +580,29 @@ static const int FIRST, SECOND = 2;
 [case.false.files]
 "{case}/p/src/a.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef A_H
     #define A_H
 
-static inline int pick(int first)
+[[nodiscard]] static inline int32_t pick(int32_t first)
 {
-    int second = first;
+    int32_t second = first;
 
     return (second);
 }
 
     #define SET(a, b) ((a) = (b))
-extern const int COUNT;
-extern int (*const HANDLER)(int);
-constexpr int SIZE = 4;
-static constexpr int (*PICK)(int) = pick;
-constexpr int LIMIT = 4;
-constexpr struct point { int x; } ORIGIN = { 0 };
-static constexpr int (*CHOOSE)(int) = pick;
-constexpr int FIRST = 1, SECOND = 2;
+extern const int32_t COUNT;
+extern int32_t (*const HANDLER)(int32_t);
+constexpr int32_t SIZE = 4;
+static constexpr int32_t (*PICK)(int32_t) = pick;
+constexpr int32_t LIMIT = 4;
+constexpr struct point { int32_t x; } ORIGIN = { 0 };
+static constexpr int32_t (*CHOOSE)(int32_t) = pick;
+constexpr int32_t FIRST = 1, SECOND = 2;
 
 #endif
 '''
@@ -625,17 +619,17 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #include <stdint.h>
 
 static const struct {
-    int a;
+    int32_t a;
 } TABLE[] = {{1}};
 [[maybe_unused]] static const struct place {
-    int a;
+    int32_t a;
 } PLACE = {1};
 static const enum mode : uint32_t {
     FIRST,
@@ -645,37 +639,37 @@ union {
     float f;
     uint32_t u;
 } const BITS = {1.0f};
-static const _Atomic struct {
-    int a;
+static const volatile struct {
+    int32_t a;
 } SHARED = {1};
 alignas(16) static const struct {
-    int a;
+    int32_t a;
 } ALIGNED[] = {{1}};
 struct later;
 
-static int sized(void)
+[[nodiscard]] static int32_t sized(void)
 {
     struct {
-        int a;
+        int32_t a;
     } kept = {1};
     return (kept.a + (struct {
-        int b;
-    }){1}.b + (int)sizeof(struct {
-        int c;
+        int32_t b;
+    }){1}.b + (int32_t)sizeof(struct {
+        int32_t c;
     }));
 }
 '''
 "{case}/p/src/p.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef P_H
     #define P_H
 
 struct p {
-    int a;
+    int32_t a;
 };
 typedef struct p point_t;
 
@@ -685,9 +679,9 @@ typedef struct p point_t;
 [case.false.files]
 "{case}/p/src/a.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #include "p.h"
 
@@ -696,9 +690,9 @@ extern const struct p SHARED;
 static const point_t CORNER = (point_t){1};
 static const struct p *const FIRST = &ORIGIN;
 
-static_assert(sizeof(struct p) == sizeof(int));
+static_assert(sizeof(struct p) == sizeof(int32_t));
 
-static struct p make_point(int a)
+[[nodiscard]] static struct p make_point(int32_t a)
 {
     return ((struct p){.a = a});
 }
@@ -716,9 +710,9 @@ targets = ["x86_64-linux-gnu"]
 '''
 "{case}/p/src/b.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #include "p.h"
 
@@ -727,24 +721,24 @@ extern const struct p SHARED;
 static const point_t CORNER = (point_t){1};
 static const struct p *const FIRST = &ORIGIN;
 
-static_assert(sizeof(struct p) == sizeof(int));
+static_assert(sizeof(struct p) == sizeof(int32_t));
 
-static struct p make_point(int a)
+[[nodiscard]] static struct p make_point(int32_t a)
 {
     return ((struct p){.a = a});
 }
 '''
 "{case}/p/src/p.h" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef P_H
     #define P_H
 
 struct p {
-    int a;
+    int32_t a;
 };
 typedef struct p point_t;
 
@@ -754,24 +748,152 @@ typedef struct p point_t;
 [case.false.files]
 "{case}/p/src/b.c" = '''
 /*
-** Copyright (C) 2026 Someone
+** SPDX-FileCopyrightText: 2026 Someone
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #include "p.h"
 
 static const struct p ORIGIN = {1};
 static const struct {
-    int a;
+    int32_t a;
 } TABLE[] = {{1}};
 extern const struct p SHARED;
 static const point_t CORNER = (point_t){1};
 static const struct p *const FIRST = &ORIGIN;
 
-static_assert(sizeof(struct p) == sizeof(int));
+static_assert(sizeof(struct p) == sizeof(int32_t));
 
-static struct p make_point(int a)
+[[nodiscard]] static struct p make_point(int32_t a)
 {
     return ((struct p){.a = a});
+}
+'''
+
+[[case]]
+name = "an exception with no reason"
+run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/p"]
+claims = { status = 1, has = [".toolchain/project.toml:4: the exception for 'src/a.c' states no why"] }
+
+[case.files]
+"{case}/p/.toolchain/project.toml" = '''
+[project]
+targets = ["x86_64-linux-gnu"]
+
+[[style.exception]]
+rule = "G1"
+path = "src/a.c"
+'''
+"{case}/p/src/a.c" = ""
+
+[case.false.files]
+"{case}/p/.toolchain/project.toml" = '''
+[project]
+targets = ["x86_64-linux-gnu"]
+
+[[style.exception]]
+rule = "G1"
+path = "src/a.c"
+why = "The case needs a file with no legal notice."
+'''
+
+[[case]]
+name = "an exception of a file of the configuration"
+run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/p"]
+claims = { status = 1, has = [".toolchain/config/checks.toml:6: F4 the exception for 'src/a.c' excuses nothing"] }
+
+[case.files]
+"{case}/p/.toolchain/project.toml" = '''
+[project]
+targets = ["x86_64-linux-gnu"]
+'''
+"{case}/p/.toolchain/config/checks.toml" = '''
+[[style.exception]]
+rule = "G1"
+path = "src/a.c"
+why = "The case needs a file with no legal notice."
+
+[[style.exception]]
+rule = "F4"
+path = "src/a.c"
+why = "The case needs a long function."
+'''
+"{case}/p/src/a.c" = ""
+
+[case.false.files]
+"{case}/p/src/a.c" = '''
+int32_t long_one(void)
+{
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+    g();
+}
+'''
+
+[[case]]
+name = "an exception of the toolchain excuses a file of the runtime"
+run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/p"]
+folders = { "{case}/p/.toolchain/runtime" = [".toolchain/runtime/windows_x86_64_stack.c", ".toolchain/runtime/windows_x86_64.h"] }
+files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\"]\n" }
+claims = { status = 0, line = ["no fault in 2 files"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/q"], folders = { "{case}/q/.toolchain/other" = [".toolchain/runtime/windows_x86_64_stack.c", ".toolchain/runtime/windows_x86_64.h"] }, files = { "{case}/q/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\"]\n" } }
+
+
+[[case]]
+name = "a type with no fixed width"
+run = ["{python}", "{root}/.toolchain/tools/style.py", "--root", "{case}/p"]
+claims = { status = 1, line = ["src/a.c:8: A2 'long' has no fixed width: use a type such as int32_t or size_t", "faults: 1"] }
+
+[case.files]
+"{case}/p/.toolchain/project.toml" = '''
+[project]
+targets = ["x86_64-linux-gnu"]
+'''
+"{case}/p/src/a.c" = '''
+/*
+** SPDX-FileCopyrightText: 2026 Enkrid
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+int main(int count, char **words)
+{
+    long many = count;
+    unsigned char first = (uint8_t)words[0][0];
+
+    return (many + first > 0);
+}
+'''
+
+[case.false.files]
+"{case}/p/src/a.c" = '''
+/*
+** SPDX-FileCopyrightText: 2026 Enkrid
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+int main(int count, char **words)
+{
+    int64_t many = count;
+    unsigned char first = (uint8_t)words[0][0];
+
+    return (many + first > 0);
 }
 '''

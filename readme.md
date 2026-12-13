@@ -2,9 +2,14 @@
 
 One line that tells what the project does.
 
+## Security
+
+Report a vulnerability in private: https://github.com/Encrid/mc23t/security/advisories/new.
+Do not write a vulnerability in a public issue.
+
 ## Install
 
-Python 3.11 or a later version.
+Python 3.11.4 or a later version.
 
 ## Usage
 
@@ -23,12 +28,15 @@ Python 3.11 or a later version.
 
 ## Contributing
 
+Report a bug or ask for a change in an issue: https://github.com/Encrid/mc23t/issues.
+
 | Document | Content |
 | --- | --- |
 | `docs/contributing/needs.md` | The needs that each decision meets. |
 | `docs/contributing/decisions.md` | The steps of a decision. |
-| `docs/contributing/coding_style.md` | How to write the code. |
-| `docs/contributing/coding_style_cxx.md` | How to write the code of C++. This guide is a work in progress. |
+| `docs/contributing/coding_style.md` | How to write the C code. |
+| `docs/contributing/coding_style_python.md` | How to write the Python code of the tools. |
+| `docs/contributing/coding_style_cxx.md` | How to write the code of C++. This guide is a work in progress, and no tool checks it. |
 | `docs/contributing/documentation_style.md` | How to write the documents. |
 | `docs/contributing/tests.md` | How to write the tests. |
 | `docs/contributing/commits.md` | How to write a commit. |
@@ -37,5 +45,5 @@ Python 3.11 or a later version.
 
 ## License
 
-The GNU Affero General Public License, version 3 only. The file `license` holds the text.
+The GNU Affero General Public License, version 3 only. The file `LICENSES/AGPL-3.0-only.txt` holds the text.
 Each source of third-party code has its notice in `third_party/<source>/license`.

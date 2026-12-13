@@ -26,7 +26,12 @@ The readme follows Standard Readme: https://github.com/RichardLitt/standard-read
 
 1. The first line is `#`, a space, and the value of `[project] name` of `.toolchain/project.toml`.
 2. The next line with text is a description of the project, with at most 119 characters.
-3. The sections Install, Usage, Contributing and License are necessary.
+3. The sections Security, Install, Usage, Contributing and License are necessary.
+4. The section Security gives a link where a person reports a vulnerability in private.
+5. The section Contributing gives a link where a person reports a bug.
+
+The readme of a part, `docs/usage/<folder>.md`, has the title `# <name>` with the name of the part.
+It needs only the sections Install and Usage.
 
 The sections come in this order: Table of Contents, Security, Background, Install, Usage, the extra sections, API, Maintainers, Thanks, Contributing, License.
 
@@ -40,6 +45,7 @@ A document of `docs/extern` describes a public header for its users:
 - Write a section for each function, type, constant and macro of the header.
 - Give the parameters, the result, the errors and the messages.
 - Write each public name in a code span, for example `parse_line`. The check needs each public name in a code span.
+- `[check.makes]` names the macros that make a public name from their first argument. The check needs these names too.
 
 A document of `docs/intern` describes a source for the developers:
 
@@ -77,7 +83,7 @@ https://www.cambridgeinternational.org/Images/697401-2026-pseudocode-guide-for-t
 The subset is different from the guide in these points:
 
 - The assignment is `<-`. The guide uses an arrow, which is not a character of ASCII.
-- The names are the names of the code, for example `rows_of` or `MAX_ROWS`.
+- The names are the names of the code, for example `rows_of` or `MAX_ROWS`. A person checks the names.
 - The subset adds the types with a size: `U8`, `U16`, `U32`, `U64`, `I8`, `I16`, `I32`, `I64`, `F32` and `F64`.
 - A statement has one line. A clause of `CASE` has one statement.
 - `NEXT` names the variable of its `FOR`. `CALL` always has parentheses.
@@ -97,7 +103,9 @@ ENDFUNCTION
 
 ## Citations
 
-A path in a code span names a file of the project. The check refuses a path that names no file.
+A path in a code span names a file of the project.
+The check refuses a path with a `/` that starts with a folder of the project and names no file.
+A person checks the other citations, for example `readme.md` or the identifier of a rule.
 To cite a section of a different document, write its path in a code span, a comma, and its heading between two asterisks.
 To cite a section of the same document, write its heading between two asterisks.
 A coding guide can also cite one of its rules by the identifier of the rule, for example A4.
@@ -113,7 +121,14 @@ The readme of the project, the readme of a part in `docs/usage`, or a document o
 `docs/contributing/tests.md`, *The messages of the code*, names the functions that write them.
 In a quote, write `<name>` in place of a conversion such as `%s`.
 
+## Each fact in one place
+
+A document states each fact one time. Another document cites it: *Citations*.
+The check refuses a run of `[repeats] words` words or more that 2 documents share, as `.toolchain/docs/repeats.py.md` tells.
+An exception with the rule `repeats` lets a group of documents share passages: `.toolchain/docs/project.toml.md`, *Exceptions*.
+
 ## Characters
 
 Each character is a character of ASCII, except in the files that `[check] unicode` of `.toolchain/project.toml` names.
 No document has a comment.
+`[check.retired]` of `.toolchain/project.toml` lists the retired words of the project. The check refuses each one outside `.toolchain`.

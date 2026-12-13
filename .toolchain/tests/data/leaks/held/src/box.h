@@ -1,7 +1,7 @@
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #ifndef BOX_H
     #define BOX_H
@@ -12,6 +12,6 @@ box_t *box_open(int size);
 int box_close(box_t *box);
 int box_count(void);
 int box_number(int base, box_t *box);
-char *box_format(const char *text, ...);
+[[gnu::format(printf, 1, 2)]] char *box_format(const char *text, ...);
 
 #endif

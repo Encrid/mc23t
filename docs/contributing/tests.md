@@ -5,6 +5,9 @@ A case runs a command, and makes claims about its exit status, its output and it
 `python project.py test --break` runs the false variant of each case. Each case must then fail.
 `tests` can also hold other files, for example the data that the cases read. No check reads `tests`.
 
+`test` stops on a case that breaks a rule of this guide that a program decides. The review covers the rest.
+Each file of `src`, `include`, `tests` and `tools` has a group that tests it: `.toolchain/docs/scope.py.md`.
+
 ## Test a part
 
 A test is for a part, and it can reach each outcome of the part. Do not write a test for each outcome.
@@ -138,6 +141,7 @@ A change runs only the groups that test a changed file: `.toolchain/docs/scope.p
 | `false` | The false variant of the case. Each case must have one. |
 | `rows` | The rows of a table: *Tables*. A case with `rows` has no `false`, no `stdin` and no `script`. |
 | `process` | The reason why a case with no `rows` has its own process: *Its own process*. |
+| `needs` | What the case needs from the machine: `llvm`, the pinned LLVM, or `sanitize`, the pinned LLVM on `x86_64-linux-gnu`. On a machine that lacks it, the case does not run, and `test` writes `<group>: <n> cases need what this machine lacks: <names>`. |
 | `systems` | The systems on which the case runs, for example `["windows"]`. Each is the `system` of a target. On another system, the case does not run, and `test` writes `<group>: <n> cases for another system: <names>`. A false variant cannot state it. |
 | `alone` | `true` if the case must not run at the same time as a copy of itself. Such a case runs one time with `--copies`. |
 
@@ -235,6 +239,11 @@ It runs each case one time. Then it writes a line for each branch that no case r
 
 For each line, find the class of inputs or the edge that the table of the part lacks, and add its row.
 If no input can run the branch, remove the branch. Do not write a case only to run a line.
+
+A branch that must stay, though no case can run it, needs an exception with the rule `branches` and its reason.
+An example is a check of a result that the system can give, but that no case can make the system give.
+`.toolchain/docs/project.toml.md`, *Exceptions*, gives its keys.
+
 A condition in an argument or in the body of a macro cannot get a probe. The run writes it, and stops.
 Thus write such a condition outside the macro.
 
@@ -259,8 +268,8 @@ The kind `memory` counts `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup
 `leaks.toml` of `.toolchain/config` names more functions, pairs and kinds, for example the pair `os_reserve` and `os_release`.
 `.toolchain/docs/project.toml.md`, *[leaks]*, gives its keys.
 
-For each line, make the code give the resource back. If a case keeps a resource by design, write an exemption with its reason.
-`.toolchain/docs/project.toml.md`, *[[leaks.exception]]*, tells how.
+For each line, make the code give the resource back. If a case keeps a resource by design, write an exception with the rule `leaks` and its reason.
+`.toolchain/docs/project.toml.md`, *Exceptions*, tells how.
 The counts change the program, thus the run does not judge the claims. It writes the verdicts only for information.
 `.toolchain/docs/leaks.py.md` tells how the count works.
 
@@ -284,7 +293,7 @@ false = { fail = {} }
 `.toolchain/docs/project.toml.md`, *[fail]*, gives its keys. Only the calls of the code of `src` count, and the files of one program share one count.
 
 A case refuses the calls only in the programs of its part, in each run. A case in no part refuses them in each program.
-The false variant states no `fail`, or a different number.
+The false variant can state no `fail`, or a different number.
 
 `test` runs each case that states `fail` on a copy of the code in which these calls can fail. It judges the claims of the case.
 `test --branches` and `test --leaks` make the calls fail too. Thus a case reaches each `if (!p)`, and gives back what the code took on that path.
@@ -311,7 +320,7 @@ false = { run = ["{out}/greet-unit{exe}", "short"] }
 The program includes `sweep.h` of `.toolchain/runtime`. Its artifact has `{toolchain}/runtime` in `include`.
 
 ```c
-unsigned at = 0;
+uint32_t at = 0;
 
 do {
     at++;

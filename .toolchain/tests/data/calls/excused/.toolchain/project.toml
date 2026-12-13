@@ -1,0 +1,22 @@
+[project]
+name = "excused"
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+
+[[artifact]]
+name = "excused"
+kind = "program"
+sources = ["src/*.c"]
+include = ["src"]
+
+[check]
+init = ["src/start.c"]
+
+[[style.exception]]
+rule = "C4"
+path = "src/walk.c:walk"
+why = "The case needs a function that calls itself."
+
+[[style.exception]]
+rule = "A6"
+path = "src/walk.c"
+why = "The case needs a file that takes memory."

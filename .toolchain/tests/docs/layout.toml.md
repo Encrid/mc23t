@@ -17,16 +17,16 @@ The project of the case `a full project` has these files, and the document of ea
 | `tools` | `release.py`, with its document `docs/tools/release.py.md`. |
 | `src` | `sample.c` and `net/socket.c`. |
 | `include` | `sample.h`. |
-| `third_party/sample` | `fix.patch` and `license`. |
+| `third_party/sample` | `fix.patch` and `LICENSES/AGPL-3.0-only.txt`. |
 | `include`, `src`, `docs/extern` and `docs/intern` | `.gitkeep`. |
 | `tests` | `Any Name.txt`. |
 
 | Case | Claim | False variant |
 | --- | --- | --- |
-| a full project | `layout.py` writes `no fault in 41 files`, and ends with 0. `ours` leaves out the files of `tests` and of `.toolchain/tests`. | The project also has `notes.txt`. |
+| a full project | `layout.py` writes `no fault in 42 files`, and ends with 0. `ours` leaves out the files of `tests` and of `.toolchain/tests`. | The project also has `notes.txt`. |
 | a path that the layout does not allow | `notes.txt: the layout does not allow this file`. | No `notes.txt`. |
 | a file of the runtime that is no source | `.toolchain/runtime/notes.txt: the layout does not allow this file`: the runtime holds only `.c` and `.h` files. | The runtime holds `notes.c`. |
-| a file that the layout needs | A project with no `license`: `license: the layout needs this file`. | The project has `license`. |
+| a file that the layout needs | A project with no `LICENSES/AGPL-3.0-only.txt`: `LICENSES/AGPL-3.0-only.txt: the layout needs this file`. | The project has `LICENSES/AGPL-3.0-only.txt`. |
 | the guide of the needs that the layout needs | A project with no `docs/contributing/needs.md`: `docs/contributing/needs.md: the layout needs this file`. | `needs.md` is in `docs/contributing`. |
 | the guide of the decisions that the layout needs | A project with no `docs/contributing/decisions.md`: `docs/contributing/decisions.md: the layout needs this file`. | `decisions.md` is in `docs/contributing`. |
 | the folder that the layout needs | A project with no file in `.toolchain/tools`: `.toolchain/tools/: the layout needs this folder`. No line names `src/`. | The project has a file in `.toolchain/tools`. |
@@ -48,6 +48,7 @@ The project of the case `a full project` has these files, and the document of ea
 | a tool without its document | `tools/a.py` has no document: `tools/a.py: no document docs/tools/a.py.md`. | `docs/tools/a.py.md` is there. |
 | a document of a tool that is not there | `docs/tools/gone.py.md` has no file: `docs/tools/gone.py.md: no file has this document`. | `tools/gone.py` is there. |
 | a guide that [check] guides names | `[check] guides` names `timings.md`, so the layout allows `docs/contributing/timings.md`. The output does not name it. | `.toolchain/project.toml` is empty. |
-| a file of a preset | A file in a folder of `.toolchain/presets` makes no fault. No line names `native_kinds.toml`. | The file is in `.toolchain/presets`, not in a folder of a preset. |
-| a guide of a preset | A guide in a folder of `.toolchain/presets` makes no fault. No line names `extra_guide.md`. | The guide is in `.toolchain/presets`, not in a folder of a preset. |
 | third_party holds anything | A compiled file under `third_party` makes no fault. No line names `tool.exe`. | The file is in `sample`, not under `third_party`. |
+| a file that [check] files needs | `checked.py` writes `.toolchain/project.toml` with `[check] files = ["plugin.json"]`, and gives `faults` each needed path but `plugin.json`: `plugin.json: the layout needs this file`. | The paths hold `plugin.json`. |
+| a file in a folder of [check] folders | `[check] folders = ["content"]` allows `content/maps/one.map`: `no fault`. | No `folders`, and the paths have no `cla.md`: the layout does not allow the file, and needs `cla.md`. |
+| a project without cla needs no cla.md | `[check] without = ["cla"]`, and the paths have no `cla.md`, no `.github/workflows/cla.yml` and no `docs/contributing/agreement.md`: `no fault`. | No `without`: the layout needs the 3 files. |

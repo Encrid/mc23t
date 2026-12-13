@@ -16,6 +16,9 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `TAG` | The pattern of the tag of a release: `v<major>.<minor>.<patch>`, after an optional part in snake_case and `-`. |
 | `SIDES` | The folder of `docs` that holds the documents of a folder: `extern` for `include`, `intern` for `src`, and `tools` for `tools`. |
 | `UNSET` | The reason of each variable that the tools give with no value on this host: *Variables*. |
+| `IGNORED` | The folders of `[check] ignore` of each root, after `ignored` reads them one time. |
+| `ORIGIN` | The place of each exception of the configuration: its file and its line, for example `.toolchain/config/checks.toml:6`. |
+| `EXCEPTION` | The pattern of the line that opens an exception, for example `[[style.exception]]`. |
 
 ## Functions
 
@@ -24,9 +27,10 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `die(why)` | Stops the tool with the message `<tool>: <why>`, where `<tool>` is the file name of the tool. |
 | `known(table, what, where)` | Gives `table`. It stops if `table` has a key that `KEYS[what]` does not have. |
 | `merged(into, more, name, whence, above)` | Adds the keys of `more`, the file `name`, to `into`, as the section *The configuration* tells. `whence` gives the file of each key. |
-| `config(root, every)` | Gives the configuration of the project in `root`. It keeps only the targets of `[project] targets`, unless `every` is set. |
-| `picked(whole)` | Gives the targets of `[project] targets`, or stops with a fault of `.toolchain/docs/project.toml.md`, *[project]*. |
-| `held(path, folder)` | Tells if a path is the folder of a part, or is in it. |
+| `config_of(root, every)` | Gives the configuration of the project in `root`. It keeps only the targets of `[project] targets`, unless `every` is set. |
+| `trace_places(more, name, text)` | Keeps in `ORIGIN` the place of each exception of `more`, the tables of the file `name` with the text `text`: *The places of the exceptions*. |
+| `targets_of(whole)` | Gives the targets of `[project] targets`, or stops with a fault of `.toolchain/docs/project.toml.md`, *[project]*. |
+| `in_part(path, folder)` | Tells if a path is the folder of a part, or is in it. |
 | `part_of(config, path)` | Gives the part whose folder holds the path, or `None`. With nested folders, the longest folder wins. |
 | `tables(config, values, name)` | Gives the table `[<name>]` of the configuration, then the table `[<name>]` of each file of its key `with`. It replaces the variables in each path, and stops if a file is not there. |
 | `located(text, values)` | Gives the path of `text` in the root, after it replaces the variables. |
@@ -45,16 +49,19 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `Room(floor)` | Lets a job start only when the free memory is at least the floor, or when no other job of the room runs. |
 | `arguments(*valued, **flags)` | Reads the options of the command line. Each item of `valued` adds an option that has a value. An item can be a pair of the option and the type of its value, for example `('--copies', int)`. Each item of `flags` adds an option that has no value. |
 | `header(mark)` | Gives a pattern for the lines of `.toolchain/header.txt`, each one after `mark`, as the section *The legal notice* tells. |
+| `split_top(text, what)` | Cuts the text at each character `what` that no parentheses, brackets or braces hold, and gives the pieces. |
 | `project_name(config)` | Gives `[project] name`, as the section *The name of the project* tells. |
 | `document(path)` | Gives the document of a file, as the section *The documents* tells. |
 | `repository(root)` | Tells if the root is the top folder of a git repository. |
 | `base(root, branch)` | Gives the base of `HEAD` against a branch, as the section *The files of the project* tells. |
-| `ours(root, tests)` | Gives the files of the project, as the section *The files of the project* tells. |
+| `ours(root)` | Gives the files of the project, as the section *The files of the project* tells. |
+| `ignored(root)` | Gives the folders of `[check] ignore` of the root, each with a `/` at its end. |
 | `report(faults, count, items)` | Writes the faults of a check, and ends the check, as the section *The report of a check* tells. |
+| `zig_folder(zig)` | Gives the folder of the pinned zig, from `[zig] folder` and `[zig] version`. |
 
 ## The configuration
 
-`config` reads `.toolchain/toolchain.toml` of `HERE`, then `.toolchain/project.toml` of the root, if the root has it.
+`config_of` reads `.toolchain/toolchain.toml` of `HERE`, then `.toolchain/project.toml` of the root, if the root has it.
 Then it reads each `.toml` file of `.toolchain/config` and of its folders, in the order of their paths.
 `merged` adds each key of a later file to the configuration:
 
@@ -66,6 +73,13 @@ Then it reads each `.toml` file of `.toolchain/config` and of its folders, in th
 In a list of tables, the tables of the earlier file come first.
 The message names the later file, the full key and the earlier file, for example `project.toml states variables.language, and toolchain.toml states it too`.
 The name of a file is its path from `.toolchain`, for example `config/sources.toml` or `config/media/video.toml`.
+
+## The places of the exceptions
+
+Before `merged` adds a file, `trace_places` keeps the place of each exception of the file in `ORIGIN`.
+The place is the path of the file from the root and the line of its `[[<table>.exception]]`, for example `.toolchain/config/checks.toml:6`.
+If the file writes its exceptions in a different form, the line is 1.
+`.toolchain/tools/exceptions.py` writes the faults of an exception at its place.
 
 ## Variables
 
@@ -105,7 +119,7 @@ A variable that `UNSET` names stops the tool with its reason: `{macos_sdk} needs
 
 ## The options
 
-`arguments` reads the options `--root`, `--target`, `--part`, `--group`, `--tag`, `--debug`, `--out` and `--set`.
+`arguments` reads the options `--root`, `--target`, `--part`, `--group`, `--tag`, `--debug`, `--sanitize`, `--out` and `--set`. `--sanitize` also sets `--debug`.
 A tool adds its own options:
 
 - `arguments('--commits')` adds the option `--commits <value>`. Its value is in `args.commits`, or `None` if the option is not given.
@@ -126,7 +140,7 @@ A tag `<part>-v<major>.<minor>.<patch>` adds `<part>` to `args.part`. A tag `v<m
 2. `<year>` matches a year as `.toolchain/docs/header.txt.md` gives it.
 3. `<holder>` matches any text. A line with `<holder>` matches one time or more.
 
-`text.py` gives the mark `#`. `style.py` gives the mark `**`, and adds `/*` before the notice and `*/` after it.
+`content.py` gives the mark `#`. `style.py` gives the mark `**`, and adds `/*` before the notice and `*/` after it.
 
 ## The name of the project
 
@@ -148,11 +162,11 @@ The check of the layout and the check of the cover use `document`.
 
 If `repository` tells that the root is the top folder of a git repository, `ours` asks git for its files.
 These are the files that git tracks, and the files that git does not ignore.
+
 Else, `ours` walks the folders of the root, as `.gitignore` tells: it skips `build` at the root, and each `__pycache__`.
 `ours` gives only the files that exist, as paths from the root.
 It leaves out the files of `tests`, and of `.toolchain/tests` in the repository `mc23t`. Thus no check reads the tests of the project or of the toolchain.
-
-With `tests=True`, `ours` keeps the files of `tests`, and leaves out only `.toolchain/tests`. The check of the retired words uses it.
+It also leaves out each folder of `[check] ignore`, for example a folder of assets of a different tool: `.toolchain/docs/project.toml.md`, *[check]*.
 
 `repository` asks `git -C <root> rev-parse --show-toplevel` for the top folder of the repository of the root.
 Thus a project in a folder of a different repository, for example a case in `build`, is not a repository.

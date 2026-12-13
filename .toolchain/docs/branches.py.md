@@ -22,13 +22,13 @@ The measure does not probe a constant part: `static_assert`, `sizeof`, `_Generic
 
 1. `rewrite.each` gives a syntax tree for each command that compiles a file `.c` of `src`: `.toolchain/docs/rewrite.py.md`, *The steps*.
 2. In each syntax tree, `walked` finds the conditions, the labels and the functions of `src` and `include`.
-3. `rewrite.found` finds the functions of `listed` of `fail.py` that the file uses. `rewrite.united` joins the trees of a file, and `fail.layer` gives the layer.
-4. With `--part`, `mine` keeps only the probes and the gaps of the files of the named parts. With `--group`, it keeps only those of the code of the named groups.
+3. `rewrite.found` finds the functions of `failing_calls` of `fail.py` that the file uses. `rewrite.united` joins the trees of a file, and `fail.layer` gives the layer.
+4. With `--part`, `gets_probes` keeps only the probes and the gaps of the files of the named parts. With `--group`, it keeps only those of the code of the named groups.
 5. `written` copies `src` and `include` into `<build>/branches/tree`, and writes the probes and the layers into the copies.
 
 A header gets the probes of each tree that includes it.
 A file that 2 artifacts compile with different flags, for example a different `defines`, gets the probes of both trees.
-`test.py` then builds the copies, runs the cases and calls `reported`: `.toolchain/docs/test.py.md`, *The branches*.
+`test.py` then builds the copies, runs the cases and calls `report_branches`: `.toolchain/docs/test.py.md`, *The branches*.
 
 ## The files of the named parts
 
@@ -87,7 +87,7 @@ Thus such a C++ file compiles with clang, with no `-pedantic-errors`.
 ## A wasm module
 
 In a wasm module, the probes cannot map a file or read the environment. Thus they choose the target with `__wasm__`, which clang defines for wasm.
-The tree of a wasm source comes from the command `dump` of its kind, with the flags of wasm: `.toolchain/docs/presets.md`, *wasm_module*.
+The tree of a wasm source comes from the command `dump` of its kind, with the flags of wasm: `.toolchain/tests/docs/wasm.toml.md`.
 
 - The bytes of a file are in a chunk in the section `c23b` of the module. The chunk also tells where the bytes go in the file of the hits.
 - The end of the file has no constructor and includes no header.
@@ -101,10 +101,16 @@ A module holds only the chunks of its own files, so its memory grows only with i
 - An end of a condition in a macro with no arguments, such as `UINT32_MAX`, gets its probe after the name of the macro.
 - If a condition starts or ends in a call of a macro, its probe starts or ends at the edge of the full call. This is also true for an argument, such as `y` in `x == SAME(y)`.
 - If a condition holds only a part of a call, it cannot get a probe. An example is `x == y` in `x == PICK(y) + 1`, with `#define PICK(c) c ? 0 : 1`. The report writes it as not measured, at the name of the call.
+- A function whose body a `#define` of its own file writes, such as `MAKE(x) { ... }`, gets one probe after the `{` of the `#define`.
+  The probe is `c23b_hit_(<first> + __COUNTER__ - c23b_count)`, and the line of the first call of the macro starts with `enum { c23b_count = __COUNTER__ + 1 };`.
+  So each call of the macro gets its own row, at the call, in the order of the calls. clang names `__COUNTER__` a C2y extension, so a `_Pragma` before the `enum` turns off that warning.
+- The branches of a body that a `#define` writes get no probe.
+- A function whose body a macro of another file writes gets no probe, and neither do the branches of its body. The report writes it as not measured, at the call of the macro.
+  clang writes an offset only when it differs from the last one, so a place in a macro can lack the offset of its call. Then the report writes it at the first byte of the file.
 
 ## The report
 
-`reported` reads the file of the hits. An outcome is reached if its byte is 1.
+`report_branches` reads the file of the hits. An outcome is reached if its byte is 1.
 Then it writes these lines, in the order of the files, the lines and the columns:
 
 - `<path>:<line>:<column>: no case makes this condition true`
@@ -112,28 +118,29 @@ Then it writes these lines, in the order of the files, the lines and the columns
 - `<path>:<line>:<column>: no case reaches this case`
 - `<path>:<line>:<column>: no case calls this function`
 - `<path>:<line>:<column>: this condition is in a macro, and is not measured`, or `this case`, or `this function`
-- `<path>:<line>:<column>: this exemption states no reason`
-- `<path>:<line>:<column>: this exemption excuses no unreached outcome`
+- the faults of the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
 
 Then it writes `branches: <outcomes> outcomes, <reached> reached`, and `, <exempt> exempt` when an exemption excuses an outcome.
 If an outcome is not reached, or a branch is not measured, it stops: `outcomes not reached: <number>; branches not measured: <number>`.
 
 ## Exemptions
 
-`[[branches.exception]]` of `project.toml` marks a defensive branch that stays though no test drives it.
-Each exemption names a branch by `path`, `line`, `column` and `side`, and states a `why`.
+`[[branches.exception]]` marks a defensive branch that stays though no test drives it. Its rule is `branches`.
+Each exemption names a branch by `path`, `line`, `col` and `side`, and states a `why`.
+
 The `side` is `true`, `false`, `function`, `case` or `macro`. The side `macro` excuses a branch in the body of a macro, which no probe measures, for example a macro of a third party.
+An exemption of the side `macro` with no `line` and no `col` excuses each branch of its file that is not measured. Its `why` tells why no branch of the file needs a probe.
 An exemption can also name a `system`. It applies, and is checked, only on that system, so a platform-only branch gets a platform-only exemption.
 
-`reported` excuses an unreached outcome, or a branch in a macro, that an exemption matches, and counts it as exempt, not as missed.
-An exemption with no `why` excuses nothing and is a fault.
+`report_branches` excuses an unreached outcome, or a branch in a macro, that an exemption matches, and counts it as exempt, not as missed.
+An exemption with a fault excuses nothing.
 An exemption that matches no unreached outcome is a fault, so a branch that a case reaches again loses its exemption.
 
 An exemption with `may_reach = true` is for a branch that some runs reach and others do not, by an order outside the code. An example is the order of the callbacks of a library against the rounds.
 It excuses the branch when a run does not reach it, and it is no fault when a run reaches it. Its `why` names that order.
 
-It must still name a branch of the code: `this exemption names no outcome`. A `may_reach` that is not `true` or `false` is a fault: `may_reach is true or false`.
-`.toolchain/docs/project.toml.md`, *[[branches.exception]]*.
+It must still name a branch of the code, else it excuses nothing.
+`.toolchain/docs/project.toml.md`, *Exceptions*, gives the keys and the faults.
 
 ## Limits
 
@@ -147,27 +154,31 @@ It must still name a branch of the code: `this exemption names no outcome`. A `m
 
 | Function | Result |
 | --- | --- |
-| `placed(loc, end, root)` | Gives the byte of a location in its file, and the path. With `end`, the byte after the last character. It gives `macro` for an argument of a macro. |
+| `byte_of(loc, end, root)` | Gives the byte of a location in its file, and the path. With `end`, the byte after the last character. It gives `macro` for an argument of a macro. |
 | `stripped(node)` | Gives the node in parentheses, a cast and `!`. |
 | `is_logical(node)` | Tells if a node is `&&` or `||`. |
 | `child(raw, index)` | Gives a child of a node, or `None`. |
-| `traced(top)` | Gives the parent of each node under `top`. For each call of a macro, it gives the nodes with an end in the call, and the tokens of those ends. |
+| `parents_of(top)` | Gives the parent of each node under `top`. For each call of a macro, it gives the nodes with an end in the call, and the tokens of those ends. |
 | `Probing` | Finds the probes of one syntax tree. |
 | `Probing.walk(node, inside, depth)` | Walks the tree. `inside` tells that the node is in the body of a function. |
-| `Probing.function(node, raw, depth)` | Adds the probe of a function, traces its body with `traced`, and walks it. |
+| `Probing.function(node, raw, depth)` | Adds the probe of a function, traces its body with `parents_of`, and walks it. |
+| `Probing.inward(begin)` | Adds the probe of a function whose body a `#define` of its own file writes, and tells if it added it: *Macros*. |
 | `Probing.label(node, raw)` | Adds the probe of a `case` or a `default`. |
 | `Probing.condition(node, depth)` | Adds the probe of a condition, or of each part of a test with `&&` or `||`. A condition that holds only a part of a call is not measured. |
-| `Probing.edge(loc, end)` | Gives the byte and the path of an end of a condition, as `placed`. An end in an argument of a macro goes to the name of the call. |
+| `Probing.edge(loc, end)` | Gives the byte and the path of an end of a condition, as `byte_of`. An end in an argument of a macro goes to the name of the call. |
 | `Probing.partial(node)` | Tells if a condition leaves out a node of a call that it touches. A node that holds the condition does not count if its tokens in the call are all in the condition. |
 | `Probing.called(path, at)` | Gives the end of the call of a macro whose name ends at `at`, or `at` if no parenthesis follows. |
 | `Probing.add(path, key, edit)` | Keeps one probe of a file. |
 | `Probing.skip(loc, kind)` | Keeps a branch that cannot get a probe. |
 | `walked(root, path, tree)` | Gives the probes of the syntax tree of one file and of its headers. |
-| `rewritten(text, path, edits, prefix, part, outer)` | Gives a file with its probes and its layer `outer`, and the line and column of each probe. `part` gives the first byte and the number of bytes of the file in the file of the hits. The chunk of a wasm module holds them too. |
-| `mine(config, path, named, claimed)` | Tells if a file gets probes: each file with no `named`, else only a file of a part of `named`. With `claimed`, the file must also pass that function. |
+| `probed_text(text, path, edits, prefix, part, outer)` | Gives a file with its probes and its layer `outer`, and the line and column of each probe. `part` gives the first byte and the number of bytes of the file in the file of the hits. The chunk of a wasm module holds them too. |
+| `gets_probes(config, path, named, claimed)` | Tells if a file gets probes: each file with no `named`, else only a file of a part of `named`. With `claimed`, the file must also pass that function. |
 | `probed(config, values, named)` | Writes the copies with the probes and the layers, as *The steps* tells. It gives the probes and the branches that are not measured. `named` holds the parts of `--part`, and `claimed` is the function of `--group`. |
-| `written(root, where, edits, skips, outers)` | Copies `src` and `include` with `rewrite.copied`, and writes the probes and the layer of each file. `outers` gives the layer of each file. A source with a layer and no probes gets its layer with `wrapped` of `fail.py`. |
+| `written(root, where, edits, skips, outers)` | Copies `src` and `include` with `rewrite.copy_area`, and writes the probes and the layer of each file. `outers` gives the layer of each file. A source with a layer and no probes gets its layer with `layered` of `fail.py`. |
 | `parts(rows)` | Gives the first byte and the number of bytes of each file in the file of the hits, and the size of that file. `rows` gives the probes of each file. |
-| `joined(probes, hits)` | Gives the bits of each file, from its part of the file `hits`. |
-| `excused(listed, system, name, line, col, said)` | Tells if an exemption of `listed` matches this unreached outcome on this system, and counts the match. |
-| `reported(probes, gaps, hits, excepted, system, named)` | Writes the report, as *The report* tells. `excepted` holds the exemptions, and `system` is the system of the build. With `named`, it first names the measured parts. |
+| `bits_of(probes, hits)` | Gives the bits of each file, from its part of the file `hits`. |
+| `inward(text, rows, pieces, edits, prefix)` | Adds the `enum` of the count and the probe of each `#define` that writes a body, and a row for each call: *Macros*. |
+| `matched(entry, system, name, line, col, said)` | Tells if the exemption `entry` names this outcome on this system. |
+| `excused(listed, system, name, line, col, said)` | Tells if an exemption of `listed` matches this unreached outcome on this system, and counts the match: *Exemptions*. |
+| `report_branches(probes, gaps, hits, excepted, system, named)` | Writes the report, as *The report* tells. `excepted` holds the exemptions, and `system` is the system of the build. With `named`, it first names the measured parts. |
+| `sided(side, said)` | Tells if an outcome matches the `side` of an exemption. The side `macro` matches each outcome in a macro. |

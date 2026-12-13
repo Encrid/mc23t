@@ -1,6 +1,6 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
 import errno
 import os
@@ -59,17 +59,17 @@ def opened(name):
 MINE, GUARD = {}, threading.Lock()
 
 
-def mine(name):
+def run_lock(name):
     with GUARD:
         return MINE.setdefault(name, threading.Lock())
 
 
 @contextlib.contextmanager
-def held(names, group):
+def uses_locked(names, group):
     taken = []
     try:
         for name in sorted(names):
-            inner = mine(name)
+            inner = run_lock(name)
             inner.acquire()
             taken.append((inner, None))
             handle = opened(name)
@@ -95,7 +95,7 @@ def main():
         sys.exit('usage: python locks.py <folder> <seconds> <use> ...')
     os.environ['MC23T_LOCKS'] = sys.argv[1]
     names = sys.argv[3:]
-    with held(names, 'locks'):
+    with uses_locked(names, 'locks'):
         print('held ' + ' '.join(sorted(names)), flush=True)
         done = threading.Event()
         threading.Thread(target=lambda: (sys.stdin.readline(), done.set()), daemon=True).start()

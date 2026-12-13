@@ -1,0 +1,31 @@
+[[case]]
+name = "a key that 2 files state"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/drive.py", "config", "{case}"]
+files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[commits]\nwords = 9\n" }
+claims = { status = 1, has = ["project.toml states commits.words, and toolchain.toml states it too"] }
+false = { files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[commits]\nadded_verbs = [\"tidy\"]\n" } }
+
+[[case]]
+name = "a key of the project next to the keys of the toolchain"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/drive.py", "config", "{case}"]
+files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[commits]\nadded_verbs = [\"tidy\"]\n" }
+claims = { status = 0, line = ["words 20"] }
+false = { files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[commits]\nwords = 9\n" } }
+
+[[case]]
+name = "the tag of a part names the part"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/drive.py", "tag", "alpha-v1.2.3"]
+claims = { status = 0, line = ["part alpha"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/drive.py", "tag", "v1.2.3"] }
+
+[[case]]
+name = "a tag of a different form"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/drive.py", "tag", "1.2.3"]
+claims = { status = 1, has = ["the tag 1.2.3 is not v<major>.<minor>.<patch> or <part>-v<major>.<minor>.<patch>"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/drive.py", "tag", "v1.2.3"] }
+
+[[case]]
+name = "a split at the top level only"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/drive.py", "split", "a(b,c),d"]
+claims = { status = 0, line = ["a(b,c)|d"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/drive.py", "split", "a,b(c,d)"] }

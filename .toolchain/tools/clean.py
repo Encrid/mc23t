@@ -1,6 +1,6 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import os
 import shutil
 import stat
@@ -35,7 +35,7 @@ def removed(folder, kept):
 
 def main():
     args = arguments(everything='--all')
-    config = shared.config(args.root)
+    config = shared.config_of(args.root)
     target = args.target or shared.this_target(config['targets']) or die('no target runs here: name one')
     values = shared.variables(config, args, target, '')
     build = Path(values['build'])
@@ -44,7 +44,7 @@ def main():
     if args.everything:
         scrub(build)
     else:
-        kept = {(shared.HERE / config['zig']['folder']).resolve()}
+        kept = {shared.zig_folder(config['zig']).resolve()}
         kept |= {located(source['into'], values).resolve() for source in config.get('source', [])}
         removed(build, kept)
     print('cleaned %s' % build.as_posix())

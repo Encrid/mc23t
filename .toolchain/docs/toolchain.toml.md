@@ -2,7 +2,7 @@
 
 `.toolchain/toolchain.toml` holds the values of the tools.
 It is the same in each project, and a project does not change it.
-`shared.config` adds `.toolchain/project.toml` to it, and refuses a key that the two files give.
+`shared.config_of` adds `.toolchain/project.toml` to it, and refuses a key that the two files give.
 
 ## [zig]
 
@@ -12,6 +12,18 @@ It is the same in each project, and a project does not change it.
 | `folder` | The folder that `fetch` fills with zig, from the folder of `project.py`. |
 | `url` | The address of the archive. `fetch` puts the values in `{version}`, `{host}` and `{format}`. |
 | `archives.<target>` | For a machine of the target: the `host` and the `format` of the archive, and its `sha256` digest. |
+
+## [llvm]
+
+| Key | Value |
+| --- | --- |
+| `version` | The pinned version of LLVM. |
+| `folder` | The folder that `fetch --llvm` fills, from the folder of `project.py`. |
+| `url` | The address of the archive. `fetch` puts the values in `{version}` and `{file}`. |
+| `keep` | The files of the archive that `fetch --llvm` unpacks, as paths inside its top folder: `clang`, `clang-tidy`, and the files and libraries of clang. |
+| `archives.<target>` | For a machine of the target: the `file` of the archive and its `sha256` digest. Only `x86_64-linux-gnu` and `x86_64-windows-gnu` have one. |
+
+`analyze.py` and `test --sanitize` use LLVM: `.toolchain/docs/analyze.py.md`.
 
 ## [fetch]
 
@@ -27,12 +39,13 @@ It is the same in each project, and a project does not change it.
 | `folder` | The default output folder, in the root. |
 | `cache` | The folder of the caches of zig, from the folder of `project.py`. |
 | `job_memory` | The memory of 1 job, in bytes: *The jobs*. The default is 1610612736, 1.5 GiB. |
+| `staged` | Optional, in `.toolchain/project.toml`. With `true`, the build writes each output into `{out}/stage`, then moves each changed output into its place. `.toolchain/docs/build.py.md`, *The graph* tells it. The default is `false`. |
 
 ## [variables] and [debug]
 
 | Key | Value |
 | --- | --- |
-| `language` | The flags of the language: C23, the pedantic errors, and each warning as an error. |
+| `language` | The flags of the language: C23 and the pedantic errors. The warnings `-Wall`, `-Wextra`, `-Wconversion`, `-Wshadow`, `-Wcast-qual`, `-Wvla` and `-Wformat=2` are errors. |
 | `optimize` | The flags of the optimization. `-s` tells the linker to drop the debug information, also of the objects that zig builds for the C library. Without it, a Linux program holds the folder of the project. `[debug] optimize` gives the flags of a debug build, with the sanitizer of undefined behaviour. |
 | `float` | The flags of the rules of floating point: `-ffp-contract=off`, `-fno-fast-math` and `-fno-rounding-math`. *The rules of floating point* tells why. |
 | `strip` | The flag of `zig build-lib` for the debug information. `-fstrip` drops it, as `-g0` does for the compiler. `[debug] strip` is `-fno-strip`, which keeps it. |
@@ -42,7 +55,7 @@ It is the same in each project, and a project does not change it.
 ## The jobs
 
 `jobs` limits the jobs that run at the same time: the steps of `zig build`, and the syntax trees of `rewrite.py`.
-`build.py` gives it to `zig build` as `-j<jobs>`: `.toolchain/docs/build.py.md`, *The runner zig*. `each` of `rewrite.py` runs that many trees at the same time.
+`build.py` gives it to `zig build` as `-j<jobs>`: `.toolchain/docs/build.py.md`, *The graph*. `each` of `rewrite.py` runs that many trees at the same time.
 
 The tools use the least of 3 counts, and at least 1 job.
 The 3 counts are `jobs`, the processors of the machine, and the free memory divided by `[build] job_memory`.
@@ -63,7 +76,7 @@ A processor with such an instruction then gives different bits than a processor 
 Thus `float` holds `-ffp-contract=off`, so that the same source gives the same results on each processor, as the need Deterministic of `docs/contributing/needs.md` asks.
 A function that needs a fused multiply-add calls `fma` of C23, which gives the same result on each machine.
 
-Each kind of `.toolchain/toolchain.toml` that compiles C passes `{flags}` after `{float}`. The kind `native_module` of the preset `native_module` does too, and so do the kinds `wasm_module` and `wasm_library` of the preset `wasm_module`, through `wasm_compile`.
+Each kind of `.toolchain/toolchain.toml` that compiles C passes `{flags}` after `{float}`. A kind of a project does the same.
 Thus an artifact can override the default with `-ffp-contract=on` in its `flags`.
 An artifact overrides the default only for a gain that a measure shows. The document of its sources states that measure as the reason.
 
@@ -86,6 +99,8 @@ There are six targets: three operating systems on two types of processor. Each p
 | `stack` | The flag of the linker for the size of the stack. |
 | `errno` | The flag that tells if a function of the math library sets `errno`. |
 | `runtime` | The sources that each shared library of the target adds to its own: `.toolchain/docs/windows_x86_64.h.md`. Only `x86_64-windows-gnu` has them. Each other target states an empty list. |
+| `guard` | The sources that give each program and each shared library of the target its guard of the stack: `.toolchain/docs/windows_guard.c.md`. Only the 2 targets of Windows have them. Each other target states an empty list. |
+| `guard_libraries` | The libraries of the system that `guard` imports from. Only the 2 targets of Windows have them. |
 
 `.toolchain/docs/windows_x86_64.h.md`, *Why*, tells why only `x86_64-windows-gnu` needs a runtime.
 
@@ -93,8 +108,8 @@ There are six targets: three operating systems on two types of processor. Each p
 
 | Kind | Output | Steps |
 | --- | --- | --- |
-| `program` | `{name}{exe}` | `each`: `zig cc -c` compiles one source. Then `zig cc` links the objects with the files of `link`. |
-| `library` | `{name}{library}` | `each`: `zig cc -c` compiles one source, with `{pic}`. Then `zig cc -shared` links the objects, and compiles `runtime`, into a shared library. A program gets no `runtime`. |
+| `program` | `{name}{exe}` | `each`: `zig cc -c` compiles one source. Then `zig cc` links the objects with the files of `link`, and compiles `guard`. |
+| `library` | `{name}{library}` | `each`: `zig cc -c` compiles one source, with `{pic}`. Then `zig cc -shared` links the objects, and compiles `runtime` and `guard`, into a shared library. A program gets no `runtime`. |
 | `archive` | `{name}.a` | `each`: `zig cc -c` compiles one source. Then `zig build-lib -static` puts the objects into a static library, with `{strip}`. Without `-fstrip`, zig asks the compiler for CodeView, and each object of a Windows archive holds its own path. |
 
 Each step `each` passes `-MD -MF {deps}`, so zig knows the headers of each source.
@@ -107,7 +122,7 @@ A kind can also have these keys:
 | --- | --- |
 | `flags` | The flags that the kind adds to `{flags}` of each artifact of the kind. |
 | `dump` | The command that gives the syntax tree of one source of the kind. With no `dump`, the kind uses `[rewrite] dump`. |
-| `probed` | The flags that the kind adds to `{flags}` only when it builds the tree of a run of `rewrite.py`: `.toolchain/docs/rewrite.py.md`. They can name `{tree}`, the folder of that tree. The syntax tree does not get them. |
+| `probed` | The flags and the files of `{probed}`, only when the kind builds the tree of a run of `rewrite.py`: `.toolchain/docs/rewrite.py.md`. In each other build, `{probed}` is empty. They can name `{tree}`, the folder of that tree. A step that links names `{probed}`, so a step that compiles 1 source does not get a second file. The syntax tree does not get them. |
 
 ## [rewrite]
 
@@ -131,6 +146,14 @@ These keys are the limits of the style of the code. The check of the style reads
 | `arguments` | The maximum number of arguments of a function. |
 | `branches` | The maximum number of branches in one `if`. |
 | `depth` | The maximum depth of nested branches. |
+| `asserted` | The number of lines of a body above which the function needs an assertion: F8. |
+
+`[style.python]` gives the limits of the Python code: `docs/contributing/coding_style_python.md`. `.toolchain/tools/python_style.py` reads them.
+
+| Key | Value |
+| --- | --- |
+| `columns` | The maximum number of columns in a line: P2. |
+| `lines` | The maximum number of lines of a function: P3. |
 
 ## [prose]
 
@@ -144,17 +167,26 @@ These keys are the tags and the limits of the documents. The check of the docume
 | `paragraph` | The maximum number of sentences in a paragraph, in an item of a list and in a cell of a table. |
 | `description` | The maximum number of characters in the description of the readme. Standard Readme asks for fewer than 120. |
 
-## [dup]
+## [repeats]
 
 | Key | Value |
 | --- | --- |
-| `words` | The minimum number of words of a passage that `.toolchain/tools/dup.py` reports. |
+| `words` | The minimum number of words of a passage that `.toolchain/tools/repeats.py` reports. |
 
-## [said]
+## [messages]
 
 | Key | Value |
 | --- | --- |
-| `own` | The minimum number of own characters of a format that `.toolchain/tools/said.py` checks. |
+| `own` | The minimum number of own characters of a format that `.toolchain/tools/messages.py` checks. |
+
+## [branches]
+
+| Key | Value |
+| --- | --- |
+| `work` | The branch that each pull request goes into: `dev`. `check.py`, `commits.py` and `scope.py` compare a change with it. |
+| `release` | The branch of the releases: `main`. A pull request into it runs the groups of the whole: `.toolchain/docs/scope.py.md`. |
+
+`docs/contributing/pull_request.md`, *The branches* tells the flow. A project that names its branches in a different way changes these values in its copy.
 
 ## [commits]
 
@@ -162,3 +194,5 @@ These keys are the tags and the limits of the documents. The check of the docume
 | --- | --- |
 | `types` | The types that the line of a commit can have, for `.toolchain/tools/commits.py`. |
 | `words` | The maximum number of words in the description of a commit. |
+| `verbs` | The verbs that can start the description of a commit, in their base form. |
+| `headings` | The headings that the description of a pull request has, in this order. |

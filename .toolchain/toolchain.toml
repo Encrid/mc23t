@@ -1,6 +1,6 @@
 [zig]
 version = "0.17.1"
-folder = "build/zig"
+folder = "build/zig/{version}"
 url = "https://ziglang.org/download/{version}/zig-{host}-{version}.{format}"
 
 [zig.archives]
@@ -11,6 +11,20 @@ aarch64-linux-gnu = { host = "aarch64-linux", format = "tar.xz", sha256 = "a1546
 x86_64-macos = { host = "x86_64-macos", format = "tar.xz", sha256 = "9af07b20319fbd0c92ee46ad23e81d6a782b1aaea2cfb8dcbff35f1d2c7ddbb7" }
 aarch64-windows-gnu = { host = "aarch64-windows", format = "zip", sha256 = "4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15" }
 
+[llvm]
+version = "23.1.7"
+folder = "build/llvm/{version}"
+url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/{file}"
+keep = ["bin/clang", "bin/clang++", "bin/clang-[0-9]*", "bin/clang.exe", "bin/clang-tidy", "bin/clang-tidy.exe", "lib/clang/**", "lib/libLLVM*", "lib/libclang-cpp*"]
+
+[llvm.archives]
+x86_64-linux-gnu = { file = "LLVM-23.1.7-Linux-X64.tar.xz", sha256 = "18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78" }
+x86_64-windows-gnu = { file = "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz", sha256 = "3e54d03209f260e806a303304766ce1c8451b931f846fbfb94938416c632eac0" }
+
+[branches]
+work = "dev"
+release = "main"
+
 [fetch]
 archives = "build/archives"
 timeout = 60
@@ -20,8 +34,8 @@ folder = "build"
 cache = "build/zig-cache"
 
 [variables]
-language = ["-std=c23", "-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
-optimize = ["-O2", "-DNDEBUG", "-g0", "-s", "-fno-sanitize=undefined", "-fno-stack-protector", "-fno-omit-frame-pointer"]
+language = ["-std=c23", "-pedantic-errors", "-Wall", "-Wextra", "-Wconversion", "-Wshadow", "-Wcast-qual", "-Wvla", "-Wformat=2", "-Werror"]
+optimize = ["-O2", "-DNDEBUG", "-g0", "-s", "-fno-sanitize=undefined", "-fstack-protector-strong", "-fno-omit-frame-pointer"]
 float = ["-ffp-contract=off", "-fno-fast-math", "-fno-rounding-math"]
 strip = "-fstrip"
 debug_info = "-g0"
@@ -46,6 +60,8 @@ soname = []
 stack = "-Wl,--stack,16777216"
 errno = "-fmath-errno"
 runtime = ["{toolchain}/runtime/windows_x86_64_move.c", "{toolchain}/runtime/windows_x86_64_fill.c", "{toolchain}/runtime/windows_x86_64_compare.c", "{toolchain}/runtime/windows_x86_64_stack.c"]
+guard = ["{toolchain}/runtime/windows_guard.c"]
+guard_libraries = ["-lbcryptprimitives"]
 
 [targets.x86_64-linux-gnu]
 runs_on = ["Linux", "x86_64"]
@@ -61,6 +77,8 @@ soname = ["-Wl,-soname,{name}{library}"]
 stack = "-Wl,-z,stack-size=16777216"
 errno = "-fmath-errno"
 runtime = []
+guard = []
+guard_libraries = []
 
 [targets.aarch64-macos]
 runs_on = ["Darwin", "arm64"]
@@ -76,6 +94,8 @@ soname = ["-Wl,-install_name,@rpath/{name}{library}"]
 stack = "-Wl,-stack_size,16777216"
 errno = "-fno-math-errno"
 runtime = []
+guard = []
+guard_libraries = []
 
 [targets.aarch64-linux-gnu]
 runs_on = ["Linux", "aarch64"]
@@ -91,6 +111,8 @@ soname = ["-Wl,-soname,{name}{library}"]
 stack = "-Wl,-z,stack-size=16777216"
 errno = "-fmath-errno"
 runtime = []
+guard = []
+guard_libraries = []
 
 [targets.x86_64-macos]
 runs_on = ["Darwin", "x86_64"]
@@ -106,6 +128,8 @@ soname = ["-Wl,-install_name,@rpath/{name}{library}"]
 stack = "-Wl,-stack_size,16777216"
 errno = "-fno-math-errno"
 runtime = []
+guard = []
+guard_libraries = []
 
 [targets.aarch64-windows-gnu]
 runs_on = ["Windows", "ARM64"]
@@ -121,19 +145,21 @@ soname = []
 stack = "-Wl,--stack,16777216"
 errno = "-fmath-errno"
 runtime = []
+guard = ["{toolchain}/runtime/windows_guard.c"]
+guard_libraries = ["-lbcryptprimitives"]
 
 [kinds.program]
 output = "{name}{exe}"
 each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{objects}", "{link}", "{flags}", "{rpath}", "-o", "{output}", "{stack}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{objects}", "{guard}", "{link}", "{guard_libraries}", "{flags}", "{rpath}", "-o", "{output}", "{stack}"] },
 ]
 
 [kinds.library]
 output = "{name}{library}"
 each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{pic}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{link}", "{flags}", "-o", "{output}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{guard_libraries}", "{flags}", "-o", "{output}"] },
 ]
 
 [kinds.archive]
@@ -159,6 +185,11 @@ functions = 5
 arguments = 4
 branches = 3
 depth = 2
+asserted = 10
+
+[style.python]
+columns = 120
+lines = 40
 
 [prose]
 tags = ["pseudo", "c", "cpp", "toml", "sh", "text", "mermaid"]
@@ -167,13 +198,107 @@ step = 20
 paragraph = 6
 description = 119
 
-[dup]
+[repeats]
 words = 8
 
-[said]
+[messages]
 own = 6
 
 [commits]
 types = ["feat", "fix", "refactor", "chore", "docs", "test", "build", "perf", "style", "ci", "revert"]
 words = 20
+verbs = ["accept", "add", "adjust", "allow", "apply", "avoid", "build", "bump", "cache", "call", "cast", "catch",
+    "change", "check", "claim", "clean", "close", "compare", "compile", "copy", "correct", "count", "cover",
+    "create", "declare", "define", "delete", "deprecate", "describe", "detect", "disable", "divide", "document",
+    "drop", "enable", "ensure", "extract", "fetch", "find", "fix", "format", "free", "generate", "give", "guard",
+    "handle", "harden", "hide", "ignore", "implement", "improve", "include", "initialize", "inline", "introduce",
+    "isolate", "join", "keep", "know", "limit", "link", "list", "load", "lower", "make", "map", "mark", "measure",
+    "merge", "migrate", "move", "name", "open", "optimize", "pack", "parse", "pass", "pin", "prepare", "print",
+    "probe", "promote", "protect", "prove", "publish", "raise", "read", "record", "reduce", "refactor", "refuse",
+    "register", "reject", "release", "remove", "rename", "reorder", "replace", "report", "require", "restore",
+    "revert", "rework", "rewrite", "run", "say", "scope", "separate", "set", "show", "sign", "simplify", "skip",
+    "sort", "split", "start", "state", "stop", "store", "strip", "support", "swap", "sync", "take", "tell", "test",
+    "trace", "track", "translate", "turn", "unify", "unpack", "update", "upgrade", "use", "validate", "verify",
+    "warn", "wrap", "write"]
+headings = ["Change", "Reason", "Cases"]
 
+
+[[style.exception]]
+rule = "A2"
+path = ".toolchain/runtime/counts.h"
+why = "The counts are long long, the type of the arrays that leaks.py and rewrite.py write. int64_t is long on Linux, so its pointer is of a different type. A file descriptor is the int of the system."
+
+[[style.exception]]
+rule = "A2"
+path = ".toolchain/runtime/outcomes.h"
+why = "The calls of Windows and of POSIX, and their constants, keep the types that the system gives them."
+
+[[style.exception]]
+rule = "A2"
+path = ".toolchain/runtime/rows.h"
+why = "rows_run calls the function of the row of a test program, which has the form of main: int run(int count, char **words). unsetenv is the function of POSIX."
+
+[[style.exception]]
+rule = "A2"
+path = ".toolchain/runtime/sweep.h"
+why = "putenv is the function of POSIX, which returns an int."
+
+[[style.exception]]
+rule = "A2"
+path = ".toolchain/runtime/windows_x86_64*"
+why = "memset and memcmp have the types that ISO C gives them."
+
+[[style.exception]]
+rule = "A4"
+path = ".toolchain/runtime/windows_x86_64.h"
+why = "The words of the copies read memory of each alignment and each type, as memcpy must, and the calls of the system are imports of a DLL."
+
+[[style.exception]]
+rule = "A4"
+path = ".toolchain/runtime/windows_x86_64_[cfm]*.c"
+why = "With no clang::no_builtin, the compiler turns the loop of memcpy, memset or memcmp into a call of itself."
+
+[[style.exception]]
+rule = "A4"
+path = ".toolchain/runtime/windows_x86_64_stack.c"
+why = "___chkstk_ms has no frame and keeps each register, so the function is naked."
+
+[[style.exception]]
+rule = "A4"
+path = ".toolchain/runtime/windows_guard.[ch]"
+why = "The calls of the system are imports of a DLL, the guard is filled when the binary loads, and the function that fills it has no guard."
+
+[[style.exception]]
+rule = "G4"
+path = ".toolchain/runtime/windows_guard.[ch]"
+why = "__stack_chk_guard is the variable that the compiler reads in each function with a guard, and the guard gets its value when the binary loads."
+
+[[style.exception]]
+rule = "A5"
+path = ".toolchain/runtime/windows_x86_64_stack.c"
+why = "___chkstk_ms probes each page of the stack with the registers of its caller, which C cannot write."
+
+[[style.exception]]
+rule = "F7"
+path = ".toolchain/runtime/windows_x86_64.h"
+why = "The header declares memcpy, memmove, memset, memcmp and strlen of the C library, as ISO C declares them."
+
+[[style.exception]]
+rule = "F7"
+path = ".toolchain/runtime/rows.h:unsetenv"
+why = "unsetenv is the function of POSIX, which the header of the system declares only for some standards."
+
+[[style.exception]]
+rule = "F7"
+path = ".toolchain/runtime/sweep.h:putenv"
+why = "putenv is the function of POSIX, which the header of the system declares only for some standards."
+
+[[style.exception]]
+rule = "F8"
+path = ".toolchain/runtime/windows_x86_64_[fms]*.c"
+why = "The copies of memory and the probe of the stack replace the C library, so they cannot call assert, which is in that library."
+
+[[style.exception]]
+rule = "V4"
+path = ".toolchain/runtime/rows.h:rows_run"
+why = "rows_run is the loop of each test program of rows. Each program gives the function of its own row."

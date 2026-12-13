@@ -1,14 +1,16 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from shared import arguments, config, ours, report
+from shared import arguments, config_of, ours, report
 
 ORDER = {'Table of Contents': 0, 'Security': 1, 'Background': 2, 'Install': 3, 'Usage': 4, 'API': 6, 'Maintainer': 7,
          'Maintainers': 7, 'Thanks': 8, 'Credits': 8, 'Acknowledgements': 8, 'Contributing': 9, 'License': 10}
 EXTRA = 5
-NEEDED = ('Install', 'Usage', 'Contributing', 'License')
+NEEDED = ('Security', 'Install', 'Usage', 'Contributing', 'License')
+LINKED = ('Security', 'Contributing')
+LINK = re.compile(r'https://\S+')
 PART_NEEDED = ('Install', 'Usage')
 FENCE = re.compile(r'\s*```(.*)')
 ITEM = re.compile(r'\s*(?:[-*+]|(\d+)\.)\s+(.*)')
@@ -90,12 +92,23 @@ def readme(lines, name, most, needed):
         else:
             last = (rank, title)
     titles = {title for _, title in sections}
-    return found + [(1, 'no section ' + title) for title in needed if title not in titles]
+    found += [(1, 'no section ' + title) for title in needed if title not in titles]
+    return found + [(n, 'the section %s gives no link' % title) for n, title in sections
+                    if title in LINKED and title in needed and not LINK.search(section_text(lines, n))]
+
+
+def section_text(lines, start):
+    body = []
+    for line in lines[start:]:
+        if line.startswith('## '):
+            break
+        body.append(line)
+    return '\n'.join(body)
 
 
 def main():
     root = arguments().root
-    settings = config(root)
+    settings = config_of(root)
     read = documents(root)
     parts = {'docs/usage/%s.md' % part['folder']: part['name'] for part in settings.get('parts', {}).values()
              if 'folder' in part and 'name' in part}

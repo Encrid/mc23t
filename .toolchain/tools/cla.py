@@ -1,6 +1,6 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import base64
 import datetime
 import hashlib
@@ -36,7 +36,8 @@ def decide(author, signed, by=None, said=None):
 
 def call(method, path, body=None, empty=(404,)):
     request = urllib.request.Request(
-        'https://api.github.com/repos/%s%s' % (os.environ['GITHUB_REPOSITORY'], path), method=method,
+        '%s/repos/%s%s' % (os.environ.get('GITHUB_API_URL', 'https://api.github.com'), os.environ['GITHUB_REPOSITORY'],
+                           path), method=method,
         data=json.dumps(body).encode() if body is not None else None,
         headers={'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'],
                  'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'})
@@ -99,7 +100,7 @@ def pulls(event):
     return [pull for pull in found if pull['head']['sha'] == run['head_sha']]
 
 
-def check(pull, comment, digest, signed):
+def settle_pull(pull, comment, digest, signed):
     user, number, tip = pull['user'], pull['number'], pull['head']['sha']
     names = [user['login']] if any(one.get('id') == user['id'] and one.get('cla') == digest for one in signed) else []
     what, passes, why = decide(user['login'], names, comment.get('user', {}).get('login'), comment.get('body'))
@@ -108,7 +109,8 @@ def check(pull, comment, digest, signed):
     question = ASK % (user['login'], SENTENCE)
     if what == 'ask' and not asked(number, question):
         call('POST', '/issues/%d/comments' % number, {'body': question})
-    call('POST', '/statuses/' + tip, {'state': 'success' if passes else 'failure', 'context': 'cla', 'description': why})
+    call('POST', '/statuses/' + tip, {'state': 'success' if passes else 'failure', 'context': 'cla',
+                                      'description': why})
     print('#%d: %s' % (number, why))
 
 
@@ -120,7 +122,7 @@ def main():
     digest = agreement()
     signed, _ = signatures()
     for pull in found:
-        check(pull, event.get('comment', {}), digest, signed)
+        settle_pull(pull, event.get('comment', {}), digest, signed)
 
 
 if __name__ == '__main__':

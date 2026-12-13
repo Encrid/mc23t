@@ -1,7 +1,7 @@
 /*
-** Copyright (C) 2026 Enkrid
+** SPDX-FileCopyrightText: 2026 Enkrid
 **
-** Under the GNU Affero General Public License, version 3 only: see license.
+** SPDX-License-Identifier: AGPL-3.0-only
 */
 #include <stdarg.h>
 #include <stdio.h>
@@ -26,7 +26,7 @@ void door_shut(void)
     opened = false;
 }
 
-int say(const char *format, ...)
+[[gnu::format(printf, 1, 2)]] int say(const char *format, ...)
 {
     va_list list;
     int written = 0;

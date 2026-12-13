@@ -1,0 +1,73 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+import fnmatch
+
+import shared
+
+NEEDED = ('rule', 'path', 'why')
+TOOLCHAIN = '.toolchain/toolchain.toml:'
+KINDS = {'line': int, 'col': int, 'may_reach': bool, 'side': str, 'system': str, 'case': str, 'kind': str}
+NAMES = {int: 'a whole number', bool: 'true or false', str: 'a text'}
+MORE = {'style': (), 'c23': (), 'repeats': (), 'branches': ('line', 'col', 'side', 'system', 'may_reach'),
+        'leaks': ('case', 'kind', 'system')}
+
+
+def entries_of(settings, table, root=None):
+    entries = settings.get(table, {}).get('exception', [])
+    return [entry for entry in entries
+            if root is None or not place_of(entry).startswith(TOOLCHAIN) or path_found(root, entry)]
+
+
+def path_found(root, entry):
+    where = str(entry.get('path', '')).partition(':')[0]
+    return bool(where) and any(root.glob(where))
+
+
+def place_of(entry):
+    return shared.ORIGIN.get(id(entry), '.toolchain/project.toml:1')
+
+
+def fault_of(entry, table, rules):
+    unknown = sorted(set(entry) - set(NEEDED) - set(MORE[table]))
+    if unknown:
+        return 'the exception has no key %s' % ' '.join(unknown)
+    missing = [key for key in NEEDED if not (isinstance(entry.get(key), str) and entry[key].strip())]
+    if missing:
+        return "the exception for '%s' states no %s" % (entry.get('path', '?'), missing[0])
+    wrong = [key for key in sorted(entry) if key in KINDS and type(entry[key]) is not KINDS[key]]
+    if wrong:
+        return "the exception for '%s' has a %s that is not %s" % (entry['path'], wrong[0], NAMES[KINDS[wrong[0]]])
+    if entry['rule'] not in rules:
+        return "the exception for '%s' names the rule %s, and [[%s.exception]] takes %s" \
+            % (entry['path'], entry['rule'], table, ', '.join(rules))
+    return None
+
+
+def listed(entries, table, rules):
+    kept, faults = [], []
+    for entry in entries:
+        fault = fault_of(entry, table, rules)
+        if fault:
+            faults.append('%s: %s' % (place_of(entry), fault))
+        else:
+            kept.append(dict(entry, hits=0, place=place_of(entry)))
+    return kept, faults
+
+
+def is_path(entry, path):
+    return fnmatch.fnmatch(path, entry['path'])
+
+
+def is_system(entry, system):
+    return not entry.get('system') or entry['system'] == system
+
+
+def used(entry):
+    entry['hits'] += 1
+    return True
+
+
+def stale(kept, system=None):
+    return ["%s: %s the exception for '%s' excuses nothing" % (entry['place'], entry['rule'], entry['path'])
+            for entry in kept if not entry['hits'] and is_system(entry, system)]

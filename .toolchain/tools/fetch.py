@@ -1,6 +1,7 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
+import fnmatch
 import hashlib
 import http.client
 import os
@@ -8,24 +9,61 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
 
+import dependencies
 import shared
-import take
 from shared import die, expand, located
+
+if os.name == 'nt':
+    import msvcrt
+else:
+    import fcntl
+
+
+STAMP = 'fetched.txt'
 
 
 def zig_found(zig):
-    fetched = [p for p in (shared.HERE / zig['folder']).glob('*/zig*') if p.name in ('zig', 'zig.exe')]
-    path = str(fetched[0]) if fetched else shutil.which('zig')
-    version = path and subprocess.run([path, 'version'], capture_output=True, text=True).stdout.strip()
-    return Path(path).as_posix() if version == zig['version'] else None
+    folder = shared.zig_folder(zig)
+    stamp = folder / STAMP
+    pinned = {archive['sha256'] for archive in zig['archives'].values()}
+    if not stamp.is_file() or stamp.read_text(encoding='utf-8') not in pinned:
+        return None
+    found = [p for p in folder.glob('*/zig*') if p.name in ('zig', 'zig.exe')]
+    version = found and subprocess.run([str(found[0]), 'version'], capture_output=True, text=True).stdout.strip()
+    return found[0].as_posix() if version == zig['version'] else None
 
 
-def archives(fetch):
+def llvm_folder(llvm):
+    return shared.HERE / llvm['folder'].format(version=llvm['version'])
+
+
+def llvm_found(llvm):
+    folder = llvm_folder(llvm)
+    stamp = folder / STAMP
+    pinned = {archive['sha256'] for archive in llvm['archives'].values()}
+    if not stamp.is_file() or stamp.read_text(encoding='utf-8') not in pinned:
+        return None
+    found = [path for path in folder.glob('*/bin/clang*') if path.name in ('clang', 'clang.exe')]
+    return found[0].parent.as_posix() if found else None
+
+
+def fetch_llvm(config, home):
+    llvm = config['llvm']
+    archive = llvm['archives'].get(home) or die('LLVM is pinned for %s only' % ', '.join(llvm['archives']))
+    url = llvm['url'].format(version=llvm['version'], file=archive['file'])
+    folder = llvm_folder(llvm)
+    fetched(url, archive['sha256'], folder, config['fetch'], llvm['keep'])
+    (folder / STAMP).write_text(archive['sha256'], encoding='utf-8')
+    return llvm_found(llvm) or die('the archive holds no clang %s' % llvm['version'])
+
+
+def archive_folder(fetch):
     asked = ['git', 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']
     said = subprocess.run(asked, cwd=shared.HERE, capture_output=True, text=True) if shutil.which('git') else None
     top, common = (said.stdout.split('\n') + ['', ''])[:2] if said and said.returncode == 0 else ('', '')
@@ -33,20 +71,24 @@ def archives(fetch):
     return (Path(common).parent if own else shared.HERE) / fetch['archives']
 
 
-def fetched(url, digest, folder, fetch):
-    archive = kept(url, digest, archives(fetch) / digest, fetch['timeout'])
+def fetched(url, digest, folder, fetch, keep=None):
+    archive = shared_archive(url, digest, archive_folder(fetch) / digest, fetch['timeout'])
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    unpacked(archive, folder)
+    unpacked(archive, folder, keep)
 
 
-def kept(url, digest, folder, timeout):
+def shared_archive(url, digest, folder, timeout):
     path = folder / url.rsplit('/', 1)[1]
     part = path.with_name(path.name + '.part')
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / 'lock', 'a+b') as lock:
-        held(lock)
+        lock_file(lock)
+        if path.is_file() and digest_of(path) != digest:
+            path.unlink()
+            print('%s in the archives has a different sha256: downloading it again' % path.name, file=sys.stderr,
+                  flush=True)
         while not path.is_file():
             had = part.stat().st_size if part.is_file() else 0
             print('downloading %s from byte %d' % (path.name, had), file=sys.stderr, flush=True)
@@ -55,8 +97,7 @@ def kept(url, digest, folder, timeout):
                 if now == had:
                     die('%s stops at %d bytes: run fetch again' % (path.name, now))
                 continue
-            with open(part, 'rb') as f:
-                found = hashlib.file_digest(f, 'sha256').hexdigest()
+            found = digest_of(part)
             if found != digest:
                 part.unlink()
                 die('%s is not what the maker publishes: its sha256 is %s' % (path.name, found))
@@ -64,10 +105,16 @@ def kept(url, digest, folder, timeout):
     return path
 
 
+def digest_of(path):
+    with open(path, 'rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
+
 def downloaded(url, part, had, timeout):
     asked = urllib.request.Request(url, headers={'Range': 'bytes=%d-' % had} if had else {})
     try:
-        with urllib.request.urlopen(asked, timeout=timeout) as got, open(part, 'ab' if got.getcode() == 206 else 'wb') as f:
+        with urllib.request.urlopen(asked, timeout=timeout) as got, open(part,
+                                                                         'ab' if got.getcode() == 206 else 'wb') as f:
             shutil.copyfileobj(got, f)
         return True
     except urllib.error.HTTPError as error:
@@ -78,11 +125,9 @@ def downloaded(url, part, had, timeout):
         return False
 
 
-def held(lock):
+def lock_file(lock):
     if os.name != 'nt':
-        import fcntl
         return fcntl.flock(lock, fcntl.LOCK_EX)
-    import msvcrt
     lock.seek(0)
     while True:
         try:
@@ -91,9 +136,19 @@ def held(lock):
             pass
 
 
-def unpacked(path, folder):
+def wanted(name, keep):
+    inner = name.split('/', 1)[1] if '/' in name else ''
+    return keep is None or any(fnmatch.fnmatchcase(inner, glob) for glob in keep)
+
+
+def unpacked(path, folder, keep=None):
     if path.suffix != '.zip':
-        return shutil.unpack_archive(path, folder)
+        with tarfile.open(path) as packed:
+            try:
+                return packed.extractall(folder, members=(member for member in packed if wanted(member.name, keep)),
+                                         filter='data')
+            except tarfile.FilterError as error:
+                die('%s: %s' % (path.name, error))
     with zipfile.ZipFile(path) as zipped:
         for member in zipped.infolist():
             made = Path(zipped.extract(member, folder))
@@ -105,7 +160,9 @@ def fetch_zig(config, home):
     zig = config['zig']
     archive = zig['archives'].get(home) or die('zig is fetched on a machine that runs a target')
     url = zig['url'].format(version=zig['version'], host=archive['host'], format=archive['format'])
-    fetched(url, archive['sha256'], shared.HERE / zig['folder'], config['fetch'])
+    folder = shared.zig_folder(zig)
+    fetched(url, archive['sha256'], folder, config['fetch'])
+    (folder / STAMP).write_text(archive['sha256'], encoding='utf-8')
     return zig_found(zig) or die('the archive holds no zig %s' % zig['version'])
 
 
@@ -157,14 +214,16 @@ def sources(config, values, fetching):
 
 
 def main():
-    args = shared.arguments(toolchain='--toolchain')
-    config = shared.config(args.root, args.toolchain)
+    args = shared.arguments(toolchain='--toolchain', llvm='--llvm')
+    config = shared.config_of(args.root, args.toolchain)
     home = shared.this_target(config['targets']) or die('fetch runs on a machine of a target')
+    if args.llvm:
+        return print(llvm_found(config['llvm']) or fetch_llvm(config, home))
     zig = zig_found(config['zig']) or fetch_zig(config, home)
     print(zig)
     values = shared.variables(config, args, home, zig)
     sources(config, values, True)
-    take.take(config, values)
+    dependencies.take(config, values)
 
 
 if __name__ == '__main__':

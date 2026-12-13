@@ -1,0 +1,35 @@
+[[case]]
+name = "a function that calls itself"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/graph", "--out", "{case}/out"]
+claims = { status = 1, line = ["src/walk.c:6: C4 'walk' calls itself"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/flat", "--out", "{case}/out"] }
+
+[[case]]
+name = "two functions that call each other"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/graph", "--out", "{case}/out"]
+claims = { status = 1, line = ["src/walk.c:13: C4 'is_even' calls itself through is_odd", "src/walk.c:18: C4 'is_odd' calls itself through is_even"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/flat", "--out", "{case}/out"] }
+
+[[case]]
+name = "a long jump"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/graph", "--out", "{case}/out"]
+claims = { status = 1, line = ["src/walk.c:42: C4 'jump' calls longjmp"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/flat", "--out", "{case}/out"] }
+
+[[case]]
+name = "a call of realloc outside the files of init"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/graph", "--out", "{case}/out"]
+claims = { status = 1, line = ["src/walk.c:25: A6 'grow' calls realloc, and its file is not in [check] init"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/flat", "--out", "{case}/out"] }
+
+[[case]]
+name = "a call of a function of init that takes memory"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/graph", "--out", "{case}/out"]
+claims = { status = 1, line = ["src/walk.c:30: A6 'refill' calls 'make_pool', which takes memory, and its file is not in [check] init"], lacks = ["src/start.c"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/flat", "--out", "{case}/out"] }
+
+[[case]]
+name = "an exception for one function and one for a file"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/excused", "--out", "{case}/out"]
+claims = { status = 1, line = ["faults: 4"], lacks = ["'walk' calls itself", "A6"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/graph", "--out", "{case}/out"] }

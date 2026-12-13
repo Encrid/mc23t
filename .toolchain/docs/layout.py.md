@@ -7,7 +7,7 @@ It reads the files that `ours` gives, so no rule of `layout.py` applies to a fil
 
 | Function | Result |
 | --- | --- |
-| `own(root)` | Checks the parts with `owned` of `build.py`. Gives the paths of the guides that `[check] guides` of the configuration adds, and the path of the readme of each part. |
+| `own(root)` | Checks the parts with `check_parts` of `build.py`. Gives the guides of `[check] guides`, the readme of each part, the needed files, and the folders of `[check] folders`. |
 | `faults(root, paths)` | Gives the faults of the tree. |
 | `main()` | Runs the check. |
 
@@ -19,25 +19,29 @@ The layout allows only the paths of this table.
 
 | Path | Rule |
 | --- | --- |
-| `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/cla.yml`, `.github/workflows/warm.yml` | Needed. `.toolchain/docs/workflows.py.md` tells what they run. |
-| `.gitattributes`, `.gitignore`, `cla.md`, `license` | Needed. |
+| `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/cla.yml`, `.github/workflows/warm.yml`, `.github/workflows/pull_request.yml` | Needed, unless `[check] without` names `workflows`. `.github/workflows/cla.yml` is also not needed if it names `cla`. `.toolchain/docs/workflows.py.md` tells what they run. |
+| `.gitattributes`, `.gitignore` | Needed. |
+| `cla.md` | Needed, unless `[check] without` names `cla`. |
+| `LICENSES/AGPL-3.0-only.txt` | Needed, unless `[check] without` names `license`. The REUSE specification names the folder `LICENSES` and the file. |
 | `project.py`, `.toolchain/project.toml`, `readme.md` | Needed. |
 | `architecture.md` | The map of the project. |
 | `toolchain.yml` in `.github/workflows` | The workflow of the template, which runs the cases of the toolchain. A project does not need it, so this document names no path of it. |
-| `docs/contributing/<name>.md`, for each name of `GUIDES`: `agreement`, `coding_style`, `coding_style_cxx`, `commits`, `decisions`, `documentation_style`, `needs`, `pull_request` and `tests` | Needed. |
-| `docs/contributing/<name>`, for each name of `[check] guides` | A guide of the project. |
+| `docs/contributing/<name>.md`, for each name of `GUIDES`: `agreement`, `coding_style`, `coding_style_python`, `commits`, `decisions`, `documentation_style`, `needs`, `pull_request` and `tests` | Needed. |
+| `docs/contributing/<name>`, for each name of `[check] guides` | A guide of the project. `agreement.md` is not needed if `[check] without` names `cla`: `.toolchain/docs/check.py.md`, *Without*. |
+| Each path of `[check] files` | Needed. A file of the project, for example its manifest. |
+| `<folder>/**`, for each folder of `[check] folders` | Any file. |
 | `docs/usage/<folder>.md`, for the `folder` of each part of `[parts]` | Needed. The readme of the part. |
 | `docs/extern/**.md`, `docs/intern/**.md`, `docs/tools/**.md` | The documents of the files. The section *The documents* gives their rules. |
 | `docs/<folder>/**`, for a `<folder>` that is not `contributing`, `extern`, `intern` or `tools` | Any file. A project organizes its other documents as it wants. |
 | `include/**.h`, `include/**.hpp` | The public headers: a `.h` for C, or for C and C++, and a `.hpp` for C++ only. |
 | `src/**` | The sources, the private headers and the other inputs of a build. |
 | `tools/**` | The tools of the project. |
+| `docs/contributing/coding_style_cxx.md` | The guide of C++, which no tool checks yet. |
 | `third_party/**` | Any file. |
 | `.toolchain/tools/<name>.py` | Needed: one file or more. The tools of the toolchain. |
 | `.toolchain/toolchain.toml` and `.toolchain/header.txt` | The values and the legal notice of the toolchain. |
 | `.toolchain/config/<path>.toml` | A file of the configuration of the project, also in a folder of `.toolchain/config`. |
 | `.toolchain/docs/<name>.md` | A document of the toolchain. |
-| `.toolchain/presets/<name>/<name>.toml`, `.toolchain/presets/<name>/<name>.md` | A file of a preset: a file of the configuration, or a guide. `.toolchain/docs/presets.md` tells the presets. |
 | `.toolchain/runtime/<name>.c`, `.toolchain/runtime/<name>.h` | A source or a header that the toolchain adds to the shared libraries of a target: `.toolchain/docs/toolchain.toml.md`, *[targets.\<target\>]*. |
 | `<folder>/.gitkeep`, in `docs/extern`, `docs/intern`, `include` or `src` | An empty file that keeps an empty folder in git. |
 
@@ -71,7 +75,8 @@ The messages are:
 
 Each name of a path is in snake_case.
 Such a name has lower-case letters, digits and `_`, then each extension: a `.`, then lower-case letters and digits.
-`.github`, `.gitattributes`, `.gitignore` and `.gitkeep` are the only exceptions.
+`.github`, `.gitattributes`, `.gitignore` and `.gitkeep` are exceptions.
+The REUSE specification names `REUSE.toml` and `LICENSES/<SPDX name>.txt`, so these paths are exceptions too.
 
 A file that a build or an editor makes is a fault. Its name has one of these forms:
 
@@ -86,7 +91,7 @@ The messages are:
 
 ## The parts
 
-Before it reads the tree, `layout.py` checks `[parts]` and the key `part` of each artifact with `owned` of `build.py`.
+Before it reads the tree, `layout.py` checks `[parts]` and the key `part` of each artifact with `check_parts` of `build.py`.
 Thus `python project.py check` stops for each message of `.toolchain/docs/project.toml.md`, *[parts]*, before a build does.
 For example, it stops with `layout.py: no part <part>; the parts: <parts>` for a part in `uses` that the project does not state.
 

@@ -1,0 +1,16 @@
+[project]
+name = "p"
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+
+[build]
+staged = true
+
+[[artifact]]
+name = "copy.txt"
+kind = "file"
+sources = ["{out}/made.txt"]
+
+[[artifact]]
+name = "note.txt"
+kind = "file"
+sources = ["note.txt"]

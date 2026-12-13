@@ -19,20 +19,20 @@ false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{roo
 [[case]]
 name = "a package in a zip"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack"]
-claims = { status = 0, line = ["{case}/out/built-{target}.zip", "greet{library}", "greet_static.a", "include/greet.h", "include/sub/extra.h", "license", "third_party/sample/license", "package proof: built ran"], matches_not = ["(?m)^greeter_static/"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "license"] }
+claims = { status = 0, line = ["{case}/out/built-{target}.zip", "greet{library}", "greet_static.a", "include/greet.h", "include/sub/extra.h", "LICENSES/AGPL-3.0-only.txt", "third_party/sample/license", "package proof: built ran"], matches_not = ["(?m)^greeter_static/"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "LICENSES/AGPL-3.0-only.txt"] }
 
 [[case]]
 name = "a file that --leave names is not in the deliverable and not in the zip"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "license"]
-claims = { status = 0, line = ["{case}/out/built-{target}.zip", "third_party/sample/license", "package proof: built ran"], matches_not = ["(?m)^license$"] }
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "LICENSES/AGPL-3.0-only.txt"]
+claims = { status = 0, line = ["{case}/out/built-{target}.zip", "third_party/sample/license", "package proof: built ran"], matches_not = ["(?m)^LICENSES/"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "third_party/sample/license"] }
 
 [[case]]
 name = "a --leave of a file that the deliverable does not hold is refused"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--leave", "none.txt"]
 claims = { status = 1, has = ["build.py: --leave none.txt: the deliverable holds no none.txt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--leave", "license"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--leave", "LICENSES/AGPL-3.0-only.txt"] }
 
 [[case]]
 name = "the proof links the files of [package] link"
@@ -225,10 +225,10 @@ false = { run = ["{python}", "-c", "import argparse, os, sys; from pathlib impor
 
 [[case]]
 name = "an archive of a release holds no path of its machine"
-folders = { "{case}/proj/.toolchain" = [".toolchain/tests/data/build/archived/.toolchain/project.toml"], "{case}/proj/.toolchain/config" = [".toolchain/tests/data/build/archived/.toolchain/config/build.toml"], "{case}/proj/src" = [".toolchain/tests/data/build/archived/src/one.c"] }
-run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import build, shared; read = shared.config; shared.config = lambda root, every=False: (whole := read(root, every)) | {'build': whole['build'] | {'cache': (Path(root) / whole['build']['cache']).as_posix()}}; sys.argv = ['build.py', '--root', sys.argv[2], '--pack'] + sys.argv[3:]; build.main()", "{root}/.toolchain/tools", "{case}/proj", "--target", "x86_64-windows-gnu"]
+folders = { "{case}/proj/.toolchain" = [".toolchain/tests/data/build/archived/.toolchain/project.toml"], "{case}/proj/src" = [".toolchain/tests/data/build/archived/src/one.c"] }
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/proj", "--pack", "--target", "x86_64-windows-gnu"]
 claims = { status = 0, line = ["{case}/proj/build/archived-x86_64-windows-gnu.zip", "one.a"] }
-false = { run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import build, shared; read = shared.config; shared.config = lambda root, every=False: (whole := read(root, every)) | {'build': whole['build'] | {'cache': (Path(root) / whole['build']['cache']).as_posix()}}; sys.argv = ['build.py', '--root', sys.argv[2], '--pack'] + sys.argv[3:]; build.main()", "{root}/.toolchain/tools", "{case}/proj", "--target", "x86_64-windows-gnu", "--debug"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/proj", "--pack", "--target", "x86_64-windows-gnu", "--debug"] }
 
 [[case]]
 name = "a program of a release holds no path of its machine"
@@ -253,13 +253,6 @@ name = "a step that runs in a folder that is not there"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/placed", "--out", "{case}/out", "--set", "side=nowhere"]
 claims = { status_not = 0, has = ["/nowhere is not there, and a step of placed runs in it"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/placed", "--out", "{case}/out"] }
-
-[[case]]
-name = "a step that runs in a folder gets the caches of zig as whole paths"
-run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import build, shared; read = shared.config; shared.config = lambda root, every=False: (whole := read(root, every)) | {'build': whole['build'] | {'cache': (Path(root) / whole['build']['cache']).as_posix()}}; sys.argv = ['build.py', '--root', sys.argv[2]]; build.build(shared.arguments())", "{root}/.toolchain/tools", "{case}/proj"]
-folders = { "{case}/proj/.toolchain" = [".toolchain/tests/data/build/cached/.toolchain/project.toml"], "{case}/proj/.toolchain/config" = [".toolchain/tests/data/build/cached/.toolchain/config/build.toml"] }
-claims = { status = 0, line = ["{case}/proj/build/zig-cache/local"] }
-false = { run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import build, shared; sys.argv = ['build.py', '--root', sys.argv[2]]; build.build(shared.arguments())", "{root}/.toolchain/tools", "{case}/proj"] }
 
 [[case]]
 name = "a program of a package keeps its execute bits"
@@ -336,7 +329,7 @@ false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\
 [[case]]
 name = "a pack of a part writes the zip of the part"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--pack", "--part", "beta"]
-claims = { status = 0, line = ["{case}/out/Family-Beta-{target}.zip", "beta.txt", "include/beta.h", "license", "package proof: Family-Beta ran"], matches_not = ["(?m)^alpha[.]txt$", "(?m)^third_party/"] }
+claims = { status = 0, line = ["{case}/out/Family-Beta-{target}.zip", "beta.txt", "include/beta.h", "LICENSES/AGPL-3.0-only.txt", "package proof: Family-Beta ran"], matches_not = ["(?m)^alpha[.]txt$", "(?m)^third_party/"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--pack", "--part", "alpha"] }
 
 [[case]]
@@ -383,6 +376,12 @@ claims = { status = 0, has = ["scratch/alpha.txt"], lacks = ["beta.txt"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--tag", "v0.1.0"] }
 
 [[case]]
+name = "the tag of the project in a project with parts"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--tag", "v0.1.0"]
+claims = { status_not = 0, has = ["the project has parts, so the tag v0.1.0 must name a part: <part>-v<major>.<minor>.<patch>"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--tag", "alpha-v0.1.0"] }
+
+[[case]]
 name = "a tag that is not the tag of a release"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--tag", "alpha-0.1.0"]
 claims = { status_not = 0, has = ["the tag alpha-0.1.0 is not v<major>.<minor>.<patch> or <part>-v<major>.<minor>.<patch>"] }
@@ -417,7 +416,7 @@ false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\
 [[case]]
 name = "the variable toolchain names the toolchain of the tools"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/toolchained", "--out", "{case}/out"]
-claims = { status = 0, files = { "{case}/out/{target}/notice.txt" = "Under the GNU Affero General Public License" } }
+claims = { status = 0, files = { "{case}/out/{target}/notice.txt" = "SPDX-License-Identifier: AGPL-3.0-only" } }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/toolchained", "--out", "{case}/out", "--set", "place=other"] }
 
 [[case]]
@@ -439,6 +438,25 @@ claims = { status = 0, line = ["checker: 1 cases: 1 as written"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/runtime", "--out", "{case}/out", "--break"] }
 
 [[case]]
+name = "a program that writes past a local buffer stops before it returns"
+run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "program", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "64"]
+claims = { status = 0, line = ["the program stops before it returns"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "program", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "8"] }
+
+[[case]]
+name = "a library that writes past a local buffer stops before it returns"
+run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "library", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "64"]
+claims = { status = 0, line = ["the library stops before it returns"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "library", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "8"] }
+
+[[case]]
+name = "each run of a program of Windows fills its guard of the stack from the system"
+systems = ["windows"]
+run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "guard", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "guarded"]
+claims = { status = 0, line = ["2 runs of guarded have 2 guards"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "guard", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "bare_guarded"] }
+
+[[case]]
 name = "an unchanged artifact does not build again"
 run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; print(open(sys.argv[1]).read(), end='')", "{case}/p/log.txt"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/output/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/output/note.txt"] }
@@ -452,20 +470,6 @@ folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/output/.
 env = { C23_FREE_MEMORY = "0" }
 claims = { status = 0, matches = ["end note\n"], matches_not = ["end note\nstart note"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "{case}/p/note.txt", "changed", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; print(open(sys.argv[1]).read(), end='')", "{case}/p/log.txt"] }
-
-[[case]]
-name = "the runner mpbt builds each artifact each time"
-run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; print(open(sys.argv[1]).read(), end='')", "{case}/p/log.txt"]
-folders = { "{case}/p/.toolchain/config" = [".toolchain/tests/data/build/graph/mpbt/.toolchain/config/build.toml"], "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/mpbt/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/mpbt/note.txt"] }
-claims = { status = 0, matches = ["end note\nstart note"] }
-false = { files = { "{case}/p/.toolchain/config/build.toml" = "[build]\nrunner = \"zig\"\n" } }
-
-[[case]]
-name = "a runner that is not a runner"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py"]
-folders = { "{case}/p/.toolchain/config" = [".toolchain/tests/data/build/graph/wrong/.toolchain/config/build.toml"], "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/wrong/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/wrong/note.txt"] }
-claims = { status_not = 0, has = ["[build] runner: make is not a runner: mpbt zig"] }
-false = { files = { "{case}/p/.toolchain/config/build.toml" = "[build]\nrunner = \"zig\"\n" } }
 
 [[case]]
 name = "a change of a value of a step builds the artifact again"
@@ -522,13 +526,6 @@ claims = { status = 0, line = ["2"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{case}/out/{target}/scratch/show{exe}"] }
 
 [[case]]
-name = "the runner mpbt compiles each source"
-run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "{case}/p/src/h.h", "#define VALUE 2\\n", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{case}/out/{target}/scratch/show{exe}"]
-folders = { "{case}/p/.toolchain/config" = [".toolchain/tests/data/build/graph/header_mpbt/.toolchain/config/build.toml"], "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/header_mpbt/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/header_mpbt/src/a.c", ".toolchain/tests/data/build/graph/header_mpbt/src/h.h"] }
-claims = { status = 0, line = ["2"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{case}/out/{target}/scratch/show{exe}"] }
-
-[[case]]
 name = "the steps of a kind that write no output"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/silent/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/silent/note.txt"] }
@@ -536,7 +533,7 @@ claims = { status_not = 0, has = ["the steps of note wrote no note.txt"] }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/output/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/output/note.txt"] } }
 
 [[case]]
-name = "an archive that the runner zig makes holds no path of its machine"
+name = "an archive built outside the root holds no path of its machine"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/proj", "--out", "{case}/out", "--pack", "--target", "x86_64-windows-gnu"]
 folders = { "{case}/proj/.toolchain" = [".toolchain/tests/data/build/archived/.toolchain/project.toml"], "{case}/proj/src" = [".toolchain/tests/data/build/archived/src/one.c"] }
 claims = { status = 0, line = ["one.a"] }
@@ -544,7 +541,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{cas
 
 [[case]]
 name = "a library with a path gets its macro in any folder"
-run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import build, shared; [print(line.replace('{', '<').replace('}', '>')) for line in build.path_defines(shared.config(Path(sys.argv[2])))]", "{root}/.toolchain/tools", "{case}/p"]
+run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import build, shared; [print(line.replace('{', '<').replace('}', '>')) for line in build.path_defines(shared.config_of(Path(sys.argv[2])))]", "{root}/.toolchain/tools", "{case}/p"]
 claims = { status = 0, line = ['FAR_LIB_PATH="<out>/side/far-lib<library>"', 'BARE_PATH="<out>/bare<library>"'] }
 
 [case.files]
@@ -648,3 +645,17 @@ name = "2 shipped artifacts of 2 parts can make the same file"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/same_file", "--out", "{case}/out", "--build", "--set", "second=other.txt"]
 claims = { status = 0, line = ["built 6 artifacts"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/same_file", "--out", "{case}/out", "--build"] }
+
+[[case]]
+name = "a source that a command before the build makes in the output folder"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/made/plain", "--out", "{case}/out", "--target", "x86_64-linux-gnu"]
+files = { "{case}/out/x86_64-linux-gnu/scratch/made.txt" = "made\n" }
+claims = { status = 0, files = { "{case}/out/x86_64-linux-gnu/scratch/copy.txt" = "made\n" } }
+false = { files = { "{case}/out/x86_64-linux-gnu/scratch/made.txt" = "other\n" } }
+
+[[case]]
+name = "a build with staged outputs moves them into place after zig build"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/made/staged", "--out", "{case}/out", "--target", "x86_64-linux-gnu"]
+files = { "{case}/out/x86_64-linux-gnu/scratch/made.txt" = "made\n" }
+claims = { status = 0, has = ["build.py: moved 2 files into place, "], files = { "{case}/out/x86_64-linux-gnu/scratch/copy.txt" = "made\n", "{case}/out/x86_64-linux-gnu/scratch/note.txt" = "note\n" } }
+false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/made/plain", "--out", "{case}/out", "--target", "x86_64-linux-gnu"] }

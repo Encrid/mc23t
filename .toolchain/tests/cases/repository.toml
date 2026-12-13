@@ -1,0 +1,35 @@
+[[case]]
+name = "a repository with the settings of the rules"
+run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/good.json"]
+claims = { status = 0, line = ["no fault in 1 repositories"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/squash.json"] }
+
+[[case]]
+name = "a repository that allows a squash"
+run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/squash.json"]
+claims = { status = 1, line = ["the setting allow_squash_merge is true, and it must be false"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/good.json"] }
+
+[[case]]
+name = "a repository with no private reports"
+run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/closed.json"]
+claims = { status = 1, line = ["the private reports of vulnerabilities are off, and the section Security of readme.md needs them"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/good.json"] }
+
+[[case]]
+name = "a setting that the token cannot read"
+run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/unread.json"]
+claims = { status = 0, line = ["not read with this token: merge_commit_message", "not read with this token: private-vulnerability-reporting"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/good.json"] }
+
+[[case]]
+name = "a branch of signatures with no ruleset"
+run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/bare.json"]
+claims = { status = 1, line = ["no active ruleset protects the branch cla-signatures"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/good.json"] }
+
+[[case]]
+name = "a ruleset with a merge method and a check too many"
+run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/extra.json"]
+claims = { status = 1, line = ["the ruleset of dev allows the merge methods rebase squash, and only rebase is allowed", "the ruleset of dev asks for the check check, which no active workflow gives"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/repository.py", "--root", "{root}", "--answers", "{root}/.toolchain/tests/data/repository/good.json"] }

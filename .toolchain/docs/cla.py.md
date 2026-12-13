@@ -8,9 +8,14 @@ python .toolchain/tools/cla.py
 python .toolchain/tools/cla.py --decide <author> <signed> [<by> <said>]
 ```
 
-The workflow `cla` runs `python project.py cla` when the workflow `ci` starts on a pull request, and when a person writes a comment on a pull request.
+The workflow `cla` runs `python project.py cla` on 2 events:
 
-GitHub blocks the event `pull_request_target` on a public repository. So the workflow runs on `workflow_run` of `ci`, and on `issue_comment`.
+- the start of the workflow `ci` or `toolchain` for a pull request,
+- a new comment of a pull request.
+
+The repository `mc23t` turns off `ci`, so there `toolchain` starts it.
+
+GitHub blocks the event `pull_request_target` on a public repository. So the workflow runs on `workflow_run` of `ci` and of `toolchain`, and on `issue_comment`.
 Both events run the workflow of the default branch. It has the rights to write a status and a comment, also for a pull request from a fork.
 The workflow uses `cla.py` of the default branch. `cla.py` reads the pull request as data, and runs no code of it.
 
@@ -42,6 +47,9 @@ Thus an author signs again after each change of `cla.md`.
 ## The record
 
 The record is `signatures.json` on the branch `cla-signatures` of the repository. Thus the record stays with the project.
+A ruleset of the repository refuses a deletion and a force push of `cla-signatures`, so no one can remove a signature. `.toolchain/docs/repository.py.md` checks it.
+The workflow `cla` writes to the branch with the token of its run, and adds one commit for each signature.
+
 It is a list. Each item has these keys:
 
 | Key | Value |
@@ -108,12 +116,17 @@ With a different number of values, `cla.py` stops: `usage: cla.py --decide <auth
 | `record(user, digest, number)` | Adds the account of the author to the record, with the digest. The first time, it makes the branch. |
 | `asked(number, question)` | Tells if a comment of the pull request holds the question. |
 | `pulls(event)` | Gives the open pull requests of the event: *The pull request*. |
-| `check(pull, comment, digest, signed)` | Decides for one pull request, asks or records, and sets the status. It writes `#<number>: <reason>`. |
+| `settle_pull(pull, comment, digest, signed)` | Decides for one pull request, asks or records, and sets the status. It writes `#<number>: <reason>`. |
 | `main()` | Reads the event of GitHub, and checks each of its pull requests. |
 
 `call` stops if GitHub answers with an error that is not in `empty`: `<method> <path> answered <code>: <text>`.
 
+## The address of GitHub
+
+`call` sends each request to `$GITHUB_API_URL`, which each run of a workflow of GitHub gives. Without it, the address is `https://api.github.com`.
+Thus the cases give `cla.py` the address of a local server, which answers as GitHub does.
+
 ## Limits
 
-No case runs `main`, `pulls`, `check`, `call`, `agreement`, `signatures`, `record` or `asked`, because they need GitHub, a pull request or the checkout of the workflow.
-The cases run `decide` through `--decide`.
+The cases run `main` with a local server: `.toolchain/tests/docs/cla.toml.md`. No case reaches the real GitHub.
+No case runs a record that changes 3 times, or a list of comments with more than 1 page.
