@@ -19,7 +19,7 @@ Thus a function that a table of functions holds is in the graph too.
 
 | Rule | Fault |
 | --- | --- |
-| C4 | Each function in a cycle of the graph: `'<name>' calls itself`, or `'<name>' calls itself through <names>`. Each call of `setjmp`, `longjmp` or their other names. |
+| C4 | Each function in a cycle of the graph: `'<name>' calls itself`, or `'<name>' calls itself through <names>`. Each call of `setjmp`, `longjmp` or a name that the C library of a target gives them, such as `_setjmpex` of `aarch64-windows-gnu`. |
 | A6 | Each call of `malloc`, `calloc`, `realloc`, `aligned_alloc`, `free`, `strdup` or `strndup` in a file that `[check] init` does not name. |
 | A6 | Each call from such a file to a function of `[check] init` that takes memory, directly or through other calls. |
 

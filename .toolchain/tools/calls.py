@@ -10,8 +10,9 @@ import rewrite
 import shared
 
 RULES = ('C4', 'A6')
-JUMPS = ('setjmp', 'longjmp', '_setjmp', '_longjmp', 'sigsetjmp', 'siglongjmp', '__builtin_setjmp',
-         '__builtin_longjmp')
+JUMPS = ('setjmp', 'longjmp', '_setjmp', '_longjmp', 'sigsetjmp', 'siglongjmp', '__sigsetjmp', '__builtin_setjmp',
+         '__builtin_longjmp', '_setjmp3', '_setjmpex', '__mingw_setjmp', '__mingw_longjmp', '__intrinsic_setjmp',
+         '__intrinsic_setjmpex')
 ALLOCATES = ('malloc', 'calloc', 'realloc', 'aligned_alloc', 'free', 'strdup', 'strndup')
 
 
