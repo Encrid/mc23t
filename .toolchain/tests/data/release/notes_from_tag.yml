@@ -1,0 +1,14 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release with its notes and the digests of its archives
+        run: |
+          gh release create "$TAG" --repo "$REPO" --verify-tag --notes-from-tag \
+            --title "$(cat release/title.txt)" --latest="$(cat release/latest.txt)" release/*.zip release/sha256.txt
