@@ -14,7 +14,14 @@ env = dict(os.environ, GIT_CONFIG_GLOBAL=str(folder / 'none'), GIT_CONFIG_NOSYST
 folder.mkdir(parents=True, exist_ok=True)
 subprocess.run(['git', 'init', '-q', '-b', 'dev', str(folder)], env=env, check=True)
 for message in messages:
-    branch = message.startswith('+')
-    step = ['checkout', '-q', '-b', message[1:]] if branch else ['commit', '-q', '--allow-empty', '-m', message]
+    if message.startswith('+'):
+        step = ['checkout', '-q', '-b', message[1:]]
+    elif message.startswith('@'):
+        step = ['checkout', '-q', message[1:]]
+    elif message.startswith('*'):
+        branch, _, line = message[1:].partition(':')
+        step = ['merge', '-q', '--no-ff', '-m', line, branch]
+    else:
+        step = ['commit', '-q', '--allow-empty', '-m', message]
     subprocess.run(['git', '-C', str(folder)] + step, env=env, check=True)
 sys.exit(subprocess.run(command).returncode)
