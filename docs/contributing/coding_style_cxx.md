@@ -1,7 +1,7 @@
 # Coding style of C++
 
 This document gives the style of the C++23 code of a project.
-This guide is a work in progress. Its rules can change.
+This guide is a work in progress. Its rules can change. No tool checks it yet, so the layout does not need it.
 With the style, each file looks as if one person wrote it.
 Thus it is easier to read the code, to debug it, to maintain it, to reuse it and to test it.
 
@@ -1046,7 +1046,7 @@ static constexpr uint32_t get_mask(uint32_t bits)
 ### H2 - The include guard
 
 Protect each header from a second inclusion.
-The first two directives are `#ifndef` and `#define` of the same name, or one of them is `#pragma once`.
+The first two directives are `#ifndef` and `#define` of the same name. Do not write `#pragma once`, as the guide of C asks.
 
 ### H3 - The macros
 

@@ -33,7 +33,7 @@ It is the same in each project, and a project does not change it.
 
 | Key | Value |
 | --- | --- |
-| `language` | The flags of the language: C23, the pedantic errors, and each warning as an error. |
+| `language` | The flags of the language: C23 and the pedantic errors. The warnings `-Wall`, `-Wextra`, `-Wconversion`, `-Wshadow`, `-Wcast-qual`, `-Wvla` and `-Wformat=2` are errors. |
 | `optimize` | The flags of the optimization. `-s` tells the linker to drop the debug information, also of the objects that zig builds for the C library. Without it, a Linux program holds the folder of the project. `[debug] optimize` gives the flags of a debug build, with the sanitizer of undefined behaviour. |
 | `float` | The flags of the rules of floating point: `-ffp-contract=off`, `-fno-fast-math` and `-fno-rounding-math`. *The rules of floating point* tells why. |
 | `strip` | The flag of `zig build-lib` for the debug information. `-fstrip` drops it, as `-g0` does for the compiler. `[debug] strip` is `-fno-strip`, which keeps it. |
@@ -132,6 +132,7 @@ These keys are the limits of the style of the code. The check of the style reads
 | `arguments` | The maximum number of arguments of a function. |
 | `branches` | The maximum number of branches in one `if`. |
 | `depth` | The maximum depth of nested branches. |
+| `asserted` | The number of lines of a body above which the function needs an assertion: F8. |
 
 ## [prose]
 

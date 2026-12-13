@@ -39,7 +39,7 @@ WRITER = r'''#ifndef __wasm__
 
     for (unsigned %(p)si = 0; %(p)si < %(slots)du; %(p)si++)
         %(p)scounts[%(p)si] = %(p)s%(kept)s[%(p)si];
-    c23_counts_keep(%(p)sline, "%(name)s", %(p)scounts, %(slots)du);
+    (void)c23_counts_keep(%(p)sline, "%(name)s", %(p)scounts, %(slots)du);
 }
 #ifdef __APPLE__
 typedef struct {

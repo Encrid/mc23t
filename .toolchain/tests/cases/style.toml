@@ -103,7 +103,7 @@ why = "The case needs a long function."
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-static int long_one(void)
+[[nodiscard]] static int long_one(void)
 {
     int n = 0;
 
@@ -124,7 +124,7 @@ static int long_one(void)
     n++;
     n++;
     n++;
-    n++;
+    assert(n > 0);
     return (n);
 }
 '''
@@ -170,7 +170,7 @@ why = "The case needs a long function."
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-static int long_one(void)
+[[nodiscard]] static int long_one(void)
 {
     int n = 0;
 
@@ -191,7 +191,7 @@ static int long_one(void)
     n++;
     n++;
     n++;
-    n++;
+    assert(n > 0);
     return (n);
 }
 '''
@@ -253,7 +253,7 @@ targets = ["x86_64-linux-gnu"]
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-static int pick(int a)
+[[nodiscard]] static int pick(int a)
 {
     int wide = L'?' + u'?' + U'?' + u8'?';
     long many = 1'000 + 0xFF'FF;
@@ -261,7 +261,7 @@ static int pick(int a)
     return (a ? wide : (int)many);
 }
 
-static int use(int a)
+[[nodiscard]] static int use(int a)
 {
     return (a?pick(a):0);
 }
@@ -274,7 +274,7 @@ static int use(int a)
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-static int pick(int a)
+[[nodiscard]] static int pick(int a)
 {
     int wide = L'?' + u'?' + U'?' + u8'?';
     long many = 1'000 + 0xFF'FF;
@@ -282,7 +282,7 @@ static int pick(int a)
     return (a ? wide : (int)many);
 }
 
-static int use(int a)
+[[nodiscard]] static int use(int a)
 {
     return (a ? pick(a) : 0);
 }
@@ -304,7 +304,7 @@ targets = ["x86_64-linux-gnu"]
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-static double sum_of(double *from)
+[[nodiscard]] static double sum_of(double *from)
 {
     double *restrict place = from;
     double sum = 0;
@@ -321,7 +321,7 @@ static double sum_of(double *from)
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-static double sum_of(double *from)
+[[nodiscard]] static double sum_of(double *from)
 {
     double *restrict place = from;
 
@@ -347,7 +347,7 @@ targets = ["x86_64-linux-gnu"]
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-static double scale(double x)
+[[nodiscard]] static double scale(double x)
 {
     return (x * 0x1p-500 + 0X1.8P+3);
 }
@@ -360,7 +360,7 @@ static double scale(double x)
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-static double scale(double x)
+[[nodiscard]] static double scale(double x)
 {
     return (x*0x1p-500 + 0X1.8P+3);
 }
@@ -557,7 +557,7 @@ targets = ["x86_64-linux-gnu"]
 #ifndef A_H
     #define A_H
 
-static inline int pick(int first)
+[[nodiscard]] static inline int pick(int first)
 {
     int second = first;
 
@@ -587,7 +587,7 @@ static const int FIRST, SECOND = 2;
 #ifndef A_H
     #define A_H
 
-static inline int pick(int first)
+[[nodiscard]] static inline int pick(int first)
 {
     int second = first;
 
@@ -647,7 +647,7 @@ alignas(16) static const struct {
 } ALIGNED[] = {{1}};
 struct later;
 
-static int sized(void)
+[[nodiscard]] static int sized(void)
 {
     struct {
         int a;
@@ -692,7 +692,7 @@ static const struct p *const FIRST = &ORIGIN;
 
 static_assert(sizeof(struct p) == sizeof(int));
 
-static struct p make_point(int a)
+[[nodiscard]] static struct p make_point(int a)
 {
     return ((struct p){.a = a});
 }
@@ -723,7 +723,7 @@ static const struct p *const FIRST = &ORIGIN;
 
 static_assert(sizeof(struct p) == sizeof(int));
 
-static struct p make_point(int a)
+[[nodiscard]] static struct p make_point(int a)
 {
     return ((struct p){.a = a});
 }
@@ -764,7 +764,7 @@ static const struct p *const FIRST = &ORIGIN;
 
 static_assert(sizeof(struct p) == sizeof(int));
 
-static struct p make_point(int a)
+[[nodiscard]] static struct p make_point(int a)
 {
     return ((struct p){.a = a});
 }

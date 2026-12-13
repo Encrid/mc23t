@@ -26,7 +26,7 @@ void door_shut(void)
     opened = false;
 }
 
-int say(const char *format, ...)
+[[gnu::format(printf, 1, 2)]] int say(const char *format, ...)
 {
     va_list list;
     int written = 0;

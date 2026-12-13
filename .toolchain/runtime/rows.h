@@ -6,6 +6,8 @@
 #ifndef ROWS_H
     #define ROWS_H
 
+    #include <assert.h>
+
     #include "sweep.h"
 
     #ifndef _WIN32
@@ -19,7 +21,7 @@ constexpr int ROWS_LINE = 16'384;
 
 typedef int (*rows_run_fn_t)(int count, char **words);
 
-static inline int rows_split(char *line, char **words)
+[[nodiscard]] static inline int rows_split(char *line, char **words)
 {
     char *word = strtok(line, " \t\r\n");
     int count = 0;
@@ -35,6 +37,7 @@ static inline void rows_env(char *text, bool on)
 {
     char *equals = strchr(text, '=');
 
+    assert(text != nullptr);
     if (!on && equals)
         equals[1] = '\0';
     #ifdef _WIN32
@@ -60,7 +63,7 @@ static inline void rows_refuse(char *calls, bool on)
     sweep_plan(on ? calls : "");
 }
 
-static inline int rows_mark(char **words, int count, bool on)
+[[nodiscard]] static inline int rows_mark(char **words, int count, bool on)
 {
     int at = 0;
 
@@ -74,22 +77,22 @@ static inline int rows_mark(char **words, int count, bool on)
     return (at);
 }
 
-static inline int rows_run(rows_run_fn_t run)
+[[nodiscard]] static inline int rows_run(rows_run_fn_t run)
 {
     static char line[ROWS_LINE];
-    static char name[] = "row";
     char *words[ROWS_WORDS];
-    char *given[ROWS_WORDS] = { name };
+    char *given[ROWS_WORDS] = { (char []){"row"} };
     int count;
     int first;
 
+    assert(run != nullptr);
     while (fgets(line, sizeof(line), stdin)) {
         if (!strchr(line, '\n') && !feof(stdin))
             return (printf("a row is too long\n"), 1);
         count = rows_split(line, words);
         first = rows_mark(words, count, true);
-        for (int i = first; i < count; i++)
-            given[i - first + 1] = words[i];
+        memcpy(given + 1, words + first,
+            sizeof(*words) * (size_t)(count - first));
         given[count - first + 1] = nullptr;
         printf("status %d\n\n", run(count - first + 1, given));
         (void)rows_mark(words, count, false);

@@ -19,6 +19,7 @@ FUNCTIONS = STYLE['functions']
 ARGUMENTS = STYLE['arguments']
 BRANCHES = STYLE['branches']
 DEPTH = STYLE['depth']
+ASSERTED = STYLE['asserted']
 SNAKE = re.compile(r'[a-z_][a-z0-9_]*\Z')
 UPPER = re.compile(r'[A-Z_][A-Z0-9_]*\Z')
 CONTROL = ('if', 'while', 'for', 'switch')
@@ -36,8 +37,14 @@ DECLARES = re.compile(r'(?:\[\[[^\]]*\]\]\s*)*(?:(?:%s)\s+)*(?:%s)\b(?:\s+(?:%s|
 BLOCK_TYPE = re.compile(r'\b(?:struct|enum|union)\b(?:\s+\w+\s*;|(?:\s+\w+)?\s*\{)')
 HEADER = re.compile(r'/\*\n' + shared.header('**') + r'\*/\n')
 ASSIGNS = re.compile(r'(?<![=!<>+\-*/%&|^])=(?!=)')
-RULES = ('O1', 'O2', 'O3', 'O4', 'G1', 'G2', 'G3', 'G4', 'G5', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'L1', 'L2', 'L3',
-         'L4', 'L5', 'L6', 'V1', 'V2', 'V3', 'C1', 'C2', 'C3', 'A1', 'A2', 'A3', 'A4', 'A5', 'H1', 'H2', 'H3', 'H4')
+RULES = ('O1', 'O2', 'O3', 'O4', 'G1', 'G2', 'G3', 'G4', 'G5', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'L1',
+         'L2', 'L3', 'L4', 'L5', 'L6', 'V1', 'V2', 'V3', 'V4', 'C1', 'C2', 'C3', 'C5', 'A1', 'A2', 'A3', 'A4', 'A5', 'H1',
+         'H2', 'H3', 'H4', 'H5')
+TYPED_POINTER = re.compile(r'\btypedef\b[^;{}]*\(\s*\*\s*(\w+)\s*\)\s*\(')
+THREE_LEVELS = re.compile(r'[\w)]\s*(?:\*\s*(?:(?:const|restrict|volatile)\b\s*)*){3}')
+ENDLESS = re.compile(r'\(\s*(?:true|0*[1-9]\d*[uUlL]*)\s*\)\Z')
+ASSERTION = re.compile(r'\b(?:assert|static_assert)\s*\(')
+FUNCTION_TYPES = set()
 LABELS = re.compile(r'(?:\s*(?:\b__asm(?:__)?\s*\([^()]*\)|\b__attribute__\s*\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\)))+\s*\Z')
 
 
@@ -223,6 +230,8 @@ def check_lines(src):
             src.say('V3', n, 'the pointer symbol is attached to the type, and belongs on the name')
         if re.search(r'\b(?:%s)\s+\*+\s+[A-Za-z_]' % BASE, code):
             src.say('V3', n, 'the pointer symbol stands apart from the name it belongs to')
+        if THREE_LEVELS.search(code):
+            src.say('V4', n, 'more than 2 levels of pointers')
 
 
 def check_text_macro(src, first, last, name):
@@ -265,6 +274,8 @@ def check_file(src, functions):
             src.say('G3', n, 'the directive is not indented to its level, which is %d' % max(depth, 0))
         if word.group(1) in ('if', 'ifdef', 'ifndef', 'else', 'elif', 'elifdef', 'elifndef'):
             depth += 1
+        if word.group(1) == 'undef':
+            src.say('H5', n, '#undef')
         define = re.match(r'\s*#\s*define\s+(\w+)(\(?)\s*(.*)', line)
         if define:
             name, takes, body = define.groups()
@@ -274,6 +285,7 @@ def check_file(src, functions):
                 body += ' ' + src.directives[more]
             if not UPPER.match(name):
                 src.say('V1', n, "the macro '%s' is not in UPPER_CASE" % name)
+            check_operators(src, n, name, body)
             if not takes and (re.match(r'[-+(]*(?:\d|"|\')', body.strip()) or UPPER.fullmatch(body.strip())):
                 src.say('H3', n, "the macro '%s' is a constant" % name)
             whole = ' '.join(body.replace('\\', ' ').split())
@@ -329,6 +341,7 @@ def check_outside(src, statements, functions, declared):
         elif re.search(r'\)\s*\Z', bare) and not ASSIGNS.search(bare):
             if not in_header:
                 src.say('H1', line, 'a function is declared in a source file')
+            check_result(src, line, text, None)
         elif DECLARES.match(bare):
             check_variables(src, line, bare, in_header)
             outside = re.search(r'\b(?:static|extern)\b', bare.split('=')[0])
@@ -367,6 +380,8 @@ def check_outside(src, statements, functions, declared):
             src.say('H1', src.line_of(f.start), "'%s' is defined in a header and is not static inline" % f.name, f.name)
         if not in_header and re.search(r'\binline\b', f.prefix):
             src.say('H1', src.line_of(f.start), "'%s' is static inline in a source file" % f.name, f.name)
+        if static and not f.macro:
+            check_result(src, src.line_of(f.start), f.prefix + '(' + f.params + ')', f.name)
         if not in_header and not static and not exported and f.name != 'main' and f.name not in declared:
             src.say('G5', src.line_of(f.start), "'%s' is used in this file alone, and is not static" % f.name, f.name)
         for m in [] if in_header else BLOCK_TYPE.finditer(code, f.open_at, f.close_at):
@@ -400,10 +415,51 @@ def check_parameters(src, line, params, name, foreign=False):
         pointer = re.search(r'\(\s*\*\s*(?:(?:const|volatile)\s+)*(\w+)\s*\)', piece)
         words = re.findall(r'[A-Za-z_]\w*', piece)
         own = pointer.group(1) if pointer else words[-1] if len(words) > 1 else None
+        kind = [word for word in words if word not in ('const', 'volatile')][:1]
+        if not foreign and (pointer or (kind and kind[0] in FUNCTION_TYPES)):
+            src.say('V4', line, "the parameter '%s' is a pointer to a function" % own, name)
         if own and not SNAKE.match(own) and own not in KEYWORDS:
             src.say('V1', line, "the parameter '%s' is not in snake_case" % own, name)
         if re.match(r'(?:(?:const|volatile)\s+)*struct\s+\w+(?:\s+\w+)?\s*\Z', piece):
             src.say('F5', line, "the structure '%s' is a copy: give it through a pointer" % piece, name)
+
+
+def check_operators(src, line, name, body):
+    if '##' in body or re.search(r'(?<![#\w])#\s*[A-Za-z_]', body):
+        src.say('H5', line, "the macro '%s' uses # or ##" % name)
+    if '__VA_ARGS__' in body or re.search(r'\.\.\.', body):
+        src.say('H5', line, "the macro '%s' takes ... or uses __VA_ARGS__" % name)
+
+
+def check_result(src, line, text, function):
+    bare = re.sub(r'\[\[[^\]]*\]\]', '', text)
+    named = re.search(r'([A-Za-z_]\w*)\s*\(', bare)
+    if not named or named.group(1) == 'main' or re.match(r'\(\s*\*', bare[named.end() - 1:]) or LABELS.search(text):
+        return
+    head = re.sub(r'\b(?:static|inline|extern|const|volatile|constexpr)\b', '', bare[:named.start()])
+    if head.split() == ['void'] or re.search(r'\bnodiscard\b', text):
+        return
+    src.say('F7', line, "'%s' returns a value and is not [[nodiscard]]" % named.group(1), function or named.group(1))
+
+
+def check_bound(say, kind, head, line):
+    inner = head.strip()[1:-1] if head.strip().startswith('(') else head
+    parts = shared.split_top(inner, ';')
+    if kind == 'for' and len(parts) == 3 and not parts[1].strip():
+        say('C5', line, 'a for loop with no condition')
+    elif kind == 'while' and ENDLESS.match(head.strip()):
+        say('C5', line, 'a while loop with a condition that is always true')
+
+
+def check_assertions(src, f, lines):
+    code = src.code
+    found = list(ASSERTION.finditer(code, f.open_at, f.close_at))
+    if lines > ASSERTED and not found:
+        src.say('F8', src.line_of(f.open_at), 'the body is %d lines, and holds no assertion' % lines, f.name)
+    for m in found:
+        held = code[m.end():closing(code, m.end() - 1)]
+        if ASSIGNS.search(held) or re.search(r'\+\+|--', held):
+            src.say('F8', src.line_of(m.start()), 'an assertion with a side effect', f.name)
 
 
 def check_function(src, f):
@@ -419,14 +475,15 @@ def check_function(src, f):
         check_parameters(src, first, f.params, f.name)
     if closes - opens - 1 > LINES:
         say('F4', opens, 'the body is %d lines, and %d is the most' % (closes - opens - 1, LINES))
+    check_assertions(src, f, closes - opens - 1)
     if src.lines[opens - 1].strip() != '{':
         say('L4', opens, "a function's opening bracket is alone on its line")
     if src.lines[closes - 1].strip() != '}':
         say('L4', closes, "a function's closing bracket is alone on its line")
 
     tokens = tokens_of(code, f.open_at + 1, f.close_at)
-    blocks = [{'level': 1, 'case': 0, 'opened': 0, 'control': 0, 'do': False}]
-    state = {'extra': 0, 'chain': {}, 'declared': [], 'coded': False, 'ended': 0}
+    blocks = [{'level': 1, 'case': 0, 'opened': 0, 'control': 0, 'do': False, 'coded': False, 'switch': False}]
+    state = {'extra': 0, 'chain': {}, 'allowed': set(), 'ended': 0}
 
     def level():
         return blocks[-1]['level'] + blocks[-1]['case'] + state['extra']
@@ -441,6 +498,12 @@ def check_function(src, f):
         elif n == state['ended']:
             say('L1', n, 'more than one statement on the line')
         return n
+
+    def coded():
+        block = blocks[-1]
+        if not block['coded'] and block.get('last'):
+            state['allowed'].add(block['last'] + 1)
+        block['coded'] = True
 
     def nested():
         return sum(b['control'] for b in blocks) + state['extra']
@@ -459,6 +522,7 @@ def check_function(src, f):
             i += 1
             if block['do'] and i < len(tokens) and tokens[i][0] == 'while':
                 end = closing(code, tokens[i + 1][1])
+                check_bound(say, 'while', code[tokens[i + 1][1]:end + 1], n)
                 while i < len(tokens) and tokens[i][1] <= end + 1:
                     i += 1
             elif i < len(tokens) and src.line_of(tokens[i][1]) == n and tokens[i][0] != 'else':
@@ -467,7 +531,9 @@ def check_function(src, f):
             continue
         if word == '{':
             starts(at, level())
-            blocks.append({'level': level() + 1, 'case': 0, 'opened': level(), 'control': 0, 'do': False})
+            coded()
+            blocks.append({'level': level() + 1, 'case': 0, 'opened': level(), 'control': 0, 'do': False,
+                           'coded': False, 'switch': False})
             state['extra'] = 0
             i += 1
             continue
@@ -499,6 +565,7 @@ def check_function(src, f):
                     say('L1', n, 'a condition and an assignment on one line')
                 if head.count('?') > 1:
                     say('C2', n, 'nested or chained ternaries')
+                check_bound(say, kind, head, n)
             if word == 'if':
                 state['chain'][mine] = 1
             elif word == 'else':
@@ -515,14 +582,16 @@ def check_function(src, f):
                     say('L4', src.line_of(brace), 'an opening bracket is at the end of the line it belongs to')
                 elif src.lines[src.line_of(brace) - 1].rstrip()[-1:] != '{' and code[brace + 1:code.find('\n', brace)].strip():
                     say('L4', src.line_of(brace), 'an opening bracket is not at the end of its line')
-                blocks.append({'level': mine + 1, 'case': 0, 'opened': mine, 'control': 1, 'do': kind == 'do'})
+                coded()
+                blocks.append({'level': mine + 1, 'case': 0, 'opened': mine, 'control': 1, 'do': kind == 'do',
+                               'coded': False, 'switch': kind == 'switch'})
                 state['extra'] = 0
                 i += 1
             else:
                 if i < len(tokens) and src.line_of(tokens[i][1]) == src.line_of(last) and tokens[i][0] != ';':
                     say('L1', n, 'a condition and its statement on one line')
+                coded()
                 state['extra'] += 1
-            state['coded'] = True
             state['ended'] = 0
             continue
         mine = level()
@@ -543,17 +612,22 @@ def check_function(src, f):
             say('C3', n, 'goto')
         declares = not re.match(r'(?:return|goto|break|continue)\b', text) and DECLARES.match(text)
         if declares:
-            if len(blocks) > 1 or state['extra'] or state['coded']:
-                say('L5', n, 'a variable is declared after the beginning of the function')
+            if blocks[-1]['switch']:
+                say('L5', n, 'a variable is declared in the block of a switch')
+            elif state['extra'] or blocks[-1]['coded']:
+                say('L5', n, 'a variable is declared after a statement of its block')
             else:
-                state['declared'].append(src.line_of(end))
+                blocks[-1]['last'] = src.line_of(end)
+            kind = [word for word in re.findall(r'[A-Za-z_]\w*', text) if word not in ('const', 'volatile', 'static')][:1]
+            if re.search(r'\(\s*\*', text.split('=')[0]) or (kind and kind[0] in FUNCTION_TYPES):
+                say('V4', n, "the local variable '%s' is a pointer to a function" % declares.group('name'))
             if top_level(text, ','):
                 say('L5', n, 'more than one variable declared on a line')
             name = declares.group('name')
             if not SNAKE.match(name) and not (UPPER.match(name) and constant_in(declares)):
                 say('V1', n, "'%s' is not in snake_case" % name)
         elif text:
-            state['coded'] = True
+            coded()
             if top_level(text, ','):
                 say('L1', n, 'several statements joined by a comma')
             if len(ASSIGNS.findall(re.sub(r'\([^()]*\)|\[[^\]]*\]|\{[^{}]*\}', '', text))) > 1:
@@ -569,16 +643,16 @@ def check_function(src, f):
             i += 1
 
     empty = blank_lines(src, opens + 1, closes - 1)
-    allowed = state['declared'][-1] + 1 if state['declared'] and state['coded'] else 0
     for n in empty:
-        if n != allowed:
+        if n not in state['allowed']:
             say('L6', n, 'an empty line inside a function')
-    if allowed and allowed not in empty:
-        say('L6', allowed, 'no empty line after the declarations')
+    for n in sorted(state['allowed'] - set(empty)):
+        say('L6', n, 'no empty line after the declarations')
 
 
 def check(path, text, declared):
     src = Source(path, text)
+    FUNCTION_TYPES.update(TYPED_POINTER.findall(src.code))
     functions, statements = file_scope(src)
     check_lines(src)
     check_file(src, functions)
@@ -600,6 +674,7 @@ def prototypes():
         if path.endswith('.h'):
             src = Source(path, (ROOT / path).read_text(encoding='utf-8'))
             names.update(re.findall(r'\b([A-Za-z_]\w*)\s*\(', src.code))
+            FUNCTION_TYPES.update(TYPED_POINTER.findall(src.code))
             names.update(re.findall(r'\bextern\b[^;(]*?\b([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;', src.code))
     return names
 
@@ -628,6 +703,11 @@ PROVES = {
     'G2': 'static inline int f(void)\n{\n    return (0);\n}\nstatic inline int g(void)\n{\n    return (1);\n}\n',
     'G3': '#ifdef A\n#define B(x) (x)\n#endif\n',
     'O3': 'static inline int f(void)\n{\n    return (0);\n}\n\n' * 6,
+    'F7': 'int f(void);\n',
+    'F8': 'void f(void)\n{\n' + '    g();\n' * 11 + '}\n',
+    'V4': 'int f(char ***names);\n',
+    'C5': 'void f(void)\n{\n    for (;;)\n        g();\n}\n',
+    'H5': '#undef LIMIT\n',
 }
 PROVES_IN_C = (
     ('G5', 'int f(void)\n{\n    return (0);\n}\n'),
@@ -644,6 +724,13 @@ PROVES_IN_C = (
     ('A4', '[[gnu::packed]] struct p;\n'),
     ('A5', 'static void f(void)\n{\n    __asm__("pause");\n}\n'),
     ('A5', 'static void f(int *a)\n{\n#if defined(__x86_64__)\n    *a = 1;\n#endif\n}\n'),
+    ('F7', 'static int f(void)\n{\n    return (0);\n}\n'),
+    ('F8', 'static void f(int a)\n{\n    assert(a++ > 0);\n}\n'),
+    ('V4', 'static void f(void)\n{\n    int (*pick)(int) = g;\n\n    pick(1);\n}\n'),
+    ('C5', 'static void f(void)\n{\n    while (1)\n        g();\n}\n'),
+    ('C5', 'static void f(void)\n{\n    do {\n        g();\n    } while (true);\n}\n'),
+    ('L5', 'static void f(int a)\n{\n    g();\n    if (a) {\n        g();\n        int b = a;\n\n        h(b);\n    }\n}\n'),
+    ('L5', 'static void f(int a)\n{\n    switch (a) {\n        case 1:\n            int b = a;\n\n            h(b);\n    }\n}\n'),
 )
 PROVES_IN_HEADER = (
     ('G1', 'int f(void);\n'),
@@ -655,16 +742,24 @@ PROVES_IN_HEADER = (
     ('V1', 'typedef struct {\n    int Count;\n} point_t;\n'),
     ('F2', 'int doIt(void);\n'),
     ('F5', 'int f(struct point p);\n'),
+    ('V4', 'void f(int (*pick)(int));\n'),
+    ('V4', 'typedef int (*pick_t)(int);\nvoid f(pick_t pick);\n'),
+    ('H5', '#define JOIN(a, b) a ## b\n'),
+    ('H5', '#define NAME(a) #a\n'),
+    ('H5', '#define LOG(...) g(__VA_ARGS__)\n'),
 )
 CLEAN_SOURCE = ('static const struct p X = {1};\nextern const struct p Y;\nstatic const x_t A = (x_t){1};\n'
-                'static_assert(sizeof(struct p) == 8);\n\nstatic struct p make(void)\n{\n'
+                'static_assert(sizeof(struct p) == 8);\n\n[[nodiscard]] static struct p make(void)\n{\n'
                 '    return ((struct p){1});\n}\n')
-CLEAN = ('static int add_them(int first, int second)\n{\n    int sum = first + second;\n\n'
-         '    if (sum < 0)\n        return (0);\n    for (int i = 0; i < 2; i++) {\n        sum += i;\n    }\n'
+CLEAN = ('[[nodiscard]] static int add_them(int first, int second)\n{\n    int sum = first + second;\n\n'
+         '    assert(sum >= first);\n    if (sum < 0)\n        return (0);\n'
+         '    for (int i = 0; i < 2; i++) {\n        int step = i;\n\n        sum += step;\n    }\n'
+         '    while (sum > 10)\n        sum--;\n    switch (sum) {\n        case 1:\n            sum++;\n    }\n'
          '    return (sum);\n}\n\n#define POSITION_FIELDS { \\\n    float x; \\\n    float y; \\\n}\n')
-CLEAN_HEADER = ('static inline int pick(int first)\n{\n    int second = first;\n\n    return (second);\n}\n\n'
+CLEAN_HEADER = ('[[nodiscard]] static inline int pick(int first)\n{\n    int second = first;\n\n    return (second);\n}\n\n'
                 '#define SET(a, b) ((a) = (b))\nextern const int LIMIT;\nextern int (*const HANDLER)(int);\n'
-                'constexpr int COUNT = 4;\nstatic constexpr int (*PICK)(int) = pick;\n')
+                'constexpr int COUNT = 4;\nstatic constexpr int (*PICK)(int) = pick;\nvoid set(char **words);\n'
+                'typedef int (*run_t)(int);\nstatic constexpr struct row { run_t run; } ROWS[] = {{pick}};\n')
 
 
 def noticed(text, guard=None):
