@@ -1,7 +1,7 @@
 [[case]]
 name = "every check"
 run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
-folders = { "{case}/p" = ["license", "project.py"], "{case}/p/.toolchain/tools" = [".toolchain/tools/check.py"] }
+folders = { "{case}/p/LICENSES" = ["LICENSES/AGPL-3.0-only.txt"], "{case}/p" = ["project.py"], "{case}/p/.toolchain/tools" = [".toolchain/tools/check.py"] }
 claims = { status = 0, order = ["layout.py", "workflows.py", "text.py", "prose.py", "pseudo.py", "xref.py", "dup.py", "cover.py", "licence.py", "commits.py", "style.py", "c23.py", "parts.py", "scope.py", "every check passes"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}"] }
 
@@ -14,7 +14,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{cas
 "{case}/p/.gitignore" = ""
 "{case}/p/cla.md" = ""
 "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n"
-"{case}/p/readme.md" = "# p\n\nA project.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nSign `cla.md`.\n\n## License\n\nThe licence.\n"
+"{case}/p/readme.md" = "# p\n\nA project.\n\n## Security\n\nReport it: https://example.com/report.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nSign `cla.md`, and report a bug: https://example.com/issues.\n\n## License\n\nThe licence.\n"
 "{case}/p/docs/contributing/agreement.md" = ""
 "{case}/p/docs/contributing/coding_style.md" = ""
 "{case}/p/docs/contributing/coding_style_cxx.md" = ""
@@ -49,7 +49,7 @@ false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\
 "{case}/p/.gitattributes" = ""
 "{case}/p/.gitignore" = ""
 "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla\", \"licence\", \"workflows\"]\n"
-"{case}/p/readme.md" = "# p\n\nA project.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nSend a change.\n\n## License\n\nThe licence.\n"
+"{case}/p/readme.md" = "# p\n\nA project.\n\n## Security\n\nReport it: https://example.com/report.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nSend a change: https://example.com/issues.\n\n## License\n\nThe licence.\n"
 "{case}/p/docs/contributing/coding_style.md" = ""
 "{case}/p/docs/contributing/coding_style_cxx.md" = ""
 "{case}/p/docs/contributing/commits.md" = ""

@@ -1,28 +1,29 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import re
 
 import build
-from shared import arguments, config, document, ours, report
+from shared import LICENSE, arguments, config, document, ours, report
 
 GUIDES = ('agreement', 'coding_style', 'coding_style_cxx', 'commits', 'decisions', 'documentation_style', 'needs', 'pull_request', 'tests')
 NEEDED = (('.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/cla.yml',
            '.github/workflows/warm.yml', '.gitattributes',
-           '.gitignore', 'cla.md', 'license', 'project.py', '.toolchain/project.toml', 'readme.md')
+           '.gitignore', 'cla.md', LICENSE, 'project.py', '.toolchain/project.toml', 'readme.md')
           + tuple('docs/contributing/%s.md' % guide for guide in GUIDES))
 FOLDERS = ('.toolchain/tools',)
 DOCUMENT = r'docs/(?:extern|intern|tools)/.+\.md'
-ALLOWED = (r'architecture\.md|\.github/workflows/toolchain\.yml|' + DOCUMENT + r'|include/.+\.(h|hpp)|src/.+|tools/.+'
+ALLOWED = (r'architecture\.md|REUSE\.toml|LICENSES/[A-Za-z0-9.+-]+\.txt|\.github/workflows/toolchain\.yml|' + DOCUMENT + r'|include/.+\.(h|hpp)|src/.+|tools/.+'
            r'|\.toolchain/tools/[^/]+\.py|\.toolchain/toolchain\.toml|\.toolchain/config/.+\.toml'
            r'|\.toolchain/header\.txt|\.toolchain/graph\.zig|\.toolchain/docs/[^/]+\.md|\.toolchain/presets/[^/]+/[^/]+\.(?:toml|md)'
            r'|\.toolchain/runtime/[^/]+\.[ch]|(?:docs/extern|docs/intern|include)/\.gitkeep'
            r'|docs/(?!contributing/|extern/|intern/|tools/).+')
 SWITCHED = {'cla': ('.github/workflows/cla.yml', 'cla.md', 'docs/contributing/agreement.md'),
-            'licence': ('license',),
+            'licence': (LICENSE,),
             'workflows': ('.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/cla.yml',
                           '.github/workflows/warm.yml')}
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
+REUSE = re.compile(r'REUSE\.toml|LICENSES/[A-Za-z0-9.+-]+\.txt')
 DOTTED = ('.github', '.gitattributes', '.gitignore', '.gitkeep', '.toolchain')
 MADE = re.compile(r'.*\.(?:o|obj|a|so|dll|dylib|exe|gch|d|pyc)|.*~|#.*#|a\.out')
 
@@ -55,7 +56,7 @@ def faults(root, paths):
         if MADE.fullmatch(path.rsplit('/', 1)[-1]):
             found.append('%s: a compiled or temporary file' % path)
         found += ["%s: '%s' is not in snake_case" % (path, name) for name in path.split('/')
-                  if name not in DOTTED and not SNAKE.fullmatch(name)]
+                  if name not in DOTTED and not SNAKE.fullmatch(name) and not REUSE.fullmatch(path)]
         mirror = document(path)
         if mirror:
             described[mirror] = path

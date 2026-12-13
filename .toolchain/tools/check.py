@@ -1,6 +1,6 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import subprocess
 import sys
 import tempfile
@@ -38,7 +38,7 @@ def scope(root, into):
 
 
 def main():
-    args = arguments('--commits')
+    args = arguments('--commits', remote='--remote')
     settings = config(args.root)
     off = without(settings)
     failed = []
@@ -49,6 +49,11 @@ def main():
         done = subprocess.run([sys.executable, str(program), '--root', str(args.root)] + more)
         if done.returncode:
             failed.append(tool)
+    if args.remote:
+        print('repository.py', flush=True)
+        done = subprocess.run([sys.executable, str(HERE / '.toolchain' / 'tools' / 'repository.py'), '--root', str(args.root)])
+        if done.returncode:
+            failed.append('repository')
     print('scope.py', flush=True)
     if not scope(args.root, settings['branches']['work']):
         failed.append('scope')

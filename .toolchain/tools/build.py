@@ -1,6 +1,6 @@
-# Copyright (C) 2026 Enkrid
+# SPDX-FileCopyrightText: 2026 Enkrid
 #
-# Under the GNU Affero General Public License, version 3 only: see license.
+# SPDX-License-Identifier: AGPL-3.0-only
 import graphlib
 import json
 import os
@@ -385,7 +385,7 @@ def composed(config, values, leave):
     missing = [name for name in named if '*' not in name and not (root / name).is_file()]
     if missing:
         die('%s is not there, and the deliverable needs it' % missing[0])
-    for name in files(root, ['license'] + named):
+    for name in files(root, ['LICENSES/*.txt'] + named):
         kit[name] = root / name
     if config.get('readme') and (root / config['readme']).is_file():
         kit['readme.md'] = root / config['readme']

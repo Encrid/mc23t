@@ -17,7 +17,7 @@ The project of the case `a full project` has these files, and the document of ea
 | `tools` | `release.py`, with its document `docs/tools/release.py.md`. |
 | `src` | `sample.c` and `net/socket.c`. |
 | `include` | `sample.h`. |
-| `third_party/sample` | `fix.patch` and `license`. |
+| `third_party/sample` | `fix.patch` and `LICENSES/AGPL-3.0-only.txt`. |
 | `include`, `src`, `docs/extern` and `docs/intern` | `.gitkeep`. |
 | `tests` | `Any Name.txt`. |
 
@@ -26,7 +26,7 @@ The project of the case `a full project` has these files, and the document of ea
 | a full project | `layout.py` writes `no fault in 41 files`, and ends with 0. `ours` leaves out the files of `tests` and of `.toolchain/tests`. | The project also has `notes.txt`. |
 | a path that the layout does not allow | `notes.txt: the layout does not allow this file`. | No `notes.txt`. |
 | a file of the runtime that is no source | `.toolchain/runtime/notes.txt: the layout does not allow this file`: the runtime holds only `.c` and `.h` files. | The runtime holds `notes.c`. |
-| a file that the layout needs | A project with no `license`: `license: the layout needs this file`. | The project has `license`. |
+| a file that the layout needs | A project with no `LICENSES/AGPL-3.0-only.txt`: `LICENSES/AGPL-3.0-only.txt: the layout needs this file`. | The project has `LICENSES/AGPL-3.0-only.txt`. |
 | the guide of the needs that the layout needs | A project with no `docs/contributing/needs.md`: `docs/contributing/needs.md: the layout needs this file`. | `needs.md` is in `docs/contributing`. |
 | the guide of the decisions that the layout needs | A project with no `docs/contributing/decisions.md`: `docs/contributing/decisions.md: the layout needs this file`. | `decisions.md` is in `docs/contributing`. |
 | the folder that the layout needs | A project with no file in `.toolchain/tools`: `.toolchain/tools/: the layout needs this folder`. No line names `src/`. | The project has a file in `.toolchain/tools`. |

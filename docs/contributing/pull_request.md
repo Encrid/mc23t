@@ -20,11 +20,20 @@ A change of only the toolchain, the documents or the cases makes no release.
 
 The number follows Semantic Versioning 2.0.0: https://semver.org.
 A fix that keeps the interface increments the patch.
-The tag is annotated, and its message is its name:
+The tag is annotated. Its message is its name, an empty line, then the release notes: one line for each change that the package gets.
+The release shows these notes.
 
 ```sh
-git tag -a v0.1.1 -m v0.1.1 <commit>
+git tag -a v0.1.1 -F notes.txt <commit>
 git push origin v0.1.1
+```
+
+`notes.txt` holds, for example:
+
+```text
+v0.1.1
+
+- fix(greet): the greeting ends with a new line.
 ```
 
 In a project with parts, each part has its own releases and its own numbers: `.toolchain/docs/project.toml.md`, *[parts]*.
@@ -32,11 +41,11 @@ The tag of a release of a part is `<part>-v<major>.<minor>.<patch>`, for example
 Such a project makes no tag `v<major>.<minor>.<patch>`. A release of a part comes when the package of the part changes.
 
 ```sh
-git tag -a video-v0.1.1 -m video-v0.1.1 <commit>
+git tag -a video-v0.1.1 -F notes.txt <commit>
 git push origin video-v0.1.1
 ```
 
-The workflow `release` then makes the release. `.toolchain/docs/workflows.py.md`, *The release*, tells its steps.
+The workflow `release` then checks the tag, and makes the release. `.toolchain/docs/workflows.py.md`, *The release*, tells its steps.
 
 ## Before you open a pull request
 
