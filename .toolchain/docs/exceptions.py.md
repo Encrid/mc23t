@@ -21,6 +21,7 @@ The checks `style.py`, `c23.py`, `dup.py`, `branches.py` and `leaks.py` use it. 
 | Name | Value |
 | --- | --- |
 | `NEEDED` | The keys of each exception: `rule`, `path` and `why`. |
+| `TOOLCHAIN` | The start of the place of an exception of `.toolchain/toolchain.toml`. |
 | `KINDS` | The kind of the value of each optional key. |
 | `NAMES` | The name of each kind in a fault. |
 | `MORE` | The optional keys of each table. |
@@ -29,7 +30,8 @@ The checks `style.py`, `c23.py`, `dup.py`, `branches.py` and `leaks.py` use it. 
 
 | Function | Result |
 | --- | --- |
-| `entries_of(settings, table)` | Gives the exceptions of `[[<table>.exception]]` of the configuration. |
+| `entries_of(settings, table, root)` | Gives the exceptions of `[[<table>.exception]]` of the configuration. With `root`, it leaves out each exception of `.toolchain/toolchain.toml` whose path matches no file of the root. |
+| `held(root, entry)` | Tells if the path of an exception matches a file of the root. |
 | `place_of(entry)` | Gives the place of an exception, as `.toolchain/docs/shared.py.md`, *The places of the exceptions* tells. |
 | `fault_of(entry, table, rules)` | Gives the first fault of an exception, or `None`. |
 | `listed(entries, table, rules)` | Gives the exceptions with no fault, each with its count of matches at 0 and its place, and the faults of the others. |

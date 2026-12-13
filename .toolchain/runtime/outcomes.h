@@ -6,6 +6,7 @@
 #ifndef C23_OUTCOMES_H
     #define C23_OUTCOMES_H
 
+    #include <stdatomic.h>
     #include <stddef.h>
     #include <stdlib.h>
 
@@ -33,13 +34,13 @@ void *c23_outcomes_map_view(void *mapping, unsigned long access,
     #endif
 
 typedef struct {
-    _Atomic unsigned char *all;
+    atomic_uchar *all;
     size_t size;
 } c23_outcomes_file_t;
 
     #ifdef _WIN32
 
-static inline _Atomic unsigned char *c23_outcomes_map(const char *path,
+static inline atomic_uchar *c23_outcomes_map(const char *path,
     size_t *size)
 {
     int fd = c23_outcomes_open(path, C23_OUTCOMES_READ_WRITE);
@@ -61,7 +62,7 @@ static inline _Atomic unsigned char *c23_outcomes_map(const char *path,
 
     #else
 
-static inline _Atomic unsigned char *c23_outcomes_map(const char *path,
+static inline atomic_uchar *c23_outcomes_map(const char *path,
     size_t *size)
 {
     int fd = open(path, O_RDWR);
@@ -94,7 +95,7 @@ static inline const c23_outcomes_file_t *c23_outcomes_get_file(void)
     return (&file);
 }
 
-static inline _Atomic unsigned char *c23_outcomes_keep(
+static inline atomic_uchar *c23_outcomes_keep(
     const unsigned char *bytes, size_t start, size_t count)
 {
     const c23_outcomes_file_t *file = c23_outcomes_get_file();
@@ -103,7 +104,8 @@ static inline _Atomic unsigned char *c23_outcomes_keep(
         return (nullptr);
     for (size_t i = 0; i < count; i++)
         if (bytes[i])
-            file->all[start + i] = 1;
+            atomic_store_explicit(&file->all[start + i], 1,
+                memory_order_relaxed);
     return (file->all + start);
 }
 

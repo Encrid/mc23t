@@ -20,15 +20,12 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `made_source(values, pattern)` | Gives the path of a source in the output folder, from the root if it is in the root, or nothing for a different source. |
 | `staged(out, done)` | Moves each changed output from `{out}/stage` into its place, one after another, after `zig build`. |
 | `planned(config, values, artifact, tree)` | Gives the kind and the variables of one artifact, as steps 1 to 4 of *Artifacts* tell. |
-| `built(config, values, artifact, tree)` | Builds one artifact with the runner `mpbt`. It gives the name of the artifact and its files. |
 | `wrote(name, output)` | Stops if the steps of an artifact did not write its output. |
-| `compiled(kind, mine)` | Runs the step `each` of the kind once for each source, and sets `{objects}`: *Each source*. |
-| `specified(config, values, artifact, tree)` | Writes the spec of one artifact for the runner `zig`, and gives its path and its values. |
+| `specified(config, values, artifact, tree)` | Writes the spec of one artifact for the graph, and gives its path and its values. |
 | `arg(kind, value, prefix)` | Gives one argument of a step of the graph: `.toolchain/docs/graph.zig.md`. |
 | `marked(item, source, number)` | Gives the argument of the graph for one item of the step `each`: the source, `{object}`, `{deps}`, or a text. |
-| `graphed(config, values, chosen, tree)` | Builds the artifacts of `chosen` with the runner `zig`: *The runner zig*. It gives the name and the files of each artifact. |
+| `graphed(config, values, chosen, tree)` | Builds the artifacts of `chosen` with `zig build`: *The graph*. It gives the name and the files of each artifact. |
 | `one(spec)` | Does the steps of one artifact from its spec, as `build.py --one` asks. |
-| `runner(config)` | Gives `[build] runner`, or `zig`. It stops on a different value. |
 | `packaged(config, values, made)` | Writes `package.txt`. |
 | `leaked(values, kit)` | Stops if a file of the deliverable `kit` holds the folder of the project or of the build, as *The zip* tells. |
 | `packed(config, values, kit)` | Writes the zip of the deliverable `kit`, after `leaked`. Then it writes the path of the zip and the names in it. |
@@ -65,7 +62,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 8. It makes the variables, and checks the parts. With `--part`, it keeps the parts of `needed`. `prepared` does the steps 1 to 8.
 9. It checks that each source is fetched.
 10. It finds the tools, and takes the dependencies.
-11. It builds each artifact with the runner of `[build] runner`, and writes `package.txt`.
+11. It builds each artifact with `graphed`, and writes `package.txt`.
 
 The command `build` and the command `pack` build only the shippable artifacts. Step 11 then skips an artifact with `test = true`, which only `test` builds.
 
@@ -85,20 +82,9 @@ Then for each configuration of `views`, it composes the deliverable with `compos
 With `--pack`, it then writes the zip with `packed`, and proves the package with `prove`.
 Thus a project with parts gets a deliverable, a zip and a proof for each part.
 
-## The runners
+## The graph
 
-`[build] runner` names the runner of the build: `.toolchain/docs/project.toml.md`, *[build]*.
-The 2 runners make the same files.
-
-| Runner | Work |
-| --- | --- |
-| `mpbt` | `built` makes each artifact in its turn, and does each of its steps each time. |
-| `zig` | `graphed` writes a graph of steps for `zig build`. zig runs only the steps whose inputs changed, and runs the steps that do not wait for each other at the same time. |
-
-`runner` stops on a different value: `[build] runner: <value> is not a runner: mpbt zig`.
-
-## The runner zig
-
+`graphed` builds each artifact with `zig build`. zig runs only the steps whose inputs changed, and runs the steps that do not wait for each other at the same time.
 `graphed` writes the graph `{out}/obj/graph.json`, and runs `zig build` with `-j<jobs>`, `.toolchain/graph.zig`, `-Dgraph=<graph>` and `--prefix {out}`.
 `-j<jobs>` limits the steps that run at the same time: `.toolchain/docs/toolchain.toml.md`, *The jobs*.
 
@@ -120,7 +106,7 @@ The graph has these steps:
 A file of `link` or of `archives` that a different artifact of the build makes is the output of the step of that artifact. Thus the step waits for it.
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
 
-`build.py --one` runs `one`. It does the steps of the kind in order with `do`, as the runner `mpbt` does, with `{output}` at the file that zig gives.
+`build.py --one` runs `one`. It does the steps of the kind in order with `do`, with `{output}` at the file that zig gives.
 With `[build] staged = true`, each step of 3 installs its output into `{out}/stage` in place of `{out}`.
 After `zig build`, `staged` then moves each output whose bytes changed from `{out}/stage` to its path in `{out}`, one after another.
 Thus a program that watches `{out}`, for example a host that loads the modules again, sees the outputs of one build change within milliseconds.
@@ -132,7 +118,7 @@ The first `zig build` of a version of zig on a machine takes longer, because zig
 
 ## Artifacts
 
-`built` does these steps for an artifact. `planned` does the steps 1 to 4:
+These are the steps for an artifact. `planned` does the steps 1 to 4, and the graph does the steps 5 to 8:
 
 1. If the artifact gives a `target`, it uses the keys of that target and its name as `{target}`.
 2. It replaces the variables of the name, and finds the sources. In `sources`, an item that is only a list variable gives the patterns of that list.
@@ -145,12 +131,12 @@ The first `zig build` of a version of zig on a machine takes longer, because zig
    With `inputs`, it also sets `{inputs}`: a folder after `--embed-dir=` for each file of the key.
    A file that is not there stops the build before it: `<file> is not there, and <name> reads it`.
 5. It makes the folder of the output, and the folder `obj`.
-6. With `each`, `compiled` runs the step `each` for each source: *Each source*.
+6. With `each`, the step `each` runs for each source: *Each source*.
 7. If a file of `link` or of `archives` is not there, it does the `unlinked` steps of the kind.
 8. Else, it does the `steps` of the kind, and copies the `beside` files into the folder of the output.
 
-The runner `zig` does the steps 6 to 8 in the graph: *The runner zig*.
-There, a file of `link` that a different artifact of the build makes counts as there.
+*The graph* tells these steps.
+A file of `link` that a different artifact of the build makes counts as there.
 With `inputs`, each input is an input of the step: `zig build` makes it before, and runs the step again when it changes.
 
 With a tree, step 4 changes each path that is in `src` or in `include`, for the sources and the folders of `include`.
@@ -163,9 +149,9 @@ Thus a build for one target can make a file for a different target, for example 
 The `steps` of a kind must write `{output}`. Else the build stops: `the steps of <name> wrote no <output>`.
 The `unlinked` steps write no `{output}`.
 
-A kind with no `unlinked` steps stops `built` if a file of `link` is not there.
+A kind with no `unlinked` steps stops `graphed` if a file of `link` is not there.
 The message is `<file> is not there, and <name> is linked with it`.
-An artifact that is not linked gives no file. `built` writes `compiled, not linked: <name>: <file> is not there` for it.
+An artifact that is not linked gives no file. `graphed` writes `compiled, not linked: <name>: <file> is not there` for it.
 
 Before it builds, `made` stops if 2 artifacts make the same file: `the artifacts <name> of <part>, ... make the same file <path>`.
 It allows 2 artifacts of 2 parts to make the same file only when neither is a test artifact. Each part is packed apart, so each package holds its own file, for example `leaks.toml`.
@@ -183,7 +169,7 @@ Its value is the output path of the artifact. An artifact's `defines` splices `{
 
 ## Each source
 
-With the runner `mpbt`, `compiled` runs the step `each` of the kind once for each source, in the order of `{sources}`.
+The step `each` of the kind runs once for each source, as its own step of the graph.
 `{object}` is `{work}/<number>.o`, and `{deps}` is the same path with `.d` in place of `.o`. `<number>` is the place of the source, from 0.
 Each of these paths is from the root when `{out}` is in the root, as the caches of zig are. Thus an archive names its members with no folder of the machine.
 `{objects}` then gives the objects in the same order.
@@ -195,7 +181,7 @@ A step with a key that `KEYS['step']` does not have stops the tool.
 `copy` and `rename` take their paths from the root.
 
 With `cwd`, `run` runs in that folder, with the whole paths of `.toolchain/docs/project.toml.md`, *[kinds.\<kind\>]*.
-It also gives the command the caches of zig as whole paths, because a path from the root names a different folder in `cwd`.
+`graphed` gives `zig build` the caches of zig as whole paths, thus each step gets them so. A path from the root names a different folder in `cwd`.
 `do` stops if the folder is not there: `<folder> is not there, and a step of <name> runs in it`.
 
 A `section` step adds a custom section of WebAssembly to the end of the output.

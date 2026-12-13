@@ -44,7 +44,7 @@ def excused(listed, path, rule):
 
 def main():
     paths = ours()
-    listed, faults = exceptions.listed(exceptions.entries_of(CONFIG, 'c23'), 'c23', OLDER)
+    listed, faults = exceptions.listed(exceptions.entries_of(CONFIG, 'c23', ROOT), 'c23', OLDER)
     found = [fault for path in paths for fault in found_in(path, (ROOT / path).read_text(encoding='utf-8'))]
     kept = ['%s:%d: %s %s  ->  %s' % fault for fault in found if not excused(listed, fault[0], fault[2])]
     shared.report(kept + faults + exceptions.stale(listed), len(paths))

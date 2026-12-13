@@ -5,6 +5,7 @@ import fnmatch
 import re
 from pathlib import Path
 
+import advanced
 import exceptions
 import shared
 
@@ -119,21 +120,8 @@ def opening(code, at):
     return 0
 
 
-def split_top(text, what):
-    parts, depth, last = [], 0, 0
-    for i, c in enumerate(text):
-        if c in '([{':
-            depth += 1
-        elif c in ')]}':
-            depth -= 1
-        elif c == what and not depth:
-            parts.append(text[last:i])
-            last = i + 1
-    return parts + [text[last:]]
-
-
 def top_level(text, what):
-    return len(split_top(text, what)) > 1
+    return len(shared.split_top(text, what)) > 1
 
 
 def constant_in(declared):
@@ -286,7 +274,7 @@ def check_file(src, functions):
                 body += ' ' + src.directives[more]
             if not UPPER.match(name):
                 src.say('V1', n, "the macro '%s' is not in UPPER_CASE" % name)
-            if not takes and re.match(r'[-+(]*(?:\d|"|\')', body.strip()):
+            if not takes and (re.match(r'[-+(]*(?:\d|"|\')', body.strip()) or UPPER.fullmatch(body.strip())):
                 src.say('H3', n, "the macro '%s' is a constant" % name)
             whole = ' '.join(body.replace('\\', ' ').split())
             fields = not takes and whole.startswith('{') and whole.endswith('}')
@@ -300,8 +288,11 @@ def check_file(src, functions):
         opened = [src.directives[n] for n in sorted(src.directives)][:2]
         guarded = len(opened) == 2 and re.match(r'\s*#\s*ifndef\s+(\w+)', opened[0]) \
             and re.match(r'\s*#\s*define\s+(\w+)\s*$', opened[1])
-        if not guarded and not any('pragma once' in d for d in opened):
-            src.say('H2', 1, 'the header is not protected from double inclusion')
+        if not guarded:
+            src.say('H2', 1, 'the header is not protected from double inclusion with #ifndef and #define')
+    for n, line in src.directives.items():
+        if re.match(r'\s*#\s*pragma\s+once\b', line):
+            src.say('H2', n, '#pragma once: protect the header with #ifndef and #define')
 
 
 def check_outside(src, statements, functions, declared):
@@ -340,6 +331,18 @@ def check_outside(src, statements, functions, declared):
                 src.say('H1', line, 'a function is declared in a source file')
         elif DECLARES.match(bare):
             check_variables(src, line, bare, in_header)
+            outside = re.search(r'\b(?:static|extern)\b', bare.split('=')[0])
+            named = DECLARES.match(bare)
+            if not in_header and not outside and named.group('name') not in declared:
+                src.say('G5', line, "'%s' is used in this file alone, and is not static" % named.group('name'))
+        for m in re.finditer(r'\b(?:struct|union|enum)\s+([A-Za-z_]\w*)', bare):
+            if not SNAKE.match(m.group(1)):
+                src.say('V1', line, "the tag '%s' is not in snake_case" % m.group(1))
+        for m in re.finditer(r'\b(?:struct|union)\b[^{;]*\{', bare):
+            for field in shared.split_top(bare[m.end():closing(bare, m.end() - 1)], ';'):
+                named = re.search(r'([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?::\s*\d+\s*)?\Z', field.strip())
+                if named and '{' not in field and not SNAKE.match(named.group(1)):
+                    src.say('V1', line, "the field '%s' is not in snake_case" % named.group(1))
         for m in re.finditer(r'\benum\b[^{;]*\{([^}]*)\}', bare):
             for item in m.group(1).split(','):
                 name = item.split('=')[0].strip()
@@ -355,6 +358,8 @@ def check_outside(src, statements, functions, declared):
         if m and not ASSIGNS.search(text) and not re.match(r'\s*(?:typedef|static_assert)\b', text) \
                 and m.group(1) not in KEYWORDS and not UPPER.match(m.group(1)):
             check_parameters(src, src.line_of(begun + m.start()), m.group(2), m.group(1), foreign)
+            if not SNAKE.match(m.group(1)) and not foreign:
+                src.say('F2', src.line_of(begun + m.start()), "the function '%s' is not in snake_case" % m.group(1))
     for f in functions:
         static = re.search(r'\bstatic\b', f.prefix)
         exported = re.search(r'\b\w*(?:EXPORT|_API)\b|\bdllexport\b|\bvisibility\b', f.prefix) or f.macro
@@ -371,7 +376,7 @@ def check_outside(src, statements, functions, declared):
 def check_variables(src, line, text, in_header):
     first = DECLARES.match(text)
     prefix = re.split(r'[*(]', text[:first.start('name')], maxsplit=1)[0] if first else ''
-    for k, piece in enumerate(split_top(text, ',')):
+    for k, piece in enumerate(shared.split_top(text, ',')):
         declared = DECLARES.match(prefix + piece if k else piece)
         if not declared:
             continue
@@ -390,6 +395,15 @@ def check_parameters(src, line, params, name, foreign=False):
         src.say('F5', line, 'a function that takes nothing takes void', name)
     elif count > ARGUMENTS and not foreign:
         src.say('F5', line, '%d arguments, and %d is the most' % (count, ARGUMENTS), name)
+    for piece in shared.split_top(params, ',') if count > 0 else []:
+        piece = re.sub(r'\[\[[^\]]*\]\]|\[[^\]]*\]', '', piece).strip()
+        pointer = re.search(r'\(\s*\*\s*(?:(?:const|volatile)\s+)*(\w+)\s*\)', piece)
+        words = re.findall(r'[A-Za-z_]\w*', piece)
+        own = pointer.group(1) if pointer else words[-1] if len(words) > 1 else None
+        if own and not SNAKE.match(own) and own not in KEYWORDS:
+            src.say('V1', line, "the parameter '%s' is not in snake_case" % own, name)
+        if re.match(r'(?:(?:const|volatile)\s+)*struct\s+\w+(?:\s+\w+)?\s*\Z', piece):
+            src.say('F5', line, "the structure '%s' is a copy: give it through a pointer" % piece, name)
 
 
 def check_function(src, f):
@@ -569,6 +583,7 @@ def check(path, text, declared):
     check_lines(src)
     check_file(src, functions)
     check_outside(src, statements, functions, declared)
+    advanced.check(src, functions, statements)
     for f in functions:
         check_function(src, f)
     return src.found
@@ -585,6 +600,7 @@ def prototypes():
         if path.endswith('.h'):
             src = Source(path, (ROOT / path).read_text(encoding='utf-8'))
             names.update(re.findall(r'\b([A-Za-z_]\w*)\s*\(', src.code))
+            names.update(re.findall(r'\bextern\b[^;(]*?\b([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;', src.code))
     return names
 
 
@@ -619,6 +635,26 @@ PROVES_IN_C = (
     ('H1', 'static const struct {\n    int a;\n} T[] = {{1}};\n'),
     ('H1', 'struct p;\n'),
     ('H1', 'static int f(void)\n{\n    return (sizeof(struct {\n        int a;\n    }));\n}\n'),
+    ('G5', 'const int LIMIT = 4;\n'),
+    ('A3', 'static _Atomic int count;\n'),
+    ('A3', '#include <threads.h>\n'),
+    ('A3', 'static void f(atomic_int *a)\n{\n    atomic_store(a, 1);\n}\n'),
+    ('A3', 'static atomic_int count;\n\nstatic void f(void)\n{\n    count++;\n}\n'),
+    ('A4', 'static int f(int a)\n{\n    return (__builtin_expect(a, 0));\n}\n'),
+    ('A4', '[[gnu::packed]] struct p;\n'),
+    ('A5', 'static void f(void)\n{\n    __asm__("pause");\n}\n'),
+    ('A5', 'static void f(int *a)\n{\n#if defined(__x86_64__)\n    *a = 1;\n#endif\n}\n'),
+)
+PROVES_IN_HEADER = (
+    ('G1', 'int f(void);\n'),
+    ('H2', 'int f(void);\n'),
+    ('H2', '#pragma once\n'),
+    ('H3', '#define LIMIT OTHER_LIMIT\n'),
+    ('V1', 'int f(int Count);\n'),
+    ('V1', 'struct Point;\n'),
+    ('V1', 'typedef struct {\n    int Count;\n} point_t;\n'),
+    ('F2', 'int doIt(void);\n'),
+    ('F5', 'int f(struct point p);\n'),
 )
 CLEAN_SOURCE = ('static const struct p X = {1};\nextern const struct p Y;\nstatic const x_t A = (x_t){1};\n'
                 'static_assert(sizeof(struct p) == 8);\n\nstatic struct p make(void)\n{\n'
@@ -631,15 +667,28 @@ CLEAN_HEADER = ('static inline int pick(int first)\n{\n    int second = first;\n
                 'constexpr int COUNT = 4;\nstatic constexpr int (*PICK)(int) = pick;\n')
 
 
+def noticed(text, guard=None):
+    lines = (shared.HERE / '.toolchain' / 'header.txt').read_text(encoding='utf-8').splitlines()
+    notice = '/*\n' + ''.join(('** ' + line).rstrip() + '\n' for line in lines) + '*/\n'
+    notice = notice.replace('<year>', '2026').replace('<holder>', 'A holder')
+    if not guard:
+        return notice + text
+    inner, carried = [], False
+    for line in text.split('\n'):
+        inner.append('    ' + line if carried or line.startswith('#') else line)
+        carried = line.endswith('\\')
+    return notice + '#ifndef %s\n    #define %s\n\n' % (guard, guard) + '\n'.join(inner) + '\n#endif\n'
+
+
 def self_test():
     wrong = []
-    for path, proves in (('x.h', PROVES.items()), ('x.c', PROVES_IN_C)):
+    for path, proves in (('x.h', PROVES.items()), ('x.c', PROVES_IN_C), ('x.h', PROVES_IN_HEADER)):
         for rule, text in proves:
             if rule not in {f[2] for f in check(path, text, set())}:
                 wrong.append('%s is not found in what infringes it' % rule)
-    stray = [f for f in check('x.h', CLEAN, set()) if f[2] not in ('G1', 'H2', 'H1')]
-    stray += [f for f in check('x.h', CLEAN_HEADER, set()) if f[2] not in ('G1', 'H2')]
-    stray += [f for f in check('x.c', CLEAN_SOURCE, set()) if f[2] != 'G1']
+    stray = [f for f in check('x.h', noticed(CLEAN, 'X_H'), set()) if f[2] != 'H1']
+    stray += check('x.h', noticed(CLEAN_HEADER, 'X_H'), set())
+    stray += check('x.c', noticed(CLEAN_SOURCE), set())
     if stray:
         wrong.append('clean C is reported: %s' % stray)
     return wrong
@@ -651,7 +700,7 @@ def main():
         shared.die('the checker itself: %s' % '; '.join(wrong))
     paths = ours()
     declared = prototypes()
-    listed, faults = exceptions.listed(exceptions.entries_of(CONFIG, 'style'), 'style', RULES)
+    listed, faults = exceptions.listed(exceptions.entries_of(CONFIG, 'style', ROOT), 'style', RULES)
     found = []
     for path in paths:
         found += check(path, (ROOT / path).read_text(encoding='utf-8'), declared)

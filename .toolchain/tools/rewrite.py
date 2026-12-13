@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 import build
-from shared import HERE, die, expanded
+from shared import HERE, die, expanded, split_top
 
 TOPS = ('src/', 'include/')
 RUNTIME = (HERE / '.toolchain' / 'runtime').as_posix()
@@ -241,22 +241,11 @@ def declaration(node, typedefs):
             [spelled(one.get('qualType', '')) for one in parameters])
 
 
-def split_top(text):
-    parts, depth, start = [], 0, 0
-    for n, char in enumerate(text):
-        depth += (char == '(') - (char == ')')
-        if char == ',' and not depth:
-            parts.append(text[start:n].strip())
-            start = n + 1
-    parts.append(text[start:].strip())
-    return [part for part in parts if part and part != 'void']
-
-
 def pointed(node):
     match = POINTER.fullmatch(spelled(plain(node.get('type', {}))))
     if not match:
         return None
-    parameters = split_top(match.group(2))
+    parameters = [part.strip() for part in split_top(match.group(2), ',') if part.strip() not in ('', 'void')]
     return (match.group(1).strip(), parameters, '...' in parameters, parameters)
 
 

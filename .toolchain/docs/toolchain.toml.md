@@ -27,7 +27,7 @@ It is the same in each project, and a project does not change it.
 | `folder` | The default output folder, in the root. |
 | `cache` | The folder of the caches of zig, from the folder of `project.py`. |
 | `job_memory` | The memory of 1 job, in bytes: *The jobs*. The default is 1610612736, 1.5 GiB. |
-| `staged` | Optional, in `.toolchain/project.toml`. With `true`, the build writes each output into `{out}/stage`, then moves each changed output into its place. `.toolchain/docs/build.py.md`, *The runner zig* tells it. The default is `false`. |
+| `staged` | Optional, in `.toolchain/project.toml`. With `true`, the build writes each output into `{out}/stage`, then moves each changed output into its place. `.toolchain/docs/build.py.md`, *The graph* tells it. The default is `false`. |
 
 ## [variables] and [debug]
 
@@ -43,7 +43,7 @@ It is the same in each project, and a project does not change it.
 ## The jobs
 
 `jobs` limits the jobs that run at the same time: the steps of `zig build`, and the syntax trees of `rewrite.py`.
-`build.py` gives it to `zig build` as `-j<jobs>`: `.toolchain/docs/build.py.md`, *The runner zig*. `each` of `rewrite.py` runs that many trees at the same time.
+`build.py` gives it to `zig build` as `-j<jobs>`: `.toolchain/docs/build.py.md`, *The graph*. `each` of `rewrite.py` runs that many trees at the same time.
 
 The tools use the least of 3 counts, and at least 1 job.
 The 3 counts are `jobs`, the processors of the machine, and the free memory divided by `[build] job_memory`.

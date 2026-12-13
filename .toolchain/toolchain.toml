@@ -181,3 +181,23 @@ own = 6
 types = ["feat", "fix", "refactor", "chore", "docs", "test", "build", "perf", "style", "ci", "revert"]
 words = 20
 
+
+[[style.exception]]
+rule = "A4"
+path = ".toolchain/runtime/windows_x86_64.h"
+why = "The words of the copies read memory of each alignment and each type, as memcpy must, and the calls of the system are imports of a DLL."
+
+[[style.exception]]
+rule = "A4"
+path = ".toolchain/runtime/windows_x86_64_[cfm]*.c"
+why = "With no clang::no_builtin, the compiler turns the loop of memcpy, memset or memcmp into a call of itself."
+
+[[style.exception]]
+rule = "A4"
+path = ".toolchain/runtime/windows_x86_64_stack.c"
+why = "___chkstk_ms has no frame and keeps each register, so the function is naked."
+
+[[style.exception]]
+rule = "A5"
+path = ".toolchain/runtime/windows_x86_64_stack.c"
+why = "___chkstk_ms probes each page of the stack with the registers of its caller, which C cannot write."

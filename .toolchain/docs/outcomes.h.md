@@ -45,7 +45,7 @@ A wasm module has no file and no environment. Thus its probes keep their bytes i
 The host also gives the counts of `test --leaks` to `c23_counts_keep` of `counts.h`, and writes the plan of `fail` into the module: `.toolchain/docs/counts.h.md`.
 
 This section states what the host reads and writes. The host runs no code of the module.
-A host that includes `outcomes.h` or `counts.h` needs a compiler of C23, for `nullptr`, `bool`, `constexpr` and `_Atomic`. On Windows, `outcomes.h` also needs the labels `__asm__` of GNU C, which clang and gcc have.
+A host that includes `outcomes.h` or `counts.h` needs a compiler of C23, for `nullptr`, `bool`, `constexpr` and `<stdatomic.h>`. On Windows, `outcomes.h` also needs the labels `__asm__` of GNU C, which clang and gcc have.
 
 ### The global
 

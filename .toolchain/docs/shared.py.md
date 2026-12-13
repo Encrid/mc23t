@@ -49,6 +49,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `Room(floor)` | Lets a job start only when the free memory is at least the floor, or when no other job of the room runs. |
 | `arguments(*valued, **flags)` | Reads the options of the command line. Each item of `valued` adds an option that has a value. An item can be a pair of the option and the type of its value, for example `('--copies', int)`. Each item of `flags` adds an option that has no value. |
 | `header(mark)` | Gives a pattern for the lines of `.toolchain/header.txt`, each one after `mark`, as the section *The legal notice* tells. |
+| `split_top(text, what)` | Cuts the text at each character `what` that no parentheses, brackets or braces hold, and gives the pieces. |
 | `project_name(config)` | Gives `[project] name`, as the section *The name of the project* tells. |
 | `document(path)` | Gives the document of a file, as the section *The documents* tells. |
 | `repository(root)` | Tells if the root is the top folder of a git repository. |

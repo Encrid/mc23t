@@ -242,9 +242,9 @@ With `each`, the kind compiles each source alone. Then its `steps` make the arti
 | `{object}` | The file of the object of the source. |
 | `{deps}` | The file where the compiler writes the headers that the source reads, for example after `-MD -MF`. |
 
-With the runner `zig`, each source is a step of the graph.
+Each source is a step of the graph.
 Then a change of one source or of its headers runs only its own step and the `steps` of its artifact.
-`.toolchain/docs/build.py.md`, *The runner zig*, tells the graph.
+`.toolchain/docs/build.py.md`, *The graph*, tells the graph.
 A kind with no `each` is one step of the graph, and a header is no input of it.
 
 ## [targets.\<target\>]
@@ -258,7 +258,6 @@ A project writes `[build]` in `build.toml` of `.toolchain/config`.
 
 | Key | Value |
 | --- | --- |
-| `runner` | Optional. `zig` or `mpbt`. The default is `zig`. `.toolchain/docs/build.py.md`, *The runners* tells each one. |
 
 ## [[artifact]]
 
@@ -511,6 +510,9 @@ The check of each table reports each fault of its exceptions at the file and the
 - `<file>:<line>: <rule> the exception for '<path>' excuses nothing`: the exception excuses no fault. Thus no exception stays after its reason or its file goes.
 
 An exception with a fault excuses nothing. An exception with a `system` is checked only on that system.
+
+`.toolchain/toolchain.toml` holds the exceptions of the code of the toolchain, for example of `.toolchain/runtime`.
+Each such exception applies only to a root that holds a file of its path. Thus a case with a small project does not report it as stale.
 
 ## [leaks]
 

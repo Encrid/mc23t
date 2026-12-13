@@ -24,7 +24,6 @@ The cases of the options, of the report and of the files of a project run a shor
 | `archived` | The archive `one`. |
 | `started` | The program `sizer`, which calls `stat`. |
 | `placed` | The program `placed`, whose kind compiles `src/main.c` with the folder `include`, and `side.c` by its bare name, in the folder `{side}`. `side` is `side`, the folder that holds `side.c`. |
-| `cached` | The test artifact `cached`, whose kind writes the cache of zig of its step, in the folder `{build}`. |
 | `composed` | No artifact, and the table `[compose.base]`, whose `from` is the variable `place`. `place` is `kept`, the folder that holds `include/kept.h`. |
 | `family` | The parts `alpha`, `beta` and `gamma`, each with one artifact `<part>.txt` of the kind `file`. `beta` uses `alpha`, and `gamma` uses `beta`. |
 | `ordered` | The parts `alpha` and `zeta`, in `alpha.toml` and `zeta.toml` of `.toolchain/config`. `alpha.txt` links `zeta.txt`, and `alpha` uses `zeta`. |
@@ -59,8 +58,8 @@ The `third_party` of `alpha` is `sample`, and the other parts have none. `beta` 
 The groups `alpha/alpha` and `beta/beta` each have one case. `gamma` has no group.
 The cases of the checks of the parts write a project in `{case}/p` with `files`, with one part `a` and the artifact `note`.
 
-The case of an archive of a release copies `archived` into `{case}/proj`, and runs `build.main` from a short Python program.
-The program puts `[build] cache` in that folder, as in a project. A project in `.toolchain/tests/data/build` does not hold the cache.
+The case of an archive of a release copies `archived` into `{case}/proj`, and builds it there, with its output folder in the root, as in a project.
+The caches of zig stay in the template. With a new cache, zig builds its build runner again, which takes more than a minute.
 The cases of a release build for a named target: the archive for Windows, and the program for Linux.
 Thus each machine checks a file that holds a path of its machine without the fix.
 
@@ -104,12 +103,11 @@ Thus each machine checks a file that holds a path of its machine without the fix
 | the files of a project, from git | The program makes `{case}/g` a repository of git, and `shared.repository` writes `True`. `shared.ours` gives `a.txt` and `.gitignore`, but not `tests` or a file that git ignores. | `{case}/g/src/b.txt` is also there. |
 | a package that holds a path of its machine is refused | `build --pack` on `leaky` stops: `stamped.txt` holds the folder of the project. | `--set stamp=leaky`: `stamped.txt` holds no folder, thus `pack` writes the zip. |
 | the cache of zig is a path from the folder of the project | `build.prepared` on the template, which holds the cache, sets `ZIG_LOCAL_CACHE_DIR` to `build/zig-cache/local`. | `build.prepared` on `built`, which does not hold the cache: a whole path. |
-| an archive of a release holds no path of its machine | With the runner `mpbt`, `build --pack --target x86_64-windows-gnu` on the copy of `archived` writes its zip, thus `one.a` holds no folder of the machine. Without `-fstrip`, each object of `one.a` holds its own path. | `--debug`: the debug information of `one.a` holds the folder of the project, thus `pack` stops. |
+| an archive of a release holds no path of its machine | `build --pack --target x86_64-windows-gnu` on the copy of `archived` writes its zip, thus `one.a` holds no folder of the machine. Without `-fstrip`, each object of `one.a` holds its own path. | `--debug`: the debug information of `one.a` holds the folder of the project, thus `pack` stops. |
 | a program of a release holds no path of its machine | `build --pack --target x86_64-linux-gnu` on `started` writes its zip, thus `sizer` holds no folder of the machine. `sizer` links objects that zig builds for glibc, with their debug information. Without `-s`, `sizer` keeps it. | `--debug`: the debug information of `sizer` holds the folder of the project, thus `pack` stops. |
 | the headers of a table start from its folder | `build` on `composed` writes `include/kept.h`, and `{case}/out/{target}/include/kept.h` holds the header of `kept`. | `--set place=.`: the folder of the project has no `include/kept.h`. |
 | a step that runs in a folder | `build` on `placed` builds `placed{exe}`: from the folder `side`, the step finds `side.c`, `src/main.c` and `include/placed.h`. | `--set side=.`: the folder of the project has no `side.c`. |
 | a step that runs in a folder that is not there | With `--set side=nowhere`, `build` stops: `<folder>/nowhere is not there, and a step of placed runs in it`. | No `--set`. |
-| a step that runs in a folder gets the caches of zig as whole paths | A short Python program puts `[build] cache` in `{case}/proj`, as the case of an archive does, and builds `cached` with the runner `mpbt`. The step writes `{case}/proj/build/zig-cache/local`, a whole path. | The program does not move the cache, so the step writes the cache of this project. |
 | a program of a package keeps its execute bits | A short Python program runs `build --pack` on `built`, and writes `True`: the zip records an execute bit for `greeter{exe}`. On Windows, the name `greeter.exe` gives the bit. | The program reads the mode of `include/greet.h`, a header with no execute bit. |
 | a build of a part makes the parts that it uses, and their uses | `build --part gamma` on `family` builds `alpha.txt`, `beta.txt` and `gamma.txt`. | `--part beta`, which does not build `gamma.txt`. |
 | a source that a command before the build makes in the output folder | The project `.toolchain/tests/data/build/made/plain` copies `{out}/made.txt` into `copy.txt`, and `files` writes `made.txt` into the output folder of `x86_64-linux-gnu` first. No file of the root matches the source, and the build takes it as named: `copy.txt` holds `made`. | `made.txt` holds `other`. |
@@ -142,8 +140,6 @@ Thus each machine checks a file that holds a path of its machine without the fix
 | a library moves, fills, compares and counts each byte, and touches no byte outside its buffers | `test` on `runtime` builds for the target of the machine, and the case `checker` writes `bad 0`: `checker: 1 cases: 1 as written`. | `--break`: `checker` gets the argument `wrong`, and writes `bad 1`. |
 | an unchanged artifact does not build again | 2 builds with no change: the step of `note` runs one time, so `log.txt` holds 1 start and 1 end. | `note.txt` changes between the 2 builds. |
 | a change of the free memory builds no artifact again | The first build runs with no free memory, so 1 job, and the second with 100 GiB, so more jobs. The step of `note` runs one time: `jobs` is no part of the spec of an artifact. | `note.txt` changes between the 2 builds. |
-| the runner mpbt builds each artifact each time | `[build] runner = "mpbt"`: the step runs in each of the 2 builds. | The runner `zig`. |
-| a runner that is not a runner | `[build] runner = "make"`: `[build] runner: make is not a runner: mpbt zig`. | The runner `zig`. |
 | a change of a value of a step builds the artifact again | `word` changes from `one` to `two` between the 2 builds, so the command of the step changes, and it runs 2 times. | `word` does not change. |
 | 2 artifacts that do not wait for each other build at the same time | The steps of `a` and `b` take 1 second each. Each one starts before the other one ends, so `order.py` writes `together`. | `b` links the output of `a`. |
 | 2 artifacts with 1 name and 2 outputs | The artifacts `a` of the kinds `one` and `two` write `a.txt` and `a.md`, each with its own spec. | The second artifact is `b`, so no `a.md` is there. |
@@ -152,9 +148,8 @@ Thus each machine checks a file that holds a path of its machine without the fix
 | a program that embeds the file of an input prints it | `show` has `inputs = ["{out}/word.txt"]`, and embeds `word.txt` with `#embed`. The program writes `one`. The source is `data/word.txt`, so `#embed` finds only the file that the build makes. | The root of the build holds no project, so `build` stops. |
 | a changed input builds the program again | `data/word.txt` changes from `one` to `two` between the 2 builds, and the program writes `two`. | The input does not change, so `rebuilt2.py` stops. |
 | a changed header builds the artifact again | `src/h.h` changes from `VALUE 1` to `VALUE 2` between the 2 builds, and the program writes `2`. | The header does not change. |
-| the runner mpbt compiles each source | The same, with `[build] runner = "mpbt"`: the step `each` of `program` compiles the source, and the program writes `2`. | The header does not change. |
 | the steps of a kind that write no output | The step of `silent` prints `1` and writes no `{output}`: `the steps of note wrote no note.txt`. | The kind `marked`, which writes its output. |
-| an archive that the runner zig makes holds no path of its machine | With the runner `zig` and the cache of zig outside the project, `--pack` of `archived` for `x86_64-windows-gnu` passes the check of the paths. | `--debug`: the debug data holds the folder of the project. |
+| an archive built outside the root holds no path of its machine | With the output folder and the cache of zig outside the project, `--pack` of `archived` for `x86_64-windows-gnu` passes the check of the paths. | `--debug`: the debug data holds the folder of the project. |
 | the step of an artifact takes its sources as inputs, and not as arguments | After a build of the project of `graph/output`, `obj/graph.json` holds `"kind": "input"`: the source `note.txt` is an input of the step, and no argument. | A project with no artifact, whose graph has no input. |
 | the default of float joins no product and no sum | `build.py` builds `mad` of `.toolchain/tests/data/build/contract`. Its function `add_product` gives `a * b + c`, with the target feature `fma` on x86_64. Thus on x86_64, the 2 cases need a processor with FMA, as each runner of CI has. `mad` writes `separate`: the result is the product, rounded, plus `c`. | The artifact has the flag `-ffp-contract=on`. |
 | the flags of an artifact override float | The same build, with `--set override=-ffp-contract=on`. `{flags}` comes after `{float}`, thus `mad` writes `fused`: 1 fused multiply-add. | The artifact has no flag of its own. |
