@@ -70,10 +70,11 @@ It gives the tag to the tools with `--tag`. A tag `<part>-v<major>.<minor>.<patc
 2. `pack`, which can only read, runs `fetch` and `pack --target <target>` on each target of its matrix. It keeps the zip of the target as an artifact of the run.
    It runs only in the mode `project`.
 3. `join`, which can only read, runs `join`, which joins the zips of the targets of the part of the tag. For the tag of the project, `join` joins nothing.
-   It writes `sha256.txt` with the sha256 of each zip of the release, and the title of the release.
+   It writes `sha256.txt` with the sha256 of each zip of the release, the title of the release, and its notes.
+   The notes are the message of the tag after its first line. `publish` has no copy of the repository, and `gh release create --notes-from-tag` reads the tag only from a copy.
    In the mode `template`, `git archive` makes 1 zip `<repository>-<tag>.zip` of the files of the tag.
 4. `publish` runs no code of the project. It signs the provenance of each zip with `actions/attest-build-provenance`.
-   Then it makes the release with the zips and `sha256.txt`. The notes of the release come from the message of the tag.
+   Then it makes the release with the zips and `sha256.txt`. The notes of the release come from `notes.txt` of `join`.
 
 The title of the release of a part is `<name> v<major>.<minor>.<patch>`, and it is not the latest release.
 The provenance gives SLSA Build level 2: GitHub signs where, when and from which commit each zip was built. `gh attestation verify <zip> --repo <owner>/<repository>` checks it.
