@@ -26,6 +26,7 @@ A Python file of a case has no legal notice if the fault of the case is a differ
 | --- | --- | --- |
 | files with no fault | `text.py` checks `clean`, writes `no fault in 5 files`, and ends with 0. | `a.toml` has a comment. |
 | a character that is not ASCII | A line of `a.md` has the letter U+00E9: `docs/a.md:3: a character that is not ASCII`. | The letter `e`. |
+| a folder that [check] ignore names is not read | `[check] ignore = ["unreal"]`, and `unreal/a.md` has the letter U+00E9: `no fault in`. | No `ignore`: the letter is a fault. |
 | a file that [check] unicode names | `[check] unicode` names `docs/*.md`, thus the letter U+00E9 in `a.md` is not a fault. | `.toolchain/project.toml` has no `[check]`. |
 | a Python file without the legal notice | `project.py:1: the file does not start with the legal notice`. | `text.py` checks `{case}/fixed`, which has the `project.py` of this project. |
 | a notice with two holders | A second line of copyright, with a different holder, is not a fault. | The second line has no `Copyright (C)`. |

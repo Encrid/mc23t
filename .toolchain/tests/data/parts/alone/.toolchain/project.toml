@@ -1,0 +1,28 @@
+[project]
+name = "p"
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+
+[parts.a]
+name = "A"
+folder = "a"
+uses = []
+third_party = []
+
+[parts.b]
+name = "B"
+folder = "b"
+uses = []
+third_party = []
+
+[[artifact]]
+name = "a.txt"
+kind = "file"
+part = "a"
+sources = ["a.txt"]
+
+[[artifact]]
+name = "b.txt"
+kind = "file"
+part = "b"
+sources = ["b.txt"]
+link = ["{out}/a.txt"]

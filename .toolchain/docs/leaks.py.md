@@ -35,11 +35,12 @@ A function of a kind takes or gives back a resource at a place:
 | Place | Value |
 | --- | --- |
 | `result` | The result of the function. |
+| `result.<field>` | The field `<field>` of the struct that the function gives by value. |
 | `<n>` | The argument `n`, counted from 1. |
 | `*<n>` | The value that the argument `n` points to. The count reads it only when the argument is not null. |
 | `*<n>.<field>` | The field `<field>` of the struct that the argument `n` points to. The count reads it only when the argument is not null. |
 
-- A take is at `result`, at `*<n>` or at `*<n>.<field>`. It counts after the call.
+- A take is at `result`, at `result.<field>`, at `*<n>` or at `*<n>.<field>`. It counts after the call.
 - A take at `<n>` is a callback: a function of `src` that a library calls with a resource at the argument `n`. It counts after the call.
 - A give at `<n>` or at `*<n>` reads its value before the call.
 - A give at `result` is a callback too: a function of `src` that hands its result to a library. It counts after the call.

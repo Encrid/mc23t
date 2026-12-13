@@ -648,3 +648,17 @@ name = "2 shipped artifacts of 2 parts can make the same file"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/same_file", "--out", "{case}/out", "--build", "--set", "second=other.txt"]
 claims = { status = 0, line = ["built 6 artifacts"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/same_file", "--out", "{case}/out", "--build"] }
+
+[[case]]
+name = "a source that a command before the build makes in the output folder"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/made/plain", "--out", "{case}/out", "--target", "x86_64-linux-gnu"]
+files = { "{case}/out/x86_64-linux-gnu/scratch/made.txt" = "made\n" }
+claims = { status = 0, files = { "{case}/out/x86_64-linux-gnu/scratch/copy.txt" = "made\n" } }
+false = { files = { "{case}/out/x86_64-linux-gnu/scratch/made.txt" = "other\n" } }
+
+[[case]]
+name = "a build with staged outputs moves them into place after zig build"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/made/staged", "--out", "{case}/out", "--target", "x86_64-linux-gnu"]
+files = { "{case}/out/x86_64-linux-gnu/scratch/made.txt" = "made\n" }
+claims = { status = 0, has = ["build.py: moved 2 files into place, "], files = { "{case}/out/x86_64-linux-gnu/scratch/copy.txt" = "made\n", "{case}/out/x86_64-linux-gnu/scratch/note.txt" = "note\n" } }
+false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/made/plain", "--out", "{case}/out", "--target", "x86_64-linux-gnu"] }

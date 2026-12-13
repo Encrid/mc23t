@@ -31,6 +31,7 @@ SIDES = {'include': 'docs/extern', 'src': 'docs/intern', 'tools': 'docs/tools'}
 TAG = re.compile(r'(?:([a-z0-9_]+)-)?v\d+\.\d+\.\d+')
 UNSET = {}
 ORIGIN = {}
+IGNORED = {}
 EXCEPTION = re.compile(r'^[ \t]*\[\[[ \t]*([a-z0-9_]+)\.exception[ \t]*\]\]', re.M)
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stderr.reconfigure(encoding='utf-8')
@@ -178,6 +179,10 @@ def this_target(targets):
 
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def zig_folder(zig):
+    return HERE / zig['folder'].format(version=zig['version'])
 
 
 def macos_sdk():
@@ -346,7 +351,15 @@ def ours(root):
             subfolders[:] = [name for name in subfolders
                              if name != '__pycache__' and not (name == 'build' and Path(folder) == root)]
             found += [(Path(folder) / name).relative_to(root).as_posix() for name in names]
-    return [path for path in found if path and not path.startswith(('tests/', '.toolchain/tests/')) and (root / path).is_file()]
+    left_out = ('tests/', '.toolchain/tests/') + ignored(root)
+    return [path for path in found if path and not path.startswith(left_out) and (root / path).is_file()]
+
+
+def ignored(root):
+    if root not in IGNORED:
+        folders = config(root).get('check', {}).get('ignore', [])
+        IGNORED[root] = tuple(folder.rstrip('/') + '/' for folder in folders)
+    return IGNORED[root]
 
 
 def report(faults, count, items='files'):

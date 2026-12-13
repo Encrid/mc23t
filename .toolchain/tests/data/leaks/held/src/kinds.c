@@ -68,6 +68,16 @@ static int sheets(void)
     return (0);
 }
 
+static int made(bool keep)
+{
+    sheet_t none = sheet_make(0);
+    sheet_t one = sheet_make(1);
+
+    if (!keep)
+        part_delete(one.part);
+    return (none.part != nullptr);
+}
+
 static int lends(void)
 {
     part_lend(part_got, 0);
@@ -97,6 +107,10 @@ int kinds(const char *mode)
         return (hands());
     if (!strcmp(mode, "sheets"))
         return (sheets());
+    if (!strcmp(mode, "sheetmade"))
+        return (made(false));
+    if (!strcmp(mode, "sheetlost"))
+        return (made(true));
     if (!strcmp(mode, "lends"))
         return (lends());
     return (-1);

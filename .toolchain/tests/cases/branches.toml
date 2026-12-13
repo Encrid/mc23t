@@ -169,3 +169,23 @@ name = "each variant of a source gets its own tree"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/variants", "--out", "{case}/out", "--branches"]
 claims = { status = 0, line = ["branches: 5 outcomes, 5 reached"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/variants", "--out", "{case}/out", "--branches", "-k", "plain"] }
+
+[[case]]
+name = "each call of a macro that writes a function gets its own probe"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/written", "--out", "{case}/out", "--branches"]
+claims = { status = 0, line = ["branches: 5 outcomes, 5 reached"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/written", "--out", "{case}/out", "--branches", "-k", "one"] }
+
+[[case]]
+name = "a function that a macro writes and no case calls"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/written", "--out", "{case}/out", "--branches", "-k", "one"]
+claims = { status = 1, line = ["src/written.c:9:1: no case calls this function", "branches: 5 outcomes, 3 reached"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/written", "--out", "{case}/out", "--branches"] }
+
+[[case]]
+name = "an exemption of the side macro with no line excuses each branch of its file in a macro"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--branches"]
+folders = { "{case}/src" = [".toolchain/tests/data/branches/expanded/src/macros.c"], "{case}/tests/cases" = [".toolchain/tests/data/branches/expanded/tests/cases/macros.toml"] }
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"expanded\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"macros\"\nkind = \"program\"\nsources = [\"src/*.c\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/macros.c\"\nside = \"macro\"\nwhy = \"Each macro of the file is a third-party form, so no branch in it needs a probe.\"\n" }
+claims = { status = 0, line = ["branches: 17 outcomes, 17 reached, 3 exempt"] }
+false = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"expanded\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"macros\"\nkind = \"program\"\nsources = [\"src/*.c\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/other.c\"\nside = \"macro\"\nwhy = \"Each macro of the file is a third-party form, so no branch in it needs a probe.\"\n" } }

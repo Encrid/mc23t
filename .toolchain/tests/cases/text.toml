@@ -15,6 +15,13 @@ claims = { status = 1, line = ["docs/a.md:3: a character that is not ASCII"] }
 false = { files = { "{case}/docs/a.md" = "# a\n\nThe cafe.\n" } }
 
 [[case]]
+name = "a folder that [check] ignore names is not read"
+run = ["{python}", "{root}/.toolchain/tools/text.py", "--root", "{case}"]
+files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nignore = [\"unreal\"]\n", "{case}/unreal/a.md" = "# a\n\nThe caf\u00e9.\n" }
+claims = { status = 0, has = ["no fault in"] }
+false = { files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
+
+[[case]]
 name = "a file that [check] unicode names"
 run = ["{python}", "{root}/.toolchain/tools/text.py", "--root", "{case}"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/text/unicode/project.toml"] }

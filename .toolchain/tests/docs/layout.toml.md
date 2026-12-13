@@ -51,3 +51,6 @@ The project of the case `a full project` has these files, and the document of ea
 | a file of a preset | A file in a folder of `.toolchain/presets` makes no fault. No line names `native_kinds.toml`. | The file is in `.toolchain/presets`, not in a folder of a preset. |
 | a guide of a preset | A guide in a folder of `.toolchain/presets` makes no fault. No line names `extra_guide.md`. | The guide is in `.toolchain/presets`, not in a folder of a preset. |
 | third_party holds anything | A compiled file under `third_party` makes no fault. No line names `tool.exe`. | The file is in `sample`, not under `third_party`. |
+| a file that [check] files needs | `checked.py` writes `.toolchain/project.toml` with `[check] files = ["plugin.json"]`, and gives `faults` each needed path but `plugin.json`: `plugin.json: the layout needs this file`. | The paths hold `plugin.json`. |
+| a file in a folder of [check] folders | `[check] folders = ["content"]` allows `content/maps/one.map`: `no fault`. | No `folders`, and the paths have no `cla.md`: the layout does not allow the file, and needs `cla.md`. |
+| a project without cla needs no cla.md | `[check] without = ["cla"]`, and the paths have no `cla.md`, no `.github/workflows/cla.yml` and no `docs/contributing/agreement.md`: `no fault`. | No `without`: the layout needs the 3 files. |

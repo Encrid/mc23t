@@ -8,12 +8,12 @@ Do not change `project.py` or the files of `.toolchain`.
 
 ## Requirements
 
-- Python 3.11 or a later version.
+- Python 3.11.4 or a later version. Its `tarfile` has the filter `data`.
 - zig at the version of `[zig] version` in `.toolchain/toolchain.toml`. The command `fetch` downloads this zig.
 
-The tools use the zig in `build/zig` of the folder of `project.py` first.
-If that zig is not there, the tools use the zig on the path.
-The tools stop if the version of zig is not the pinned version.
+The tools use only the zig that `fetch` puts in `[zig] folder` of the folder of `project.py`, for example `build/zig/0.17.1`.
+They do not use a zig on the path, because nothing pins its digest.
+The tools stop if that zig is not there, or if its version is not the pinned version: `zig <version> is not fetched: run fetch`.
 
 ## Commands
 

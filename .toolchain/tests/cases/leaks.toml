@@ -192,6 +192,12 @@ claims = { status = 0, line = ["sheets: as written", "leaks: 1 cases, 1 give bac
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "stub"] }
 
 [[case]]
+name = "a take at a field of the result counts the field"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "sheetmade"]
+claims = { status = 0, line = ["sheetmade: as written", "leaks: 1 cases, 1 give back what they take"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "sheetlost"] }
+
+[[case]]
 name = "a callback counts what a library gives it"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "lends"]
 claims = { status = 0, line = ["lends: as written", "leaks: 1 cases, 1 give back what they take"] }

@@ -124,7 +124,7 @@ def scoped(settings, root, paths, into):
     wholes = [group['name'] for group in found if group['whole']] or [group['name'] for group in found]
     if not found:
         return wholes
-    picked = set(wholes) if into == 'main' else set()
+    picked = set(wholes) if into == settings['branches']['release'] else set()
     for path in paths:
         if path == PROJECT and checked_only(root, into):
             continue
