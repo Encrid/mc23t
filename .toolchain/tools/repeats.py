@@ -95,10 +95,10 @@ def main():
     root = arguments().root
     settings = config_of(root)
     documents = prose.documents(root)
-    listed, wrong = exceptions.listed(exceptions.entries_of(settings, 'dup'), 'dup', ('dup',))
+    listed, wrong = exceptions.listed(exceptions.entries_of(settings, 'repeats'), 'repeats', ('repeats',))
     faults = []
     for scope in scopes(documents):
-        found = shared_runs({path: sentences_of(lines) for path, lines in scope.items()}, settings['dup']['words'])
+        found = shared_runs({path: sentences_of(lines) for path, lines in scope.items()}, settings['repeats']['words'])
         faults += ['%s: %s' % (', '.join('%s:%d' % place for place in places), run)
                    for run, places in sorted(found, key=lambda item: item[1]) if not excused(places, listed)]
     report(faults + wrong + exceptions.stale(listed), len(documents), 'documents')

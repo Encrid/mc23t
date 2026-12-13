@@ -1,7 +1,7 @@
 # .toolchain/tests/cases/commands.toml
 
 The group `commands` checks `project.py`.
-Its cases run `project.py` on the project in `.toolchain/tests/data/take`, with the output in `{case}/out`.
+Its cases run `project.py` on the project in `.toolchain/tests/data/dependencies`, with the output in `{case}/out`.
 
 | Case | Claim | False variant |
 | --- | --- | --- |

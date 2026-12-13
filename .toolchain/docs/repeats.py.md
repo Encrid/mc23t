@@ -1,15 +1,15 @@
-# .toolchain/tools/dup.py
+# .toolchain/tools/repeats.py
 
-`dup.py` checks that each passage of the documents is in one document only.
+`repeats.py` checks that each passage of the documents is in one document only.
 A passage in 2 documents is one fact in 2 places, and one of the 2 places can become false.
 
 ```sh
-python .toolchain/tools/dup.py [--root <folder>]
+python .toolchain/tools/repeats.py [--root <folder>]
 ```
 
 ## The scopes
 
-`dup.py` reads the documents of `prose.documents`: `readme.md`, and each file `.md` of `docs` and of
+`repeats.py` reads the documents of `prose.documents`: `readme.md`, and each file `.md` of `docs` and of
 `.toolchain/docs`, as `ours` gives them.
 It checks 2 scopes apart:
 
@@ -22,7 +22,7 @@ A project does not change `.toolchain/docs`, so it cannot fix such a pair.
 ## Passages
 
 A passage is a run of words that 2 documents of one scope share, inside one sentence of each.
-It has at least the number of words of `[dup] words` of `.toolchain/toolchain.toml`.
+It has at least the number of words of `[repeats] words` of `.toolchain/toolchain.toml`.
 `sentences_of` gets the sentences of a document in these steps:
 
 1. It replaces each fenced block with empty lines. Thus a block of examples or of quotes holds no passage.
@@ -30,13 +30,13 @@ It has at least the number of words of `[dup] words` of `.toolchain/toolchain.to
 3. It keeps each other code span as one piece: the words of its text, with no backticks and no `|`.
 4. It cuts the text into units, and each unit into sentences: `.toolchain/docs/prose.py.md`, *Sentences*.
 
-The form of a citation is in `.toolchain/docs/xref.py.md`, *The checks*.
+The form of a citation is in `.toolchain/docs/citations.py.md`, *The checks*.
 `words` takes the words of a sentence as `prose.py` counts them, then compares them in lower case, with no
 punctuation.
 Thus 2 sentences that follow each other never make one passage, and a table cell is a sentence of its own.
 A code span holds no end of a sentence.
 
-`shared_runs` finds each run of `[dup] words` words that 2 documents or more hold.
+`shared_runs` finds each run of `[repeats] words` words that 2 documents or more hold.
 In each sentence, it joins the runs that follow or overlap each other into one passage.
 The places of a passage are the places of each of its runs, so a document can be there 2 times.
 A passage inside a longer passage does not count if the longer passage names each of its places.
@@ -50,12 +50,12 @@ One message in 2 documents is a fault, and so is a sentence that repeats the wor
 
 ## Exceptions
 
-An exception of `[[dup.exception]]` with the rule `dup` lets a group of documents share passages:
+An exception of `[[repeats.exception]]` with the rule `repeats` lets a group of documents share passages:
 `.toolchain/docs/project.toml.md`, *Exceptions*.
 A passage makes no fault if each of its places is in a document that `path` of one exception matches.
 A passage that also has a place in a different document is still a fault.
 
-`dup.py` reports the faults of an exception, for example an exception that excuses no passage, as *Exceptions* of `.toolchain/docs/project.toml.md` tells.
+`repeats.py` reports the faults of an exception, for example an exception that excuses no passage, as *Exceptions* of `.toolchain/docs/project.toml.md` tells.
 
 ## Output
 

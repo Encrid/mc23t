@@ -58,7 +58,7 @@ def check_messages(root, out, mine=None):
     for path in code:
         for line, message in messages((root / path).read_text(encoding='utf-8'), writers):
             wanted, own = pattern(message)
-            if own < settings['said']['own']:
+            if own < settings['messages']['own']:
                 continue
             count += 1
             if not re.search(wanted, written):

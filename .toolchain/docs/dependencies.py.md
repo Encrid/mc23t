@@ -1,6 +1,6 @@
-# .toolchain/tools/take.py
+# .toolchain/tools/dependencies.py
 
-`take.py` takes the dependencies of the project.
+`dependencies.py` takes the dependencies of the project.
 `fetch.py` and `build.py` run it. It does not run alone.
 
 ## Functions

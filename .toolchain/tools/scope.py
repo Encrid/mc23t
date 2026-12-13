@@ -14,7 +14,7 @@ CODE = TOPS + ('tools/',)
 BUILT = (CONFIG, '.toolchain/tools/', '.toolchain/runtime/')
 PROJECT = '.toolchain/project.toml'
 FILES = ('.toolchain/toolchain.toml', PROJECT, '.toolchain/graph.zig', 'project.py')
-CHECKED = ('check', 'dup', 'prose', 'style')
+CHECKED = ('check', 'repeats', 'prose', 'style')
 
 
 def stated(root, path):

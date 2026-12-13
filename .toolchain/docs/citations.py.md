@@ -1,15 +1,15 @@
-# .toolchain/tools/xref.py
+# .toolchain/tools/citations.py
 
-`xref.py` checks that the documents of the project cite only what is there.
+`citations.py` checks that the documents of the project cite only what is there.
 A document is a file `.md` of the project that `ours` gives.
 
 ```sh
-python .toolchain/tools/xref.py [--root <folder>]
+python .toolchain/tools/citations.py [--root <folder>]
 ```
 
 ## The checks
 
-`xref.py` does these checks on each document:
+`citations.py` does these checks on each document:
 
 1. Each path names a file of the project.
 2. Each citation names a document of the project, and a heading of that document.
@@ -18,8 +18,8 @@ python .toolchain/tools/xref.py [--root <folder>]
 A path is a code span that holds only folders and the name of a file, with `/` between them, for example `.toolchain/tools/shared.py`.
 The name of the file has an extension.
 The first folder is a folder of the layout: `.github`, `.toolchain`, `docs`, `include`, `src`, `tests`, `third_party` or `tools`.
-Thus `xref.py` does not check a folder, a path in `build`, a name with no folder, or a pattern with `*` or `<`.
-`xref.py` looks for the file of a path or of a citation on the disk. Thus a path can name a file of `tests`.
+Thus `citations.py` does not check a folder, a path in `build`, a name with no folder, or a pattern with `*` or `<`.
+`citations.py` looks for the file of a path or of a citation on the disk. Thus a path can name a file of `tests`.
 
 A citation is a code span, a comma, a space, and a heading between two asterisks.
 A reference is a heading between two asterisks, with no citation before it.

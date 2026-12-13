@@ -165,17 +165,17 @@ These keys are the tags and the limits of the documents. The check of the docume
 | `paragraph` | The maximum number of sentences in a paragraph, in an item of a list and in a cell of a table. |
 | `description` | The maximum number of characters in the description of the readme. Standard Readme asks for fewer than 120. |
 
-## [dup]
+## [repeats]
 
 | Key | Value |
 | --- | --- |
-| `words` | The minimum number of words of a passage that `.toolchain/tools/dup.py` reports. |
+| `words` | The minimum number of words of a passage that `.toolchain/tools/repeats.py` reports. |
 
-## [said]
+## [messages]
 
 | Key | Value |
 | --- | --- |
-| `own` | The minimum number of own characters of a format that `.toolchain/tools/said.py` checks. |
+| `own` | The minimum number of own characters of a format that `.toolchain/tools/messages.py` checks. |
 
 ## [branches]
 

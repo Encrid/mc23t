@@ -23,7 +23,7 @@ Each record gives a decision of the project: its conclusion, and the options tha
 
 ### The checks do not read tests
 
-Conclusion: no check reads `tests`, as `docs/contributing/tests.md` tells. `style.py`, `c23.py` and `text.py` follow it.
+Conclusion: no check reads `tests`, as `docs/contributing/tests.md` tells. `style.py`, `c23.py` and `content.py` follow it.
 
 | Rejected option | Reason |
 | --- | --- |
@@ -67,7 +67,7 @@ Conclusion: the tools use only the zig that `fetch` unpacks from an archive whos
 
 ### The parts of the template that a project leaves out
 
-Conclusion: `[check] without` names `cla`, `licence` or `workflows`, and `[check] ignore` names the folders that no check reads. A project does not edit the tools for them.
+Conclusion: `[check] without` names `cla`, `license` or `workflows`, and `[check] ignore` names the folders that no check reads. A project does not edit the tools for them.
 
 | Rejected option | Reason |
 | --- | --- |
@@ -264,3 +264,39 @@ Thus the tools were divided into smaller functions, and about 40 functions took 
 | A linter such as `ruff` or `flake8`. | The tools use only the standard library, and each machine of a target runs them. A linter is a program to pin and fetch for each machine. |
 | A limit of the lines of a file. | A file of a tool holds one job. A case of the limit needs a fixture of more than 1000 lines. |
 | The C limits of 80 columns and 20 lines. | The tools are Python, with deeper names. These limits would divide a function that does one job. |
+
+### The names of the tools
+
+Conclusion: the name of each tool tells its job. The tables and the switches of a tool take its name.
+
+| Old | New |
+| --- | --- |
+| `said.py`, `[said]` | `messages.py`, `[messages]` |
+| `cover.py` | `public_names.py` |
+| `text.py` | `content.py` |
+| `take.py` | `dependencies.py` |
+| `runner.py` | `ci_setup.py` |
+| `licence.py`, `[check] without = ["licence"]` | `license.py`, `[check] without = ["license"]` |
+| `dup.py`, `[dup]`, `[[dup.exception]]` with the rule `dup` | `repeats.py`, `[repeats]`, `[[repeats.exception]]` with the rule `repeats` |
+| `xref.py` | `citations.py` |
+
+| Rejected option | Reason |
+| --- | --- |
+| Keep the old names. | A name such as `take` or `cover` does not tell the job, and `runner.py` is easy to confuse with `[build] runner`. |
+| Rename only the files, and keep the tables. | A table with the old name of its tool is a second name to learn. |
+
+### The update of a copy
+
+Conclusion: a project that uses the template takes a release of `mc23t` as a whole. The update is done when each of these is true:
+
+1. The files of the template are the same as in the tag of the release. These are `project.py`, the workflows, and the folders `tools`, `docs` and `runtime` of `.toolchain`.
+   `graph.zig`, `toolchain.toml` and `header.txt` of `.toolchain` are files of the template too.
+2. The guides of the template in `docs/contributing` are the same as in the tag. A project adds only its tables below them, as `needs.md` tells.
+3. The project keeps its own files: `.toolchain/project.toml`, `.toolchain/config`, its guides of `[check] guides`, and its exceptions.
+4. The project applies each step of the list of changes in the notes of the release.
+5. `check`, `test`, `test --break` and the workflow `ci` pass on the project. Each exception of the project states its reason.
+
+| Rejected option | Reason |
+| --- | --- |
+| Merge each change of the template by hand. | The copies then drift, as the audit found: 7 tools were behind in 3 copies. |
+| Keep project changes in the files of the template. | A change of a tool that a project needs goes into `mc23t` first. Then each copy takes it. |

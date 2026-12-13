@@ -116,8 +116,8 @@ In a quote, write `<name>` in place of a conversion such as `%s`.
 ## Each fact in one place
 
 A document states each fact one time. Another document cites it: *Citations*.
-The check refuses a run of `[dup] words` words or more that 2 documents share, as `.toolchain/docs/dup.py.md` tells.
-An exception with the rule `dup` lets a group of documents share passages: `.toolchain/docs/project.toml.md`, *Exceptions*.
+The check refuses a run of `[repeats] words` words or more that 2 documents share, as `.toolchain/docs/repeats.py.md` tells.
+An exception with the rule `repeats` lets a group of documents share passages: `.toolchain/docs/project.toml.md`, *Exceptions*.
 
 ## Characters
 

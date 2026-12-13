@@ -22,7 +22,7 @@ The layout allows only the paths of this table.
 | `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/cla.yml`, `.github/workflows/warm.yml` | Needed, unless `[check] without` names `workflows`. `.github/workflows/cla.yml` is also not needed if it names `cla`. `.toolchain/docs/workflows.py.md` tells what they run. |
 | `.gitattributes`, `.gitignore` | Needed. |
 | `cla.md` | Needed, unless `[check] without` names `cla`. |
-| `LICENSES/AGPL-3.0-only.txt` | Needed, unless `[check] without` names `licence`. The REUSE specification names the folder `LICENSES` and the file. |
+| `LICENSES/AGPL-3.0-only.txt` | Needed, unless `[check] without` names `license`. The REUSE specification names the folder `LICENSES` and the file. |
 | `project.py`, `.toolchain/project.toml`, `readme.md` | Needed. |
 | `architecture.md` | The map of the project. |
 | `toolchain.yml` in `.github/workflows` | The workflow of the template, which runs the cases of the toolchain. A project does not need it, so this document names no path of it. |
