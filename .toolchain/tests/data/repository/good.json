@@ -19,6 +19,10 @@
     "state": "active"
    },
    {
+    "path": ".github/workflows/pull_request.yml",
+    "state": "active"
+   },
+   {
     "path": ".github/workflows/release.yml",
     "state": "active"
    },
@@ -108,6 +112,9 @@
        "context": "toolchain (aarch64-windows-gnu, windows-11-arm, arm64)"
       },
       {
+       "context": "description"
+      },
+      {
        "context": "cla"
       }
      ],
@@ -173,6 +180,9 @@
       },
       {
        "context": "toolchain (aarch64-windows-gnu, windows-11-arm, arm64)"
+      },
+      {
+       "context": "description"
       },
       {
        "context": "cla"

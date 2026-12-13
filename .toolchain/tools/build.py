@@ -207,7 +207,8 @@ def artifact_step(plan, index, makers, values, staging):
     args += [arg('made', makers[path]) if path in makers else arg('file', path.as_posix())
              for path in ([] if missing else links)]
     args += [arg('folder', maker) for maker in inputs]
-    read_files = [(root / source).as_posix() for source in mine['sources']] + expanded(mine.get('runtime', []), mine)
+    read_files = [(root / source).as_posix() for source in mine['sources']]
+    read_files += expanded(mine.get('runtime', []) + mine.get('guard', []), mine)
     args += [arg('input', Path(root / item).as_posix()) for item in read_files]
     args += [arg('text', 'unlinked' if missing else 'steps'), arg('output', Path(mine['output']).name)]
     step = {'name': 'a%d' % index, 'program': Path(sys.executable).as_posix(), 'cwd': root.as_posix(), 'args': args}
