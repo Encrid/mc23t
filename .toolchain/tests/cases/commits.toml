@@ -114,8 +114,15 @@ claims = { status = 0, line = ["no fault in 1 commits"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+main", "@dev", "fix(sum): grow the sum", "@main", "*dev:Merge branch dev into main", "@dev", "+topic", "Correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
 
 [[case]]
-name = "commits.py on a machine with no git stops before it runs git"
+name = "commits.py --commits on a machine with no git stops before it runs git"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--commits", "HEAD"]
+env = { PATH = "{case}" }
+claims = { status = 1, line = ["commits.py: no program git"], lacks = ["Traceback"] }
+false = { env = {} }
+
+[[case]]
+name = "commits.py on a machine with no git has no commit to check, and passes"
 run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}"]
 env = { PATH = "{case}" }
-claims = { status = 1, line = ["commits.py: no program git"] }
+claims = { status = 0, line = ["no fault in 0 commits"], lacks = ["Traceback"] }
 false = { env = {} }
