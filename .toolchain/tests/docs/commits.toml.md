@@ -21,7 +21,8 @@ The cases of a pull request run `commits.py --event` on a file of `.toolchain/te
 | `order.json` | The heading `Reason` before `Change`. |
 
 The commits do not use the configuration of git of the machine: `GIT_CONFIG_GLOBAL` names a file that is not there, and `GIT_CONFIG_NOSYSTEM` is set.
-The cases of `--hook` and `--message` set the same 2 variables in `env`, as `commits.py` reads `core.commentChar` and `commit.cleanup`.
+The cases of `--hook` and `--message` set the same 2 variables in `env`. Their true runs stop before any call of git.
+Their false variants read a message, so `commits.py` reads `core.commentChar` and `commit.cleanup` there.
 The author of the commits is `c23`, with the address `c23@example.com`.
 
 | Case | Claim | False variant |
