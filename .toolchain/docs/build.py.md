@@ -44,6 +44,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `join(args)` | Runs the command `join`, as *The join* tells. |
 | `sanitizer(config, home, target)` | Gives the path of `clang` of the pinned LLVM for `--sanitize`: *Sanitizers*. |
 | `sanitized(argv, values)` | Gives a command of `zig cc` as a command of `clang` with the sanitizers: *Sanitizers*. |
+| `caches_of(config, root)` | Gives the variables of the caches of zig: `caches` of `shared.py`, with `[build] cache` of `config`. A folder in `root` is a path from `root`. |
 | `prepared(args, here)` | Gives the configuration and the variables, as steps 1 to 8 of *build* tell. It sets the variable `paths` with `path_defines`, and with `--sanitize` the variable `clang`. |
 | `ready(args, here)` | Does the steps 1 to 10 of *build*, and gives the configuration and the variables. |
 | `made(config, values, tree, tests)` | Builds each artifact and writes `package.txt`: step 11 of *build*. It gives the name and the files of each artifact. With `tests` false, it skips an artifact with `test = true`. |
@@ -71,7 +72,8 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 3. It stops if no target runs here and `--target` is not given: `no target runs on <system> <machine>: name one`.
 4. It stops if the configuration does not have the target: `no target <target>; the targets: <targets>`.
 5. With `here`, it stops if the target is not the target of this machine.
-6. It sets the caches of zig to `[build] cache` of `HERE`.
+6. It sets the caches of zig to `[build] cache` of `HERE`, with `caches_of`. The settings of the machine can move the global one: `.toolchain/docs/project.py.md`, *The settings of one machine*.
+   Then it makes that folder with `cache_made` of `shared.py`.
 7. It stops if the pinned zig is not there: `zig <version> is neither fetched nor on the path`.
 8. It makes the variables, and checks the parts. With `--part`, it keeps the parts of `needed`. `prepared` does the steps 1 to 8.
 9. It checks that each source is fetched.
