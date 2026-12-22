@@ -24,6 +24,10 @@ A tool that reads the output of a tool reads it as UTF-8.
 
 | Function | Result |
 | --- | --- |
+| `user_caches()` | Gives the cache folders of the user: `.toolchain/docs/project.py.md`, *The settings of one machine*. |
+| `local(root)` | Gives the folder of `zig_global_cache` in the file `toolchain.local.toml` of the folder `.toolchain/config` of `root`, a whole path. The path is not the home folder, and not in a cache folder of `user_caches`. It does not make it. Gives none with no file or no key. It stops with a message of `.toolchain/docs/project.py.md`, *The settings of one machine*. |
+| `cache_made(folder)` | Makes the folder of the global cache. An error of the system stops the run with the path: `.toolchain/docs/project.py.md`, *The settings of one machine*. |
+| `caches(root, cache)` | Gives the folder of each variable of `CACHES`: `global` and `local` in `cache` of `root`. The folder of `local(root)` replaces the global folder. |
 | `die(why)` | Stops the tool with the message `<tool>: <why>`, where `<tool>` is the file name of the tool. |
 | `known(table, what, where)` | Gives `table`. It stops if `table` has a key that `KEYS[what]` does not have. |
 | `merged(into, more, name, whence, above)` | Adds the keys of `more`, the file `name`, to `into`, as the section *The configuration* tells. `whence` gives the file of each key. |

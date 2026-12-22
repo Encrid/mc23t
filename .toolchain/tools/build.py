@@ -17,7 +17,6 @@ import fetch
 import shared
 from shared import die, expand, expanded, files, known, located, run, sha256
 
-CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
 INPUT = '\x01input\x01'
 STAGE = 'stage'
@@ -260,7 +259,7 @@ def run_graph(values, steps, root, out):
     text = json.dumps({'steps': steps}, sort_keys=True)
     if not graph.is_file() or graph.read_text(encoding='utf-8') != text:
         graph.write_text(text, encoding='utf-8')
-    caches = {name: str(root / os.environ[name]) for name in CACHES}
+    caches = {name: str(root / os.environ[name]) for name in shared.CACHES}
     run([values['zig'], 'build', '-j%d' % values['jobs'], '--build-file',
          (shared.HERE / '.toolchain' / 'graph.zig').as_posix(), '--prefix', out.as_posix(),
          '-Dgraph=' + graph.as_posix()], values['root'], dict(os.environ, **caches))
@@ -570,6 +569,14 @@ def sanitized(argv, values):
     return kept + SANITIZERS
 
 
+def caches_of(config, root):
+    root, found = Path(root).resolve(), {}
+    for name, path in shared.caches(shared.HERE, config['build']['cache']).items():
+        path = path.resolve()
+        found[name] = str(path.relative_to(root) if path.is_relative_to(root) else path)
+    return found
+
+
 def prepared(args, here=False):
     config = shared.config_of(args.root, getattr(args, 'toolchain', False))
     home = shared.this_target(config['targets'])
@@ -578,9 +585,10 @@ def prepared(args, here=False):
         die('no target %s; the targets: %s' % (target, ' '.join(config['targets'])))
     if here and target != home:
         die('%s does not run here: build it, and test it where it runs' % target)
-    cache, root = (shared.HERE / config['build']['cache']).resolve(), Path(args.root).resolve()
-    cache = cache.relative_to(root) if cache.is_relative_to(root) else cache
-    os.environ.update({name: str(cache / leaf) for name, leaf in CACHES.items()})
+    os.environ.update(caches_of(config, args.root))
+    given = shared.local(shared.HERE)
+    if given:
+        shared.cache_made(given)
     zig = fetch.zig_found(config['zig']) or die('zig %s is not fetched: run fetch' % config['zig']['version'])
     values = shared.variables(config, args, target, zig)
     if getattr(args, 'sanitize', False):
