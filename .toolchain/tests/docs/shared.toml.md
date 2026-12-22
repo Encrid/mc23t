@@ -9,6 +9,7 @@ Each case runs `.toolchain/tests/data/shared/drive.py`, which calls 1 function o
 | `drive.py tag <tag>` | `arguments()` with `--tag <tag>` | `part <part>`, or `part none` for the tag of the project. |
 | `drive.py split <text>` | `split_top(<text>, ',')` | The parts with `|` between them. |
 | `drive.py repository <root>` | `repository(<root>)` | `a repository: True` or `a repository: False`. |
+| `drive.py folded <path>`, `drive.py kept <path>` | `folded(<path>)` with `FOLD` true or false, on each system | `folded <text>` or `kept <text>`. |
 
 The cases of the settings of one machine run `.toolchain/tests/data/shared/localed.py <mode> <case> <name> <text>`.
 It sets `HOME` and `USERPROFILE` to `<case>/user`, and removes `LOCALAPPDATA` and `XDG_CACHE_HOME`. Thus the home folder and its cache folders are in the case on each host.
@@ -20,7 +21,7 @@ The text `<latin-1>` writes a setting with a byte that is not UTF-8. Then:
 | `local` | `local(<case>/here)` | `local: <folder>`, or the message that stops it. |
 | `local-appdata`, `local-xdg` | `local` with `LOCALAPPDATA` or `XDG_CACHE_HOME` set to `<case>/set` | As `local`. |
 | `nohome` | `local` with no `HOME`, `USERPROFILE`, `HOMEDRIVE` or `HOMEPATH`, and a stand-in of `Path.home` that raises `RuntimeError` | As `local`. |
-| `local-case`, `local-case-flipped` | `local`, then `another case: refused` or `taken`, and if that is what this system wants: refused on Windows and macOS, taken on Linux. `local-case-flipped` turns `FOLD` of `shared.py` the other way first | The line. |
+| `local-case`, `local-case-flipped` | `local`, then `another case: refused` or `taken`, and if that is what this system wants. On Windows and macOS that is the stop with the full line of the cache folder, which it prints. On Linux it is no stop. `local-case-flipped` turns `FOLD` of `shared.py` the other way first | The message of a stop, and the line. |
 | `local-unreadable` | `local`, with a stand-in of `Path.read_text` that raises `PermissionError` for `toolchain.local.toml` | As `local`. |
 | `prepared` | `prepared` of `build.py` on mc23t, with `local` of `<case>/here` | `global: <folder>` of `ZIG_GLOBAL_CACHE_DIR`, and `made: True` when the folder is there. `<case>` and `<root>` stand for the folders. |
 | `config` | `config_of(<case>/here, True)` | `in the configuration: True` when `[build]` holds `zig_global_cache`. |
@@ -66,3 +67,5 @@ Each refusal of a cache folder claims the full line, with the path of the case.
 | a setting of the machine that cannot be read is refused | `local-unreadable`: `.toolchain/config/toolchain.local.toml cannot be read: Permission denied`. | `local` with the same file: taken. |
 | a machine with no known home folder stops with a message | `nohome`: `the home folder of the user is not known (Could not determine home directory.): set HOME, or USERPROFILE on Windows`, and no line `Traceback`. `Path.home` raises on each system only with a stand-in, as Linux and macOS read the home folder of the user database. | `local` with the same file: taken. |
 | a cache folder in another case is refused on Windows and macOS, and taken on Linux | `local-case` with `<case>/user/library/caches/zig`: `as this system wants: True`. Their file systems compare names with no regard to case by default. | `local-case-flipped`: the other compare gives `False`. |
+| folded gives a path with no regard to case when FOLD is true | `drive.py folded A/B`: `folded a/b`, on each system. | `kept A/B`. |
+| folded keeps the case of a path when FOLD is false | `drive.py kept A/B`: `kept A/B`, on each system. | `folded a/b`. |
