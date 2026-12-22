@@ -50,6 +50,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `build(args, here, tests)` | Does all the steps of a build. With `here`, it stops if the target does not run here. With `tests` false, it builds no test artifact. |
 | `main()` | Runs the commands `build`, `pack` and `join`. It builds only the shippable artifacts, composes the deliverable, and after a `pack` makes the zip and proves the package. |
 | `shadowed(name, inputs, folders)` | Stops if 2 inputs have the same name. It also stops if a file of `folders` has the name of an input: *The inputs*. |
+| `headers_reached(name, kind_name, kind)` | Stops if a step of the kind has `{flags}` with no `{inputs}`: *The inputs*. |
 | `named_in(folder, leaf)` | Gives the files of `folder` whose name is `leaf`, with no regard to case. |
 | `searched(folders)` | Gives `-I<folder>` and `--embed-dir=<folder>` for each folder. |
 | `read(artifact, mine)` | Gives the files that an artifact reads with `#include` or `#embed`: its `inputs`. |
@@ -177,6 +178,12 @@ Each input is an input of the step: `zig build` makes it before, and runs the st
 Thus a header that a step makes is there before each compile that includes it, also in a clean folder.
 Give the header in `inputs`, and include it by its name, for example `#include "cut.h"`.
 A path such as `{out}/cuts/x.h` in a define or in `-include` is not an input, so no step comes before it.
+
+Give such a header in `inputs`, and its name in `-include`, for example `flags = ["-include", "cut.h"]`.
+Then each step that has `{flags}` needs `{inputs}` too, for example a link step that compiles a source of a tree.
+With `-include` in the `flags` of an artifact with `inputs`, `planned` refuses a kind with such a step: `<name>: a flag -include can name a made input, and a step of the kind <kind> has {flags} with no {inputs}`.
+The link of `program` has `{inputs}` for this reason.
+
 Only the folders of `inputs` are given as `-I`. Thus a made header that only a different made header includes must be in `inputs` too.
 
 The compile looks for a header first in the folder of the source. Then it looks in the folders of `{include}`, then of `{inputs}`, and last of the system.
