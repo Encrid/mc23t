@@ -8,7 +8,7 @@ from pathlib import Path
 ROW = '    { name = "long %d", in = "%s", claims = { has = ["%s"] }, false = "none" },\n'
 TABLE = '''[[case]]
 name = "long"
-run = ["{python}", "-c", "import sys\\nfor at, line in enumerate(sys.stdin, 1):\\n    print('row %%d:' %% at)\\n    print(line.strip() * 10)"]
+run = ["{python}", "-c", "import sys\\nfor at, line in enumerate(sys.stdin, 1):\\n    print('row %%d:' %% at)\\n    print(line.strip() * 10)\\n    print('row %%d done' %% at)"]
 claims = { status = 0 }
 rows = [
 %s]

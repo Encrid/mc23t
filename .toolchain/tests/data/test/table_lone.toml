@@ -1,7 +1,7 @@
 [[case]]
 name = "greet"
 alone = true
-run = ["{python}", "-c", "import sys\nopen(sys.argv[1] + '/ran.txt', 'w').write('ran')\nfor at, line in enumerate(sys.stdin, 1):\n    print('row %d:' % at)\n    print('hello, ' + line.strip())", "{case}"]
+run = ["{python}", "-c", "import sys\nopen(sys.argv[1] + '/ran.txt', 'w').write('ran')\nfor at, line in enumerate(sys.stdin, 1):\n    print('row %d:' % at)\n    print('hello, ' + line.strip())\n    print('row %d done' % at)", "{case}"]
 claims = { status = 0 }
 rows = [
     { name = "greet writes the name that it gets", in = "Ada", claims = { line = ["hello, Ada"] }, false = "Bob" },

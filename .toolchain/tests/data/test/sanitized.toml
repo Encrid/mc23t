@@ -1,17 +1,29 @@
 [[case]]
 name = "sanitizer 0"
-run = ["{python}", "-c", "print('==1==ERROR: AddressSanitizer: heap-buffer-overflow'); print('done')"]
+run = ["{python}", "-c", "import sys; print(sys.argv[1]); print('done')", "==1==ERROR: AddressSanitizer: heap-buffer-overflow"]
 claims = { status = 0, line = ["done"] }
 false = { run = ["{python}", "-c", "print('none')"] }
 
 [[case]]
 name = "sanitizer 1"
-run = ["{python}", "-c", "print('main.c:3:5: runtime error: signed integer overflow'); print('done')"]
+run = ["{python}", "-c", "import sys; print(sys.argv[1]); print('done')", "main.c:3:5: runtime error: signed integer overflow"]
 claims = { status = 0, line = ["done"] }
 false = { run = ["{python}", "-c", "print('none')"] }
 
 [[case]]
 name = "sanitizer 2"
-run = ["{python}", "-c", "print('==1==ERROR: LeakSanitizer: detected memory leaks'); print('done')"]
+run = ["{python}", "-c", "import sys; print(sys.argv[1]); print('done')", "==1==ERROR: LeakSanitizer: detected memory leaks"]
+claims = { status = 0, line = ["done"] }
+false = { run = ["{python}", "-c", "print('none')"] }
+
+[[case]]
+name = "sanitizer 3"
+run = ["{python}", "-c", "import sys; print(sys.argv[1]); print('done')", "prog: main.c:3: main: Assertion `x > 0' failed."]
+claims = { status = 0, line = ["done"] }
+false = { run = ["{python}", "-c", "print('none')"] }
+
+[[case]]
+name = "sanitizer 4"
+run = ["{python}", "-c", "import sys; print(sys.argv[1]); print('done')", "Assertion failed: x > 0, file main.c, line 3"]
 claims = { status = 0, line = ["done"] }
 false = { run = ["{python}", "-c", "print('none')"] }

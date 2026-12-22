@@ -1,6 +1,6 @@
 [[case]]
 name = "words"
-run = ["{python}", "-c", "import sys\nfor at, line in enumerate(sys.stdin, 1):\n    print('row %d:' % at)\n    print('\\n'.join(line.split()))"]
+run = ["{python}", "-c", "import sys\nfor at, line in enumerate(sys.stdin, 1):\n    print('row %d:' % at)\n    print('\\n'.join(line.split()))\n    print('row %d done' % at)"]
 claims = { status = 0 }
 rows = [
     { name = "the answer has 1 line more than the file", in = "one two", claims = { output = "said/one.txt" }, false = "two" },
