@@ -79,10 +79,12 @@ The gate runs the fixed seeds only. Thus its verdict is the same on each run.
 When a seed fails, `test` writes the seeds that fail after the verdict. Write each one in the `seeds` of the case, then fix the code.
 Thus a failed seed becomes a fixed case of each later run.
 
-When a rule case fails, `test` keeps the file of its seeds and names it after the verdict. Thus a seed that no line names, for example after a crash, is still there.
+Each run of `test` writes its seeds into its own folder: `<build>/tmp/seeds/<run>`, with the date, the time and the process. `test` removes the folder only when each case of the run passes.
+When a rule case fails, its file stays, and the verdict names it. Thus a seed that no line names, for example after a crash, is still there.
 `--seeds` stops if no case of the run states `seeds`: `--seeds adds seeds to the rule cases, and no case of the run states seeds`.
 
-`test` stops if a case states `seeds` and no text of the case holds `{seeds}`: `<file>: the case <name> states seeds, and no text of it holds {seeds}`.
+`test` stops if a case states `seeds` and its `run` does not hold `{seeds}`: `<file>: the case <name> states seeds, and its run does not hold {seeds}`.
+Only the `run` of the case and the `run` of its false variant can hold `{seeds}`. Else `test` stops: `<file>: the case <name> holds {seeds} outside its run and the run of its false variant`.
 `.toolchain/docs/test.py.md`, *Rule cases* tells how `test` gives the seeds and judges the run.
 
 ## The rules of the needs
@@ -160,7 +162,10 @@ rows = [
 - A row has a name, its input `in`, its claims, and its false input `false`. A row needs each one.
 - `test` writes the input of each row on one line of the standard input of the command, in the order of the table. Thus an input is one line.
 - `test` reads the answers while it writes the inputs. Thus a table can be longer than a pipe holds.
-- Before its answer to a line, the program writes the line `row <n>:`, with the number of the line from 1. `test` cuts the answers at these lines. Thus an answer can hold empty lines.
+- Before its answer to a line, the program writes the line `row <n>:`, with the number of the line from 1. After the answer, it writes the line `row <n> done`. Thus an answer can hold empty lines.
+- `test` reads the lines between `row <n>:` and `row <n> done` as the answer. Spaces around the 2 lines do not count.
+- A row whose answer has no line `row <n> done` has no answer: `has no answer: the command ended at this row`. Thus a crash in a row never gives an empty answer that passes.
+- When the command ends with a signal or a crash, the last answer is no answer too. A status from 0 to 255 is a normal end.
 - After each answer, the program flushes its output. The program ends when its input ends.
 - `test` gives each command the variable `PYTHONUNBUFFERED` with the value `1`, so a Python program writes each line at once. The `env` of a case can remove it.
 - The numbers of the answers must be 1, 2, 3 and on, in order. Else each row fails: `is in a run whose answers are not row 1: to row <n>: in order`.
@@ -282,7 +287,9 @@ The output is the text that the command writes to its output and to its errors.
 A refusal is a line of the output that tells of an error or a refused input, for example `greet: refused: no name`.
 `[test] refusal` of `.toolchain/project.toml` is a regular expression. Each line of the output that it matches is a refusal.
 The default is none: `test` then reads no refusal.
+
 The template states the first line of a crash of Python, and the lines of AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer: `ERROR: AddressSanitizer`, `ERROR: LeakSanitizer` and `runtime error:`.
+It also states the lines of a failed `assert` of C: `Assertion <text> failed.` of glibc, and `Assertion failed:` of mingw.
 A project adds the texts of its own errors and refusals to the pattern.
 
 A refusal that no claim names fails the case: `refused, and no claim names it: <line>`. In a table, each row fails.
@@ -292,14 +299,17 @@ Only a text of `refused` names a refusal: the line holds the text. `test` replac
 A text of `line`, `has`, `order`, `matches` or `output` names no refusal. Thus a claim that holds a short text, such as `(`, does not hide a crash.
 
 In a table, a refusal in the answer of a row needs a text of `refused` of that row or of the table.
-A refusal outside each answer needs a text of the table. Such a line comes before the first answer, or from the helper.
+A refusal outside each answer needs a text of the table. Such a line comes before the first answer, after the last answer, or from the helper.
 
 With `--break`, a false variant that fails only by a refusal fails: `fails only by a refusal, not by its claim: <line>`.
 The claim did not decide that verdict, so the false variant proves nothing.
 
 A false input that must cause a refusal names it: `refused` in the `false` of a case, or `refused` of a row. The `refused` of a row names only the refusals of its own answer.
 In a world of `--break`, a true row with a refusal in its answer fails too: `refused, and no claim names it: <line>`.
-A refusal outside each answer goes to each false row that has no answer: the command stopped there. If each false row has an answer, it goes to each false row that failed by its claim.
+
+For a refusal outside each answer, `test` looks for the false row that causes it, as for a lost answer: *The masks of a table*.
+That row fails only by a refusal. If the refusal comes also with no false row, each row fails: `refused, and no claim names it: <line>`.
+If no 1 row alone causes it, each false row of the world fails only by a refusal.
 
 ## Variables
 

@@ -13,8 +13,9 @@ RUNS = []
 def raced(config, values, outputs, group, where, case, broken, count, counted, failing, order):
     RUNS.append(sorted(broken))
     mutes = sys.argv[2] == 'all' and 0 in broken
-    return [(True, 'fails, as it must') if at in broken else (False, 'differs') if mutes and at > 0
-            else (True, 'as written') for at in order], [(0, where)]
+    alone = sys.argv[2] == 'alone'
+    return [(True, 'fails, as it must') if at in broken else (False, 'differs') if mutes and at > 0 or alone and at == 1
+            else (True, 'as written') for at in order], [(0, where)], []
 
 
 def main():

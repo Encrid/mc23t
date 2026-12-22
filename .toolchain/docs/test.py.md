@@ -25,7 +25,8 @@
 | `refusal_of(config)` | Gives the pattern of `[test] refusal`, or nothing. A value that is no text, or no regular expression, stops the run: `[test] refusal is a regular expression that matches a line of output that names a refusal`. |
 | `named_of(claims, values)` | Gives the texts of `refused` of the claims, with the variables replaced. |
 | `unclaimed(config, said, texts)` | Gives each refusal of the output that no text of `texts` names: *Refusals*. |
-| `answers_of(said)` | Cuts the output of a table at each line `row <n>:`. It gives the text before the first such line, the answer after each line, and the numbers of the lines. |
+| `abnormal(code)` | Tells if a status is no normal end: a signal, or a number past 255, such as a crash of Windows. |
+| `answers_of(said, code)` | Cuts the output of a table at the lines `row <n>:` and `row <n> done`. It gives the text outside each answer, the answers, and the numbers of the lines `row <n>:`. An answer with no end, and each answer after it, goes to the text outside. With `abnormal`, so does the last answer. |
 | `source_of(item, outputs, values)` | Gives the file of an artifact, or a file of the project. |
 | `place_files(use, outputs, values)` | Fills the `folders` of a case with `place_file`, and then writes its `files`. It removes a file first, so that it never writes into a linked file. It gives the stamp of each file that it linked. |
 | `place_file(source, target, values)` | Places a file: a link to a file of the build folder, or else a copy. It removes the target first, and tells if it made a link. |
@@ -49,19 +50,21 @@
 | `answered(config, group, broken, run, rows, order)` | Gives the verdict of each row of a table from one run, as *A table* tells. |
 | `table_verdicts(founds, count)` | Gives one verdict for each row from the verdicts of the copies of a table, as *A table* tells. |
 | `run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a case or a table at the same time, in threads, and gives each run. |
-| `raced(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a table at the same time, with the rows in `order`. It gives the verdict of each row, and the output of the first copy that failed. |
+| `raced(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a table at the same time, with the rows in `order`. It gives the verdict of each row, the output of the first copy that failed, and the refusals outside each answer. |
 | `worlds_of(count, masks)` | Gives the sets of rows that get their false input in the worlds of a table: *The masks of a table*. |
-| `culprit(world, lost, flipped)` | Gives the row of `flipped` whose false input alone takes the true answer of the row `lost`, or nothing: *The masks of a table*. |
-| `lost_of(rows, at, guilty, flipped, world)` | Gives the verdict of the true row `at` that lost its answer. It keeps the row `guilty` of the world if its false input alone takes the answer. Else it calls `culprit`. |
-| `tailed(found, tail, broken, unanswered)` | Gives the refusals outside each answer to the false rows that have no answer. With no such row, it gives them to each false row that failed by its claim. |
+| `culprit(world, shows, flipped)` | Gives the row of `flipped` whose false input alone makes `shows` true for the result of its world. It first runs the world with no false row, and gives `SELF` if `shows` is true there. Else it gives nothing if no 1 row does it: *The masks of a table*. |
+| `losing(at)` | Gives the test of `culprit` for a world in which the row `at` fails. |
+| `tailing(result)` | Tells if the result of a world has a refusal outside each answer. |
+| `lost_of(rows, at, guilty, flipped, world)` | Gives the verdict of the true row `at` that lost its answer. It keeps the row `guilty` of the world if its false input alone takes the answer. Else it calls `culprit`. With `SELF`, it gives the verdict of the row in the world with no false row. |
+| `owned(found, line, owner, flipped)` | Gives the refusal `line` outside each answer to the row `owner`, if that row failed by its claim. With no owner, it gives it to each such row of `flipped`. With `SELF`, each row that passed fails: *Refusals*. |
 | `masked(config, values, outputs, group, where, case, copies, counted, failing)` | Runs the worlds of a table with `--break`, and gives the verdict of each row and the output of the first world that failed. |
 | `tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)` | With `--break`, it gives the verdicts of `masked`. Else it runs the copies of a table in its order, and then the table in the reverse order. It gives the verdict of each row, and the output of the run that failed. |
 | `verdict(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs the copies of one case at the same time, and gives their verdict. |
 | `masks_of(config)` | Gives `--masks`, else `[test] masks`, else 1. `all` gives 16. A value that is no count from 1 to 16 and not `all` stops the run: `[test] masks and --masks are a count from 1 to 16, or all`. |
-| `seeds_checked(case, path)` | Stops if `seeds` is not a list of 1 or more whole numbers from 0 to 2^63 - 1. It also stops if no text of the case holds `{seeds}`: *Rule cases*. |
+| `seeds_checked(case, path)` | Stops if `seeds` is not a list of 1 or more whole numbers from 0 to 2^63 - 1. It also stops if the `run` of the case does not hold `{seeds}`. A text other than the 2 `run` must not hold it: *Rule cases*. |
 | `seeds_added(groups, count)` | Gives the groups with `count` random seeds after the fixed seeds of each rule case. |
 | `seeds_file(values, group, index, case)` | Writes the seeds of a rule case into `<build>/tmp/seeds/<group>/<number>.txt`, and gives the variables with `{seeds}`, and the path. For another case, it gives the variables and nothing. |
-| `seeded(path, named, ends, broken)` | Removes the file of the seeds of a case that passed. For a rule case that failed, it keeps the file, and adds to the verdict the seeds that fail and the path: *Rule cases*. |
+| `seeded(path, named, ends, broken)` | For a rule case that failed, adds to the verdict the seeds that fail and the path of the file: *Rule cases*. |
 | `uses_of(config, values, running)` | Gives the uses of each group of `running`, as *The uses* tells. It stops for each fault of *The uses*. |
 | `test(config, values, outputs, groups, broken, said, copies, counted, failing, workers)` | Runs the cases of all the groups with `workers` threads, as *The workers* tells, and writes each verdict. With `said`, it writes `said.txt`. It gives the names of the cases that failed. |
 | `slow_of(config)` | Gives `[test] slow`, or 10. A value below 0, or one that is no number, stops the run: `[test] slow is a count of seconds, 0 or more`. |
@@ -152,7 +155,8 @@ A file with no case gives no group.
 - states such a call whose value is the empty text: `<path>: the case <name> makes <call> fail, and <call> gives no result, so no case can make it fail`,
 - states a `hold` that `hold_checked` refuses, also in its false variant: *The hold*,
 - states `seeds` that is not a list of 1 or more whole numbers from 0 to 2^63 - 1: `<path>: the case <name> states seeds, and seeds is a list of 1 or more whole numbers from 0 to 2^63 - 1`,
-- states `seeds`, and no text of it holds `{seeds}`: `<path>: the case <name> states seeds, and no text of it holds {seeds}`,
+- states `seeds`, and its run does not hold `{seeds}`: `<path>: the case <name> states seeds, and its run does not hold {seeds}`,
+- holds `{seeds}` in a text other than its `run` and the `run` of its false variant: `<path>: the case <name> holds {seeds} outside its run and the run of its false variant`,
 - states `systems` that is not a list of 1 or more systems of the targets: `<path>: the case <name> states systems <list>, and each must be the system of a target: <systems>`.
 
 With `tables = true` in `[test]`, `groups_of` then gives the cases of each file to `ruled`.
@@ -245,7 +249,9 @@ A case with `rows` is a table. `docs/contributing/tests.md`, *Tables*, gives its
 | A row has no claim. | `<file>: the row <name> claims nothing` |
 
 `tabled` runs the command with `raced` and `tried`. `tried` writes the inputs with `typed_rows`.
-`answered` cuts the output with `answers_of`. An answer is the text after a line `row <n>:`, up to the next such line or the end of the output. A text before the first such line is no answer.
+
+`answered` cuts the output with `answers_of`. An answer is the text between a line `row <n>:` and the line `row <n> done`. A text outside each answer is no answer.
+An answer with no end line is no answer. When the command ends with `abnormal`, the last answer is no answer too.
 
 `claims_hold` judges the claims of a row on its answer with `holds`. The answer has no line end after its last line.
 For the claim `output`, `claims_hold` adds that line end, and compares the answer with the text of the file. Thus the file of a row is the lines of its answer, each with its line end.
@@ -285,7 +291,8 @@ The count of bits is `masks_of`, but at most the bits of the number of the last 
 With 16 bits, 2 rows that differ in any bit of their numbers run apart in 1 world or more: `--masks all`.
 
 A row passes only if it passes in each world. When a true row fails with `differs` or `has no answer`, `culprit` looks for the cause.
-It runs the world again with half of the false rows, and keeps the half that still takes the answer, until 1 row is left.
+First it runs the world with no false row. If the row fails there too, the row fails by itself, with its verdict of that world.
+Else it runs the world again with half of the false rows. It keeps the half that still takes the answer, until 1 row is left.
 
 Then the verdict is `loses its true lines in the world where the row "<row>" runs its false input`.
 When no 1 row alone takes the answer, the verdict names each false row of the world: `loses its true lines in the world where the rows <rows> run their false input`.
@@ -331,7 +338,7 @@ A claim `refused` holds as a claim `has` does.
 `judged` gives the output of the run to `unclaimed`, with the texts of `refused` of the claims and of `meant_of`.
 `unclaimed` gives each line that the pattern of `refusal_of` matches, and that no such text names, as `docs/contributing/tests.md`, *Refusals* tells.
 `answered` gives each answer to `unclaimed` with the texts of the table, of its row, and of the false input of that row.
-It also gives the text before the first answer and the output of the helper to `unclaimed`, with the texts of the table. `tailed` takes the result.
+It also gives the text outside each answer and the output of the helper to `unclaimed`, with the texts of the table. `masked` gives the result to `culprit` and `owned`.
 
 | Run | Verdict |
 | --- | --- |
@@ -340,7 +347,8 @@ It also gives the text before the first answer and the output of the helper to `
 | A false variant whose claims are false and whose output has such a line | `fails only by a refusal, not by its claim: <line>` |
 | A row with its false input whose claims are false, with such a line in its answer | `fails only by a refusal, not by its claim: <line>` |
 | A row with its true input in a world of `--break`, with such a line in its answer | `refused, and no claim names it: <line>` |
-| A false row of `tailed`, with such a line outside each answer | `fails only by a refusal, not by its claim: <line>` |
+| The false row that `culprit` finds for such a line outside each answer | `fails only by a refusal, not by its claim: <line>` |
+| Each row, when such a line outside each answer comes also in the world with no false row | `refused, and no claim names it: <line>` |
 
 A verdict of a run that did not end in time, or that wrote into the build output, comes first.
 
@@ -354,7 +362,9 @@ With `--seeds <count>`, `seeds_added` adds that count of random seeds after the 
 When a rule case fails in a run with no `--break`, `seeded` reads each line `seed <n>: ` of its output.
 The verdict then ends with `: the seeds that fail are <seeds>: write them in the seeds of the case`.
 With no such line, it ends with `, and no line seed <n>: names the seed of the fault`.
-Then it ends with `; the seeds of the run are in <path>`, and the file stays. `seeded` removes the file of a case that passed.
+Then it ends with `; the seeds of the run are in <path>`, and the file stays.
+
+The path is `<build>/tmp/seeds/<run>/<group>/<number>.txt`. `<run>` is `RUN`: the date, the time and the process of the run. `main` removes the folder of the run only when each case passes.
 
 ## A changed run
 
