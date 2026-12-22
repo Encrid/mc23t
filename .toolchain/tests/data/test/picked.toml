@@ -1,0 +1,18 @@
+[[case]]
+name = "plain"
+run = ["{out}/failed{exe}"]
+claims = { status = 0, line = ["a door, opened and shut"] }
+false = { run = ["{out}/failed{exe}", "keep"] }
+
+[[case]]
+name = "flipped"
+run = ["{out}/failed{exe}"]
+claims = { status = 0, line = ["a door, opened and shut"] }
+false = { fail = { malloc = 1 } }
+
+[[case]]
+name = "failing"
+run = ["{out}/failed{exe}"]
+fail = { malloc = 2 }
+claims = { status = 2, line = ["no second block"] }
+false = { fail = { malloc = 1 } }

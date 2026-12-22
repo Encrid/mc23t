@@ -25,9 +25,15 @@ It holds the parts that these runs share.
 
 A run writes all its copies again each time, into `<build>/<run>/tree.new`.
 `settled` then keeps each file of `<build>/<run>/tree` that has the same bytes, and replaces only the files that changed.
-It removes the files that the run no longer writes, and removes `tree.new`.
 The cache of zig sees a new file of the same bytes as a change, and builds its artifact again.
 Thus a file that did not change keeps its stamp, and a run after `test --build` builds nothing: `.toolchain/docs/test.py.md`, *main*.
+
+`settled` keeps each folder of `tree.new`, also an empty one, so a flag `-I` of an empty folder still names a folder.
+It removes the files and the empty folders that the run no longer writes, and removes `tree.new`.
+It compares the names exactly. Thus on Windows, a file whose name changes only in case gets its new name.
+
+A run that stops halfway leaves `tree.new`, and the next run writes it again from the start. Thus `settled` always moves a whole set of copies.
+2 runs on one build folder at the same time share `tree.new`: run them one after the other, as the lanes do.
 
 ## The test sources
 
@@ -146,7 +152,7 @@ The build of the copies embeds the files that the run builds.
 | --- | --- |
 | `tree(values, run)` | Gives the folder of the copies of a run, `<build>/<run>/tree`. |
 | `new_tree(values, run)` | Gives the folder where a run writes its copies, `<build>/<run>/tree.new`. |
-| `settled(values, run)` | Moves each copy of `new_tree` that changed into `tree`, removes from `tree` each file that `new_tree` does not hold, and removes `new_tree`: *The tree*. |
+| `settled(values, run)` | Moves each copy of `new_tree` that changed into `tree`, and makes each folder of `new_tree` in `tree`. It removes the other files and empty folders of `tree`, and removes `new_tree`: *The tree*. |
 | `file_of_location(item, state)` | Gives a location of the syntax tree the file that it is in, as `_file`. The dump writes a file only when it changes, so `state` holds the last file. |
 | `is_ours(node, root)` | Tells if a node of the top of the tree is in `src`, in `include` or in `tests`, also through the expansion of a macro. |
 | `top_node(node, root)` | Gives the node of the top of the tree that `parsed` keeps: *The syntax tree*. It gives `None` for a node that no run reads. |

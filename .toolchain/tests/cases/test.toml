@@ -1161,11 +1161,25 @@ false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/refuse
 [[case]]
 name = "--build builds the fail tree of the cases of the run, so their run builds nothing"
 run = ["{python}", "{root}/.toolchain/tests/data/test/trees.py", "{root}", "{root}/.toolchain/tests/data/fail/failed", "{case}/out", "test", "-k", "second"]
-claims = { status = 0, has = ["and the trees fail"], line = ["the fail tree after --build: there", "the run kept the fail tree"] }
+claims = { status = 0, has = ["and the trees fail", "the run ended with 0: "], line = ["the fail tree after --build: there", "the run kept the fail tree"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/test/trees.py", "{root}", "{root}/.toolchain/tests/data/fail/failed", "{case}/out", "build", "-k", "second"] }
 
 [[case]]
 name = "--build with --branches and --leaks builds their trees too"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--build", "--branches", "--leaks"]
-claims = { status = 0, has = ["branches, leaks"], lacks = ["as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--build"] }
+run = ["{python}", "{root}/.toolchain/tests/data/test/built_trees.py", "{root}", "{root}/.toolchain/tests/data/fail/rowed", "{case}/out", "--build", "--branches", "--leaks"]
+claims = { status = 0, has = ["branches, leaks"], lacks = ["as written"], line = ["the branches tree: there", "the leaks tree: there"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/test/built_trees.py", "{root}", "{root}/.toolchain/tests/data/fail/rowed", "{case}/out", "--build"] }
+
+[[case]]
+name = "--build with -k builds no fail tree for a case that states fail nowhere"
+run = ["{python}", "{root}/.toolchain/tests/data/test/built_trees.py", "{root}", "{case}", "{case}/out", "--build", "-k", "plain"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/fail/failed/.toolchain/project.toml"], "{case}/src" = [".toolchain/tests/data/fail/failed/src/*"], "{case}/tests" = [".toolchain/tests/data/fail/failed/tests/door.c", ".toolchain/tests/data/fail/failed/tests/door.txt", ".toolchain/tests/data/fail/failed/tests/fail.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/picked.toml"] }
+claims = { status = 0, has = ["built 1 artifacts"], lacks = ["the trees"], line = ["the fail tree: missing"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/test/built_trees.py", "{root}", "{case}", "{case}/out", "--build"] }
+
+[[case]]
+name = "--build with -k builds the fail tree for a case that states fail only in its false variant"
+run = ["{python}", "{root}/.toolchain/tests/data/test/built_trees.py", "{root}", "{case}", "{case}/out", "--build", "-k", "flipped"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/fail/failed/.toolchain/project.toml"], "{case}/src" = [".toolchain/tests/data/fail/failed/src/*"], "{case}/tests" = [".toolchain/tests/data/fail/failed/tests/door.c", ".toolchain/tests/data/fail/failed/tests/door.txt", ".toolchain/tests/data/fail/failed/tests/fail.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/picked.toml"] }
+claims = { status = 0, has = ["and the trees fail"], line = ["the fail tree: there"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/test/built_trees.py", "{root}", "{case}", "{case}/out", "--build", "-k", "plain"] }
