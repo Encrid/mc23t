@@ -19,6 +19,7 @@ def faults(message, rules):
         found.append('the type %s is not in the list' % line.group(1))
     if line and len(line.group(2).split()) > rules['words']:
         found.append('the description has %d words, and %d is the most' % (len(line.group(2).split()), rules['words']))
+    found += ['the message has a character that is not ASCII: %s' % wide for wide in not_ascii(message)[:1]]
     first = line.group(2).split()[0] if line else ''
     if line and first not in rules['verbs'] + rules.get('added_verbs', []):
         found.append("the description starts with '%s', which is not a verb of [commits] verbs" % first)
@@ -34,7 +35,16 @@ def pull_request_faults(event, rules):
     found += ['the description has no heading ## %s' % head for head in wanted if head not in heads]
     if not found and [head for head in heads if head in wanted] != wanted:
         found.append('the headings of the description are not in the order %s' % ', '.join(wanted))
+    for number, text in enumerate(body.split('\n'), 1):
+        found += ['the description line %d has a character that is not ASCII: %s' % (number, wide)
+                  for wide in not_ascii(text)[:1]]
+        found += ['the description line %d is a line of attribution: %s' % (number, mark)
+                  for mark in rules['attribution'] if mark.casefold() in text.casefold()][:1]
     return found
+
+
+def not_ascii(text):
+    return ['U+%04X' % ord(char) for char in text if ord(char) > 127]
 
 
 def branch_refs(root, branches):

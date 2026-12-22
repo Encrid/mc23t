@@ -221,6 +221,7 @@ verbs = ["accept", "add", "adjust", "allow", "apply", "avoid", "build", "bump", 
     "trace", "track", "translate", "turn", "unify", "unpack", "update", "upgrade", "use", "validate", "verify",
     "warn", "wrap", "write"]
 headings = ["Change", "Reason", "Cases"]
+attribution = ["Generated with", "Co-Authored-By:", "Claude-Session:", "claude.ai/code/"]
 
 
 [[style.exception]]

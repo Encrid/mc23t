@@ -19,6 +19,8 @@ The cases of a pull request run `commits.py --event` on a file of `.toolchain/te
 | `title.json` | The title `Correct the sum`. |
 | `missing.json` | No heading `Cases`. |
 | `order.json` | The heading `Reason` before `Change`. |
+| `wide.json` | The body of `good.json`, with the character U+2019 on line 3. The file holds it as the escape of JSON, so the file is ASCII. |
+| `footer.json` | The body of `good.json`, then the lines of attribution `Generated with [Claude Code](...)` and `https://claude.ai/code/session_0`. |
 
 The commits do not use the configuration of git of the machine: `GIT_CONFIG_GLOBAL` names a file that is not there, and `GIT_CONFIG_NOSYSTEM` is set.
 The author of the commits is `c23`, with the address `c23@example.com`.
@@ -44,3 +46,6 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | a branch from main checks only its own commits | `main` holds a merge from `dev` with the line `Merge branch dev into main`. A branch from `main` with 1 good commit: `no fault in 1 commits`. | `--commits dev..HEAD`, the range of v0.1.1, also reads the merge of `main`: a fault. |
 | a branch from main faults its own bad commit | The same `main`. The branch has `Correct the sum`, then a good commit: `faults: 1`. | 2 good commits: no fault. |
 | a branch from the work branch checks only its own commits | The same `main`. A branch from `dev` with 1 good commit: `no fault in 1 commits`. | Its commit is `Correct the sum`: a fault. |
+| a pull request with a character that is not ASCII in its description | `wide.json`: `the description line 3 has a character that is not ASCII: U+2019`. | `good.json`. |
+| a pull request with lines of attribution in its description | `footer.json`: line 13 for `Generated with`, and line 15 for `claude.ai/code/`, 2 faults. | `good.json`. |
+| a commit message with a character that is not ASCII | The message `fix(sum): correct the sum<U+2019>s part`: `the message has a character that is not ASCII: U+2019`. | The message `fix(sum): correct the part of the sum`. |
