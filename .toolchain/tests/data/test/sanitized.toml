@@ -1,0 +1,17 @@
+[[case]]
+name = "sanitizer 0"
+run = ["{python}", "-c", "print('==1==ERROR: AddressSanitizer: heap-buffer-overflow'); print('done')"]
+claims = { status = 0, line = ["done"] }
+false = { run = ["{python}", "-c", "print('none')"] }
+
+[[case]]
+name = "sanitizer 1"
+run = ["{python}", "-c", "print('main.c:3:5: runtime error: signed integer overflow'); print('done')"]
+claims = { status = 0, line = ["done"] }
+false = { run = ["{python}", "-c", "print('none')"] }
+
+[[case]]
+name = "sanitizer 2"
+run = ["{python}", "-c", "print('==1==ERROR: LeakSanitizer: detected memory leaks'); print('done')"]
+claims = { status = 0, line = ["done"] }
+false = { run = ["{python}", "-c", "print('none')"] }
