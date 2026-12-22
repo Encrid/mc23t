@@ -12,7 +12,7 @@ The command `check` runs it.
 | `pull_request.yml` | On each pull request: when it opens, and on each new title, description or commit. | It runs `commits.py --event`, which checks the title and the headings of the description: `.toolchain/docs/commits.py.md`, *The pull request*. |
 | `release.yml` | On each push of a tag `v*` or `*-v*`. | It makes the release of the project or of a part, as *The release* tells. |
 | `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `build`, and saves the cache of zig: *The cache of zig*. |
-| `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py` and `fetch --llvm`. On a pull request into `main`, it also runs `test --toolchain --break`. |
+| `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py` and `fetch --llvm`. On a pull request into `main`, it also runs `test --toolchain --break --masks all`. |
 
 A change reaches `dev` or `main` only through a pull request, and the pull request runs the workflows.
 `ci.yml` runs again on the merge commit of each push to `main`, which is the commit of a release.
@@ -21,7 +21,7 @@ The step `Runner` of `ci.yml` and of `release.yml` gives the runner what the cas
 
 ## The jobs of ci.yml
 
-The job `gate` has a job for each target and each gate. A pull request into `dev` has the gates `test` and `test --debug`. A pull request into `main` has the 5 gates: `test`, `test --break`, `test --branches`, `test --leaks` and `test --debug`.
+The job `gate` has a job for each target and each gate. A pull request into `dev` has the gates `test` and `test --debug`. A pull request into `main` has the 5 gates: `test`, `test --break --masks all`, `test --branches`, `test --leaks` and `test --debug`.
 A push to `main` has the 5 gates too. Its base is the commit before the push, and its head is the commit of the push.
 
 Thus a job runs 1 gate, under its limit of 60 minutes. A project whose whole scope takes longer raises `timeout-minutes` in its copy of `ci.yml`.
