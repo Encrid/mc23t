@@ -176,3 +176,15 @@ name = "a setting of the machine that cannot be read is refused"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local-unreadable", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"]
 claims = { status = 1, line = ["localed.py: .toolchain/config/toolchain.local.toml cannot be read: Permission denied"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"] }
+
+[[case]]
+name = "a machine with no known home folder stops with a message"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "nohome", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"]
+claims = { status = 1, line = ["localed.py: the home folder of the user is not known (Could not determine home directory.): set HOME, or USERPROFILE on Windows"], lacks = ["Traceback"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"] }
+
+[[case]]
+name = "a cache folder in another case is refused on Windows and macOS, and taken on Linux"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local-case", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/user/library/caches/zig\"\n"]
+claims = { status = 0, has = ["as this system wants: True"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local-case-flipped", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/user/library/caches/zig\"\n"] }
