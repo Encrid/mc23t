@@ -746,7 +746,7 @@ name = "a run writes the time of the build, of the cases of each group, and of t
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/order_2.toml"] }
 claims = { status = 0, matches = ["the build took [0-9]+\\.[0-9] s", "order_2: its cases took [0-9]+\\.[0-9] s", "the run of the cases took [0-9]+\\.[0-9] s"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/order_1.toml"] } }
+false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--build"] }
 
 [[case]]
 name = "a run lists its slowest cases, the slowest first"
