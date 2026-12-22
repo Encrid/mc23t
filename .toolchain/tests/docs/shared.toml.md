@@ -18,6 +18,7 @@ The text `<latin-1>` writes a setting with a byte that is not UTF-8. Then:
 | --- | --- | --- |
 | `local` | `local(<case>/here)` | `local: <folder>`, or the message that stops it. |
 | `local-appdata`, `local-xdg` | `local` with `LOCALAPPDATA` or `XDG_CACHE_HOME` set to `<case>/set` | As `local`. |
+| `local-unreadable` | `local`, with a stand-in of `Path.read_text` that raises `PermissionError` for `toolchain.local.toml` | As `local`. |
 | `prepared` | `prepared` of `build.py` on mc23t, with `local` of `<case>/here` | `global: <folder>` of `ZIG_GLOBAL_CACHE_DIR`, and `made: True` when the folder is there. `<case>` and `<root>` stand for the folders. |
 | `config` | `config_of(<case>/here, True)` | `in the configuration: True` when `[build]` holds `zig_global_cache`. |
 | `ours` | `ours(<case>/here)`, with no git, and a file `kept.txt` | Each file. |
@@ -25,6 +26,9 @@ The text `<latin-1>` writes a setting with a byte that is not UTF-8. Then:
 | `ignored` | `git check-ignore` of the path `<name>` in a new repository with the `.gitignore` of mc23t | `ignored: True` or `ignored: False`. |
 
 The other groups run each other function of `shared.py` through their tools.
+
+`local-unreadable` uses a stand-in, because Windows has no mode of a file that stops only the read of its owner.
+Each refusal of a cache folder claims the full line, with the path of the case.
 
 | Case | Claim | False variant |
 | --- | --- | --- |
@@ -46,7 +50,7 @@ The other groups run each other function of `shared.py` through their tools.
 | a global cache that is not a text is refused | `5`: the message of a text. | A text. |
 | an empty global cache is refused | `""`: the message of an empty path. | A path. |
 | the configuration of the project does not read the settings of the machine | `config`: `in the configuration: False`. | The same file as `machine.toml`, which the configuration reads. |
-| the walk with no git leaves out the settings of the machine | `ours`: `kept.txt`, and no `local.toml`. | The file in `.toolchain/config/sub`, which the walk keeps. |
+| the walk with no git leaves out the settings of the machine | `ours`: `kept.txt`, and no `local.toml`. | The file `.toolchain/toolchain.local.toml`, out of `config`: the configuration does not read it, and the walk keeps it. |
 | a tracked file of the settings of a machine is a fault of the layout | `layout`: the fault of the settings of one machine. | `.toolchain/config/machine.toml`. |
 | git ignores the settings of the machine in .toolchain/config | `ignored`: `ignored: True`. | The file in `.toolchain/config/sub`: `ignored: False`. |
 | another file of the settings of one machine is refused | `config` with `other.local.toml`: `.toolchain/config/other.local.toml: only .toolchain/config/toolchain.local.toml holds the settings of one machine`. | `toolchain.local.toml`: the configuration reads, and leaves it out. |
@@ -54,3 +58,5 @@ The other groups run each other function of `shared.py` through their tools.
 | a global cache in the folder of XDG_CACHE_HOME is refused | `XDG_CACHE_HOME` is `<case>/set`, and the cache is `<case>/set/zig`: refused. | `<case>/elsewhere/zig`: taken. |
 | a global cache in Library/Caches of the home folder is refused | The cache is `Library/Caches/zig` of the home folder of the case: refused. | `Library/zig`: taken. |
 | a setting of the machine that is not UTF-8 is refused | The file holds the byte of `e` with an accent in Latin-1: `is not UTF-8`. | A file in UTF-8: taken. |
+| the walk with no git stops at another file of the settings of one machine | `ours` with `.toolchain/config/sub/toolchain.local.toml`: the configuration stops the walk: `.toolchain/config/sub/toolchain.local.toml: only .toolchain/config/toolchain.local.toml holds the settings of one machine`. | `toolchain.local.toml`: the walk passes. |
+| a setting of the machine that cannot be read is refused | `local-unreadable`: `.toolchain/config/toolchain.local.toml cannot be read: Permission denied`. | `local` with the same file: taken. |

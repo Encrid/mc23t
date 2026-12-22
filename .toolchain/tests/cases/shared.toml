@@ -45,19 +45,19 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "
 [[case]]
 name = "a global cache in the cache folder .cache of the user is refused"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/user/.cache/zig\"\n"]
-claims = { status = 1, has = [": zig_global_cache names ", "/user/.cache/zig, which is the home folder or in a cache folder of the user: write a folder outside them"] }
+claims = { status = 1, line = ["localed.py: .toolchain/config/toolchain.local.toml: zig_global_cache names {case}/user/.cache/zig, which is the home folder or in a cache folder of the user: write a folder outside them"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/user/zig\"\n"] }
 
 [[case]]
 name = "a global cache in the cache folder AppData/Local of the user is refused"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/user/AppData/Local/zig\"\n"]
-claims = { status = 1, has = [": zig_global_cache names ", "/user/AppData/Local/zig, which is the home folder or in a cache folder of the user: write a folder outside them"] }
+claims = { status = 1, line = ["localed.py: .toolchain/config/toolchain.local.toml: zig_global_cache names {case}/user/AppData/Local/zig, which is the home folder or in a cache folder of the user: write a folder outside them"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/user/zig\"\n"] }
 
 [[case]]
 name = "a global cache that is the home folder is refused"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/user\"\n"]
-claims = { status = 1, has = [": zig_global_cache names ", "/user, which is the home folder or in a cache folder of the user: write a folder outside them"] }
+claims = { status = 1, line = ["localed.py: .toolchain/config/toolchain.local.toml: zig_global_cache names {case}/user, which is the home folder or in a cache folder of the user: write a folder outside them"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/user/zig\"\n"] }
 
 [[case]]
@@ -114,7 +114,7 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "
 name = "the walk with no git leaves out the settings of the machine"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "ours", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"]
 claims = { status = 0, line = ["kept.txt"], lacks = ["local.toml"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "ours", "{case}", "sub/toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "ours", "{case}", "../toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"] }
 
 [[case]]
 name = "a tracked file of the settings of a machine is a fault of the layout"
@@ -137,23 +137,35 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "
 [[case]]
 name = "a global cache in the folder of LOCALAPPDATA is refused"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local-appdata", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/set/zig\"\n"]
-claims = { status = 1, has = ["which is the home folder or in a cache folder of the user"] }
+claims = { status = 1, line = ["localed.py: .toolchain/config/toolchain.local.toml: zig_global_cache names {case}/set/zig, which is the home folder or in a cache folder of the user: write a folder outside them"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local-appdata", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/elsewhere/zig\"\n"] }
 
 [[case]]
 name = "a global cache in the folder of XDG_CACHE_HOME is refused"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local-xdg", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/set/zig\"\n"]
-claims = { status = 1, has = ["which is the home folder or in a cache folder of the user"] }
+claims = { status = 1, line = ["localed.py: .toolchain/config/toolchain.local.toml: zig_global_cache names {case}/set/zig, which is the home folder or in a cache folder of the user: write a folder outside them"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local-xdg", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/elsewhere/zig\"\n"] }
 
 [[case]]
 name = "a global cache in Library/Caches of the home folder is refused"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/user/Library/Caches/zig\"\n"]
-claims = { status = 1, has = ["which is the home folder or in a cache folder of the user"] }
+claims = { status = 1, line = ["localed.py: .toolchain/config/toolchain.local.toml: zig_global_cache names {case}/user/Library/Caches/zig, which is the home folder or in a cache folder of the user: write a folder outside them"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/user/Library/zig\"\n"] }
 
 [[case]]
 name = "a setting of the machine that is not UTF-8 is refused"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "<latin-1>"]
 claims = { status = 1, has = [".toolchain/config/toolchain.local.toml is not UTF-8: "] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"] }
+
+[[case]]
+name = "the walk with no git stops at another file of the settings of one machine"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "ours", "{case}", "sub/toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"]
+claims = { status = 1, line = ["localed.py: .toolchain/config/sub/toolchain.local.toml: only .toolchain/config/toolchain.local.toml holds the settings of one machine"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "ours", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"] }
+
+[[case]]
+name = "a setting of the machine that cannot be read is refused"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local-unreadable", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"]
+claims = { status = 1, line = ["localed.py: .toolchain/config/toolchain.local.toml cannot be read: Permission denied"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/localed.py", "local", "{case}", "toolchain.local.toml", "[build]\nzig_global_cache = \"{case}/cache\"\n"] }
