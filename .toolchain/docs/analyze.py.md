@@ -21,6 +21,16 @@ It leaves out 2 of them. `bugprone-easily-swappable-parameters` reports each 2 p
 `cert-*` maps to the rules of the SEI CERT C Coding Standard, and `bugprone-*` finds code that is often wrong.
 A compile error is a fault too, with the check `clang-diagnostic-error`.
 
+These tools cover a part of the SEI CERT C Coding Standard: `cert-*`, `clang-analyzer-*` and `test --sanitize`.
+The flags of `language` and the rules L1, L5 and C4 cover more of its rules.
+A person checks each other rule of CERT C in the review.
+The code of the template has no thread and no handler of a signal, and only the OS layer of a project calls the system. The review of that layer checks those rules.
+
+| Rejected option | Reason |
+| --- | --- |
+| cppcheck and its addon MISRA. | cppcheck has no binary to pin for Linux or macOS. Its parser does not read C23, and the texts of MISRA are not public. |
+| A run of `analyze.py` in `check` on each machine. | The archive of LLVM is 2 GB. One job of CI analyzes each target. |
+
 ## The targets
 
 For each target, `analyze.py` asks zig for the command of its compiler with `zig cc -###`.

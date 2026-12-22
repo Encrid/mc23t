@@ -52,6 +52,10 @@ A special method of a class, such as `__init__`, keeps its name.
 The name of a function tells its result, or its job if it gives no result. Examples: `zig_found` gives the zig that it found, and `fetch_zig` downloads zig.
 A person checks that the name tells the result in a review.
 
+The name of the file of a tool tells its job, for example `repeats.py`.
+Its table, its table of exceptions and the rule of its exceptions take that name: `[repeats]`, `[[repeats.exception]]` and `repeats`.
+A person checks these names in a review.
+
 ## P6 - The names of the tools are unique
 
 A function at the top level of a tool has a name that no other tool uses. Thus a name tells one job in each module.

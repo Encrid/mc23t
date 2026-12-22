@@ -80,6 +80,7 @@ The message is `<path>:<line>: a comment`.
 
 `content.py` also reads each file `.toml` of the folder of `[test] cases`, `tests/cases` by default, and of `.toolchain/tests/cases`, with `tomllib`.
 It takes the files of `ours` with no folder left out, so it skips a file that git ignores. The other checks do not read these folders.
+`content.py` only parses these files. No other rule of `content.py` reads a file of `tests`.
 If `[test] cases` names a folder outside the project, `content.py` stops: `[test] cases names <folder>, which is outside the project`.
 
 A case file that `tomllib` does not read, for example with a key 2 times in one table, makes `test` stop. Thus `check` finds it first.
@@ -96,7 +97,7 @@ The message is `<path>:<line>: a comment`.
 
 `[check.retired]` of `.toolchain/project.toml` holds the retired words of the project.
 `content.py` refuses each retired word as a whole word, in upper or lower case.
-It reads the files of `ours`, also the files of `tests`, but no file of `.toolchain`.
+It reads the files of `ours`, which leave out `tests`, and no file of `.toolchain`.
 Thus the table itself is no fault, and a project never gets a fault that only the toolchain can fix.
 
 The messages are:
