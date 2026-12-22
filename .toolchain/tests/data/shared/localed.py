@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parents[3] / 'tools'
+sys.path.insert(0, str(TOOLS))
+import shared  # noqa: E402
+
+
+def setting(here, name, text):
+    if text == '-':
+        return
+    path = here / '.toolchain' / 'config' / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding='utf-8', newline='\n')
+
+
+def shown(text, case):
+    return text.replace('\\', '/').replace(case.as_posix(), '<case>').replace(shared.HERE.as_posix(), '<root>')
+
+
+def prepared(case, here):
+    import build
+    real = shared.local
+    shared.local = lambda root=None: real(here)
+    sys.argv = ['build.py', '--root', str(shared.HERE)]
+    build.prepared(shared.arguments('--leave', pack='--pack', join='--join'))
+    given = os.environ['ZIG_GLOBAL_CACHE_DIR']
+    print('global: %s' % shown(str(Path(shared.HERE, given).resolve()), case))
+    print('made: %s' % Path(shared.HERE, given).is_dir())
+
+
+def ignored(case, path):
+    repo = case / 'repo'
+    repo.mkdir(parents=True, exist_ok=True)
+    subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+    (repo / '.gitignore').write_text((shared.HERE / '.gitignore').read_text(encoding='utf-8'), encoding='utf-8')
+    done = subprocess.run(['git', '-C', str(repo), 'check-ignore', '-q', path])
+    print('ignored: %s' % (done.returncode == 0))
+
+
+def main():
+    mode, case, name, text = sys.argv[1], Path(sys.argv[2]).resolve(), sys.argv[3], sys.argv[4]
+    user = case / 'user'
+    user.mkdir(parents=True, exist_ok=True)
+    os.environ['HOME'] = os.environ['USERPROFILE'] = str(user)
+    for variable in ('LOCALAPPDATA', 'XDG_CACHE_HOME'):
+        os.environ.pop(variable, None)
+    here = case / 'here'
+    setting(here, name, text)
+    if mode == 'local':
+        print('local: %s' % shown(str(shared.local(here)), case))
+    elif mode == 'prepared':
+        prepared(case, here)
+    elif mode == 'config':
+        (here / '.toolchain' / 'project.toml').write_text('[project]\nname = "here"\n', encoding='utf-8')
+        print('in the configuration: %s' % ('zig_global_cache' in shared.config_of(here, True).get('build', {})))
+    elif mode == 'ours':
+        (here / 'kept.txt').write_text('kept\n', encoding='utf-8')
+        print('\n'.join(sorted(shared.ours(here))))
+    elif mode == 'layout':
+        import layout
+        print('\n'.join(fault for fault in layout.faults(shared.HERE, [name]) if fault.startswith(name)) or 'no fault')
+    else:
+        ignored(case, name)
+
+
+main()

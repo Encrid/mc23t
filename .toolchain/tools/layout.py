@@ -27,6 +27,7 @@ SWITCHED = {'cla': ('.github/workflows/cla.yml', 'cla.md', 'docs/contributing/ag
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
 REUSE = re.compile(r'REUSE\.toml|LICENSES/[A-Za-z0-9.+-]+\.txt')
 DOTTED = ('.github', '.gitattributes', '.gitignore', '.gitkeep', '.toolchain')
+LOCAL = '.local.toml'
 MADE = re.compile(r'.*\.(?:o|obj|a|so|dll|dylib|exe|gch|d|pyc)|.*~|#.*#|a\.out')
 
 
@@ -57,6 +58,8 @@ def faults(root, paths):
             found.append('%s: the layout does not allow this file' % path)
         if MADE.fullmatch(path.rsplit('/', 1)[-1]):
             found.append('%s: a compiled or temporary file' % path)
+        if path.endswith(LOCAL):
+            found.append('%s: the settings of one machine: git must ignore this file' % path)
         found += ["%s: '%s' is not in snake_case" % (path, name) for name in path.split('/')
                   if name not in DOTTED and not SNAKE.fullmatch(name) and not REUSE.fullmatch(path)]
         mirror = document(path)
