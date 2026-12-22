@@ -55,15 +55,16 @@
 | `culprit(world, shows, flipped)` | Gives the row of `flipped` whose false input alone makes `shows` true for the result of its world. It first runs the world with no false row, and gives `SELF` if `shows` is true there. Else it gives nothing if no 1 row does it: *The masks of a table*. |
 | `losing(at)` | Gives the test of `culprit` for a world in which the row `at` fails. |
 | `tailing(result)` | Tells if the result of a world has a refusal outside each answer. |
-| `lost_of(rows, at, guilty, flipped, world)` | Gives the verdict of the true row `at` that lost its answer. It keeps the row `guilty` of the world if its false input alone takes the answer. Else it calls `culprit`. With `SELF`, it gives the verdict of the row in the world with no false row. |
-| `owned(found, line, owner, flipped)` | Gives the refusal `line` outside each answer to the row `owner`, if that row failed by its claim. With no owner, it gives it to each such row of `flipped`. With `SELF`, each row that passed fails: *Refusals*. |
+| `lost_of(rows, row, guilty, flipped, world)` | Gives the verdict of the true row of `row`, a number and a verdict, that lost its answer or refused. It keeps the row `guilty` of the world if its false input alone does it. Else it calls `culprit`. With `SELF`, it gives the verdict of the row in the world with no false row. |
+| `owned(found, tail, owner, flipped)` | `tail` is a refusal outside each answer, and the false rows whose `refused` names it. It gives the refusal to the row `owner`, if that row failed by its claim and does not name it. With no owner, it gives it to each such row of `flipped`. With `SELF`, each row that passed fails: *Refusals*. |
 | `masked(config, values, outputs, group, where, case, copies, counted, failing)` | Runs the worlds of a table with `--break`, and gives the verdict of each row and the output of the first world that failed. |
 | `tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)` | With `--break`, it gives the verdicts of `masked`. Else it runs the copies of a table in its order, and then the table in the reverse order. It gives the verdict of each row, and the output of the run that failed. |
 | `verdict(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs the copies of one case at the same time, and gives their verdict. |
 | `masks_of(config)` | Gives `--masks`, else `[test] masks`, else 1. `all` gives 16. A value that is no count from 1 to 16 and not `all` stops the run: `[test] masks and --masks are a count from 1 to 16, or all`. |
 | `seeds_checked(case, path)` | Stops if `seeds` is not a list of 1 or more whole numbers from 0 to 2^63 - 1. It also stops if the `run` of the case does not hold `{seeds}`. A text other than the 2 `run` must not hold it: *Rule cases*. |
 | `seeds_added(groups, count)` | Gives the groups with `count` random seeds after the fixed seeds of each rule case. |
-| `seeds_file(values, group, index, case)` | Writes the seeds of a rule case into `<build>/tmp/seeds/<group>/<number>.txt`, and gives the variables with `{seeds}`, and the path. For another case, it gives the variables and nothing. |
+| `seeds_file(values, group, index, case)` | Writes the seeds of a rule case into `<build>/tmp/seeds/<run>/<group>/<number>.txt`, and gives the variables with `{seeds}`, and the path. For another case, it gives the variables and nothing. |
+| `swept(values, wrong)` | Removes `<build>/tmp/seeds/<run>` when `wrong` names no case. `main`, `measured` and `tallied` call it after `test`. |
 | `seeded(path, named, ends, broken)` | For a rule case that failed, adds to the verdict the seeds that fail and the path of the file: *Rule cases*. |
 | `uses_of(config, values, running)` | Gives the uses of each group of `running`, as *The uses* tells. It stops for each fault of *The uses*. |
 | `test(config, values, outputs, groups, broken, said, copies, counted, failing, workers)` | Runs the cases of all the groups with `workers` threads, as *The workers* tells, and writes each verdict. With `said`, it writes `said.txt`. It gives the names of the cases that failed. |
@@ -296,6 +297,7 @@ Else it runs the world again with half of the false rows. It keeps the half that
 
 Then the verdict is `loses its true lines in the world where the row "<row>" runs its false input`.
 When no 1 row alone takes the answer, the verdict names each false row of the world: `loses its true lines in the world where the rows <rows> run their false input`.
+A true row with a refusal in its answer gets the same search. Its verdict starts with `refuses` in place of `loses its true lines`.
 
 The folder of a world is `<number>/world_<n>`. A run of `culprit` is a world too.
 `masked` keeps the verdicts of each world by its set of rows, so no world runs 2 times.
@@ -364,7 +366,7 @@ The verdict then ends with `: the seeds that fail are <seeds>: write them in the
 With no such line, it ends with `, and no line seed <n>: names the seed of the fault`.
 Then it ends with `; the seeds of the run are in <path>`, and the file stays.
 
-The path is `<build>/tmp/seeds/<run>/<group>/<number>.txt`. `<run>` is `RUN`: the date, the time and the process of the run. `main` removes the folder of the run only when each case passes.
+The path is `<build>/tmp/seeds/<run>/<group>/<number>.txt`. `<run>` is `RUN`: the date, the time, the process of the run and 8 random hex digits. `swept` removes the folder of the run only when each case passes.
 
 ## A changed run
 
