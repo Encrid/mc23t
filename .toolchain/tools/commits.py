@@ -141,9 +141,12 @@ def own_span(root, branches):
 def main():
     args = arguments('--commits', '--event', '--message', '--hook')
     if args.hook is not None and (args.commits, args.event, args.message) != (None, None, None):
-        die('commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message')
+        die('--hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message')
     if args.message is not None or args.hook is not None:
-        message, noted = message_of(args.hook or args.message, args.root, args.hook is not None)
+        flag, path = ('--hook', args.hook) if args.hook is not None else ('--message', args.message)
+        if not path or not Path(path).is_file():
+            die('%s names no file of a commit message: %r' % (flag, path))
+        message, noted = message_of(path, args.root, args.hook is not None)
         return report(noted + faults(message, config_of(args.root)['commits']), 1, 'commit message')
     if args.event is not None:
         with open(args.event, encoding='utf-8') as file:

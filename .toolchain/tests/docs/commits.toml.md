@@ -77,3 +77,6 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | a trailer after a mark + of a list | `+ Co-Authored-By: A`: line 12. | `+ Reviewed by A`. |
 | a trailer after the mark of an ordered list | `2) Claude-Session: 1`: line 12. | `2) Reviewed in 1 session`. |
 | commits.py --hook with --message is refused | `--hook {case}/none --message {case}/none`: `commits.py` stops before it reads a file: `commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message`. | `--hook` alone on `good.json`: `commits.py` reads it as a message, and finds faults of the message. |
+| commits.py --hook with an empty file is refused | `--hook ""`: `commits.py: --hook names no file of a commit message: ''`, and no line `Traceback`. | `--hook` on `good.json`: faults of the message, not the refusal. |
+| commits.py --hook with no file is refused | `--hook {case}/none`: the same refusal with the path. | `--hook` on `good.json`. |
+| commits.py --message with no file is refused | `--message {case}/none`: the same refusal for `--message`. | `--message` on `good.json`. |

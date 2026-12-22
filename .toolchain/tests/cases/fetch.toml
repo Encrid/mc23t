@@ -212,5 +212,5 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{r
 [[case]]
 name = "the hook runs --message when the commits.py of the worktree has no --hook"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "old-message"]
-claims = { status = 0, line = ["a worktree: the verb make: made, and the hook said: no fault in 1 commit message"] }
+claims = { status = 0, line = ["a worktree: the verb make: refused, and the hook said: a line that starts with # may be kept by git: remove it"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "old-message-not"] }
