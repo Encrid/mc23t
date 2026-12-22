@@ -69,7 +69,7 @@ The other cases run `test.py` on a project in `{case}`. Their `folders` copy the
 | `uses/crash.py` | A program that holds the lock of `gpu` in another process, kills that process or not, and then tries the lock. It writes `free` if it gets the lock, and `taken` if not. |
 | `refusal/project.toml` and `badrefusal/project.toml` | The project of `.toolchain/project.toml`, with `[test] refusal` of `^tool: refused: `. In `badrefusal`, the pattern has a parenthesis that does not close. |
 | `masked/project.toml` | The project of `.toolchain/project.toml`, with `[test] masks` of 2. |
-| `refused.toml` and `refused_named.toml` | A case whose command writes `tool: refused: the size is 0`, then `done`. In `refused_named.toml`, the case also claims `refused`. |
+| `refused.toml`, `refused_named.toml` and `refused_reason.toml` | A case whose command writes `tool: refused: the size is 0`, then `done`. In `refused_named.toml`, the case also claims `refused = ["the size is 0"]`, which starts at the end of the match of `^tool: refused: `. In `refused_reason.toml`, it claims `refused = ["is 0"]`, which starts later. |
 | `refused_table.toml`, `refused_table_named.toml` and `refused_table_lined.toml` | A table of 2 rows. Its command answers `a` also with `tool: refused: the size of a`. In `refused_table_named.toml`, the row of `a` names it with `refused`. In `refused_table_lined.toml`, the row of `a` claims that line with `line`. |
 | `refused_false.toml` and `refused_meant.toml` | A case whose false variant writes only `tool: refused: bad input`. In `refused_meant.toml`, the false variant names that refusal with `refused`. |
 | `refused_row.toml` and `refused_row_meant.toml` | A table whose first row has the false input `bad`, which gives only `tool: refused: bad input`. In `refused_row_meant.toml`, that row names it with `refused`. |
@@ -212,6 +212,7 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | a count of 0 workers stops the run | `--workers 0`: `[test] workers and --workers are a count of 1 or more`. | `--workers 1`. |
 | a run that is killed gives its lock back | `crash.py` kills the process that holds `gpu`, and writes `free`. | The process is not killed: `taken`. |
 | a refusal that no claim names fails the case | With `refusal`, `test` writes `refused: refused, and no claim names it: tool: refused: the size is 0`, and stops. | `refused_named.toml`. |
+| a claim refused with only the reason of a refusal does not name it | `refused_reason.toml`: `reason: refused, and no claim names it: tool: refused: the size is 0`. A test of a substring would name it. | `refused_named.toml`: named. |
 | a claim refused names a refusal | With `refusal`, `named: as written`. | `refused.toml`. |
 | a project with no refusal pattern does not judge the refusals | With `.toolchain/project.toml`, `refused: as written`. | The project of `refusal`. |
 | a refusal that no claim names fails each row of its table | The row of `c` fails too: `is in a run that refused, and no claim names it`. | `refused_table_named.toml`. |

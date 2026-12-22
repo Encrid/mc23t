@@ -299,6 +299,10 @@ Thus an error that the claims do not expect never passes in silence.
 Only a text of `refused` names a refusal: the line holds the text.
 The text also starts no later than the end of the part that `[test] refusal` matches.
 Thus the reason alone, after that part and the name of what was refused, names no refusal. `test` replaces the variables of the text first.
+
+For example, write `runtime error: signed integer overflow`, not `signed integer overflow`.
+A project whose texts name the reason of a sanitizer alone fails after it takes this rule: its texts need the part of the match.
+
 A text of `line`, `has`, `order`, `matches` or `output` names no refusal. Thus a claim that holds a short text, such as `(`, does not hide a crash.
 
 In a table, a refusal in the answer of a row needs a text of `refused` of that row or of the table.
