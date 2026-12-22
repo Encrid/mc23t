@@ -428,11 +428,11 @@ The message of step 1 is `--leaks runs each case one time: it takes no --break, 
 
 The pass says where its time goes, with `Phases` of `shared.py`. Each phase has its own line, in this order:
 
-- `the leaks pass: the preparation took <seconds> s`: `build.ready`. It compiles nothing.
+- `the leaks pass: the preparation took <seconds> s`: `build.ready`. It fetches the sources, which can download, and takes the dependencies, which can run the make of a dependency.
 - `the leaks pass: the trees took <seconds> s`: the syntax trees of `counted`.
 - `the leaks pass: the rewrite took <seconds> s`: the copies and the counts of `counted`.
 - `the leaks pass: the build of the counted tree took <seconds> s`: `rewrite.settled` and `build.made`.
-- `the leaks pass: the cases took <seconds> s`: the steps 3 and 4 of this list.
+- `the leaks pass: the cases took <seconds> s`: the read and the choice of the groups (`groups_of` and `chosen_groups`) of *A changed run*, then the steps 3 and 4 of this list.
 - `the leaks pass: the report took <seconds> s`: step 5 of this list. The line comes also when the report stops the run.
 
 A case can name a phase in the variable `C23_PHASES_CUT`, and then the pass does not say that phase.
