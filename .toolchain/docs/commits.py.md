@@ -54,7 +54,7 @@ git removes these lines only when it cleans the message as `strip`. `commit.clea
   With `scissors`, git keeps only the lines before the line of the scissors.
 - No value: git strips when it edits the message, and keeps the lines of `-m`, `-F` and `--no-edit`.
 
-With no value, the hook reads `GIT_EDITOR`. The hook of `fetch` sets `C23_COMMIT_HOOK=1`, so `commits.py` knows that git runs it.
+With no value, the hook reads `GIT_EDITOR`. The hook of `fetch` runs `commits.py --hook <file>`, so `commits.py` knows that git runs it.
 git gives the hook `GIT_EDITOR` with the value `:` when it does not edit the message, also when the user exported another `GIT_EDITOR`.
 With another value, or with no `GIT_EDITOR`, git edits the message, and the hook takes the lines.
 git leaves `GIT_EDITOR` unset when the editor comes from `core.editor`, `VISUAL`, `EDITOR` or its default.
@@ -62,7 +62,8 @@ git leaves `GIT_EDITOR` unset when the editor comes from `core.editor`, `VISUAL`
 With `:`, the hook takes the comment lines only when a cherry-pick or a revert waits for its commit: `--continue --no-edit` strips its lines `# Conflicts:`.
 Else the comment line with a word is a fault, as with `-m`. `commit --no-edit` after a merge keeps the lines, so the hook refuses them.
 
-In a run of `--message` by hand, with no `C23_COMMIT_HOOK`, a line that holds only the comment character shows the editor.
+In a run of `--message`, as by hand, a line that holds only the comment character shows the editor.
+`--hook` takes no `--commits`, `--event` or `--message`: `commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message`.
 
 The hook cannot see 2 things, so CI checks the message in these cases:
 
@@ -146,7 +147,7 @@ If `git log` fails, `commits.py` stops: `git log <range>: <error>`.
 | `attributed(line, starts, anywhere)` | Gives the texts of attribution that `line` matches: *Lines of attribution*. |
 | `not_ascii(text)` | Gives `U+<code>` for each character of `text` that is not ASCII. |
 | `git_setting(root, name, default)` | Gives the value of a setting of git, or `default`. |
-| `cleaned_by_git(root, lines, char)` | Tells if git removes the comment lines of the message: *The message of the hook*. |
+| `cleaned_by_git(root, lines, char, hooked)` | Tells if git removes the comment lines of the message: *The message of the hook*. |
 | `message_of(path, root)` | Gives the message in the file of the hook `commit-msg`. It also gives a fault for a comment line that git can keep: *The message of the hook*. |
 | `pull_request_faults(event, rules)` | Gives the faults of the title and the description of the pull request of `event`. |
 | `branch_refs(root, branches)` | Gives the names of `[branches] work` and `[branches] release` that git knows: `origin/<branch>` first, else the local branch. |
