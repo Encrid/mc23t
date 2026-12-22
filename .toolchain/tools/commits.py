@@ -154,7 +154,9 @@ def main():
             event = json.load(file)
         return report(pull_request_faults(event, config_of(args.root)['commits']), 1, 'pull request')
     if not shutil.which('git'):
-        die('no program git')
+        if args.commits is not None:
+            die('no program git')
+        return report([], 0, 'commits')
     head = subprocess.run(['git', '-C', str(args.root), 'rev-parse', '--verify', '-q', 'HEAD'], capture_output=True)
     if args.commits is None and not (repository(args.root) and head.returncode == 0):
         return report([], 0, 'commits')
