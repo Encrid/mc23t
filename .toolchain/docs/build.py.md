@@ -50,7 +50,8 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `build(args, here, tests)` | Does all the steps of a build. With `here`, it stops if the target does not run here. With `tests` false, it builds no test artifact. |
 | `main()` | Runs the commands `build`, `pack` and `join`. It builds only the shippable artifacts, composes the deliverable, and after a `pack` makes the zip and proves the package. |
 | `shadowed(name, inputs, folders)` | Stops if 2 inputs have the same name. It also stops if a file of `folders` has the name of an input: *The inputs*. |
-| `headers_reached(name, kind_name, kind)` | Stops if a step of the kind has `{flags}` with no `{inputs}`: *The inputs*. |
+| `forced(flag)` | Tells if a flag names a forced header: *The inputs*. |
+| `headers_reached(name, kind_name, kind, flag)` | Stops if a step of the kind has `{flags}` with no `{inputs}`: *The inputs*. |
 | `named_in(folder, leaf)` | Gives the files of `folder` whose name is `leaf`, with no regard to case. |
 | `searched(folders)` | Gives `-I<folder>` and `--embed-dir=<folder>` for each folder. |
 | `read(artifact, mine)` | Gives the files that an artifact reads with `#include` or `#embed`: its `inputs`. |
@@ -182,10 +183,13 @@ A path such as `{out}/cuts/x.h` in a define or in `-include` is not an input, so
 Give such a header in `inputs`, and its name in `-include`, for example `flags = ["-include", "cut.h"]`.
 Then each step that has `{flags}` needs `{inputs}` too, for example a link step that compiles a source of a tree.
 
-A forced header comes from a flag that starts with `-include`, `-imacros`, `--include` or `--imacros`.
+A forced header comes from a flag that starts with `-include` or `-imacros` (`FORCED`), or a flag `--include` or `--imacros` (`FORCED_LONG`), alone or with `=`.
 Such a flag can be in the `flags` of the artifact or of its kind.
-Thus `-include cut.h`, `-includecut.h`, `--include=cut.h` and `--include cut.h` are each such a flag. `FORCED` gives the 4 starts.
-With such a flag and `inputs`, `planned` refuses a kind with such a step: `<name>: a flag -include or -imacros can name a made input, and a step of the kind <kind> has {flags} with no {inputs}`.
+Thus `-include cut.h`, `-includecut.h`, `--include=cut.h` and `--imacros cut.h` are each such a flag.
+`--include-directory=inc` and `--include-with-prefix=inc` only add a folder of headers, so they are not such a flag.
+
+With such a flag and `inputs`, `planned` refuses a kind with such a step: `<name>: the flag <flag> can name a made input, and a step of the kind <kind> has {flags} with no {inputs}`.
+`<flag>` is the first such flag, as the `flags` give it.
 The link of `program` has `{inputs}` for this reason.
 
 Only the folders of `inputs` are given as `-I`. Thus a made header that only a different made header includes must be in `inputs` too.
