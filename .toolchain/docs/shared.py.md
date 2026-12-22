@@ -24,6 +24,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 
 | Function | Result |
 | --- | --- |
+| `Phases(label)` | Times the phases of a pass. `done(name)` prints `the <label> pass: <name> took <seconds> s`, the time since the last phase, and starts the next one. It prints nothing for the phase that `C23_PHASES_CUT` names: `.toolchain/docs/test.py.md`, *The leaks*. |
 | `die(why)` | Stops the tool with the message `<tool>: <why>`, where `<tool>` is the file name of the tool. |
 | `known(table, what, where)` | Gives `table`. It stops if `table` has a key that `KEYS[what]` does not have. |
 | `merged(into, more, name, whence, above)` | Adds the keys of `more`, the file `name`, to `into`, as the section *The configuration* tells. `whence` gives the file of each key. |

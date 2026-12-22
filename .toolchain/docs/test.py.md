@@ -6,7 +6,7 @@
 
 | Function | Result |
 | --- | --- |
-| `environment(changes, values)` | Gives the environment of a command: `PYTHONUNBUFFERED` with the value `1`, then the changes of `env`. |
+| `environment(changes, values)` | Gives the environment of a command: `PYTHONUNBUFFERED` and `C23_TEST`, each with the value `1`, then the changes of `env`. |
 | `common_env(config)` | Gives `[test] env`, or an empty table. A value that is no text and no `false` stops the run: `[test] env: write a table of names, each with a text or false`. |
 | `bound(kind, port)` | Binds a socket of a kind, TCP or UDP, on `127.0.0.1` and a port. It gives the bound port, or 0 if the system refuses the port. Port 0 asks the system for a free port. |
 | `free_port()` | Gives a port of this machine that is free for TCP and for UDP. UDP gives a free port, and TCP must accept the same number. Else it tries again. |
@@ -83,7 +83,7 @@
 | `ruled(path, cases)` | Stops for a group that breaks a rule of `[test] tables`: `docs/contributing/tests.md`, *Its own process*. |
 | `groups_of(config, values, folder)` | Reads and checks the groups of a folder: `tests/cases`, or `.toolchain/tests/cases` of the repository `mc23t`. |
 | `had(config, values, need)` | Tells if the machine has a need of a case: `llvm`, or `sanitize` on `x86_64-linux-gnu`. |
-| `changed(args, run, write, prepared)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. |
+| `changed(args, run, write, prepared, phases)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. With `phases`, it says the time of the preparation and of the build of the tree. |
 | `scoped_exemptions(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
 | `measured(args)` | Runs the command `test --branches`, as *The branches* tells. |
 | `tallied(args)` | Runs the command `test --leaks`, as *The leaks* tells. |
@@ -96,7 +96,7 @@
 | `built_of(args)` | Gives the configuration, the variables and the built artifacts, as steps 1 to 4 of *main* tell. |
 | `failing_of(args, config, values, groups, both)` | Builds the layer of `fail.py` if a case of the groups states `fail`, `sweep` or `hold`, and gives its outputs. With `both`, it reads each case and its false variant. |
 | `probed_tree(args)` | Builds the tree of `--branches` with `changed`. |
-| `counted_tree(args)` | Builds the tree of `--leaks` with `changed`. |
+| `counted_tree(args, phases)` | Builds the tree of `--leaks` with `changed`, and gives `phases` to `changed` and to `counted`. |
 | `trees_built(args, config, values)` | For `--build`: builds the tree of `fail` if a case of the groups of the run, or its false variant, needs it. With `--branches` and `--leaks`, it builds their trees too. It gives the text `, and the trees <names>`, or nothing. |
 
 ## main
@@ -187,7 +187,7 @@ So a case that it leaves out runs in no run of `test`, also with `--branches` or
 A case that holds no `{port}` gets no port. In such a case, a value of `[variables]` that holds `{port}` stops `test`: `no variable {port} for <text>`.
 
 With `counted`, the command and the helper get the variable `C23_LEAKS`: the path of the folder of the case, with `.leaks` added.
-The environment of the command and of its helper is the one of `test`, with the changes of `[test] env`, then the changes of the case. So the `env` of a case replaces a variable of `[test] env`.
+The command and its helper get the environment of `test`, with `C23_TEST=1`, the changes of `[test] env`, then the changes of the case. So the `env` of a case replaces a variable of `[test] env`.
 If the case states `fail` or `hold`, the command gets the variable `C23_FAIL`: `.toolchain/docs/fail.py.md`, *The layer*. Else `tried` removes `C23_FAIL` from the environment of the command.
 
 A case that states `fail`, `sweep` or `hold` also gives the command `C23_FAIL_PART`, the part that `part_of_group` gives for the group of the case. With no such part, `tried` removes `C23_FAIL_PART` too.
@@ -425,6 +425,18 @@ The message of step 1 is `--branches runs each case one time: it takes no --brea
 With `--part` or `--group`, step 5 reads only the exemptions whose `path` matches a file of cases of the run, with `scoped_exemptions`. Thus an exemption of a different part is no fault.
 The message of step 1 is `--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches`.
 `.toolchain/docs/leaks.py.md` tells what the run counts, and what the report contains.
+
+The pass says where its time goes, with `Phases` of `shared.py`. Each phase has its own line, in this order:
+
+- `the leaks pass: the preparation took <seconds> s`: `build.ready`. It compiles nothing.
+- `the leaks pass: the trees took <seconds> s`: the syntax trees of `counted`.
+- `the leaks pass: the rewrite took <seconds> s`: the copies and the counts of `counted`.
+- `the leaks pass: the build of the counted tree took <seconds> s`: `rewrite.settled` and `build.made`.
+- `the leaks pass: the cases took <seconds> s`: the steps 3 and 4 of this list.
+- `the leaks pass: the report took <seconds> s`: step 5 of this list. The line comes also when the report stops the run.
+
+A case can name a phase in the variable `C23_PHASES_CUT`, and then the pass does not say that phase.
+Outside a case of `test.py`, `C23_TEST` is not `1`, and `Phases` stops: `C23_PHASES_CUT is set, and only a case of test.py can set it`.
 
 ## The workers
 
