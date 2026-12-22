@@ -181,8 +181,8 @@ A path such as `{out}/cuts/x.h` in a define or in `-include` is not an input, so
 
 Give such a header in `inputs`, and its name in `-include`, for example `flags = ["-include", "cut.h"]`.
 Then each step that has `{flags}` needs `{inputs}` too, for example a link step that compiles a source of a tree.
-A flag of `-include` is each flag that starts with `-include`, in the `flags` of the artifact or of its kind.
-With such a flag and `inputs`, `planned` refuses a kind with such a step: `<name>: a flag -include can name a made input, and a step of the kind <kind> has {flags} with no {inputs}`.
+A flag of `-include` is each flag that starts with `-include` or `-imacros`, in the `flags` of the artifact or of its kind.
+With such a flag and `inputs`, `planned` refuses a kind with such a step: `<name>: a flag -include or -imacros can name a made input, and a step of the kind <kind> has {flags} with no {inputs}`.
 The link of `program` has `{inputs}` for this reason.
 
 Only the folders of `inputs` are given as `-I`. Thus a made header that only a different made header includes must be in `inputs` too.
