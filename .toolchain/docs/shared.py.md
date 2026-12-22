@@ -54,7 +54,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `document(path)` | Gives the document of a file, as the section *The documents* tells. |
 | `repository(root)` | Tells if the root is the top folder of a git repository. |
 | `base(root, branch)` | Gives the base of `HEAD` against a branch, as the section *The files of the project* tells. |
-| `ours(root)` | Gives the files of the project, as the section *The files of the project* tells. |
+| `ours(root, left_out)` | Gives the files of the project, as the section *The files of the project* tells. It leaves out the paths that start with a text of `left_out`, `tests/` and `.toolchain/tests/` by default. |
 | `ignored(root)` | Gives the folders of `[check] ignore` of the root, each with a `/` at its end. |
 | `report(faults, count, items)` | Writes the faults of a check, and ends the check, as the section *The report of a check* tells. |
 | `zig_folder(zig)` | Gives the folder of the pinned zig, from `[zig] folder` and `[zig] version`. |

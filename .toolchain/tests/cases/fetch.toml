@@ -116,7 +116,7 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{r
 [[case]]
 name = "the hook of fetch refuses a commit message with a bad verb, in the checkout and in a worktree"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "fetch"]
-claims = { status = 0, line = ["the checkout: the verb let: refused: the description starts with 'let', which is not a verb of [commits] verbs", "a worktree: the verb let: refused: the description starts with 'let', which is not a verb of [commits] verbs"] }
+claims = { status = 0, line = ["the checkout: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs", "a worktree: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "none"] }
 
 [[case]]
@@ -130,3 +130,39 @@ name = "fetch keeps a hook commit-msg that is not its own"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "foreign"]
 claims = { status = 0, line = ["the hook commit-msg is not the hook of mc23t: it stays, and git checks no commit message", "the checkout: the verb let: made, and the hook said: nothing"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "fetch"] }
+
+[[case]]
+name = "fetch writes no hook into a core.hooksPath outside the repository"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "outside"]
+claims = { status = 0, line = ["the hook commit-msg is not written: core.hooksPath names a folder outside the repository, and each repository that uses that folder would run it", "the hook after fetch: missing"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "inside"] }
+
+[[case]]
+name = "a second fetch keeps the hook as it is"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "again"]
+claims = { status = 0, line = ["the hook after a second fetch: unchanged"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "again-edited"] }
+
+[[case]]
+name = "the hook stops a commit when the Python of fetch is gone"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "gone"]
+claims = { status = 0, line = ["the checkout: the verb make: refused, and the hook said: the Python of fetch is gone: run project.py fetch again"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "gone-not"] }
+
+[[case]]
+name = "the hook refuses a line that starts with # in a message of -m"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "note"]
+claims = { status = 0, line = ["the checkout: the verb make: refused, and the hook said: a line that starts with # may be kept by git: remove it"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "note-not"] }
+
+[[case]]
+name = "the hook cuts the message of the editor at the line of the scissors"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "scissors"]
+claims = { status = 0, line = ["the checkout: the verb of the editor: made, and the hook said: no fault in 1 commit message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "scissors-two"] }
+
+[[case]]
+name = "the hook passes, and says so, when the commits.py of the worktree has no --message"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "fallback"]
+claims = { status = 0, line = ["a worktree: the verb let: made, and the hook said: commit message not checked: the commits.py of the worktree has no --message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "fallback-not"] }

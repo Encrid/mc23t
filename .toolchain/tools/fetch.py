@@ -6,6 +6,7 @@ import hashlib
 import http.client
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -216,20 +217,43 @@ def sources(config, values, fetching):
 MARK = 'mc23t: project.py fetch writes this hook, which checks the message of each commit with commits.py.'
 HOOK = """#!/bin/sh
 # %s
+# -E and -s keep the variables and the site of the user out of Python. -I would also take the folder of commits.py
+# out of the path, and commits.py needs it for its imports.
+python=%s
 tool="$(git rev-parse --show-toplevel)/.toolchain/tools/commits.py"
-grep -q -e --message "$tool" 2>/dev/null || exit 0
-exec "%s" "$tool" --message "$1"
+if [ ! -f "$tool" ]; then
+    echo "commit message not checked: the worktree has no .toolchain/tools/commits.py" >&2
+    exit 0
+fi
+if ! grep -q -e --message "$tool"; then
+    echo "commit message not checked: the commits.py of the worktree has no --message" >&2
+    exit 0
+fi
+if [ ! -f "$python" ]; then
+    echo "the Python of fetch is gone: run project.py fetch again" >&2
+    exit 1
+fi
+exec "$python" -E -s "$tool" --message "$1"
 """
+
+
+def git_path(root, *more):
+    done = subprocess.run(['git', '-C', str(root), 'rev-parse', '--path-format=absolute'] + list(more),
+                          capture_output=True, text=True)
+    return None if done.returncode else Path(done.stdout.strip()).resolve()
 
 
 def hooked(root):
     if not shared.repository(root):
         return
-    done = subprocess.run(['git', '-C', str(root), 'rev-parse', '--path-format=absolute', '--git-path', 'hooks'],
-                          capture_output=True, text=True)
-    if done.returncode:
+    folder, common = git_path(root, '--git-path', 'hooks'), git_path(root, '--git-common-dir')
+    if not (folder and common):
         return
-    hook, text = Path(done.stdout.strip()) / 'commit-msg', HOOK % (MARK, Path(sys.executable).as_posix())
+    if not folder.is_relative_to(common):
+        print('the hook commit-msg is not written: core.hooksPath names a folder outside the repository, and each '
+              'repository that uses that folder would run it')
+        return
+    hook, text = folder / 'commit-msg', HOOK % (MARK, shlex.quote(Path(sys.executable).as_posix()))
     if hook.is_file() and MARK not in hook.read_text(encoding='utf-8', errors='replace'):
         print('the hook commit-msg is not the hook of mc23t: it stays, and git checks no commit message')
         return

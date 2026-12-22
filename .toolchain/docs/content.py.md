@@ -16,7 +16,7 @@ It reads the line ends of Windows and of Linux.
 | `retired(text, words)` | Gives a fault for each retired word of `words` in `text`. |
 | `refused_names(args, settings)` | Gives each name of the files of `[check] refuse`, with the file as the configuration writes it. |
 | `refused_calls(text, names)` | Gives a fault for each call of a refused name in `text`. |
-| `case_files(root, settings)` | Gives each file `.toml` of the folder of `[test] cases` and of `.toolchain/tests/cases`: *The case files*. |
+| `case_files(root, settings)` | Gives each file `.toml` of `ours` in the folder of `[test] cases` and in `.toolchain/tests/cases`: *The case files*. |
 | `unparsed(text)` | Gives the fault of a text that `tomllib` does not read, with its line. |
 | `main()` | Runs the check. |
 
@@ -79,9 +79,12 @@ The message is `<path>:<line>: a comment`.
 ## The case files
 
 `content.py` also reads each file `.toml` of the folder of `[test] cases`, `tests/cases` by default, and of `.toolchain/tests/cases`, with `tomllib`.
-`ours` leaves these folders out, so the other checks do not read them.
+It takes the files of `ours` with no folder left out, so it skips a file that git ignores. The other checks do not read these folders.
+If `[test] cases` names a folder outside the project, `content.py` stops: `[test] cases names <folder>, which is outside the project`.
+
 A case file that `tomllib` does not read, for example with a key 2 times in one table, makes `test` stop. Thus `check` finds it first.
 The message is `<path>:<line>: the case file is not TOML: <error>`. The error is the text of `tomllib`, and it can change with the version of Python.
+The line is `lineno` of the error. A Python before 3.14 has no `lineno`, so `content.py` takes the line from the text of the error.
 
 ## The Markdown files
 

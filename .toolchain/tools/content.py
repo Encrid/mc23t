@@ -92,9 +92,13 @@ def refused_calls(text, names):
 
 
 def case_files(root, settings):
-    folders = {settings.get('test', {}).get('cases', 'tests/cases'), '.toolchain/tests/cases'}
-    return sorted({path.relative_to(root).as_posix() for folder in folders if (root / folder).is_dir()
-                   for path in (root / folder).rglob('*.toml') if path.is_file()})
+    prefixes = []
+    for folder in (settings.get('test', {}).get('cases', 'tests/cases'), '.toolchain/tests/cases'):
+        where = (root / folder).resolve()
+        if not where.is_relative_to(root.resolve()):
+            die('[test] cases names %s, which is outside the project' % folder)
+        prefixes.append(where.relative_to(root.resolve()).as_posix() + '/')
+    return sorted(path for path in ours(root, ()) if path.endswith('.toml') and path.startswith(tuple(prefixes)))
 
 
 def unparsed(text):
@@ -102,7 +106,8 @@ def unparsed(text):
         tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
         place = PLACE.search(str(error))
-        return [(int(place.group(1)) if place else 1, 'the case file is not TOML: %s' % PLACE.sub('', str(error)))]
+        line = getattr(error, 'lineno', None) or (int(place.group(1)) if place else 1)
+        return [(line, 'the case file is not TOML: %s' % PLACE.sub('', str(error)))]
     return []
 
 

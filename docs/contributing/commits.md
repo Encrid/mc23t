@@ -8,6 +8,7 @@
 
 `commits.py` checks these rules, except that the description is a command. A person checks that in the review.
 After `python project.py fetch`, the hook `commit-msg` of git checks each message when git makes the commit, also in a worktree. Thus git refuses a bad message before a push.
+The check refuses a merge commit, and the messages `fixup! ...`, `squash! ...` and `Revert "..."` of git, in the hook and in CI.
 
 A pull request into `dev` merges by rebase. Thus each of its commits obeys these rules.
 A pull request from `dev` into `main` merges with a merge commit. The line of that commit is the title of the pull request.

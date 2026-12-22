@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import codecs
 import json
 import re
 import subprocess
@@ -8,7 +9,8 @@ from pathlib import Path
 
 from shared import arguments, config_of, die, report, repository
 
-SCISSORS = '>8 ------------------------'
+SCISSORS = ' ------------------------ >8 ------------------------'
+AUTO = '#;@!$%^&|:'
 LINE = re.compile(r'(\w+)\([^()\s]+\): (\S.*)')
 
 
@@ -27,10 +29,26 @@ def faults(message, rules):
     return found
 
 
-def message_of(path):
-    lines = Path(path).read_text(encoding='utf-8').replace('\r', '').split('\n')
-    cut = next((at for at, line in enumerate(lines) if line.startswith('# ') and line.endswith(SCISSORS)), len(lines))
-    return '\n'.join(line.rstrip() for line in lines[:cut] if not line.startswith('#')).strip('\n')
+def git_setting(root, name, default):
+    done = subprocess.run(['git', '-C', str(root), 'config', '--get', name], capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else default
+
+
+def message_of(path, root):
+    encoding = git_setting(root, 'i18n.commitEncoding', 'utf-8')
+    try:
+        codecs.lookup(encoding)
+    except LookupError:
+        encoding = 'utf-8'
+    lines = Path(path).read_bytes().decode(encoding, errors='replace').replace('\r', '').split('\n')
+    char = git_setting(root, 'core.commentChar', '#')
+    if char == 'auto':
+        char = next((one for one in AUTO if one + SCISSORS in lines or one in lines), '#')
+    lines = lines[:lines.index(char + SCISSORS)] if char + SCISSORS in lines else lines
+    template = char in [line.rstrip() for line in lines]
+    noted = not template and any(line.startswith(char) and re.search(r'\w', line[len(char):]) for line in lines)
+    kept = '\n'.join(line.rstrip() for line in lines if not line.startswith(char)).strip('\n')
+    return kept, ['a line that starts with %s may be kept by git: remove it' % char] if noted else []
 
 
 def pull_request_faults(event, rules):
@@ -69,7 +87,8 @@ def own_span(root, branches):
 def main():
     args = arguments('--commits', '--event', '--message')
     if args.message is not None:
-        return report(faults(message_of(args.message), config_of(args.root)['commits']), 1, 'commit message')
+        message, noted = message_of(args.message, args.root)
+        return report(noted + faults(message, config_of(args.root)['commits']), 1, 'commit message')
     if args.event is not None:
         with open(args.event, encoding='utf-8') as file:
             event = json.load(file)
