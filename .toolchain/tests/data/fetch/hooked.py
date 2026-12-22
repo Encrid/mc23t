@@ -166,14 +166,14 @@ def main():
         return
     git(repo, 'worktree', 'add', '-q', '-b', 'side', str(other))
     if mode in ('old-message', 'old-message-not'):
-        tool = other / '.toolchain' / 'tools' / 'commits.py'
-        text = tool.read_text(encoding='utf-8').replace('args.hook', 'args.old')
         if mode == 'old-message':
-            text = text.replace('--hook', '--old')
-        else:
-            text = text.replace("'--message', '--hook')", "'--message', '--old')")
-        tool.write_text(text, encoding='utf-8')
-        committed(other, 'a worktree', 'make', 1)
+            tool = other / '.toolchain' / 'tools' / 'commits.py'
+            text = tool.read_text(encoding='utf-8').replace("'--hook'", "'--old'").replace('args.hook', 'args.old')
+            tool.write_text(text, encoding='utf-8')
+        git(other, 'config', 'core.editor', editor(case, '')['GIT_EDITOR'])
+        git(other, 'config', 'commit.status', 'false')
+        unset = {name: value for name, value in os.environ.items() if name != 'GIT_EDITOR'}
+        committed(other, 'a worktree', 'make', 1, ['-m', '# a note', '-e'], env=unset)
         return
     if mode in ('fallback', 'fallback-not'):
         if mode == 'fallback':

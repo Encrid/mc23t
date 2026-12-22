@@ -272,5 +272,23 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "
 [[case]]
 name = "commits.py --hook with --message is refused"
 run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{case}/none", "--message", "{case}/none"]
-claims = { status = 1, has = ["commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message"] }
+claims = { status = 1, line = ["commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{root}/.toolchain/tests/data/commits/good.json"] }
+
+[[case]]
+name = "commits.py --hook with an empty file is refused"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", ""]
+claims = { status = 1, line = ["commits.py: --hook names no file of a commit message: ''"], lacks = ["Traceback"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{root}/.toolchain/tests/data/commits/good.json"] }
+
+[[case]]
+name = "commits.py --hook with no file is refused"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{case}/none"]
+claims = { status = 1, line = ["commits.py: --hook names no file of a commit message: '{case}/none'"], lacks = ["Traceback"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{root}/.toolchain/tests/data/commits/good.json"] }
+
+[[case]]
+name = "commits.py --message with no file is refused"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--message", "{case}/none"]
+claims = { status = 1, line = ["commits.py: --message names no file of a commit message: '{case}/none'"], lacks = ["Traceback"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--message", "{root}/.toolchain/tests/data/commits/good.json"] }
