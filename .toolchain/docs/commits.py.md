@@ -54,18 +54,21 @@ git removes these lines only when it cleans the message as `strip`. `commit.clea
   With `scissors`, git keeps only the lines before the line of the scissors.
 - No value: git strips when it edits the message, and keeps the lines of `-m`, `-F` and `--no-edit`.
 
-With no value, the hook reads `GIT_EDITOR`.
+With no value, the hook reads `GIT_EDITOR`. The hook of `fetch` sets `C23_COMMIT_HOOK=1`, so `commits.py` knows that git runs it.
 git gives the hook `GIT_EDITOR` with the value `:` when it does not edit the message, also when the user exported another `GIT_EDITOR`.
-With another value, git edits the message, and the hook takes the lines.
-With `:`, the hook takes them only when a cherry-pick or a revert waits for its commit: `--continue --no-edit` strips its lines `# Conflicts:`.
+With another value, or with no `GIT_EDITOR`, git edits the message, and the hook takes the lines.
+git leaves `GIT_EDITOR` unset when the editor comes from `core.editor`, `VISUAL`, `EDITOR` or its default.
+
+With `:`, the hook takes the comment lines only when a cherry-pick or a revert waits for its commit: `--continue --no-edit` strips its lines `# Conflicts:`.
 Else the comment line with a word is a fault, as with `-m`. `commit --no-edit` after a merge keeps the lines, so the hook refuses them.
 
-With no `GIT_EDITOR`, as in a run of `--message` by hand, a line that holds only the comment character shows the editor.
+In a run of `--message` by hand, with no `C23_COMMIT_HOOK`, a line that holds only the comment character shows the editor.
 
 The hook cannot see 2 things, so CI checks the message in these cases:
 
 - a flag `--cleanup` of the command line, because the hook reads only the configuration of git;
-- `git commit -m` while a cherry-pick or a revert waits. git keeps its comment lines, but the hook cannot tell it from `--continue --no-edit`, and takes them.
+- any commit that does not edit the message while `CHERRY_PICK_HEAD` or `REVERT_HEAD` exists, such as `-m`, `-F`, `-C` or `--no-edit`.
+  git keeps its comment lines, but the hook cannot tell it from `--continue --no-edit`, and takes them.
 CI checks the message that git records, so a case that the hook misses fails there.
 
 As in CI, a merge commit, and a message of git such as `fixup! ...`, `squash! ...` or `Revert "..."`, is not `type(scope): description`, and the check refuses it.

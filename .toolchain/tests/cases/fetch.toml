@@ -198,7 +198,13 @@ claims = { status = 0, line = ["the commit after a conflict: refused, and the ho
 false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "merge-edit"] }
 
 [[case]]
-name = "the hook takes a line of -m while a cherry-pick waits, as it cannot tell -m from --no-edit"
+name = "a line of -m while a cherry-pick waits is not seen by the hook, a stated gap that CI checks"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "pick-m"]
 claims = { status = 0, line = ["the commit after a conflict: made, and the hook said: no fault in 1 commit message"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "merge-no-edit"] }
+
+[[case]]
+name = "the hook takes a line that starts with # when the editor of core.editor edits the message"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "core-editor"]
+claims = { status = 0, line = ["the checkout: the verb make: made, and the hook said: no fault in 1 commit message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "core-editor-not"] }
