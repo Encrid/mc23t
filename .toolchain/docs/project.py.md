@@ -132,6 +132,9 @@ The home folder and the cache folders of the user are refused too, with each fol
 The cache folders are `LOCALAPPDATA` (else `AppData/Local` of the home folder), `XDG_CACHE_HOME` (else `.cache` of the home folder) and `Library/Caches` of the home folder.
 A project and its cache can be in the home folder, out of these folders.
 
+On Windows and macOS the compare is with no regard to case, as their file systems compare names so by default. On Linux the case counts.
+`home_folder` reads the home folder 1 time for each read of the settings.
+
 A folder outside the project is the purpose of the key, so it is allowed.
 Each tool that prepares a build makes the folder with `cache_made`: `build.py`, `test.py`, and `calls.py`, which `check` runs.
 `calls.py` runs zig with the cache to read the syntax trees, so zig needs the folder too. `layout` does not make it.
@@ -149,6 +152,8 @@ The cache only grows. To clear it, remove the folder while no build runs. The ne
 
 The local cache of zig stays in the tree. With no file, the global cache is in the tree too.
 The configuration of the project does not read a file of `.toolchain/config` whose name ends with `.local.toml`.
+
+With no known home folder, a tool stops: `<tool>: the home folder of the user is not known (<reason>): set HOME, or USERPROFILE on Windows`.
 
 A tool stops with one of these messages. Each one comes after the path of the settings, as `<tool>: .toolchain/config/<file>`:
 
