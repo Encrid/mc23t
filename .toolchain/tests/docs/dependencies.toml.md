@@ -24,7 +24,7 @@ An `[[agree]]` compares the key `package` of the three dependencies.
 | a dependency, taken | The copy of `greeting.txt` holds `hello from a dependency`, and `fetch` writes `taken: sample, package sample`. | `--set sample=tampered`. |
 | a dependency that is not what its list states | With `--set sample=tampered`, `fetch` stops: `refused` and `greeting.txt is not what`. | No `--set`. |
 | a copy that is there already | With `--set sample=listed` and a right copy of `greeting.txt`, `fetch` passes. | The copy is different, thus `fetch` stops: `greeting.txt is not there`. |
-| a dependency that is made first | `fetch` writes `taken: made, package sample`. | `--set made=nothing`, thus `make` fails. |
+| a dependency that is made first | `fetch` writes `taken: made, package sample`. | `--set made=other`: `make` copies `other`, whose package does not agree with `sample`, thus `fetch` writes no line `taken: made, package sample`. |
 | an optional dependency that is not there | `fetch` writes `not taken:` and `/nothing is not there`: the folder is not there. | `--set maybe=sample`. |
 | an optional dependency whose list is in the project | With `--set pinned=sample`, `fetch` takes `greeting.txt` by `pins.txt`, and writes `taken: pinned, package pinned`. | No `--set`: the folder is not there, so nothing is taken. |
 | a list that is not there | With `--set sample=nothing`, `fetch` stops: `nothing/package.txt is not there`. | No `--set`. |
