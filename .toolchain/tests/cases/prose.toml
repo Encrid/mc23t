@@ -155,3 +155,17 @@ run = ["{python}", "{root}/.toolchain/tools/prose.py", "--root", "{case}"]
 files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/readme.md" = "# sample\n\nA sample.\n\n## Security\n\nReport it: https://example.com/report.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nRead the rules: https://example.com/issues.\n\n## License\n\nThe licence.\n", "{case}/docs/a.md" = "# a\n\n1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26.\n" }
 claims = { status = 1, line = ["docs/a.md:3: 26 words in a sentence, and 25 is the most"] }
 false = { files = { "{case}/docs/a.md" = "# a\n\n1 2 3.\n" } }
+
+[[case]]
+name = "the template with no name passes"
+run = ["{python}", "{root}/.toolchain/tools/prose.py", "--root", "{case}"]
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"\"\ntemplate = true\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/readme.md" = "# Project Name\n\nA sample.\n\n## Security\n\nReport it: https://example.com/report.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nRead the rules: https://example.com/issues.\n\n## License\n\nThe licence.\n" }
+claims = { status = 0, line = ["no fault in 1 files"] }
+false = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"\"\ntemplate = false\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
+
+[[case]]
+name = "a copy of the template whose readme names a project must write its name"
+run = ["{python}", "{root}/.toolchain/tools/prose.py", "--root", "{case}"]
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"\"\ntemplate = true\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/readme.md" = "# sample\n\nA sample.\n\n## Security\n\nReport it: https://example.com/report.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nRead the rules: https://example.com/issues.\n\n## License\n\nThe licence.\n" }
+claims = { status = 1, line = ["readme.md:1: the readme names a project: remove [project] template, and write the name in [project] name"] }
+false = { files = { "{case}/readme.md" = "# Project Name\n\nA sample.\n\n## Security\n\nReport it: https://example.com/report.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nRead the rules: https://example.com/issues.\n\n## License\n\nThe licence.\n" } }

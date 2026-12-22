@@ -70,6 +70,7 @@ Its title is `# <name>` with the `name` of the part. It needs only the sections 
 Its messages start with its path in place of `readme.md`.
 
 If `[project] name` is empty and the project has `readme.md`, `prose.py` writes the line of an empty name of `.toolchain/docs/project.toml.md` as a fault.
+The template is the exception: `[project] template = true`, and the readme title `# Project Name`. A readme with a different title then gives the fault `the readme names a project`.
 It skips rule 1, since no title can match, and checks the other rules and each document.
 
 The order is Table of Contents, Security, Background, Install, Usage, the extra sections, API, Maintainers, Thanks, Contributing and License.
@@ -80,6 +81,7 @@ The messages are:
 
 - `readme.md:1: the title is not # <name>`
 - `readme.md:1: no description after the title`
+- `readme.md:1: the readme names a project: remove [project] template, and write the name in [project] name`
 - `readme.md:<line>: <number> characters in the description, and <maximum> is the most`
 - `readme.md:<line>: the section <title> must come before <title>`
 - `readme.md:1: no section <title>`

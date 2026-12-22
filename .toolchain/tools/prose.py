@@ -17,6 +17,8 @@ ITEM = re.compile(r'\s*(?:[-*+]|(\d+)\.)\s+(.*)')
 SPAN = re.compile(r'`[^`\n]*`')
 SENTENCE = re.compile(r'\S.*?(?:[.!?](?=\s|\Z)|\Z)', re.S)
 WORD = re.compile(r'\S*[A-Za-z0-9]\S*')
+PLACEHOLDER = '# Project Name'
+NAMED = 'the readme names a project: remove [project] template, and write the name in [project] name'
 
 
 def documents(root):
@@ -113,16 +115,17 @@ def main():
     parts = {'docs/usage/%s.md' % part['folder']: part['name'] for part in settings.get('parts', {}).values()
              if 'folder' in part and 'name' in part}
     tags = settings['prose']['tags'] + settings.get('check', {}).get('tags', [])
-    name = settings.get('project', {}).get('name')
+    name, template = settings.get('project', {}).get('name'), settings.get('project', {}).get('template') is True
     found = []
     for path, lines in read:
         found += [(path, n, what) for n, what in faults(lines, settings['prose'], tags)]
         if path == 'readme.md':
             found += [(path, n, what) for n, what in readme(lines, name, settings['prose']['description'], NEEDED)]
+            found += [(path, 1, NAMED)] if template and lines[:1] != [PLACEHOLDER] else []
         if path in parts:
             found += [(path, n, what) for n, what in readme(lines, parts[path], settings['prose']['description'],
                                                            PART_NEEDED)]
-    unnamed = [] if name or 'readme.md' not in dict(read) else [
+    unnamed = [] if name or template or 'readme.md' not in dict(read) else [
         '.toolchain/project.toml: write the name of the project in [project] name']
     report(unnamed + ['%s:%d: %s' % fault for fault in sorted(found)], len(read))
 
