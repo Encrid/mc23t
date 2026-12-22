@@ -83,3 +83,4 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | commits.py --hook with no file is refused | `--hook {case}/none`: the same refusal with the path. | `--hook` on `good.json`. |
 | commits.py --message with no file is refused | `--message {case}/none`: the same refusal for `--message`. | `--message` on `good.json`. |
 | commits.py --message with no file shows the path as given | `--message {case}\x'y`: the path in the line has 1 backslash and the quote, as given. | `--message` on `good.json`. |
+| commits.py on a machine with no git stops before it runs git | With `PATH` set to the folder of the case, which holds no `git`: `commits.py: no program git`, and no traceback. | No `env`: git is on the path, and `commits.py` checks the commits of the branch. |
