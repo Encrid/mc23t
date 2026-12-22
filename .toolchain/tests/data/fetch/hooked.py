@@ -109,6 +109,13 @@ def conflicted(repo, mode):
 
 def main():
     root, case, mode = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+    if mode in ('machine', 'machine-leaky'):
+        machine = case / 'machine.gitconfig'
+        machine.parent.mkdir(parents=True, exist_ok=True)
+        machine.write_text('[core]\n\thooksPath = %s\n' % (case / 'shared').as_posix(), encoding='utf-8')
+        os.environ['GIT_CONFIG_GLOBAL'] = str(machine)
+    if mode != 'machine-leaky':
+        os.environ.update(GIT_CONFIG_GLOBAL=str(case / 'none'), GIT_CONFIG_NOSYSTEM='1')
     repo, other = made(root, case), case / 'other'
     _, hooks = git(repo, 'rev-parse', '--path-format=absolute', '--git-path', 'hooks')
     hook = Path(hooks[0]) / 'commit-msg'

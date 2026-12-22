@@ -220,3 +220,9 @@ name = "the commits.py of mc23t holds the text that the hook looks for"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/grepped.py", "{root}", "shipped"]
 claims = { status = 0, line = ["the hook looks for '--hook': found in commits.py"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/grepped.py", "{root}", "double"] }
+
+[[case]]
+name = "the cases of the hook do not read the global configuration of git of the machine"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "machine"]
+claims = { status = 0, line = ["the hook commit-msg checks each commit message", "the hook after fetch: there"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "machine-leaky"] }
