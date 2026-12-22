@@ -256,3 +256,15 @@ name = "a line of attribution after a tag of HTML"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "<sub>Generated with [the tool](https://example.com)</sub>"]
 claims = { status = 1, line = ["the description line 12 is a line of attribution: Generated with [", "faults: 1"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "<sub>Generated with zig</sub>"] }
+
+[[case]]
+name = "a line of attribution after a tag of HTML with < and > in values in quotes"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "<span data-x=\"a<b\" title='x>y'>Co-Authored-By: A"]
+claims = { status = 1, line = ["the description line 12 is a line of attribution: Co-Authored-By", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "<span data-x=\"a<b\" title='x>y'>Reviewed by A"] }
+
+[[case]]
+name = "a line of attribution after the checked box of a task"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "- [x] Co-Authored-By: A"]
+claims = { status = 1, line = ["the description line 12 is a line of attribution: Co-Authored-By", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "- [x] Review the change."] }
