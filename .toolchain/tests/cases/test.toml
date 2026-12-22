@@ -307,6 +307,13 @@ claims = { status_not = 0, has = ["/gone.txt, and it does not exist"], lacks = [
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/removes_here.toml"] } }
 
 [[case]]
+name = "a script that puts a file that does not exist"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/puts.toml"] }
+claims = { status_not = 0, has = ["/gone.txt, and it does not exist"], lacks = ["Traceback"] }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/puts_here.toml"] } }
+
+[[case]]
 name = "copies that differ"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--copies", "2"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/fails.toml"] }
