@@ -123,6 +123,7 @@ The workflow `release.yml` gives `--tag` in place of `--part`: `.toolchain/docs/
 `toolchain.local.toml` in `.toolchain/config` holds the settings of one machine.
 The line `/.toolchain/config/*.local.toml` of `.gitignore` makes git ignore it. It covers the folder `.toolchain/config` only, not its subfolders.
 `layout.py` refuses a tracked file whose name ends with `.local.toml`, in each folder.
+The configuration refuses each other file whose name ends with `.local.toml` in `.toolchain/config`: `.toolchain/config/<file>: only .toolchain/config/toolchain.local.toml holds the settings of one machine`.
 With no git, the walk of `ours` in `shared.py` leaves it out too.
 
 It holds one key: `zig_global_cache` of `[build]`, the whole path of the folder of the global cache of zig.
@@ -132,7 +133,8 @@ The cache folders are `LOCALAPPDATA` (else `AppData/Local` of the home folder), 
 A project and its cache can be in the home folder, out of these folders.
 
 A folder outside the project is the purpose of the key, so it is allowed.
-`build.py` makes the folder when a build needs it. `check` and `layout` do not make it.
+Each tool that prepares a build makes the folder with `cache_made`: `build.py`, `test.py`, and `calls.py`, which `check` runs.
+`calls.py` runs zig with the cache to read the syntax trees, so zig needs the folder too. `layout` does not make it.
 
 ```toml
 [build]
@@ -150,6 +152,8 @@ The configuration of the project does not read a file of `.toolchain/config` who
 
 A tool stops with one of these messages. Each one comes after the path of the settings, as `<tool>: .toolchain/config/<file>`:
 
+- `cannot be read: <error>`;
+- `is not UTF-8: <error>`;
 - `is no TOML: <error>. Write a path of Windows in '...', or with forward slashes`: a backslash in `"..."` starts an escape of TOML;
 - `holds only [build] zig_global_cache`;
 - `: zig_global_cache is a text, the path of a folder`;
