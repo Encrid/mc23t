@@ -18,3 +18,10 @@ run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{root}/.tool
 needs = ["llvm"]
 claims = { status = 1, line = ["src/main.c:3: readability-non-const-parameter pointer parameter 'values' can be pointer to const", "faults: 1"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{root}/.toolchain/tests/data/calls/flat", "--out", "{case}/out"] }
+
+[[case]]
+name = "the analyzer reads a source that includes a header that only a step makes"
+run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 0, line = ["no fault in 1 files"] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_none/.toolchain/project.toml"] } }

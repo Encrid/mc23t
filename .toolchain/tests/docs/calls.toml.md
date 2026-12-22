@@ -18,3 +18,4 @@ Each case runs it on a project of `.toolchain/tests/data/calls`, with `--out` in
 | a call of a function of init that takes memory | A fault of A6 for `refill`. No fault names `src/start.c`. | The project `flat`. |
 | an exception for one function and one for a file | 4 faults, and none names `walk` or A6. | The project `graph`. |
 | calls reads a source that includes a header that only a step makes | The project of `graph/cut` of the build cases, in a clean folder. `calls` builds `cut.h` before the dump, and finds no fault. | `graph/cut_none`: `show` has no `inputs`, so no step makes `cut.h` before the dump, and the dump stops. |
+| a cycle of made inputs stops the dumps, and names its artifacts | `graph/cut_cycle` of the build cases: `cut.h` reads `b.h`, and `b.h` reads `cut.h`: `the made inputs of the dumps form a cycle: cut.h, b.h, cut.h`. | `graph/cut_chain`: `b.h` has no `inputs`, so there is no cycle, and `calls` finds no fault. |
