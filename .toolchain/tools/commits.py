@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import json
 import re
+import shutil
 import subprocess
 
 from shared import arguments, config_of, die, report, repository
@@ -64,6 +65,8 @@ def main():
         with open(args.event, encoding='utf-8') as file:
             event = json.load(file)
         return report(pull_request_faults(event, config_of(args.root)['commits']), 1, 'pull request')
+    if not shutil.which('git'):
+        die('no program git')
     head = subprocess.run(['git', '-C', str(args.root), 'rev-parse', '--verify', '-q', 'HEAD'], capture_output=True)
     if args.commits is None and not (repository(args.root) and head.returncode == 0):
         return report([], 0, 'commits')

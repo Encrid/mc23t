@@ -19,6 +19,7 @@ So a branch made from `main` checks only its own commits, and not the merges tha
 
 If git knows neither branch, or each commit is on one of them, `commits.py` checks only the last commit, `HEAD`. Thus a commit on `dev` checks only itself.
 With no repository, or a repository with no commit, it has no commit to check, and it passes. Thus a copy of the project without git passes.
+On a machine with no program `git`, it stops before it runs git: `no program git`. With `--event`, it needs no git.
 
 ## The checks
 

@@ -44,3 +44,4 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | a branch from main checks only its own commits | `main` holds a merge from `dev` with the line `Merge branch dev into main`. A branch from `main` with 1 good commit: `no fault in 1 commits`. | `--commits dev..HEAD`, the range of v0.1.1, also reads the merge of `main`: a fault. |
 | a branch from main faults its own bad commit | The same `main`. The branch has `Correct the sum`, then a good commit: `faults: 1`. | 2 good commits: no fault. |
 | a branch from the work branch checks only its own commits | The same `main`. A branch from `dev` with 1 good commit: `no fault in 1 commits`. | Its commit is `Correct the sum`: a fault. |
+| commits.py on a machine with no git stops before it runs git | With `PATH` set to the folder of the case, which holds no `git`: `commits.py: no program git`, and no traceback. | No `env`: git is on the path, and `commits.py` checks the commits of the branch. |
