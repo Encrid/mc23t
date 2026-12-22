@@ -116,6 +116,9 @@ def planned(config, values, artifact, tree=None):
                 link=expanded(artifact.get('link', []), mine), archives=expanded(artifact.get('archives', []), mine),
                 manifest=expanded(artifact.get('manifest', []), mine),
                 objects=[])
+    looked = [Path(values['root'], folder) for folder in expanded(artifact.get('include', []), mine)]
+    if 'each' in kind:
+        shadowed(name, read(artifact, mine), looked + [Path(values['root'], source).parent for source in sources])
     folders = dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine))
     mine['inputs'] = searched(folders)
     if tree:
@@ -123,6 +126,17 @@ def planned(config, values, artifact, tree=None):
     mine['probed'] = expanded(kind.get('probed', []), mine) if tree else []
     mine['flags'] = expanded(kind.get('flags', []) + artifact.get('flags', []), mine)
     return kind, mine
+
+
+def shadowed(name, inputs, folders):
+    names = [Path(file).name for file in inputs]
+    for file, leaf in zip(inputs, names):
+        if names.count(leaf) > 1:
+            die('%s: 2 inputs have the name %s, and the compile finds only the first' % (name, leaf))
+        found = [folder for folder in dict.fromkeys(folders) if (folder / leaf).is_file()]
+        if found:
+            die('%s: the input %s has the name of %s, which the compile finds first'
+                % (name, file, (found[0] / leaf).as_posix()))
 
 
 def searched(folders):

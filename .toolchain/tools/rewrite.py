@@ -2,11 +2,13 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import concurrent.futures
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -197,38 +199,82 @@ def dumped(command, root):
     return hits
 
 
-def inputs_made(config, values):
-    rows = build.artifacts(config)
-    outputs = [build.output_of(config, values, artifact)[1].resolve() for artifact in rows]
-    wanted, chosen = set(), set()
-    for artifact in (artifact for artifact in rows if 'target' not in artifact):
-        wanted.update(input_files(config, values, artifact))
-    for _ in rows:
-        more = {index for index, output in enumerate(outputs) if output in wanted} - chosen
-        chosen |= more
-        for index in more:
-            wanted.update(input_files(config, values, rows[index]))
-    build.graphed(config, values, [rows[index] for index in sorted(chosen)])
+def dumped_rows(config, values, tests):
+    rows = []
+    for artifact in build.artifacts(config):
+        if 'target' in artifact:
+            continue
+        kind, mine = build.planned(config, values, artifact)
+        tops = ('src/', 'tests/') if tests and artifact['kind'] in TESTED else ('src/',)
+        rows.append((artifact, kind, mine, [source for source in mine['sources']
+                                            if source.startswith(tops) and source.endswith('.c')]))
+    return rows
 
 
 def input_files(config, values, artifact):
     return [Path(file).resolve() for file in build.read(artifact, build.planned(config, values, artifact)[1])]
 
 
+def makers_needed(config, values, needing):
+    rows = build.artifacts(config)
+    outputs = {build.output_of(config, values, artifact)[1].resolve(): index for index, artifact in enumerate(rows)}
+    edges = [[outputs[file] for file in input_files(config, values, artifact) if file in outputs] for artifact in rows]
+    chosen = set()
+    for start in {index for artifact in needing for index in edges[rows.index(artifact)]}:
+        path, stack = [], [(start, False)]
+        while stack:
+            index, done = stack.pop()
+            if done:
+                path.remove(index)
+                chosen.add(index)
+            elif index in path:
+                die('the made inputs of the dumps form a cycle: %s' % ', '.join(
+                    name_of(config, values, rows[at]) for at in path[path.index(index):] + [index]))
+            elif index not in chosen:
+                path.append(index)
+                stack += [(index, True)] + [(after, False) for after in edges[index]]
+    return [rows[index] for index in sorted(chosen)]
+
+
+def name_of(config, values, artifact):
+    return build.output_of(config, values, artifact)[0]['name']
+
+
+def inputs_made(config, values, needing):
+    makers = makers_needed(config, values, needing)
+    try:
+        build.graphed(config, values, makers)
+    except SystemExit:
+        print('the build of a made input of the dumps stopped: %s'
+              % ', '.join(name_of(config, values, artifact) for artifact in makers), file=sys.stderr)
+        raise
+
+
+def copied_inputs(values, files):
+    folders = []
+    for file in files:
+        folder = Path(values['out']) / 'obj' / 'inputs' / hashlib.sha256(file.as_posix().encode()).hexdigest()[:16]
+        folder.mkdir(parents=True, exist_ok=True)
+        if file.is_file():
+            shutil.copyfile(file, folder / file.name)
+        folders.append(folder.as_posix())
+    return build.searched(dict.fromkeys(folders))
+
+
 def dump_jobs(config, values, tests=False):
     jobs, parts = {}, {}
-    for artifact in build.artifacts(config):
-        if 'target' in artifact:
-            continue
-        kind, mine = build.planned(config, values, artifact)
+    rows = dumped_rows(config, values, tests)
+    inputs_made(config, values, [artifact for artifact, _, _, sources in rows if sources])
+    for artifact, kind, mine, sources in rows:
         Path(mine['work']).parent.mkdir(parents=True, exist_ok=True)
-        tops = ('src/', 'tests/') if tests and artifact['kind'] in TESTED else ('src/',)
+        if sources:
+            mine['inputs'] = copied_inputs(values, input_files(config, values, artifact))
+        for source in sources:
+            command = expanded(kind.get('dump', config['rewrite']['dump']), dict(mine, source=source))
+            at = command.index('-o')
+            key = source, tuple(command[:at] + command[at + 2:])
+            jobs.setdefault(key, (command, parts.setdefault(source, set())))
         for source in mine['sources']:
-            if source.startswith(tops) and source.endswith('.c'):
-                command = expanded(kind.get('dump', config['rewrite']['dump']), dict(mine, source=source))
-                at = command.index('-o')
-                key = source, tuple(command[:at] + command[at + 2:])
-                jobs.setdefault(key, (command, parts.setdefault(source, set())))
             if source in parts and 'part' in artifact:
                 parts[source].add(artifact['part'])
     return jobs
@@ -236,7 +282,6 @@ def dump_jobs(config, values, tests=False):
 
 def each(config, values, use, tests=False):
     root = Path(values['root'])
-    inputs_made(config, values)
     jobs = dump_jobs(config, values, tests)
     with concurrent.futures.ThreadPoolExecutor(values['jobs']) as pool:
         return list(pool.map(lambda job: (use(root, job[0][0], dumped(job[1][0], root)), sorted(job[1][1])),

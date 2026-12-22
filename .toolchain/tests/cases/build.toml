@@ -666,3 +666,17 @@ run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolch
 files = { "{case}/out/x86_64-linux-gnu/scratch/made.txt" = "made\n" }
 claims = { status = 0, has = ["build.py: moved 2 files into place, "], files = { "{case}/out/x86_64-linux-gnu/scratch/copy.txt" = "made\n", "{case}/out/x86_64-linux-gnu/scratch/note.txt" = "note\n" } }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/made/plain", "--out", "{case}/out", "--target", "x86_64-linux-gnu"] }
+
+[[case]]
+name = "an input with the name of a file in the folder of a source stops the build"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c", ".toolchain/tests/data/build/graph/cut/data/cut.h"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 1, has = ["show: the input ", "/scratch/cut.h has the name of ", "/p/src/cut.h, which the compile finds first"] }
+false = { folders = { "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"] } }
+
+[[case]]
+name = "2 inputs with the same name stop the build"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_twice/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 1, has = ["show: 2 inputs have the name cut.h, and the compile finds only the first"] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_once/.toolchain/project.toml"] } }

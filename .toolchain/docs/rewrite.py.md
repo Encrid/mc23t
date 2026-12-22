@@ -10,8 +10,8 @@ It holds the parts that these runs share.
 2. It takes each file `.c` of `src` that such an artifact compiles, with its command `dump`: *The syntax tree*.
    A file gets 1 job for each different command, with no regard to the output of the command. Thus a variant with a different `defines` gets a tree of its own.
 
-   The command of an artifact with `inputs` holds `--embed-dir=<work>.inputs`, the folder of its stand-ins. Each artifact has a different folder.
-   Thus 2 artifacts with `inputs` that compile 1 file give 2 jobs, also with the same flags.
+   The command of an artifact with `inputs` holds the folders of the copies of its inputs: *The made inputs*.
+   The folder of a copy depends only on the path of the input. Thus 2 artifacts with the same `inputs` and flags that compile 1 file give 1 job.
 
    It also keeps the parts of all the artifacts that compile the file. A file of a project with no parts has no part.
 3. `each` runs the command of each job, `{jobs}` jobs at the same time: `.toolchain/docs/toolchain.toml.md`, *The jobs*. It gives each syntax tree to the run, and gives the parts of the file with its result.
@@ -133,10 +133,20 @@ The dump sets `_FORTIFY_SOURCE` to 0. Then a call that the system would fortify,
 Without that macro, the headers of macOS declare a function such as `sprintf` as deprecated, which the compile of the file does not see.
 Thus the dump has `-Wno-deprecated-declarations`: the dump reads the tree, and only the compile judges a deprecated function.
 
+## The made inputs
+
 A source can include a header, or embed a file, that a different artifact makes: a file of `inputs`.
-Thus before the dumps, `inputs_made` builds each artifact that makes such a file, and each artifact that makes an input of those.
-The dump has the folders of the made files in `{inputs}`, after `-I` and after `--embed-dir=`, as the compile has them.
-Thus the dump of a clean folder reads the same header as the compile, and an `#embed` is never empty.
+`dump_jobs` serves each caller: `each`, and `tidy_jobs` of `analyze`. Thus no caller can skip the made inputs.
+
+1. `dumped_rows` takes the artifacts that have a source to dump. An artifact with no such source builds nothing.
+2. `makers_needed` takes each artifact that makes an input of those, and each artifact that makes an input of a maker.
+   If the makers form a cycle, it stops: `the made inputs of the dumps form a cycle: <name>, ..., <name>`.
+3. `inputs_made` builds the makers before the dumps. If that build stops, it writes `the build of a made input of the dumps stopped: <names>`.
+4. `copied_inputs` copies each input into a folder of its own, `obj/inputs/<digest of its path>`.
+   The dump has these folders in `{inputs}`, after `-I` and after `--embed-dir=`.
+
+The compile reads each input in the output folder of its maker in the cache of zig. That folder holds only the outputs of the maker.
+The copy has the same effect: the folder holds only the input, and no other file of `{out}`. Thus the dump of a clean folder reads the same header as the compile, and an `#embed` is never empty.
 
 ## Limits
 
@@ -159,7 +169,11 @@ Thus the dump of a clean folder reads the same header as the compile, and an `#e
 | `is_macro(loc)` | Tells if a location comes from a macro. |
 | `project_path(loc, root, tops)` | Gives the path of a location in `src` or in `include`, or `None`. With `tops` at `None`, it gives the path of a location in any folder of the project. |
 | `dumped(command, root)` | Runs the command `dump`, and gives the syntax tree, with the file of each location. |
-| `inputs_made(config, values)` | Builds each artifact that makes a file of `inputs`, and the artifacts that make their inputs. |
+| `dumped_rows(config, values, tests)` | Gives each artifact of this target, with its kind, its values and its sources to dump: *The made inputs*. |
+| `makers_needed(config, values, needing)` | Gives the artifacts that make the inputs of `needing`, and the makers of their inputs. Stops on a cycle. |
+| `name_of(config, values, artifact)` | Gives the name of an artifact. |
+| `inputs_made(config, values, needing)` | Builds the artifacts of `makers_needed`. |
+| `copied_inputs(values, files)` | Copies each file into a folder of its own, and gives `-I` and `--embed-dir=` for each folder. |
 | `input_files(config, values, artifact)` | Gives the full path of each file of the `inputs` of an artifact. |
 | `dump_jobs(config, values, tests)` | Gives a job for each file `.c` of `src` that an artifact of this target compiles, and for each different command `dump` of the file. A job holds its command and the set of the parts of the file. With `tests`, it gives the test sources too: *The test sources*. |
 | `each(config, values, use, tests)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `dump_jobs`, `{jobs}` jobs at the same time. |

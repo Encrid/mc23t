@@ -49,6 +49,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `made(config, values, tree, tests)` | Builds each artifact and writes `package.txt`: step 11 of *build*. It gives the name and the files of each artifact. With `tests` false, it skips an artifact with `test = true`. |
 | `build(args, here, tests)` | Does all the steps of a build. With `here`, it stops if the target does not run here. With `tests` false, it builds no test artifact. |
 | `main()` | Runs the commands `build`, `pack` and `join`. It builds only the shippable artifacts, composes the deliverable, and after a `pack` makes the zip and proves the package. |
+| `shadowed(name, inputs, folders)` | Stops if 2 inputs have the same name, or if a file of `folders` has the name of an input: *The inputs*. |
 | `searched(folders)` | Gives `-I<folder>` and `--embed-dir=<folder>` for each folder. |
 | `read(artifact, mine)` | Gives the files that an artifact reads with `#include` or `#embed`: its `inputs`. |
 | `makers_of(artifact, mine, makers, index)` | Gives the earlier step that makes each file that an artifact reads. It stops if no earlier step makes one. |
@@ -175,6 +176,17 @@ Each input is an input of the step: `zig build` makes it before, and runs the st
 Thus a header that a step makes is there before each compile that includes it, also in a clean folder.
 Give the header in `inputs`, and include it by its name, for example `#include "cut.h"`.
 A path such as `{out}/cuts/x.h` in a define or in `-include` is not an input, so no step comes before it.
+The build reads the includes of a source, but not the includes of a made header. Thus a made header that only a different made header includes must be in `inputs` too.
+
+The compile looks for a header first in the folder of the source. Then it looks in the folders of `{include}`, then of `{inputs}`, and last of the system.
+Thus a file in an earlier folder hides a made input with the same name. For a kind with `each`, `planned` refuses such an input:
+
+| Case | Message |
+| --- | --- |
+| The folder of a source, or a folder of `include`, holds a file with the name of an input. | `<name>: the input <file> has the name of <path>, which the compile finds first` |
+| 2 inputs have the same name. | `<name>: 2 inputs have the name <leaf>, and the compile finds only the first` |
+
+A made input hides a header of the system with the same name, for example `assert.h`. Give a made header a name of the project, for example `cut_wide.h`.
 
 ## Modules
 
