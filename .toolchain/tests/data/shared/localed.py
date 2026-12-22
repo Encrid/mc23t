@@ -54,6 +54,16 @@ def main():
     os.environ['HOME'] = os.environ['USERPROFILE'] = str(user)
     for variable in ('LOCALAPPDATA', 'XDG_CACHE_HOME'):
         os.environ.pop(variable, None)
+    if mode == 'local-unreadable':
+        real = Path.read_text
+
+        def refused(path, *more, **named):
+            if path.name == shared.LOCAL:
+                raise PermissionError(13, 'Permission denied')
+            return real(path, *more, **named)
+
+        Path.read_text = refused
+        mode = 'local'
     if mode in ('local-appdata', 'local-xdg'):
         variable = 'LOCALAPPDATA' if mode == 'local-appdata' else 'XDG_CACHE_HOME'
         os.environ[variable] = str(case / 'set')
