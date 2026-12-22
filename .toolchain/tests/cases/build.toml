@@ -680,3 +680,17 @@ run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_twice/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
 claims = { status = 1, has = ["show: 2 inputs have the name cut.h, and the compile finds only the first"] }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_once/.toolchain/project.toml"] } }
+
+[[case]]
+name = "2 inputs whose names differ only in case stop the build on each host"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_case/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 1, has = ["show: 2 inputs have the name cut.h, and the compile finds only the first"] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_once/.toolchain/project.toml"] } }
+
+[[case]]
+name = "a second build keeps an input that is in the folder of a made source"
+run = ["{python}", "{root}/.toolchain/tests/data/build/embed.py", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "++", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_made/.toolchain/project.toml"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"], "{case}/out/{target}/scratch" = [".toolchain/tests/data/build/graph/cut_made/data/gen.c"] }
+claims = { status = 0 }
+false = { files = { "{case}/p/inc/gen.h" = "#define CUT_WORD \"old\"\n" } }
