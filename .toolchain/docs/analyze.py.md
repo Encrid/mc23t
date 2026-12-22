@@ -24,7 +24,7 @@ A compile error is a fault too, with the check `clang-diagnostic-error`.
 These tools cover a part of the SEI CERT C Coding Standard: `cert-*`, `clang-analyzer-*` and `test --sanitize`.
 The flags of `language` and the rules L1, L5 and C4 cover more of its rules.
 A person checks each other rule of CERT C in the review.
-The code of the template has no thread and no handler of a signal, and only the OS layer of a project calls the system. The review of that layer checks those rules.
+The C code of the template has no thread and no handler of a signal. Only the OS layer of a project calls the system. The review of that layer checks those rules.
 
 | Rejected option | Reason |
 | --- | --- |

@@ -53,7 +53,11 @@ The name of a function tells its result, or its job if it gives no result. Examp
 A person checks that the name tells the result in a review.
 
 The name of the file of a tool tells its job, for example `repeats.py`.
-Its table, its table of exceptions and the rule of its exceptions take that name: `[repeats]`, `[[repeats.exception]]` and `repeats`.
+A tool with a table of its own gives that table its name. Its exceptions take the name too: `[repeats]`, `[[repeats.exception]]` and the rule `repeats`.
+
+A tool that checks the rules of a coding guide reads `[style]`, and its exceptions name a rule of the guide.
+For example, `python_style.py` reads `[style.python]`, and its exceptions name the rules P1 to P8. An exception of `style.py` names a rule such as A4.
+Another tool can read the table of a tool: `test.py` reads `[branches]` and `[leaks]`, the tables of `branches.py` and `leaks.py`.
 A person checks these names in a review.
 
 ## P6 - The names of the tools are unique
