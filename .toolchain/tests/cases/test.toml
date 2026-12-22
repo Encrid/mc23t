@@ -1,6 +1,6 @@
 [[case]]
 name = "a script"
-run = ["{python}", "-c", "import sys; print('? name', flush=True); print('hello, ' + input()); print(open(sys.argv[1]).read())", "{case}/note.txt"]
+run = ["{python}", "-c", "import os, sys; print('? name', flush=True); print('hello, ' + input()); print(open(sys.argv[1]).read() if os.path.exists(sys.argv[1]) else 'no note')", "{case}/note.txt"]
 script = [{ wait = "? name", put = { "{case}/note.txt" = ".toolchain/tests/data/test/note.txt" }, type = "you" }]
 claims = { status = 0, order = ["hello, you", "written at the prompt"], files = { "{case}/note.txt" = "written at the prompt" } }
 false = { script = [{ wait = "? name", type = "nobody" }] }
@@ -15,7 +15,7 @@ false = { script = [{ wait = "open", type = "go" }] }
 
 [[case]]
 name = "a helper"
-run = ["{python}", "-c", "import sys; print(open(sys.argv[1]).read())", "{case}/said.txt"]
+run = ["{python}", "-c", "import os, sys; print(open(sys.argv[1]).read() if os.path.exists(sys.argv[1]) else 'not said')", "{case}/said.txt"]
 helper = { run = ["{python}", "-c", "import sys; open(sys.argv[1], 'w').write('hello, helper'); print('written', flush=True); input()", "{case}/said.txt"], wait = "written", stdin = "\n", claims = { status = 0 } }
 claims = { status = 0, line = ["hello, helper"] }
 false = { helper = {} }
@@ -51,7 +51,7 @@ false = { script = [{ wait = "? gone", type = "go" }] }
 
 [[case]]
 name = "a folder of files"
-run = ["{python}", "-c", "import sys; print(open(sys.argv[1]).read())", "{case}/in/note.txt"]
+run = ["{python}", "-c", "import os, sys; print(open(sys.argv[1]).read() if os.path.exists(sys.argv[1]) else 'no note')", "{case}/in/note.txt"]
 folders = { "{case}/in" = [".toolchain/tests/data/test/note.txt"] }
 claims = { status = 0, line = ["written at the prompt"] }
 false = { folders = { "{case}/in" = [] } }

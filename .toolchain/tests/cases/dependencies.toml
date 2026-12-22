@@ -21,7 +21,7 @@ false = { files = { "{case}/out/taken/sample/greeting.txt" = "changed" } }
 name = "a dependency that is made first"
 run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"]
 claims = { status = 0, line = ["taken: made, package sample"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "made=nothing"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "made=other"] }
 
 [[case]]
 name = "an optional dependency that is not there"
