@@ -95,6 +95,7 @@ The other cases run `test.py` on a project in `{case}`. Their `folders` copy the
 | `table_spaced.toml` and `table_spaced_not.toml` | The table `greet` of 2 rows, whose command writes spaces around `row <n>:` and `row <n> done`. In `table_spaced_not.toml`, it writes `row <n> :`, which is no mark. |
 | `exit_two.toml`, `exit_two_reverse.toml`, `exit_two_named.toml` and `exit_two_named_reverse.toml` | A table of 4 rows. After the last answer, the command writes `tool: refused: leaked` if a row got `leak`, and `tool: refused: poisoned` if a row got `poison`. `leak` is the false input of row 0, which names `leaked`. `poison` is the false input of row 2. In the files `reverse`, the command writes the 2 lines in the reverse order. In the files `named`, row 2 also names `poisoned`. |
 | `refused_empty.toml` | A case whose claim `refused` holds a text of 1 space. |
+| `trees.py` | A program that builds a project and then runs `test.py` on it, with the words of `-k` that it gets. With `test`, it builds with `test.py --build`, and with `build`, with `build.py`, the old `--build`. It writes the last line of the build, whether the fail tree has its program after the build, and whether the run kept that program, built it, or has none. |
 | `swept.py` | A program that runs `measured` and `tallied` of `test.py` with stand-ins of the build, of `test` and of the reports. With `pass`, `test` gives no failed case. It writes whether the seeds folder of the run is still there after each. |
 | `templated.py` | A program that copies `.toolchain/project.toml` of the template into the case with the name `templated` and with each target of `.toolchain/toolchain.toml`, so that the case runs on each host of CI, and runs `test.py` on the case. |
 | `table_numbers.toml` | The table `greet` of 2 rows, whose command numbers its answers from `row 0:`. |
@@ -141,7 +142,7 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | a target that does not run here | `nowhere/project.toml` is the project. `test --target nowhere` stops: `nowhere does not run here`. | No `--target`. |
 | --build builds each artifact and runs no case | With `fails.toml`, `--build` writes `built 0 artifacts`, and the case `fails` does not run. | With no `--build`, `fails` runs and fails. |
 | --build stops when an artifact is not linked | In `later`, `--build` stops: `the cases need what is linked: later`. | `linked.txt` is there. |
-| --build with --break stops | `--build builds each artifact and runs no case: it takes no --toolchain, --branches, --leaks or --break`. | `--build` alone. |
+| --build with --break stops | `--build builds each artifact and runs no case: it takes no --toolchain or --break`. | `--build` alone. |
 | a case that needs what is not linked | `test` writes `compiled, not linked: later:`. Then it stops: `the cases need what is linked: later`. | `linked.txt` is there. |
 | the output of the cases | `test` runs the case `said`, and `{case}/out/{target}/said.txt` holds its output `ended after`. | `test --break`, which writes no `said.txt`. |
 | a claim of a pattern | The output matches `first.*second: \d+` over two lines. | The two lines in the other order. |
@@ -260,3 +261,5 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | each refusal after the last answer goes to the false row that causes it | `test --break --masks 1` on `exit_two.toml`: row 0 names `leaked` and fails, as it must. Row 2 fails only by `tool: refused: poisoned`. A judge of the first line only finds row 0 for each line. | `exit_two_named.toml`. |
 | each refusal after the last answer goes to the false row that causes it, in the reverse order | The same with `exit_two_reverse.toml`, which writes `poisoned` first. | `exit_two_named_reverse.toml`. |
 | an empty refused text stops the run | `refused_empty.toml`: `the case empty has a refused text that is empty, and an empty text names each line`. | `refused_named.toml`. |
+| --build builds the fail tree of the cases of the run, so their run builds nothing | `trees.py` on `fail/failed` with `-k second`: `and the trees fail`, the fail tree is there after `--build`, and the run kept it. | `build`: `build.py`, as the old `--build`, builds no fail tree, and the run builds it. |
+| --build with --branches and --leaks builds their trees too | On `fail/rowed`: the trees `branches, leaks`, and no case runs. | `--build` alone. |
