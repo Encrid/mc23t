@@ -1,0 +1,6 @@
+{
+  "pull_request": {
+    "title": "fix(sum): correct the sum",
+    "body": "## Change\r\n\r\nThe sum adds each value.\r\n\r\n## Reason\r\n\r\nThe sum was wrong.\r\n\r\n## Cases\r\n\r\nThe group sum.\r\n\r\nGenerated with [Claude Code](https://claude.com/claude-code)\r\n\r\nhttps://claude.ai/code/session_0\r\n"
+  }
+}
