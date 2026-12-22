@@ -9,7 +9,10 @@ from pathlib import Path
 
 def made(case):
     repo = case / 'repo'
-    repo.mkdir(parents=True, exist_ok=False)
+    try:
+        repo.mkdir(parents=True)
+    except FileExistsError:
+        sys.exit('gitless.py: %s exists: give an empty folder' % repo.as_posix())
     env = dict(os.environ, GIT_CONFIG_GLOBAL=str(case / 'none'), GIT_CONFIG_NOSYSTEM='1',
                GIT_AUTHOR_NAME='c23', GIT_AUTHOR_EMAIL='c23@example.com',
                GIT_COMMITTER_NAME='c23', GIT_COMMITTER_EMAIL='c23@example.com')

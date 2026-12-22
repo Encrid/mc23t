@@ -29,6 +29,7 @@ With `<setting>`, it copies the tools and `toolchain.toml` into `<case>/tools`, 
 The cases of a machine with no git run `.toolchain/tests/data/commits/gitless.py <root> <case> <mode> [<argument> ...]`.
 It makes a repository with 1 good commit in the folder of the case, and runs `commits.py` on it with the arguments.
 With the mode `nogit`, `PATH` is the folder of the case, which holds no `git`. With the mode `git`, `PATH` stays.
+If the folder `repo` of the case exists, it stops: `gitless.py: <case>/repo exists: give an empty folder`.
 
 The commits do not use the configuration of git of the machine: `GIT_CONFIG_GLOBAL` names a file that is not there, and `GIT_CONFIG_NOSYSTEM` is set.
 The cases of `--hook` and `--message` set the same 2 variables in `env`. Their true runs stop before any call of git.
