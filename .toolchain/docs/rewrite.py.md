@@ -16,9 +16,18 @@ It holds the parts that these runs share.
    It also keeps the parts of all the artifacts that compile the file. A file of a project with no parts has no part.
 3. `each` runs the command of each job, `{jobs}` jobs at the same time: `.toolchain/docs/toolchain.toml.md`, *The jobs*. It gives each syntax tree to the run, and gives the parts of the file with its result.
 4. `united` joins the results of `found` for 1 file: the functions that each tree uses, and their declarations.
-5. `copy_area` copies `src` and `include` into `<build>/<run>/tree`, and writes the area: *The area*. The run then writes its changes into the copies.
+5. `copy_area` copies `src` and `include` into `<build>/<run>/tree.new`, and writes the area: *The area*. The run then writes its changes into the copies.
+6. `settled` moves into `<build>/<run>/tree` only each copy that changed: *The tree*.
 
 `test.py` then builds the copies, and runs the cases: `.toolchain/docs/test.py.md`.
+
+## The tree
+
+A run writes all its copies again each time, into `<build>/<run>/tree.new`.
+`settled` then keeps each file of `<build>/<run>/tree` that has the same bytes, and replaces only the files that changed.
+It removes the files that the run no longer writes, and removes `tree.new`.
+The cache of zig sees a new file of the same bytes as a change, and builds its artifact again.
+Thus a file that did not change keeps its stamp, and a run after `test --build` builds nothing: `.toolchain/docs/test.py.md`, *main*.
 
 ## The test sources
 
@@ -136,6 +145,8 @@ The build of the copies embeds the files that the run builds.
 | Function | Result |
 | --- | --- |
 | `tree(values, run)` | Gives the folder of the copies of a run, `<build>/<run>/tree`. |
+| `new_tree(values, run)` | Gives the folder where a run writes its copies, `<build>/<run>/tree.new`. |
+| `settled(values, run)` | Moves each copy of `new_tree` that changed into `tree`, removes from `tree` each file that `new_tree` does not hold, and removes `new_tree`: *The tree*. |
 | `file_of_location(item, state)` | Gives a location of the syntax tree the file that it is in, as `_file`. The dump writes a file only when it changes, so `state` holds the last file. |
 | `is_ours(node, root)` | Tells if a node of the top of the tree is in `src`, in `include` or in `tests`, also through the expansion of a macro. |
 | `top_node(node, root)` | Gives the node of the top of the tree that `parsed` keeps: *The syntax tree*. It gives `None` for a node that no run reads. |

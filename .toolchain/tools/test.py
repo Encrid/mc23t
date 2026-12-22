@@ -953,6 +953,7 @@ def changed(args, run, write, prepared=None):
     config, values = prepared or build.ready(args, True)
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
     written = write(build.parts_config(config, set(args.part)) if args.part else config, values)
+    rewrite.settled(values, run)
     made = build.made(config, values, rewrite.tree(values, run))
     unlinked = [name for name, paths in made if not paths]
     if unlinked:
@@ -972,9 +973,7 @@ def measured(args):
     if args.broken or args.toolchain or args.copies or args.rounds:
         die('--branches runs each case one time: it takes no --break, --toolchain, --copies or --rounds')
     named = args.part or []
-    config, values, (probes, gaps), outputs, groups = changed(
-        args, 'branches', lambda config, values: branches.probed(
-            config, values, named, args.group and scope.group_filter(config, Path(values['root']), args.group)))
+    config, values, (probes, gaps), outputs, groups = probed_tree(args)
     hits = Path(values['out']) / 'hits.bin'
     hits.write_bytes(bytes(branches.parts(probes)[1]))
     os.environ['C23_BRANCHES'] = str(hits)
@@ -983,6 +982,27 @@ def measured(args):
     if args.group:
         print('branches: measured the code of the groups %s' % ', '.join(args.group))
     branches.report_branches(probes, gaps, hits, excepted, values['system'], named)
+
+
+def probed_tree(args):
+    return changed(args, 'branches', lambda config, values: branches.probed(
+        config, values, args.part or [], args.group and scope.group_filter(config, Path(values['root']), args.group)))
+
+
+def counted_tree(args):
+    return changed(args, 'leaks', leaks.counted)
+
+
+def trees_built(args, config, values):
+    made = []
+    groups = groups_of(config, values, config.get('test', {}).get('cases', 'tests/cases'))
+    if failing_of(args, config, values, chosen_groups(config, groups, args) if groups else groups, True):
+        made.append('fail')
+    for flag, name, tree in ((args.branches, 'branches', probed_tree), (args.leaks, 'leaks', counted_tree)):
+        if flag:
+            tree(args)
+            made.append(name)
+    return ', and the trees %s' % ', '.join(made) if made else ''
 
 
 def workers_of(args, config):
@@ -995,7 +1015,7 @@ def workers_of(args, config):
 def tallied(args):
     if args.broken or args.toolchain or args.copies or args.rounds or args.branches:
         die('--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches')
-    config, values, (paths, kinds), outputs, groups = changed(args, 'leaks', leaks.counted)
+    config, values, (paths, kinds), outputs, groups = counted_tree(args)
     folder = Path(values['out']) / 'cases'
     cleared(folder)
     swept(values, test(config, values, outputs, groups, False, False, 1, True, workers=workers_of(args, config)))
@@ -1008,8 +1028,8 @@ def tallied(args):
 
 
 def built_of(args):
-    if args.built and (args.toolchain or args.branches or args.leaks or args.broken):
-        die('--build builds each artifact and runs no case: it takes no --toolchain, --branches, --leaks or --break')
+    if args.built and (args.toolchain or args.broken):
+        die('--build builds each artifact and runs no case: it takes no --toolchain or --break')
     if args.toolchain:
         config, values = build.prepared(args, True)
         return config, values, []
@@ -1022,8 +1042,9 @@ def built_of(args):
     return config, values, made
 
 
-def failing_of(args, config, values, groups):
-    uses = [made_false(case) if args.broken else case for _, cases in groups for case in cases]
+def failing_of(args, config, values, groups, both=False):
+    uses = [use for _, cases in groups for case in cases
+            for use in ((case, made_false(case)) if both else (made_false(case) if args.broken else case,))]
     if not any(use.get('fail') or use.get('sweep') or use.get('hold') for use in uses):
         return None
     wider = copy.copy(args)
@@ -1058,7 +1079,7 @@ def main():
     masks_of(config)
     refusal_of(config)
     if args.built:
-        return print('built %d artifacts' % len(made))
+        return print('built %d artifacts%s' % (len(made), trees_built(args, config, values)))
     folder = '.toolchain/tests/cases' if args.toolchain else config.get('test', {}).get('cases', 'tests/cases')
     groups = groups_of(config, values, folder)
     if not groups:
