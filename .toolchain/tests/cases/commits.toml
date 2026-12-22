@@ -202,3 +202,39 @@ name = "a setting attribution_anywhere as [commits] a list with a text of only a
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution_anywhere = [\"-\"]"]
 claims = { status = 1, has = ["[commits] attribution_anywhere is not a list of texts that are not empty"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution_anywhere = [\"noreply@anthropic.com\"]"] }
+
+[[case]]
+name = "a word that goes on after a text of attribution passes"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "Claude sessions end after 1 hour."]
+claims = { status = 0, line = ["no fault in 1 pull request"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "Claude-Session: 1"] }
+
+[[case]]
+name = "a longer word that starts with a text of attribution passes"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "Co-Authored-Bytes are counted."]
+claims = { status = 0, line = ["no fault in 1 pull request"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "Co-Authored-By: A"] }
+
+[[case]]
+name = "a line Generated with Claude with no bracket"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "Generated with Claude Code (https://example.com)"]
+claims = { status = 1, line = ["the description line 12 is a line of attribution: Generated with Claude", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "Generated with zig"] }
+
+[[case]]
+name = "the link of the tool anywhere in a line"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "See claude.com/claude-code for it."]
+claims = { status = 1, line = ["the description line 12 is a line of attribution: claude.com/claude-code", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "See example.com for it."] }
+
+[[case]]
+name = "a trailer after a mark + of a list"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "+ Co-Authored-By: A"]
+claims = { status = 1, line = ["the description line 12 is a line of attribution: Co-Authored-By", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "+ Reviewed by A"] }
+
+[[case]]
+name = "a trailer after the mark of an ordered list"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "2) Claude-Session: 1"]
+claims = { status = 1, line = ["the description line 12 is a line of attribution: Claude-Session", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "2) Reviewed in 1 session"] }

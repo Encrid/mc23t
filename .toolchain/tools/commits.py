@@ -55,10 +55,16 @@ def flat(text):
     return re.sub(r'[\s-]+', '', text).casefold()
 
 
+def mark_pattern(mark):
+    chars = [char for char in mark if not char.isspace() and char != '-']
+    end = r'(?![A-Za-z0-9])' if chars[-1].isalnum() else ''
+    return re.compile(r'[\s-]*'.join(re.escape(char) for char in chars) + end, re.I)
+
+
 def attributed(line, starts, anywhere):
-    start = flat(line.lstrip(' >*-_#'))
-    return ([mark for mark in starts if start.startswith(flat(mark))]
-            + [mark for mark in anywhere if flat(mark) in flat(line)])
+    start = re.sub(r'^[\s>*_#+-]*(?:[0-9]+[.)][\s>*_#+-]*)?', '', line)
+    return ([mark for mark in starts if mark_pattern(mark).match(start)]
+            + [mark for mark in anywhere if mark_pattern(mark).search(line)])
 
 
 def not_ascii(text):
