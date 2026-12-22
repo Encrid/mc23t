@@ -5,6 +5,7 @@ import ast
 import io
 import re
 import tokenize
+import tomllib
 
 import fetch
 import shared
@@ -12,6 +13,7 @@ from shared import arguments, config_of, die, files, header, located, ours, repo
 
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
 QUOTED = re.compile(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\'|#')
+PLACE = re.compile(r' \(at line (\d+), column \d+\)$')
 
 
 def notice():
@@ -89,6 +91,21 @@ def refused_calls(text, names):
             for name, written in names for m in re.finditer(r'(?<!\w)%s *\(' % re.escape(name), text)]
 
 
+def case_files(root, settings):
+    folders = {settings.get('test', {}).get('cases', 'tests/cases'), '.toolchain/tests/cases'}
+    return sorted({path.relative_to(root).as_posix() for folder in folders if (root / folder).is_dir()
+                   for path in (root / folder).rglob('*.toml') if path.is_file()})
+
+
+def unparsed(text):
+    try:
+        tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        place = PLACE.search(str(error))
+        return [(int(place.group(1)) if place else 1, 'the case file is not TOML: %s' % PLACE.sub('', str(error)))]
+    return []
+
+
 def main():
     args = arguments()
     root = args.root
@@ -100,13 +117,16 @@ def main():
     names = refused_names(args, settings)
     code = [path for path in paths if path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))]
     legal = notice()
+    cases = case_files(root, settings)
     found = sorted([(path, n, what) for path in paths
                     for n, what in faults(path, (root / path).read_bytes(), legal, path in unicode)]
                    + [(path, n, what) for path in worded
                       for n, what in retired((root / path).read_text(encoding='utf-8', errors='replace'), words)]
                    + [(path, n, what) for path in code
-                      for n, what in refused_calls((root / path).read_text(encoding='utf-8', errors='replace'), names)])
-    report(['%s:%d: %s' % fault for fault in found], len(paths))
+                      for n, what in refused_calls((root / path).read_text(encoding='utf-8', errors='replace'), names)]
+                   + [(path, n, what) for path in cases
+                      for n, what in unparsed((root / path).read_text(encoding='utf-8', errors='replace'))])
+    report(['%s:%d: %s' % fault for fault in found], len(paths) + len(cases))
 
 
 if __name__ == '__main__':

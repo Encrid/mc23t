@@ -191,3 +191,11 @@ folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/refuse/project
 files = { "{case}/build/third_party/gaps/gaps.txt" = "wgpuInstanceWaitAny\n" }
 claims = { status = 1, has = ["gaps is not fetched as project.toml states: run fetch"] }
 false = { files = { "{case}/build/third_party/gaps/fetched.txt" = "0" } }
+
+[[case]]
+name = "a case file with a key 2 times is not TOML"
+run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
+files = { "{case}/tests/cases/twice.toml" = "[[case]]\nname = \"twice\"\nclaims = { status = 0, line = [\"a\"], line = [\"b\"] }\n" }
+claims = { status = 1, has = ["tests/cases/twice.toml:3: the case file is not TOML: "] }
+false = { files = { "{case}/tests/cases/twice.toml" = "[[case]]\nname = \"twice\"\nclaims = { status = 0, line = [\"a\", \"b\"] }\n" } }
