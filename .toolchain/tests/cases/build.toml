@@ -757,3 +757,10 @@ run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include_directory/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
 claims = { status = 0, lacks = ["can name a made input"] }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_long_include/.toolchain/project.toml"] } }
+
+[[case]]
+name = "a made header of --imacros apart from its name is refused for a kind with a step that hides it"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_apart/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 1, has = ["show: the flag --imacros can name a made input, and a step of the kind direct has "] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_apart_reached/.toolchain/project.toml"] } }
