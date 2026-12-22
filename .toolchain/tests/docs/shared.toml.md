@@ -8,6 +8,7 @@ Each case runs `.toolchain/tests/data/shared/drive.py`, which calls 1 function o
 | `drive.py config <root>` | `config_of(<root>)` | `words <words>`, the value of `[commits] words`. |
 | `drive.py tag <tag>` | `arguments()` with `--tag <tag>` | `part <part>`, or `part none` for the tag of the project. |
 | `drive.py split <text>` | `split_top(<text>, ',')` | The parts with `|` between them. |
+| `drive.py repository <root>` | `repository(<root>)` | `a repository: True` or `a repository: False`. |
 
 The other groups run each other function of `shared.py` through their tools.
 
@@ -18,3 +19,4 @@ The other groups run each other function of `shared.py` through their tools.
 | the tag of a part names the part | `alpha-v1.2.3` gives `part alpha`. | `v1.2.3`, the tag of the project. |
 | a tag of a different form | `1.2.3` stops with the message of a tag. | `v1.2.3`. |
 | a split at the top level only | `a(b,c),d` gives `a(b,c)|d`. | `a,b(c,d)`. |
+| a machine with no git has no repository | With `PATH` set to the folder of the case, which holds no `git`, the root of mc23t gives `a repository: False`, and no traceback. | No `env`: `git` is on the path, so the root gives `a repository: True`. |

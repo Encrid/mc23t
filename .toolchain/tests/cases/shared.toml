@@ -29,3 +29,10 @@ name = "a split at the top level only"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/drive.py", "split", "a(b,c),d"]
 claims = { status = 0, line = ["a(b,c)|d"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/shared/drive.py", "split", "a,b(c,d)"] }
+
+[[case]]
+name = "a machine with no git has no repository"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/drive.py", "repository", "{root}"]
+env = { PATH = "{case}" }
+claims = { status = 0, line = ["a repository: False"] }
+false = { env = {} }

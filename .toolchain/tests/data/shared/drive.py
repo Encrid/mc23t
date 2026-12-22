@@ -10,6 +10,8 @@ import shared
 kind, value = sys.argv[1], sys.argv[2]
 if kind == 'config':
     print('words %d' % shared.config_of(Path(value))['commits']['words'])
+elif kind == 'repository':
+    print('a repository: %s' % bool(shared.repository(Path(value))))
 elif kind == 'tag':
     sys.argv = [sys.argv[0], '--tag', value]
     print('part %s' % ' '.join(shared.arguments().part or ['none']))
