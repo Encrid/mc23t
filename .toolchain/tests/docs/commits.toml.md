@@ -22,6 +22,10 @@ The cases of a pull request run `commits.py --event` on a file of `.toolchain/te
 | `wide.json` | The body of `good.json`, with the character U+2019 on line 3. The file holds it as the escape of JSON, so the file is ASCII. |
 | `footer.json` | The body of `good.json`, then the lines of attribution `Generated with [Claude Code](...)` and `https://claude.ai/code/session_0`. |
 
+The cases of the lines of attribution run `.toolchain/tests/data/commits/bodied.py <root> <case> <more> [<setting>]`.
+It writes an event with the body of `good.json` and the text `<more>` from line 12, where `<CR>` is a lone CR. Then it runs `commits.py --event` on it.
+With `<setting>`, it copies the tools and `toolchain.toml` into `<case>/tools`, and the setting replaces the line of its key. Then the copy runs.
+
 The commits do not use the configuration of git of the machine: `GIT_CONFIG_GLOBAL` names a file that is not there, and `GIT_CONFIG_NOSYSTEM` is set.
 The author of the commits is `c23`, with the address `c23@example.com`.
 
@@ -47,5 +51,17 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | a branch from main faults its own bad commit | The same `main`. The branch has `Correct the sum`, then a good commit: `faults: 1`. | 2 good commits: no fault. |
 | a branch from the work branch checks only its own commits | The same `main`. A branch from `dev` with 1 good commit: `no fault in 1 commits`. | Its commit is `Correct the sum`: a fault. |
 | a pull request with a character that is not ASCII in its description | `wide.json`: `the description line 3 has a character that is not ASCII: U+2019`. | `good.json`. |
-| a pull request with lines of attribution in its description | `footer.json`: line 13 for `Generated with`, and line 15 for `claude.ai/code/`, 2 faults. | `good.json`. |
+| a pull request with lines of attribution in its description | `footer.json`: line 13 for `Generated with [`, and line 15 for `claude.ai/code/`, 2 faults. | `good.json`. |
 | a commit message with a character that is not ASCII | The message `fix(sum): correct the sum<U+2019>s part`: `the message has a character that is not ASCII: U+2019`. | The message `fix(sum): correct the part of the sum`. |
+| a trailer Co-Authored-By in the description, with other spaces and hyphens | `Co-authored-by : A <a@example.com>`: line 12, `Co-Authored-By`. | `Co-authors were not asked.` |
+| a line Claude-Session in the description | `Claude-Session: https://example.com/1`: line 12. | `The Claude session was short.`, in the middle of a sentence. |
+| a line of attribution in another case, after the marks of markdown | `> generated WITH [the tool](...)`: line 12, `Generated with [`. | `> generated with zig`, with no `[`. |
+| a line with 2 marks of attribution gives 1 fault | `Co-Authored-By: A <noreply@anthropic.com>`: 1 fault, for `Co-Authored-By`. | `Reviewed by A.` |
+| an address of attribution anywhere in a line | `Thanks to A <noreply@anthropic.com>.`: line 12, `noreply@anthropic.com`. | `Thanks to A <a@example.com>.` |
+| a text of attribution in the middle of a sentence passes | A sentence that names `Co-Authored-By` and `Generated with [`: `no fault in 1 pull request`. | `Co-Authored-By: A` at the start of the line. |
+| a lone carriage return ends a line of the description | `x<CR>Generated with [...]`: the line of attribution is line 13. | `x<CR>y`: no fault. |
+| a setting attribution as [commits] an empty list | `attribution = []`: `[commits] attribution is not a list of texts that are not empty`. | `attribution = ["Generated with ["]`. |
+| a setting attribution as [commits] a text | `attribution = ""`: `[commits] attribution is not a list of texts that are not empty`. | `attribution = ["Generated with ["]`. |
+| a setting attribution as [commits] a list with an empty text | `attribution = [""]`: `[commits] attribution is not a list of texts that are not empty`. | `attribution = ["Generated with ["]`. |
+| a setting attribution as [commits] a number | `attribution = 5`: `[commits] attribution is not a list of texts that are not empty`. | `attribution = ["Generated with ["]`. |
+| a setting attribution_anywhere as [commits] a list with a text of only a hyphen | `attribution_anywhere = ["-"]`: the text has no character after `flat`, so `commits.py` stops. | `attribution_anywhere = ["noreply@anthropic.com"]`. |
