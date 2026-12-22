@@ -6,6 +6,7 @@
 python .toolchain/tools/commits.py [--root <folder>] [--commits <range>]
 python .toolchain/tools/commits.py [--root <folder>] --event <file>
 python .toolchain/tools/commits.py [--root <folder>] --message <file>
+python .toolchain/tools/commits.py [--root <folder>] --hook <file>
 ```
 
 With `--commits <range>`, `commits.py` checks each commit that `git log <range>` gives, also each merge commit.
@@ -13,7 +14,8 @@ The workflow `ci` gives the range of the pull request.
 
 With `--event <file>`, `commits.py` checks the pull request of the event of GitHub in `<file>`, as *The pull request* tells.
 
-With `--message <file>`, `commits.py` checks the message in `<file>`, before git makes the commit. The hook `commit-msg` of `fetch` gives this option: `.toolchain/docs/fetch.py.md`, *The hook*.
+With `--message <file>` or `--hook <file>`, `commits.py` checks the message in `<file>`, before git makes the commit.
+The hook `commit-msg` of `fetch` gives `--hook`, or `--message` to an old `commits.py`: `.toolchain/docs/fetch.py.md`, *The hook*.
 `message_of` reads the text that git records, as *The message of the hook* tells. The faults have no name of a commit.
 
 Without `--commits`, `commits.py` checks the commits of the branch, when `shared.repository` gives true and the repository has a commit.
@@ -109,7 +111,7 @@ If `git log` fails, `commits.py` stops: `git log <range>: <error>`.
 | `faults(message, rules)` | Gives the faults of one message. `rules` is `[commits]` of the configuration. |
 | `git_setting(root, name, default)` | Gives the value of a setting of git, or `default`. |
 | `cleaned_by_git(root, lines, char, hooked)` | Tells if git removes the comment lines of the message: *The message of the hook*. |
-| `message_of(path, root)` | Gives the message in the file of the hook `commit-msg`. It also gives a fault for a comment line that git can keep: *The message of the hook*. |
+| `message_of(path, root, hooked)` | Gives the message in the file of the hook `commit-msg`. It also gives a fault for a comment line that git can keep: *The message of the hook*. `hooked` is true in a run of `--hook`. |
 | `pull_request_faults(event, rules)` | Gives the faults of the title and the description of the pull request of `event`. |
 | `branch_refs(root, branches)` | Gives the names of `[branches] work` and `[branches] release` that git knows: `origin/<branch>` first, else the local branch. |
 | `own_span(root, branches)` | Gives the arguments of `git log` for the commits that neither branch holds, or `-1 HEAD` when there is none. |
