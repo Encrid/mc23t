@@ -26,6 +26,10 @@ The cases of the lines of attribution run `.toolchain/tests/data/commits/bodied.
 It writes an event with the body of `good.json` and the text `<more>` from line 12, where `<CR>` is a lone CR. Then it runs `commits.py --event` on it.
 With `<setting>`, it copies the tools and `toolchain.toml` into `<case>/tools`, and the setting replaces the line of its key. Then the copy runs.
 
+The cases of a machine with no git run `.toolchain/tests/data/commits/gitless.py <root> <case> <mode> [<argument> ...]`.
+It makes a repository with 1 good commit in the folder of the case, and runs `commits.py` on it with the arguments.
+With the mode `nogit`, `PATH` is the folder of the case, which holds no `git`. With the mode `git`, `PATH` stays.
+
 The commits do not use the configuration of git of the machine: `GIT_CONFIG_GLOBAL` names a file that is not there, and `GIT_CONFIG_NOSYSTEM` is set.
 The author of the commits is `c23`, with the address `c23@example.com`.
 
@@ -76,5 +80,5 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | the link of the tool anywhere in a line | `See claude.com/claude-code for it.`: line 12. | `See example.com for it.` |
 | a trailer after a mark + of a list | `+ Co-Authored-By: A`: line 12. | `+ Reviewed by A`. |
 | a trailer after the mark of an ordered list | `2) Claude-Session: 1`: line 12. | `2) Reviewed in 1 session`. |
-| commits.py --commits on a machine with no git stops before it runs git | With `PATH` set to the folder of the case, which holds no `git`, and `--commits HEAD`: `commits.py: no program git`, and no line `Traceback`. | No `env`: git is on the path, and `commits.py` checks `HEAD`. |
-| commits.py on a machine with no git has no commit to check, and passes | The same `PATH`, with no `--commits`: `no fault in 0 commits`, and no line `Traceback`. | No `env`: git is on the path, and `commits.py` checks at least 1 commit of the branch. |
+| commits.py --commits on a machine with no git stops before it runs git | `gitless.py nogit --commits HEAD`: a repository of the case with 1 good commit, and `PATH` set to the folder of the case, which holds no `git`: `commits.py: no program git`, and no line `Traceback`. | `gitless.py git`: git is on the path, and `commits.py` checks `HEAD` of that repository. |
+| commits.py on a machine with no git has no commit to check, and passes | `gitless.py nogit`, with no `--commits`: `no fault in 0 commits`, and no line `Traceback`. | `gitless.py git`: `commits.py` checks the 1 commit of that repository. |
