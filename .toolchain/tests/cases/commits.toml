@@ -292,3 +292,9 @@ name = "commits.py --message with no file is refused"
 run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--message", "{case}/none"]
 claims = { status = 1, line = ["commits.py: --message names no file of a commit message: '{case}/none'"], lacks = ["Traceback"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--message", "{root}/.toolchain/tests/data/commits/good.json"] }
+
+[[case]]
+name = "commits.py --message with no file shows the path as given"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--message", "{case}\\x'y"]
+claims = { status = 1, line = ["commits.py: --message names no file of a commit message: '{case}\\x'y'"], lacks = ["Traceback"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--message", "{root}/.toolchain/tests/data/commits/good.json"] }
