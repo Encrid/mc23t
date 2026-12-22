@@ -59,6 +59,7 @@ On Linux and on macOS, `tool` keeps the execute bits of the zip. On Windows, the
 `.toolchain/docs/fetch.py.md` gives the limits of these cases.
 
 The cases of the hook run `.toolchain/tests/data/fetch/hooked.py`. It copies `.toolchain` of the repository, but not `tests` and `docs`, into a new repository of git in `{case}/repo`, and commits it.
+The `project.toml` of the copy gets each target of the toolchain, so `fetch` runs on each host of CI. When `fetch` ends with a status that is not 0, it writes all the lines of `fetch`, so the case names the cause.
 With most modes, it runs `fetch.py` on that repository, and writes whether the hook is there. With `none`, it runs no `fetch`. With `foreign`, it first writes a hook `commit-msg` of its own.
 With `outside`, `core.hooksPath` names `{case}/shared`. With `inside`, it names `.git/kept_hooks` of the repository.
 With `again`, it runs `fetch` 2 times, and writes whether the hook keeps its time and its number of file. With `again-edited`, it changes the hook between the 2 runs.
