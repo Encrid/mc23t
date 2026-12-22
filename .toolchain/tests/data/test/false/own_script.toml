@@ -1,0 +1,7 @@
+[[case]]
+name = "silent"
+run = ["{python}", "-c", ""]
+process = "script"
+stdin = "one"
+claims = { status = 0 }
+false = { run = ["{python}", "-c", "import sys; sys.exit(1)"] }
