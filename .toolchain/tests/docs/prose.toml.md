@@ -31,3 +31,5 @@ The words of a sentence of these cases are numbers, for example `1 2 3`, thus a 
 | a document of .toolchain/docs | `.toolchain/docs/a.md:3: 26 words in a sentence, and 25 is the most`. | 3 words. |
 | a project with no name | `[project] name` is empty: `.toolchain/project.toml: write the name of the project in [project] name`. | The name is `sample`. |
 | a project with no name still reads each document | `[project] name` is empty, and `docs/a.md` has a sentence of 26 words: `docs/a.md:3: 26 words in a sentence, and 25 is the most`. | The sentence has 3 words. |
+| the template with no name passes | `[project] template = true`, an empty name, and the readme title `# Project Name`: `no fault in 1 files`. | `template = false`: the fault of an empty name. |
+| a copy of the template whose readme names a project must write its name | `template = true`, an empty name, and the readme title `# sample`: `readme.md:1: the readme names a project`. | The readme title `# Project Name`. |
