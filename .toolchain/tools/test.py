@@ -43,7 +43,7 @@ RUN = time.strftime('%Y%m%d-%H%M%S') + '-%d-%s' % (os.getpid(), os.urandom(4).he
 
 
 def environment(changes, values):
-    env = dict(os.environ, PYTHONUNBUFFERED='1')
+    env = dict(os.environ, PYTHONUNBUFFERED='1', C23_TEST='1')
     for name, value in changes.items():
         env.pop(name, None)
         if value is not False:
@@ -950,12 +950,16 @@ def chosen_groups(config, groups, args):
     return chosen(groups, args.k) if args.k else groups
 
 
-def changed(args, run, write, prepared=None):
+def changed(args, run, write, prepared=None, phases=None):
     config, values = prepared or build.ready(args, True)
+    if phases:
+        phases.done('the preparation')
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
     written = write(build.parts_config(config, set(args.part)) if args.part else config, values)
     rewrite.settled(values, run)
     made = build.made(config, values, rewrite.tree(values, run))
+    if phases:
+        phases.done('the build of the counted tree')
     unlinked = [name for name, paths in made if not paths]
     if unlinked:
         die('the cases need what is linked: ' + ' '.join(unlinked))
@@ -990,8 +994,8 @@ def probed_tree(args):
         config, values, args.part or [], args.group and scope.group_filter(config, Path(values['root']), args.group)))
 
 
-def counted_tree(args):
-    return changed(args, 'leaks', leaks.counted)
+def counted_tree(args, phases=None):
+    return changed(args, 'leaks', lambda config, values: leaks.counted(config, values, phases), phases=phases)
 
 
 def trees_built(args, config, values):
@@ -1016,16 +1020,21 @@ def workers_of(args, config):
 def tallied(args):
     if args.broken or args.toolchain or args.copies or args.rounds or args.branches:
         die('--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches')
-    config, values, (paths, kinds), outputs, groups = counted_tree(args)
+    phases = shared.Phases('leaks')
+    config, values, (paths, kinds), outputs, groups = counted_tree(args, phases)
     folder = Path(values['out']) / 'cases'
     cleared(folder)
     swept(values, test(config, values, outputs, groups, False, False, 1, True, workers=workers_of(args, config)))
+    phases.done('the cases')
     where = config.get('test', {}).get('cases', 'tests/cases')
     cases = [(case['name'], '%s/%s.toml' % (where, group), folder / group / ('%d.leaks' % index))
              for group, listed in groups for index, case in enumerate(listed)]
     excepted = scoped_exemptions(args, config.get('leaks', {}).get('exception', []), 'path', [file for _, file,
                                                                                               _ in cases])
-    leaks.report_leaks(paths, kinds, cases, excepted, values['system'])
+    try:
+        leaks.report_leaks(paths, kinds, cases, excepted, values['system'])
+    finally:
+        phases.done('the report')
 
 
 def built_of(args):

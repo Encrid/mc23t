@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 import tomllib
 from pathlib import Path
 
@@ -40,6 +41,19 @@ IGNORED = {}
 EXCEPTION = re.compile(r'^[ \t]*\[\[[ \t]*([a-z0-9_]+)\.exception[ \t]*\]\]', re.M)
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stderr.reconfigure(encoding='utf-8')
+
+
+class Phases:
+    def __init__(self, label):
+        self.label, self.at, self.cut = label, time.monotonic(), os.environ.get('C23_PHASES_CUT')
+        if self.cut is not None and os.environ.get('C23_TEST') != '1':
+            die('C23_PHASES_CUT is set, and only a case of test.py can set it')
+
+    def done(self, name):
+        now = time.monotonic()
+        if name != self.cut:
+            print('the %s pass: %s took %.1f s' % (self.label, name, now - self.at), flush=True)
+        self.at = now
 
 
 def die(why):
