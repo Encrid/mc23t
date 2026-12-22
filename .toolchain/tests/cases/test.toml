@@ -242,7 +242,7 @@ false = { files = { "{case}/linked.txt" = "here" } }
 name = "--build with --break stops"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--build", "--break"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] }
-claims = { status_not = 0, has = ["--build builds each artifact and runs no case: it takes no --toolchain, --branches, --leaks or --break"] }
+claims = { status_not = 0, has = ["--build builds each artifact and runs no case: it takes no --toolchain or --break"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--build"] }
 
 [[case]]
@@ -1157,3 +1157,15 @@ run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/refused_empty.toml"] }
 claims = { status_not = 0, matches = ["the case empty has a refused text that is empty, and an empty text names each line"] }
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/refused_named.toml"] } }
+
+[[case]]
+name = "--build builds the fail tree of the cases of the run, so their run builds nothing"
+run = ["{python}", "{root}/.toolchain/tests/data/test/trees.py", "{root}", "{root}/.toolchain/tests/data/fail/failed", "{case}/out", "test", "-k", "second"]
+claims = { status = 0, has = ["and the trees fail"], line = ["the fail tree after --build: there", "the run kept the fail tree"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/test/trees.py", "{root}", "{root}/.toolchain/tests/data/fail/failed", "{case}/out", "build", "-k", "second"] }
+
+[[case]]
+name = "--build with --branches and --leaks builds their trees too"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--build", "--branches", "--leaks"]
+claims = { status = 0, has = ["branches, leaks"], lacks = ["as written"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--build"] }

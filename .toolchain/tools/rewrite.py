@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import concurrent.futures
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -79,6 +80,29 @@ struct {
 
 def tree(values, run):
     return Path(values['build']) / run / 'tree'
+
+
+def new_tree(values, run):
+    return Path(values['build']) / run / 'tree.new'
+
+
+def settled(values, run):
+    fresh, where = new_tree(values, run), tree(values, run)
+    kept = {path.relative_to(fresh) for path in fresh.rglob('*') if path.is_file()}
+    for path in sorted(where.rglob('*'), reverse=True) if where.is_dir() else []:
+        if path.is_file() and path.relative_to(where) not in kept:
+            path.unlink()
+        elif path.is_dir() and not any(path.iterdir()):
+            path.rmdir()
+    for name in sorted(kept):
+        old, new = where / name, fresh / name
+        if old.is_dir():
+            shutil.rmtree(old)
+        if old.is_file() and old.read_bytes() == new.read_bytes():
+            continue
+        old.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(new, old)
+    shutil.rmtree(fresh)
 
 
 def file_of_location(item, state):
