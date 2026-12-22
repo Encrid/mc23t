@@ -8,5 +8,5 @@ dump = ["{zig}", "cc", "{wasm_compile}", "-Wno-unused-command-line-argument", "{
 probed = ["-Wl,--export=c23b_outcomes", "{tree}/c23b_area.c"]
 each = { run = ["{zig}", "cc", "-c", "{wasm_compile}", "-Wno-unused-command-line-argument", "{flags}", "{defines}", "{include}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{zig}", "cc", "{wasm_compile}", "-Wno-unused-command-line-argument", "{flags}", "{defines}", "{include}", "-Wl,--no-entry", "-o", "{output}", "{objects}", "{probed}", "{archives}"] },
+    { run = ["{zig}", "cc", "{wasm_compile}", "-Wno-unused-command-line-argument", "{flags}", "{defines}", "{include}", "-Wl,--no-entry", "-Wl,--export=__stack_pointer", "-o", "{output}", "{objects}", "{probed}", "{archives}"] },
 ]
