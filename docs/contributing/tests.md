@@ -79,7 +79,8 @@ The gate runs the fixed seeds only. Thus its verdict is the same on each run.
 When a seed fails, `test` writes the seeds that fail after the verdict. Write each one in the `seeds` of the case, then fix the code.
 Thus a failed seed becomes a fixed case of each later run.
 
-Each run of `test` writes its seeds into its own folder: `<build>/tmp/seeds/<run>`, with the date, the time and the process. `test` removes the folder only when each case of the run passes.
+Each run of `test` writes its seeds into its own folder: `<build>/tmp/seeds/<run>`, with the date, the time, the process and 8 random hex digits.
+`test` removes the folder only when each case of the run passes. This holds also for `--branches` and `--leaks`.
 When a rule case fails, its file stays, and the verdict names it. Thus a seed that no line names, for example after a crash, is still there.
 `--seeds` stops if no case of the run states `seeds`: `--seeds adds seeds to the rule cases, and no case of the run states seeds`.
 
@@ -300,12 +301,13 @@ A text of `line`, `has`, `order`, `matches` or `output` names no refusal. Thus a
 
 In a table, a refusal in the answer of a row needs a text of `refused` of that row or of the table.
 A refusal outside each answer needs a text of the table. Such a line comes before the first answer, after the last answer, or from the helper.
+A false row can also name a refusal outside each answer that its false input causes, with its own `refused`.
 
 With `--break`, a false variant that fails only by a refusal fails: `fails only by a refusal, not by its claim: <line>`.
 The claim did not decide that verdict, so the false variant proves nothing.
 
-A false input that must cause a refusal names it: `refused` in the `false` of a case, or `refused` of a row. The `refused` of a row names only the refusals of its own answer.
-In a world of `--break`, a true row with a refusal in its answer fails too: `refused, and no claim names it: <line>`.
+A false input that must cause a refusal names it: `refused` in the `false` of a case, or `refused` of a row. The `refused` of a row names the refusals of its own answer, and the refusals outside each answer that its false input causes.
+In a world of `--break`, a true row with a refusal in its answer fails too. `test` looks for the false row that causes it: `refuses in the world where the row "<row>" runs its false input`.
 
 For a refusal outside each answer, `test` looks for the false row that causes it, as for a lost answer: *The masks of a table*.
 That row fails only by a refusal. If the refusal comes also with no false row, each row fails: `refused, and no claim names it: <line>`.
