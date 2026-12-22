@@ -8,7 +8,9 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[3] / 'tools'
 sys.path.insert(0, str(TOOLS))
-import shared  # noqa: E402
+import build
+import layout
+import shared
 
 
 def setting(here, name, text):
@@ -16,6 +18,9 @@ def setting(here, name, text):
         return
     path = here / '.toolchain' / 'config' / name
     path.parent.mkdir(parents=True, exist_ok=True)
+    if text == '<latin-1>':
+        path.write_bytes('[build]\nzig_global_cache = "/caf\u00e9"\n'.encode('latin-1'))
+        return
     path.write_text(text, encoding='utf-8', newline='\n')
 
 
@@ -24,7 +29,6 @@ def shown(text, case):
 
 
 def prepared(case, here):
-    import build
     real = shared.local
     shared.local = lambda root=None: real(here)
     sys.argv = ['build.py', '--root', str(shared.HERE)]
@@ -50,6 +54,10 @@ def main():
     os.environ['HOME'] = os.environ['USERPROFILE'] = str(user)
     for variable in ('LOCALAPPDATA', 'XDG_CACHE_HOME'):
         os.environ.pop(variable, None)
+    if mode in ('local-appdata', 'local-xdg'):
+        variable = 'LOCALAPPDATA' if mode == 'local-appdata' else 'XDG_CACHE_HOME'
+        os.environ[variable] = str(case / 'set')
+        mode = 'local'
     here = case / 'here'
     setting(here, name, text)
     if mode == 'local':
@@ -63,7 +71,6 @@ def main():
         (here / 'kept.txt').write_text('kept\n', encoding='utf-8')
         print('\n'.join(sorted(shared.ours(here))))
     elif mode == 'layout':
-        import layout
         print('\n'.join(fault for fault in layout.faults(shared.HERE, [name]) if fault.startswith(name)) or 'no fault')
     else:
         ignored(case, name)
