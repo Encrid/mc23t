@@ -11,11 +11,13 @@ Each case runs `.toolchain/tests/data/shared/drive.py`, which calls 1 function o
 
 The cases of the settings of one machine run `.toolchain/tests/data/shared/localed.py <mode> <case> <name> <text>`.
 It sets `HOME` and `USERPROFILE` to `<case>/user`, and removes `LOCALAPPDATA` and `XDG_CACHE_HOME`. Thus the home folder and its cache folders are in the case on each host.
-With a `<text>` that is not `-`, it writes `<text>` into `<case>/here/.toolchain/config/<name>`. Then:
+With a `<text>` that is not `-`, it writes `<text>` into `<case>/here/.toolchain/config/<name>`.
+The text `<latin-1>` writes a setting with a byte that is not UTF-8. Then:
 
 | Mode | Call | Output |
 | --- | --- | --- |
 | `local` | `local(<case>/here)` | `local: <folder>`, or the message that stops it. |
+| `local-appdata`, `local-xdg` | `local` with `LOCALAPPDATA` or `XDG_CACHE_HOME` set to `<case>/set` | As `local`. |
 | `prepared` | `prepared` of `build.py` on mc23t, with `local` of `<case>/here` | `global: <folder>` of `ZIG_GLOBAL_CACHE_DIR`, and `made: True` when the folder is there. `<case>` and `<root>` stand for the folders. |
 | `config` | `config_of(<case>/here, True)` | `in the configuration: True` when `[build]` holds `zig_global_cache`. |
 | `ours` | `ours(<case>/here)`, with no git, and a file `kept.txt` | Each file. |
@@ -47,3 +49,8 @@ The other groups run each other function of `shared.py` through their tools.
 | the walk with no git leaves out the settings of the machine | `ours`: `kept.txt`, and no `local.toml`. | The file in `.toolchain/config/sub`, which the walk keeps. |
 | a tracked file of the settings of a machine is a fault of the layout | `layout`: the fault of the settings of one machine. | `.toolchain/config/machine.toml`. |
 | git ignores the settings of the machine in .toolchain/config | `ignored`: `ignored: True`. | The file in `.toolchain/config/sub`: `ignored: False`. |
+| another file of the settings of one machine is refused | `config` with `other.local.toml`: `.toolchain/config/other.local.toml: only .toolchain/config/toolchain.local.toml holds the settings of one machine`. | `toolchain.local.toml`: the configuration reads, and leaves it out. |
+| a global cache in the folder of LOCALAPPDATA is refused | `LOCALAPPDATA` is `<case>/set`, and the cache is `<case>/set/zig`: refused. | `<case>/elsewhere/zig`: taken. |
+| a global cache in the folder of XDG_CACHE_HOME is refused | `XDG_CACHE_HOME` is `<case>/set`, and the cache is `<case>/set/zig`: refused. | `<case>/elsewhere/zig`: taken. |
+| a global cache in Library/Caches of the home folder is refused | The cache is `Library/Caches/zig` of the home folder of the case: refused. | `Library/zig`: taken. |
+| a setting of the machine that is not UTF-8 is refused | The file holds the byte of `e` with an accent in Latin-1: `is not UTF-8`. | A file in UTF-8: taken. |
