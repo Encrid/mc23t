@@ -1,0 +1,5 @@
+[[case]]
+name = "meant"
+run = ["{python}", "-c", "import sys\nprint('tool: refused: bad input' if sys.argv[1] == 'bad' else 'good')", "fine"]
+claims = { status = 0, line = ["good"] }
+false = { run = ["{python}", "-c", "import sys\nprint('tool: refused: bad input' if sys.argv[1] == 'bad' else 'good')", "bad"] }

@@ -1,10 +1,10 @@
 [[case]]
-name = "stalls"
+name = "paced"
 run = ["{python}", "-c", "import sys, time\nfor at, line in enumerate(sys.stdin, 1):\n    time.sleep(float(line))\n    print('row %d:' % at)\n    print('waited ' + line.strip())\n    print('row %d done' % at)\n    sys.stdout.flush()"]
 claims = { status = 0 }
 rows = [
     { name = "the first row answers in its time", in = "0.7", claims = { line = ["waited 0.7"] }, false = "0.6" },
     { name = "the second row answers in its time", in = "0.7", claims = { line = ["waited 0.7"] }, false = "0.6" },
-    { name = "the third row answers in its time", in = "3", claims = { line = ["waited 3"] }, false = "0.6" },
+    { name = "the third row answers in its time", in = "3", claims = { line = ["waited 0.7"] }, false = "0.6" },
     { name = "the fourth row answers in its time", in = "0.7", claims = { line = ["waited 0.7"] }, false = "0.6" },
 ]
