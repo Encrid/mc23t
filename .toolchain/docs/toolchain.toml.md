@@ -196,3 +196,4 @@ These keys are the tags and the limits of the documents. The check of the docume
 | `words` | The maximum number of words in the description of a commit. |
 | `verbs` | The verbs that can start the description of a commit, in their base form. |
 | `headings` | The headings that the description of a pull request has, in this order. |
+| `attribution` | The texts that no line of the description of a pull request holds, with no regard to case, for example `Co-Authored-By:`. |

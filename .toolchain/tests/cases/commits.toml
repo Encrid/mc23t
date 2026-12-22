@@ -112,3 +112,21 @@ name = "a branch from the work branch checks only its own commits"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+main", "@dev", "fix(sum): grow the sum", "@main", "*dev:Merge branch dev into main", "@dev", "+topic", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
 claims = { status = 0, line = ["no fault in 1 commits"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+main", "@dev", "fix(sum): grow the sum", "@main", "*dev:Merge branch dev into main", "@dev", "+topic", "Correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
+
+[[case]]
+name = "a pull request with a character that is not ASCII in its description"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/wide.json"]
+claims = { status = 1, line = ["the description line 3 has a character that is not ASCII: U+2019", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/good.json"] }
+
+[[case]]
+name = "a pull request with lines of attribution in its description"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/footer.json"]
+claims = { status = 1, line = ["the description line 13 is a line of attribution: Generated with", "the description line 15 is a line of attribution: claude.ai/code/", "faults: 2"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/good.json"] }
+
+[[case]]
+name = "a commit message with a character that is not ASCII"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum\u2019s part", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
+claims = { status_not = 0, has = ["the message has a character that is not ASCII: U+2019"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the part of the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
