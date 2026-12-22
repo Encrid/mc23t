@@ -53,7 +53,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `split_top(text, what)` | Cuts the text at each character `what` that no parentheses, brackets or braces hold, and gives the pieces. |
 | `project_name(config)` | Gives `[project] name`, as the section *The name of the project* tells. |
 | `document(path)` | Gives the document of a file, as the section *The documents* tells. |
-| `repository(root)` | Tells if the root is the top folder of a git repository. |
+| `repository(root)` | Tells if the root is the top folder of a git repository. With no program `git` on the path, it gives false, as `fetch.py` does. |
 | `base(root, branch)` | Gives the base of `HEAD` against a branch, as the section *The files of the project* tells. |
 | `ours(root, left_out)` | Gives the files of the project, as the section *The files of the project* tells. It leaves out the paths that start with a text of `left_out`, `tests/` and `.toolchain/tests/` by default. |
 | `ignored(root)` | Gives the folders of `[check] ignore` of the root, each with a `/` at its end. |
