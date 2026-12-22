@@ -1,0 +1,8 @@
+[[case]]
+name = "table"
+run = ["{python}", "-c", "import sys\nfor at, line in enumerate(sys.stdin, 1):\n    name = line.strip()\n    print('row %d:' % at)\n    print('got ' + name)\n    if name == 'a':\n        print('tool: refused: the size of a')\n    print('row %d done' % at)"]
+claims = { status = 0 }
+rows = [
+    { name = "the row a", in = "a", claims = { line = ["got a"] }, false = "b" },
+    { name = "the row c", in = "c", claims = { line = ["got c"] }, false = "d" },
+]
