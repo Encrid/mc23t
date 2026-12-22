@@ -112,3 +112,9 @@ name = "a branch from the work branch checks only its own commits"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+main", "@dev", "fix(sum): grow the sum", "@main", "*dev:Merge branch dev into main", "@dev", "+topic", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
 claims = { status = 0, line = ["no fault in 1 commits"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+main", "@dev", "fix(sum): grow the sum", "@main", "*dev:Merge branch dev into main", "@dev", "+topic", "Correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
+
+[[case]]
+name = "commits.py --hook with --message is refused"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{case}/none", "--message", "{case}/none"]
+claims = { status = 1, has = ["commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{root}/.toolchain/tests/data/commits/good.json"] }
