@@ -706,21 +706,35 @@ false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/grap
 name = "a kind with {flags} and no {inputs} in a step is refused for a made header of -include"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include_old/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: a flag -include can name a made input, and a step of the kind direct has "] }
+claims = { status = 1, has = ["show: a flag -include or -imacros can name a made input, and a step of the kind direct has "] }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include/.toolchain/project.toml"] } }
 
 [[case]]
 name = "a made header of -include joined to its name is refused for a kind with a step that hides it"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_joined/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: a flag -include can name a made input, and a step of the kind direct has "] }
+claims = { status = 1, has = ["show: a flag -include or -imacros can name a made input, and a step of the kind direct has "] }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include/.toolchain/project.toml"] } }
 
 [[case]]
 name = "a made header of -include in the flags of the kind is refused for a kind with a step that hides it"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_kind_flag/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: a flag -include can name a made input, and a step of the kind direct has "] }
+claims = { status = 1, has = ["show: a flag -include or -imacros can name a made input, and a step of the kind direct has "] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include/.toolchain/project.toml"] } }
+
+[[case]]
+name = "a made header of -imacros is refused for a kind with a step that hides it"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 1, has = ["show: a flag -include or -imacros can name a made input, and a step of the kind direct has "] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include/.toolchain/project.toml"] } }
+
+[[case]]
+name = "a made header of -imacros joined to its name is refused for a kind with a step that hides it"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_joined/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 1, has = ["show: a flag -include or -imacros can name a made input, and a step of the kind direct has "] }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include/.toolchain/project.toml"] } }
 
 [[case]]

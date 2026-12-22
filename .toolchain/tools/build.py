@@ -125,7 +125,7 @@ def planned(config, values, artifact, tree=None):
         mine['tree'] = Path(tree).as_posix()
     mine['probed'] = expanded(kind.get('probed', []), mine) if tree else []
     mine['flags'] = expanded(kind.get('flags', []) + artifact.get('flags', []), mine)
-    if read(artifact, mine) and any(flag.startswith('-include') for flag in mine['flags']):
+    if read(artifact, mine) and any(flag.startswith(('-include', '-imacros')) for flag in mine['flags']):
         headers_reached(name, artifact['kind'], kind)
     return kind, mine
 
@@ -147,8 +147,8 @@ def headers_reached(name, kind_name, kind):
     commands += [step['run'] for key in ('steps', 'unlinked') for step in kind.get(key, []) if 'run' in step]
     commands += [kind['dump']] if 'dump' in kind else []
     if any('{flags}' in command and '{inputs}' not in command for command in commands):
-        die('%s: a flag -include can name a made input, and a step of the kind %s has {flags} with no {inputs}'
-            % (name, kind_name))
+        die('%s: a flag -include or -imacros can name a made input, and a step of the kind %s has {flags} '
+            'with no {inputs}' % (name, kind_name))
 
 
 def named_in(folder, leaf):
