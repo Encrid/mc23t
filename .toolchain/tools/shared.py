@@ -7,6 +7,7 @@ import hashlib
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -363,6 +364,8 @@ def document(path):
 
 
 def repository(root):
+    if not shutil.which('git'):
+        return False
     top = subprocess.run(['git', '-C', str(root), 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
     return not top.returncode and Path(top.stdout.strip()).resolve() == Path(root).resolve()
 
