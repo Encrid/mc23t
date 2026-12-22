@@ -53,11 +53,19 @@ The name of a function tells its result, or its job if it gives no result. Examp
 A person checks that the name tells the result in a review.
 
 The name of the file of a tool tells its job, for example `repeats.py`.
-A tool with a table of its own gives that table its name. Its exceptions take the name too: `[repeats]`, `[[repeats.exception]]` and the rule `repeats`.
+A table of one tool takes the name of that tool, such as `[repeats]`, `[prose]` and `[commits]`.
+A table of exceptions takes the name of its tool, and its rule is that name: `[[repeats.exception]]` and `repeats`.
+`branches.py` and `leaks.py` follow this form. `test.py` also reads `[branches]` and `[leaks]`, since it runs these two tools.
 
-A tool that checks the rules of a coding guide reads `[style]`, and its exceptions name a rule of the guide.
-For example, `python_style.py` reads `[style.python]`, and its exceptions name the rules P1 to P8. An exception of `style.py` names a rule such as A4.
-Another tool can read the table of a tool: `test.py` reads `[branches]` and `[leaks]`, the tables of `branches.py` and `leaks.py`.
+The tools that check the rules of a coding guide keep their exceptions in `[[style.exception]]`. Each exception names a rule of the guide.
+`style.py` and `calls.py` check `docs/contributing/coding_style.md`, and an exception names a rule such as A4. `style.py` reads `[style]`.
+`python_style.py` checks this guide. It reads `[style.python]`, and its exceptions name the rules P2 to P8.
+
+`analyze.py` reads `[[style.exception]]` too, and its exceptions name a check of `clang-tidy`.
+`c23.py` checks the rules N1 to N13 of `docs/contributing/coding_style.md`, *C23*, but keeps its exceptions in `[[c23.exception]]`.
+
+Some tables do not take the name of a tool: `[[dependency]]` and `[[agree]]` of `dependencies.py`, and `[ci]` of `ci_setup.py`.
+Many tools read the other tables of the build, such as `[zig]` and `[targets]`.
 A person checks these names in a review.
 
 ## P6 - The names of the tools are unique
