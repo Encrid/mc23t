@@ -1,5 +1,5 @@
 [[case]]
 name = "greet"
-run = ["{python}", "-c", "import sys\nfor at, line in enumerate(sys.stdin, 1):\n    name = line.strip()\n    print('row %d:' % at)\n    print('hello, ' + name if name else 'no name')"]
+run = ["{python}", "-c", "import sys\nfor at, line in enumerate(sys.stdin, 1):\n    name = line.strip()\n    print('row %d:' % at)\n    print('hello, ' + name if name else 'no name')\n    print('row %d done' % at)"]
 claims = { status = 0 }
 rows = []

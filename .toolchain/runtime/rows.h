@@ -99,6 +99,7 @@ static inline void rows_refuse(char *calls, bool on)
             return (printf("a row is too long\n"), 1);
         count = rows_split(line, words);
         printf("status %d\n", run(rows_mark(words, count, true, given), given));
+        printf("row %d done\n", row);
         (void)rows_mark(words, count, false, nullptr);
         (void)fflush(stdout);
     }

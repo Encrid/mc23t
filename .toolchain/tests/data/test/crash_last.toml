@@ -1,0 +1,7 @@
+[[case]]
+name = "crash"
+run = ["{python}", "-c", "import os, signal, sys\nfor at, line in enumerate(sys.stdin, 1):\n    print('row %d:' % at)\n    print('got ' + line.strip())\n    print('row %d done' % at, flush=True)\nos._exit(-11) if os.name == 'nt' else os.kill(os.getpid(), signal.SIGSEGV)"]
+claims = { status_not = 0 }
+rows = [
+    { name = "the row a", in = "a", claims = { line = ["got a"] }, false = "b" },
+]

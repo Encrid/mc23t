@@ -1,6 +1,6 @@
 [[case]]
 name = "greet"
-run = ["{python}", "-c", "import sys\nfor at, line in enumerate(sys.stdin, 1):\n    name = line.strip()\n    if name == 'Bob':\n        sys.exit(0)\n    print('row %d:' % at)\n    print('hello, ' + name if name else 'no name')"]
+run = ["{python}", "-c", "import sys\nfor at, line in enumerate(sys.stdin, 1):\n    name = line.strip()\n    if name == 'Bob':\n        sys.exit(0)\n    print('row %d:' % at)\n    print('hello, ' + name if name else 'no name')\n    print('row %d done' % at)"]
 claims = { status = 0 }
 rows = [
     { name = "greet writes the name that it gets", in = "Ada", claims = { line = ["hello, Ada"] }, false = "Bob" },

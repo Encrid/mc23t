@@ -72,7 +72,7 @@ def main():
     for at, line in enumerate(sys.stdin, 1):
         print('row %d:' % at, flush=True)
         answered(tools, project, out, line.split())
-        sys.stdout.flush()
+        print('row %d done' % at, flush=True)
 
 
 if __name__ == '__main__':
