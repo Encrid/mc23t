@@ -72,13 +72,17 @@ The count of the report is 1 pull request.
 
 A line of attribution names a tool that made the change. It is not part of the description, as a commit has no trailer.
 
-1. `attributed` removes the spaces and the marks of Markdown `>*-_#` at the start of the line.
-2. It compares with no regard to case, and with no space and no hyphen. Thus `Co-authored by` and `Co-authored-by :` match `Co-Authored-By`.
-3. A text of `[commits] attribution` matches only at the start of the line. Thus a sentence or a code span can name the text.
-4. A text of `[commits] attribution_anywhere`, such as a link or an address, matches anywhere in the line.
-5. A line gives 1 fault, with the first text that matches.
+1. `attributed` removes the whitespace and the marks of Markdown `>*-_#+` at the start of the line.
+   It also removes the mark of an ordered list, such as `1.` or `2)`.
+2. It compares with no regard to case. Whitespace and hyphens can come between 2 characters of the text. Thus `Co-authored by` and `Co-authored-by :` match `Co-Authored-By`.
+3. The text can end with a letter or a digit. Then the next character of the line is not a letter or a digit. Thus `Claude sessions end` and `Co-Authored-Bytes` do not match.
+4. A text of `[commits] attribution` matches only at the start of the line. Thus a sentence or a code span can name the text.
+5. A text of `[commits] attribution_anywhere`, such as a link or an address, matches anywhere in the line.
+6. A line gives 1 fault, with the first text that matches.
 
-Each of the 2 settings is a list of texts, and each text holds a character that is not a space or a hyphen.
+A line of prose that starts with a text of `[commits] attribution` is refused too, by design. For example, `Claude-Session: the text of the rule` is refused. Write such a sentence in another order, or put the text in a code span.
+
+Each of the 2 settings is a list of texts, and each text holds a character that is not whitespace or a hyphen.
 Else `commits.py --event` stops: `[commits] <key> is not a list of texts that are not empty`.
 
 ## Output
@@ -108,7 +112,8 @@ If `git log` fails, `commits.py` stops: `git log <range>: <error>`.
 | --- | --- |
 | `faults(message, rules)` | Gives the faults of one message. `rules` is `[commits]` of the configuration. |
 | `texts_of(rules, key)` | Gives the list of texts of `[commits] <key>`, or stops: *Lines of attribution*. |
-| `flat(text)` | Gives `text` with no space and no hyphen, with no regard to case. |
+| `flat(text)` | Gives `text` with no whitespace and no hyphen, with no regard to case. |
+| `mark_pattern(mark)` | Gives the pattern of a text of attribution: *Lines of attribution*. |
 | `attributed(line, starts, anywhere)` | Gives the texts of attribution that `line` matches: *Lines of attribution*. |
 | `not_ascii(text)` | Gives `U+<code>` for each character of `text` that is not ASCII. |
 | `git_setting(root, name, default)` | Gives the value of a setting of git, or `default`. |

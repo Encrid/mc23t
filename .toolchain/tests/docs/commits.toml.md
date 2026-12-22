@@ -65,3 +65,9 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | a setting attribution as [commits] a list with an empty text | `attribution = [""]`: `[commits] attribution is not a list of texts that are not empty`. | `attribution = ["Generated with ["]`. |
 | a setting attribution as [commits] a number | `attribution = 5`: `[commits] attribution is not a list of texts that are not empty`. | `attribution = ["Generated with ["]`. |
 | a setting attribution_anywhere as [commits] a list with a text of only a hyphen | `attribution_anywhere = ["-"]`: the text has no character after `flat`, so `commits.py` stops. | `attribution_anywhere = ["noreply@anthropic.com"]`. |
+| a word that goes on after a text of attribution passes | `Claude sessions end after 1 hour.`: the `s` after `Claude session` ends no match, so no fault. | `Claude-Session: 1`. |
+| a longer word that starts with a text of attribution passes | `Co-Authored-Bytes are counted.`: no fault. | `Co-Authored-By: A`. |
+| a line Generated with Claude with no bracket | `Generated with Claude Code (...)`: line 12, `Generated with Claude`. | `Generated with zig`. |
+| the link of the tool anywhere in a line | `See claude.com/claude-code for it.`: line 12. | `See example.com for it.` |
+| a trailer after a mark + of a list | `+ Co-Authored-By: A`: line 12. | `+ Reviewed by A`. |
+| a trailer after the mark of an ordered list | `2) Claude-Session: 1`: line 12. | `2) Reviewed in 1 session`. |
