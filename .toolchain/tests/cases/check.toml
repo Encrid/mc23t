@@ -66,3 +66,32 @@ run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
 files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla.md\"]\n" }
 claims = { status = 1, line = ["check.py: [check] without names cla.md, and it takes cla, license, workflows"] }
 false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla\"]\n" } }
+
+[[case]]
+name = "check on a machine with no git passes the step commits"
+run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
+folders = { "{case}/p/LICENSES" = ["LICENSES/AGPL-3.0-only.txt"], "{case}/p" = ["project.py"], "{case}/p/.toolchain/tools" = [".toolchain/tools/check.py"] }
+claims = { status = 0, order = ["layout.py", "workflows.py", "content.py", "prose.py", "pseudo.py", "citations.py", "repeats.py", "public_names.py", "license.py", "commits.py", "style.py", "c23.py", "parts.py", "scope.py", "every check passes"] }
+env = { PATH = "{case}" }
+false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p", "--commits", "HEAD"] }
+
+[case.files]
+"{case}/p/.github/workflows/ci.yml" = ""
+"{case}/p/.github/workflows/release.yml" = ""
+"{case}/p/.github/workflows/warm.yml" = ""
+"{case}/p/.github/workflows/pull_request.yml" = ""
+"{case}/p/.github/workflows/cla.yml" = ""
+"{case}/p/.gitattributes" = ""
+"{case}/p/.gitignore" = ""
+"{case}/p/cla.md" = ""
+"{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n"
+"{case}/p/readme.md" = "# p\n\nA project.\n\n## Security\n\nReport it: https://example.com/report.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nSign `cla.md`, and report a bug: https://example.com/issues.\n\n## License\n\nThe licence.\n"
+"{case}/p/docs/contributing/agreement.md" = ""
+"{case}/p/docs/contributing/coding_style.md" = ""
+"{case}/p/docs/contributing/coding_style_python.md" = ""
+"{case}/p/docs/contributing/commits.md" = ""
+"{case}/p/docs/contributing/decisions.md" = ""
+"{case}/p/docs/contributing/documentation_style.md" = ""
+"{case}/p/docs/contributing/needs.md" = ""
+"{case}/p/docs/contributing/pull_request.md" = ""
+"{case}/p/docs/contributing/tests.md" = ""
