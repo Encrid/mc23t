@@ -20,6 +20,10 @@ The cases of a pull request run `commits.py --event` on a file of `.toolchain/te
 | `missing.json` | No heading `Cases`. |
 | `order.json` | The heading `Reason` before `Change`. |
 
+The cases of a machine with no git run `.toolchain/tests/data/commits/gitless.py <root> <case> <mode> [<argument> ...]`.
+It makes a repository with 1 good commit in the folder of the case, and runs `commits.py` on it with the arguments.
+With the mode `nogit`, `PATH` is the folder of the case, which holds no `git`. With the mode `git`, `PATH` stays.
+
 The commits do not use the configuration of git of the machine: `GIT_CONFIG_GLOBAL` names a file that is not there, and `GIT_CONFIG_NOSYSTEM` is set.
 The author of the commits is `c23`, with the address `c23@example.com`.
 
@@ -44,5 +48,5 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | a branch from main checks only its own commits | `main` holds a merge from `dev` with the line `Merge branch dev into main`. A branch from `main` with 1 good commit: `no fault in 1 commits`. | `--commits dev..HEAD`, the range of v0.1.1, also reads the merge of `main`: a fault. |
 | a branch from main faults its own bad commit | The same `main`. The branch has `Correct the sum`, then a good commit: `faults: 1`. | 2 good commits: no fault. |
 | a branch from the work branch checks only its own commits | The same `main`. A branch from `dev` with 1 good commit: `no fault in 1 commits`. | Its commit is `Correct the sum`: a fault. |
-| commits.py --commits on a machine with no git stops before it runs git | With `PATH` set to the folder of the case, which holds no `git`, and `--commits HEAD`: `commits.py: no program git`, and no line `Traceback`. | No `env`: git is on the path, and `commits.py` checks `HEAD`. |
-| commits.py on a machine with no git has no commit to check, and passes | The same `PATH`, with no `--commits`: `no fault in 0 commits`, and no line `Traceback`. | No `env`: git is on the path, and `commits.py` checks at least 1 commit of the branch. |
+| commits.py --commits on a machine with no git stops before it runs git | `gitless.py nogit --commits HEAD`: a repository of the case with 1 good commit, and `PATH` set to the folder of the case, which holds no `git`: `commits.py: no program git`, and no line `Traceback`. | `gitless.py git`: git is on the path, and `commits.py` checks `HEAD` of that repository. |
+| commits.py on a machine with no git has no commit to check, and passes | `gitless.py nogit`, with no `--commits`: `no fault in 0 commits`, and no line `Traceback`. | `gitless.py git`: `commits.py` checks the 1 commit of that repository. |

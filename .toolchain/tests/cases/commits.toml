@@ -115,14 +115,12 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "
 
 [[case]]
 name = "commits.py --commits on a machine with no git stops before it runs git"
-run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--commits", "HEAD"]
-env = { PATH = "{case}" }
+run = ["{python}", "{root}/.toolchain/tests/data/commits/gitless.py", "{root}", "{case}", "nogit", "--commits", "HEAD"]
 claims = { status = 1, line = ["commits.py: no program git"], lacks = ["Traceback"] }
-false = { env = {} }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/gitless.py", "{root}", "{case}", "git", "--commits", "HEAD"] }
 
 [[case]]
 name = "commits.py on a machine with no git has no commit to check, and passes"
-run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}"]
-env = { PATH = "{case}" }
+run = ["{python}", "{root}/.toolchain/tests/data/commits/gitless.py", "{root}", "{case}", "nogit"]
 claims = { status = 0, line = ["no fault in 0 commits"], lacks = ["Traceback"] }
-false = { env = {} }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/gitless.py", "{root}", "{case}", "git"] }
