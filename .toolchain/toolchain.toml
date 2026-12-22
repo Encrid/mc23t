@@ -221,7 +221,8 @@ verbs = ["accept", "add", "adjust", "allow", "apply", "avoid", "build", "bump", 
     "trace", "track", "translate", "turn", "unify", "unpack", "update", "upgrade", "use", "validate", "verify",
     "warn", "wrap", "write"]
 headings = ["Change", "Reason", "Cases"]
-attribution = ["Generated with", "Co-Authored-By:", "Claude-Session:", "claude.ai/code/"]
+attribution = ["Generated with [", "Co-Authored-By", "Claude-Session"]
+attribution_anywhere = ["claude.ai/code/", "noreply@anthropic.com"]
 
 
 [[style.exception]]
