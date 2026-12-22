@@ -56,7 +56,8 @@ If no rule case fails, keep the outcome case, or write the rule that it lacks.
 ## Rule cases
 
 A rule case states `seeds`: its list of fixed seeds, whole numbers from 0 to 2^63 - 1.
-`test` gives them to the command in the variable `{seeds}`, with a comma between 2 seeds.
+`test` writes the seeds into a file, 1 seed on each line, and gives the path of the file in the variable `{seeds}`.
+A file has no limit of size, so a run with many seeds does not reach the limit of a command line.
 
 ```toml
 [[case]]
@@ -67,7 +68,7 @@ claims = { status = 0 }
 false = { run = ["{out}/greet-rules{exe}", "round-mutant", "{seeds}"] }
 ```
 
-- For each seed, the command makes its inputs with a generator of its own, and checks the rule on each input.
+- The command reads the seeds from the file. For each seed, it makes its inputs with a generator of its own, and checks the rule on each input.
 - The generator is a part of the test, for example xorshift. Do not use a generator of a library that can change, so a seed gives the same inputs on each machine.
 - For each seed that breaks the rule, the command writes a line `seed <n>: <fault>`. Thus each failed line names its seed.
 - The false variant runs the mutant: the code with the rule broken on purpose. It must fail on the fixed seeds.
@@ -77,6 +78,9 @@ The gate runs the fixed seeds only. Thus its verdict is the same on each run.
 `python project.py test --seeds <count>` adds that count of random seeds to each rule case, for a longer search.
 When a seed fails, `test` writes the seeds that fail after the verdict. Write each one in the `seeds` of the case, then fix the code.
 Thus a failed seed becomes a fixed case of each later run.
+
+When a rule case fails, `test` keeps the file of its seeds and names it after the verdict. Thus a seed that no line names, for example after a crash, is still there.
+`--seeds` stops if no case of the run states `seeds`: `--seeds adds seeds to the rule cases, and no case of the run states seeds`.
 
 `test` stops if a case states `seeds` and no text of the case holds `{seeds}`: `<file>: the case <name> states seeds, and no text of it holds {seeds}`.
 `.toolchain/docs/test.py.md`, *Rule cases* tells how `test` gives the seeds and judges the run.
@@ -156,15 +160,18 @@ rows = [
 - A row has a name, its input `in`, its claims, and its false input `false`. A row needs each one.
 - `test` writes the input of each row on one line of the standard input of the command, in the order of the table. Thus an input is one line.
 - `test` reads the answers while it writes the inputs. Thus a table can be longer than a pipe holds.
-- The program answers each line with one line or more, and then writes one empty line. Thus an answer holds no empty line. The program ends when its input ends.
+- Before its answer to a line, the program writes the line `row <n>:`, with the number of the line from 1. `test` cuts the answers at these lines. Thus an answer can hold empty lines.
+- After each answer, the program flushes its output. The program ends when its input ends.
+- `test` gives each command the variable `PYTHONUNBUFFERED` with the value `1`, so a Python program writes each line at once. The `env` of a case can remove it.
+- The numbers of the answers must be 1, 2, 3 and on, in order. Else each row fails: `is in a run whose answers are not row 1: to row <n>: in order`.
 - `test` judges the claims of a row on the answer to that row. A row claims `line`, `has`, `lacks`, `matches`, `matches_not`, `order`, `output` or `refused`.
 - For a row, `output` claims that the lines of the answer are the same as the text of the file.
 - The claims of the case are for the whole run. A table needs them, as each case does.
-- `test --break` starts the command in 2 worlds or more. In each world, some rows get their false input: *The masks of a table*. Each such row must then fail.
+- `test --break` starts the command in 1 world or more. In each world, some rows get their false input: *The masks of a table*. Each such row must then fail.
 - A row can also have `refused`: the refusals that its false input causes: *Refusals*.
 - `test` then runs the table in the reverse order. A row must answer the same in each order. A row that needs the state that a different row left fails: `differs in the reverse order`.
 - If the program ends before it answers each row, the first row with no answer fails, and each row after it. `test` names that first row.
-- The time of `[test] timeout` is for one row: it starts again when the program answers a row. If a row does not answer in time, each row of the table fails.
+- The time of `[test] timeout` is for one row: it starts again at each line `row <n>:`. If a row does not answer in time, each row of the table fails.
 - `test` runs the copies of a table at the same time, as it does for a case: *Run the tests*. Each copy has a folder of its own, and a row must pass in each copy. The run in the reverse order has one copy.
 
 `test` writes one line for each row, as for a case: `<row>: <verdict>`. It counts each row as a case.
@@ -275,17 +282,24 @@ The output is the text that the command writes to its output and to its errors.
 A refusal is a line of the output that tells of an error or a refused input, for example `greet: refused: no name`.
 `[test] refusal` of `.toolchain/project.toml` is a regular expression. Each line of the output that it matches is a refusal.
 The default is none: `test` then reads no refusal.
-The template states `^Traceback \(most recent call last\):`, the first line of a crash of Python. A project adds the lines of its own errors to the pattern.
+The template states the first line of a crash of Python, and the lines of AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer: `ERROR: AddressSanitizer`, `ERROR: LeakSanitizer` and `runtime error:`.
+A project adds the texts of its own errors and refusals to the pattern.
 
 A refusal that no claim names fails the case: `refused, and no claim names it: <line>`. In a table, each row fails.
 Thus an error that the claims do not expect never passes in silence.
-A claim names a refusal when the line holds a text of `line`, `has`, `order` or `refused`. A pattern of `matches` that matches the line names it too.
-A claim `output` names each line.
+
+Only a text of `refused` names a refusal: the line holds the text. `test` replaces the variables of the text first.
+A text of `line`, `has`, `order`, `matches` or `output` names no refusal. Thus a claim that holds a short text, such as `(`, does not hide a crash.
+
+In a table, a refusal in the answer of a row needs a text of `refused` of that row or of the table.
+A refusal outside each answer needs a text of the table. Such a line comes before the first answer, or from the helper.
 
 With `--break`, a false variant that fails only by a refusal fails: `fails only by a refusal, not by its claim: <line>`.
 The claim did not decide that verdict, so the false variant proves nothing.
-A false input that must cause a refusal names it: `refused` in the `false` of a case, or `refused` of a row.
-In a table, a refusal goes to the false row whose answer holds it. A refusal outside each answer goes to each false row.
+
+A false input that must cause a refusal names it: `refused` in the `false` of a case, or `refused` of a row. The `refused` of a row names only the refusals of its own answer.
+In a world of `--break`, a true row with a refusal in its answer fails too: `refused, and no claim names it: <line>`.
+A refusal outside each answer goes to each false row that has no answer: the command stopped there. If each false row has an answer, it goes to each false row that failed by its claim.
 
 ## Variables
 
@@ -301,7 +315,7 @@ A text of a case can contain variables, for example `{out}`. `test` replaces eac
 | `{exe}` | The extension of a program on the target: `.exe` on Windows, else nothing. |
 | `{library}` | The extension of a library on the target: `.dll`, `.so` or `.dylib`. |
 | `{python}` | The Python program that runs the tools. |
-| `{seeds}` | The seeds of a rule case, with a comma between 2 seeds: *Rule cases*. Only a case with `seeds` has it. |
+| `{seeds}` | The path of the file that holds the seeds of a rule case, 1 seed on each line: *Rule cases*. Only a case with `seeds` has it. |
 
 Each key of `[variables]` of `.toolchain/project.toml` is a variable too.
 So is each key of the table of the target, for example `{system}`, which is `windows` or `posix`.

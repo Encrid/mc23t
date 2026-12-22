@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import sys
+from pathlib import Path
 
 MASK = (1 << 64) - 1
 
@@ -28,7 +29,7 @@ def turned(items, mode):
 
 
 def main():
-    mode, seeds = sys.argv[1], [int(one) for one in sys.argv[2].split(',')]
+    mode, seeds = sys.argv[1], [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
     failed = 0
     for seed in seeds:
         items = made(seed)

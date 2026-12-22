@@ -3,4 +3,4 @@ name = "silent"
 run = ["{python}", "{root}/rule.py", "silent", "{seeds}"]
 seeds = [1, 2, 3]
 claims = { status = 0 }
-false = { run = ["{python}", "{root}/rule.py", "kept", "4"] }
+false = { run = ["{python}", "{root}/rule.py", "kept", "{seeds}"] }
