@@ -128,6 +128,8 @@ def main():
     if mode != 'none':
         fetched(root, repo)
     print('the hook after fetch: %s' % ('there' if hook.is_file() else 'missing'))
+    if mode in ('machine', 'machine-leaky'):
+        return
     if mode in ('again', 'again-edited'):
         before = stamp(hook)
         if mode == 'again-edited':
