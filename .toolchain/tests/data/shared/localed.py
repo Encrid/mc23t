@@ -31,7 +31,10 @@ def shown(text, case):
 def prepared(case, here):
     real = shared.local
     shared.local = lambda root=None: real(here)
-    sys.argv = ['build.py', '--root', str(shared.HERE)]
+    # each host acts as one that runs no target of the project, such as aarch64, so the run names a target
+    shared.this_target = lambda targets: None
+    target = next(iter(shared.config_of(shared.HERE, False)['targets']))
+    sys.argv = ['build.py', '--root', str(shared.HERE), '--target', target]
     build.prepared(shared.arguments('--leave', pack='--pack', join='--join'))
     given = os.environ['ZIG_GLOBAL_CACHE_DIR']
     print('global: %s' % shown(str(Path(shared.HERE, given).resolve()), case))
