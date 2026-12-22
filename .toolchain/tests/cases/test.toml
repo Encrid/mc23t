@@ -14,6 +14,14 @@ claims = { status = 0, line = ["held old, now new"] }
 false = { script = [{ wait = "open", type = "go" }] }
 
 [[case]]
+name = "a put of 3 files makes each copy before a rename, and lands the first file last"
+run = ["{python}", "{root}/.toolchain/tests/data/test/landed.py", "{case}", "{case}/a.txt", "{case}/b.txt", "{case}/c.txt"]
+files = { "{case}/a.txt" = "old\n", "{case}/b.txt" = "old\n", "{case}/c.txt" = "old\n" }
+script = [{ wait = "ready", put = { "{case}/a.txt" = "{case}/big.bin", "{case}/b.txt" = "{case}/big.bin", "{case}/c.txt" = "{case}/big.bin" } }]
+claims = { status = 0, line = ["when a file of the put lands, each other file is new or has its whole copy: yes", "the first file is new, and so are 2 of 2 other files"] }
+false = { script = [{ wait = "ready", put = { "{case}/a.txt" = "{case}/big.bin" } }] }
+
+[[case]]
 name = "a helper"
 run = ["{python}", "-c", "import os, sys; print(open(sys.argv[1]).read() if os.path.exists(sys.argv[1]) else 'not said')", "{case}/said.txt"]
 helper = { run = ["{python}", "-c", "import sys; open(sys.argv[1], 'w').write('hello, helper'); print('written', flush=True); input()", "{case}/said.txt"], wait = "written", stdin = "\n", claims = { status = 0 } }

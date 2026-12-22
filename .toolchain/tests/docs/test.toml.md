@@ -112,6 +112,7 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | --- | --- | --- |
 | a script | The script waits for `? name`, puts `note.txt` and types `you`. The lines come in order, and the file is there. | The script types `nobody`, and puts no file. |
 | a put replaces a file that the program holds open | `holder.py` holds `x.txt` open, and the script puts `new.txt` onto it. The handle still reads `old`, and the path reads `new`. | The script puts no file. |
+| a put of 3 files makes each copy before a rename, and lands the first file last | `landed.py` writes an 8 MiB `{case}/big.bin`, writes `ready`, and reads the listings of the folders, which open no file. The script puts `big.bin` onto `a.txt`, `b.txt` and `c.txt`. When a target first changes, each other target is new, or its copy `<case>.put<n>` has each byte: `yes`. When `a.txt` is new, so are `b.txt` and `c.txt`: `2 of 2`. | The put of `a.txt` alone: `b.txt` and `c.txt` stay old and have no copy, so the first claim gives `no`, and the second `0 of 2`. With the put of `dev`, which copies and renames each file in turn, the true case fails too. |
 | a helper | The command writes the line that the helper wrote into a file. | No helper. |
 | a variable of the environment, given | `env` gives `C23_SAID` the value `port {port}`. | No `env`. |
 | a variable of the environment, taken away | `env` removes `ZIG_LOCAL_CACHE_DIR`, thus the command writes `unset`. | No `env`. |

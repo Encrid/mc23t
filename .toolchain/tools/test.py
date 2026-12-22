@@ -308,9 +308,11 @@ def scripted(running, script, outputs, values):
     for step in script:
         if 'wait' in step and not waited(running, expand(step['wait'], values)):
             return
-        for path, item in step.get('put', {}).items():
-            spare = Path(values['case'] + '.put')
+        spares = [(Path('%s.put%d' % (values['case'], number)), path, item)
+                  for number, (path, item) in enumerate(step.get('put', {}).items())]
+        for spare, _, item in spares:
             shutil.copy(source_of(item, outputs, values), spare)
+        for spare, path, _ in reversed(spares):
             renamed(spare, located(path, values))
         for path in step.get('remove', []):
             if not located(path, values).exists():
