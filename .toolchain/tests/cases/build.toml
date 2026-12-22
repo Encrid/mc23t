@@ -728,11 +728,18 @@ name = "a made header of -imacros is refused for a kind with a step that hides i
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
 claims = { status = 1, has = ["show: a flag -include or -imacros can name a made input, and a step of the kind direct has "] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include/.toolchain/project.toml"] } }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_reached/.toolchain/project.toml"] } }
 
 [[case]]
 name = "a made header of -imacros joined to its name is refused for a kind with a step that hides it"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_joined/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 1, has = ["show: a flag -include or -imacros can name a made input, and a step of the kind direct has "] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_reached/.toolchain/project.toml"] } }
+
+[[case]]
+name = "a made header of --include= is refused for a kind with a step that hides it"
+run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_long_include/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
 claims = { status = 1, has = ["show: a flag -include or -imacros can name a made input, and a step of the kind direct has "] }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include/.toolchain/project.toml"] } }

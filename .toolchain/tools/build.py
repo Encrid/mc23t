@@ -18,6 +18,7 @@ import shared
 from shared import die, expand, expanded, files, known, located, run, sha256
 
 CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
+FORCED = ('-include', '-imacros', '--include', '--imacros')
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
 INPUT = '\x01input\x01'
 STAGE = 'stage'
@@ -125,7 +126,7 @@ def planned(config, values, artifact, tree=None):
         mine['tree'] = Path(tree).as_posix()
     mine['probed'] = expanded(kind.get('probed', []), mine) if tree else []
     mine['flags'] = expanded(kind.get('flags', []) + artifact.get('flags', []), mine)
-    if read(artifact, mine) and any(flag.startswith(('-include', '-imacros')) for flag in mine['flags']):
+    if read(artifact, mine) and any(flag.startswith(FORCED) for flag in mine['flags']):
         headers_reached(name, artifact['kind'], kind)
     return kind, mine
 
