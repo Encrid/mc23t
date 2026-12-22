@@ -48,3 +48,4 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | commits.py --hook with an empty file is refused | `--hook ""`: `commits.py: --hook names no file of a commit message: ''`, and no line `Traceback`. | `--hook` on `good.json`: faults of the message, not the refusal. |
 | commits.py --hook with no file is refused | `--hook {case}/none`: the same refusal with the path. | `--hook` on `good.json`. |
 | commits.py --message with no file is refused | `--message {case}/none`: the same refusal for `--message`. | `--message` on `good.json`. |
+| commits.py --message with no file shows the path as given | `--message {case}\x'y`: the path in the line has 1 backslash and the quote, as given. | `--message` on `good.json`. |

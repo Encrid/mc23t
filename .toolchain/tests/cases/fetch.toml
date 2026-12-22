@@ -214,3 +214,9 @@ name = "the hook runs --message when the commits.py of the worktree has no --hoo
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "old-message"]
 claims = { status = 0, line = ["a worktree: the verb make: refused, and the hook said: a line that starts with # may be kept by git: remove it"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "old-message-not"] }
+
+[[case]]
+name = "the commits.py of mc23t holds the text that the hook looks for"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/grepped.py", "{root}", "shipped"]
+claims = { status = 0, line = ["the hook looks for '--hook': found in commits.py"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/grepped.py", "{root}", "double"] }
