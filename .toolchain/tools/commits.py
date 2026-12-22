@@ -41,10 +41,9 @@ def cleaned_by_git(root, lines, char):
     cleanup = git_setting(root, 'commit.cleanup', 'default')
     if cleanup != 'default':
         return cleanup == 'strip'
-    editor = os.environ.get('GIT_EDITOR')
-    if editor is None:
+    if os.environ.get('C23_COMMIT_HOOK') != '1':
         return char in [line.rstrip() for line in lines]
-    if editor != ':':
+    if os.environ.get('GIT_EDITOR') != ':':
         return True
     done = subprocess.run(['git', '-C', str(root), 'rev-parse', '--absolute-git-dir'], capture_output=True, text=True)
     folder = Path(done.stdout.strip()) if done.returncode == 0 else None
