@@ -42,7 +42,8 @@ The other cases run `test.py` on a project in `{case}`. Their `folders` copy the
 | `removes.toml` | The case `removes`, whose script removes `gone.txt` of its folder. No case writes that file. |
 | `removes_here.toml` | The case `removes` of `removes.toml`, with `files` that writes `gone.txt` first. |
 | `puts.toml` | The case `puts`, whose script puts `here.txt` onto `a.txt` and `gone.txt` onto `b.txt`. Its `files` write `here.txt`, and no case writes `gone.txt`. |
-| `puts_here.toml` | The case `puts` of `puts.toml`, with `files` that writes `gone.txt` too. |
+| `false/puts.toml` | The case `puts` of `puts.toml`, with `files` that writes `gone.txt` too. |
+| `puts_folder.toml` and `false/puts_folder.toml` | The case `puts`, whose script puts the folder `gone` onto `b.txt`. Its `files` write `here.txt` and `gone/x.txt`. In `false/puts_folder.toml`, the script puts `gone/x.txt`. |
 | `silent.toml` | The case `silent`, which claims nothing. |
 | `colour.toml` | The case `colour`, which has the key `colour`. |
 | `signals.py` | A program that writes `ready`, reads a line, and writes `done`. It writes `paused` before `done` if 1 second went by after `ready`. It writes each line with no buffer, so a signal that comes during a write cannot make a write inside a write. |
@@ -121,7 +122,8 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | claims on the status and on the output | `stdin` gives `two`. The command writes `one two`, and ends with 3. `status`, `status_not`, `has` and `lacks` hold. | `stdin` gives `three`. |
 | a script that removes a file | The script removes `gone.txt` that `files` wrote, thus the command writes `False`. | The script removes no file. |
 | a script that removes a file that does not exist | `test.py` on the case of `removes.toml`, whose script removes `gone.txt` that no case wrote, stops: `the script removes <path>/gone.txt, and it does not exist`, with no traceback. | The case of `removes_here.toml` writes `gone.txt` first. |
-| a script that puts a file that does not exist | `test.py` on the case of `puts.toml` stops before the first copy: `the script puts <path>/gone.txt, and it does not exist`, with no traceback. | The case of `puts_here.toml`. |
+| a script that puts a file that does not exist | `test.py` on the case of `puts.toml` stops before the first copy: `the script puts <path>/gone.txt, and it does not exist`, with no traceback. | The case of `false/puts.toml`. |
+| a script that puts a folder | `test.py` on the case of `puts_folder.toml` stops before the first copy: `the script puts <path>/gone, and it is not a file`, with no traceback. | The case of `false/puts_folder.toml`, which puts a file of the folder. |
 | a folder of files | `folders` copies `note.txt` into `{case}/in`. | The folder is empty. |
 | a script that sends an interrupt | The script waits for `ready`, sends an interrupt, and waits for `got`. The output has `got interrupt`, then `done`. | The script sends a hang-up. |
 | a script that sends a termination | The output has `got termination`, then `done`. | The script sends an interrupt. |

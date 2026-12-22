@@ -1,0 +1,7 @@
+[[case]]
+name = "puts"
+run = ["{python}", "-c", "print('? put', flush=True); input()"]
+files = { "{case}/here.txt" = "here", "{case}/gone/x.txt" = "x" }
+script = [{ wait = "? put", put = { "{case}/a.txt" = "{case}/here.txt", "{case}/b.txt" = "{case}/gone" }, type = "go" }]
+claims = { status = 0 }
+false = { script = [{ wait = "? put", type = "go" }] }

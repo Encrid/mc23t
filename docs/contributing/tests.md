@@ -340,7 +340,7 @@ So is each key of the table of the target, for example `{system}`, which is `win
 Each step of a `script` does these actions, in this order:
 
 1. `wait` waits for a line of the output that contains its text. A step with no `wait` does its actions at once.
-2. `put` copies files. The key is the path, and the value is an artifact or a file. Each copy is made, and reads its source, before a file lands. Then the first file lands last, and of 2 keys for 1 file, the first wins. A missing source stops `test`: `the script puts <path>, and it does not exist`.
+2. `put` copies files. The key is the path, and the value is an artifact or a file. Each copy is made, and reads its source, before a file lands. Then the first file lands last, and of 2 keys for 1 file, the first wins. A missing source stops `test`: `the script puts <path>, and it does not exist`. So does a folder: `..., and it is not a file`.
 3. `remove` removes the files of the list. If a file of the list does not exist, `test` stops the command and stops: `the script removes <path>, and it does not exist`.
 4. `type` writes this line to the command.
 5. `close` closes the output of the command. Its only value is `"output"`. After it, a write of the command to its output fails.
