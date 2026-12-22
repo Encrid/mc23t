@@ -19,7 +19,7 @@ Then it writes `pick:` and the 3 results, and `plan:` and the text of `C23_FAIL`
 | `project.toml` | The artifact `probe` of the kind `wasm_module`, from `src/heap.c` and `src/probe.c`, and the test program `stand_in`. |
 | `config/wasm_sources.toml` | The source `wasmtime`: the release `v48.0.5` of its C API. |
 | `config/wasm_targets.toml` | For each target, the archive of `wasmtime`, its top folder and its sha256. `x86_64-windows-gnu` takes the build of `mingw`. |
-| `config/wasm_kinds.toml` | The variables `wasm_simd` and `wasm_compile`, and the kind `wasm_module`: the step `each` compiles each source, and one step links the module with `-Wl,--no-entry` and `-Wl,--export=__stack_pointer`. A host that forgives a trap reads `__stack_pointer`, and sets it back to its value before the call. |
+| `config/wasm_kinds.toml` | The variables `wasm_simd` and `wasm_compile`, and the kind `wasm_module`: the step `each` compiles each source, and one step links the module with `-Wl,--no-entry` and `-Wl,--export=__stack_pointer`. BB-Wasm reads the export to set the stack back after a trap that it forgives: its fault 193 and its cases prove that use. |
 | `config/wasm_kinds_plain.toml` | The same file with no `-Wl,--export=__stack_pointer`. |
 | `src/heap.c` | `malloc` and `free` of the module. `malloc` gives bytes of a static array. |
 | `src/probe.c` | The export `pick`, which takes a block with `malloc`, tests it, and frees it. Thus its file gets the layer of `fail` and the count of `memory`. |
@@ -29,7 +29,7 @@ Then it writes `pick:` and the 3 results, and `plan:` and the text of `C23_FAIL`
 
 | Row | Claim | False input |
 | --- | --- | --- |
-| a wasm module with no probes exports nothing | The normal build gives a module whose only exports are `__stack_pointer`, `memory` and `pick`. | `branches` |
+| a wasm module with no probes exports no area of outcomes | The normal build gives a module with exports, and none is `c23b_outcomes`. | `branches`, which exports `c23b_outcomes`. |
 | a wasm module of a release holds no path of its machine | `paths`: `paths of the machine: 0`, since `wasm_compile` takes `{debug_info}`. | `paths debug`: the debug information holds the folder of the project. |
 | a probed wasm module exports the area of its outcomes | After `--branches`, the module exports `c23b_outcomes`. Its area has the version 1 and the room 256, and holds 2 chunks of 6 bytes, at the bytes 0 and 6 of the file of the hits. | `build` |
 | the outcomes that a host keeps reach hits.bin | With the stand-in, `--branches` writes `branches: 9 outcomes, 9 reached`. | `branches past`: only the stand-in that writes past the end runs, so no outcome is reached. |
