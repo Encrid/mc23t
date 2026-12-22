@@ -462,7 +462,7 @@ def answered(config, group, broken, run, rows, order):
     if not why and refused and not broken:
         why = 'is in a run that refused, and no claim names it: %s' % refused[0]
     tail = [(line, frozenset(at for at, texts in mine[MEANT].items() if any(text in line for text in texts)))
-            for line in tail] if broken else tail
+            for line in tail] if broken is not False else tail
     if why:
         return [(False, why)] * len(rows), [] if stop else tail
     found = [(False, 'has no answer')] * len(rows)
@@ -478,6 +478,8 @@ def answered(config, group, broken, run, rows, order):
 
 def owned(found, tail, owner, flipped):
     line, namers = tail
+    if owner in namers:
+        return found
     if owner == SELF:
         return [(False, UNNAMED % line) if ok else (ok, how) for ok, how in found]
     blamed = flipped - namers if owner is None else {owner} - namers
@@ -529,8 +531,8 @@ def losing(at):
     return lambda result: not result[0][at][0]
 
 
-def tailing(result):
-    return bool(result[2])
+def carrying(line):
+    return lambda result: any(one == line for one, _ in result[2])
 
 
 LOST = ('differs', 'has no answer', 'refused, and no claim names it')
@@ -555,9 +557,9 @@ def masked(config, values, outputs, group, where, case, copies, counted, failing
             if found[at][0] and not ok:
                 shown = shown or ends
                 found[at] = (ok, how) if at not in lost else lost_of(rows, (at, how), guilty, flipped, world)
-        if tail:
+        for one in tail:
             shown = shown or ends
-            found = owned(found, tail[0], culprit(world, tailing, flipped), flipped)
+            found = owned(found, one, culprit(world, carrying(one[0]), flipped), flipped)
     return found, shown or next(iter(kept.values()))[1]
 
 
@@ -831,6 +833,14 @@ def ruled(path, cases):
                 % (path, len(names), call, names[0]))
 
 
+def refusals_checked(case, path):
+    uses = [case, case.get('false', {}), case.get('helper', {})] + case.get('rows', [])
+    texts = [text for use in uses for claims in (use, use.get('claims', {})) for text in claims.get('refused', [])]
+    if not all(isinstance(text, str) and text.strip() for text in texts):
+        die('%s: the case %s has a refused text that is empty, and an empty text names each line'
+            % (path, case['name']))
+
+
 def case_checked(case, path, config):
     known(case, 'case', path)
     known(case.get('false', {}), 'false', path)
@@ -845,6 +855,7 @@ def case_checked(case, path, config):
         die('%s: the case %s has no false variant' % (path, case['name']))
     if 'seeds' in case:
         seeds_checked(case, path)
+    refusals_checked(case, path)
     if case.get('process', PROCESS[0]) not in PROCESS:
         die('%s: the case %s states the process %s, and a process is %s'
             % (path, case['name'], case['process'], ', '.join(PROCESS)))

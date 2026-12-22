@@ -1,0 +1,5 @@
+[[case]]
+name = "empty"
+run = ["{python}", "-c", "print('tool: refused: the size is 0'); print('done')"]
+claims = { status = 0, line = ["done"], refused = [" "] }
+false = { run = ["{python}", "-c", "print('none')"] }

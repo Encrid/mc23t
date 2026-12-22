@@ -1136,3 +1136,24 @@ name = "a run of --branches or --leaks that passes removes the seeds of the run"
 run = ["{python}", "{root}/.toolchain/tests/data/test/swept.py", "{root}", "{case}", "pass"]
 claims = { status = 0, line = ["measured: the seeds of the run are removed", "tallied: the seeds of the run are removed"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/test/swept.py", "{root}", "{case}", "fail"] }
+
+[[case]]
+name = "each refusal after the last answer goes to the false row that causes it"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--break", "--masks", "1"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/exit_two.toml"] }
+claims = { status_not = 0, line = ["row 0, made false: fails, as it must", "row 2, made false: fails only by a refusal, not by its claim: tool: refused: poisoned"] }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/exit_two_named.toml"] } }
+
+[[case]]
+name = "each refusal after the last answer goes to the false row that causes it, in the reverse order"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--break", "--masks", "1"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/exit_two_reverse.toml"] }
+claims = { status_not = 0, line = ["row 0, made false: fails, as it must", "row 2, made false: fails only by a refusal, not by its claim: tool: refused: poisoned"] }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/exit_two_named_reverse.toml"] } }
+
+[[case]]
+name = "an empty refused text stops the run"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/refused_empty.toml"] }
+claims = { status_not = 0, matches = ["the case empty has a refused text that is empty, and an empty text names each line"] }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/refused_named.toml"] } }

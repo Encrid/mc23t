@@ -306,10 +306,13 @@ A false row can also name a refusal outside each answer that its false input cau
 With `--break`, a false variant that fails only by a refusal fails: `fails only by a refusal, not by its claim: <line>`.
 The claim did not decide that verdict, so the false variant proves nothing.
 
+A text of `refused` is never empty: an empty text names each line, so `test` stops at the load of the case.
+
 A false input that must cause a refusal names it: `refused` in the `false` of a case, or `refused` of a row. The `refused` of a row names the refusals of its own answer, and the refusals outside each answer that its false input causes.
 In a world of `--break`, a true row with a refusal in its answer fails too. `test` looks for the false row that causes it: `refuses in the world where the row "<row>" runs its false input`.
 
-For a refusal outside each answer, `test` looks for the false row that causes it, as for a lost answer: *The masks of a table*.
+For each refusal outside each answer, `test` looks for the false row that causes that line: *The masks of a table*.
+The `refused` of a row names the line only when that row causes it.
 That row fails only by a refusal. If the refusal comes also with no false row, each row fails: `refused, and no claim names it: <line>`.
 If no 1 row alone causes it, each false row of the world fails only by a refusal.
 
