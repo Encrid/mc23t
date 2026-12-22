@@ -68,6 +68,20 @@ The other cases run `test.py` on a project in `{case}`. Their `folders` copy the
 | `uses/apart_one.toml` and `uses/apart_two.toml` | The cases `one stays apart from two` and `two stays apart from one`, which look for each other for 2 seconds with `met.py apart`. Their groups test `src/gpu`, and `src/gpu` and `src/screen`. |
 | `uses/crash.py` | A program that holds the lock of `gpu` in another process, kills that process or not, and then tries the lock. It writes `free` if it gets the lock, and `taken` if not. |
 
+| `refusal/project.toml` and `badrefusal/project.toml` | The project of `.toolchain/project.toml`, with `[test] refusal` of `^tool: refused: `. In `badrefusal`, the pattern has a parenthesis that does not close. |
+| `masked/project.toml` | The project of `.toolchain/project.toml`, with `[test] masks` of 2. |
+| `refused.toml` and `refused_named.toml` | A case whose command writes `tool: refused: the size is 0`, then `done`. In `refused_named.toml`, the case also claims `refused`. |
+| `refused_table.toml` and `refused_table_named.toml` | A table of 2 rows. Its command answers `a` also with `tool: refused: the size of a`. In `refused_table_named.toml`, the row of `a` claims that line. |
+| `refused_false.toml` and `refused_meant.toml` | A case whose false variant writes only `tool: refused: bad input`. In `refused_meant.toml`, the false variant names that refusal with `refused`. |
+| `refused_row.toml` and `refused_row_meant.toml` | A table whose first row has the false input `bad`, which gives only `tool: refused: bad input`. In `refused_row_meant.toml`, that row names it with `refused`. |
+| `refused_rows.toml` and `refused_rows_tail.toml` | A table of 3 rows. The false input `bad` of the first row gives only `tool: refused: bad input`. The rows 0 and 2 get their false input in 1 world. In `refused_rows_tail.toml`, the command also writes `tool: refused: at the end` after the last answer, outside each answer. |
+| `mute.py` | A table program that answers `got <line>`. A line that starts with `mute` gets `muting`. With `all`, each later line gets `muted`. With `named`, a later line equal to the text after `mute:` gets `muted`. With `own`, no later line changes. |
+| `mute_all.toml` and `mute_own.toml` | The table `mute` of 2 rows on `mute.py all` and `mute.py own`. The false input of the first row is `mute`. |
+| `mute_named.toml` | The table `mute` of 3 rows on `mute.py named`. The false input of the first row is `mute:c`, which takes the answer of the third row. Rows 0 and 2 are both even, so 1 bit puts them in the same worlds. |
+| `rule.py` | A rule program. For each seed, a xorshift generator makes a list of 0 to 11 numbers. The rule: a list turned 2 times is the same list. The mode `broken` is the mutant: it drops an item of a list of more than 5 numbers, and writes `seed <n>: <fault>`. The mode `silent` drops the item too, and writes no seed. The program writes `<seeds> seeds, <failed> fail`. |
+| `rule.toml`, `rule_weak.toml` and `rule_broken.toml` | A rule case on `rule.py`. `rule.toml` has the seeds 1, 2 and 3, and its false variant is the mutant. `rule_weak.toml` has the seeds 3 and 4, whose lists are short, so the mutant passes. `rule_broken.toml` runs the mutant. |
+| `rule_silent.toml`, `rule_count.toml`, `rule_unused.toml` and `rule_wrong.toml` | `rule_silent.toml` runs `rule.py silent`. `rule_count.toml` has 2 seeds, and claims `5 seeds, 0 fail`. `rule_unused.toml` states seeds and holds no variable seeds. `rule_wrong.toml` has the seed -1. |
+| `late_false.toml` | The case `slow false`, which passes. Its false variant waits 9 seconds. |
 The cases of the parts run `test.py` on `.toolchain/tests/data/build/family`, as `.toolchain/tests/docs/build.toml.md` tells, or on `.toolchain/tests/data/test/parted`.
 `parted` has the parts `alpha` and `beta`, each with a program and a group. The folder of `beta` is `deep/beta`.
 The cases of `alpha` reach both sides of its condition. The case of `beta` reaches one side, and keeps one block of memory.
@@ -176,3 +190,28 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | a floor of memory that is no count of bytes stops the run | `badfloor`: `[test] memory_floor is a count of bytes, 0 or more`. | `unfloored`. |
 | a count of 0 workers stops the run | `--workers 0`: `[test] workers and --workers are a count of 1 or more`. | `--workers 1`. |
 | a run that is killed gives its lock back | `crash.py` kills the process that holds `gpu`, and writes `free`. | The process is not killed: `taken`. |
+| a refusal that no claim names fails the case | With `refusal`, `test` writes `refused: refused, and no claim names it: tool: refused: the size is 0`, and stops. | `refused_named.toml`. |
+| a claim refused names a refusal | With `refusal`, `named: as written`. | `refused.toml`. |
+| a project with no refusal pattern does not judge the refusals | With `.toolchain/project.toml`, `refused: as written`. | The project of `refusal`. |
+| a refusal that no claim names fails each row of its table | The row of `c` fails too: `is in a run that refused, and no claim names it`. | `refused_table_named.toml`. |
+| a claim of a row whose text holds the refusal names it | `refused_table_named: 2 cases: 2 as written`. | `refused_table.toml`. |
+| a false variant that fails only by a refusal fails the break run | `test --break` writes `bad, made false: fails only by a refusal, not by its claim: tool: refused: bad input`. | `refused_meant.toml`. |
+| a false variant that names its refusal fails, as it must | `test --break` writes `meant, made false: fails, as it must`. | `refused_false.toml`. |
+| a false row that fails only by a refusal fails the break run | `test --break` writes `the row a, made false: fails only by a refusal, not by its claim`. | `refused_row_meant.toml`. |
+| a refusal goes only to the false row whose answer holds it | `test --break`: the row a fails only by a refusal, and the row e, in the same world, fails by its claim. | `refused_rows_tail.toml`: a refusal outside each answer goes to each false row, so the row e fails only by a refusal too. |
+| a [test] refusal that is no regular expression stops the run | `badrefusal`: `[test] refusal is a regular expression that matches a line of output that names a refusal`. | The project of `refusal`. |
+| a false row that takes the true lines of another row fails the break run | `mute_all.toml`: `second, made false: loses its true lines in the world where the row "first" runs its false input`. | `mute_own.toml`. |
+| --masks all runs each 2 rows of a table apart | `test --break --masks all` on `mute_named.toml` names the row `first` for the row `third`. | `test --break` with 1 bit: rows 0 and 2 never run apart, and the table passes. |
+| [test] masks gives the count of bits of the worlds | `masked/project.toml` with `mute_named.toml` names the row `first` for the row `third`. | `.toolchain/project.toml`, with 1 bit. |
+| --masks with no --break stops the run | `--masks sets the worlds of the tables of --break: give --break too`. | `--break --masks all`. |
+| a count of masks above 16 stops the run | `--masks 17`: `[test] masks and --masks are a count from 1 to 16, or all`. | `--masks 16`. |
+| a rule case gives its seeds to its command | `rule.toml`: `rule: as written`. | `rule_broken.toml`. |
+| a rule case that breaks its rule names the seeds that fail | `broken: differs: the seeds that fail are 1, 2: write them in the seeds of the case`. | `rule.toml`. |
+| a rule case whose fault names no seed | `silent: differs, and no line seed <n>: names the seed of the fault`. | `rule_broken.toml`, which names its seeds. |
+| the false variant of a rule case fails on its fixed seeds | `test --break` on `rule.toml`: the mutant fails on the seeds 1 and 2. | `rule_weak.toml`: no fixed seed reaches the mutant. |
+| --seeds adds random seeds to each rule case | `--seeds 3` gives `counted` 5 seeds: `counted: as written`. | No `--seeds`: 2 seeds. |
+| --seeds with --break stops the run | `--seeds adds seeds to a run of the cases: it takes no --break, --branches, --leaks or --build`. | No `--break`. |
+| a count of 0 seeds stops the run | `--seeds 0`: `--seeds is a count of seeds from 1 to 100000`. | `--seeds 3`. |
+| a case that states seeds and holds no variable seeds stops the run | `the case unused states seeds, and no text of it holds {seeds}`. | `rule.toml`. |
+| a seed below 0 stops the run | `the case wrong states seeds, and seeds is a list of 1 or more whole numbers from 0 to 2^63 - 1`. | `rule.toml`. |
+| a false variant that does not end in time fails the break run | `late_false.toml` with a timeout of 2 seconds: `slow false, made false: did not end in 2 seconds`. | `passes.toml`, whose false variant fails at once. |

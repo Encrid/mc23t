@@ -6,6 +6,7 @@ import copy
 import ctypes
 import fnmatch
 import os
+import random
 import re
 import shutil
 import socket
@@ -149,7 +150,7 @@ def holds(claims, lacks, code, said, values):
     known(claims, 'claims', 'a case')
     return all([code == claims.get('status', code), code != claims.get('status_not', None),
                 all(expand(line, values) in lines for line in claims.get('line', [])),
-                all(expand(text, values) in said for text in claims.get('has', [])),
+                all(expand(text, values) in said for text in claims.get('has', []) + claims.get('refused', [])),
                 all(expand(text, values) not in said for text in claims.get('lacks', []) + lacks),
                 all(re.search(expand(text, values), said, re.S) for text in claims.get('matches', [])),
                 not any(re.search(expand(text, values), said, re.S) for text in claims.get('matches_not', [])),
@@ -163,6 +164,31 @@ def claims_hold(claims, lacks, code, answer, values):
     rest = {key: claim for key, claim in claims.items() if key != 'output'}
     return holds(rest, lacks, code, answer, values) \
         and ('output' not in claims or same(located(claims['output'], values), answer + '\n'))
+
+
+REFUSAL = '[test] refusal is a regular expression that matches a line of output that names a refusal'
+
+
+def refusal_of(config):
+    found = config.get('test', {}).get('refusal', '')
+    if not isinstance(found, str):
+        die(REFUSAL)
+    try:
+        return re.compile(found) if found else None
+    except re.error:
+        return die(REFUSAL)
+
+
+def unclaimed(config, said, claims, values, meant):
+    pattern = refusal_of(config)
+    if not pattern or any('output' in claim for claim in claims):
+        return []
+    texts = [expand(text, values).strip() for claim in claims for key in ('line', 'has', 'order', 'refused')
+             for text in claim.get(key, [])] + list(meant)
+    found = [expand(text, values) for claim in claims for text in claim.get('matches', [])]
+    return list(dict.fromkeys(line.strip() for line in said.split('\n') if pattern.search(line)
+                              and not any(text and text in line for text in texts)
+                              and not any(re.search(one, line) for one in found)))
 
 
 def source_of(item, outputs, values):
@@ -304,8 +330,19 @@ def made_false(case):
     return merged
 
 
+def flipped_of(broken, at):
+    return at in broken if isinstance(broken, frozenset) else bool(broken)
+
+
 def typed_rows(use, broken, order, values):
-    return ''.join(expand(use['rows'][at]['false' if broken else 'in'], values) + '\n' for at in order)
+    return ''.join(expand(use['rows'][at]['false' if flipped_of(broken, at) else 'in'], values) + '\n'
+                   for at in order)
+
+
+def meant_of(use, broken, order):
+    if order is None:
+        return list(use.get('refused', [])) if broken else []
+    return [text for at in order if flipped_of(broken, at) for text in use['rows'][at].get('refused', [])]
 
 
 def tried(config, values, outputs, where, case, broken, counted=False, failing=None, part=False, order=None):
@@ -316,8 +353,11 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
     cleared(folder)
     folder.mkdir(parents=True, exist_ok=True)
     mine = dict(values, case=folder.as_posix())
+    mine[MEANT] = meant_of(use, broken, order)
     if '{port}' in str(use):
         mine['port'] = free_port()
+    if 'seeds' in use:
+        mine['seeds'] = ','.join(str(seed) for seed in use['seeds'])
     counting = {'C23_LEAKS': folder.as_posix() + '.leaks'} if counted else {}
     plan = ''.join(' %s=%s' % pair for pair in use.get('fail', {}).items()) + hold_text(use.get('hold'), mine) or False
     part = ''.join(' %s ' % name for name in use['fail_parts']) if 'fail_parts' in use else part
@@ -368,6 +408,9 @@ def judged(config, group, broken, run):
         return False, why, ends
     lacks = lacks_of(config, group)
     held = all(holds(claim, lacks, code, said, mine) for claim, (code, said) in zip(claims, ends))
+    refused = unclaimed(config, '\n'.join(said for _, said in ends), claims, mine, mine[MEANT])
+    if refused and not (broken and held):
+        return False, (ONLY if broken else UNNAMED) % refused[0], ends
     return graded(held, broken) + (ends,)
 
 
@@ -381,14 +424,23 @@ def answered(config, group, broken, run, rows, order):
     lacks = lacks_of(config, group)
     if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(claims, ends)):
         why = 'is in a run that differs'
+    named = claims + [row['claims'] for row in rows]
+    refused = [] if broken else unclaimed(config, '\n'.join(text for _, text in ends), named, mine, mine[MEANT])
+    if not why and refused:
+        why = 'is in a run that refused, and no claim names it: %s' % refused[0]
     if why:
         return [(False, why)] * len(rows)
     found = [(False, 'has no answer')] * len(rows)
+    outside = unclaimed(config, '\n'.join([said.split('\n\n')[-1]] + [text for _, text in ends[1:]]), named, mine,
+                        mine[MEANT])
     for place, at in enumerate(order[:len(blocks) + 1]):
         if place == len(blocks):
             found[at] = (False, 'has no answer: the command ended at this row')
             continue
-        found[at] = graded(claims_hold(rows[at]['claims'], lacks, code, blocks[place], mine), broken)
+        held = claims_hold(rows[at]['claims'], lacks, code, blocks[place], mine)
+        own = unclaimed(config, blocks[place], named, mine, mine[MEANT]) + outside
+        found[at] = (False, ONLY % own[0]) if own and flipped_of(broken, at) and not held \
+            else graded(held, flipped_of(broken, at))
     return found
 
 
@@ -416,9 +468,53 @@ def raced(config, values, outputs, group, where, case, broken, count, counted, f
     return table_verdicts(founds, count), (failed or runs)[0][0]
 
 
+def worlds_of(count, masks):
+    bits = min(masks, (count - 1).bit_length())
+    return [frozenset(at for at in range(count) if (at >> bit) & 1 == side)
+            for bit in range(bits) for side in (0, 1)] or [frozenset(range(count))]
+
+
+def culprit(world, lost, flipped):
+    while len(flipped) > 1:
+        half = frozenset(sorted(flipped)[:len(flipped) // 2])
+        flipped = half if not world(half)[0][lost][0] else flipped - half
+    return min(flipped) if not world(flipped)[0][lost][0] else None
+
+
+LOST = ('differs', 'has no answer')
+
+
+def masked(config, values, outputs, group, where, case, copies, counted, failing):
+    rows, forward, kept = case['rows'], list(range(len(case['rows']))), []
+    count = 1 if case.get('alone') else copies
+
+    def world(flipped):
+        kept.append(raced(config, values, outputs, group, '%s/world_%d' % (where, len(kept)), case, flipped, count,
+                          counted, failing, forward))
+        return kept[-1]
+
+    found, shown = [(True, 'fails, as it must')] * len(rows), None
+    for flipped in worlds_of(len(rows), masks_of(config)):
+        verdicts, ends = world(flipped)
+        for at, (ok, how) in enumerate(verdicts):
+            if not found[at][0] or ok:
+                continue
+            shown = shown or ends
+            if at in flipped or not how.startswith(LOST):
+                found[at] = (ok, how)
+                continue
+            guilty = culprit(world, at, flipped)
+            found[at] = (False, 'loses its true lines in the world where %s' % (
+                'the row "%s" runs its false input' % rows[guilty]['name'] if guilty is not None else
+                'the rows %s run their false input' % ', '.join('"%s"' % rows[one]['name'] for one in sorted(flipped))))
+    return found, shown or kept[0][1]
+
+
 def tabled(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
     where, forward = '%s/%d' % (group, index), list(range(len(case['rows'])))
     count = 1 if case.get('alone') else copies
+    if broken:
+        return masked(config, values, outputs, group, where, case, copies, counted, failing)
     found, ends = raced(config, values, outputs, group, where, case, broken, count, counted, failing, forward)
     if broken or counted or len(forward) < 2 or not all(ok for ok, _ in found):
         return found, ends
@@ -441,7 +537,51 @@ def verdict(config, values, outputs, group, index, case, broken, copies, counted
 
 
 WROTE = 'the outputs that a case wrote'
+MEANT = 'the refusals that the false inputs of a run cause'
+ONLY = 'fails only by a refusal, not by its claim: %s'
+UNNAMED = 'refused, and no claim names it: %s'
 USE = re.compile(r'[A-Za-z0-9_-]+')
+GIVEN = {'masks': None, 'seeds': None}
+TOP = 1 << 63
+SEED = re.compile(r'^seed (\d+): ', re.M)
+
+
+def masks_of(config):
+    masks = GIVEN['masks'] or config.get('test', {}).get('masks', 1)
+    if masks == 'all':
+        return 16
+    if isinstance(masks, str) and masks.isdigit():
+        masks = int(masks)
+    if isinstance(masks, bool) or not isinstance(masks, int) or not 1 <= masks <= 16:
+        die('[test] masks and --masks are a count from 1 to 16, or all')
+    return masks
+
+
+def seeds_checked(case, path):
+    seeds = case['seeds']
+    if not (isinstance(seeds, list) and seeds and all(isinstance(one, int) and not isinstance(one, bool)
+                                                       and 0 <= one < TOP for one in seeds)):
+        die('%s: the case %s states seeds, and seeds is a list of 1 or more whole numbers from 0 to 2^63 - 1'
+            % (path, case['name']))
+    if '{seeds}' not in str({key: value for key, value in case.items() if key != 'seeds'}):
+        die('%s: the case %s states seeds, and no text of it holds {seeds}' % (path, case['name']))
+
+
+def seeds_added(groups, count):
+    if not count:
+        return groups
+    more = random.SystemRandom()
+    return [(group, [dict(case, seeds=case['seeds'] + [more.randrange(TOP) for _ in range(count)])
+                     if 'seeds' in case else case for case in cases]) for group, cases in groups]
+
+
+def seeded(case, named, ends):
+    if 'seeds' not in case or all(ok for _, ok, _ in named):
+        return named
+    failed = list(dict.fromkeys(SEED.findall('\n'.join(said for _, said in ends))))
+    tail = ': the seeds that fail are %s: write them in the seeds of the case' % ', '.join(failed) if failed \
+        else ', and no line seed <n>: names the seed of the fault'
+    return [(name, ok, how if ok else how + tail) for name, ok, how in named]
 
 
 def uses_of(config, values, running):
@@ -556,9 +696,11 @@ def lanes_of(jobs, uses):
 def run_one(config, values, outputs, group, index, case, broken, copies, counted, failing):
     if 'rows' in case:
         found, ends = tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)
-        return [(row['name'], ok, how) for row, (ok, how) in zip(case['rows'], found)], ends
-    ok, how, ends = verdict(config, values, outputs, group, index, case, broken, copies, counted, failing)
-    return [(case['name'], ok, how)], ends
+        named = [(row['name'], ok, how) for row, (ok, how) in zip(case['rows'], found)]
+    else:
+        ok, how, ends = verdict(config, values, outputs, group, index, case, broken, copies, counted, failing)
+        named = [(case['name'], ok, how)]
+    return (named if broken else seeded(case, named, ends)), ends
 
 
 def told(named, ends, broken):
@@ -617,6 +759,8 @@ def case_checked(case, path, config):
         rowed(case, path)
     elif 'false' not in case:
         die('%s: the case %s has no false variant' % (path, case['name']))
+    if 'seeds' in case:
+        seeds_checked(case, path)
     if case.get('process', PROCESS[0]) not in PROCESS:
         die('%s: the case %s states the process %s, and a process is %s'
             % (path, case['name'], case['process'], ', '.join(PROCESS)))
@@ -796,21 +940,35 @@ def failing_of(args, config, values, groups):
     return mine, outputs
 
 
+def given(args):
+    if args.masks is not None and not args.broken:
+        die('--masks sets the worlds of the tables of --break: give --break too')
+    if args.seeds is not None and (args.broken or args.branches or args.leaks or args.built):
+        die('--seeds adds seeds to a run of the cases: it takes no --break, --branches, --leaks or --build')
+    if args.seeds is not None and not 1 <= args.seeds <= 100000:
+        die('--seeds is a count of seeds from 1 to 100000')
+    GIVEN.update(masks=args.masks, seeds=args.seeds)
+
+
 def main():
-    args = shared.arguments('-k', ('--copies', int), ('--rounds', int), ('--workers', int), broken='--break',
-                            toolchain='--toolchain', branches='--branches', leaks='--leaks', built='--build')
+    args = shared.arguments('-k', ('--copies', int), ('--rounds', int), ('--workers', int), ('--masks', str),
+                            ('--seeds', int), broken='--break', toolchain='--toolchain', branches='--branches',
+                            leaks='--leaks', built='--build')
+    given(args)
     if args.leaks and not args.built:
         return tallied(args)
     if args.branches and not args.built:
         return measured(args)
     config, values, made = built_of(args)
+    masks_of(config)
+    refusal_of(config)
     if args.built:
         return print('built %d artifacts' % len(made))
     folder = '.toolchain/tests/cases' if args.toolchain else config.get('test', {}).get('cases', 'tests/cases')
     groups = groups_of(config, values, folder)
     if not groups:
         return print('no case: %s holds no case' % folder)
-    groups = chosen_groups(config, groups, args)
+    groups = seeds_added(chosen_groups(config, groups, args), args.seeds)
     copies = args.copies or config['test'].get('copies') or die('.toolchain/project.toml: write [test] copies')
     own, rounds, failing = not (args.broken or args.toolchain or args.k), args.rounds or 1, failing_of(
         args, config, values, groups)

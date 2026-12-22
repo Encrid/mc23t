@@ -1,0 +1,5 @@
+[[case]]
+name = "slow false"
+run = ["{python}", "-c", "print('done')"]
+claims = { status = 0, line = ["done"] }
+false = { run = ["{python}", "-c", "import time; time.sleep(9)"] }
