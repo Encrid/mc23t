@@ -9,7 +9,16 @@ This file gives the guard of the stack to the programs and the shared libraries 
 `-fstack-protector-strong` puts a guard in each frame that holds an array, and checks it before the function returns.
 The compiler reads the guard from `__stack_chk_guard`, and calls `__stack_chk_fail` when the guard changed.
 On Windows, zig gives these 2 items from compiler_rt: the guard is a constant, and the failure is a panic.
-`docs/contributing/decisions.md`, *The guard of the stack*, records the choice.
+
+Each build has `-fstack-protector-strong`. Linux and macOS take a random guard from their C library, so only Windows needs this file.
+On `x86_64-windows-gnu`, the guard of zig also made each shared library link the whole compiler_rt, 72 KB in place of 11 KB.
+The cases of `build` show that a program and a library stop before they return, and that each run has its own guard.
+
+| Rejected option | Reason |
+| --- | --- |
+| No guard in the release build. | The release build ran with no check of a frame, and a shared library of Windows was 72 KB. |
+| The guard of zig. | Each binary has the same guard, so a write past a buffer can write the guard too. |
+| `__fastfail` in assembly. | It is 2 codes, one for each processor. `RaiseFailFastException` is one documented call. |
 
 ## The guard
 
