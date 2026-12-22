@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import codecs
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -11,6 +12,7 @@ from shared import arguments, config_of, die, report, repository
 
 SCISSORS = ' ------------------------ >8 ------------------------'
 AUTO = '#;@!$%^&|:'
+STEPS = ('CHERRY_PICK_HEAD', 'REVERT_HEAD')
 LINE = re.compile(r'(\w+)\([^()\s]+\): (\S.*)')
 
 
@@ -34,6 +36,20 @@ def git_setting(root, name, default):
     return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else default
 
 
+def cleaned_by_git(root, lines, char):
+    cleanup = git_setting(root, 'commit.cleanup', 'default')
+    if cleanup != 'default':
+        return cleanup == 'strip'
+    editor = os.environ.get('GIT_EDITOR')
+    if editor is None:
+        return char in [line.rstrip() for line in lines]
+    if editor != ':':
+        return True
+    done = subprocess.run(['git', '-C', str(root), 'rev-parse', '--absolute-git-dir'], capture_output=True, text=True)
+    folder = Path(done.stdout.strip()) if done.returncode == 0 else None
+    return bool(folder) and any((folder / name).is_file() for name in STEPS)
+
+
 def message_of(path, root):
     encoding = git_setting(root, 'i18n.commitEncoding', 'utf-8')
     try:
@@ -45,8 +61,8 @@ def message_of(path, root):
     if char == 'auto':
         char = next((one for one in AUTO if one + SCISSORS in lines or one in lines), '#')
     lines = lines[:lines.index(char + SCISSORS)] if char + SCISSORS in lines else lines
-    template = char in [line.rstrip() for line in lines]
-    noted = not template and any(line.startswith(char) and re.search(r'\w', line[len(char):]) for line in lines)
+    worded = any(line.startswith(char) and re.search(r'\w', line[len(char):]) for line in lines)
+    noted = worded and not cleaned_by_git(root, lines, char)
     kept = '\n'.join(line.rstrip() for line in lines if not line.startswith(char)).strip('\n')
     return kept, ['a line that starts with %s may be kept by git: remove it' % char] if noted else []
 
