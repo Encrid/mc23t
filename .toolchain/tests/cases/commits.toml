@@ -268,3 +268,10 @@ name = "a line of attribution after the checked box of a task"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "- [x] Co-Authored-By: A"]
 claims = { status = 1, line = ["the description line 12 is a line of attribution: Co-Authored-By", "faults: 1"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "- [x] Review the change."] }
+
+[[case]]
+name = "commits.py on a machine with no git stops before it runs git"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}"]
+env = { PATH = "{case}" }
+claims = { status = 1, line = ["commits.py: no program git"] }
+false = { env = {} }
