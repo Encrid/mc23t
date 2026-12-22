@@ -318,8 +318,10 @@ def scripted(running, script, outputs, values):
         spares = [(Path('%s.put%d' % (values['case'], number)), path, source_of(item, outputs, values))
                   for number, (path, item) in enumerate(step.get('put', {}).items())]
         for _, _, source in spares:
-            if not source.is_file():
+            if not source.exists():
                 script_stop(running, 'the script puts %s, and it does not exist' % source.as_posix())
+            if not source.is_file():
+                script_stop(running, 'the script puts %s, and it is not a file' % source.as_posix())
         for spare, _, source in spares:
             shutil.copy(source, spare)
         for spare, path, _ in reversed(spares):
