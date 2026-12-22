@@ -85,6 +85,18 @@ A project that uses the release of a project names the zip of each target in a `
 A project that uses the release of a part names `<name>.zip` in one `[[source]]`, with `top = "{target}"`.
 `.toolchain/docs/project.toml.md`, *[[source]]*, gives the keys.
 
+SLSA Build level 3 is not used. Its builder must run the build itself, and its images give no zig and no runner of the 6 targets.
+A key of the project does not sign the zips. A key needs a store and a rotation, and the provenance ties each zip to its commit with no key.
+
+The template meets each passing criterion of the OpenSSF Best Practices badge that a template can meet. The other criteria are for a project.
+
+| Rejected criterion | Reason |
+| --- | --- |
+| `version_tags_signed` | The provenance signs each zip. |
+| `dependency_monitoring` | Each `[[source]]` pins its sha256, and an update is a change with its review. |
+| `release_notes_vulns` | The notes of a release name no vulnerability. The section Security of the readme gives the private path of a report. |
+| `installation_common` | A project installs a zip with `[[source]]`, and not with an installer of the system. |
+
 ## The check
 
 `main` reads each file `.github/workflows/<name>.yml` of the project.

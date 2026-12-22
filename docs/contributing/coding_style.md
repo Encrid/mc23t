@@ -894,6 +894,20 @@ Each row is a rule, and an exception names it by its identifier.
 | N13 | `= {0};` or `= {0},` | `= {};` |
 | H3 | `#define NAME 4`, a macro for a number | A typed `constexpr`, for example `constexpr int NAME = 4;` |
 
+## The coverage of JPL C
+
+The style follows the JPL Institutional Coding Standard for the C Programming Language, D-60411, where a tool or a review can check it.
+A person checks the parts of its rules 3, 15, 18, 19, 21, 29 and 30 that no tool checks.
+These rules of this guide deviate from it:
+
+| JPL rule | Rule | Deviation |
+| --- | --- | --- |
+| 1 | A4, A5 | The extensions that A4 names, and the exceptions of A5. |
+| 20 | H3, H4 | A macro with no arguments gives the fields or the values of a type. Else the fields are written 2 times, and the 2 lists drift. |
+| 20 | A5 | A `#if` on a macro of the processor, for the intrinsics. Its `#else` keeps each target. |
+
+Its rules 6 to 9 are for tasks. The OS layer of a project gives the tasks, and its review checks them.
+
 ## Exceptions
 
 A file can break a rule only if an exception names the rule and the file, and gives a full and correct reason.

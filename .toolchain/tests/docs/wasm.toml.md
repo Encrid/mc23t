@@ -3,6 +3,8 @@
 The group `wasm` checks the probes of `test --branches` and the counts of `test --leaks` in a wasm module.
 Its first case is a table. It copies the files of `.toolchain/tests/data/wasm` into a project in `{case}/proj`, with the 3 files of `config` in `.toolchain/config`.
 Then it runs `tools/drive.py` of `.toolchain/tests/data/wasm`, which fetches the sources of the project 1 time, and answers each row.
+The template holds no configuration, guide or tool of one project, so these files give their own source and kind.
+A case of the template takes no release of a project, because that project depends on the template.
 
 `drive.py` reads 1 line for each row: a run, and the words of `-k`. `build` runs `build.py`, `branches` runs `test.py --branches`, and `leaks` runs `test.py --leaks`.
 `paths` runs `build.py`, and `paths debug` runs `build.py --debug`. Each writes how many times the module holds the folder of the project.
