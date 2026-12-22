@@ -1,0 +1,10 @@
+[[case]]
+name = "two"
+run = ["{python}", "-c", "import sys\nleaked = poisoned = False\nfor at, line in enumerate(sys.stdin, 1):\n    name = line.strip()\n    print('row %d:' % at)\n    leaked = leaked or name == 'leak'\n    poisoned = poisoned or name == 'poison'\n    print('got ' + name)\n    print('row %d done' % at)\nsaid = [('leaked', leaked), ('poisoned', poisoned)]\nfor word, on in said[::-1] if sys.argv[1] == 'poison-first' else said:\n    if on:\n        print('tool: refused: ' + word)", "poison-first"]
+claims = { status = 0 }
+rows = [
+    { name = "row 0", in = "a", claims = { line = ["got a"] }, false = "leak", refused = ["leaked"] },
+    { name = "row 1", in = "b", claims = { line = ["got b"] }, false = "x" },
+    { name = "row 2", in = "c", claims = { line = ["got c"] }, false = "poison", refused = ["poisoned"] },
+    { name = "row 3", in = "d", claims = { line = ["got d"] }, false = "y" },
+]

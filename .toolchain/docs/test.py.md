@@ -54,13 +54,14 @@
 | `worlds_of(count, masks)` | Gives the sets of rows that get their false input in the worlds of a table: *The masks of a table*. |
 | `culprit(world, shows, flipped)` | Gives the row of `flipped` whose false input alone makes `shows` true for the result of its world. It first runs the world with no false row, and gives `SELF` if `shows` is true there. Else it gives nothing if no 1 row does it: *The masks of a table*. |
 | `losing(at)` | Gives the test of `culprit` for a world in which the row `at` fails. |
-| `tailing(result)` | Tells if the result of a world has a refusal outside each answer. |
+| `carrying(line)` | Gives the test of `culprit` for a world whose refusals outside each answer hold `line`. |
 | `lost_of(rows, row, guilty, flipped, world)` | Gives the verdict of the true row of `row`, a number and a verdict, that lost its answer or refused. It keeps the row `guilty` of the world if its false input alone does it. Else it calls `culprit`. With `SELF`, it gives the verdict of the row in the world with no false row. |
 | `owned(found, tail, owner, flipped)` | `tail` is a refusal outside each answer, and the false rows whose `refused` names it. It gives the refusal to the row `owner`, if that row failed by its claim and does not name it. With no owner, it gives it to each such row of `flipped`. With `SELF`, each row that passed fails: *Refusals*. |
 | `masked(config, values, outputs, group, where, case, copies, counted, failing)` | Runs the worlds of a table with `--break`, and gives the verdict of each row and the output of the first world that failed. |
 | `tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)` | With `--break`, it gives the verdicts of `masked`. Else it runs the copies of a table in its order, and then the table in the reverse order. It gives the verdict of each row, and the output of the run that failed. |
 | `verdict(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs the copies of one case at the same time, and gives their verdict. |
 | `masks_of(config)` | Gives `--masks`, else `[test] masks`, else 1. `all` gives 16. A value that is no count from 1 to 16 and not `all` stops the run: `[test] masks and --masks are a count from 1 to 16, or all`. |
+| `refusals_checked(case, path)` | Stops if a text of `refused` of the case, of its false variant, of its helper or of a row is empty or blank: `<path>: the case <name> has a refused text that is empty, and an empty text names each line`. |
 | `seeds_checked(case, path)` | Stops if `seeds` is not a list of 1 or more whole numbers from 0 to 2^63 - 1. It also stops if the `run` of the case does not hold `{seeds}`. A text other than the 2 `run` must not hold it: *Rule cases*. |
 | `seeds_added(groups, count)` | Gives the groups with `count` random seeds after the fixed seeds of each rule case. |
 | `seeds_file(values, group, index, case)` | Writes the seeds of a rule case into `<build>/tmp/seeds/<run>/<group>/<number>.txt`, and gives the variables with `{seeds}`, and the path. For another case, it gives the variables and nothing. |
@@ -340,7 +341,7 @@ A claim `refused` holds as a claim `has` does.
 `judged` gives the output of the run to `unclaimed`, with the texts of `refused` of the claims and of `meant_of`.
 `unclaimed` gives each line that the pattern of `refusal_of` matches, and that no such text names, as `docs/contributing/tests.md`, *Refusals* tells.
 `answered` gives each answer to `unclaimed` with the texts of the table, of its row, and of the false input of that row.
-It also gives the text outside each answer and the output of the helper to `unclaimed`, with the texts of the table. `masked` gives the result to `culprit` and `owned`.
+It also gives the text outside each answer and the output of the helper to `unclaimed`, with the texts of the table. `masked` gives each line of the result to `culprit` and `owned` on its own.
 
 | Run | Verdict |
 | --- | --- |
