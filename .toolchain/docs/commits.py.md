@@ -63,6 +63,7 @@ Else the comment line with a word is a fault, as with `-m`. `commit --no-edit` a
 
 In a run of `--message`, as by hand, a line that holds only the comment character shows the editor.
 `--hook` takes no `--commits`, `--event` or `--message`: `commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message`.
+A `--hook` or `--message` that is empty or names no file stops: `commits.py: --hook names no file of a commit message: '<path>'`.
 
 The hook cannot see 2 things, so CI checks the message in these cases:
 

@@ -226,7 +226,7 @@ if [ ! -f "$tool" ]; then
     exit 0
 fi
 mode=--hook
-if ! grep -q -e --hook "$tool"; then
+if ! grep -q -F -e "'--hook'" "$tool"; then
     mode=--message
 fi
 if ! grep -q -e --message "$tool"; then
