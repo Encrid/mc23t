@@ -117,8 +117,6 @@ def planned(config, values, artifact, tree=None):
                 manifest=expanded(artifact.get('manifest', []), mine),
                 objects=[])
     looked = [Path(values['root'], folder) for folder in expanded(artifact.get('include', []), mine)]
-    if read(artifact, mine) and '-include' in artifact.get('flags', []):
-        headers_reached(name, artifact['kind'], kind)
     if '{inputs}' in json.dumps(kind):
         shadowed(name, read(artifact, mine), looked + [Path(values['root'], source).parent for source in sources])
     folders = dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine))
@@ -127,6 +125,8 @@ def planned(config, values, artifact, tree=None):
         mine['tree'] = Path(tree).as_posix()
     mine['probed'] = expanded(kind.get('probed', []), mine) if tree else []
     mine['flags'] = expanded(kind.get('flags', []) + artifact.get('flags', []), mine)
+    if read(artifact, mine) and any(flag.startswith('-include') for flag in mine['flags']):
+        headers_reached(name, artifact['kind'], kind)
     return kind, mine
 
 
