@@ -2,9 +2,11 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 SAID = ('the description starts with', 'no fault in', 'not checked', 'is gone', 'may be kept', 'more than 1 line')
@@ -29,8 +31,8 @@ def fetched(root, repo):
     done = subprocess.run([sys.executable, str(root / '.toolchain' / 'tools' / 'fetch.py'), '--root', str(repo)],
                           capture_output=True, text=True)
     print('fetch ended with %d' % done.returncode)
-    for line in done.stdout.splitlines():
-        if 'hook' in line:
+    for line in (done.stdout + done.stderr).splitlines():
+        if 'hook' in line or done.returncode:
             print(line)
 
 
@@ -43,12 +45,23 @@ def made(root, case):
     shutil.rmtree(repo, ignore_errors=True)
     shutil.copytree(root / '.toolchain', repo / '.toolchain', ignore=shutil.ignore_patterns('tests', 'docs',
                                                                                              '__pycache__'))
+    targets(root, repo)
     git(case, 'init', '-q', '-b', 'main', str(repo))
     for key, value in (('user.name', 'hook'), ('user.email', 'hook@example.invalid'), ('core.autocrlf', 'false')):
         git(repo, 'config', key, value)
     git(repo, 'add', '-A')
     git(repo, 'commit', '-q', '-m', 'feat(test): add the toolchain')
     return repo
+
+
+def targets(root, repo):
+    project = repo / '.toolchain' / 'project.toml'
+    every = tomllib.loads((root / '.toolchain' / 'toolchain.toml').read_text(encoding='utf-8'))['targets']
+    text, count = re.subn(r'(?m)^targets = .*$', 'targets = [%s]' % ', '.join('"%s"' % name for name in every),
+                          project.read_text(encoding='utf-8'), count=1)
+    if count != 1:
+        sys.exit('hooked.py: the project.toml of the template has no targets line')
+    project.write_text(text, encoding='utf-8', newline='\n')
 
 
 def editor(case, lines):
