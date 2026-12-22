@@ -72,6 +72,41 @@ def editor(case, lines):
     return dict(os.environ, GIT_EDITOR='"%s" "%s"' % (Path(sys.executable).as_posix(), script.as_posix()))
 
 
+def conflicted(repo, mode):
+    git(repo, 'branch', 'side')
+    (repo / 'x.txt').write_text('one\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-q', '-m', 'fix(test): make the change 1')
+    git(repo, 'checkout', '-q', 'side')
+    (repo / 'x.txt').write_text('two\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-q', '-m', 'fix(test): make the change 2')
+    git(repo, 'checkout', '-q', 'main')
+    merged = mode.startswith('merge')
+    git(repo, *(['merge', 'side'] if merged else ['cherry-pick', 'side']))
+    (repo / 'x.txt').write_text('three\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    if merged:
+        _, place = git(repo, 'rev-parse', '--absolute-git-dir')
+        message = Path(place[0]) / 'MERGE_MSG'
+        rest = message.read_text(encoding='utf-8').split('\n', 1)[1]
+        message.write_text('fix(test): make the change 3\n' + rest, encoding='utf-8', newline='\n')
+    if mode == 'conflict-whitespace':
+        git(repo, 'config', 'commit.cleanup', 'whitespace')
+    edited = dict(os.environ, GIT_EDITOR='true')
+    commands = {'conflict': (['cherry-pick', '--continue'], edited),
+                'conflict-whitespace': (['cherry-pick', '--continue'], edited),
+                'pick-no-edit': (['cherry-pick', '--continue', '--no-edit'], None),
+                'pick-m': (['commit', '-m', 'fix(test): make the change 2', '-m', '# x'], None),
+                'merge-no-edit': (['commit', '--no-edit'], None),
+                'merge-edit': (['commit'], edited)}
+    more, env = commands[mode]
+    status, lines = git(repo, *more, env=env)
+    said = [line for line in lines if any(text in line for text in SAID)]
+    print('the commit after a conflict: %s, and the hook said: %s' % ('refused' if status else 'made',
+                                                                      ' | '.join(said) if said else 'nothing'))
+
+
 def main():
     root, case, mode = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
     repo, other = made(root, case), case / 'other'
@@ -104,6 +139,19 @@ def main():
         return
     if mode in ('note', 'note-not'):
         committed(repo, 'the checkout', 'make', 1, ['-m', '# a note'] if mode == 'note' else [])
+        return
+    if mode in ('conflict', 'conflict-whitespace', 'pick-no-edit', 'pick-m', 'merge-no-edit', 'merge-edit'):
+        conflicted(repo, mode)
+        return
+    if mode in ('strip', 'strip-not'):
+        if mode == 'strip':
+            git(repo, 'config', 'commit.cleanup', 'strip')
+        committed(repo, 'the checkout', 'make', 1, ['-m', '# a note'])
+        return
+    if mode in ('verbatim', 'verbatim-not'):
+        if mode == 'verbatim':
+            git(repo, 'config', 'commit.cleanup', 'verbatim')
+        committed(repo, 'the checkout', '', 1, [], env=editor(case, 'fix(test): make the change 1\n#\n# a note\n'))
         return
     if mode in ('scissors', 'scissors-two'):
         lines = 'fix(test): make the change 1\n' + ('and a second line\n' if mode == 'scissors-two' else '')
