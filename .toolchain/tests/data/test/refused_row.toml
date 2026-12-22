@@ -1,0 +1,8 @@
+[[case]]
+name = "rows"
+run = ["{python}", "-c", "import sys\nfor line in sys.stdin:\n    name = line.strip()\n    print('tool: refused: bad input' if name == 'bad' else 'got ' + name)\n    print()"]
+claims = { status = 0 }
+rows = [
+    { name = "the row a", in = "a", claims = { line = ["got a"] }, false = "bad" },
+    { name = "the row c", in = "c", claims = { line = ["got c"] }, false = "d" },
+]
