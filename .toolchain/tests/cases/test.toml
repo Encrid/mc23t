@@ -814,8 +814,8 @@ false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/reason
 [[case]]
 name = "a claim refused names a refusal"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/refused_named.toml"] }
-claims = { status = 0, line = ["named: as written"] }
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/refused_claimed.toml"] }
+claims = { status = 0, line = ["refused: as written"] }
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/refused.toml"] } }
 
 [[case]]
@@ -1170,7 +1170,7 @@ name = "an empty refused text stops the run"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/refused_empty.toml"] }
 claims = { status_not = 0, matches = ["the case empty has a refused text that is empty, and an empty text names each line"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/refused_named.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/empty_named.toml"] } }
 
 [[case]]
 name = "--build builds the fail tree of the cases of the run, so their run builds nothing"
