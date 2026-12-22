@@ -209,8 +209,19 @@ If the system refuses a link, for example across 2 disks, `place_files` copies t
 A link shares its bytes with the build output. A case that opens a placed file for a write changes the output for each later case. A replace by a rename is safe.
 So `tried` takes the stamp of each linked file again when the case ends. If a stamp changed, the case fails: `wrote into the build output <paths>`.
 
-The step `put` of a script copies its file to `<case>.put`, beside the folder of the case, and then renames the copy onto its target.
+The step `put` of a script copies each of its files to `<case>.put<n>`, beside the folder of the case.
+Then it renames each copy onto its target, the last file of the step first.
 So a program that runs always finds the old file or the whole new file, and never a missing or a partial file.
+A copy can take long, for example when the antivirus scans the new file. Thus no copy runs between 2 renames of a step.
+
+A rename changes only the entries of the folders, and copies no content. So the files of a step land close together.
+A program that sees the first file of a step new finds each other file of the step new too.
+`.toolchain/tests/data/test/landed.py` proves it in each run of its case.
+
+The case also catches a put that copies and renames each file in turn. When such a put lands a file, the copy of the next file is missing or partial.
+The program can see the landed file late, after the next copy ended. Then it misses such a put: in a local run, 1 time of 50.
+The true case does not depend on this time: each copy ends before the first rename, so the claim holds at each moment.
+
 A rename does not write into the old file, so a put never writes into a linked file.
 On Windows, `renamed` uses the POSIX semantics, so a put also replaces a file that the program holds open, if its handle shares the delete.
 
