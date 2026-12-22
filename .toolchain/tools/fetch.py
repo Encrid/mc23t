@@ -233,6 +233,8 @@ if [ ! -f "$python" ]; then
     echo "the Python of fetch is gone: run project.py fetch again" >&2
     exit 1
 fi
+C23_COMMIT_HOOK=1
+export C23_COMMIT_HOOK
 exec "$python" -E -s "$tool" --message "$1"
 """
 

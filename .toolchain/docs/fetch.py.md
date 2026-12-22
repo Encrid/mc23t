@@ -53,6 +53,7 @@ Thus `hooked` writes no hook there: `the hook commit-msg is not written: core.ho
 
 The hook runs `.toolchain/tools/commits.py --message <file>` of the worktree that makes the commit, with the Python that ran `fetch`, and with `-E -s`.
 `-E` and `-s` keep the variables and the site of the user out of Python. `-I` would also take the folder of `commits.py` out of the path, and `commits.py` needs it for its imports.
+The hook sets `C23_COMMIT_HOOK=1`, so `commits.py` reads `GIT_EDITOR` as git gives it: `.toolchain/docs/commits.py.md`, *The message of the hook*.
 The hook runs no other file, and it needs no network. `shlex.quote` quotes the path of Python.
 
 | Case | The hook |

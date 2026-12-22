@@ -148,6 +148,13 @@ def main():
             git(repo, 'config', 'commit.cleanup', 'strip')
         committed(repo, 'the checkout', 'make', 1, ['-m', '# a note'])
         return
+    if mode in ('core-editor', 'core-editor-not'):
+        git(repo, 'config', 'core.editor', editor(case, '')['GIT_EDITOR'])
+        git(repo, 'config', 'commit.status', 'false')
+        unset = {name: value for name, value in os.environ.items() if name != 'GIT_EDITOR'}
+        more = ['-m', '# a note'] + (['-e'] if mode == 'core-editor' else [])
+        committed(repo, 'the checkout', 'make', 1, more, env=unset)
+        return
     if mode in ('verbatim', 'verbatim-not'):
         if mode == 'verbatim':
             git(repo, 'config', 'commit.cleanup', 'verbatim')
