@@ -1,8 +1,6 @@
 [[case]]
-name = "overwritten"
+name = "on linux"
 run = ["{python}", "-c", ""]
+systems = ["posix"]
 claims = { status = 0 }
 false = { run = ["{python}", "-c", "import sys; sys.exit(1)"] }
-
-[case.files]
-"{build}/prog.txt" = "changed"

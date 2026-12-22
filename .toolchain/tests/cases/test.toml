@@ -118,98 +118,98 @@ name = "a case with no false variant"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/alone.toml"] }
 claims = { status_not = 0, has = ["tests/cases/alone.toml: the case alone has no false variant"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/alone.toml"] } }
 
 [[case]]
 name = "a case that claims nothing"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/silent.toml"] }
 claims = { status_not = 0, has = ["tests/cases/silent.toml: the case silent claims nothing"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/silent.toml"] } }
 
 [[case]]
 name = "a case with a key that no case has"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/colour.toml"] }
 claims = { status_not = 0, has = ["tests/cases/colour.toml: a case has no key colour"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/colour.toml"] } }
 
 [[case]]
 name = "a signal that is not known"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/unknown_signal.toml"] }
 claims = { status_not = 0, has = ["tests/cases/unknown_signal.toml: the case unknown sends stop, and the signals are interrupt, termination and hang-up"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/unknown_signal.toml"] } }
 
 [[case]]
 name = "a close of the input"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/closed_input.toml"] }
 claims = { status_not = 0, has = ["tests/cases/closed_input.toml: the case input closes input, and only the output can close"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/closed_input.toml"] } }
 
 [[case]]
 name = "a pause of no time"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/zero_pause.toml"] }
 claims = { status_not = 0, has = ["tests/cases/zero_pause.toml: the case zero pauses 0, and a pause is a number of seconds above 0"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/zero_pause.toml"] } }
 
 [[case]]
 name = "an ignored termination"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/ignored_termination.toml"] }
 claims = { status_not = 0, has = ["tests/cases/ignored_termination.toml: the case deaf ignores ['termination'], and only interrupt can be ignored"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/ignored_termination.toml"] } }
 
 [[case]]
 name = "an interrupt and a termination in one script"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/interrupt_termination.toml"] }
 claims = { status_not = 0, has = ["tests/cases/interrupt_termination.toml: the case both sends an interrupt and a termination, and on Windows a termination turns off the interrupt"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/interrupt_termination.toml"] } }
 
 [[case]]
 name = "a signal after a hang-up"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/after_hang_up.toml"] }
 claims = { status_not = 0, has = ["tests/cases/after_hang_up.toml: the case after sends a signal after a hang-up, and on Windows a hang-up ends the console"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/after_hang_up.toml"] } }
 
 [[case]]
 name = "a wait after a close of the output"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/wait_after_close.toml"] }
 claims = { status_not = 0, has = ["tests/cases/wait_after_close.toml: the case blind waits for a line after it closes the output"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/wait_after_close.toml"] } }
 
 [[case]]
 name = "a case that differs"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/fails.toml"] }
 claims = { status_not = 0, has = ["fails: differs", "  ended with 1 (0x00000001), and printed:", "not as written: fails"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/fails.toml"] } }
 
 [[case]]
 name = "a case that differs, with a byte in its output that is not text"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/not_text.toml"] }
 claims = { status_not = 0, has = ["bytes: differs", "a\uFFFDb", "not as written: bytes"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/not_text.toml"] } }
 
 [[case]]
 name = "a case that does not end in time"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/late/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/late.toml"] }
 claims = { status_not = 0, has = ["late: did not end in 2 seconds", "not as written: late"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/late.toml"] } }
 
 [[case]]
 name = "a rule of the tests"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/ruled/project.toml"], "{case}/tests/cases/free" = [".toolchain/tests/data/test/said.toml"], "{case}/tests/cases/held" = [".toolchain/tests/data/test/said.toml"] }
 claims = { status_not = 0, has = ["free/said: 1 cases: 1 as written", "held/said: 1 cases: 0 as written"] }
-false = { folders = { "{case}/tests/cases/held" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases/held" = [".toolchain/tests/data/test/false/said.toml"] } }
 
 [[case]]
 name = "no case"
@@ -223,7 +223,7 @@ name = "a false variant that still holds"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--break"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/still.toml"] }
 claims = { status_not = 0, has = ["still as written with their claims made false: still"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/still.toml"] } }
 
 [[case]]
 name = "a target that does not run here"
@@ -297,7 +297,7 @@ name = "a case that runs alone"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--copies", "3"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/lone.toml"] }
 claims = { status = 0, files = { "{case}/out/{target}/scratch/cases/lone/0/ran.txt" = "ran" } }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/ran.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/lone.toml"] } }
 
 [[case]]
 name = "a script that removes a file that does not exist"
@@ -366,7 +366,7 @@ name = "a case that holds no port gets no port"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/port/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/unported.toml"] }
 claims = { status_not = 0, matches = ["no variable .port. for 127[.]0[.]0[.]1:.port."] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/ported.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/unported.toml"] } }
 
 [[case]]
 name = "the groups of a part"
@@ -421,7 +421,7 @@ name = "a table gives a verdict for each row"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table.toml"] }
 claims = { status = 0, order = ["greet writes the name that it gets: as written", "greet refuses an empty name: as written", "greet writes a second name: as written", "table: 3 cases: 3 as written"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/table_ends.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table.toml"] } }
 
 [[case]]
 name = "the break run gives each row its false input"
@@ -459,14 +459,14 @@ run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_whole_differs.toml"] }
 files = { "{case}/said/one.txt" = "one\n", "{case}/said/empty.txt" = "" }
 claims = { status_not = 0, order = ["the answer has 1 line more than the file: differs", "the file is not there: differs", "the file is empty: differs"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_whole_differs.toml"] } }
 
 [[case]]
 name = "a table whose command ends before its last row"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_ends.toml"] }
 claims = { status_not = 0, order = ["greet refuses an empty name: has no answer: the command ended at this row", "greet writes a second name: has no answer"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/table.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_ends.toml"] } }
 
 [[case]]
 name = "a table whose command gives more answers than rows"
@@ -487,14 +487,14 @@ name = "a table that is longer than the timeout, with each row in time"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/late/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_paced.toml"] }
 claims = { status = 0, has = ["table_paced: 4 cases: 4 as written"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/table_stalls.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_paced.toml"] } }
 
 [[case]]
 name = "a table whose rows need their order"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_state.toml"] }
 claims = { status_not = 0, has = ["the first answer has the number 0: differs in the reverse order"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/table.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_state.toml"] } }
 
 [[case]]
 name = "a table whose command ends with another status"
@@ -508,42 +508,42 @@ name = "a table with no row"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_none.toml"] }
 claims = { status_not = 0, has = ["tests/cases/table_none.toml: the table greet has no row"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_none.toml"] } }
 
 [[case]]
 name = "a table with a false variant"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_false.toml"] }
 claims = { status_not = 0, has = ["tests/cases/table_false.toml: the table greet has rows, and a table has no key false"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_false.toml"] } }
 
 [[case]]
 name = "a row with no false input"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_short.toml"] }
 claims = { status_not = 0, has = ["tests/cases/table_short.toml: a row of the table greet has no key false"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_short.toml"] } }
 
 [[case]]
 name = "a row that claims a status"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_status.toml"] }
 claims = { status_not = 0, has = ["tests/cases/table_status.toml: a claim of a row has no key status"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_status.toml"] } }
 
 [[case]]
 name = "a row that claims nothing"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_mute.toml"] }
 claims = { status_not = 0, has = ["tests/cases/table_mute.toml: the row greet writes the name that it gets claims nothing"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_mute.toml"] } }
 
 [[case]]
 name = "a table that claims nothing for its run"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_silent.toml"] }
 claims = { status_not = 0, has = ["tests/cases/table_silent.toml: the case greet claims nothing"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_silent.toml"] } }
 
 [[case]]
 name = "-k chooses the rows of a table"
@@ -564,21 +564,21 @@ name = "a case that states the reason of its own process"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/tabled/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/own_stated.toml"] }
 claims = { status = 0, line = ["stated: as written", "fed: as written"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/own_stated.toml"] } }
 
 [[case]]
 name = "a process that is no reason"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/own_word.toml"] }
 claims = { status_not = 0, has = ["tests/cases/own_word.toml: the case worded states the process speed, and a process is status, signal, helper, command, state, script"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/own_stated.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/own_word.toml"] } }
 
 [[case]]
 name = "a case that states the process script, with no script and no standard input"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/own_script.toml"] }
 claims = { status_not = 0, has = ["tests/cases/own_script.toml: the case silent states the process script, and it has no script and no stdin"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/own_stated.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/own_script.toml"] } }
 
 [[case]]
 name = "a case runs only on the systems that it states"
@@ -592,7 +592,7 @@ name = "a system that no target has is refused"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/systems_wrong.toml"] }
 claims = { status_not = 0, has = ["tests/cases/systems_wrong.toml: the case on linux states systems ['linux'], and each must be the system of a target: posix windows"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/systems.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/systems_wrong.toml"] } }
 
 [[case]]
 name = "a table that states a process, in a project with tables"
@@ -606,7 +606,7 @@ name = "3 cases that refuse the calls of one function by hand, in a project with
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/tabled/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/swept_by_hand.toml"] }
 claims = { status_not = 0, has = ["tests/cases/swept_by_hand.toml: 3 cases refuse the calls of malloc one after the other, from the case refused 1: write a sweep"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/own_stated.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/swept_by_hand.toml"] } }
 
 [[case]]
 name = "copies of a table"
@@ -645,7 +645,7 @@ env = { MC23T_LOCKS = "{case}/locks" }
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/uses/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/uses/plain.toml"], "{case}/src/gpu" = [".toolchain/tests/data/uses/code.c"], "{case}/src/screen" = [".toolchain/tests/data/uses/code.c"] }
 helper = { run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "20", "gpu"], wait = "held gpu", stdin = "", claims = { status = 0 } }
 claims = { status = 0, line = ["plain: 1 cases: 1 as written"], lacks = ["waits for the use"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/uses/drawn.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/uses/false/plain.toml"] } }
 
 [[case]]
 name = "a group takes its uses in the order of their names"
@@ -716,7 +716,7 @@ run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/linked.toml"] }
 files = { "{case}/out/prog.txt" = "p", "{case}/prog.txt" = "p" }
 claims = { status = 0, line = ["linked: as written"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/copied.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/linked.toml"] } }
 
 [[case]]
 name = "a file of a case does not write into a linked file"
@@ -724,7 +724,7 @@ run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/overwritten.toml"] }
 files = { "{case}/out/prog.txt" = "p" }
 claims = { status = 0, files = { "{case}/out/prog.txt" = "p" } }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/overwrote.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/overwritten.toml"] } }
 
 [[case]]
 name = "a case that writes into a linked build output fails"
@@ -872,14 +872,14 @@ name = "a false variant that fails only by a refusal fails the break run"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--break"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/refused_false.toml"] }
 claims = { status_not = 0, has = ["bad, made false: fails only by a refusal, not by its claim: tool: refused: bad input"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/refused_meant.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/refused_false.toml"] } }
 
 [[case]]
 name = "a false variant that names its refusal fails, as it must"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--break"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/refused_meant.toml"] }
 claims = { status = 0, line = ["meant, made false: fails, as it must"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/refused_false.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/refused_meant.toml"] } }
 
 [[case]]
 name = "a false row that fails only by a refusal fails the break run"
@@ -942,28 +942,28 @@ name = "a rule case gives its seeds to its command"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/rule.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] }
 claims = { status = 0, line = ["rule: as written"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule_broken.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/rule.toml"] } }
 
 [[case]]
 name = "a rule case that breaks its rule names the seeds that fail"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/rule_broken.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] }
 claims = { status_not = 0, has = ["broken: differs: the seeds that fail are 1, 2: write them in the seeds of the case"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/rule_broken.toml"] } }
 
 [[case]]
 name = "a rule case whose fault names no seed"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/rule_silent.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] }
 claims = { status_not = 0, has = ["silent: differs, and no line seed <n>: names the seed of the fault"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule_broken.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/rule_silent.toml"] } }
 
 [[case]]
 name = "the false variant of a rule case fails on its fixed seeds"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--break"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/rule.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] }
 claims = { status = 0, line = ["rule, made false: fails, as it must"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule_weak.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/seeded/rule.toml"] } }
 
 [[case]]
 name = "--seeds adds random seeds to each rule case"
@@ -991,21 +991,21 @@ name = "a case that states seeds and holds no variable seeds stops the run"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/rule_unused.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] }
 claims = { status_not = 0, matches = ["the case unused states seeds, and its run does not hold .seeds."] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/rule_unused.toml"] } }
 
 [[case]]
 name = "a seed below 0 stops the run"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/rule_wrong.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] }
 claims = { status_not = 0, has = ["the case wrong states seeds, and seeds is a list of 1 or more whole numbers from 0 to 2^63 - 1"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/rule_wrong.toml"] } }
 
 [[case]]
 name = "a false variant that does not end in time fails the break run"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--break"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/late/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/late_false.toml"] }
 claims = { status_not = 0, has = ["slow false, made false: did not end in 2 seconds"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/late_false.toml"] } }
 
 [[case]]
 name = "a claim line that holds a refusal does not name it"
@@ -1062,7 +1062,7 @@ name = "answers whose numbers are not in order fail each row"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_numbers.toml"] }
 claims = { status_not = 0, has = ["greet writes the name that it gets: is in a run whose answers are not row 1: to row 2: in order"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/table.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_numbers.toml"] } }
 
 [[case]]
 name = "--seeds with no rule case in the run stops the run"
@@ -1076,7 +1076,7 @@ name = "a failed rule case keeps the file of its seeds"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--seeds", "2"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/rule_silent.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] }
 claims = { status_not = 0, matches = ["; the seeds of the run are in .*/tmp/seeds/[0-9]{8}-[0-9]{6}-[0-9]+-[0-9a-f]{8}/rule_silent/0[.]txt"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/rule_silent.toml"] } }
 
 [[case]]
 name = "a rule case takes more seeds than a command line holds"
@@ -1116,7 +1116,7 @@ name = "an answer with no end line is no answer"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_unended.toml"] }
 claims = { status_not = 0, line = ["greet writes the name that it gets: has no answer: the command ended at this row"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/table.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/table_unended.toml"] } }
 
 [[case]]
 name = "a refusal after the last answer goes to the false row that causes it"
@@ -1137,14 +1137,14 @@ name = "a case with seeds and the text {seeds} in a claim stops the run"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/rule_claimed.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] }
 claims = { status_not = 0, matches = ["the case claimed holds .seeds. outside its run and the run of its false variant"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/rule_claimed.toml"] } }
 
 [[case]]
 name = "a case with seeds only in the run of its false variant stops the run"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/rule_false_only.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] }
 claims = { status_not = 0, matches = ["the case false only states seeds, and its run does not hold .seeds."] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule.toml"] } }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/rule_false_only.toml"] } }
 
 [[case]]
 name = "a run that passes keeps the file of seeds of an earlier run that failed"
