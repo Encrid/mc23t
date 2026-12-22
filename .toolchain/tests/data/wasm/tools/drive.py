@@ -69,9 +69,10 @@ def main():
     said = ran(tools, 'fetch.py', project, [])
     if not said or not said[-1].endswith(('zig', 'zig.exe')):
         print('\n'.join(said), flush=True)
-    for line in sys.stdin:
+    for at, line in enumerate(sys.stdin, 1):
+        print('row %d:' % at, flush=True)
         answered(tools, project, out, line.split())
-        print('', flush=True)
+        sys.stdout.flush()
 
 
 if __name__ == '__main__':

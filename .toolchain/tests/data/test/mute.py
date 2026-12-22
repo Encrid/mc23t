@@ -4,7 +4,8 @@
 import sys
 
 mode, muted = sys.argv[1], set()
-for line in sys.stdin:
+for at, line in enumerate(sys.stdin, 1):
+    print('row %d:' % at)
     name = line.strip()
     if name.startswith('mute'):
         print('muting')
@@ -14,4 +15,4 @@ for line in sys.stdin:
             muted.add(name.partition(':')[2])
     else:
         print('muted' if '*' in muted or name in muted else 'got ' + name)
-    print(flush=True)
+    sys.stdout.flush()

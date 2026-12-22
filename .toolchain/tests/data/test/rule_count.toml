@@ -3,4 +3,4 @@ name = "counted"
 run = ["{python}", "{root}/rule.py", "kept", "{seeds}"]
 seeds = [3, 4]
 claims = { status = 0, line = ["5 seeds, 0 fail"] }
-false = { run = ["{python}", "{root}/rule.py", "kept", "4"] }
+false = { run = ["{python}", "{root}/rule.py", "broken", "{seeds}"] }
