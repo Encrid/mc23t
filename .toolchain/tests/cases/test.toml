@@ -995,10 +995,10 @@ claims = { status_not = 0, has = ["the row e, made false: fails only by a refusa
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/refused_meant_rows_named.toml"] } }
 
 [[case]]
-name = "a true row in a world of the break run fails on a refusal in its answer"
+name = "a refusal in the answer of a true row goes to the false row that causes it"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--break"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/refused_poison_leak.toml"] }
-claims = { status_not = 0, has = ["the row c, made false: refused, and no claim names it: tool: refused: poisoned"] }
+claims = { status_not = 0, has = ["the row c, made false: refuses in the world where the row \"the row a\" runs its false input"] }
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/refused_poison_own.toml"] } }
 
 [[case]]
@@ -1040,7 +1040,7 @@ false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule_c
 name = "a failed rule case keeps the file of its seeds"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--seeds", "2"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/rule_silent.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] }
-claims = { status_not = 0, matches = ["; the seeds of the run are in .*/tmp/seeds/[0-9]{8}-[0-9]{6}-[0-9]+/rule_silent/0[.]txt"] }
+claims = { status_not = 0, matches = ["; the seeds of the run are in .*/tmp/seeds/[0-9]{8}-[0-9]{6}-[0-9]+-[0-9a-f]{8}/rule_silent/0[.]txt"] }
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule.toml"] } }
 
 [[case]]
@@ -1123,3 +1123,16 @@ name = "a true row that fails with no false row is blamed on itself"
 run = ["{python}", "{root}/.toolchain/tests/data/test/worlds.py", "{root}", "alone"]
 claims = { status = 0, line = ["runs: 3", "row 1: differs"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/test/worlds.py", "{root}", "all"] }
+
+[[case]]
+name = "a false row names a refusal after the last answer that its false input causes"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--break", "--masks", "all"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/exit_refusal_named.toml"] }
+claims = { status = 0, line = ["the row a, made false: fails, as it must"] }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/exit_refusal.toml"] } }
+
+[[case]]
+name = "a run of --branches or --leaks that passes removes the seeds of the run"
+run = ["{python}", "{root}/.toolchain/tests/data/test/swept.py", "{root}", "{case}", "pass"]
+claims = { status = 0, line = ["measured: the seeds of the run are removed", "tallied: the seeds of the run are removed"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/test/swept.py", "{root}", "{case}", "fail"] }
