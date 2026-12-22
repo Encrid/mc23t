@@ -53,8 +53,9 @@ def message_of(path, root):
 
 
 def pull_request_faults(event, rules):
+    starts, anywhere = texts_of(rules, 'attribution'), texts_of(rules, 'attribution_anywhere')
     pull = event.get('pull_request') or {}
-    title, body = pull.get('title') or '', (pull.get('body') or '').replace('\r', '')
+    title, body = pull.get('title') or '', re.sub(r'\r\n?', '\n', pull.get('body') or '')
     found = ['the title: %s' % fault for fault in faults(title.strip(), rules)]
     heads = [line[3:].strip() for line in body.split('\n') if line.startswith('## ')]
     wanted = rules['headings']
@@ -65,8 +66,25 @@ def pull_request_faults(event, rules):
         found += ['the description line %d has a character that is not ASCII: %s' % (number, wide)
                   for wide in not_ascii(text)[:1]]
         found += ['the description line %d is a line of attribution: %s' % (number, mark)
-                  for mark in rules['attribution'] if mark.casefold() in text.casefold()][:1]
+                  for mark in attributed(text, starts, anywhere)[:1]]
     return found
+
+
+def texts_of(rules, key):
+    value = rules.get(key)
+    if not isinstance(value, list) or not value or not all(isinstance(text, str) and flat(text) for text in value):
+        die('[commits] %s is not a list of texts that are not empty' % key)
+    return value
+
+
+def flat(text):
+    return re.sub(r'[\s-]+', '', text).casefold()
+
+
+def attributed(line, starts, anywhere):
+    start = flat(line.lstrip(' >*-_#'))
+    return ([mark for mark in starts if start.startswith(flat(mark))]
+            + [mark for mark in anywhere if flat(mark) in flat(line)])
 
 
 def not_ascii(text):
