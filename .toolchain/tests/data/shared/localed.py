@@ -54,6 +54,27 @@ def main():
     os.environ['HOME'] = os.environ['USERPROFILE'] = str(user)
     for variable in ('LOCALAPPDATA', 'XDG_CACHE_HOME'):
         os.environ.pop(variable, None)
+    if mode == 'nohome':
+        for variable in ('HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH'):
+            os.environ.pop(variable, None)
+
+        def unknown():
+            raise RuntimeError('Could not determine home directory.')
+
+        Path.home = staticmethod(unknown)
+        mode = 'local'
+    if mode in ('local-case', 'local-case-flipped'):
+        shared.FOLD = shared.FOLD if mode == 'local-case' else not shared.FOLD
+        wanted = os.name == 'nt' or sys.platform == 'darwin'
+        here = case / 'here'
+        setting(here, name, text)
+        try:
+            shared.local(here)
+            refused = False
+        except SystemExit:
+            refused = True
+        print('another case: %s, as this system wants: %s' % ('refused' if refused else 'taken', refused == wanted))
+        return
     if mode == 'local-unreadable':
         real = Path.read_text
 

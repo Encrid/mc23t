@@ -18,6 +18,8 @@ The text `<latin-1>` writes a setting with a byte that is not UTF-8. Then:
 | --- | --- | --- |
 | `local` | `local(<case>/here)` | `local: <folder>`, or the message that stops it. |
 | `local-appdata`, `local-xdg` | `local` with `LOCALAPPDATA` or `XDG_CACHE_HOME` set to `<case>/set` | As `local`. |
+| `nohome` | `local` with no `HOME`, `USERPROFILE`, `HOMEDRIVE` or `HOMEPATH`, and a stand-in of `Path.home` that raises `RuntimeError` | As `local`. |
+| `local-case`, `local-case-flipped` | `local`, then `another case: refused` or `taken`, and if that is what this system wants: refused on Windows and macOS, taken on Linux. `local-case-flipped` turns `FOLD` of `shared.py` the other way first | The line. |
 | `local-unreadable` | `local`, with a stand-in of `Path.read_text` that raises `PermissionError` for `toolchain.local.toml` | As `local`. |
 | `prepared` | `prepared` of `build.py` on mc23t, with `local` of `<case>/here` | `global: <folder>` of `ZIG_GLOBAL_CACHE_DIR`, and `made: True` when the folder is there. `<case>` and `<root>` stand for the folders. |
 | `config` | `config_of(<case>/here, True)` | `in the configuration: True` when `[build]` holds `zig_global_cache`. |
@@ -40,7 +42,7 @@ Each refusal of a cache folder claims the full line, with the path of the case.
 | a build takes the global cache of zig from the settings of the machine, and makes its folder | `prepared`: `global: <case>/cache`, and `made: True`. | No file: the global cache is in `build/zig-cache`. |
 | a relative path of the global cache is refused | `cache`: the message of a relative path. | An absolute path. |
 | a global cache in the cache folder .cache of the user is refused | `<case>/user/.cache/zig`: the message of the home folder and the cache folders. | `<case>/user/zig`, which is taken. |
-| a global cache in the cache folder AppData/Local of the user is refused | `<case>/user/AppData/Local/zig`: the same message. | `<case>/user/zig`. |
+| a global cache in the cache folder AppData/Local of the user is refused | `LOCALAPPDATA` is not set, so the cache folder is the fall back `AppData/Local` of the home folder. `<case>/user/AppData/Local/zig`: the same message. | `<case>/user/zig`. |
 | a global cache that is the home folder is refused | `<case>/user`: the same message. | `<case>/user/zig`. |
 | a global cache in the home folder, out of its cache folders, is taken | `<case>/user/zig`: `local: <case>/user/zig`. | `<case>/user/.cache/zig`, which is refused. |
 | a global cache that names a file is refused | `<case>/afile` is a file: the message of a file. | `<case>/cache`. |
@@ -60,3 +62,5 @@ Each refusal of a cache folder claims the full line, with the path of the case.
 | a setting of the machine that is not UTF-8 is refused | The file holds the byte of `e` with an accent in Latin-1: `is not UTF-8`. | A file in UTF-8: taken. |
 | the walk with no git stops at another file of the settings of one machine | `ours` with `.toolchain/config/sub/toolchain.local.toml`: the configuration stops the walk: `.toolchain/config/sub/toolchain.local.toml: only .toolchain/config/toolchain.local.toml holds the settings of one machine`. | `toolchain.local.toml`: the walk passes. |
 | a setting of the machine that cannot be read is refused | `local-unreadable`: `.toolchain/config/toolchain.local.toml cannot be read: Permission denied`. | `local` with the same file: taken. |
+| a machine with no known home folder stops with a message | `nohome`: `the home folder of the user is not known (Could not determine home directory.): set HOME, or USERPROFILE on Windows`, and no line `Traceback`. `Path.home` raises on each system only with a stand-in, as Linux and macOS read the home folder of the user database. | `local` with the same file: taken. |
+| a cache folder in another case is refused on Windows and macOS, and taken on Linux | `local-case` with `<case>/user/library/caches/zig`: `as this system wants: True`. Their file systems compare names with no regard to case by default. | `local-case-flipped`: the other compare gives `False`. |
