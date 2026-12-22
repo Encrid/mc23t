@@ -268,3 +268,9 @@ name = "a line of attribution after the checked box of a task"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "- [x] Co-Authored-By: A"]
 claims = { status = 1, line = ["the description line 12 is a line of attribution: Co-Authored-By", "faults: 1"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "- [x] Review the change."] }
+
+[[case]]
+name = "commits.py --hook with --message is refused"
+run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{case}/none", "--message", "{case}/none"]
+claims = { status = 1, has = ["commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{root}/.toolchain/tests/data/commits/good.json"] }

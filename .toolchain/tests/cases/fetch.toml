@@ -208,3 +208,9 @@ name = "the hook takes a line that starts with # when the editor of core.editor 
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "core-editor"]
 claims = { status = 0, line = ["the checkout: the verb make: made, and the hook said: no fault in 1 commit message"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "core-editor-not"] }
+
+[[case]]
+name = "the hook runs --message when the commits.py of the worktree has no --hook"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "old-message"]
+claims = { status = 0, line = ["a worktree: the verb make: made, and the hook said: no fault in 1 commit message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "old-message-not"] }

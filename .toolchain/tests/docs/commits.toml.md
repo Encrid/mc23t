@@ -76,3 +76,4 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | the link of the tool anywhere in a line | `See claude.com/claude-code for it.`: line 12. | `See example.com for it.` |
 | a trailer after a mark + of a list | `+ Co-Authored-By: A`: line 12. | `+ Reviewed by A`. |
 | a trailer after the mark of an ordered list | `2) Claude-Session: 1`: line 12. | `2) Reviewed in 1 session`. |
+| commits.py --hook with --message is refused | `--hook {case}/none --message {case}/none`: `commits.py` stops before it reads a file: `commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message`. | `--hook` alone on `good.json`: `commits.py` reads it as a message, and finds faults of the message. |

@@ -165,6 +165,16 @@ def main():
         committed(repo, 'the checkout', '', 1, ['-v'], env=editor(case, lines))
         return
     git(repo, 'worktree', 'add', '-q', '-b', 'side', str(other))
+    if mode in ('old-message', 'old-message-not'):
+        tool = other / '.toolchain' / 'tools' / 'commits.py'
+        text = tool.read_text(encoding='utf-8').replace('args.hook', 'args.old')
+        if mode == 'old-message':
+            text = text.replace('--hook', '--old')
+        else:
+            text = text.replace("'--message', '--hook')", "'--message', '--old')")
+        tool.write_text(text, encoding='utf-8')
+        committed(other, 'a worktree', 'make', 1)
+        return
     if mode in ('fallback', 'fallback-not'):
         if mode == 'fallback':
             (other / '.toolchain' / 'tools' / 'commits.py').write_text('import sys\n', encoding='utf-8')
