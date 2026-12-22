@@ -117,7 +117,7 @@ def planned(config, values, artifact, tree=None):
                 manifest=expanded(artifact.get('manifest', []), mine),
                 objects=[])
     looked = [Path(values['root'], folder) for folder in expanded(artifact.get('include', []), mine)]
-    if 'each' in kind:
+    if '{inputs}' in json.dumps(kind):
         shadowed(name, read(artifact, mine), looked + [Path(values['root'], source).parent for source in sources])
     folders = dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine))
     mine['inputs'] = searched(folders)
@@ -129,14 +129,21 @@ def planned(config, values, artifact, tree=None):
 
 
 def shadowed(name, inputs, folders):
-    names = [Path(file).name for file in inputs]
+    names = [Path(file).name.casefold() for file in inputs]
     for file, leaf in zip(inputs, names):
         if names.count(leaf) > 1:
-            die('%s: 2 inputs have the name %s, and the compile finds only the first' % (name, leaf))
-        found = [folder for folder in dict.fromkeys(folders) if (folder / leaf).is_file()]
+            die('%s: 2 inputs have the name %s, and the compile finds only the first' % (name, Path(file).name))
+        found = [entry for folder in dict.fromkeys(folders) for entry in named_in(folder, leaf)
+                 if entry.resolve() != Path(file).resolve()]
         if found:
             die('%s: the input %s has the name of %s, which the compile finds first'
-                % (name, file, (found[0] / leaf).as_posix()))
+                % (name, file, found[0].as_posix()))
+
+
+def named_in(folder, leaf):
+    if not folder.is_dir():
+        return []
+    return [entry for entry in folder.iterdir() if entry.name.casefold() == leaf and entry.is_file()]
 
 
 def searched(folders):

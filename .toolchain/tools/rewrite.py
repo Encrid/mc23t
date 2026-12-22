@@ -219,6 +219,11 @@ def makers_needed(config, values, needing):
     rows = build.artifacts(config)
     outputs = {build.output_of(config, values, artifact)[1].resolve(): index for index, artifact in enumerate(rows)}
     edges = [[outputs[file] for file in input_files(config, values, artifact) if file in outputs] for artifact in rows]
+    for artifact in needing:
+        for file in input_files(config, values, artifact):
+            if file not in outputs:
+                die('the dumps of %s need %s, and no step of the build makes it'
+                    % (name_of(config, values, artifact), file.as_posix()))
     chosen = set()
     for start in {index for artifact in needing for index in edges[rows.index(artifact)]}:
         path, stack = [], [(start, False)]

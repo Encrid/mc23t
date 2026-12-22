@@ -140,6 +140,7 @@ A source can include a header, or embed a file, that a different artifact makes:
 
 1. `dumped_rows` takes the artifacts that have a source to dump. An artifact with no such source builds nothing.
 2. `makers_needed` takes each artifact that makes an input of those, and each artifact that makes an input of a maker.
+   If no artifact makes an input of those, it stops: `the dumps of <name> need <file>, and no step of the build makes it`. Thus the dump never reads an old copy.
    If the makers form a cycle, it stops: `the made inputs of the dumps form a cycle: <name>, ..., <name>`.
 3. `inputs_made` builds the makers before the dumps. If that build stops, it writes `the build of a made input of the dumps stopped: <names>`.
 4. `copied_inputs` copies each input into a folder of its own, `obj/inputs/<digest of its path>`.
