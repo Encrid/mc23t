@@ -88,12 +88,16 @@ def new_tree(values, run):
 
 def settled(values, run):
     fresh, where = new_tree(values, run), tree(values, run)
-    kept = {path.relative_to(fresh) for path in fresh.rglob('*') if path.is_file()}
+    kept = {path.relative_to(fresh).as_posix() for path in fresh.rglob('*') if path.is_file()}
+    folders = {path.relative_to(fresh).as_posix() for path in fresh.rglob('*') if path.is_dir()}
     for path in sorted(where.rglob('*'), reverse=True) if where.is_dir() else []:
-        if path.is_file() and path.relative_to(where) not in kept:
+        name = path.relative_to(where).as_posix()
+        if path.is_file() and name not in kept:
             path.unlink()
-        elif path.is_dir() and not any(path.iterdir()):
+        elif path.is_dir() and name not in folders and not any(path.iterdir()):
             path.rmdir()
+    for name in sorted(folders):
+        (where / name).mkdir(parents=True, exist_ok=True)
     for name in sorted(kept):
         old, new = where / name, fresh / name
         if old.is_dir():
