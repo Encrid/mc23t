@@ -15,4 +15,5 @@ for at, line in enumerate(sys.stdin, 1):
             muted.add(name.partition(':')[2])
     else:
         print('muted' if '*' in muted or name in muted else 'got ' + name)
+    print('row %d done' % at)
     sys.stdout.flush()
