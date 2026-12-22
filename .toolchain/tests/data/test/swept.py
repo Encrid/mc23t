@@ -13,7 +13,7 @@ def main():
     out, passed = Path(sys.argv[2]), sys.argv[3] == 'pass'
     values = {'build': str(out / 'build'), 'out': str(out / 'out'), 'root': str(out), 'system': 'none'}
     (out / 'out').mkdir(parents=True, exist_ok=True)
-    test.changed = lambda *given: ({}, values, ([], []), {}, [])
+    test.changed = lambda *given, **named: ({}, values, ([], []), {}, [])
     test.test = lambda *given, **named: [] if passed else ['a case']
     test.branches.parts = lambda probes: (None, [])
     test.branches.report_branches = lambda *given: None

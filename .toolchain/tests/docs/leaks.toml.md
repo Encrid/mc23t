@@ -89,8 +89,10 @@ The kind `part` takes at `*2` of `part_new`, at `*2.part` of `sheet_fill`, at `r
 
 The case `the phases of the leaks pass` runs `.toolchain/tests/data/leaks/phases.py`. For each input line, it runs `tallied` of `test.py` in a process of its own, with each phase made empty, and writes what the pass says.
 The input `cut` names the last phase in `C23_PHASES_CUT`. The input `outside` does the same with no `C23_TEST`, as a run outside `test.py`.
+With the word `stops`, the stand-in of `report_leaks` stops the run with `die`, as a report with a fault does.
 
 | Row | Claim | False input |
 | --- | --- | --- |
 | the leaks pass says the time of each phase, in order | The 6 lines of *The leaks* of `.toolchain/docs/test.py.md`, in order. | `cut`: the line of the report is not there. |
+| the line of the report comes also when the report stops the run | The line of the report, and `the report stops the run`. | `stops cut`: the line of the report is not there. |
 | a cut of a phase outside a case of test.py is refused | `C23_PHASES_CUT is set, and only a case of test.py can set it`. | `cut`: `C23_TEST` is there, so the pass takes the cut. |
