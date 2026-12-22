@@ -176,31 +176,31 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "
 [[case]]
 name = "a setting attribution as [commits] an empty list"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = []"]
-claims = { status = 1, has = ["[commits] attribution is not a list of texts that are not empty"] }
+claims = { status = 1, has = ["[commits] attribution is an empty list: name at least 1 text"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = [\"Generated with [\"]"] }
 
 [[case]]
 name = "a setting attribution as [commits] a text"
-run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = \"\""]
-claims = { status = 1, has = ["[commits] attribution is not a list of texts that are not empty"] }
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = \"Co-Authored-By\""]
+claims = { status = 1, has = ["[commits] attribution is not a list of texts"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = [\"Generated with [\"]"] }
 
 [[case]]
 name = "a setting attribution as [commits] a list with an empty text"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = [\"\"]"]
-claims = { status = 1, has = ["[commits] attribution is not a list of texts that are not empty"] }
+claims = { status = 1, has = ["[commits] attribution has a value that is not a text, or a text that is empty"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = [\"Generated with [\"]"] }
 
 [[case]]
 name = "a setting attribution as [commits] a number"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = 5"]
-claims = { status = 1, has = ["[commits] attribution is not a list of texts that are not empty"] }
+claims = { status = 1, has = ["[commits] attribution is not a list of texts"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = [\"Generated with [\"]"] }
 
 [[case]]
 name = "a setting attribution_anywhere as [commits] a list with a text of only a hyphen"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution_anywhere = [\"-\"]"]
-claims = { status = 1, has = ["[commits] attribution_anywhere is not a list of texts that are not empty"] }
+claims = { status = 1, has = ["[commits] attribution_anywhere has a value that is not a text, or a text that is empty"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution_anywhere = [\"noreply@anthropic.com\"]"] }
 
 [[case]]
@@ -238,3 +238,21 @@ name = "a trailer after the mark of an ordered list"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "2) Claude-Session: 1"]
 claims = { status = 1, line = ["the description line 12 is a line of attribution: Claude-Session", "faults: 1"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "2) Reviewed in 1 session"] }
+
+[[case]]
+name = "a line of attribution after the box of a task"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "- [ ] Co-Authored-By: A"]
+claims = { status = 1, line = ["the description line 12 is a line of attribution: Co-Authored-By", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "- [ ] Review the change."] }
+
+[[case]]
+name = "a line of attribution in a cell of a table"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "| Co-Authored-By | A |"]
+claims = { status = 1, line = ["the description line 12 is a line of attribution: Co-Authored-By", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "| Reviewed by | A |"] }
+
+[[case]]
+name = "a line of attribution after a tag of HTML"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "<sub>Generated with [the tool](https://example.com)</sub>"]
+claims = { status = 1, line = ["the description line 12 is a line of attribution: Generated with [", "faults: 1"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "<sub>Generated with zig</sub>"] }

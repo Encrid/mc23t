@@ -60,13 +60,16 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | an address of attribution anywhere in a line | `Thanks to A <noreply@anthropic.com>.`: line 12, `noreply@anthropic.com`. | `Thanks to A <a@example.com>.` |
 | a text of attribution in the middle of a sentence passes | A sentence that names `Co-Authored-By` and `Generated with [`: `no fault in 1 pull request`. | `Co-Authored-By: A` at the start of the line. |
 | a lone carriage return ends a line of the description | `x<CR>Generated with [...]`: the line of attribution is line 13. | `x<CR>y`: no fault. |
-| a setting attribution as [commits] an empty list | `attribution = []`: `[commits] attribution is not a list of texts that are not empty`. | `attribution = ["Generated with ["]`. |
-| a setting attribution as [commits] a text | `attribution = ""`: `[commits] attribution is not a list of texts that are not empty`. | `attribution = ["Generated with ["]`. |
-| a setting attribution as [commits] a list with an empty text | `attribution = [""]`: `[commits] attribution is not a list of texts that are not empty`. | `attribution = ["Generated with ["]`. |
-| a setting attribution as [commits] a number | `attribution = 5`: `[commits] attribution is not a list of texts that are not empty`. | `attribution = ["Generated with ["]`. |
+| a setting attribution as [commits] an empty list | `attribution = []`: `[commits] attribution is an empty list: name at least 1 text`. | `attribution = ["Generated with ["]`. |
+| a setting attribution as [commits] a text | `attribution = "Co-Authored-By"`, a text that is not empty: `[commits] attribution is not a list of texts`. | `attribution = ["Generated with ["]`. |
+| a setting attribution as [commits] a list with an empty text | `attribution = [""]`: `[commits] attribution has a value that is not a text, or a text that is empty`. | `attribution = ["Generated with ["]`. |
+| a setting attribution as [commits] a number | `attribution = 5`: `[commits] attribution is not a list of texts`. | `attribution = ["Generated with ["]`. |
 | a setting attribution_anywhere as [commits] a list with a text of only a hyphen | `attribution_anywhere = ["-"]`: the text has no character after `flat`, so `commits.py` stops. | `attribution_anywhere = ["noreply@anthropic.com"]`. |
 | a word that goes on after a text of attribution passes | `Claude sessions end after 1 hour.`: the `s` after `Claude session` ends no match, so no fault. | `Claude-Session: 1`. |
 | a longer word that starts with a text of attribution passes | `Co-Authored-Bytes are counted.`: no fault. | `Co-Authored-By: A`. |
+| a line of attribution after the box of a task | `- [ ] Co-Authored-By: A`: line 12, `Co-Authored-By`. | `- [ ] Review the change.` |
+| a line of attribution in a cell of a table | `\| Co-Authored-By \| A \|`: line 12, `Co-Authored-By`. | `\| Reviewed by \| A \|` |
+| a line of attribution after a tag of HTML | `<sub>Generated with [the tool](...)</sub>`: line 12, `Generated with [`. | `<sub>Generated with zig</sub>`, with no `[`. |
 | a line Generated with Claude with no bracket | `Generated with Claude Code (...)`: line 12, `Generated with Claude`. | `Generated with zig`. |
 | the link of the tool anywhere in a line | `See claude.com/claude-code for it.`: line 12. | `See example.com for it.` |
 | a trailer after a mark + of a list | `+ Co-Authored-By: A`: line 12. | `+ Reviewed by A`. |
