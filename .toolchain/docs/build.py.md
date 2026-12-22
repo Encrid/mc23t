@@ -49,7 +49,8 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `made(config, values, tree, tests)` | Builds each artifact and writes `package.txt`: step 11 of *build*. It gives the name and the files of each artifact. With `tests` false, it skips an artifact with `test = true`. |
 | `build(args, here, tests)` | Does all the steps of a build. With `here`, it stops if the target does not run here. With `tests` false, it builds no test artifact. |
 | `main()` | Runs the commands `build`, `pack` and `join`. It builds only the shippable artifacts, composes the deliverable, and after a `pack` makes the zip and proves the package. |
-| `read(artifact, mine)` | Gives the files that an artifact reads with `#embed`: its `inputs`. |
+| `searched(folders)` | Gives `-I<folder>` and `--embed-dir=<folder>` for each folder. |
+| `read(artifact, mine)` | Gives the files that an artifact reads with `#include` or `#embed`: its `inputs`. |
 | `makers_of(artifact, mine, makers, index)` | Gives the earlier step that makes each file that an artifact reads. It stops if no earlier step makes one. |
 | `missing_of(kind, mine, makers)` | Gives the files that an artifact links, and the ones that are not there. It stops if the kind has no `unlinked` steps. |
 | `compile_steps(kind, mine, inputs, index, values, root)` | Gives the step of the graph that compiles each source of an artifact, and the objects of the steps. |
@@ -139,8 +140,7 @@ These are the steps for an artifact. `planned` does the steps 1 to 4, and the gr
 4. It sets `{output}`, then `{work}`, `{sources}`, `{defines}`, `{include}`, `{link}`, `{archives}` and `{manifest}`, then `{flags}`, which can use them.
    `{flags}` holds the `flags` of the kind, then the `flags` of the artifact.
    For a changed copy in the folder `tree`, it sets `{tree}`, and `{probed}` holds the `probed` of the kind. Else `{probed}` is empty.
-   With `inputs`, it also sets `{inputs}`: a folder after `--embed-dir=` for each file of the key.
-   A file that is not there stops the build before it: `<file> is not there, and <name> reads it`.
+   With `inputs`, it also sets `{inputs}`: *The inputs*.
 5. It makes the folder of the output, and the folder `obj`.
 6. With `each`, the step `each` runs for each source: *Each source*.
 7. If a file of `link` or of `shipped_archives` is not there, it does the `unlinked` steps of the kind.
@@ -148,7 +148,6 @@ These are the steps for an artifact. `planned` does the steps 1 to 4, and the gr
 
 *The graph* tells these steps.
 A file of `link` that a different artifact of the build makes counts as there.
-With `inputs`, each input is an input of the step: `zig build` makes it before, and runs the step again when it changes.
 
 With a tree, step 4 changes each path that is in `src` or in `include`, for the sources and the folders of `include`.
 It gives the copy of the path in the tree.
@@ -166,6 +165,16 @@ An artifact that is not linked gives no file. `graphed` writes `compiled, not li
 
 Before it builds, `made` stops if 2 artifacts make the same file: `the artifacts <name> of <part>, ... make the same file <path>`.
 It allows 2 artifacts of 2 parts to make the same file only when neither is a test artifact. Each part is packed apart, so each package holds its own file, for example `leaks.toml`.
+
+## The inputs
+
+With `inputs`, `planned` sets `{inputs}`: for the folder of each file of the key, `-I<folder>` and `--embed-dir=<folder>`.
+A file that is not there stops the build before it: `<file> is not there, and <name> reads it`.
+Each input is an input of the step: `zig build` makes it before, and runs the step again when it changes.
+
+Thus a header that a step makes is there before each compile that includes it, also in a clean folder.
+Give the header in `inputs`, and include it by its name, for example `#include "cut.h"`.
+A path such as `{out}/cuts/x.h` in a define or in `-include` is not an input, so no step comes before it.
 
 ## Modules
 

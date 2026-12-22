@@ -33,3 +33,10 @@ name = "an exception for one function and one for a file"
 run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/excused", "--out", "{case}/out"]
 claims = { status = 1, line = ["faults: 4"], lacks = ["'walk' calls itself", "A6"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/graph", "--out", "{case}/out"] }
+
+[[case]]
+name = "calls reads a source that includes a header that only a step makes"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 0, line = ["no fault in 1 files"] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_none/.toolchain/project.toml"] } }

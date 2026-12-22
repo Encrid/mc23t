@@ -514,6 +514,12 @@ folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/embed/.t
 claims = { status = 0, line = ["one"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/build/embed.py", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}", "--out", "{case}/out"], stdin = "" }
 [[case]]
+name = "a clean build compiles a source that includes a header that only a step makes"
+run = ["{python}", "{root}/.toolchain/tests/data/build/embed.py", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "++", "{case}/out/{target}/scratch/show{exe}"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 0, line = ["cut"] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_old/.toolchain/project.toml"] } }
+[[case]]
 name = "a changed input builds the program again"
 run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt2.py", "{case}/p/data/word.txt", "two|N|", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{case}/out/{target}/scratch/show{exe}"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/embed/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/embed/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/embed/data/word.txt"] }
