@@ -18,7 +18,8 @@ import shared
 from shared import die, expand, expanded, files, known, located, run, sha256
 
 CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
-FORCED = ('-include', '-imacros', '--include', '--imacros')
+FORCED = ('-include', '-imacros')
+FORCED_LONG = ('--include', '--imacros')
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
 INPUT = '\x01input\x01'
 STAGE = 'stage'
@@ -126,8 +127,9 @@ def planned(config, values, artifact, tree=None):
         mine['tree'] = Path(tree).as_posix()
     mine['probed'] = expanded(kind.get('probed', []), mine) if tree else []
     mine['flags'] = expanded(kind.get('flags', []) + artifact.get('flags', []), mine)
-    if read(artifact, mine) and any(flag.startswith(FORCED) for flag in mine['flags']):
-        headers_reached(name, artifact['kind'], kind)
+    flag = next((flag for flag in mine['flags'] if forced(flag)), None)
+    if read(artifact, mine) and flag:
+        headers_reached(name, artifact['kind'], kind, flag)
     return kind, mine
 
 
@@ -143,13 +145,17 @@ def shadowed(name, inputs, folders):
                 % (name, file, found[0].as_posix()))
 
 
-def headers_reached(name, kind_name, kind):
+def forced(flag):
+    return flag.startswith(FORCED) or flag in FORCED_LONG or flag.startswith(tuple(long + '=' for long in FORCED_LONG))
+
+
+def headers_reached(name, kind_name, kind, flag):
     commands = [kind['each']['run']] if 'each' in kind else []
     commands += [step['run'] for key in ('steps', 'unlinked') for step in kind.get(key, []) if 'run' in step]
     commands += [kind['dump']] if 'dump' in kind else []
     if any('{flags}' in command and '{inputs}' not in command for command in commands):
-        die('%s: a flag -include or -imacros can name a made input, and a step of the kind %s has {flags} '
-            'with no {inputs}' % (name, kind_name))
+        die('%s: the flag %s can name a made input, and a step of the kind %s has {flags} '
+            'with no {inputs}' % (name, flag, kind_name))
 
 
 def named_in(folder, leaf):
