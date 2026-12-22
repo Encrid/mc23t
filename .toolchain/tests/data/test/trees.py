@@ -17,12 +17,13 @@ def main():
     def ran(tool, *more):
         done = subprocess.run([sys.executable, str(root / '.toolchain' / 'tools' / tool), '--root', project, '--out',
                                str(out)] + list(more), capture_output=True, text=True)
-        return [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
+        return done.returncode, [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
 
-    print(ran('test.py', '--build', *picked)[-1] if first == 'test' else ran('build.py')[-1])
+    print((ran('test.py', '--build', *picked) if first == 'test' else ran('build.py'))[1][-1])
     before = stamps(out)
     print('the fail tree after --build: %s' % ('there' if before else 'missing'))
-    ran('test.py', *picked)
+    status, lines = ran('test.py', *picked)
+    print('the run ended with %d: %s' % (status, lines[-1] if lines else 'no line'))
     after = stamps(out)
     print('the run %s the fail tree' % ('kept' if before and after == before else 'built' if after else 'has no'))
 
