@@ -28,6 +28,16 @@ The patch `wrong` has a line of context that the file does not have.
 | a zig with the stamp of a different digest is not used | The folder holds `fetched.txt` with 64 zeros. `zig_found` gives nothing: `not found`. | The zig of the toolchain. |
 | a worktree keeps its archives in the folder of its main checkout | `archives.py` makes a repository `main` and its worktree `tree`. From `tree`, `archive_folder` gives `main/build/archives`. | The project is the folder `inner` of `main`. |
 | a project in a folder of another repository keeps its own archives | The project is the folder `inner` of the repository `main`, and not its top. `archives` gives `main/inner/build/archives`. | The project is the worktree `tree`. |
+| fetch writes the hook commit-msg into the repository | `the hook commit-msg checks each commit message`, and the hook is there. | `none`: no `fetch`, so no hook. |
+| the hook of fetch refuses a commit message with a bad verb, in the checkout and in a worktree | In both, git refuses the verb `let`: `the description starts with 'let', which is not a verb of [commits] verbs`. | `none`: git makes the commits. |
+| the hook of fetch lets a good commit message pass, in the checkout and in a worktree | In both, git makes the commit with `make`, and the hook writes `no fault in 1 commit message`. | `none`: no hook writes a line. |
+| fetch keeps a hook commit-msg that is not its own | `the hook commit-msg is not the hook of mc23t: it stays, and git checks no commit message`, and git makes the commit with `let`. | `fetch`: no hook of its own, so `fetch` writes its hook. |
+| fetch writes no hook into a core.hooksPath outside the repository | `outside`: `the hook commit-msg is not written: core.hooksPath names a folder outside the repository, ...`, and the hook is missing. | `inside`: the folder is in `.git`, so `fetch` writes the hook. |
+| a second fetch keeps the hook as it is | `again`: the hook keeps its time and its number of file. | `again-edited`: `fetch` writes the changed hook again. |
+| the hook stops a commit when the Python of fetch is gone | `gone`: git refuses the commit: `the Python of fetch is gone: run project.py fetch again`. | `gone-not`: the hook names the Python of `fetch`, and git makes the commit. |
+| the hook refuses a line that starts with # in a message of -m | `note`: `a line that starts with # may be kept by git: remove it`. | `note-not`: no `# a note`, and git makes the commit. |
+| the hook cuts the message of the editor at the line of the scissors | `scissors`: git makes the commit, and the hook writes `no fault in 1 commit message`. Without the cut, the changes after the scissors give a message of more than 1 line. | `scissors-two`: the editor writes 2 lines, and the hook refuses them. |
+| the hook passes, and says so, when the commits.py of the worktree has no --message | `fallback`: git makes the commit with `let`, and the hook writes `commit message not checked: the commits.py of the worktree has no --message`. | `fallback-not`: the hook refuses `let`. |
 
 The case `a source with a folder for each target` uses the project in `.toolchain/tests/data/fetch/everywhere`.
 Its source `everywhere` is `everywhere.zip`, with one digest. The zip holds `<target>/name.txt` for each of the 6 targets, and each file holds the name of its target.
@@ -48,11 +58,13 @@ On Linux and on macOS, `tool` keeps the execute bits of the zip. On Windows, the
 
 `.toolchain/docs/fetch.py.md` gives the limits of these cases.
 
-The 4 cases of the hook run `.toolchain/tests/data/fetch/hooked.py`. It copies `.toolchain` of the repository, but not `tests` and `docs`, into a new repository of git in `{case}/repo`, and commits it.
-With `fetch`, it runs `fetch.py` on that repository. With `foreign`, it first writes a hook `commit-msg` of its own. With `none`, it runs no `fetch`.
-It writes whether the hook is there. Then it makes a worktree in `{case}/other`. In the checkout and in the worktree, it commits with the verb `let`, which is not in the list, and with `make`.
-For each commit, it writes whether git refused it, and the fault or the result that the hook writes.
-| fetch writes the hook commit-msg into the repository | `the hook commit-msg checks each commit message`, and the hook is there. | `none`: no `fetch`, so no hook. |
-| the hook of fetch refuses a commit message with a bad verb, in the checkout and in a worktree | In both, git refuses the verb `let`: `the description starts with 'let', which is not a verb of [commits] verbs`. | `none`: git makes the commits. |
-| the hook of fetch lets a good commit message pass, in the checkout and in a worktree | In both, git makes the commit with `make`, and the hook writes `no fault in 1 commit message`. | `none`: no hook writes a line. |
-| fetch keeps a hook commit-msg that is not its own | `the hook commit-msg is not the hook of mc23t: it stays, and git checks no commit message`, and git makes the commit with `let`. | `fetch`: no hook of its own, so `fetch` writes its hook. |
+The cases of the hook run `.toolchain/tests/data/fetch/hooked.py`. It copies `.toolchain` of the repository, but not `tests` and `docs`, into a new repository of git in `{case}/repo`, and commits it.
+With most modes, it runs `fetch.py` on that repository, and writes whether the hook is there. With `none`, it runs no `fetch`. With `foreign`, it first writes a hook `commit-msg` of its own.
+With `outside`, `core.hooksPath` names `{case}/shared`. With `inside`, it names `.git/kept_hooks` of the repository.
+With `again`, it runs `fetch` 2 times, and writes whether the hook keeps its time and its number of file. With `again-edited`, it changes the hook between the 2 runs.
+
+With `gone`, the hook names a Python that is not there. With `note`, the commit adds `-m "# a note"`.
+With `scissors`, the editor writes the message, and `git commit -v` adds the line of the scissors and the changes. With `scissors-two`, the editor writes 2 lines.
+With `fallback`, the `commits.py` of the worktree has no `--message`. A mode that ends with `-not` is the same with no fault.
+Else it makes a worktree in `{case}/other`, and commits there and in the checkout with the verb `let`, which is not in the list, and with `make`.
+For each commit, it writes whether git refused it, and the lines that the hook writes.

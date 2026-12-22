@@ -199,3 +199,10 @@ folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"]
 files = { "{case}/tests/cases/twice.toml" = "[[case]]\nname = \"twice\"\nclaims = { status = 0, line = [\"a\"], line = [\"b\"] }\n" }
 claims = { status = 1, has = ["tests/cases/twice.toml:3: the case file is not TOML: "] }
 false = { files = { "{case}/tests/cases/twice.toml" = "[[case]]\nname = \"twice\"\nclaims = { status = 0, line = [\"a\", \"b\"] }\n" } }
+
+[[case]]
+name = "a folder of [test] cases outside the project stops the check"
+run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}/inner"]
+files = { "{case}/inner/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\ncases = \"../elsewhere\"\n" }
+claims = { status = 1, has = ["[test] cases names ../elsewhere, which is outside the project"] }
+false = { files = { "{case}/inner/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\ncases = \"tests/elsewhere\"\n" } }

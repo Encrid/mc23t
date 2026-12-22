@@ -14,7 +14,7 @@ The workflow `ci` gives the range of the pull request.
 With `--event <file>`, `commits.py` checks the pull request of the event of GitHub in `<file>`, as *The pull request* tells.
 
 With `--message <file>`, `commits.py` checks the message in `<file>`, before git makes the commit. The hook `commit-msg` of `fetch` gives this option: `.toolchain/docs/fetch.py.md`, *The hook*.
-As git does, `message_of` removes each line that starts with `#`, and the lines after the line of the scissors `>8`. The faults have no name of a commit.
+`message_of` reads the text that git records, as *The message of the hook* tells. The faults have no name of a commit.
 
 Without `--commits`, `commits.py` checks the commits of the branch, when `shared.repository` gives true and the repository has a commit.
 These are the commits of `git log HEAD --not <work> <release>`: the commits that neither `[branches] work` nor `[branches] release` holds, `dev` and `main` by default: `.toolchain/docs/toolchain.toml.md`, *[branches]*.
@@ -34,6 +34,24 @@ With no repository, or a repository with no commit, it has no commit to check, a
 
 The list holds the verbs of a change. A project adds its own verbs with `[commits] added_verbs`.
 `commits.py` does not check the rest of the description. The reviewer of the pull request checks that it is a command of STE.
+
+## The message of the hook
+
+`message_of` reads the file as git records the message:
+
+1. It decodes the bytes with `i18n.commitEncoding`, `utf-8` by default. A byte that does not decode becomes a replacement character, so the hook shows no traceback.
+2. The comment character is `core.commentChar`, `#` by default.
+   With `auto`, it is the first character of `#;@!$%^&|:` that the message uses as git does.
+   Such a character starts the line of the scissors, or it is a line of its own.
+3. It removes the line of the scissors, `<char> ------------------------ >8 ------------------------`, and each line after it, as `git commit -v` does.
+4. It removes each line that starts with the comment character.
+
+git removes these lines only when it cleans the message as `strip` or `scissors`, for example with the editor.
+With `-m` or `--cleanup=verbatim`, git keeps them. The editor of git writes a line that holds only the comment character, and `-m` does not.
+Thus when no line holds only the comment character, a comment line with a word is a fault: `a line that starts with # may be kept by git: remove it`.
+CI checks the message that git records, so a case that the hook misses fails there.
+
+As in CI, a merge commit, and a message of git such as `fixup! ...`, `squash! ...` or `Revert "..."`, is not `type(scope): description`, and the check refuses it.
 
 ## The pull request
 
@@ -68,7 +86,8 @@ If `git log` fails, `commits.py` stops: `git log <range>: <error>`.
 | Function | Result |
 | --- | --- |
 | `faults(message, rules)` | Gives the faults of one message. `rules` is `[commits]` of the configuration. |
-| `message_of(path)` | Gives the message of the file of the hook `commit-msg`, with no line that starts with `#`, and nothing after the line of the scissors. |
+| `git_setting(root, name, default)` | Gives the value of a setting of git, or `default`. |
+| `message_of(path, root)` | Gives the message in the file of the hook `commit-msg`. It also gives a fault for a comment line that git can keep: *The message of the hook*. |
 | `pull_request_faults(event, rules)` | Gives the faults of the title and the description of the pull request of `event`. |
 | `branch_refs(root, branches)` | Gives the names of `[branches] work` and `[branches] release` that git knows: `origin/<branch>` first, else the local branch. |
 | `own_span(root, branches)` | Gives the arguments of `git log` for the commits that neither branch holds, or `-1 HEAD` when there is none. |

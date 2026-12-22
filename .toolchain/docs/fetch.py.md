@@ -24,6 +24,7 @@ Then it takes the dependencies with `dependencies.py`, and writes the hook `comm
 | `hunks(part)` | Gives each hunk of the part of a patch: its first line, its old lines and its new lines. |
 | `patched(tree, patch)` | Applies a patch to the files of a folder. |
 | `sources(config, values, fetching)` | Fetches each source, or checks that each source is fetched. |
+| `git_path(root, *more)` | Gives the absolute path that `git rev-parse --path-format=absolute` gives with the arguments `more`, or nothing. |
 | `hooked(root)` | Writes the hook `commit-msg` into the folder of the hooks of the repository: *The hook*. |
 | `main()` | Runs the command `fetch`. |
 
@@ -42,15 +43,28 @@ Then it takes the dependencies with `dependencies.py`, and writes the hook `comm
 
 ## The hook
 
-Before a push, `commits.py` checks the commits: `.toolchain/docs/commits.py.md`. The hook `commit-msg` checks each message earlier, when git makes the commit.
+After a push, CI runs `commits.py` on the commits: `.toolchain/docs/commits.py.md`. The hook `commit-msg` checks each message earlier, when git makes the commit.
 `hooked` writes the hook only when `--root` is the top of a repository of git, as `shared.repository` tells.
 `git rev-parse --git-path hooks` gives the folder. It is the folder of `core.hooksPath` if the repository sets it, else the folder `hooks` of the common folder of git. Thus each worktree of the repository uses the hook.
 
-The hook runs `.toolchain/tools/commits.py --message <file>` of the worktree that makes the commit, with the Python that ran `fetch`.
-It runs no other file, and it needs no network. If that `commits.py` has no `--message`, for example on an old branch, the hook passes.
-`commits.py` refuses a bad message with the text of its fault, for example `the description starts with 'let', which is not a verb of [commits] verbs`. Then git makes no commit.
+`hooked` writes the hook only into a folder inside the common folder of git, `git rev-parse --git-common-dir`.
+A folder of `core.hooksPath` outside it can be a folder that each repository of the machine uses. Then a commit in a clone that never ran `project.py fetch` would run the `commits.py` of that clone.
+Thus `hooked` writes no hook there: `the hook commit-msg is not written: core.hooksPath names a folder outside the repository, and each repository that uses that folder would run it`.
 
-The hook holds a line with `mc23t`. `hooked` writes the hook again when its text is different.
+The hook runs `.toolchain/tools/commits.py --message <file>` of the worktree that makes the commit, with the Python that ran `fetch`, and with `-E -s`.
+`-E` and `-s` keep the variables and the site of the user out of Python. `-I` would also take the folder of `commits.py` out of the path, and `commits.py` needs it for its imports.
+The hook runs no other file, and it needs no network. `shlex.quote` quotes the path of Python.
+
+| Case | The hook |
+| --- | --- |
+| The worktree has no `.toolchain/tools/commits.py`. | Passes, and writes `commit message not checked: the worktree has no .toolchain/tools/commits.py`. |
+| That `commits.py` has no `--message`, for example on an old branch. | Passes, and writes `commit message not checked: the commits.py of the worktree has no --message`. |
+| The Python of `fetch` is not there. | Stops the commit: `the Python of fetch is gone: run project.py fetch again`. |
+| `commits.py` finds a fault. | Stops the commit with the text of the fault, for example `the description starts with 'let', which is not a verb of [commits] verbs`. |
+
+The hook writes its lines to the standard error. CI still checks each commit, so a message that the hook passes is checked again.
+
+The hook holds a line with `mc23t`. `hooked` writes the hook again only when its text is different, so a second `fetch` keeps it as it is.
 If the folder holds a hook `commit-msg` with no such line, `hooked` keeps it: `the hook commit-msg is not the hook of mc23t: it stays, and git checks no commit message`.
 Else it writes `the hook commit-msg checks each commit message`.
 

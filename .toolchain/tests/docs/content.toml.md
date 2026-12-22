@@ -50,3 +50,4 @@ A Python file of a case has no legal notice if the fault of the case is a differ
 | a file of [check] refuse that is not there | The source is fetched, and `gaps.txt` is not there: `[check] refuse: <path> is not there`. | `gaps.txt` is there. |
 | a source of [check] refuse that is not fetched | `gaps` has no stamp: `gaps is not fetched as project.toml states: run fetch`. | The stamp is there. |
 | a case file with a key 2 times is not TOML | `tests/cases/twice.toml` has the key `line` 2 times in its claims: `tests/cases/twice.toml:3: the case file is not TOML: <error>`. | The key `line` 1 time, with 2 lines, so the file is TOML, as if `content.py` did not read the case files. |
+| a folder of [test] cases outside the project stops the check | `[test] cases` is `../elsewhere`: `[test] cases names ../elsewhere, which is outside the project`. | `tests/elsewhere`, inside the project. |
