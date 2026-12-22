@@ -92,7 +92,7 @@ The template meets each passing criterion of the OpenSSF Best Practices badge th
 
 | Rejected criterion | Reason |
 | --- | --- |
-| `version_tags_signed` | The provenance signs each zip. |
+| `version_tags_signed` | The signed provenance covers each zip. |
 | `dependency_monitoring` | Each `[[source]]` pins its sha256, and an update is a change with its review. |
 | `release_notes_vulns` | The notes of a release name no vulnerability. The section Security of the readme gives the private path of a report. |
 | `installation_common` | A project installs a zip with `[[source]]`, and not with an installer of the system. |
