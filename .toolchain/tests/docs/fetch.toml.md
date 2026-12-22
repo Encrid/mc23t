@@ -47,3 +47,12 @@ The program writes if the owner of the named file can run it.
 On Linux and on macOS, `tool` keeps the execute bits of the zip. On Windows, the name `tool.exe` makes a program.
 
 `.toolchain/docs/fetch.py.md` gives the limits of these cases.
+
+The 4 cases of the hook run `.toolchain/tests/data/fetch/hooked.py`. It copies `.toolchain` of the repository, but not `tests` and `docs`, into a new repository of git in `{case}/repo`, and commits it.
+With `fetch`, it runs `fetch.py` on that repository. With `foreign`, it first writes a hook `commit-msg` of its own. With `none`, it runs no `fetch`.
+It writes whether the hook is there. Then it makes a worktree in `{case}/other`. In the checkout and in the worktree, it commits with the verb `let`, which is not in the list, and with `make`.
+For each commit, it writes whether git refused it, and the fault or the result that the hook writes.
+| fetch writes the hook commit-msg into the repository | `the hook commit-msg checks each commit message`, and the hook is there. | `none`: no `fetch`, so no hook. |
+| the hook of fetch refuses a commit message with a bad verb, in the checkout and in a worktree | In both, git refuses the verb `let`: `the description starts with 'let', which is not a verb of [commits] verbs`. | `none`: git makes the commits. |
+| the hook of fetch lets a good commit message pass, in the checkout and in a worktree | In both, git makes the commit with `make`, and the hook writes `no fault in 1 commit message`. | `none`: no hook writes a line. |
+| fetch keeps a hook commit-msg that is not its own | `the hook commit-msg is not the hook of mc23t: it stays, and git checks no commit message`, and git makes the commit with `let`. | `fetch`: no hook of its own, so `fetch` writes its hook. |
