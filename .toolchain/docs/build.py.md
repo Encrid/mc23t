@@ -181,7 +181,10 @@ A path such as `{out}/cuts/x.h` in a define or in `-include` is not an input, so
 
 Give such a header in `inputs`, and its name in `-include`, for example `flags = ["-include", "cut.h"]`.
 Then each step that has `{flags}` needs `{inputs}` too, for example a link step that compiles a source of a tree.
-A flag of `-include` is each flag that starts with `-include` or `-imacros`, in the `flags` of the artifact or of its kind.
+
+A forced header comes from a flag that starts with `-include`, `-imacros`, `--include` or `--imacros`.
+Such a flag can be in the `flags` of the artifact or of its kind.
+Thus `-include cut.h`, `-includecut.h`, `--include=cut.h` and `--include cut.h` are each such a flag. `FORCED` gives the 4 starts.
 With such a flag and `inputs`, `planned` refuses a kind with such a step: `<name>: a flag -include or -imacros can name a made input, and a step of the kind <kind> has {flags} with no {inputs}`.
 The link of `program` has `{inputs}` for this reason.
 
