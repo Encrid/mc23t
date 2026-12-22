@@ -5,12 +5,16 @@
 ```sh
 python .toolchain/tools/commits.py [--root <folder>] [--commits <range>]
 python .toolchain/tools/commits.py [--root <folder>] --event <file>
+python .toolchain/tools/commits.py [--root <folder>] --message <file>
 ```
 
 With `--commits <range>`, `commits.py` checks each commit that `git log <range>` gives, also each merge commit.
 The workflow `ci` gives the range of the pull request.
 
 With `--event <file>`, `commits.py` checks the pull request of the event of GitHub in `<file>`, as *The pull request* tells.
+
+With `--message <file>`, `commits.py` checks the message in `<file>`, before git makes the commit. The hook `commit-msg` of `fetch` gives this option: `.toolchain/docs/fetch.py.md`, *The hook*.
+As git does, `message_of` removes each line that starts with `#`, and the lines after the line of the scissors `>8`. The faults have no name of a commit.
 
 Without `--commits`, `commits.py` checks the commits of the branch, when `shared.repository` gives true and the repository has a commit.
 These are the commits of `git log HEAD --not <work> <release>`: the commits that neither `[branches] work` nor `[branches] release` holds, `dev` and `main` by default: `.toolchain/docs/toolchain.toml.md`, *[branches]*.
@@ -64,7 +68,8 @@ If `git log` fails, `commits.py` stops: `git log <range>: <error>`.
 | Function | Result |
 | --- | --- |
 | `faults(message, rules)` | Gives the faults of one message. `rules` is `[commits]` of the configuration. |
+| `message_of(path)` | Gives the message of the file of the hook `commit-msg`, with no line that starts with `#`, and nothing after the line of the scissors. |
 | `pull_request_faults(event, rules)` | Gives the faults of the title and the description of the pull request of `event`. |
 | `branch_refs(root, branches)` | Gives the names of `[branches] work` and `[branches] release` that git knows: `origin/<branch>` first, else the local branch. |
 | `own_span(root, branches)` | Gives the arguments of `git log` for the commits that neither branch holds, or `-1 HEAD` when there is none. |
-| `main()` | Reads the options, reads the messages with `git log` or the event, and writes the faults. |
+| `main()` | Reads the options, reads the messages with `git log`, the event or the file of `--message`, and writes the faults. |

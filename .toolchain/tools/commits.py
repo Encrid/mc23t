@@ -4,9 +4,11 @@
 import json
 import re
 import subprocess
+from pathlib import Path
 
 from shared import arguments, config_of, die, report, repository
 
+SCISSORS = '>8 ------------------------'
 LINE = re.compile(r'(\w+)\([^()\s]+\): (\S.*)')
 
 
@@ -23,6 +25,12 @@ def faults(message, rules):
     if line and first not in rules['verbs'] + rules.get('added_verbs', []):
         found.append("the description starts with '%s', which is not a verb of [commits] verbs" % first)
     return found
+
+
+def message_of(path):
+    lines = Path(path).read_text(encoding='utf-8').replace('\r', '').split('\n')
+    cut = next((at for at, line in enumerate(lines) if line.startswith('# ') and line.endswith(SCISSORS)), len(lines))
+    return '\n'.join(line.rstrip() for line in lines[:cut] if not line.startswith('#')).strip('\n')
 
 
 def pull_request_faults(event, rules):
@@ -59,7 +67,9 @@ def own_span(root, branches):
 
 
 def main():
-    args = arguments('--commits', '--event')
+    args = arguments('--commits', '--event', '--message')
+    if args.message is not None:
+        return report(faults(message_of(args.message), config_of(args.root)['commits']), 1, 'commit message')
     if args.event is not None:
         with open(args.event, encoding='utf-8') as file:
             event = json.load(file)

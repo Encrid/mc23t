@@ -213,6 +213,33 @@ def sources(config, values, fetching):
         (into / 'fetched.txt').write_text(stamp, encoding='utf-8')
 
 
+MARK = 'mc23t: project.py fetch writes this hook, which checks the message of each commit with commits.py.'
+HOOK = """#!/bin/sh
+# %s
+tool="$(git rev-parse --show-toplevel)/.toolchain/tools/commits.py"
+grep -q -e --message "$tool" 2>/dev/null || exit 0
+exec "%s" "$tool" --message "$1"
+"""
+
+
+def hooked(root):
+    if not shared.repository(root):
+        return
+    done = subprocess.run(['git', '-C', str(root), 'rev-parse', '--path-format=absolute', '--git-path', 'hooks'],
+                          capture_output=True, text=True)
+    if done.returncode:
+        return
+    hook, text = Path(done.stdout.strip()) / 'commit-msg', HOOK % (MARK, Path(sys.executable).as_posix())
+    if hook.is_file() and MARK not in hook.read_text(encoding='utf-8', errors='replace'):
+        print('the hook commit-msg is not the hook of mc23t: it stays, and git checks no commit message')
+        return
+    hook.parent.mkdir(parents=True, exist_ok=True)
+    if not hook.is_file() or hook.read_text(encoding='utf-8', errors='replace') != text:
+        hook.write_text(text, encoding='utf-8', newline='\n')
+    hook.chmod(0o755)
+    print('the hook commit-msg checks each commit message')
+
+
 def main():
     args = shared.arguments(toolchain='--toolchain', llvm='--llvm')
     config = shared.config_of(args.root, args.toolchain)
@@ -224,6 +251,7 @@ def main():
     values = shared.variables(config, args, home, zig)
     sources(config, values, True)
     dependencies.take(config, values)
+    hooked(args.root)
 
 
 if __name__ == '__main__':
