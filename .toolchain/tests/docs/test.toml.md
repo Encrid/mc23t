@@ -41,6 +41,8 @@ The other cases run `test.py` on a project in `{case}`. Their `folders` copy the
 | `alone.toml` | The case `alone`, which has no false variant. |
 | `removes.toml` | The case `removes`, whose script removes `gone.txt` of its folder. No case writes that file. |
 | `removes_here.toml` | The case `removes` of `removes.toml`, with `files` that writes `gone.txt` first. |
+| `puts.toml` | The case `puts`, whose script puts `here.txt` onto `a.txt` and `gone.txt` onto `b.txt`. Its `files` write `here.txt`, and no case writes `gone.txt`. |
+| `puts_here.toml` | The case `puts` of `puts.toml`, with `files` that writes `gone.txt` too. |
 | `silent.toml` | The case `silent`, which claims nothing. |
 | `colour.toml` | The case `colour`, which has the key `colour`. |
 | `signals.py` | A program that writes `ready`, reads a line, and writes `done`. It writes `paused` before `done` if 1 second went by after `ready`. It writes each line with no buffer, so a signal that comes during a write cannot make a write inside a write. |
@@ -112,13 +114,14 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | --- | --- | --- |
 | a script | The script waits for `? name`, puts `note.txt` and types `you`. The lines come in order, and the file is there. | The script types `nobody`, and puts no file. |
 | a put replaces a file that the program holds open | `holder.py` holds `x.txt` open, and the script puts `new.txt` onto it. The handle still reads `old`, and the path reads `new`. | The script puts no file. |
-| a put of 3 files makes each copy before a rename, and lands the first file last | `landed.py` writes an 8 MiB `{case}/big.bin`, writes `ready`, and reads the listings of the folders, which open no file. The script puts `big.bin` onto `a.txt`, `b.txt` and `c.txt`. When a target first changes, each other target is new, or its copy `<case>.put<n>` has each byte: `yes`. When `a.txt` is new, so are `b.txt` and `c.txt`: `2 of 2`. | The put of `a.txt` alone: `b.txt` and `c.txt` stay old and have no copy, so the first claim gives `no`, and the second `0 of 2`. With the put of `dev`, which copies and renames each file in turn, the true case fails too. |
+| a put of 3 files makes each copy before a rename, and lands the first file last | `landed.py` writes an 8 MiB `{case}/big.bin`, writes `ready`, and reads the listings of the folders, which open no file. The script puts `big.bin` onto `a.txt`, `b.txt` and `c.txt`. When a target first changes, each other target is new, or its copy `<case>.put<n>` has each byte: `yes`. When `a.txt` is new, so are `b.txt` and `c.txt`: `2 of 2`. | The put of `a.txt` alone: `b.txt` and `c.txt` stay old and have no copy, so the first claim gives `no`, and the second `0 of 2`. A put that copies and renames each file in turn fails the true case too, but not in each run: the miss grows with the load. |
 | a helper | The command writes the line that the helper wrote into a file. | No helper. |
 | a variable of the environment, given | `env` gives `C23_SAID` the value `port {port}`. | No `env`. |
 | a variable of the environment, taken away | `env` removes `ZIG_LOCAL_CACHE_DIR`, thus the command writes `unset`. | No `env`. |
 | claims on the status and on the output | `stdin` gives `two`. The command writes `one two`, and ends with 3. `status`, `status_not`, `has` and `lacks` hold. | `stdin` gives `three`. |
 | a script that removes a file | The script removes `gone.txt` that `files` wrote, thus the command writes `False`. | The script removes no file. |
 | a script that removes a file that does not exist | `test.py` on the case of `removes.toml`, whose script removes `gone.txt` that no case wrote, stops: `the script removes <path>/gone.txt, and it does not exist`, with no traceback. | The case of `removes_here.toml` writes `gone.txt` first. |
+| a script that puts a file that does not exist | `test.py` on the case of `puts.toml` stops before the first copy: `the script puts <path>/gone.txt, and it does not exist`, with no traceback. | The case of `puts_here.toml`. |
 | a folder of files | `folders` copies `note.txt` into `{case}/in`. | The folder is empty. |
 | a script that sends an interrupt | The script waits for `ready`, sends an interrupt, and waits for `got`. The output has `got interrupt`, then `done`. | The script sends a hang-up. |
 | a script that sends a termination | The output has `got termination`, then `done`. | The script sends an interrupt. |

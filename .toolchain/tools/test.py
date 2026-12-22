@@ -304,22 +304,29 @@ def renamed(source, target):
     os.replace(source, target)
 
 
+def script_stop(running, text):
+    running['watch'].cancel()
+    running['proc'].kill()
+    running['proc'].wait()
+    die(text)
+
+
 def scripted(running, script, outputs, values):
     for step in script:
         if 'wait' in step and not waited(running, expand(step['wait'], values)):
             return
-        spares = [(Path('%s.put%d' % (values['case'], number)), path, item)
+        spares = [(Path('%s.put%d' % (values['case'], number)), path, source_of(item, outputs, values))
                   for number, (path, item) in enumerate(step.get('put', {}).items())]
-        for spare, _, item in spares:
-            shutil.copy(source_of(item, outputs, values), spare)
+        for _, _, source in spares:
+            if not source.is_file():
+                script_stop(running, 'the script puts %s, and it does not exist' % source.as_posix())
+        for spare, _, source in spares:
+            shutil.copy(source, spare)
         for spare, path, _ in reversed(spares):
             renamed(spare, located(path, values))
         for path in step.get('remove', []):
             if not located(path, values).exists():
-                running['watch'].cancel()
-                running['proc'].kill()
-                running['proc'].wait()
-                die('the script removes %s, and it does not exist' % located(path, values).as_posix())
+                script_stop(running, 'the script removes %s, and it does not exist' % located(path, values).as_posix())
             located(path, values).unlink()
         if 'type' in step:
             type_text(running, expand(step['type'], values) + '\n')
