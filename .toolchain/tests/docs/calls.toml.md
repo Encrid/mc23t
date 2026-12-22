@@ -17,3 +17,4 @@ Each case runs it on a project of `.toolchain/tests/data/calls`, with `--out` in
 | a call of realloc outside the files of init | A fault of A6 for `grow`. | The project `flat`. |
 | a call of a function of init that takes memory | A fault of A6 for `refill`. No fault names `src/start.c`. | The project `flat`. |
 | an exception for one function and one for a file | 4 faults, and none names `walk` or A6. | The project `graph`. |
+| calls reads a source that includes a header that only a step makes | The project of `graph/cut` of the build cases, in a clean folder. `calls` builds `cut.h` before the dump, and finds no fault. | `graph/cut_none`: `show` has no `inputs`, so no step makes `cut.h` before the dump, and the dump stops. |

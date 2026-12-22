@@ -117,12 +117,16 @@ def planned(config, values, artifact, tree=None):
                 manifest=expanded(artifact.get('manifest', []), mine),
                 objects=[])
     folders = dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine))
-    mine['inputs'] = ['--embed-dir=' + folder for folder in folders]
+    mine['inputs'] = searched(folders)
     if tree:
         mine['tree'] = Path(tree).as_posix()
     mine['probed'] = expanded(kind.get('probed', []), mine) if tree else []
     mine['flags'] = expanded(kind.get('flags', []) + artifact.get('flags', []), mine)
     return kind, mine
+
+
+def searched(folders):
+    return [flag + folder for folder in folders for flag in ('-I', '--embed-dir=')]
 
 
 def read(artifact, mine):
@@ -186,7 +190,7 @@ def missing_of(kind, mine, makers):
 
 def compile_steps(kind, mine, inputs, index, values, root):
     steps, objects = [], []
-    marks = dict(mine, inputs=['--embed-dir=' + INPUT + maker for maker in inputs], **MARKS)
+    marks = dict(mine, inputs=searched(INPUT + maker for maker in inputs), **MARKS)
     for number, source in enumerate(mine['sources'] if 'each' in kind else []):
         argv = sanitized(expanded(kind['each']['run'], marks), values)
         steps.append({'name': 'c%d_%d' % (index, number), 'program': argv[0], 'cwd': root.as_posix(),
@@ -293,7 +297,7 @@ def build_one(spec, paths_of_spec):
     joined = paths_of_spec[count:count + linked]
     mine.update(objects=paths_of_spec[:count], link=joined[:len(mine['link'])], archives=joined[len(mine['link']):],
                 output=paths_of_spec[-1],
-                inputs=['--embed-dir=' + folder for folder in folders])
+                inputs=searched(folders))
     for step in kind[paths_of_spec[-2]]:
         do(known(step, 'step', held['kind_name']), mine, held['unstamped'])
     if paths_of_spec[-2] == 'steps':
