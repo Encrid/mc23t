@@ -145,7 +145,7 @@ def main():
     if args.message is not None or args.hook is not None:
         flag, path = ('--hook', args.hook) if args.hook is not None else ('--message', args.message)
         if not path or not Path(path).is_file():
-            die('%s names no file of a commit message: %r' % (flag, path))
+            die("%s names no file of a commit message: '%s'" % (flag, path))
         message, noted = message_of(path, args.root, args.hook is not None)
         return report(noted + faults(message, config_of(args.root)['commits']), 1, 'commit message')
     if args.event is not None:
