@@ -47,9 +47,25 @@ The list holds the verbs of a change. A project adds its own verbs with `[commit
 3. It removes the line of the scissors, `<char> ------------------------ >8 ------------------------`, and each line after it, as `git commit -v` does.
 4. It removes each line that starts with the comment character.
 
-git removes these lines only when it cleans the message as `strip` or `scissors`, for example with the editor.
-With `-m` or `--cleanup=verbatim`, git keeps them. The editor of git writes a line that holds only the comment character, and `-m` does not.
-Thus when no line holds only the comment character, a comment line with a word is a fault: `a line that starts with # may be kept by git: remove it`.
+git removes these lines only when it cleans the message as `strip`. `commit.cleanup` sets the mode:
+
+- `strip`: git removes them in each commit, so the hook takes them.
+- `verbatim`, `whitespace` or `scissors`: git keeps them, so a comment line with a word is a fault: `a line that starts with # may be kept by git: remove it`.
+  With `scissors`, git keeps only the lines before the line of the scissors.
+- No value: git strips when it edits the message, and keeps the lines of `-m`, `-F` and `--no-edit`.
+
+With no value, the hook reads `GIT_EDITOR`.
+git gives the hook `GIT_EDITOR` with the value `:` when it does not edit the message, also when the user exported another `GIT_EDITOR`.
+With another value, git edits the message, and the hook takes the lines.
+With `:`, the hook takes them only when a cherry-pick or a revert waits for its commit: `--continue --no-edit` strips its lines `# Conflicts:`.
+Else the comment line with a word is a fault, as with `-m`. `commit --no-edit` after a merge keeps the lines, so the hook refuses them.
+
+With no `GIT_EDITOR`, as in a run of `--message` by hand, a line that holds only the comment character shows the editor.
+
+The hook cannot see 2 things, so CI checks the message in these cases:
+
+- a flag `--cleanup` of the command line, because the hook reads only the configuration of git;
+- `git commit -m` while a cherry-pick or a revert waits. git keeps its comment lines, but the hook cannot tell it from `--continue --no-edit`, and takes them.
 CI checks the message that git records, so a case that the hook misses fails there.
 
 As in CI, a merge commit, and a message of git such as `fixup! ...`, `squash! ...` or `Revert "..."`, is not `type(scope): description`, and the check refuses it.
@@ -127,6 +143,7 @@ If `git log` fails, `commits.py` stops: `git log <range>: <error>`.
 | `attributed(line, starts, anywhere)` | Gives the texts of attribution that `line` matches: *Lines of attribution*. |
 | `not_ascii(text)` | Gives `U+<code>` for each character of `text` that is not ASCII. |
 | `git_setting(root, name, default)` | Gives the value of a setting of git, or `default`. |
+| `cleaned_by_git(root, lines, char)` | Tells if git removes the comment lines of the message: *The message of the hook*. |
 | `message_of(path, root)` | Gives the message in the file of the hook `commit-msg`. It also gives a fault for a comment line that git can keep: *The message of the hook*. |
 | `pull_request_faults(event, rules)` | Gives the faults of the title and the description of the pull request of `event`. |
 | `branch_refs(root, branches)` | Gives the names of `[branches] work` and `[branches] release` that git knows: `origin/<branch>` first, else the local branch. |
