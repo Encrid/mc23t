@@ -22,7 +22,7 @@ The text `<latin-1>` writes a setting with a byte that is not UTF-8. Then:
 | `nohome` | `local` with no `HOME`, `USERPROFILE`, `HOMEDRIVE` or `HOMEPATH`, and a stand-in of `Path.home` that raises `RuntimeError` | As `local`. |
 | `local-case`, `local-case-flipped` | `local`, then `another case: refused` or `taken`, and if that is what this system wants. On Windows and macOS that is the stop with the full line of the cache folder, which it prints. On Linux it is no stop. `local-case-flipped` turns `FOLD` of `shared.py` the other way first | The message of a stop, and the line. |
 | `local-unreadable` | `local`, with a stand-in of `Path.read_text` that raises `PermissionError` for `toolchain.local.toml` | As `local`. |
-| `prepared` | `prepared` of `build.py` on mc23t, with `local` of `<case>/here` | `global: <folder>` of `ZIG_GLOBAL_CACHE_DIR`, and `made: True` when the folder is there. `<case>` and `<root>` stand for the folders. |
+| `prepared` | `prepared` of `build.py` on mc23t, with `local` of `<case>/here`. `this_target` gives no target, as on an aarch64 host, so it names the first target of the project | `global: <folder>` of `ZIG_GLOBAL_CACHE_DIR`, and `made: True` when the folder is there. `<case>` and `<root>` stand for the folders. |
 | `config` | `config_of(<case>/here, True)` | `in the configuration: True` when `[build]` holds `zig_global_cache`. |
 | `ours` | `ours(<case>/here)`, with no git, and a file `kept.txt` | Each file. |
 | `layout` | `faults` of `layout.py` for the path `<name>` | The faults of that path. |
