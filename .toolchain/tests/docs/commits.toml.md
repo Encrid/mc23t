@@ -27,7 +27,8 @@ It writes an event with the body of `good.json` and the text `<more>` from line 
 With `<setting>`, it copies the tools and `toolchain.toml` into `<case>/tools`, and the setting replaces the line of its key. Then the copy runs.
 
 The commits do not use the configuration of git of the machine: `GIT_CONFIG_GLOBAL` names a file that is not there, and `GIT_CONFIG_NOSYSTEM` is set.
-The cases of `--hook` and `--message` set the same 2 variables in `env`, as `commits.py` reads `core.commentChar` and `commit.cleanup`.
+The cases of `--hook` and `--message` set the same 2 variables in `env`. Their true runs stop before any call of git.
+Their false variants read a message, so `commits.py` reads `core.commentChar` and `commit.cleanup` there.
 The author of the commits is `c23`, with the address `c23@example.com`.
 
 | Case | Claim | False variant |
