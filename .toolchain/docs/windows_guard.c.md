@@ -8,7 +8,7 @@ This file gives the guard of the stack to the programs and the shared libraries 
 
 `-fstack-protector-strong` puts a guard in each frame that holds an array, and checks it before the function returns.
 The compiler reads the guard from `__stack_chk_guard`, and calls `__stack_chk_fail` when the guard changed.
-On Windows, zig gives these 2 items from compiler_rt: the guard is a constant, and the failure is a panic.
+On Windows, zig gives these 2 items from `compiler_rt/ssp.zig`: the guard is a constant, and the failure is a panic.
 
 Each build has `-fstack-protector-strong`. Linux and macOS take a random guard from their C library, so only Windows needs this file.
 On `x86_64-windows-gnu`, the guard of zig also made each shared library link the whole compiler_rt, 72 KB in place of 11 KB.
