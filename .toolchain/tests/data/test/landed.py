@@ -12,11 +12,17 @@ BIG = 8 * 1024 * 1024
 
 def size(path):
     # A listing opens no file. An open file that does not share the delete would stop the rename of a put on Windows.
-    try:
-        with os.scandir(path.parent) as entries:
-            return next((entry.stat().st_size for entry in entries if entry.name == path.name), None)
-    except OSError:
-        return None
+    # Only a missing entry gives None. Another error of the listing is transient, so the listing runs again.
+    end = time.monotonic() + 10
+    while True:
+        try:
+            with os.scandir(path.parent) as entries:
+                return next((entry.stat().st_size for entry in entries if entry.name == path.name), None)
+        except FileNotFoundError:
+            return None
+        except OSError:
+            if time.monotonic() > end:
+                raise
 
 
 def waited(test, end):
