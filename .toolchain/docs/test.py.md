@@ -24,7 +24,8 @@
 | `claims_hold(claims, lacks, code, answer, values)` | Tells if each claim of a row is true on its answer, as *A table* tells. |
 | `refusal_of(config)` | Gives the pattern of `[test] refusal`, or nothing. A value that is no text, or no regular expression, stops the run: `[test] refusal is a regular expression that matches a line of output that names a refusal`. |
 | `named_of(claims, values)` | Gives the texts of `refused` of the claims, with the variables replaced. |
-| `unclaimed(config, said, texts)` | Gives each refusal of the output that no text of `texts` names: *Refusals*. |
+| `named_by(text, line, found)` | Tells if `text` names the refusal `line`: the line holds it, and it starts no later than the end of `found`, the match of `[test] refusal`. |
+| `unclaimed(config, said, texts)` | Gives each refusal of the output that no text of `texts` names, with `named_by`: *Refusals*. |
 | `abnormal(code)` | Tells if a status is no normal end: a signal, or a number past 255, such as a crash of Windows. |
 | `answers_of(said, code)` | Cuts the output of a table at the lines `row <n>:` and `row <n> done`. It gives the text outside each answer, the answers, and the numbers of the lines `row <n>:`. An answer with no end, and each answer after it, goes to the text outside. With `abnormal`, so does the last answer. |
 | `source_of(item, outputs, values)` | Gives the file of an artifact, or a file of the project. |
@@ -344,6 +345,7 @@ A claim `refused` holds as a claim `has` does.
 
 `judged` gives the output of the run to `unclaimed`, with the texts of `refused` of the claims and of `meant_of`.
 `unclaimed` gives each line that the pattern of `refusal_of` matches, and that no such text names, as `docs/contributing/tests.md`, *Refusals* tells.
+`named_by` decides if a text names a line, for `unclaimed`, and in `answered` for the false rows that name a refusal after the last answer.
 `answered` gives each answer to `unclaimed` with the texts of the table, of its row, and of the false input of that row.
 It also gives the text outside each answer and the output of the helper to `unclaimed`, with the texts of the table. `masked` gives each line of the result to `culprit` and `owned` on its own.
 

@@ -1132,6 +1132,13 @@ claims = { status = 0, line = ["the row a, made false: fails, as it must"] }
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/exit_refusal.toml"] } }
 
 [[case]]
+name = "a false row that names only the reason of a refusal after the last answer does not name it"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--break", "--masks", "all"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/refusal/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/exit_refusal_reason.toml"] }
+claims = { status = 1, line = ["the row a, made false: fails only by a refusal, not by its claim: tool: refused: leaked at the exit"] }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/exit_refusal_named.toml"] } }
+
+[[case]]
 name = "a run of --branches or --leaks that passes removes the seeds of the run"
 run = ["{python}", "{root}/.toolchain/tests/data/test/swept.py", "{root}", "{case}", "pass"]
 claims = { status = 0, line = ["measured: the seeds of the run are removed", "tallied: the seeds of the run are removed"] }

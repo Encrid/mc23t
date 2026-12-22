@@ -188,12 +188,18 @@ def named_of(claims, values):
     return [expand(text, values).strip() for claim in claims for text in claim.get('refused', [])]
 
 
+def named_by(text, line, found):
+    at = line.find(text) if text and found else -1
+    return 0 <= at <= found.end()
+
+
 def unclaimed(config, said, texts):
     pattern = refusal_of(config)
     if not pattern:
         return []
-    return list(dict.fromkeys(line.strip() for line in said.split('\n') if pattern.search(line)
-                              and not any(text and text in line for text in texts)))
+    found = [(line, pattern.search(line)) for line in said.split('\n')]
+    return list(dict.fromkeys(line.strip() for line, match in found
+                              if match and not any(named_by(text, line, match) for text in texts)))
 
 
 def abnormal(code):
@@ -462,7 +468,9 @@ def answered(config, group, broken, run, rows, order):
     refused = tail + [line for lines in own.values() for line in lines]
     if not why and refused and not broken:
         why = 'is in a run that refused, and no claim names it: %s' % refused[0]
-    tail = [(line, frozenset(at for at, texts in mine[MEANT].items() if any(text in line for text in texts)))
+    pattern = refusal_of(config)
+    tail = [(line, frozenset(at for at, texts in mine[MEANT].items()
+                             if any(named_by(text, line, pattern.search(line)) for text in texts)))
             for line in tail] if broken is not False else tail
     if why:
         return [(False, why)] * len(rows), [] if stop else tail
