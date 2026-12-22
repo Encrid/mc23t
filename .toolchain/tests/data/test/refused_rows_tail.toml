@@ -1,6 +1,6 @@
 [[case]]
 name = "rows"
-run = ["{python}", "-c", "import sys\nfor line in sys.stdin:\n    name = line.strip()\n    print('tool: refused: bad input' if name == 'bad' else 'got ' + name)\n    print()\nif sys.argv[1] == 'tail':\n    print('tool: refused: at the end')", "tail"]
+run = ["{python}", "-c", "import sys\nif sys.argv[1] == 'tail':\n    print('tool: refused: at the start')\nfor at, line in enumerate(sys.stdin, 1):\n    name = line.strip()\n    print('row %d:' % at)\n    print('tool: refused: bad input' if name == 'bad' else 'got ' + name)", "tail"]
 claims = { status = 0 }
 rows = [
     { name = "the row a", in = "a", claims = { line = ["got a"] }, false = "bad" },
