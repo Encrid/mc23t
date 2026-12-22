@@ -72,8 +72,10 @@ The count of the report is 1 pull request.
 
 A line of attribution names a tool that made the change. It is not part of the description, as a commit has no trailer.
 
-1. `attributed` removes the whitespace and the marks of Markdown `>*-_#+` at the start of the line.
-   It also removes the mark of an ordered list, such as `1.` or `2)`.
+1. `attributed` removes the whitespace and the marks of Markdown `>*-_#+|` at the start of the line.
+   It also removes the box of a task, such as `[x]`, and a tag of HTML, such as `<sub>`.
+   It also removes the mark of an ordered list: a number with a dot or a parenthesis, such as `2)`.
+   Thus `- [ ] Co-Authored-By: A` and `| Co-Authored-By | A |` match.
 2. It compares with no regard to case. Whitespace and hyphens can come between 2 characters of the text. Thus `Co-authored by` and `Co-authored-by :` match `Co-Authored-By`.
 3. The text can end with a letter or a digit. Then the next character of the line is not a letter or a digit. Thus `Claude sessions end` and `Co-Authored-Bytes` do not match.
 4. A text of `[commits] attribution` matches only at the start of the line. Thus a sentence or a code span can name the text.
@@ -82,8 +84,12 @@ A line of attribution names a tool that made the change. It is not part of the d
 
 A line of prose that starts with a text of `[commits] attribution` is refused too, by design. For example, `Claude-Session: the text of the rule` is refused. Write such a sentence in another order, or put the text in a code span.
 
-Each of the 2 settings is a list of texts, and each text holds a character that is not whitespace or a hyphen.
-Else `commits.py --event` stops: `[commits] <key> is not a list of texts that are not empty`.
+Each of the 2 settings is a list of at least 1 text. Each text holds a character that is not whitespace or a hyphen.
+An empty list is refused too, so the check cannot be off by mistake. Else `commits.py --event` stops with one of these messages:
+
+- `[commits] <key> is not a list of texts`;
+- `[commits] <key> is an empty list: name at least 1 text`;
+- `[commits] <key> has a value that is not a text, or a text that is empty`.
 
 ## Output
 

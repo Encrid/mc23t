@@ -72,8 +72,12 @@ def pull_request_faults(event, rules):
 
 def texts_of(rules, key):
     value = rules.get(key)
-    if not isinstance(value, list) or not value or not all(isinstance(text, str) and flat(text) for text in value):
-        die('[commits] %s is not a list of texts that are not empty' % key)
+    if not isinstance(value, list):
+        die('[commits] %s is not a list of texts' % key)
+    if not value:
+        die('[commits] %s is an empty list: name at least 1 text' % key)
+    if not all(isinstance(text, str) and flat(text) for text in value):
+        die('[commits] %s has a value that is not a text, or a text that is empty' % key)
     return value
 
 
@@ -88,7 +92,8 @@ def mark_pattern(mark):
 
 
 def attributed(line, starts, anywhere):
-    start = re.sub(r'^[\s>*_#+-]*(?:[0-9]+[.)][\s>*_#+-]*)?', '', line)
+    marks = r'(?:[\s>*_#+|-]|\[[ xX]\]|<[^<>]*>)*'
+    start = re.sub(r'^' + marks + r'(?:[0-9]+[.)]' + marks + r')?', '', line)
     return ([mark for mark in starts if mark_pattern(mark).match(start)]
             + [mark for mark in anywhere if mark_pattern(mark).search(line)])
 
