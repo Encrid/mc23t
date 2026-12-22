@@ -68,12 +68,17 @@ def main():
         wanted = os.name == 'nt' or sys.platform == 'darwin'
         here = case / 'here'
         setting(here, name, text)
+        cache = Path(text.split('"')[1]).resolve().as_posix()
+        meant = ('localed.py: .toolchain/config/%s: zig_global_cache names %s, which is the home folder or in a cache '
+                 'folder of the user: write a folder outside them' % (name, cache))
         try:
             shared.local(here)
-            refused = False
-        except SystemExit:
-            refused = True
-        print('another case: %s, as this system wants: %s' % ('refused' if refused else 'taken', refused == wanted))
+            said = None
+        except SystemExit as error:
+            said = str(error.code)
+            print(said)
+        right = said == meant if wanted else said is None
+        print('another case: %s, as this system wants: %s' % ('refused' if said else 'taken', right))
         return
     if mode == 'local-unreadable':
         real = Path.read_text
