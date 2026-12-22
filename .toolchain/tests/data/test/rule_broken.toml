@@ -1,0 +1,6 @@
+[[case]]
+name = "broken"
+run = ["{python}", "{root}/rule.py", "broken", "{seeds}"]
+seeds = [1, 2, 3]
+claims = { status = 0 }
+false = { run = ["{python}", "{root}/rule.py", "kept", "4"] }

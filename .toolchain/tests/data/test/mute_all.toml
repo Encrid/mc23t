@@ -1,0 +1,8 @@
+[[case]]
+name = "mute"
+run = ["{python}", "{root}/mute.py", "all"]
+claims = { status = 0 }
+rows = [
+    { name = "first", in = "a", claims = { line = ["got a"] }, false = "mute" },
+    { name = "second", in = "b", claims = { line = ["got b"] }, false = "c" },
+]

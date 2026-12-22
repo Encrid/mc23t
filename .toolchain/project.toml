@@ -5,3 +5,4 @@ targets = ["x86_64-windows-gnu", "x86_64-linux-gnu"]
 [test]
 timeout = 600
 copies = 1
+refusal = '^Traceback \(most recent call last\):'

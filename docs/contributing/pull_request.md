@@ -58,6 +58,10 @@ The workflow `release` then checks the tag, and makes the release. `.toolchain/d
 3. If the change has no file of code, run no case. Each file of code has a group: `docs/contributing/tests.md`.
 4. Read the full change, and remove each part that the change does not need.
 5. Make sure that the documents describe the change, and that a case checks each new behavior.
+6. Make sure that each new behavior has a rule case, unless it is an exact contract: `docs/contributing/tests.md`, *The method*.
+7. Make sure that the false variant of each new rule case is a mutant. It breaks the rule, and fails by its claim.
+8. Run `python project.py test --seeds 1000` for the groups of the change. Write each seed that fails in the `seeds` of its case.
+9. If the change removes an outcome case, name the rule case that fails when its fix is cut out.
 
 A test belongs to the code that it tests. A change does not run the cases of the code that it uses, or of the code that uses it.
 The workflow `ci` runs `check` and `test` again on a machine of each target of the project: `[project] targets` of `.toolchain/project.toml`.
@@ -67,7 +71,7 @@ When `dev` goes into `main`, it runs the 5 test commands. They run for the group
 
 - `python project.py test`;
 - `python project.py test --debug`: each case passes on the build of `[debug]`, with the checks of undefined behavior;
-- `python project.py test --break`: each case fails, as it must;
+- `python project.py test --break --masks all`: each case fails by its claim, and no false input of a row changes the answer of another row;
 - `python project.py test --branches`: each branch of the code runs in a case;
 - `python project.py test --leaks`: each case gives back what the code takes.
 
