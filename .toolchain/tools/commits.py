@@ -66,7 +66,7 @@ def mark_pattern(mark):
 
 
 def attributed(line, starts, anywhere):
-    marks = r'(?:[\s>*_#+|-]|\[[ xX]\]|<[^<>]*>)*'
+    marks = r'(?:[\s>*_#+|-]|\[[ xX]\]|<(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>)*'
     start = re.sub(r'^' + marks + r'(?:[0-9]+[.)]' + marks + r')?', '', line)
     return ([mark for mark in starts if mark_pattern(mark).match(start)]
             + [mark for mark in anywhere if mark_pattern(mark).search(line)])

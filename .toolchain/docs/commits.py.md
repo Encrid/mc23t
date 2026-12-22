@@ -52,6 +52,7 @@ A line of attribution names a tool that made the change. It is not part of the d
 
 1. `attributed` removes the whitespace and the marks of Markdown `>*-_#+|` at the start of the line.
    It also removes the box of a task, such as `[x]`, and a tag of HTML, such as `<sub>`.
+   A value in quotes in a tag can hold `<` or `>`, as in `<a title="x>y">`.
    It also removes the mark of an ordered list: a number with a dot or a parenthesis, such as `2)`.
    Thus `- [ ] Co-Authored-By: A` and `| Co-Authored-By | A |` match.
 2. It compares with no regard to case. Whitespace and hyphens can come between 2 characters of the text. Thus `Co-authored by` and `Co-authored-by :` match `Co-Authored-By`.
@@ -60,7 +61,10 @@ A line of attribution names a tool that made the change. It is not part of the d
 5. A text of `[commits] attribution_anywhere`, such as a link or an address, matches anywhere in the line.
 6. A line gives 1 fault, with the first text that matches.
 
-A line of prose that starts with a text of `[commits] attribution` is refused too, by design. For example, `Claude-Session: the text of the rule` is refused. Write such a sentence in another order, or put the text in a code span.
+A line that starts with a text of `[commits] attribution` is refused too, by design.
+This holds for a line of prose, a cell of a table, and an element of HTML such as `<code>`.
+For example, `Claude-Session: the text of the rule` and `| Co-Authored-By | the trailer |` are refused.
+Write such a sentence in another order, or put the text in a code span of backticks.
 
 Each of the 2 settings is a list of at least 1 text. Each text holds a character that is not whitespace or a hyphen.
 An empty list is refused too, so the check cannot be off by mistake. Else `commits.py --event` stops with one of these messages:

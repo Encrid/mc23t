@@ -70,6 +70,8 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | a line of attribution after the box of a task | `- [ ] Co-Authored-By: A`: line 12, `Co-Authored-By`. | `- [ ] Review the change.` |
 | a line of attribution in a cell of a table | `\| Co-Authored-By \| A \|`: line 12, `Co-Authored-By`. | `\| Reviewed by \| A \|` |
 | a line of attribution after a tag of HTML | `<sub>Generated with [the tool](...)</sub>`: line 12, `Generated with [`. | `<sub>Generated with zig</sub>`, with no `[`. |
+| a line of attribution after a tag of HTML with < and > in values in quotes | `<span data-x="a<b" title='x>y'>Co-Authored-By: A`: line 12, `Co-Authored-By`. The tag ends at the `>` out of the quotes. | `<span data-x="a<b" title='x>y'>Reviewed by A` |
+| a line of attribution after the checked box of a task | `- [x] Co-Authored-By: A`: line 12, `Co-Authored-By`. | `- [x] Review the change.` |
 | a line Generated with Claude with no bracket | `Generated with Claude Code (...)`: line 12, `Generated with Claude`. | `Generated with zig`. |
 | the link of the tool anywhere in a line | `See claude.com/claude-code for it.`: line 12. | `See example.com for it.` |
 | a trailer after a mark + of a list | `+ Co-Authored-By: A`: line 12. | `+ Reviewed by A`. |
