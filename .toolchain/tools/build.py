@@ -117,6 +117,8 @@ def planned(config, values, artifact, tree=None):
                 manifest=expanded(artifact.get('manifest', []), mine),
                 objects=[])
     looked = [Path(values['root'], folder) for folder in expanded(artifact.get('include', []), mine)]
+    if read(artifact, mine) and '-include' in artifact.get('flags', []):
+        headers_reached(name, artifact['kind'], kind)
     if '{inputs}' in json.dumps(kind):
         shadowed(name, read(artifact, mine), looked + [Path(values['root'], source).parent for source in sources])
     folders = dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine))
@@ -138,6 +140,15 @@ def shadowed(name, inputs, folders):
         if found:
             die('%s: the input %s has the name of %s, which the compile finds first'
                 % (name, file, found[0].as_posix()))
+
+
+def headers_reached(name, kind_name, kind):
+    commands = [kind['each']['run']] if 'each' in kind else []
+    commands += [step['run'] for key in ('steps', 'unlinked') for step in kind.get(key, []) if 'run' in step]
+    commands += [kind['dump']] if 'dump' in kind else []
+    if any('{flags}' in command and '{inputs}' not in command for command in commands):
+        die('%s: a flag -include can name a made input, and a step of the kind %s has {flags} with no {inputs}'
+            % (name, kind_name))
 
 
 def named_in(folder, leaf):
