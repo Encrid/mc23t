@@ -4,13 +4,11 @@ targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-mac
 
 [variables]
 patch = "greeting"
-top = "sample"
-digest = "75567b2a051f774b98ae9465066ee4c6c574ebdbc1337c8aa584b85b977190d2"
 
 [[source]]
 name = "sample"
 url = "sample.zip"
-sha256 = "{digest}"
+sha256 = "75567b2a051f774b98ae9465066ee4c6c574ebdbc1337c8aa584b85b977190d2"
 into = "{build}/third_party/sample"
-top = "{top}"
+top = "sample"
 patches = ["third_party/sample/{patch}.patch"]
