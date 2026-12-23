@@ -295,7 +295,10 @@ def named_files(steps, mine, root, out, given):
         folder, values = root / expand(step.get('cwd', ''), mine), rooted(mine) if 'cwd' in step else mine
         for item in filled_items(step['run'], values)[1:]:
             near = Path(os.path.normpath(folder / item)).as_posix()
-            if near in given or not os.path.isfile(near):
+            if near in given:
+                found.append(near)
+                continue
+            if not os.path.isfile(near):
                 continue
             path = Path(near).resolve()
             if not path.is_relative_to(out):

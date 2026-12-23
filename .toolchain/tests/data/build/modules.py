@@ -22,10 +22,11 @@ CUTS = {'no-from': ('if isinstance(node, ast.ImportFrom) and node.module]', 'if 
         'no-flat': ('            out += filled_items(values[whole.group(1)], values)', '            out += []'),
         'no-unset': ('if value is None or m.group(1) in seen', 'if m.group(1) in seen'),
         'no-recurse': ('        if not all(filled(str(one)', '        if False and all(filled(str(one)'),
-        'no-seen': (' or m.group(1) in seen or', ' or')}
+        'no-seen': (' or m.group(1) in seen or', ' or'),
+        'given-unwalked': ('                found.append(near)\n                continue', '                continue')}
 STDLIB = ('os', 'sys', 'json', 'pathlib')
 KINDS = ('depth', 'from', 'nested', 'tools', 'scripts', 'out', 'script-imports', 'unlinked', 'cwd', 'lists', 'unset',
-         'inner', 'cycle')
+         'inner', 'cycle', 'sourced')
 PICKS = 11
 
 
@@ -164,12 +165,17 @@ def scripts(draw, where):
     counts['scripts'] = len({one for one in wanted if Path(one).stem not in helper})
     counts['script-imports'] = len({one for one in wanted if Path(one).stem in helper})
     alone = dict(mine, link=[(where / 'out' / 'nolib.a').as_posix()])
-    reached = script_reach(counts['edges'], unlinked)
-    return {'steps': (kind, mine, wanted), 'unlinked': (kind, alone, reached | {unlinked})}, counts
+    source = touched(where / 'tools' / 'source.py', 'import h1\n')
+    sourced = script_reach(counts['edges'], source, 'h1')
+    counts['sourced'] = len(sourced)
+    given = ({'steps': [{'run': ['{here}/prog.py', '{sources}']}]}, dict(mine, sources=['tools/source.py']),
+             sourced | {source})
+    return {'steps': (kind, mine, wanted), 'unlinked': (kind, alone, script_reach(counts['edges'], unlinked, 'h0') |
+                                                         {unlinked}), 'sourced': given}, counts
 
 
-def script_reach(edges, path):
-    reached = reached_by(edges, ['h0'], lambda name, form: True)
+def script_reach(edges, path, start):
+    reached = reached_by(edges, [start], lambda name, form: True)
     return {(Path(path).parent / (name + '.py')).as_posix() for name in reached}
 
 
@@ -283,7 +289,7 @@ def main():
     seeds = [int(one) for one in seeds_file.read_text(encoding='utf-8').split()]
     tools_folder = (root / '.toolchain' / 'tools').resolve()
     sys.path.insert(0, str(tools_folder))
-    __import__('shared')
+    __import__('shared').UNSET['gone'] = '{gone} is unset'
     source = (tools_folder / 'build.py').read_text(encoding='utf-8')
     made, said = folders(seeds, work / 'tools'), {}
     for number, line in enumerate(sys.stdin, 1):

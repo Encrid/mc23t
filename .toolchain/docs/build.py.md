@@ -60,12 +60,11 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `makers_of(artifact, mine, makers, index)` | Gives the earlier step that makes each file that an artifact reads. It stops if no earlier step makes one. |
 | `missing_of(kind, mine, makers)` | Gives the files that an artifact links, and the ones that are not there. It stops if the kind has no `unlinked` steps. |
 | `compile_steps(kind, mine, inputs, index, values, root)` | Gives the step of the graph that compiles each source of an artifact, and the objects of the steps. |
-| `reached_modules(start)` | Gives the path of a Python file and of each module next to it that it imports, and that they import in turn. An import inside a function counts too. |
-| | It looks only for `<name>.py` next to the file. Thus it does not follow a package, `import a.b`, a relative import or `python -m`. It does not read the imports of a file that does not parse. |
+| `reached_modules(start)` | Gives the path of a Python file and of each module next to it that it imports, and that they import in turn. An import inside a function counts too. It looks only for `<name>.py` next to the file: *The graph*. |
 | `own_modules()` | Gives `reached_modules` of `build.py`. |
 | `filled(text, values)` | Tells if each variable of a text, and of its values in turn, has a value that is not unset. It is false for a list in a text with no separator, and for a variable that holds itself. |
 | `filled_items(items, values)` | Replaces the variables of each filled item, as `expanded` does, and drops each other item. |
-| `named_files(steps, mine, root, out, given)` | Gives each file that a filled argument of a step names, after the program, from the folder of `cwd`. A step with `cwd` gets `rooted` values. It skips the files in `given` and in `{out}`. |
+| `named_files(steps, mine, root, out, given)` | Gives each file that a filled argument of a step names, after the program, from the folder of `cwd`. A step with `cwd` gets `rooted` values. It gives a file of `given` with no other test, and skips the files in `{out}`. |
 | `artifact_step(plan, index, makers, values, staging)` | Gives the steps of the graph for one artifact: *The graph*. |
 | `run_graph(values, steps, root, out)` | Writes the graph, if it changed, and runs `zig build` on it. |
 | `results_of(done)` | Writes the messages of each step, copies the files of `beside`, and gives the outputs of each artifact. |
@@ -137,6 +136,7 @@ Each file of `named_files` for the steps that `build_one` does is an input of th
 Thus a step of 2 runs again, also with a kept local cache of zig, when one of these files changes.
 
 A file that a script opens by a path that no argument and no import names is not an input. The program of a step is not an input either.
+`reached_modules` does not follow a package, `import a.b`, a relative import or `python -m`. It does not read the imports of a file that does not parse.
 
 A step must write only in `{out}`. A file that it writes in a different folder is an input of the next build. Then the step can run again on each build.
 
