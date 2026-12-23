@@ -30,8 +30,11 @@ LAYERED = {path: 'int f%d(void)\n{\n    return %d;\n}\n' % (number, number)
 CUTS = {
     'no-unreached': ('branches', "                if bits[2 * number + side] == '0':", '                if False:'),
     'side-bit': ('branches', 'zip(range(2 - len(sides), 2), sides)', 'zip(range(len(sides)), sides)'),
-    'no-gaps': ('branches', 'for name, rows in gaps.items() for row in rows]',
-                'for name, rows in gaps.items() for row in rows][:0]'),
+    'no-gaps': ('branches', " for row in rows if row['kind'] != DECIDES]",
+                " for row in rows if row['kind'] != DECIDES][:0]"),
+    'no-decided-line': ('branches', '    if decided:\n        print(', '    if False:\n        print('),
+    'decided-is-gap': ('branches', "if row['kind'] != DECIDES]", ']'),
+    'decided-hides': ('branches', " if ('condition', at, end) not in edits.get(path, {})]", ']'),
     'no-excuse': ('branches', '    missed = [fault for fault in outcomes if not excused(listed, system, *fault)]',
                   '    missed = list(outcomes)'),
     'no-macro-excuse': ('branches', '    macros = [fault for fault in gapped if not excused(listed, system, *fault)]',
@@ -281,7 +284,7 @@ def report_made(draw):
     gaps = {}
     for path in FILES:
         if next(draw) % 4 == 0:
-            gaps[path] = [{'kind': pick(draw, ('condition', 'case', 'function')), 'line': line, 'col': col}
+            gaps[path] = [{'kind': pick(draw, ('condition', 'case', 'function', 'decided')), 'line': line, 'col': col}
                           for line, col in spots(draw, 1 + next(draw) % 2, 50)]
     every = outcomes_of(probes, hits)
     entries = [entry_made(draw, every, gaps) for _ in range(next(draw) % 4)]
@@ -312,7 +315,9 @@ def excusing(entries, faults, system):
 def report_wanted(one):
     every, system = outcomes_of(one['probes'], one['hits']), one['system']
     gapped = [(path, row['line'], row['col'], 'this %s %s' % (row['kind'], MACRO))
-              for path, rows in one['gaps'].items() for row in rows]
+              for path, rows in one['gaps'].items() for row in rows if row['kind'] != 'decided']
+    decided = sorted((path, row['line'], row['col']) for path, rows in one['gaps'].items() for row in rows
+                     if row['kind'] == 'decided')
     entries = [dict(entry, hits=0, number=number) for number, entry in enumerate(one['entries'])]
     missed, used = excusing(entries, [fault for fault, reached in every if not reached], system)
     macros, covered = excusing(entries, gapped, system)
@@ -323,6 +328,9 @@ def report_wanted(one):
     stale = ["%s: branches the exception for '%s' excuses nothing" % (place_of(entry['number']), entry['path'])
              for entry in entries if not entry['hits'] and entry.get('system') in (None, system)]
     lines = ['branches: measured parts %s' % ', '.join(one['named'])] if one['named'] else []
+    lines += ['%s:%d:%d: the build decides this condition, so it has no probe' % spot for spot in decided]
+    if decided:
+        lines.append('branches: conditions with no probe, because the build decides them: %d' % len(decided))
     lines += ['%s:%d:%d: %s' % fault for fault in sorted(missed + macros)] + stale
     exempt = len(used) + len(covered)
     lines.append('branches: %d outcomes, %d reached%s' % (len(every), sum(reached for _, reached in every),
@@ -334,7 +342,8 @@ def report_wanted(one):
 
 def report_kinds(one, every, missed, macros, used, mays, stale, gapped):
     faults = [fault for fault, reached in every if not reached] + gapped
-    kinds = {'empty': not every and not one['gaps'], 'gap': bool(macros), 'stale': bool(stale),
+    kinds = {'empty': not every and not one['gaps'], 'gap': bool(macros),
+             'decided': any(row['kind'] == 'decided' for rows in one['gaps'].values() for row in rows), 'stale': bool(stale),
              'all-reached': bool(every) and all(reached for _, reached in every) and not one['gaps'],
              'exempt-outcome': any(entry.get('side') != 'macro' for entry in used),
              'exempt-gap': any(entry.get('side') == 'macro' and 'line' in entry for entry in used),
@@ -570,7 +579,12 @@ def layers_made(draw):
     outers = {path: (0, '/* the block of %s */\n' % path, '/* the tail of %s */\n' % path if next(draw) % 3 else '')
               for path in LAYERED if path.endswith('.c') and next(draw) % 2}
     skips = {path: {0: 'condition'} for path in edits if next(draw) % 3 == 0}
-    return {'kind': 'layers', 'texts': LAYERED, 'edits': edits, 'outers': outers, 'skips': skips}
+    spots = {path: {(at, 20) for at in (15, 17, 19) if next(draw) % 2} for path in LAYERED if next(draw) % 2}
+    for path in edits:
+        if spots.get(path) and next(draw) % 2:
+            at, end = min(spots[path])
+            edits[path][('condition', at, end)] = ('condition', at, end, 0)
+    return {'kind': 'layers', 'texts': LAYERED, 'edits': edits, 'outers': outers, 'skips': skips, 'decided': spots}
 
 
 def layers_wanted(one):
@@ -582,6 +596,8 @@ def layers_wanted(one):
         outer = one['outers'].get(path, (0, '', ''))
         kinds.add('probed-layer' if path in one['edits'] and outer[2] else 'probed' if path in one['edits']
                   else 'layer-only' if outer[2] else 'plain-copy')
+    kinds |= {'decided-once' if ('condition', at, end) in one['edits'].get(path, {}) else 'decided-each'
+              for path, spots in one['decided'].items() for at, end in spots}
     kinds |= {'two-headers'} if len([path for path in one['edits'] if path.endswith('.h')]) > 1 else set()
     return found, sorted(kinds)
 
@@ -592,7 +608,7 @@ def layers_compared(mods, folder, one, want):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(text, encoding='utf-8', newline='\n')
     probes, gaps = mods['branches'].written(root, where, copy.deepcopy(one['edits']), copy.deepcopy(one['skips']),
-                                            copy.deepcopy(one['outers']))
+                                            copy.deepcopy(one['outers']), copy.deepcopy(one['decided']))
     faults, prefixes = [], {}
     for path, text in one['texts'].items():
         out = (where / path).read_text(encoding='utf-8')
@@ -600,7 +616,7 @@ def layers_compared(mods, folder, one, want):
         if path in one['edits']:
             chunk = re.search(r'(c23b_\w*?)chunk = \{ (\d+)u, (\d+)u', out)
             prefixes[path] = chunk.group(1) if chunk else None
-            plain = re.sub(r' c23b_\w*hit_\(\d+\);', '', out)
+            plain = re.sub(r' c23b_\w*hit_\(\d+\);|c23b_(h\d+_)?\(\(|\), \d+\)', '', out)
             if not chunk or (int(chunk.group(3)), int(chunk.group(2))) != want[path] or text not in plain \
                     or outer[1] not in out or outer[2] not in out:
                 faults.append('%s is not probed in its part %r with its layer: %r' % (path, want[path], out))
@@ -611,7 +627,11 @@ def layers_compared(mods, folder, one, want):
     heads = [prefixes[path] for path in prefixes if path.endswith('.h')]
     if len(set(heads)) != len(heads) or set(heads) & {prefixes[path] for path in prefixes if path.endswith('.c')}:
         faults.append('2 probed files share the names of their probes: %r' % prefixes)
-    wanted_gaps = {path: [{'kind': 'condition', 'line': 1, 'col': 1}] for path in one['skips']}
+    left = {path: sorted(at for at, end in spots if ('condition', at, end) not in one['edits'].get(path, {}))
+            for path, spots in one['decided'].items()}
+    wanted_gaps = {path: [{'kind': 'condition', 'line': 1, 'col': 1}] * (path in one['skips'])
+                   + [{'kind': 'decided', 'line': 3, 'col': at - 14} for at in left.get(path, [])]
+                   for path in one['texts'] if path in one['skips'] or left.get(path)}
     faults += [] if gaps == wanted_gaps else ['the gaps are %r, not %r' % (gaps, wanted_gaps)]
     faults += [] if sorted(probes) == sorted(one['edits']) else ['the probes name %r' % sorted(probes)]
     return ['%r: %s' % (sorted(one['texts']), fault) for fault in faults]
@@ -780,7 +800,7 @@ def embedded(command):
 
 RULES = {
     'report': {'made': report_made, 'wanted': report_wanted, 'compared': report_compared,
-               'kinds': ['empty', 'all-reached', 'true', 'false', 'function', 'case', 'gap', 'exempt-outcome',
+               'kinds': ['empty', 'all-reached', 'true', 'false', 'function', 'case', 'gap', 'decided', 'exempt-outcome',
                          'exempt-gap', 'exempt-whole', 'may-reach', 'stale', 'elsewhere', 'other-system', 'named',
                          'glob', 'empty-file']},
     'refusals': {'made': refusal_made, 'wanted': refusal_wanted, 'compared': refusal_compared,
@@ -790,7 +810,7 @@ RULES = {
     'scope': {'made': scope_made, 'wanted': scope_wanted, 'compared': scope_compared, 'count': 16,
               'kinds': ['full-run', 'part-in', 'part-out', 'claimed-out', 'nested-part', 'test-file', 'group-none',
                         'group-some', 'group-all', 'probed', 'probed-layer', 'layer-only', 'plain-copy',
-                        'two-headers', 'group-line', 'part-named', 'scoped-out', 'whole-exemptions', 'hits']},
+                        'two-headers', 'decided-once', 'decided-each', 'group-line', 'part-named', 'scoped-out', 'whole-exemptions', 'hits']},
     'dumps': {'made': dumps_made, 'wanted': dumps_wanted, 'compared': dumps_compared, 'count': 4,
               'kinds': ['variants', 'inputs', 'shared', 'parted']},
 }

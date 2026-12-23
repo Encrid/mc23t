@@ -13,9 +13,22 @@
 
 MAKE(started, "started")
 
+constexpr bool LOUD = false;
+enum { LOWEST = 1 };
+
 int main(int count, char **words)
 {
+#ifdef STEADY
+    constexpr int level = 2;
+#else
+    int level = count;
+#endif
+
     started();
+    if (LOUD || LOWEST > 1)
+        puts("loud");
+    if (level > LOWEST)
+        puts("more");
     if (WRAP(count > 1) && !strcmp(words[1], "exit"))
         _Exit(1);
     if (WRAP(count > 1))
