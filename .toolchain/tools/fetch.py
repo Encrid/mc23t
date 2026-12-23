@@ -179,7 +179,7 @@ def hunks(part):
                 old += [body[1:]] if body[:1] in ('', ' ', '-') else []
                 new += [body[1:]] if body[:1] in ('', ' ', '+') else []
         if m:
-            yield int(m.group(1)) - 1, old, new
+            yield int(m.group(1)) - (1 if old else 0), old, new
 
 
 def patched(tree, patch):
