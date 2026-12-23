@@ -7,7 +7,7 @@ python .toolchain/tests/data/cla/rules.py <root> <seeds>
 ```
 
 Each line of its input is a mode, and each row runs 1 mode. For each seed, `rules.py` makes 16 inputs of each rule with xorshift. It runs the code of `cla.py --decide` on each input in the process of `rules.py`, so a rule takes no new process for each input.
-The authors are `ann`, `bob`, `cy` and `dee`. Half of the comments come from the author. A comment is the sentence, the sentence with spaces, tabs or new lines around it or after it, a changed sentence, or empty.
+The authors are `ann`, `bob`, `cy` and `dee`. Half of the comments come from the author by choice. Each other comment comes from a drawn name, which is the author 1 time in 4. Thus 5 in 8 of the comments come from the author. A comment is the sentence, the sentence with spaces, tabs or new lines around it or after it, a changed sentence, or empty.
 It writes `seed <n>: <rule>: <fault>` for each input that breaks a rule. Then it checks 11 forced inputs, 1 for each kind, and writes `the forced inputs: <fault>` for each fault.
 Then it writes `the reach of <kind>: <n>` for each kind, `the forced inputs: 11, <n> fail`, and `<rule>: <n> seeds, <n> fail` for each rule.
 The kinds: `nothing`, `record`, `record-spaced`, `ask-other-author`, `ask-other-text`, `ask-no-comment`, and `usage-<count>` for 0, 1, 3, 5 and 6 values.
@@ -26,8 +26,6 @@ The input of each row is `kept`. Each row claims 0 faults and a reach of 1 or mo
 | `no-by` | `decide` does not check the author of the comment. |
 | `no-strip` | `decide` does not remove the spaces around the sentence. |
 | `no-usage` | `cla.py` does not count the values. |
-
-The other cases are the authors `ann` and `bob`.
 
 The other cases run `main` with `.toolchain/tests/data/cla/api.py`:
 
