@@ -22,10 +22,14 @@ from pathlib import Path
 # artifact with inputs that read a header of an input folder. It also counts the seeds that fail: since each seed
 # changes a source that it compiles, the cut tree fails in every seed. Each seed has an artifact with inputs whose
 # source reads SHAPE_G only in a header of its input folder, so the cut inputs fails in every seed too.
+# Each seed also has an artifact in the tree whose source includes SHAPE_I, and whose -D gives SHAPE_I the header
+# that the tree changes. given gives reach no -D, so the source leaves the tree, and the cut fails in every seed.
+# The rule counts the compiles of that artifact that stay in the tree.
 # The headers of zig name MA to MD and MG, so system_read keeps them: the macros of the project have other names.
 MACROS = ('SHAPE_A', 'SHAPE_B', 'SHAPE_C', 'SHAPE_D')
 DEFINES = ('SHAPE_A=1', 'SHAPE_B=2', 'SHAPE_C', 'SHAPE_D=4', 'MK_TAIL=1', 'NDEBUG')
 FED = 'src/fed.c'
+GIVEN = 'own/given.c'
 COUNT = 4
 
 
@@ -72,6 +76,13 @@ def drawn(seed, home):
     (home / 'gen').mkdir()
     (home / 'gen' / 'g.h').write_text('#pragma once\nint g_gen = SHAPE_G;\n', encoding='utf-8')
     (home / FED).write_text('#include "g.h"\nint fed_%d;\n' % seed, encoding='utf-8')
+    (home / 'own').mkdir()
+    (home / GIVEN).write_text('#ifndef SHAPE_I\n#define SHAPE_I "i1.h"\n#endif\n#include SHAPE_I\nint given_%d;\n'
+                              % seed, encoding='utf-8')
+    for name in ('i1.h', 'i2.h'):
+        (home / 'own' / name).write_text('int %s;\n' % name.replace('.', '_'), encoding='utf-8')
+    shutil.copytree(home / 'own', tree / 'own')
+    (tree / 'own' / 'i2.h').write_text('int i2_h;\nint changed_given_%d;\n' % seed, encoding='utf-8')
     return defines, tree
 
 
@@ -96,9 +107,10 @@ def checked(build, scan, zig, home, seed, memo, counts):
     copied = dict(clean, sources=[(tree / one).as_posix() for one in plain],
                   include=['-I' + (tree / 'include').as_posix()], tree=tree.as_posix())
     fed = dict(clean, sources=[FED], plain=[FED], defines=defines + ['-DSHAPE_G=7'], inputs=['gen'])
+    given = dict(copied, sources=[(tree / GIVEN).as_posix()], plain=[GIVEN], defines=defines + ['-DSHAPE_I="i2.h"'])
     shape = {}
     found = []
-    for mine in (clean, copied, fed):
+    for mine in (clean, copied, fed, given):
         for number in range(len(mine['sources'])):
             source, include, kept = build.shaped(mine, number, shape)
             counts['drops'] += len(mine['defines']) - len(kept)
@@ -107,6 +119,7 @@ def checked(build, scan, zig, home, seed, memo, counts):
             counts['system'] += sum(1 for one in kept if scan.system_read(one, zig) and reached is not None
                                     and not scan.macro_used(one, reached, shape))
             counts['fed'] += bool(mine['inputs'])
+            counts['given'] += mine is given and source == mine['sources'][number]
             found.append((mine, number, source, include, kept))
     jobs = []
     for mine, number, source, include, kept in found:
@@ -133,6 +146,10 @@ def cut(build, scan, mode):
     if mode == 'inputs':
         whole = build.shaped
         build.shaped = lambda mine, number, memo: whole(dict(mine, inputs=[]), number, memo)
+    if mode == 'given':
+        reach = build.reach
+        build.reach = lambda root, source, flags, memo: reach(root, source, [one for one in flags
+                                                                     if not one.startswith('-D')], memo)
 
 
 def main():
@@ -141,22 +158,22 @@ def main():
     sys.path.insert(0, str(root / '.toolchain' / 'tools'))
     import build
     import scan
-    kept = (scan.macro_used, build.changed_in, scan.system_read, build.shaped)
+    kept = (scan.macro_used, build.changed_in, scan.system_read, build.shaped, build.reach)
     memo = {}
     for number, line in enumerate(sys.stdin):
         mode = line.strip()
         print('row %d:' % (number + 1), flush=True)
-        scan.macro_used, build.changed_in, scan.system_read, build.shaped = kept
+        scan.macro_used, build.changed_in, scan.system_read, build.shaped, build.reach = kept
         cut(build, scan, mode)
-        counts, failed, failing = {'drops': 0, 'moves': 0, 'system': 0, 'fed': 0}, [], 0
+        counts, failed, failing = {'drops': 0, 'moves': 0, 'system': 0, 'fed': 0, 'given': 0}, [], 0
         for seed in seeds:
             found = checked(build, scan, zig, work / 'shape' / str(seed), seed, memo, counts)
             failed, failing = failed + found, failing + bool(found)
         for one in failed[:3]:
             print(one)
-        print('the shape rule, %s: %d seeds, %d fail in %d seeds, reach: %d drops, %d moves, %d system keeps, %d fed'
-              % (mode, len(seeds), len(failed), failing, counts['drops'], counts['moves'], counts['system'],
-                 counts['fed']))
+        print('the shape rule, %s: %d seeds, %d fail in %d seeds, reach: %d drops, %d moves, %d system keeps, %d fed, '
+              '%d given' % (mode, len(seeds), len(failed), failing, counts['drops'], counts['moves'], counts['system'],
+                            counts['fed'], counts['given']))
         print('the shape rule, %s: fails in every seed: %s' % (mode, 'yes' if failing == len(seeds) else 'no'))
         print('the shape rule, %s: fails in at least 1 seed: %s' % (mode, 'yes' if failing else 'no'))
         print('row %d done' % (number + 1))

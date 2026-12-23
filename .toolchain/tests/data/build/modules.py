@@ -26,10 +26,11 @@ CUTS = {'no-from': ('if isinstance(node, ast.ImportFrom) and node.module]', 'if 
         'walk-out': ('\n              if not Path(module).is_relative_to(out)]', ']'),
         'given-unwalked': ('                found.append(near)\n                continue', '                continue'),
         'text-read': ('ast.parse(path.read_bytes())', "ast.parse(path.read_text(encoding='utf-8'))"),
-        'program-first': ("filled_items(step['run'][1:], values)", "filled_items(step['run'], values)[1:]")}
+        'program-first': ("filled_items(step['run'][1:], values)", "filled_items(step['run'], values)[1:]"),
+        'program-dropped': ("filled_items(step['run'][:1], values)[1:] + ", '')}
 STDLIB = ('os', 'sys', 'json', 'pathlib')
 KINDS = ('depth', 'from', 'nested', 'bom', 'tools', 'scripts', 'out', 'script-imports', 'unlinked', 'cwd', 'lists',
-         'unset', 'inner', 'cycle', 'sourced', 'out-imports', 'program')
+         'unset', 'inner', 'cycle', 'sourced', 'out-imports', 'program', 'listed')
 PICKS = 11
 
 
@@ -165,12 +166,17 @@ def scripts(draw, where):
     wanted.add(touched(where / 'tools' / 'first.py'))
     steps.append({'run': ['{gone}/prog.py', '{here}/first.py']})
     counts['program'] = 1
-    many = ['{here}/%s' % Path(path).name for path in sorted(wanted) if Path(path).name.startswith('l')]
+    # A list variable as the program: the items after its first one are arguments, so second.py is an input.
+    wanted.add(touched(where / 'tools' / 'second.py'))
+    steps.append({'run': ['{tool}']})
+    counts['listed'] = 1
+    many =['{here}/%s' % Path(path).name for path in sorted(wanted) if Path(path).name.startswith('l')]
 
     mine = {'name': 'a', 'root': where.as_posix(), 'sources': [], 'plain': [], 'include': [], 'objects': [], 'link': [],
             'archives': [], 'output': str(where / 'out' / 'a'), 'work': str(where / 'out' / 'a'),
             'here': (where / 'tools').as_posix(), 'gone': None, 'out_dir': (where / 'out').as_posix(), 'many': many,
-            'alias': '{here}/alias.py', 'bad': '{gone}/../tools/alias.py', 'loop': '{loop}'}
+            'alias': '{here}/alias.py', 'bad': '{gone}/../tools/alias.py', 'loop': '{loop}',
+            'tool': ['{here}/prog.py', '{here}/second.py']}
     unlinked = touched(where / 'tools' / 'unlinked.py', 'import h0\n')
     kind = {'steps': steps, 'unlinked': [{'run': ['{here}/prog.py', '{here}/unlinked.py']}]}
     helper = {name for name in counts['edges']}
