@@ -33,7 +33,7 @@ The command takes the locks of the uses in the folder, and writes `held <uses>`.
 | `gave(handle)` | Gives back the lock of an open file, and closes it. |
 | `stated_temp()` | Gives the temporary folder that the system states, and not the one of this run. On Windows, it is `TEMP` of the user in the registry. On the other systems, it is `/tmp`. |
 | `machine()` | Gives the folder of the dump slots: `mc23t-locks` in `stated_temp()`. `MC23T_MACHINE` names a different folder, so that a test keeps out of the slots of the machine. |
-| `opened(name, place)` | Makes the folder and the file of a use if they are not there, and opens the file. It gives the modes for each user only in `folder()` and `machine()`. The file is in `place`, or in the folder of the locks when `place` is empty. |
+| `opened(name, place)` | Makes the folder and the file of a use if they are not there, and opens the file. It asks to make the file only if it is not there. Linux can refuse that flag for a file of a different user in `/tmp`. It gives the modes for each user only in `folder()` and `machine()`. The file is in `place`, or in the folder of the locks when `place` is empty. |
 | `run_lock(name)` | Gives the lock of a use for the threads of this run. |
 | `uses_locked(names, group, place)` | Takes the lock of each use, in the order of the names, and gives them back at the end. The locks are in `place`, or in the folder of the locks when `place` is empty. For each use, it first takes the lock of `run_lock`, so that only 1 thread of a run waits for the file of the use. While it waits for the file, it writes the line of a wait: `.toolchain/docs/test.py.md`, *The uses*. |
 | `add_wait(seconds)` | Adds the seconds of a wait to `WAITED`, the time that this run waited for other runs. |
