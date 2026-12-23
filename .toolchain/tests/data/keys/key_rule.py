@@ -35,7 +35,9 @@ from pathlib import Path
 # pic never counts a flag of MACROS, spelled sees no %:include and no #include that a backslash splits, system
 # counts no -D for the headers of zig, leading counts only a name with a leading _ and NDEBUG for them, forced finds
 # no forced header, forms finds only -include, after reads no -idirafter folder, embed sees no #embed, embeddir
-# reads no --embed-dir folder, and probesize keeps no digest of a file of __has_embed.
+# reads no --embed-dir folder, probesize keeps no digest of a file of __has_embed, literal finds no value of a macro,
+# quoted reads a comment mark in quotes, given sees no -D of a macro, comments finds no comment, and pch reads no
+# -include-pch.
 MACRO_NAMES = ('M1', 'M2', 'M3')
 UNUSED = ('U0', 'U1', 'U2')
 CODE = ('-fvisibility=hidden', '-falign-functions=16', '-falign-loops=16')
@@ -68,7 +70,9 @@ KINDS = {
     'embed': {'quote': ('other', None), 'dir': ('other', None), 'has': ('other', None), 'empty': ('other', None)},
     'assert': {'other': ('other', None)},
     'winapi': {'other': ('other', None)},
-    'macro': {'other': ('other', None)},
+    'macro': {'other': ('other', None), 'given': ('other', None), 'unset': ('same', 'share'),
+              'twice': ('other', None)},
+    'pch': {'header': ('other', None)},
     'spelled': {'digraph': ('other', None), 'spliced': ('other', None)},
     'own': {'same': ('same', 'split')},
     'mixed': {'any': (None, None)},
@@ -141,7 +145,16 @@ def drawn(draw, home, kind, edge):
     if kind == 'quote' and edge == 'other':
         source.append('#include "q.h"')
     if kind == 'macro':
-        source += ['#define NAMED "named.h"', '#include NAMED']
+        write(home / 'inc' / 'given.h', 'int given;\n')
+        write(home / 'inc' / 'tw.h', 'int tw_inc;\n')
+        write(home / 'alt' / 'tw.h', 'int tw_alt;\n')
+        source += {'other': ['const char *glob = "/*";', '#define NAMED "named.h"', '#include NAMED', '/* end */'],
+                   'given': ['#ifndef NAMED', '#define NAMED "named.h"', '#endif', '#include NAMED'],
+                   'unset': ['/*', '#define UNSET_H OTHER_H', '*/', '#ifdef UNSET_H', '#include UNSET_H', '#endif'],
+                   'twice': ['#define TWICE "tw.h"', '#include TWICE']}[edge]
+    if kind == 'pch':
+        write(home / 'pre.h', '#define PRE 1\nint pre_h;\n')
+        source.append('int pre = PRE;')
     if kind == 'spelled':
         write(home / 'inc' / 'd.h', 'int d_inc;\n')
         source.append('%:include <d.h>' if edge == 'digraph' else '#inc\\\nlude <d.h>')
@@ -174,6 +187,10 @@ def command(draw, kind, edge):
                  'macros': ['-imacros', 'macros.h']}[edge]
     if kind == 'after':
         line += ['-idirafter', 'late']
+    if kind == 'macro' and edge == 'given':
+        line.append('-DNAMED="given.h"')
+    if kind == 'pch':
+        line += ['-include-pch', 'pre.pch']
     if kind == 'embed':
         line += ['-std=c23', '--embed-dir=emb']
     line += ['-Iinc', '-Ialt']
@@ -243,8 +260,13 @@ def changed(draw, home, kind, edge, line):
         return added(line, '-DNDEBUG'), None
     if kind == 'winapi':
         return added(line, '-DNOMINMAX'), None
+    if kind == 'macro' and edge == 'twice':
+        at = line.index('-Iinc')
+        return line[:at] + ['-Ialt', '-Iinc'] + line[at + 2:], None
     if kind == 'macro':
-        return line, 'inc/named.h'
+        return line, {'other': 'inc/named.h', 'given': 'inc/given.h', 'unset': 'sys/orphan.h'}[edge]
+    if kind == 'pch':
+        return line, 'pre.h'
     if kind == 'spelled':
         return line, 'inc/d.h'
     return line, None
@@ -337,6 +359,28 @@ def texts(store, jobs, memo):
     return [memo[name] for name, _, _ in jobs]
 
 
+def precompiled(store, home):
+    # The precompiled header of the kind pch, kept by the zig, the place and the bytes of pre.h. A copy has the same
+    # bytes in each run, so the store finds the texts of the job.
+    whole = hashlib.sha256('\0'.join([store['zig'], store['version'], str(home)]).encode() + b'\0' +
+                           (home / 'pre.h').read_bytes())
+    kept = store['folder'].parent / 'pch' / (whole.hexdigest() + '.pch')
+    if kept.is_file():
+        shutil.copyfile(kept, home / 'pre.pch')
+        return
+    subprocess.run([store['zig'], 'cc'] + TARGET + ['-x', 'c-header', 'pre.h', '-o', 'pre.pch'], cwd=home,
+                   capture_output=True, env=dict(os.environ, ZIG_LOCAL_CACHE_DIR=str(kept.parent.parent / 'zig-cache')))
+    if not (home / 'pre.pch').is_file():
+        return
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile('wb', dir=kept.parent, suffix='.part', delete=False) as out:
+        out.write((home / 'pre.pch').read_bytes())
+    try:
+        os.replace(out.name, kept)
+    except PermissionError:
+        os.unlink(out.name)
+
+
 def each_mode(pool, modes, job):
     # The modes share the drawn files, and each mode keys them with its own rewrite.py in a thread of its own.
     return dict(zip(modes, pool.map(lambda mode: job(mode, modes[mode]), modes)))
@@ -367,9 +411,12 @@ def checked(modes, store, seed, work, reach, memo, pool):
     draw = random.Random(seed)
     pairs = []
     for kind, edges in KINDS.items():
-        for edge in edges:
+        # The precompiled header holds the place of its job, so each place needs a build of zig: 1 seed has it.
+        for edge in edges if kind != 'pch' or seed == store['first'] else ():
             home = work / str(seed) / ('%s-%s' % (kind, edge))
             drawn(draw, home, kind, edge)
+            if kind == 'pch':
+                precompiled(store, home)
             # The first word is the zig of the case, as in a dump: key_counted reads the names of its headers.
             line = [store['zig']] + command(draw, kind, edge)[1:]
             pairs.append({'kind': kind, 'edge': edge, 'home': home, 'line': line})
@@ -454,7 +501,18 @@ def cut(rewrite, scan, mode):
         split = scan.split
         scan.split = lambda root, flags: split(root, flags)[:3] + ([],)
     if mode == 'probesize':
-        rewrite.scan = replaced(scan, '            elif embed:\n', '            elif how == \'embed\':\n')
+        rewrite.scan = replaced(scan, '                elif embed:\n', '                elif how == \'embed\':\n')
+    if mode == 'literal':
+        scan.values_of = lambda name, path, memo: []
+    if mode == 'quoted':
+        scan.COMMENT = re.compile(rb'((?!))|/\*.*?\*/|//[^\n]*', re.S)
+    if mode == 'given':
+        rewrite.scan = replaced(scan, '    if names.keys() & {one.group()',
+                                '    if False and names.keys() & {one.group()')
+    if mode == 'comments':
+        scan.COMMENT = re.compile(rb'((?!))')
+    if mode == 'pch':
+        rewrite.scan = replaced(scan, '    if any(flag.startswith(PRECOMPILED) for flag in flags):', '    if False:')
 
 
 def replaced(module, old, new):
@@ -504,7 +562,8 @@ def main():
     failing = dict.fromkeys(modes, 0)
     memo = {}
     version = subprocess.run([zig, 'version'], capture_output=True, text=True).stdout.strip()
-    store = {'zig': zig, 'version': version, 'folder': Path(sys.argv[5]) / 'keys' / 'oracle', 'ran': 0, 'read': 0}
+    store = {'zig': zig, 'version': version, 'folder': Path(sys.argv[5]) / 'keys' / 'oracle', 'ran': 0, 'read': 0,
+             'first': seeds[0]}
     store['folder'].mkdir(parents=True, exist_ok=True)
 
     with concurrent.futures.ThreadPoolExecutor(len(modes)) as pool:

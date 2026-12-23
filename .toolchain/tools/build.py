@@ -213,11 +213,14 @@ def changed_in(root, tree, memo):
 
 
 def reach(root, source, flags, memo):
-    dirs, _, headers, embeds = scan.split(root, flags)
+    dirs, kept, headers, embeds = scan.split(root, flags)
     if not (root / source).is_file() or not all(path.is_file() for path in headers):
         return None
-    sets = [scan.reached(one, dirs, memo, embeds) for one in [scan.full(root / source)] + headers]
-    return None if None in sets else tuple(sorted({path for one in sets for path in one}))
+    starts = [scan.full(root / source)] + headers
+    sets = [scan.reached(one, dirs, memo, embeds) for one in starts]
+    if None in sets or scan.unscannable(starts, dirs, kept, memo, embeds):
+        return None
+    return tuple(sorted({path for one in sets for path in one}))
 
 
 def shaped(mine, number, memo):
