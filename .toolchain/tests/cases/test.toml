@@ -121,6 +121,20 @@ claims = { status_not = 0, has = ["tests/cases/alone.toml: the case alone has no
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/alone.toml"] } }
 
 [[case]]
+name = "a case whose apart is not true or false"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/apart_value.toml"] }
+claims = { status_not = 0, has = ["tests/cases/apart_value.toml: the case apart states apart 'yes', and it must be true or false"] }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/apart_value.toml"] } }
+
+[[case]]
+name = "a case with apart and no rows"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/apart_rows.toml"] }
+claims = { status_not = 0, has = ["tests/cases/apart_rows.toml: the case apart states apart, and it has no rows"] }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/apart_rows.toml"] } }
+
+[[case]]
 name = "a case that claims nothing"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/silent.toml"] }
@@ -1263,5 +1277,6 @@ rows = [
     { name = "a table lends its own slot to its worlds while it waits for them", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of parallel: [1-9][0-9]*"] }, false = "no-lend" },
     { name = "each world of the first pass takes a slot", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of parallel: [1-9][0-9]*"] }, false = "no-slot" },
     { name = "2 runs of the cases never get the same port", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of repeat: [1-9][0-9]*"] }, false = "ports" },
+    { name = "a table with apart runs no reverse order", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of apart: [1-9][0-9]*"] }, false = "apart" },
     { name = "a table whose rows have the same input still runs again in the reverse order", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of kept-shared: [1-9][0-9]*"] }, false = "kept-once" },
 ]

@@ -48,6 +48,8 @@ The other cases run `test.py` on a project in `{case}`. Their `folders` copy the
 | `false/puts.toml` | The case `puts` of `puts.toml`, with `files` that writes `gone.txt` too. |
 | `puts_folder.toml` and `false/puts_folder.toml` | The case `puts`, whose script puts the folder `gone` onto `b.txt`. Its `files` write `here.txt` and `gone/x.txt`. In `false/puts_folder.toml`, the script puts `gone/x.txt`. |
 | `silent.toml` | The case `silent`, which claims nothing. |
+| `apart_value.toml` | The case `apart`, with `apart = "yes"`. |
+| `apart_rows.toml` | The case `apart`, with `apart = true` and no `rows`. |
 | `colour.toml` | The case `colour`, which has the key `colour`. |
 | `signals.py` | A program that writes `ready`, reads a line, and writes `done`. It writes `paused` before `done` if 1 second went by after `ready`. It writes each line with no buffer, so a signal that comes during a write cannot make a write inside a write. |
 | `signals.py`, the signals | For each signal, `signals.py` writes `got <signal>`. After a hang-up it ends with 0. If it cannot write `done`, it ends with 3. |
@@ -142,6 +144,8 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | a script that closes the output | The script closes the output after `ready`, thus `signals.py` ends with 3. | The script closes nothing. |
 | a step with no wait that pauses | The second step has no `wait`, and pauses 2 seconds. The output has `paused`. | No second step. |
 | a case with no false variant | `test` stops: `the case alone has no false variant`. | `false/alone.toml`: `alone` has a false variant. |
+| a case whose apart is not true or false | `test` stops: `the case apart states apart 'yes', and it must be true or false`. | `false/apart_value.toml`: `apart` has no `apart`. |
+| a case with apart and no rows | `test` stops: `the case apart states apart, and it has no rows`. | `false/apart_rows.toml`: `apart` has no `apart`. |
 | a case that claims nothing | `test` stops: `the case silent claims nothing`. | `false/silent.toml`: `silent` claims the status 0. |
 | a case with a key that no case has | `test` stops: `a case has no key colour`. | `false/colour.toml`: no `colour`. |
 | a signal that is not known | `test` stops: `the case unknown sends stop`. | `false/unknown_signal.toml`: `unknown` sends `interrupt`. |
@@ -351,6 +355,7 @@ A table with `alone` or with 1 world makes no pool. Each world takes a slot, and
 The rule `the reverse order`: `tabled` with a stand-in of `run_copies` starts the command 1 time in the order of the table and 1 time in the reverse order.
 A row that needs the state of an earlier row fails ` in the reverse order`. The programs count rows, keep a memo, or keep no state.
 Half of the tables give each row the same input, as the rule programs do with `kept`.
+A third of the tables state `apart = true`. Such a table starts the command only 1 time, in its order, and gives the verdicts of that run.
 
 The rule `the ports`: `free_port` with a stand-in of `bound` that gives a port again gives a new port for each call.
 
@@ -365,4 +370,5 @@ The rule `the ports`: `free_port` with a stand-in of `bound` that gives a port a
 | a table lends its own slot to its worlds while it waits for them | `no-lend` |
 | each world of the first pass takes a slot | `no-slot` |
 | 2 runs of the cases never get the same port | `ports` |
+| a table with apart runs no reverse order | `apart` |
 | a table whose rows have the same input still runs again in the reverse order | `kept-once` |

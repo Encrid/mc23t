@@ -20,7 +20,7 @@ WAIT = 0.2
 NAME = re.compile(r'\{([a-z_][a-z0-9_]*)(?::([^{}]*))?\}')
 KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
         'case': {'name', 'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold',
-                 'claims', 'false', 'alone',
+                 'claims', 'false', 'alone', 'apart',
                  'ignore', 'rows', 'sweep', 'process', 'systems', 'needs', 'seeds'},
         'row': {'name', 'in', 'claims', 'false', 'refused'},
         'claim of a row': {'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output', 'refused'},
