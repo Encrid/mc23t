@@ -555,7 +555,7 @@ Put the hold before the lock of the thread that waits. Else the other thread can
 | `python project.py test --copies <number>` | Runs this number of copies of each case at the same time. Each copy must pass. |
 | `python project.py test --build` | Builds each artifact, the test ones too, and runs no case. It also builds the tree of `fail` when a case of the run, or its false variant, states `fail`, `sweep` or `hold`. Thus the run of the cases builds nothing in its time. |
 | `python project.py test --build --branches --leaks` | Builds the trees of `--branches` and `--leaks` too. |
-| `python project.py test --target <target> --build` | Builds a target that does not run here, with its trees, and runs no case. Before a pull request, a project runs it for each target of CI that does not run here: `docs/contributing/pull_request.md`. |
+| `python project.py test --target <target> --build` | Builds a target that does not run here, with its trees, and runs no case. Before a pull request, a project runs it for each target of CI that does not run here, after `python project.py fetch --target <target>`: `docs/contributing/pull_request.md`. |
 | `python project.py test --workers <number>` | Runs this number of cases at the same time. With 1, the cases run one after the other. |
 | `python project.py test --rounds <number>` | Runs all the cases this number of times, one round after the other. |
 
@@ -584,7 +584,7 @@ Thus the pull request of a release finds no new fault. `workflows.py` checks tha
 | `python project.py test --toolchain` | Only in `mc23t`, on each target of the toolchain. |
 | `python project.py test --toolchain --break --masks all` | Only in `mc23t`, on a pull request into `main`. |
 
-A machine runs the commands of its own target. For each other target, it runs only the 2 commands with `--build`.
+A machine runs the commands of its own target. For each other target, it runs `python project.py fetch --target <target>`, then only the 2 commands with `--build`.
 They build each artifact and the trees of the gates. Thus a fault of the code of a different target shows before CI.
 A machine of a different system than `x86_64-linux-gnu` cannot run `test --sanitize`. CI runs it on each pull request into `dev`, so it finds nothing new on `main`.
 
