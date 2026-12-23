@@ -7,6 +7,12 @@ name = "ender"
 kind = "program"
 sources = ["src/*.c"]
 
+[[artifact]]
+name = "steady"
+kind = "program"
+sources = ["src/*.c"]
+defines = ["STEADY"]
+
 [test]
 timeout = 60
 copies = 1
@@ -14,7 +20,7 @@ copies = 1
 [[branches.exception]]
 rule = "branches"
 path = "src/ender.c"
-line = 23
+line = 36
 col = 13
 side = "macro"
 why = "The macro PICK holds the whole ternary, so its test has no place for a probe."

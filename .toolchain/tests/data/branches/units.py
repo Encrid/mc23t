@@ -17,7 +17,8 @@ BRACE = 7
 LEFT_BARE = ('leaf', 'not', 'paren', 'same', 'wrap', 'twice', 'limit')
 KINDS = ['if', 'while', 'do', 'for', 'for-empty', 'ternary', 'logical', 'stripped', 'case', 'default', 'case-colon',
          'static', 'sizeof', 'global', 'header', 'outside', 'prototype', 'same-begin', 'same-end', 'macro-whole',
-         'macro-object', 'macro-partial', 'macro-written', 'macro-other', 'ifpos', 'cxx', 'wasm', 'guard']
+         'macro-object', 'macro-partial', 'macro-written', 'macro-other', 'ifpos', 'cxx', 'wasm', 'guard',
+         'decided', 'enum-decided', 'one-runtime', 'const-runtime']
 CUTS = {
     'no-depth': ('branches', "((begin, 1, depth), prefix + '(('), ((end, 0, -depth),",
                  "((begin, 1, 0), prefix + '(('), ((end, 0, 0),"),
@@ -36,12 +37,16 @@ CUTS = {
                     "named, int) else at))", '        pass'),
     'no-edge': ('branches', "        end = self.called(path, end) if rewrite.is_macro(ends.get('end')) else end",
                 '        end = end'),
-    'no-partial': ('branches', "        if 'macro' in (begin, end) or self.partial(node):",
+    'no-partial': ('branches', "        if 'macro' in (begin, end) or (not fixed and self.partial(node)):",
                    "        if 'macro' in (begin, end):"),
     'no-arg-edge': ('branches', "        if at == 'macro' and 'offset' in loc['expansionLoc']:", '        if False:'),
     'no-inward': ('branches', '        if self.inward(begin):\n            return',
                   '        if False:\n            return'),
     'no-macro-function': ('branches', "            self.skip(begin, 'function')", '            pass'),
+    'no-fixed': ('branches', '        fixed = self.fixed(node)', '        fixed = False'),
+    'any-leaf': ('branches', 'all(self.fixed(kid) for kid in kids)', 'any(self.fixed(kid) for kid in kids)'),
+    'any-variable': ('branches', "named.get('id') in self.constants", 'bool(named)'),
+    'no-enum': ('branches', "named.get('kind') == 'EnumConstantDecl' or ", ''),
     'cxx-map': ('branches', '#if !defined(__wasm__) && !defined(__cplusplus)', '#if !defined(__wasm__)'),
 }
 
@@ -64,6 +69,7 @@ class Unit:
         self.functions = []
         self.makes = []
         self.gaps = {}
+        self.held = {}
 
     def number(self):
         self.count += 1
@@ -126,7 +132,35 @@ def expression(kind, node, tokens, kids=()):
     return {'kind': kind, 'node': node, 'tokens': tokens, 'kids': list(kids)}
 
 
+def reference(unit, name, token):
+    kind, one = unit.held[name]
+    return unit.node('ImplicitCastExpr', token, token, [unit.node('DeclRefExpr', token, token, referencedDecl={
+        'id': one, 'kind': kind, 'name': name})])
+
+
+def flagged(unit):
+    name = ['CFLAG', 'CFLAG', 'EFLAG', 'KFLAG', '7'][unit.draws(5)]
+    first = unit.word(name)
+    held = unit.node('IntegerLiteral', first, first) if name == '7' else reference(unit, name, first)
+    fixed = name != 'KFLAG'
+    unit.seen.add({'EFLAG': 'enum-decided', 'KFLAG': 'const-runtime'}.get(name, 'decided'))
+    if unit.draws(2):
+        return dict(expression('leaf', held, [first]), fixed=fixed)
+    sign = unit.word('+')
+    if unit.draws(2):
+        last = unit.word('1')
+        more = unit.node('IntegerLiteral', last, last)
+    else:
+        last = unit.word('x0')
+        more, fixed = unit.node('ImplicitCastExpr', last, last, [unit.node('DeclRefExpr', last, last)]), False
+        unit.seen.add('one-runtime')
+    node = unit.node('BinaryOperator', first, last, [held, more], opcode='+')
+    return dict(expression('leaf', node, [first, sign, last]), fixed=fixed)
+
+
 def leaf(unit, simple=False):
+    if not simple and unit.draws(4) == 0:
+        return flagged(unit)
     name = unit.word('x%d' % unit.draws(2))
     held = unit.node('ImplicitCastExpr', name, name, [unit.node('DeclRefExpr', name, name)])
     if simple or unit.draws(3) == 0:
@@ -536,11 +570,29 @@ def other_item(unit, kind):
     return unit.node('VarDecl', first, last, [value['node']], loc=name['loc'])
 
 
+def flags_of(unit):
+    found = []
+    for name, kind, more in (('CFLAG', 'VarDecl', {'constexpr': True}), ('KFLAG', 'VarDecl', {}),
+                             ('EFLAG', 'EnumConstantDecl', {})):
+        first, value = unit.word(name), unit.word('1')
+        unit.put('\n')
+        one = unit.node(kind, first, value, [unit.node('IntegerLiteral', value, value)], loc=first['loc'], **more)
+        unit.held[name] = (kind, one['id'])
+        found.append(one if kind == 'VarDecl' else unit.node('EnumDecl', first, value, [one]))
+    return found
+
+
+def decides(one):
+    if one['kind'] in ('leaf', 'other') or not one['kids']:
+        return one.get('fixed', False)
+    return all(decides(kid) for kid in one['kids'])
+
+
 def unit_made(draw):
     unit = Unit(draw)
     unit.path = HEAD
     unit.define('HBODY')
-    top = [plain_function(unit) for _ in range(unit.draws(3))]
+    top = flags_of(unit) + [plain_function(unit) for _ in range(unit.draws(3))]
     unit.path = MAIN
     unit.put('#include "w.h"\n')
     for name in ('SAME', 'WRAP', 'TWICE', 'LIMIT', 'PICK', 'BOTH', 'IFPOS', 'MAKE'):
@@ -590,7 +642,7 @@ def condition_edge(test):
 def unit_wanted(one):
     unit, texts = one['unit'], one['texts']
     edits, gaps, seen = {}, {path: dict(table) for path, table in unit.gaps.items()}, set(unit.seen)
-    pairs = {}
+    pairs, decided = {}, {}
     for path, opened, name, kids in unit.functions:
         edits.setdefault(path, {})[('function', opened)] = ('function', opened + 1, name)
         found = []
@@ -599,7 +651,9 @@ def unit_wanted(one):
         for test in found:
             ids, calls = {token['id'] for token in test['tokens']}, [token['call'] for token in test['tokens']
                                                                      if token['call']]
-            if all(call['tokens'] <= ids for call in calls):
+            if decides(test):
+                decided.setdefault(path, set()).add(condition_edge(test))
+            elif all(call['tokens'] <= ids for call in calls):
                 begin, end = condition_edge(test)
                 edits[path][('condition', begin, end)] = ('condition', begin, end)
                 pairs.setdefault(path, []).append((begin, end))
@@ -618,7 +672,7 @@ def unit_wanted(one):
         seen |= {'same-end'} if len({one[1] for one in found}) < len(found) else set()
     seen |= {'cxx', 'wasm'} if MAIN in edits else set()
     seen |= {'guard'} if HEAD in edits else set()
-    want = {'edits': edits, 'gaps': gaps, 'pairs': pairs, 'texts': texts}
+    want = {'edits': edits, 'gaps': gaps, 'decided': decided, 'pairs': pairs, 'texts': texts}
     return want, sorted(seen & set(KINDS))
 
 
@@ -647,6 +701,8 @@ def unit_compared(mods, folder):
         got = {path: {key: value[:3] if value[0] == 'condition' else value for key, value in table.items()}
                for path, table in probing.edits.items()}
         faults = [] if got == want['edits'] else ['the probes differ: %s' % differed(got, want['edits'])]
+        faults += [] if probing.decided == want['decided'] else ['it leaves out %r, not %r' % (probing.decided,
+                                                                                              want['decided'])]
         faults += [] if probing.skips == want['gaps'] else ['the gaps are %r, not %r' % (probing.skips, want['gaps'])]
         if faults:
             return faults

@@ -35,6 +35,7 @@ The first exemption that matches an unreached outcome or a branch in a macro exc
 | `all-reached` | Each outcome is reached. |
 | `true`, `false`, `function`, `case` | An unreached outcome of that side. |
 | `gap` | A branch in a macro that no exemption excuses. |
+| `decided` | A condition that the build decides. |
 | `exempt-outcome`, `exempt-gap`, `exempt-whole` | An exemption excuses an outcome, a branch in a macro, or each branch in a macro of its file. |
 | `may-reach` | An exemption with `may_reach = true` names a reached outcome. |
 | `stale` | An exemption excuses nothing. |
@@ -47,6 +48,8 @@ The first exemption that matches an unreached outcome or a branch in a macro exc
 | `no-unreached` | No outcome is unreached. |
 | `side-bit` | A function or a label reads the bit of the false side. |
 | `no-gaps` | No branch in a macro gives a line. |
+| `no-decided-line` | The report does not count the conditions that the build decides. |
+| `decided-is-gap` | A condition that the build decides is a branch that is not measured. |
 | `no-excuse` | No exemption excuses an outcome. |
 | `no-macro-excuse` | No exemption excuses a branch in a macro. |
 | `no-whole` | An exemption of the side `macro` with no line excuses nothing. |
@@ -84,12 +87,13 @@ With no flag, `measured` of `test.py` goes on to build the tree. A stand-in of `
 
 For each seed, `walk` makes 12 translation units with `.toolchain/tests/data/branches/units.py`. Each unit is the text of `src/w.c` and `src/w.h`, and the syntax tree of clang in JSON that the text gives.
 `units.py` writes the text and the tree together, so each node has the offsets of its tokens. A token of a macro has a `spellingLoc` and an `expansionLoc`, as in a dump of clang.
-`src/w.c` defines the macros `SAME`, `WRAP`, `TWICE`, `LIMIT`, `PICK`, `BOTH`, `IFPOS` and `MAKE`. `src/w.h` defines `HBODY`, and can hold functions.
+`src/w.c` defines the macros `SAME`, `WRAP`, `TWICE`, `LIMIT`, `PICK`, `BOTH`, `IFPOS` and `MAKE`. `src/w.h` defines `HBODY`, and can hold functions. It declares the `constexpr` variable `CFLAG`, the variable `KFLAG` and the `enum` constant `EFLAG`.
 The functions hold `if`, `while`, `do`, `for`, `switch`, assignments, local and `static` variables, `sizeof`, calls and blocks. The conditions hold `&&`, `||`, `!`, parentheses, `?:` and calls of the macros.
 The unit also holds prototypes, a global variable, a function of `/usr/include/sys.h`, and calls of `MAKE` and `HBODY` that write functions.
 
 The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 - `walked` gives a probe for each function of `src`, each label, each call of `MAKE`, and each condition. A condition is the test of a decision, or an operand of `&&` or `||` that is not itself such a test.
+- A condition gets no probe if each of its leaves is a literal, `EFLAG` or `CFLAG`. `walked` keeps its place. A condition with `KFLAG` or `x0` in it keeps its probe.
 - A condition that holds each token of each call of a macro that it touches gets a probe. Its probe starts at the name of a call, and ends after the `)` of the call, or after the name of `LIMIT`.
 - A condition that holds only a part of a call is not measured, at the name of the call. So is a function whose body `HBODY` of a different file writes.
 - `probed_text` gives the text with each probe, and the text without the probes is the same text. The probes of the conditions nest as the conditions do.
@@ -103,6 +107,8 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 | `case`, `default`, `case-colon` | Labels, and a constant of a label that holds a `:`. |
 | `static`, `sizeof`, `global` | A constant part, and a variable outside a function. |
 | `header`, `outside`, `prototype` | A function of `src/w.h`, of a file outside the project, and with no body. |
+| `decided`, `enum-decided` | A leaf with a literal or `CFLAG`, or with `EFLAG`. |
+| `one-runtime`, `const-runtime` | A leaf that adds `x0` to one of these, and a leaf with `KFLAG`. |
 | `same-begin`, `same-end` | 2 probes that start or end at 1 place. |
 | `macro-whole`, `macro-object`, `macro-partial`, `ifpos` | A condition that holds a whole call, that ends in `LIMIT`, or that holds a part of a call. |
 | `macro-written`, `macro-other` | A function that `MAKE` or `HBODY` writes. |
@@ -114,6 +120,10 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 | `no-logical` | The operands of `&&` and `||` are not conditions. |
 | `no-strip` | A test does not look through parentheses, casts and `!`. |
 | `no-unmeasured` | The constant parts get probes. |
+| `no-fixed` | Each condition gets a probe. |
+| `no-enum` | An `enum` constant is a runtime leaf. |
+| `any-leaf` | A condition with 1 decided leaf gets no probe. |
+| `any-variable` | Each variable is a decided leaf. |
 | `no-decided` | The test of `if`, of `while` and of `?:` is not a condition. |
 | `no-do`, `no-for` | The wrong child is the test of `do` or of `for`. |
 | `no-label` | A label gets its probe at the first `:` after `case`. |
@@ -130,7 +140,7 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it is 1 input in 10, and each other sort is 3 in 10:
 - `gets_probes`, with generated parts, paths, named parts and a function of the claimed files. The rule: a file gets probes only if it is claimed, and, with named parts, if it is a file of `src` or `include` of a named part.
 - `group_filter` of `scope.py`, with generated groups and their `code`. A stand-in of `groups` gives the groups. The rule: a file is measured only if a group tests it and each group that tests it is named.
-- `written`, on the 4 files of `{case}/row<n>/root`, with generated probes and layers. The row writes these files 1 time. The rule: a probed file holds its probes, its part of the hits and its layer. A file with a layer and no probes holds its layer, and each other file is a copy. 2 probed files never share the names of their probes.
+- `written`, on the 4 files of `{case}/row<n>/root`, with generated probes and layers. The row writes these files 1 time. The rule: a probed file holds its probes, its part of the hits and its layer. A file with a layer and no probes holds its layer, and each other file is a copy. 2 probed files never share the names of their probes. A condition that has a probe is not in the list of the conditions that the build decides.
 - `measured` of `test.py`, with stand-ins of `probed_tree`, `test`, `swept` and `report_branches`. The rule: the file of the hits has 2 zero bytes for each probe, and 2 for a probed file with no probe. `C23_BRANCHES` names the file while the cases run, and the stand-in of `test` reads both. With `--group`, the run writes `branches: measured the code of the groups <groups>`. With `--part` or `--group`, it keeps only the exemptions of the probed files.
 
 | Kind | Input |
@@ -138,6 +148,7 @@ For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it
 | `full-run`, `part-in`, `part-out`, `claimed-out` | A run with no part, a file of a named part or of no named part, and a file that is not claimed. |
 | `nested-part`, `test-file` | A file of the part `app/ui` in the part `app`, and a file of `tests`. |
 | `group-none`, `group-some`, `group-all` | A file whose groups are named: none, some, or each one. |
+| `decided-once`, `decided-each` | A condition that some builds decide, and one that each build decides. |
 | `probed`, `probed-layer`, `layer-only`, `plain-copy`, `two-headers` | The files of `written`. |
 | `group-line`, `part-named`, `scoped-out`, `whole-exemptions`, `hits` | The runs of `measured`: a run of groups, of parts, a run that drops an exemption, a full run with exemptions, and a run with probes. |
 
@@ -147,6 +158,7 @@ For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it
 | `no-named-part` | Each file gets probes in a run of parts. |
 | `no-full` | A run with no part probes no file. |
 | `any-group` | A file is measured when 1 group that tests it is named, as before the fix. |
+| `decided-hides` | The report counts a condition that only some builds decide. |
 | `no-layer` | A file with no probes loses its layer. |
 | `one-prefix` | Each header gets the names of the probes of a source. |
 | `no-group-line` | The run does not name the measured groups. |
@@ -176,16 +188,17 @@ Each of these folders holds a copy of its input. Each dump has the parts of each
 | --- | --- |
 | `empty` | A project with no source and no case. |
 | `loaded` | The library `chooser`, with one condition, and the test program `loader` that opens it, calls it and closes it. The case `both` calls it with 1 and with 0. The case `one` calls it with 1. `chooser` embeds `data/limit.txt` with `#embed`, through the file artifact `limit.txt`. Thus its dump needs `--embed-dir`. |
-| `ended` | The program `ender`. With the argument `exit` it ends with `_Exit(1)`, with a different argument it calls `abort`, and with no argument it ends with 0. Its three cases run the three paths. |
+| `ended` | The program `ender`. With the argument `exit` it ends with `_Exit(1)`, with a different argument it calls `abort`, and with no argument it ends with 0. Its three cases run the three paths. `steady` is the same source with `STEADY`, which makes `level` a `constexpr` variable. |
 | `named` | The C program `told`, with its own `static void tell`, a name of `io.h`. The C++ program `mixed`, which includes the probed header `sign.h` of `told`. Its kind `cxx_program` compiles with `-std=c++17 -Wall -Wextra -Werror`. 3 cases of `told` and 1 case of `mixed` reach each outcome. |
 
 `ender` also holds 3 forms of a macro that the rule `walk` writes by hand. Thus a real dump of clang and a real build check them.
 `MAKE` writes the function `started`. `WRAP(count > 1)` is a whole call in a condition, and the paths of `_Exit` and `abort` make it true.
+`LOUD` and `LOWEST > 1` have no probe. `level > LOWEST` keeps its probe, because `ender` does not decide it.
 `PICK(count)` holds the whole `?:`, so its test is not measured. An exemption of the side `macro` excuses it.
 
 | Case | Claim | False variant |
 | --- | --- | --- |
 | a probed file can have a function with a name of io.h | `test` on `named` builds the C and the C++ program with probes, and writes `branches: 9 outcomes, 9 reached`. With the header of `main` before this fix, the build of `told` stops on `tell` on Windows. | `-k mixed`, thus only the C++ case runs. |
-| branches of a project with no source | `test` writes `branches: 0 outcomes, 0 reached`, and ends with 0. | `--root` of `ended`, which has 8 outcomes. |
-| an outcome stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 8 outcomes, 8 reached, 1 exempt`, and ends with 0. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
+| branches of a project with no source | `test` writes `branches: 0 outcomes, 0 reached`, and ends with 0. | `--root` of `ended`, which has 10 outcomes. |
+| an outcome stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 10 outcomes, 10 reached, 1 exempt`, and ends with 0. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
 | a closed library keeps its outcomes | `test` writes `branches: 3 outcomes, 3 reached`, and ends with 0. On macOS this needs the constructor that keeps the library mapped. The dump and the build of `chooser` find `limit.txt`. | `-k one`, thus the condition is never false. |
