@@ -35,10 +35,6 @@ name = "C23_TEST"
 why = "test.py marks each case that it runs, so that C23_PHASES_CUT works only inside a case"
 
 [[read]]
-name = "C23_FREE_MEMORY"
-why = "a run can state the free memory of the machine to build.py in place of the count of the system"
-
-[[read]]
 name = "GIT_EDITOR"
 why = "git gives the hook of a commit the editor; commits.py reads it to know a commit with no editor"
 
@@ -61,10 +57,6 @@ why = "the agreement check reads its event on GitHub Actions"
 [[read]]
 file = ".toolchain/tools/build.py"
 why = "build.py gives zig the cache folders ZIG_GLOBAL_CACHE_DIR and ZIG_LOCAL_CACHE_DIR, which it set itself before"
-
-[[set]]
-name = "C23_FREE_MEMORY"
-why = "the cases of build.py state the free memory, so that their outcome does not depend on the machine"
 
 [[set]]
 name = "PATH"
