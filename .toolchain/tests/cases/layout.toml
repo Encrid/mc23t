@@ -58,187 +58,39 @@ claims = { status = 1, line = ["notes.txt: the layout does not allow this file"]
 false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
 
 [[case]]
-name = "a file of the runtime that is no source"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/.toolchain/runtime/notes.txt" = "" }
-claims = { status = 1, line = [".toolchain/runtime/notes.txt: the layout does not allow this file"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/fixed/.toolchain/runtime/notes.c" = "" } }
+name = "for each generated project and set of paths, layout.faults needs the files of the rule and allows only the paths of the rule"
+run = ["{python}", "{root}/.toolchain/tests/data/layout/rules.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0 }
+rows = [
+    { name = "a file that the layout needs is a fault when it is not there", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-needed" },
+    { name = "a project without cla, license or workflows needs none of their files", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-without" },
+    { name = "a file that [check] files names is needed", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-files" },
+    { name = "each part with a folder needs its readme in docs/usage", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-readmes" },
+    { name = "the folder .toolchain/tools is needed, and no other folder", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-folder" },
+    { name = "a part that uses a part that is not there stops with its text", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-parts-check" },
+    { name = "a path that the layout does not allow is a fault", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of runtime: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed no-allow" },
+    { name = "third_party holds any path", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of runtime: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed no-third" },
+    { name = "a file in a folder of [check] folders is allowed", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of runtime: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed no-inside" },
+    { name = "a guide that [check] guides names is allowed", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of runtime: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed no-guides" },
+    { name = "a file of the runtime that is no source of C is not allowed", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of runtime: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed loose-runtime" },
+    { name = "an extra document in docs/contributing is not allowed, and a document elsewhere in docs is", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of runtime: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed loose-docs" },
+]
 
 [[case]]
-name = "a file that the layout needs"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" }
-claims = { status = 1, line = ["LICENSES/AGPL-3.0-only.txt: the layout needs this file"] }
-false = { files = { "{case}/project/LICENSES/AGPL-3.0-only.txt" = "" } }
-
-[[case]]
-name = "the guide of the needs that the layout needs"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" }
-claims = { status = 1, line = ["docs/contributing/needs.md: the layout needs this file"] }
-false = { files = { "{case}/project/docs/contributing/needs.md" = "" } }
-
-[[case]]
-name = "the guide of the decisions that the layout needs"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" }
-claims = { status = 1, line = ["docs/contributing/decisions.md: the layout needs this file"] }
-false = { files = { "{case}/project/docs/contributing/decisions.md" = "" } }
-
-[[case]]
-name = "the folder that the layout needs"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" }
-claims = { status = 1, line = [".toolchain/tools/: the layout needs this folder"], lacks = ["src/: the layout needs this folder"] }
-false = { files = { "{case}/project/.toolchain/tools/a.py" = "" } }
-
-[[case]]
-name = "a source without its document"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/src/a.c" = "" }
-claims = { status = 1, line = ["src/a.c: no document docs/intern/a.c.md"] }
-false = { files = { "{case}/project/docs/intern/a.c.md" = "# src/a.c\n" } }
-
-[[case]]
-name = "a header without its document"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/include/a.h" = "" }
-claims = { status = 1, line = ["include/a.h: no document docs/extern/a.h.md"] }
-false = { files = { "{case}/project/docs/extern/a.h.md" = "# include/a.h\n" } }
-
-[[case]]
-name = "a header of C++ without its document"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/include/a.hpp" = "" }
-claims = { status = 1, line = ["include/a.hpp: no document docs/extern/a.hpp.md"] }
-false = { files = { "{case}/project/docs/extern/a.hpp.md" = "# include/a.hpp\n" } }
-
-[[case]]
-name = "a document without its file"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/docs/intern/gone.c.md" = "# src/gone.c\n" }
-claims = { status = 1, line = ["docs/intern/gone.c.md: no file has this document"] }
-false = { files = { "{case}/project/src/gone.c" = "" } }
-
-[[case]]
-name = "a document in the wrong folder"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/src/a.c" = "", "{case}/project/docs/intern/a.c.md" = "# src/a.c\n", "{case}/project/docs/extern/a.c.md" = "# src/a.c\n" }
-claims = { status = 1, line = ["docs/extern/a.c.md: no file has this document"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/fixed/src/a.c" = "", "{case}/fixed/docs/intern/a.c.md" = "# src/a.c\n" } }
-
-[[case]]
-name = "the documents of a part are in the folders of the part"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/include/video/video.h" = "", "{case}/project/docs/extern/video/video.h.md" = "# include/video/video.h\n", "{case}/project/src/video/window.c" = "", "{case}/project/docs/intern/video/window.c.md" = "# src/video/window.c\n", "{case}/project/src/mouse/window.c" = "", "{case}/project/docs/intern/mouse/window.c.md" = "# src/mouse/window.c\n" }
-claims = { status = 1, line = ["LICENSES/AGPL-3.0-only.txt: the layout needs this file"], lacks = ["video", "mouse"] }
-false = { files = { "{case}/project/docs/intern/mouse/window.c.md" = "# src/video/window.c\n" } }
-
-
-[[case]]
-name = "a part with no readme"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n" }
-claims = { status = 1, line = ["docs/usage/a.md: the layout needs this file"] }
-false = { files = { "{case}/project/docs/usage/a.md" = "# A\n\nA part.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n" } }
-
-[[case]]
-name = "a part that uses a part that is not there"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = [\"hash\"]\nthird_party = []\n", "{case}/project/docs/usage/a.md" = "# A\n\nA part.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n" }
-claims = { status = 1, line = ["layout.py: no part hash; the parts: a"] }
-false = { files = { "{case}/project/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n" } }
-
-[[case]]
-name = "a file of docs outside contributing, extern, intern and tools is allowed"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n", "{case}/project/docs/usage/a.md" = "# A\n\nA part.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n", "{case}/project/docs/notes/plan.md" = "# Plan\n", "{case}/project/docs/notes/map.svg" = "<svg/>\n" }
-claims = { status = 1, lacks = ["the layout does not allow this file", "no file has this document"] }
-false = { files = { "{case}/project/docs/contributing/plan.md" = "# Plan\n" } }
-[[case]]
-name = "an extra document in docs"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/docs/contributing/notes.md" = "" }
-claims = { status = 1, line = ["docs/contributing/notes.md: the layout does not allow this file"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
-
-[[case]]
-name = "the first line of a document"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/src/a.c" = "", "{case}/project/docs/intern/a.c.md" = "# a.c\n" }
-claims = { status = 1, line = ["docs/intern/a.c.md: the first line is not # src/a.c"] }
-false = { files = { "{case}/project/docs/intern/a.c.md" = "# src/a.c\n" } }
-
-[[case]]
-name = "a name that is not in snake_case"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/src/Notes.c" = "" }
-claims = { status = 1, line = ["src/Notes.c: 'Notes.c' is not in snake_case"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/fixed/src/notes.c" = "" } }
-
-[[case]]
-name = "a compiled file"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/src/sample.o" = "" }
-claims = { status = 1, line = ["src/sample.o: a compiled or temporary file"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/fixed/src/sample.c" = "" } }
-
-[[case]]
-name = "an empty folder"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/include/.gitkeep" = "", "{case}/project/src/.gitkeep" = "", "{case}/project/tools/.gitkeep" = "", "{case}/project/docs/extern/.gitkeep" = "", "{case}/project/docs/intern/.gitkeep" = "" }
-claims = { status = 1, lacks = [".gitkeep"] }
-false = { files = { "{case}/project/notes/.gitkeep" = "" } }
-
-[[case]]
-name = "a file of tests"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/tests/Any Name.txt" = "" }
-claims = { status = 1, lacks = ["Any Name.txt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/fixed/src/Any Name.txt" = "" } }
-
-[[case]]
-name = "a tool without its document"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/tools/a.py" = "" }
-claims = { status = 1, line = ["tools/a.py: no document docs/tools/a.py.md"] }
-false = { files = { "{case}/project/docs/tools/a.py.md" = "# tools/a.py\n" } }
-
-[[case]]
-name = "a document of a tool that is not there"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/docs/tools/gone.py.md" = "# tools/gone.py\n" }
-claims = { status = 1, line = ["docs/tools/gone.py.md: no file has this document"] }
-false = { files = { "{case}/project/tools/gone.py" = "" } }
-
-[[case]]
-name = "a guide that [check] guides names"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nguides = [\"timings.md\"]\n", "{case}/project/docs/contributing/timings.md" = "" }
-claims = { status = 1, lacks = ["docs/contributing/timings.md"] }
-false = { files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
-
-[[case]]
-name = "third_party holds anything"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/third_party/sample/tool.exe" = "" }
-claims = { status = 1, lacks = ["tool.exe"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/fixed/sample/tool.exe" = "" } }
-
-[[case]]
-name = "a file that [check] files needs"
-run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "files"]
-claims = { status = 1, line = ["plugin.json: the layout needs this file"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "files", "plugin.json"] }
-
-[[case]]
-name = "a file in a folder of [check] folders"
-run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "folders", "content/maps/one.map"]
-claims = { status = 0, line = ["no fault"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "none", "content/maps/one.map"] }
-
-[[case]]
-name = "a project without cla needs no cla.md"
-run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "without"]
-claims = { status = 0, line = ["no fault"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/layout/checked.py", "{root}/.toolchain/tools", "{case}/project", "none"] }
+name = "for each generated set of paths, layout.faults gives the faults of the names, of the compiled files and of the documents of the rule"
+run = ["{python}", "{root}/.toolchain/tests/data/layout/rules.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0 }
+rows = [
+    { name = "a name that is not in snake_case is a fault", in = "names", claims = { matches = ["the names: [0-9]+ seeds, 0 fail", "the forced names: 0 faults", "the reach of clean: [1-9][0-9]*", "the reach of dotted: [1-9][0-9]*", "the reach of reuse: [1-9][0-9]*", "the reach of snake: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "names no-snake" },
+    { name = "the dotted names of git and of the toolchain are not in snake_case, and are allowed", in = "names", claims = { matches = ["the names: [0-9]+ seeds, 0 fail", "the forced names: 0 faults", "the reach of clean: [1-9][0-9]*", "the reach of dotted: [1-9][0-9]*", "the reach of reuse: [1-9][0-9]*", "the reach of snake: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "names no-dotted" },
+    { name = "the files of REUSE keep their names", in = "names", claims = { matches = ["the names: [0-9]+ seeds, 0 fail", "the forced names: 0 faults", "the reach of clean: [1-9][0-9]*", "the reach of dotted: [1-9][0-9]*", "the reach of reuse: [1-9][0-9]*", "the reach of snake: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "names no-reuse" },
+    { name = "a name in third_party is not checked", in = "names", claims = { matches = ["the names: [0-9]+ seeds, 0 fail", "the forced names: 0 faults", "the reach of clean: [1-9][0-9]*", "the reach of dotted: [1-9][0-9]*", "the reach of reuse: [1-9][0-9]*", "the reach of snake: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "names no-third" },
+    { name = "a compiled or temporary file is a fault", in = "made", claims = { matches = ["the made: [0-9]+ seeds, 0 fail", "the reach of clean: [1-9][0-9]*", "the reach of compiled: [1-9][0-9]*", "the reach of temporary: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "made no-made" },
+    { name = "a compiled file in third_party is not a fault", in = "made", claims = { matches = ["the made: [0-9]+ seeds, 0 fail", "the reach of clean: [1-9][0-9]*", "the reach of compiled: [1-9][0-9]*", "the reach of temporary: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "made no-third" },
+    { name = "a source, a header or a tool without its document is a fault", in = "mirror", claims = { matches = ["the mirror: [0-9]+ seeds, 0 fail", "the reach of deep: [1-9][0-9]*", "the reach of gitkeep: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of right: [1-9][0-9]*", "the reach of side: [1-9][0-9]*", "the reach of wrong: [1-9][0-9]*"] }, false = "mirror no-mirror" },
+    { name = "a document without its file is a fault", in = "mirror", claims = { matches = ["the mirror: [0-9]+ seeds, 0 fail", "the reach of deep: [1-9][0-9]*", "the reach of gitkeep: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of right: [1-9][0-9]*", "the reach of side: [1-9][0-9]*", "the reach of wrong: [1-9][0-9]*"] }, false = "mirror no-orphan" },
+    { name = "the first line of a document names its file", in = "mirror", claims = { matches = ["the mirror: [0-9]+ seeds, 0 fail", "the reach of deep: [1-9][0-9]*", "the reach of gitkeep: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of right: [1-9][0-9]*", "the reach of side: [1-9][0-9]*", "the reach of wrong: [1-9][0-9]*"] }, false = "mirror no-first" },
+    { name = "a .gitkeep needs no document", in = "mirror", claims = { matches = ["the mirror: [0-9]+ seeds, 0 fail", "the reach of deep: [1-9][0-9]*", "the reach of gitkeep: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of right: [1-9][0-9]*", "the reach of side: [1-9][0-9]*", "the reach of wrong: [1-9][0-9]*"] }, false = "mirror no-gitkeep" },
+]
