@@ -91,8 +91,8 @@ def neutral(rewrite, home, broken):
 
 def unscanned(rewrite, home, broken):
     if broken == 'values':
-        rewrite.scan = replaced(rewrite.scan, '    return any(not set(values_of(',
-                                '    return False and any(not set(values_of(')
+        rewrite.scan = replaced(rewrite.scan, '    return any(not set(found) <= values',
+                                '    return False and any(not set(found) <= values')
     elif broken:
         kept = rewrite.kept_tree
         rewrite.kept_tree = lambda root, folder, key, line: kept(root, folder, key.removeprefix(rewrite.UNSCANNED),
@@ -173,23 +173,24 @@ def precompiled_again(rewrite, home, broken):
 def names(rewrite, home, broken):
     scan = rewrite.scan
     if broken:
-        scan = replaced(scan, 'with contextlib.suppress(PermissionError):\n            return kept.read_bytes()',
+        scan = replaced(scan, 'with contextlib.suppress(OSError):\n            return kept.read_bytes()',
                         'if True:\n            return kept.read_bytes()')
     lib = home / 'zig' / 'lib'
     (lib / 'include').mkdir(parents=True)
     (lib / 'include' / 'x.h').write_text('#define NAME_OF_ZIG 1\n', encoding='utf-8')
     kept = lib.parent / ('mc23t-names-%s.txt' % scan.OWN.hex()[:16])
-    kept.write_bytes(b'\nSTALE\n')
-    read = Path.read_bytes
-    Path.read_bytes = lambda path: (_ for _ in ()).throw(PermissionError(path)) if path == kept else read(path)
-    try:
-        found = scan.names_kept(lib)
-    except PermissionError:
-        found = b''
-    finally:
-        Path.read_bytes = read
-    return 'a names file that another run holds is scanned again: %s' % (
-        'yes' if b'\nNAME_OF_ZIG\n' in found else 'no')
+    read, scanned = Path.read_bytes, 0
+    # Another run holds the file (PermissionError on Windows), or a run of another scan.py removes it.
+    for error in (PermissionError, FileNotFoundError):
+        kept.write_bytes(b'\nSTALE\n')
+        Path.read_bytes = lambda path: (_ for _ in ()).throw(error(path)) if path == kept else read(path)
+        try:
+            scanned += b'\nNAME_OF_ZIG\n' in scan.names_kept(lib)
+        except OSError:
+            pass
+        finally:
+            Path.read_bytes = read
+    return 'a names file that another run holds or removes is scanned again: %s' % ('yes' if scanned == 2 else 'no')
 
 
 def ordered(rewrite, home, broken):

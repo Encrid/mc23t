@@ -46,6 +46,7 @@ Thus the file goes through `located_in`, and the key holds its files in the orde
 
 - a `-D` gives such a macro. A `-D` with parameters, such as `-DNAME(x)=x`, gives its name too;
 - a file of the scan has a `#define` of such a macro with a value that is not one of its literal values;
+- a file includes such a macro with no literal value of its own, and another file of the scan defines it. A quoted value finds its file from the folder of each file that includes it. The scan looks only from the folder of the file of the value. `macro_files` marks such a file with `None`;
 - the command has a flag of `PRECOMPILED`.
 
 `values_of` reads the `#define` lines with no comment, so an example in a comment defines nothing. A text in quotes stays, so a `"/*"` opens no comment.
@@ -68,7 +69,7 @@ So `system_read` keeps each `-D` and `-U` of a name with a leading `_`, or of a 
 It keeps the names in `mc23t-names-<digest>.txt` beside `lib`, in the folder of zig in the build folder. The digest is of `scan.py`.
 A run writes a temporary file, then renames it. On Windows, the rename fails while another run reads the file. Then the run keeps the names that it made.
 
-A read of the file can fail for the same cause. Then the run scans the headers again.
+A read of the file can fail for the same cause, or because a run of another `scan.py` removed it. Then the run scans the headers again.
 
 The threads of 1 run share 1 read under `NAMED`.
 It removes the files of the names of an older `scan.py`.
