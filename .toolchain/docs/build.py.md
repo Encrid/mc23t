@@ -49,7 +49,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `join(args)` | Runs the command `join`, as *The join* tells. |
 | `sanitizer(config, home, target)` | Gives the path of `clang` of the pinned LLVM for `--sanitize`: *Sanitizers*. |
 | `sanitized(argv, values)` | Gives a command of `zig cc` as a command of `clang` with the sanitizers: *Sanitizers*. |
-| `caches_of(config, root, given)` | Gives the variables of the caches of zig: `caches` of `shared.py`, with `[build] cache` of `config`, and the global folder `given` of `local`. A folder in `root` is a path from `root`. |
+| `caches_of(config, given)` | Gives the variables of the caches of zig: `caches` of `shared.py`, with `[build] cache` of `config`, and the global folder `given` of `local`. Each folder is a whole path, so a zig that runs in another folder writes no cache there. |
 | `prepared(args, here)` | Gives the configuration and the variables, as steps 1 to 8 of *build* tell. It sets the variable `paths` with `path_defines`, and with `--sanitize` the variable `clang`. |
 | `ready(args, here)` | Does the steps 1 to 10 of *build*, and gives the configuration and the variables. |
 | `made(config, values, tree, tests)` | Builds each artifact and writes `package.txt`: step 11 of *build*. It gives the name and the files of each artifact. With `tests` false, it skips an artifact with `test = true`. |
