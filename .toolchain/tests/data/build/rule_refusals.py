@@ -35,9 +35,11 @@ CUTS = {'no-target-check': (B, "    if target not in config['targets']:", '    i
         'case-twice': (B, 'names = [Path(file).name.casefold() for file in inputs]',
                        'names = [Path(file).name for file in inputs]'),
         'no-forced': (B, '    if read(artifact, mine) and flag:', '    if False:'),
-        'forced-short': (B, 'return flag.startswith(FORCED) or flag in FORCED_LONG or flag.startswith(',
-                         "return flag in ('-include', '-imacros') or False and flag.startswith("),
-        'forced-long': (B, " or flag in FORCED_LONG or flag.startswith(tuple(long + '=' for long in FORCED_LONG))", ''),
+        'forced-short': (B, 'flag.startswith(scan.FORCED) and not', 'flag in scan.FORCED and not'),
+        'forced-long': (B, " or flag in scan.FORCED_LONG\n            or flag.startswith(tuple(long + '=' for long in "
+                           "scan.FORCED_LONG))", ''),
+        'no-kind-flags': (B, "expanded(kind.get('flags', []) + artifact.get('flags', []), mine)",
+                          "expanded(artifact.get('flags', []), mine)"),
         'no-clash': (B, '        if len(same) > 1 and (any(', '        if False and (any('),
         'clash-tests': (B, "any(artifact.get('test') for _, artifact in same) or ", ''),
         'no-leave-check': (B, '        if leave not in kit:', '        if False:'),
@@ -50,7 +52,8 @@ PARTS = {'no-target-check': ('target',), 'no-zig-check': ('nozig',), 'no-builtin
          'no-part-known-of': ('bad-part',), 'no-cycle': ('cycle',), 'no-tag-project': ('tag-project',),
          'no-sources-check': ('sources',), 'no-link-check': ('link',), 'no-reads-check': ('reads',),
          'no-shadow': ('shadow',), 'no-twice': ('twice', 'twice-case'), 'case-twice': ('twice-case',),
-         'no-forced': ('forced', 'forced-joined', 'forced-long'), 'forced-short': ('forced-joined', 'forced-long'),
+         'no-forced': ('forced', 'forced-joined', 'forced-long', 'forced-kind'), 'forced-short': ('forced-joined',),
+         'no-kind-flags': ('forced-kind',),
          'forced-long': ('forced-long',), 'no-clash': ('clash', 'clash-test'), 'clash-tests': ('clash-test',),
          'no-leave-check': ('leave',), 'no-license-check': ('license',)}
 KINDS = rule_front.FAULTS

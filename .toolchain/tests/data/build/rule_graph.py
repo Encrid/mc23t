@@ -18,8 +18,9 @@ CUTS = {'tests-built': (B, 'config, values, built = build(args, tests=False)',
         'inputs-not-folder': (B, "    args += [arg('folder', maker) for maker in inputs]", '    args += []'),
         'sources-as-files': (B, "args += [arg('input', Path(root / item).as_posix()) for item in read_files]",
                              "args += [arg('file', Path(root / item).as_posix()) for item in read_files]"),
-        'no-deps': (B, "('object', 'output', '%d.o' % number), ('deps', 'deps',",
-                       "('object', 'output', '%d.o' % number), ('deps', 'text',"),
+        'no-deps': (B, "('deps', 'deps',", "('deps', 'text',"),
+        'object-plain': (B, "name if names.count(name) == 1 else '%d_%s' % (number, name)", 'name'),
+        'defines-all': (B, 'if reached is None or scan.system_read', 'if True or scan.system_read'),
         'work-by-name': (B, "work = Path(values['out']) / 'obj' / output.relative_to(values['out'])",
                          "work = Path(values['out']) / 'obj' / name"),
         'no-jobs-flag': (B, "'-j%d' % values['jobs']", "'-j1'"),
@@ -31,8 +32,8 @@ CUTS = {'tests-built': (B, 'config, values, built = build(args, tests=False)',
         'no-unlinked': (B, "args += [arg('text', 'unlinked' if missing else 'steps')", "args += [arg('text', 'steps')"),
         'no-runtime': (B, "read_files += expanded(mine.get('runtime', []) + mine.get('guard', []), mine)",
                           'read_files += []'),
-        'forced-prefix': (B, "flag.startswith(tuple(long + '=' for long in FORCED_LONG))",
-                             'flag.startswith(FORCED_LONG)'),
+        'forced-prefix': (B, "flag.startswith(tuple(long + '=' for long in scan.FORCED_LONG))",
+                             'flag.startswith(scan.FORCED_LONG)'),
         'clash-parts': (B, "(any(artifact.get('test') for _, artifact in same) or len(set(parts)) < len(parts))",
                            'True'),
         'no-self': (B, '                 if entry.resolve() != Path(file).resolve()]', '                 ]'),
@@ -52,7 +53,7 @@ CUTS = {'tests-built': (B, 'config, values, built = build(args, tests=False)',
 KINDS = ('built-main', 'built-tests', 'again', 'staged-move', 'made-source', 'link-made', 'link-file', 'unlinked',
          'input-folder', 'self-input', 'hid-plain', 'test-skipped', 'parts-order', 'part-filter', 'part-needed',
          'target-other', 'shipped-same', 'runtime', 'forced-made', 'staged-same', 'staged-dotted',
-         'spec-unstamped')
+         'spec-unstamped', 'same-name', 'define-used', 'define-unused')
 
 
 def one_case(shared, build, root, work, entry):
@@ -105,7 +106,8 @@ PARTS = {'tests-built': ('test-skipped',), 'no-rank': ('parts-order',), 'no-need
          'no-self': ('self-input',), 'spec-always': ('again',), 'spec-jobs': ('again',), 'spec-values': ('again',),
          'graph-always': ('again',), 'wait-all': ('link-file',), 'hides-always': ('forced-made',),
          'stage-twice': ('staged-same',), 'stage-text': ('staged-dotted',),
-         'spec-unstamped': ('spec-unstamped',), 'spec-unset': ('built-main',)}
+         'spec-unstamped': ('spec-unstamped',), 'spec-unset': ('built-main',), 'object-plain': ('same-name',),
+         'defines-all': ('define-unused',)}
 FORCED = {'built-main': ('main', 1000), 'built-tests': ('tests', 1000), 'again': ('again', 1000),
           'staged-move': ('main', 1002), 'made-source': ('main', 1001), 'link-made': ('main', 1003),
           'link-file': ('main', 1001), 'unlinked': ('tests', 1005), 'input-folder': ('main', 1003),
@@ -114,4 +116,5 @@ FORCED = {'built-main': ('main', 1000), 'built-tests': ('tests', 1000), 'again':
           'target-other': ('main', 1005), 'shipped-same': ('main', 1001), 'runtime': ('main', 1002),
           'forced-made': ('main', 1025),
           'staged-same': ('main', 1043),
-          'staged-dotted': ('main', 1043), 'spec-unstamped': ('main', 1003)}
+          'staged-dotted': ('main', 1043), 'spec-unstamped': ('main', 1003), 'same-name': ('main', 1002),
+          'define-used': ('main', 1001), 'define-unused': ('main', 1001)}

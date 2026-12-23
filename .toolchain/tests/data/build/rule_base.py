@@ -38,7 +38,7 @@ def loaded(tools, cut):
     found = True
     if cut:
         tool, old, new = cut
-        found = old in texts[tool]
+        found = texts[tool].count(old) == 1
         texts[tool] = texts[tool].replace(old, new)
     for name in ('shared', 'dependencies', 'fetch'):
         __import__(name)
