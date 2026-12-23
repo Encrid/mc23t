@@ -42,8 +42,8 @@ def joined(flags, at):
 
 
 def forced_in(root, dirs, value):
-    near = [full(folder / value) for folder in [root] + dirs]
-    return next((path for path in near if path.is_file()), near[0])
+    near = list(dict.fromkeys(full(folder / value) for folder in [root] + dirs))
+    return [path for path in near if path.is_file()] or near[:1]
 
 
 def split(root, flags):
@@ -66,7 +66,7 @@ def split(root, flags):
         if long != '--embed-dir':
             kept.append(one)
         at += 1
-    return dirs, kept, [forced_in(root, dirs, value) for value in forced], embeds
+    return dirs, kept, [path for value in forced for path in forced_in(root, dirs, value)], embeds
 
 
 def pastes(text):
