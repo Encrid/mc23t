@@ -348,14 +348,31 @@ def touched(rewrite, home, broken):
         'yes' if used.stat().st_mtime > time.time() - 86400 else 'no')
 
 
+class Heard(io.StringIO):
+    # Sets the event when the output holds the text.
+    def __init__(self, text):
+        super().__init__()
+        self.text, self.event = text, threading.Event()
+
+    def write(self, given):
+        done = super().write(given)
+        if self.text in self.getvalue():
+            self.event.set()
+        return done
+
+
 def ticks(rewrite, home, broken):
     if broken:
         rewrite = replaced(rewrite, 'while not self.stop.wait(WHEN):', 'while False:')
     rewrite.WHEN = 0.05
+    said = Heard('the trees: 0 of 1 made')
     dumped = rewrite.dumped
-    rewrite.dumped = lambda line, root: time.sleep(0.5) or dumped(line, root)
-    said = said_by(rewrite, home, [('src/a.c', command(home, 'src/a.c', '-DONE'))])
-    return 'a long dump phase writes its count: %s' % ('yes' if 'the trees: 0 of 1 made' in said else 'no')
+    # The dump lasts until the phase writes its count, or 3 s: 60 ticks. A cut waits the whole 3 s.
+    rewrite.dumped = lambda line, root: (said.event.wait(3), dumped(line, root))[1]
+    with contextlib.redirect_stdout(said):
+        rewrite.dumps(home, [('src/a.c', command(home, 'src/a.c', '-DONE'))], 1, home / 'build' / 'trees',
+                      lambda root, path, tree: tree)
+    return 'a long dump phase writes its count: %s' % ('yes' if said.event.is_set() else 'no')
 
 
 def precompiled(rewrite, home, broken):
