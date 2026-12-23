@@ -24,6 +24,7 @@ The case states the seeds 1 to 4. Only the row of the kind `apart` reads them: e
 | an include of a macro that a flag with parameters gives makes its tree again in each run | The job of `src/u.c` has `-DUSER_H(x)=x`. The key is in `UNSCANNED`. | A text replace in `scan.py` takes the name up to the `=`, with the parameters. |
 | an include of a macro of a literal file in 2 folders keeps a tree for each order of the folders | `inc` and `other` both hold `a.h`. 2 jobs of `src/l.c` with the 2 orders of the folders make 2 trees. | `located_in` sorts the files, so the key loses the order. |
 | a flag -include-pch makes its tree again in each run | A job with `-include-pch a.pch` has a key in `UNSCANNED`. | A text replace in `scan.py` reads no precompiled header. |
+| a names file that another run holds is scanned again | A read of the kept names of zig raises `PermissionError`. `names_kept` scans the headers again, and finds a name of them. | A text replace in `scan.py` lets the error out. |
 
 | a change of rewrite.py makes a new tree | A new `OWN` makes the tree again. | `OWN` stays the same. |
 | a changed header behind an -isystem header of its name first in the command makes a new tree | `-isystem other` comes before `-I inc` in the command, so the scan finds `other/a.h` first. A change of `inc/a.h` makes a new tree. clang reads `-I` before `-isystem`, so the claim holds for the order of the command only. | `located_in` gives only the first match. |

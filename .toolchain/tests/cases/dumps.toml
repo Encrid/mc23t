@@ -16,6 +16,7 @@ rows = [
     { name = "an include of a macro that a flag with parameters gives makes its tree again in each run", in = "function", claims = { line = ["an include of a macro that a -D with parameters gives makes its tree again in each run: yes"] }, false = "function split" },
     { name = "an include of a macro of a literal file in 2 folders keeps a tree for each order of the folders", in = "twice", claims = { line = ["an include of a macro of a literal file in 2 folders keeps a tree for each order of the folders: yes"] }, false = "twice sorted" },
     { name = "a flag -include-pch makes its tree again in each run", in = "pchagain", claims = { line = ["a flag -include-pch makes its tree again in each run: yes"] }, false = "pchagain scanned" },
+    { name = "a names file that another run holds is scanned again", in = "names", claims = { line = ["a names file that another run holds is scanned again: yes"] }, false = "names held" },
 
     { name = "a change of rewrite.py makes a new tree", in = "code", claims = { line = ["a change of rewrite.py makes a new tree: yes"] }, false = "code same" },
     { name = "a changed header behind an -isystem header of its name first in the command makes a new tree", in = "ordered", claims = { line = ["a changed header behind an -isystem header of its name first in the command makes a new tree: yes"] }, false = "ordered first" },
