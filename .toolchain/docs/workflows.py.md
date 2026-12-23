@@ -67,11 +67,13 @@ Thus each run on `dev` that starts ends, and saves the cache of each target. A r
 The group of the run is the branch, so at most 1 run on `dev` goes on and 1 run waits.
 
 The cache of `warm.yml` holds the whole folder of the cache of zig, with the objects of each source, and `build/trees`.
-`ci.yml` only reads that cache. Thus a run of a pull request saves no entry, and the entries of `dev` stay under 10 GB.
+`ci.yml` only reads that cache. Thus a run of a pull request saves no entry of it.
+When the caches of the repository are past 10 GB, GitHub removes the oldest entries.
 
 Its key also holds the digest of `.toolchain/tools` and the commit. A run takes the newest cache of its digests and target.
-zig keys each object by its command and the digests of its inputs. `rewrite.py` keys each tree by the digests of its inputs and of `rewrite.py`.
-Thus a kept object or tree gives the same result as a new one.
+zig keys each object by its command and the digests of its inputs.
+`rewrite.py` keys each tree by its counted flags, each file and name of its scan, and `rewrite.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees*.
+Thus a kept tree is read only when its key is the same, and a new key makes the tree again.
 
 ## The release
 
