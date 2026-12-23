@@ -37,13 +37,14 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part 
 | `no-empty` | No packages give an install with no package. |
 | `no-shared` | Each archive makes its folder again. |
 | `no-strip` | No `--strip-components`. |
+| `no-whole` | `--strip-components=0` for members in no folder. |
 | `plain-windows` | Windows unpacks with plain `tar`. |
 | `windows-everywhere` | Each system unpacks with the `tar.exe` of Windows. |
 | `first-cpu` | The placeholders take the first row of values. |
 | `commands-first` | The commands of a need come before its archives. |
 | `sorted-needs` | The needs give their lines in sorted order. |
 | `no-loose`, `no-declared`, `no-depths`, `no-machine`, `no-key`, `no-identifier` | No check of the trigger of the refusal. |
-| `no-placeholder` | `expand` does not check that a placeholder has a value. |
+| `no-placeholder` | `expand` gives an empty text for a placeholder with no value. |
 
 The second case runs `ci_setup.py --root {case}` for the target `x86_64-linux-gnu`. It writes `.toolchain/project.toml` with `files`, and copies `.toolchain/tests/data/ci_setup/full/needs.toml` with `folders`.
 Thus it reads the settings from files, and writes the commands to its output.
