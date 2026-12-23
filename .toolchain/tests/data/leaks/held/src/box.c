@@ -3,8 +3,6 @@
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-#include <stdarg.h>
-#include <stdio.h>
 #include <stdlib.h>
 
 #include "box.h"
@@ -32,27 +30,4 @@ int box_close(box_t *box)
         opened--;
     free(box);
     return (opened);
-}
-
-int box_count(void)
-{
-    return (opened);
-}
-
-int box_number(int base, box_t *box)
-{
-    return (base + (box ? box->size : 0));
-}
-
-char *box_format(const char *text, ...)
-{
-    va_list list;
-    char *out = malloc(64);
-
-    if (!out)
-        return (nullptr);
-    va_start(list, text);
-    vsnprintf(out, 64, text, list);
-    va_end(list);
-    return (out);
 }

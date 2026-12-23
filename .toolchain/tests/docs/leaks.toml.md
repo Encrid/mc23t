@@ -1,16 +1,70 @@
 # .toolchain/tests/cases/leaks.toml
 
 The group `leaks` checks `.toolchain/tools/leaks.py`, through `test --leaks` of `.toolchain/tools/test.py`.
-Each case runs `test.py` on a project of `.toolchain/tests/data/leaks`, with its output in `{case}/out`.
+
+## The rules
+
+The first case is a rule case and a table: `.toolchain/tests/data/leaks/rules.py <root> <seeds> <case>`.
+Each line of its input is a rule, and at times a mode that cuts 1 part of a tool.
+For each seed, it makes 12 inputs of the rule with xorshift, and runs the code of the tool on each input in the process of `rules.py`. Thus it builds nothing, and it runs no zig.
+It writes `seed <n>: the <rule>: <fault>` for each input that breaks the rule. Then it writes `the <rule>: <n> seeds, <n> fail`, and `the reach of <kind>: <n>` for each kind of input that it made.
+A row claims 0 faults and a reach of 1 or more for each kind of its part. Thus a cut that the seeds do not reach fails its row too.
+The rule writes `the cut <mode> finds no text of <tool> to change` if the tool no longer holds that part. Then the false row passes, and `test --break` names it.
+
+| Rule | The inputs | The rule |
+| --- | --- | --- |
+| `effects` | Tables of `[leaks]`, with `memory`, `pairs` and `kinds`, and up to 2 more files of `[leaks] with`. A file of `with` is at times not there. | `counted_effects` gives the builtins of memory, then for each table, in order: each name of `memory` takes memory at its result, and each pair takes at its result and gives back at argument 1. Then each kind adds each of its places one time. The kinds are `memory`, then each pair and kind one time. A file of `with` that is not there stops the run: `[leaks] with: <path> is not there`. |
+| `places` | A table of a kind, with places that fit the table of *The places* of `.toolchain/docs/leaks.py.md`, and places that do not. At times the table has a key other than `takes` and `gives`. | `kinded` stops at the first place that does not fit: `[leaks.kinds.<kind>]: <name> cannot take at <place>`, or `cannot give back at <place>`. A key that is not known stops it first: `a kind has no key <keys>`. Else it adds each place one time. |
+| `fit` | A declaration, with types that are pointers, also with qualifiers after the pointer, and types that are not. Effects of memory, of `realloc`, and of a kind at each form of place. | `fitted` gives the first fault, effect by effect, in the order of the list of *The count in a file* of `.toolchain/docs/leaks.py.md`, or no fault. |
+| `counters` | A counted function, its effects at each form of place, and the state of the call: null arguments, fields, the values before the call, and what the call writes. At times the function has `...`. | `rules.py` reads the function that `counter_of` writes, line by line, on that state. Each count of a kind changes as *What it counts* tells: a give at an argument reads its value before the call, and the rest after the call. A null argument is not read through. `realloc` counts a call with 0 bytes, and a take when its pointer is null. With `...`, it stops: `<name> takes a list of arguments of no fixed length`. |
+| `reports` | Cases with lines of counts, for counted files and for a file that is not counted, at times with counts that do not fit the kinds. Exemptions with a path, a kind, a case, a system and at times no `why`. | `report_leaks` writes each line of *The report* of `.toolchain/docs/leaks.py.md`, case after case, then the lines of the exemptions with a fault, and the line of the count. It stops when a case or an exemption has a fault. A line that does not fit the kinds stops it first. The first exemption that matches a kept resource excuses it. |
+| `flags` | `--break`, `--toolchain`, `--copies`, `--rounds` and `--branches`, each at times. | `tallied` stops if one of them is there: `--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches`. Else it goes on to the tree. |
+
+| Row | Rule | Mode of the false input | Cut |
+| --- | --- | --- | --- |
+| each [leaks] memory name, pair and kind gives the effects of its role, after the builtins of memory | `effects` | `no-memory` | `counted_effects` reads no `memory`. |
+| a pair gives back at its first argument | `effects` | `pair-give` | A pair gives back at `result`. |
+| a function gets each place of a kind one time | `effects` | `no-repeat` | `kinded` adds a place again. |
+| a file of [leaks] with that is not there stops the run, with its path | `effects` | `with-gone` | `tables` of `shared.py` does not look for the file. |
+| a take at 0 or at *0 stops the run, and each take at a place of the table passes | `places` | `take-zero` | A take at an argument can be at 0. |
+| a give at a field stops the run, and each give at a place of the table passes | `places` | `give-field` | A give can be at a field of the result. |
+| a kind with a key other than takes and gives stops the run | `places` | `no-key` | `kinded` does not check the keys. |
+| a qualifier after the pointer changes nothing | `fit` | `no-qualifier` | `pointer` keeps the qualifiers. |
+| a take of memory or of a pair that gives no pointer stops the run | `fit` | `no-take-pointer` | No check of the result of a take. |
+| a give of memory or of a pair that does not get a pointer first stops the run | `fit` | `no-give-pointer` | No check of the first argument of a give. |
+| a place at the result of a function that gives void stops the run | `fit` | `no-void` | No check of `void`. |
+| a place at an argument that the function does not have stops the run | `fit` | `no-index` | No check of the number of the argument. |
+| a place through an argument that is not a pointer stops the run | `fit` | `no-deref` | No check of the type of the argument. |
+| the counter reads each give at an argument before the call | `counters` | `give-after` | Each give reads its value after the call. |
+| the counter reads each take through an argument after the call | `counters` | `take-before` | Each place that is not the result reads its value before the call. |
+| the counter reads through an argument only when the argument is not null | `counters` | `no-guard` | No check of a null argument. |
+| a take adds 1 and a give subtracts 1, when the value is not zero | `counters` | `sign` | A take subtracts, and a give adds. |
+| each kind has a count of its own | `counters` | `slot` | Each kind counts in the count of memory. |
+| a place at a field reads only that field | `counters` | `no-field` | A place at a field reads the whole struct. |
+| realloc counts a call with 0 bytes, and a take when its pointer is null | `counters` | `move-zero` | `realloc` counts a call with more than 0 bytes. |
+| a counted function with no fixed list of arguments stops the run | `counters` | `no-variadic` | `signed` of `rewrite.py` does not check `...`. |
+| a case that gives back what it did not take gets its line | `reports` | `no-gives-back` | No line for a count below 0. |
+| a case that calls realloc with 0 bytes gets its line | `reports` | `no-realloc` | No line for the count of `realloc`. |
+| the lines of a file that is not counted add nothing | `reports` | `other-files` | `added` reads each line. |
+| a line whose counts do not fit the kinds stops the report | `reports` | `no-spoil` | `added` does not check the counts. |
+| an exemption for a different system excuses nothing | `reports` | `no-system` | `excused` does not check the system. |
+| an exemption for a different case excuses nothing | `reports` | `no-case` | `excused` does not check the case. |
+| an exemption that excuses nothing is a fault | `reports` | `no-stale` | No line for an exemption that excuses nothing. |
+| an exemption with no why is a fault | `reports` | `no-wrong` | No line for an exemption with a fault of its keys. |
+| a case whose kept resources are all excused counts as exempt | `reports` | `no-exempt` | The line of the count does not tell the exempt cases. |
+| test --leaks refuses --break, --toolchain, --copies, --rounds and --branches | `flags` | `no-branches` | `tallied` takes `--branches`. |
+
+## The projects
+
+The next cases each run `test.py --leaks` on a project of `.toolchain/tests/data/leaks`, with its output in `{case}/out`.
+They build the project with its counts, so they show that the counts compile and run. The false variant of each runs 1 case of the project with `-k`.
 
 | Project | Content |
 | --- | --- |
 | `held` | The program `held`, from the files of `src` and `third_party/grab/grab.c`. Its first argument picks what it does, and each case of the project gives one argument. The case `silent` runs Python, which writes no line. |
 | `tested` | The program `tested`, from `src/give.c` and the test sources `tests/main.c` and `tests/modes.h`. `give` of `src` takes memory, and `drop` of `src` frees a block. The 4 cases of the project give the argument `frees`, `gives`, `keeps` or `two`. The test source writes its answer with `sprintf`, which the headers of macOS declare as deprecated when `_FORTIFY_SOURCE` is 0: the dump must still read its tree. |
-| `opened` | The library `chunk`, which takes memory in `chunk_make` and frees it in `chunk_drop`, and the test program `loader`. `loader` opens the library, calls it and closes it. |
-| `excused` | The program `keep`, which keeps one block of memory, and an exemption of `project.toml` that excuses it. |
-| `badexempt` | The same program, with an exemption that states no `why` and an exemption for a kind that no case keeps. |
-| `systemed` | The same program, with an exemption for the system `elsewhere`. |
+| `opened` | The library `chunk`, which takes memory in `chunk_make` and frees it in `chunk_drop`, and the test program `loader`. `loader` opens the library, calls it and closes it. The case `kept` closes the library with its memory. |
+| `pointed` | The pair `open_thing` and `close_thing`, which are pointer variables. The case `whole` gives back what it takes, and `kept` keeps 1. |
 | `flagged` | The program `flagged`, whose source includes `side.h` of the folder `side`. Only the `flags` of its kind name that folder, through the variable `side`. |
 
 The case `whole` of `held` frees each block that it takes: with `free`, and with `free` given as a pointer.
@@ -19,11 +73,13 @@ The last `#include` of `src/main.c` is in an `#if` that holds only lines of the 
 The includes and the code of `src/wrapped.c` are in one `#if`. `src/plain.c` uses no counted function.
 `box_close` gives back a box and returns a number, and `free` returns nothing.
 `[leaks] with` of `held` names the file of the variable `counted`, which is `tests/leaks.toml` by default.
+
 That file names `grab` as a function that takes memory, and the pairs `box_open` and `handle_open`.
 `handle_open` gives a `handle_t`, which is a `typedef` of a pointer.
 `grab` and `seize` of `third_party/grab/grab.c` take memory with no count. The case `named` frees the result of `grab`, and `foreign` frees the result of `seize`.
 The case `copies` takes a copy with `strdup` and a copy with `strndup`, and frees both. `copylost` frees only the copy of `strdup`.
-The case `aligned` takes a block with `aligned_alloc` and frees it, and `alignlost` keeps the block. Windows has no `aligned_alloc`, so on Windows the 2 cases do what `whole` does.
+The case `aligned` takes a block with `aligned_alloc` and frees it. Windows has no `aligned_alloc`, so on Windows the case does what `whole` does.
+`kept` keeps a block, `zero` calls `realloc` with 0 bytes, and `boxed` does not close its box. The helper of `helped` keeps a block.
 
 `third_party/grab/grab.c` also holds a small library that the count does not count. It has notes, and parts that `part_new` writes through its second argument.
 It has tickets, which are handles by value, and texts, which `text_fill` fills through a `restrict` pointer and `text_join` gives back two at a time.
@@ -39,51 +95,18 @@ The kind `part` takes at `*2` of `part_new`, at `*2.part` of `sheet_fill`, at `r
 `texts` fills a text that is cleared and a text that is not, and deletes a text two times and a null text.
 `hands` hands over two notes, and a call of `refuse` that gives no note.
 `sheets` fills a sheet with a failure, with no sheet, and with a sheet. `lends` gets a part that is null, and a part.
-`handled` keeps one handle.
+`handled` keeps one handle, and `sheetmade` frees the part of the sheet that `sheet_make` gives. `sheetlost` keeps that part.
+
+In `tested`, the test source frees the result of `give` with `frees`, and `drop` frees a block of the test source with `gives`. With `keeps`, the test source never frees its block.
+The case `two` states `fail = { malloc = 2 }`. The test source calls `malloc` first, and then `give` 2 times: the second `give` fails, so the case is as written. The layer of `fail` is in the files of `src` only.
 
 | Case | Claim | False variant |
 | --- | --- | --- |
-| a case that gives back what it takes | `test` on the case `whole` writes `leaks: 1 cases, 1 give back what they take`, and ends with 0. | The case `kept`. |
-| a case that writes no line | `test` on `silent` writes `leaks: 1 cases, 1 give back what they take`, and ends with 0. | The case `kept`. |
-| a case that keeps memory | `test` on `kept` writes `leaks: kept keeps 1 memory`, and stops. | The case `whole`. |
-| a call of realloc with 0 bytes | `test` on `zero` writes `leaks: zero calls realloc with 0 bytes`, and stops. | The case `whole`. |
-| memory that no count took | `test` on `foreign` writes `leaks: foreign gives back 1 memory that it did not take`, and stops. | The case `named`. |
-| a function of [leaks] memory takes memory | `test` on `named` writes `leaks: 1 cases, 1 give back what they take`, and ends with 0. | The case `foreign`. |
-| a copy of strdup and of strndup is counted memory | `test` on `copies` writes `leaks: 1 cases, 1 give back what they take`, and ends with 0. | The case `copylost`. |
-| a block of aligned_alloc is counted memory | On a system of POSIX, `test` on `aligned` writes `leaks: 1 cases, 1 give back what they take`, and ends with 0. | The case `alignlost`. |
-| a pair keeps a count of its own | `test` on `boxed`, which does not close its box, writes `leaks: boxed keeps 1 box_open`, and stops. | The case `whole`. |
-| a helper is counted | `test` on `helped`, whose helper keeps a block, writes `leaks: helped keeps 1 memory`, and stops. | The case `whole`. |
-| a line that does not fit the kinds | `test` on `spoiled`, which adds a line for a file that is not counted and a line with one count, stops: `a line of src/main.c does not match its counts`. | The case `whole`. |
-| a closed library gives its counts | `test` on the case `dropped` of `opened` writes `leaks: 1 cases, 1 give back what they take`, and ends with 0. | The case `kept`, which closes the library with its memory. |
-| an exemption excuses a kept resource | `test` on `excused` writes `leaks: 1 cases, 0 give back what they take, 1 exempt`, and ends with 0. | The project `badexempt`. |
-| an exemption for a different system does not apply | `test` on `systemed` writes `leaks: kept keeps 1 memory`, and does not write that the exemption excuses nothing. | The project `excused`. |
-| an exemption with no reason or no target is a fault | `test` on `badexempt` writes the kept memory, `states no why` and `excuses nothing`, and stops. | The project `excused`. |
-| leaks with a false variant | `test --leaks --break` stops: `--leaks runs each case one time`. | No `--break`. |
-| a file of [leaks] with that is not there | With `--set counted=tests/none.toml`, `test` stops: `[leaks] with: <file> is not there`. | No `--set`. |
-| a take that gives no pointer | With `tests/misfit_take.toml`, the pair `box_count` gives an `int`, and `test` stops: `box_count takes a resource, and does not give a pointer`. | No `--set`. |
-| a give that gets no pointer first | With `tests/misfit_give.toml`, the give `box_number` gets an `int` first, and `test` stops: `box_number gives back a resource, and does not get a pointer first`. | No `--set`. |
-| a counted function with no fixed list of arguments | With `tests/misfit_list.toml`, `box_format` takes memory and has `...`, and `test` stops: `box_format takes a list of arguments of no fixed length`. | No `--set`. |
-| a kind counts a handle that is not zero | `test` on `tickets` writes that the case is as written, and that 1 case gives back what it takes. | The case `stub`. |
-| a kind keeps a count of its own | `test` on `stub` writes `leaks: stub keeps 1 ticket`, and stops. | The case `tickets`. |
-| a take through an argument counts what the call writes | `test` on `parts` writes that the case is as written, and that 1 case gives back what it takes. | The case `stub`. |
-| a give through an argument counts what the place holds | `test` on `texts` writes that the case is as written, and that 1 case gives back what it takes. | The case `stub`. |
-| a function of the code gives back its result | `test` on `hands` writes that the case is as written, and that 1 case gives back what it takes. | The case `stub`. |
-| a place that is not a place | With `tests/misfit_place.toml`, `part_new` takes at `0`, and `test` stops: `[leaks.kinds.part]: part_new cannot take at 0`. | No `--set`. |
-| a kind with a key that is not known | With `tests/misfit_key.toml`, a kind has the key `hands`, and `test` stops: `[leaks.kinds.note]: a kind has no key hands`. | No `--set`. |
-| a count at a result that a function does not give | With `tests/misfit_result.toml`, `note_delete` takes at `result`, and `test` stops: `note_delete gives no result`. | No `--set`. |
-| a count at an argument that is not there | With `tests/misfit_index.toml`, `note_delete` gives back at `2`, and `test` stops: `note_delete has no argument 2`. | No `--set`. |
-| a take through an argument that is not a pointer | With `tests/misfit_deref.toml`, `ticket_drop` takes at `*1`, and `test` stops: `ticket_drop does not get a pointer as argument 1`. | No `--set`. |
-| a pair whose take gives a typedef of a pointer | `test` on `handled` writes `leaks: handled keeps 1 handle_open`, and stops. | The case `whole`, which closes its handle. |
-| a take at a field counts what the call writes into the field | `test` on `sheets` writes that the case is as written, and that 1 case gives back what it takes. | The case `stub`. |
-| a take at a field of the result counts the field | `sheetmade` frees the part of the sheet that `sheet_make` gives: `sheetmade: as written`, and 1 case gives back what it takes. | The case `sheetlost`, which keeps the part. |
-| a callback counts what a library gives it | `test` on `lends` writes that the case is as written, and that 1 case gives back what it takes. | The case `stub`. |
-| the tree of a source gets the flags of its kind | `test` on `flagged` reads the tree of `src/main.c`, and writes `leaks: 1 cases, 1 give back what they take`. | `--set side=none`: the tree of `src/main.c` cannot be read. |
-| a pair through pointer variables that the case gives back | `test --leaks -k whole` on `pointed` writes `leaks: 1 cases, 1 give back what they take`: `open_thing` and `close_thing` are pointer variables. | The case `kept`. |
-| a pair through pointer variables that the case keeps | `test --leaks -k kept` on `pointed` writes `leaks: kept keeps 1 open_thing`, and stops. | The case `whole`. |
-| a test that frees what the code took gives it back | With `frees`, the test source frees the result of `give`: `leaks: 1 cases, 1 give back what they take`. | `keeps`. |
-| the code that frees what a test took gives it back | With `gives`, the test source takes a block and `drop` frees it: the same line. | `keeps`. |
-| a test that keeps memory is a line of the count | With `keeps`, the test source takes a block and never frees it: `leaks: keeps keeps 1 memory`. | `frees`. |
-| a failed call is not counted in a test source | The case `two` states `fail = { malloc = 2 }`. The test source calls `malloc` first, and then `give` 2 times: the second `give` fails, so the case is as written. The layer of `fail` is in the files of `src` only. | `keeps`. |
+| each case of held, with its kinds, places and pairs, gives back what it takes or gets the line of its fault | The lines of `kept`, `zero`, `foreign`, `boxed`, `helped`, `stub`, `handled`, `copylost` and `sheetlost`, and `leaks: 21 cases, 12 give back what they take`. The run stops. | `-k kept`. |
+| a closed library gives its counts | `leaks: kept keeps 1 memory`, and `leaks: 2 cases, 1 give back what they take`: `dropped` gives back its memory. | `-k dropped`. |
+| a pair through pointer variables counts each call | `leaks: kept keeps 1 open_thing`, and `leaks: 2 cases, 1 give back what they take`. | `-k whole`. |
+| a test source is counted, and a failed call in it takes nothing | `two: as written`, `leaks: keeps keeps 1 memory`, and `leaks: 4 cases, 3 give back what they take`. | `-k keeps`. |
+| the tree of a source gets the flags of its kind | `test` reads the tree of `src/main.c`, and writes `leaks: 1 cases, 1 give back what they take`. | `--set side=none`: the tree of `src/main.c` cannot be read. |
 
 ## The phases
 

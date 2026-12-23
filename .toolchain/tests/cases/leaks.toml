@@ -1,249 +1,71 @@
 [[case]]
-name = "a case that gives back what it takes"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"]
-claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
+name = "for each generated table, declaration, call and report, leaks.py gives what the rule of its row states"
+run = ["{python}", "-I", "{root}/.toolchain/tests/data/leaks/rules.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "each [leaks] memory name, pair and kind gives the effects of its role, after the builtins of memory", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the reach of replaced: [1-9][0-9]*", "the reach of with: [1-9][0-9]*"] }, false = "effects no-memory" },
+    { name = "a pair gives back at its first argument", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the reach of replaced: [1-9][0-9]*"] }, false = "effects pair-give" },
+    { name = "a function gets each place of a kind one time", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the reach of repeat: [1-9][0-9]*"] }, false = "effects no-repeat" },
+    { name = "a file of [leaks] with that is not there stops the run, with its path", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the reach of gone: [1-9][0-9]*"] }, false = "effects with-gone" },
+    { name = "a take at 0 or at *0 stops the run, and each take at a place of the table passes", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of take-wrong: [1-9][0-9]*", "the reach of take-right: [1-9][0-9]*"] }, false = "places take-zero" },
+    { name = "a give at a field stops the run, and each give at a place of the table passes", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of give-wrong: [1-9][0-9]*", "the reach of give-right: [1-9][0-9]*"] }, false = "places give-field" },
+    { name = "a kind with a key other than takes and gives stops the run", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of key: [1-9][0-9]*"] }, false = "places no-key" },
+    { name = "a qualifier after the pointer changes nothing", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of qualified: [1-9][0-9]*", "the reach of fits: [1-9][0-9]*"] }, false = "fit no-qualifier" },
+    { name = "a take of memory or of a pair that gives no pointer stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of take: [1-9][0-9]*"] }, false = "fit no-take-pointer" },
+    { name = "a give of memory or of a pair that does not get a pointer first stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of give: [1-9][0-9]*"] }, false = "fit no-give-pointer" },
+    { name = "a place at the result of a function that gives void stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of void: [1-9][0-9]*"] }, false = "fit no-void" },
+    { name = "a place at an argument that the function does not have stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of index: [1-9][0-9]*"] }, false = "fit no-index" },
+    { name = "a place through an argument that is not a pointer stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of deref: [1-9][0-9]*"] }, false = "fit no-deref" },
+    { name = "the counter reads each give at an argument before the call", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of give-argument: [1-9][0-9]*", "the reach of give-through: [1-9][0-9]*"] }, false = "counters give-after" },
+    { name = "the counter reads each take through an argument after the call", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of take-through: [1-9][0-9]*", "the reach of take-field: [1-9][0-9]*"] }, false = "counters take-before" },
+    { name = "the counter reads through an argument only when the argument is not null", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of null: [1-9][0-9]*"] }, false = "counters no-guard" },
+    { name = "a take adds 1 and a give subtracts 1, when the value is not zero", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of take-result: [1-9][0-9]*", "the reach of give-result: [1-9][0-9]*"] }, false = "counters sign" },
+    { name = "each kind has a count of its own", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of take-argument: [1-9][0-9]*"] }, false = "counters slot" },
+    { name = "a place at a field reads only that field", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of take-field: [1-9][0-9]*"] }, false = "counters no-field" },
+    { name = "realloc counts a call with 0 bytes, and a take when its pointer is null", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of move: [1-9][0-9]*"] }, false = "counters move-zero" },
+    { name = "a counted function with no fixed list of arguments stops the run", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of variadic: [1-9][0-9]*"] }, false = "counters no-variadic" },
+    { name = "a case that gives back what it did not take gets its line", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of kept: [1-9][0-9]*"] }, false = "reports no-gives-back" },
+    { name = "a case that calls realloc with 0 bytes gets its line", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of kept: [1-9][0-9]*"] }, false = "reports no-realloc" },
+    { name = "the lines of a file that is not counted add nothing", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of spoiled-foreign: [1-9][0-9]*"] }, false = "reports other-files" },
+    { name = "a line whose counts do not fit the kinds stops the report", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of spoiled: [1-9][0-9]*"] }, false = "reports no-spoil" },
+    { name = "an exemption for a different system excuses nothing", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of exempt: [1-9][0-9]*"] }, false = "reports no-system" },
+    { name = "an exemption for a different case excuses nothing", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of exempt: [1-9][0-9]*"] }, false = "reports no-case" },
+    { name = "an exemption that excuses nothing is a fault", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of stale: [1-9][0-9]*"] }, false = "reports no-stale" },
+    { name = "an exemption with no why is a fault", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of no-why: [1-9][0-9]*"] }, false = "reports no-wrong" },
+    { name = "a case whose kept resources are all excused counts as exempt", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of exempt: [1-9][0-9]*"] }, false = "reports no-exempt" },
+    { name = "test --leaks refuses --break, --toolchain, --copies, --rounds and --branches", in = "flags", claims = { matches = ["the flags: [0-9]+ seeds, 0 fail", "the reach of refused: [1-9][0-9]*", "the reach of branches-only: [1-9][0-9]*", "the reach of passed: [1-9][0-9]*"] }, false = "flags no-branches" },
+]
+
+[[case]]
+name = "each case of held, with its kinds, places and pairs, gives back what it takes or gets the line of its fault"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks"]
+claims = { status = 1, line = ["leaks: kept keeps 1 memory", "leaks: zero calls realloc with 0 bytes", "leaks: foreign gives back 1 memory that it did not take", "leaks: boxed keeps 1 box_open", "leaks: helped keeps 1 memory", "leaks: stub keeps 1 ticket", "leaks: handled keeps 1 handle_open", "leaks: copylost keeps 1 memory", "leaks: sheetlost keeps 1 part", "leaks: 21 cases, 12 give back what they take"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "kept"] }
-
-[[case]]
-name = "a case that writes no line"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "silent"]
-claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "kept"] }
-
-[[case]]
-name = "a case that keeps memory"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "kept"]
-claims = { status = 1, line = ["leaks: kept keeps 1 memory", "leaks: 1 cases, 0 give back what they take"], has = ["cases that do not give back what they take: 1; exemptions that are faults: 0"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a call of realloc with 0 bytes"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "zero"]
-claims = { status = 1, line = ["leaks: zero calls realloc with 0 bytes"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "memory that no count took"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "foreign"]
-claims = { status = 1, line = ["leaks: foreign gives back 1 memory that it did not take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "named"] }
-
-[[case]]
-name = "a function of [leaks] memory takes memory"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "named"]
-claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "foreign"] }
-
-[[case]]
-name = "a copy of strdup and of strndup is counted memory"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "copies"]
-claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "copylost"] }
-
-[[case]]
-name = "a block of aligned_alloc is counted memory"
-systems = ["posix"]
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "aligned"]
-claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "alignlost"] }
-
-[[case]]
-name = "a pair keeps a count of its own"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "boxed"]
-claims = { status = 1, line = ["leaks: boxed keeps 1 box_open"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a helper is counted"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "helped"]
-claims = { status = 1, line = ["leaks: helped keeps 1 memory"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a line that does not fit the kinds"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "spoiled"]
-claims = { status = 1, has = ["a line of src/main.c does not match its counts"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
 
 [[case]]
 name = "a closed library gives its counts"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/opened", "--out", "{case}/out", "--leaks", "-k", "dropped"]
-claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/opened", "--out", "{case}/out", "--leaks", "-k", "kept"] }
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/opened", "--out", "{case}/out", "--leaks"]
+claims = { status = 1, line = ["leaks: kept keeps 1 memory", "leaks: 2 cases, 1 give back what they take"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/opened", "--out", "{case}/out", "--leaks", "-k", "dropped"] }
 
 [[case]]
-name = "an exemption excuses a kept resource"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/excused", "--out", "{case}/out", "--leaks"]
-claims = { status = 0, line = ["leaks: 1 cases, 0 give back what they take, 1 exempt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/badexempt", "--out", "{case}/out", "--leaks"] }
+name = "a pair through pointer variables counts each call"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/pointed", "--out", "{case}/out", "--leaks"]
+claims = { status = 1, line = ["leaks: kept keeps 1 open_thing", "leaks: 2 cases, 1 give back what they take"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/pointed", "--out", "{case}/out", "--leaks", "-k", "whole"] }
 
 [[case]]
-name = "an exemption for a different system does not apply"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/systemed", "--out", "{case}/out", "--leaks"]
-claims = { status = 1, line = ["leaks: kept keeps 1 memory"], lacks = ["excuses nothing"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/excused", "--out", "{case}/out", "--leaks"] }
-
-[[case]]
-name = "an exemption with no reason or no target is a fault"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/badexempt", "--out", "{case}/out", "--leaks"]
-claims = { status = 1, line = ["leaks: kept keeps 1 memory", ".toolchain/project.toml:10: the exception for 'tests/cases/keep.toml' states no why", ".toolchain/project.toml:16: leaks the exception for 'tests/cases/keep.toml' excuses nothing"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/excused", "--out", "{case}/out", "--leaks"] }
-
-[[case]]
-name = "leaks with a false variant"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "--break"]
-claims = { status_not = 0, has = ["--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a file of [leaks] with that is not there"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "--set", "counted=tests/none.toml"]
-claims = { status = 1, has = ["[leaks] with: ", "none.toml is not there"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a take that gives no pointer"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "--set", "counted=tests/misfit_take.toml"]
-claims = { status = 1, has = ["box_count takes a resource, and does not give a pointer"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a give that gets no pointer first"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "--set", "counted=tests/misfit_give.toml"]
-claims = { status = 1, has = ["box_number gives back a resource, and does not get a pointer first"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a counted function with no fixed list of arguments"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "--set", "counted=tests/misfit_list.toml"]
-claims = { status = 1, has = ["box_format takes a list of arguments of no fixed length"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a kind counts a handle that is not zero"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "tickets"]
-claims = { status = 0, line = ["tickets: as written", "leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "stub"] }
-
-[[case]]
-name = "a kind keeps a count of its own"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "stub"]
-claims = { status = 1, line = ["leaks: stub keeps 1 ticket"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "tickets"] }
-
-[[case]]
-name = "a take through an argument counts what the call writes"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "parts"]
-claims = { status = 0, line = ["parts: as written", "leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "stub"] }
-
-[[case]]
-name = "a give through an argument counts what the place holds"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "texts"]
-claims = { status = 0, line = ["texts: as written", "leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "stub"] }
-
-[[case]]
-name = "a function of the code gives back its result"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "hands"]
-claims = { status = 0, line = ["hands: as written", "leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "stub"] }
-
-[[case]]
-name = "a place that is not a place"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "--set", "counted=tests/misfit_place.toml"]
-claims = { status = 1, has = ["[leaks.kinds.part]: part_new cannot take at 0"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a kind with a key that is not known"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "--set", "counted=tests/misfit_key.toml"]
-claims = { status = 1, has = ["[leaks.kinds.note]: a kind has no key hands"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a count at a result that a function does not give"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "--set", "counted=tests/misfit_result.toml"]
-claims = { status = 1, has = ["note_delete gives no result"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a count at an argument that is not there"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "--set", "counted=tests/misfit_index.toml"]
-claims = { status = 1, has = ["note_delete has no argument 2"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a take through an argument that is not a pointer"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "--set", "counted=tests/misfit_deref.toml"]
-claims = { status = 1, has = ["ticket_drop does not get a pointer as argument 1"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a pair whose take gives a typedef of a pointer"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "handled"]
-claims = { status = 1, line = ["leaks: handled keeps 1 handle_open"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a take at a field counts what the call writes into the field"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "sheets"]
-claims = { status = 0, line = ["sheets: as written", "leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "stub"] }
-
-[[case]]
-name = "a take at a field of the result counts the field"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "sheetmade"]
-claims = { status = 0, line = ["sheetmade: as written", "leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "sheetlost"] }
-
-[[case]]
-name = "a callback counts what a library gives it"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "lends"]
-claims = { status = 0, line = ["lends: as written", "leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "stub"] }
+name = "a test source is counted, and a failed call in it takes nothing"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks"]
+claims = { status = 1, line = ["two: as written", "leaks: keeps keeps 1 memory", "leaks: 4 cases, 3 give back what they take"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "keeps"] }
 
 [[case]]
 name = "the tree of a source gets the flags of its kind"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/flagged", "--out", "{case}/out", "--leaks"]
 claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/flagged", "--out", "{case}/out", "--leaks", "--set", "side=none"] }
-
-[[case]]
-name = "a pair through pointer variables that the case gives back"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/pointed", "--out", "{case}/out", "--leaks", "-k", "whole"]
-claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/pointed", "--out", "{case}/out", "--leaks", "-k", "kept"] }
-
-[[case]]
-name = "a pair through pointer variables that the case keeps"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/pointed", "--out", "{case}/out", "--leaks", "-k", "kept"]
-claims = { status = 1, line = ["leaks: kept keeps 1 open_thing"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/pointed", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a test that frees what the code took gives it back"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "frees"]
-claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "keeps"] }
-
-[[case]]
-name = "the code that frees what a test took gives it back"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "gives"]
-claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "keeps"] }
-
-[[case]]
-name = "a test that keeps memory is a line of the count"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "keeps"]
-claims = { status = 1, line = ["leaks: keeps keeps 1 memory"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "frees"] }
-
-[[case]]
-name = "a failed call is not counted in a test source"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "two"]
-claims = { status = 0, line = ["two: as written", "leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "keeps"] }
 
 [[case]]
 name = "the phases of the leaks pass"
