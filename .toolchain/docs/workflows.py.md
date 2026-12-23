@@ -50,10 +50,15 @@ A hosted runner of GitHub starts each job with an empty workspace, so it keeps n
 
 The jobs of `ci.yml`, `warm.yml` and `toolchain.yml` keep the global cache of zig with `actions/cache`.
 Its folder is `[build] cache` of `.toolchain/toolchain.toml`.
+The jobs of `ci.yml` and `warm.yml` also keep the local cache of zig. It holds the compiled build runner of `graph.zig`, so a run does not compile the runner again before its first build.
 The job `sanitize` and the workflow `toolchain` on `x86_64-linux-gnu` also keep the archive of LLVM, 2 GB, with the key `llvm-<sha256>`. Thus a new archive gets a new key.
 
-The key is the digest of `.toolchain/toolchain.toml`, `.toolchain/graph.zig`, `.toolchain/config` and `.toolchain/runtime`, and the target.
+The key holds the digest of `.toolchain/toolchain.toml`, `.toolchain/graph.zig`, `.toolchain/config` and `.toolchain/runtime`, and the target.
 These files give the version of zig, the steps of the build and the code that each build adds. A job that fails saves no cache.
+
+In `ci.yml` and `warm.yml` the target comes first, and `restore-keys` names the target alone. Thus a job with a new digest gets the newest cache of its target, and saves a new one.
+zig does not use a kept file whose inputs changed, so an old cache gives the same result. It only grows with each new digest.
+
 A run of a pull request can read the caches of its base branch: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching.
 Thus each pull request into `dev` starts with the cache of `warm.yml`.
 A cache that a pull request saves serves only that pull request.
