@@ -39,6 +39,7 @@ A cut of the scan serves a tree of another text. A cut that counts more breaks a
 | a scan blind to an idirafter folder serves a tree of another text | `after` reads no `-idirafter` folder, so the edit of `late/late.h` keeps the key. | `kept`. |
 | a scan blind to embed serves a tree of another text | `embed` sees no `#embed`, so the edit of an embedded file keeps the key. | `kept`. |
 | a scan blind to an embed folder serves a tree of another text | `embeddir` reads no `--embed-dir` folder, so `#embed <blob.bin>` and `__has_embed` find no file. | `kept`. |
+| a key with no digest of an embed probe serves a tree of another text | `probesize` hashes only the files of `#embed`. The edge `empty` of `embed` tests `__has_embed(<empty.bin>) == __STDC_EMBED_EMPTY__`, then edits `empty.bin`. | `kept`. |
 | a key with no rewrite.py breaks a promise | `own` keeps 1 `OWN` for each `rewrite.py`. | `kept`. |
 | a key that counts each define breaks a promise | `defines` makes `macro_used` take each `-D`. | `kept`. |
 | a key that counts each flag breaks a promise | `counted` makes `key_counted` take each flag. | `kept`. |
