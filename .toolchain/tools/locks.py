@@ -28,7 +28,7 @@ def stated_temp():
     if os.name != 'nt':
         return '/tmp'
     with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment') as key:
-        return os.path.expandvars(winreg.QueryValueEx(key, 'TEMP')[0])
+        return os.path.expandvars(winreg.QueryValueEx(key, 'TEMP')[0]) or tempfile.gettempdir()
     return tempfile.gettempdir()
 
 
@@ -65,7 +65,10 @@ def opened(name, place=None):
         with contextlib.suppress(PermissionError):
             place.chmod(0o1777)
     path = place / (name + '.lock')
-    handle = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
+    try:
+        handle = os.open(path, os.O_RDWR)
+    except FileNotFoundError:
+        handle = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
     if shared_place:
         with contextlib.suppress(PermissionError):
             path.chmod(0o666)
