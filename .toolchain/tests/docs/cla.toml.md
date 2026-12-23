@@ -26,6 +26,7 @@ python .toolchain/tests/data/cla/api.py <answers> <event> <cla.py>
 ```
 
 `api.py` starts a local server, which gives the answer of `<answers>` to each request, and 404 to a request that it does not list.
+The server does not look up the name of its address, as `http.server` does: on macOS, that look-up waited about 35 s in each case.
 It runs `cla.py` with `$GITHUB_API_URL` on that server, the event `<event>`, and the folder of `api.py`, which holds a `cla.md`.
 Then it writes the output of `cla.py`, and a line `asked: <method> <path>` for each request. A status adds its state and its reason.
 The key `signed` of `<answers>` gives the record, with the digest of that `cla.md`.
