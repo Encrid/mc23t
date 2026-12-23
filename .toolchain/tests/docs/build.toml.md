@@ -1,7 +1,7 @@
 # .toolchain/tests/cases/build.toml
 
 The group `build` checks `.toolchain/tools/build.py`, and the parts of `.toolchain/tools/shared.py` that the tools share.
-5 rule cases check the logic of the tools with generated inputs, and with no zig. The last case, on the modules of the tools, is a rule case too.
+6 rule cases check the logic of the tools with generated inputs, and with no zig. The last case, on the modules of the tools, is a rule case too.
 The other cases run `build.py` or `test.py` on a project in `.toolchain/tests/data/build`, with the output in `{case}/out`.
 They keep 1 end-to-end build for each path that only zig shows, and 1 second build of a changed project.
 The cases of the options, of the report and of the files of a project run a short Python program that calls `shared`.
@@ -137,7 +137,9 @@ The rule case of the refusals has a row for each cut of `rule_refusals.py`.
 
 ### the graph
 
-The rule case of the graph has a row for each cut of `rule_graph.py`.
+The rule cases of the graph have a row for each cut of `rule_graph.py`, in 2 tables that run at the same time.
+The table `graph` builds 3 projects and the tests of 1 project for each seed. The table `again` builds 1 project 3 times for each seed.
+The rows of `no-self`, `spec-always`, `spec-jobs`, `spec-values` and `graph-always` are in the table `again`.
 
 | Cut | Tool | Row |
 | --- | --- | --- |

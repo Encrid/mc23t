@@ -48,7 +48,8 @@ def main():
     tools = root / '.toolchain' / 'tools'
     sys.path.insert(0, str(tools))
     __import__('shared')
-    family = __import__('rule_' + rule)
+    family = __import__('rule_' + {'again': 'graph'}.get(rule, rule))
+    family.TABLE = rule
     found = {}
     for number, line in enumerate(sys.stdin, 1):
         mode = line.strip()
