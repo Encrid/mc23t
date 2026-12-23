@@ -696,8 +696,8 @@ def sanitized(argv, values):
 
 
 def caches_of(config, given=None):
-    return {name: str(path.resolve()) for name, path in shared.caches(shared.HERE, config['build']['cache'],
-                                                                       given).items()}
+    return {name: os.path.abspath(path) for name, path in shared.caches(shared.HERE, config['build']['cache'],
+                                                                      given).items()}
 
 
 def prepared(args, here=False):

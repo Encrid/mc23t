@@ -24,7 +24,8 @@ CUTS = {'no-debug-folder': (S, "('-debug' if args.debug else '')", "''"),
                        'return min(most, os.cpu_count() or 1, most if free is None else free // each)'),
         'jobs-free': (S, 'most if free is None else free // each', 'most'),
         'jobs-memory': (S, 'isinstance(each, int) and not isinstance(each, bool) and each > 0', 'True'),
-        'cache-whole': (B, 'str(path.resolve())', 'str(path)'),
+        'cache-whole': (B, 'os.path.abspath(path)', 'str(path)'),
+        'cache-disk': (B, 'os.path.abspath(path)', 'str(path.resolve())'),
         'sdk-host': (S, "if platform.system() != 'Darwin':", 'if False:'),
         'sdk-start': (S, "    except OSError:\n        return None, 'xcrun did not start'",
                       "    except ValueError:\n        return None, 'xcrun did not start'"),
@@ -53,6 +54,7 @@ CUTS = {'no-debug-folder': (S, "('-debug' if args.debug else '')", "''"),
 PARTS = {'no-variable-check': 'expand', 'no-config': 'config', 'no-debug-folder': 'values', 'no-toolchain': 'values',
          'no-debug-values': 'values', 'no-sanitize-folder': 'values', 'no-set': 'values',
          'jobs-floor': 'jobs', 'jobs-free': 'jobs', 'jobs-memory': 'jobs', 'cache-whole': 'cache',
+         'cache-disk': 'cache',
          'sdk-host': 'sdk', 'sdk-start': 'sdk', 'sdk-path': 'sdk', 'no-unset': 'expand', 'no-splice': 'expand',
          'no-list-check': 'expand', 'no-recurse': 'expand', 'no-subfolders': 'config', 'no-list-join': 'config',
          'no-clash': 'config', 'no-local': 'config', 'no-targets': 'config', 'no-unknown-target': 'config',
@@ -132,14 +134,25 @@ def jobs_case(shared, draw):
 def cache_case(build, draw, here):
     cache = pick(draw, ['build/zig-cache', 'build/c%d' % (next(draw) % 9), 'build/x/../c%d' % (next(draw) % 9)])
     given = pick(draw, [None, None, here / 'g', here / 'g' / '..' / 'h'])
-    stop, got, _ = stopped(build.caches_of, {'build': {'cache': cache}}, given)
+    real, asked = os.path.realpath, []
+
+    def realpath(path, **more):
+        asked.append(str(path))
+        return real(path, **more)
+    os.path.realpath = realpath
+    try:
+        stop, got, _ = stopped(build.caches_of, {'build': {'cache': cache}}, given)
+    finally:
+        os.path.realpath = real
     places = {'ZIG_GLOBAL_CACHE_DIR': given or here / cache / 'global', 'ZIG_LOCAL_CACHE_DIR': here / cache / 'local'}
     kinds = {'cache-given' if given else 'cache-home'}
     kinds |= {'cache-dots'} if any('..' in Path(place).parts for place in places.values()) else set()
     if stop is not None or not isinstance(got, dict) or set(got) != set(places):
         return ['caches_of %r %s gives %r and %r' % (cache, given, stop, got)], kinds
-    return ['caches_of %r %s gives %s for %s, not the whole path %s' % (cache, given, got[name], name, place.resolve())
-            for name, place in places.items() if got[name] != str(place.resolve())], kinds
+    disk = ['caches_of %r %s reads the disk for %s' % (cache, given, path) for path in asked]
+    return disk + ['caches_of %r %s gives %s for %s, not the whole path %s' % (cache, given, got[name], name, whole)
+                   for name, whole in ((name, os.path.abspath(place)) for name, place in places.items())
+                   if got[name] != whole], kinds
 
 
 def sdk_case(shared, draw, here):

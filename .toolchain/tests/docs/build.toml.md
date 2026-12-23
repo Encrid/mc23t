@@ -61,6 +61,7 @@ The rule case of the values has a row for each cut of `rule_values.py`.
 | `jobs-free` | `shared.py` | the free memory divides the jobs, and jobs is the most |
 | `jobs-memory` | `shared.py` | a job_memory that is not a count of bytes above 0 is refused |
 | `cache-whole` | `build.py` | the cache of zig is a whole path, with each .. of the path resolved |
+| `cache-disk` | `build.py` | the path of the cache of zig comes from its text only, so a process that makes the folder at that time does not change it |
 | `sdk-host` | `shared.py` | the SDK of macOS on a host that is not a Mac is refused |
 | `sdk-start` | `shared.py` | an xcrun that does not start is refused |
 | `sdk-path` | `shared.py` | an xcrun that fails or gives no path is refused, and the path of xcrun is the SDK |
