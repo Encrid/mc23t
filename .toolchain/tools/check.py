@@ -9,7 +9,7 @@ from pathlib import Path
 from shared import HERE, arguments, base, config_of, die, repository
 
 TOOLS = ('layout', 'workflows', 'content', 'prose', 'pseudo', 'citations', 'repeats', 'public_names', 'license',
-         'commits', 'style', 'calls', 'python_style', 'c23', 'parts')
+         'commits', 'style', 'calls', 'python_style', 'c23', 'parts', 'environment')
 SWITCHES = ('cla', 'license', 'workflows')
 
 

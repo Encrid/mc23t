@@ -16,7 +16,7 @@ FOLDERS = ('.toolchain/tools',)
 DOCUMENT = r'docs/(?:extern|intern|tools)/.+\.md'
 ALLOWED = (r'architecture\.md|docs/contributing/coding_style_cxx\.md|REUSE\.toml|LICENSES/[A-Za-z0-9.+-]+\.txt'
            r'|\.github/workflows/toolchain\.yml|' + DOCUMENT + r'|include/.+\.(h|hpp)|src/.+|tools/.+'
-           r'|\.toolchain/tools/[^/]+\.py|\.toolchain/toolchain\.toml|\.toolchain/config/.+\.toml'
+           r'|\.toolchain/tools/[^/]+\.py|\.toolchain/(?:toolchain|env_exempt)\.toml|\.toolchain/config/.+\.toml'
            r'|\.toolchain/header\.txt|\.toolchain/graph\.zig|\.toolchain/docs/[^/]+\.md'
            r'|\.toolchain/runtime/[^/]+\.[ch]|(?:docs/extern|docs/intern|include)/\.gitkeep'
            r'|docs/(?!contributing/|extern/|intern/|tools/).+')

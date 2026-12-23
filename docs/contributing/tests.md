@@ -20,6 +20,7 @@ For example: a sort gives a list in order that holds the same items, for each li
 5. A refusal that no claim names fails the case: *Refusals*.
 6. The false input of 1 row must not change the answer of another row: *The masks of a table*.
 7. Each need of `docs/contributing/needs.md` gets a rule case: *The rules of the needs*.
+8. A test takes no input from a variable of the environment: *The environment*.
 
 A rule case finds the inputs that a person does not think of. A written outcome checks only the inputs that a person wrote.
 Thus a rule case of 100 seeds does the work of 100 written outcomes, and it stays the same size.
@@ -242,7 +243,7 @@ A change runs only the groups that test a changed file: `.toolchain/docs/scope.p
 | --- | --- |
 | `name` | The name of the case. |
 | `run` | The command, as a list. |
-| `env` | Changes to the environment of the command. The key is the name of a variable. The value is a text, or `false` to remove the variable. |
+| `env` | Changes to the environment of the command. The key is the name of a variable. The value is a text, or `false` to remove the variable. The exempt list of its scope must name the variable: *The environment*. |
 | `stdin` | The text that `test` writes to the command, after the script of the case. |
 | `script` | The steps that `test` does while the command runs. |
 | `ignore` | `["interrupt"]` if the command starts with the interrupt ignored: *Scripts*. |
@@ -266,6 +267,22 @@ A change runs only the groups that test a changed file: `.toolchain/docs/scope.p
 Each case starts in an empty folder, `{case}`. The command runs in the folder of the project.
 `test` replaces the variables in all the texts of a case, also in the texts of `files`.
 `test` copies the files of `folders` without a change, and keeps their permissions. Thus a copy of a program can run.
+
+## The environment
+
+A test takes no input from a variable of the environment. A row states each input in its own text, and a setting states each other input.
+`python project.py check` runs `.toolchain/tools/environment.py`, which refuses these:
+
+- a source of `tests` that reads a variable;
+- a read of a Python file of `tests` that the list of the project does not name;
+- a read of the toolchain that the list of the toolchain does not name;
+- a case that sets a variable that its list does not name: with `env`, the `env` of `false`, `[test] env` or a row word `+env`.
+
+`.toolchain/env_exempt.toml` is the list of the toolchain, the same in each copy. It names only what the code and the cases of `.toolchain` read and set.
+`[check] env_exempt` of `.toolchain/project.toml` gives the path of the list of the project. The default is `tests/shared/env_exempt.toml`.
+Each entry names a variable with its reason. An entry that nothing in its scope uses fails, and so does a name in the 2 lists.
+
+`.toolchain/docs/environment.py.md` tells the check.
 
 ## Claims
 

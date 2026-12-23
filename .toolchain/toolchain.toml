@@ -238,7 +238,7 @@ why = "The calls of Windows and of POSIX, and their constants, keep the types th
 [[style.exception]]
 rule = "A2"
 path = ".toolchain/runtime/rows.h"
-why = "rows_run calls the function of the row of a test program, which has the form of main: int run(int count, char **words). unsetenv is the function of POSIX."
+why = "rows_run calls the function of the row of a test program, which has the form of main: int run(int count, char **words)."
 
 [[style.exception]]
 rule = "A2"
@@ -284,11 +284,6 @@ why = "___chkstk_ms probes each page of the stack with the registers of its call
 rule = "F7"
 path = ".toolchain/runtime/windows_x86_64.h"
 why = "The header declares memcpy, memmove, memset, memcmp and strlen of the C library, as ISO C declares them."
-
-[[style.exception]]
-rule = "F7"
-path = ".toolchain/runtime/rows.h:unsetenv"
-why = "unsetenv is the function of POSIX, which the header of the system declares only for some standards."
 
 [[style.exception]]
 rule = "F7"

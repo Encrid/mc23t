@@ -423,6 +423,7 @@ needs = ["display", "vulkan"]
 | `files` | Optional. The paths of the files that the layout of the project needs, beside the files of `.toolchain/docs/layout.py.md`, *The paths*. |
 | `folders` | Optional. The folders whose files the layout allows, for example `content`. The names of their files are still in snake_case. |
 | `ignore` | Optional. The folders that no check reads, for example the assets of a different tool. `.toolchain/docs/shared.py.md`, *The files of the project*. |
+| `env_exempt` | Optional. The exempt list of the project: the variables that the Python files of `tests` may read and its cases may set. The default is `tests/shared/env_exempt.toml`. `.toolchain/docs/environment.py.md` tells the check. |
 | `without` | Optional. The parts of the template that the project does not have: `cla`, `license` or `workflows`. `.toolchain/docs/check.py.md`, *Without* tells what each one removes. |
 
 For example:
