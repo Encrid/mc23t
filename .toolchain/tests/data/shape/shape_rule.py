@@ -61,9 +61,6 @@ def drawn(seed, home):
                                             encoding='utf-8')
     for n in range(COUNT):
         (home / 'src' / ('c%d.c' % n)).write_text(drawn_file(draw, 'c%d.c' % n, headers), encoding='utf-8')
-    (home / 'gen').mkdir()
-    (home / 'gen' / 'g.h').write_text('#pragma once\nint g_gen = MG;\n', encoding='utf-8')
-    (home / FED).write_text('#include "g.h"\n' + drawn_file(draw, 'fed.c', headers), encoding='utf-8')
     defines = ['-D' + one for one in DEFINES if draw.random() < 0.6]
     tree = home / 'build' / 'fail' / 'tree'
     for top in ('src', 'include'):
@@ -71,6 +68,9 @@ def drawn(seed, home):
     sources, headers = sorted((tree / 'src').glob('*.c')), sorted((tree / 'include').glob('*.h'))
     for changed in [draw.choice(sources)] + ([draw.choice(headers)] if draw.random() < 0.5 else []):
         changed.write_text(changed.read_text(encoding='utf-8') + 'int changed_%d;\n' % seed, encoding='utf-8')
+    (home / 'gen').mkdir()
+    (home / 'gen' / 'g.h').write_text('#pragma once\nint g_gen = MG;\n', encoding='utf-8')
+    (home / FED).write_text('#include "g.h"\nint fed_%d;\n' % seed, encoding='utf-8')
     return defines, tree
 
 
