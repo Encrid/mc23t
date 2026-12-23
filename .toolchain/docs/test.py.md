@@ -9,7 +9,7 @@
 | `environment(changes, values)` | Gives the environment of a command: `PYTHONUNBUFFERED` and `C23_TEST`, each with the value `1`, then the changes of `env`. |
 | `common_env(config)` | Gives `[test] env`, or an empty table. A value that is no text and no `false` stops the run: `[test] env: write a table of names, each with a text or false`. |
 | `bound(kind, port)` | Binds a socket of a kind, TCP or UDP, on `127.0.0.1` and a port. It gives the bound port, or 0 if the system refuses the port. Port 0 asks the system for a free port. |
-| `free_port()` | Gives a port of this machine that is free for TCP and for UDP. UDP gives a free port, and TCP must accept the same number. Else it tries again. |
+| `free_port()` | Gives a port of this machine that is free for TCP and for UDP. UDP gives a free port, and TCP must accept the same number. Else it tries again. It also tries again for a port among the last 256 ports that it gave. Thus 2 runs at the same time get different ports. |
 | `watched(timeout, stop)` | Starts a timer that calls `stop` after `timeout` seconds, and gives it. |
 | `timed_start(argv, root, timeout, env, use)` | Starts a command with `timed_start` of `signals.py`, with a timer of `watched` that stops it after `timeout` seconds. `use` is the case, or nothing for a helper. |
 | `waited(running, text)` | Reads the output until a line contains the text. It gives false if the output ends first. |
@@ -59,7 +59,9 @@
 | `carrying(line)` | Gives the test of `culprit` for a world whose refusals outside each answer hold `line`. |
 | `lost_of(rows, row, guilty, flipped, world)` | Gives the verdict of the true row of `row`, a number and a verdict, that lost its answer or refused. It keeps the row `guilty` of the world if its false input alone does it. Else it calls `culprit`. With `SELF`, it gives the verdict of the row in the world with no false row. |
 | `owned(found, tail, owner, flipped)` | `tail` is a refusal outside each answer, and the false rows whose `refused` names it. It gives the refusal to the row `owner`, if that row failed by its claim and does not name it. With no owner, it gives it to each such row of `flipped`. With `SELF`, each row that passed fails: *Refusals*. |
-| `masked(config, values, outputs, group, where, case, copies, counted, failing)` | Runs the worlds of a table with `--break`, and gives the verdict of each row and the output of the first world that failed. |
+| `slotted(free, task, at)` | Runs `task` for `at` with a slot of `free`, the semaphore of the run. With no semaphore, it runs `task` at once. |
+| `spread(task, count, alone)` | Runs `task` for each number below `count`, with `slotted`, and gives the results in the order of the numbers: *The masks of a table*. |
+| `masked(config, values, outputs, group, where, case, copies, counted, failing)` | Runs the worlds of a table with `--break`, and gives the verdict of each row and the output of the first world that failed. The first pass runs its worlds at the same time, with `spread`. |
 | `tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)` | With `--break`, it gives the verdicts of `masked`. Else it runs the copies of a table in its order, and then the table in the reverse order. It gives the verdict of each row, and the output of the run that failed. |
 | `verdict(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs the copies of one case at the same time, and gives their verdict. |
 | `masks_of(config)` | Gives `--masks`, else `[test] masks`, else 1. `all` gives 16. A value that is no count from 1 to 16 and not `all` stops the run: `[test] masks and --masks are a count from 1 to 16, or all`. |
@@ -70,7 +72,7 @@
 | `swept(values, wrong)` | Removes `<build>/tmp/seeds/<run>` when `wrong` names no case. `main`, `measured` and `tallied` call it after `test`. |
 | `seeded(path, named, ends, broken)` | For a rule case that failed, adds to the verdict the seeds that fail and the path of the file: *Rule cases*. |
 | `uses_of(config, values, running)` | Gives the uses of each group of `running`, as *The uses* tells. It stops for each fault of *The uses*. |
-| `test(config, values, outputs, groups, broken, said, copies, counted, failing, workers)` | Runs the cases of all the groups with `workers` threads, as *The workers* tells, and writes each verdict. With `said`, it writes `said.txt`. It gives the names of the cases that failed. |
+| `test(config, values, outputs, groups, broken, said, copies, counted, failing, workers)` | Runs the cases of all the groups with `workers` threads and `workers` slots, as *The workers* tells, and writes each verdict. With `said`, it writes `said.txt`. It gives the names of the cases that failed. |
 | `slow_of(config)` | Gives `[test] slow`, or 10. A value below 0, or one that is no number, stops the run: `[test] slow is a count of seconds, 0 or more`. |
 | `timed(slow, took, seconds)` | Writes the slowest cases, the line of each slow case, and the time of the run, as *The times* tells. |
 | `lanes_of(jobs, uses)` | Gives the lanes of the cases. The cases of the groups with the same uses are 1 lane. Each case of a group with no use is 1 lane. |
@@ -314,6 +316,13 @@ It does so only if each row passed, in a run with no `--break` that counts no le
 The second run has the folder `<number>/reverse`.
 A row that fails then gets ` in the reverse order` after its verdict, and the table shows the output of that run.
 
+The order cannot change a result only if each row runs from a fresh copy of the same input. No kind of table does so.
+`tried` starts the command 1 time for each run, and writes each row to its input. So the rows of each table share 1 process.
+A row can thus need the state that an earlier row left, for example a memo of a rules program.
+
+This holds also when each row has the same input. The 2 runs then get the same input, but each answer goes to a different row.
+Thus `tabled` skips the reverse run for no kind of table. A row of `runs.py` proves it: `.toolchain/tests/docs/test.toml.md`.
+
 `test` counts each row as a case. `narrowed` keeps the rows of `-k`.
 
 ### The masks of a table
@@ -337,6 +346,17 @@ A true row with a refusal in its answer gets the same search. Its verdict starts
 The folder of a world is `<number>/world_<n>`. A run of `culprit` is a world too.
 `masked` keeps the verdicts of each world by its set of rows, so no world runs 2 times.
 `masked` calls `culprit` once for the first lost row of a world. `lost_of` takes that row for each other lost row whose answer it also takes.
+
+The first pass runs the worlds of `worlds_of` at the same time, with `spread`. The number `<n>` of such a world is its place in that list.
+`spread` runs at most `workers` worlds at the same time, in threads, and gives the results in the order of the list.
+So the verdicts and the output are those of a serial run, also when the worlds end in another order.
+
+Each world takes a slot of the run: *The workers*. The case lends its own slot to its worlds while it waits for them.
+Each run of a world has its own folder, and its own port with `free_port`.
+
+A table with `alone = true` runs its worlds one after the other, as it runs 1 copy. A table of 1 world runs it at once.
+Then `masked` judges the worlds in the order of the list. The search of `culprit` runs its worlds one after the other.
+Each world of the search takes the next number.
 
 ## Verdicts
 
@@ -477,6 +497,10 @@ Outside a case of `test.py`, `C23_TEST` is not `1`, and `Phases` stops: `C23_PHA
 The cases of the groups with the same uses are 1 lane, which runs its cases one after the other. Each case of a group with no use is a lane of its own.
 A worker runs 1 lane at a time. Thus the cases of the groups with no use run at the same time.
 The cases of 1 lane hold only 1 worker, also when they wait for a use.
+
+The run has 1 slot for each worker. A case holds a slot while it runs, after it has the locks of its uses.
+The worlds of a table in `--break` take slots too: *The masks of a table*. While they run, the table lends its own slot to them.
+Thus the cases and the worlds that run at the same time are at most the number of workers. The worlds add no load above the workers of the run.
 
 Each case takes the locks of the uses of its group: *The uses*. Thus 2 lanes that share a use take turns, for example `gpu` and `gpu display`.
 

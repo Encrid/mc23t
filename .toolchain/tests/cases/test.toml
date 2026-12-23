@@ -1247,3 +1247,21 @@ rows = [
     { name = "a -k that picks outside the named groups breaks the pick rule", in = "wide", claims = { line = ["the pick rule fails: yes"] }, false = "picks" },
     { name = "a run that goes on past a -k that no name holds breaks the pick rule", in = "quiet", claims = { line = ["the pick rule fails: yes"] }, false = "picks" },
 ]
+
+[[case]]
+name = "for each generated table, test.py runs the worlds at the same time with the results of a serial run, and the reverse order"
+run = ["{python}", "{root}/.toolchain/tests/data/test/runs.py", "{root}", "{seeds}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0 }
+rows = [
+    { name = "the worlds of the first pass run at the same time", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of parallel: [1-9][0-9]*"] }, false = "serial" },
+    { name = "the worlds of a table with alone run one after the other", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of alone: [1-9][0-9]*"] }, false = "no-alone" },
+    { name = "the worlds that run at the same time are at most the slots", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of capped: [1-9][0-9]*"] }, false = "no-cap" },
+    { name = "each world keeps its own result, in each order in which the worlds end", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of searched: [1-9][0-9]*"] }, false = "completed" },
+    { name = "each world has a folder of its own", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of parallel: [1-9][0-9]*"] }, false = "one-folder" },
+    { name = "each world runs 1 time at most", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of searched: [1-9][0-9]*"] }, false = "no-memo" },
+    { name = "a table lends its own slot to its worlds while it waits for them", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of parallel: [1-9][0-9]*"] }, false = "no-lend" },
+    { name = "each world of the first pass takes a slot", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of parallel: [1-9][0-9]*"] }, false = "no-slot" },
+    { name = "2 runs of the cases never get the same port", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of repeat: [1-9][0-9]*"] }, false = "ports" },
+    { name = "a table whose rows have the same input still runs again in the reverse order", in = "kept", claims = { matches = ["the worlds: [0-9]+ seeds, 0 fail", "the reverse order: [0-9]+ seeds, 0 fail", "the ports: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of kept-shared: [1-9][0-9]*"] }, false = "kept-once" },
+]
