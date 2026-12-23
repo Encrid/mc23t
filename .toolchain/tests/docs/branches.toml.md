@@ -87,13 +87,13 @@ With no flag, `measured` of `test.py` goes on to build the tree. A stand-in of `
 
 For each seed, `walk` makes 12 translation units with `.toolchain/tests/data/branches/units.py`. Each unit is the text of `src/w.c` and `src/w.h`, and the syntax tree of clang in JSON that the text gives.
 `units.py` writes the text and the tree together, so each node has the offsets of its tokens. A token of a macro has a `spellingLoc` and an `expansionLoc`, as in a dump of clang.
-`src/w.c` defines the macros `SAME`, `WRAP`, `TWICE`, `LIMIT`, `PICK`, `BOTH`, `IFPOS` and `MAKE`. `src/w.h` defines `HBODY`, and can hold functions. It declares the `constexpr` variable `CFLAG`, the variable `KFLAG` and the `enum` constant `EFLAG`.
+`src/w.c` defines the macros `SAME`, `WRAP`, `TWICE`, `LIMIT`, `PICK`, `BOTH`, `IFPOS` and `MAKE`. `src/w.h` defines `HBODY`, and can hold functions. It declares the `constexpr` variable `CFLAG`, the `constexpr` reference `RFLAG`, the variable `KFLAG` and the `enum` constant `EFLAG`.
 The functions hold `if`, `while`, `do`, `for`, `switch`, assignments, local and `static` variables, `sizeof`, calls and blocks. The conditions hold `&&`, `||`, `!`, parentheses, `?:` and calls of the macros.
 The unit also holds prototypes, a global variable, a function of `/usr/include/sys.h`, and calls of `MAKE` and `HBODY` that write functions.
 
 The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 - `walked` gives a probe for each function of `src`, each label, each call of `MAKE`, and each condition. A condition is the test of a decision, or an operand of `&&` or `||` that is not itself such a test.
-- A condition gets no probe if each of its leaves is a literal, `EFLAG` or `CFLAG`. `walked` keeps its place. A condition with `KFLAG` or `x0` in it keeps its probe.
+- A condition gets no probe if each of its leaves is a literal, `EFLAG` or `CFLAG`. `walked` keeps its place. A condition with `KFLAG`, `RFLAG` or `x0` in it keeps its probe.
 - A condition that holds each token of each call of a macro that it touches gets a probe. Its probe starts at the name of a call, and ends after the `)` of the call, or after the name of `LIMIT`.
 - A condition that holds only a part of a call is not measured, at the name of the call. So is a function whose body `HBODY` of a different file writes.
 - `probed_text` gives the text with each probe, and the text without the probes is the same text. The probes of the conditions nest as the conditions do.
@@ -109,6 +109,7 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 | `header`, `outside`, `prototype` | A function of `src/w.h`, of a file outside the project, and with no body. |
 | `decided`, `enum-decided` | A leaf with a literal or `CFLAG`, or with `EFLAG`. |
 | `one-runtime`, `const-runtime` | A leaf that adds `x0` to one of these, and a leaf with `KFLAG`. |
+| `reference` | A leaf with the `constexpr` reference `RFLAG`. |
 | `same-begin`, `same-end` | 2 probes that start or end at 1 place. |
 | `macro-whole`, `macro-object`, `macro-partial`, `ifpos` | A condition that holds a whole call, that ends in `LIMIT`, or that holds a part of a call. |
 | `macro-written`, `macro-other` | A function that `MAKE` or `HBODY` writes. |
@@ -124,6 +125,7 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 | `no-enum` | An `enum` constant is a runtime leaf. |
 | `any-leaf` | A condition with 1 decided leaf gets no probe. |
 | `any-variable` | Each variable is a decided leaf. |
+| `any-reference` | A `constexpr` reference is a decided leaf. |
 | `no-decided` | The test of `if`, of `while` and of `?:` is not a condition. |
 | `no-do`, `no-for` | The wrong child is the test of `do` or of `for`. |
 | `no-label` | A label gets its probe at the first `:` after `case`. |

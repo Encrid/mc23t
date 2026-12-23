@@ -129,7 +129,7 @@ class Probing:
 
     def walk(self, node, inside=False, depth=0):
         kind = node.get('kind')
-        if kind == 'VarDecl' and node.get('constexpr'):
+        if kind == 'VarDecl' and node.get('constexpr') and not node['type']['qualType'].endswith('&'):
             self.constants.add(node.get('id'))
         stored = node.get('storageClass') == 'static' or node.get('constexpr')
         if kind in UNMEASURED or (kind == 'VarDecl' and stored):
@@ -209,9 +209,8 @@ class Probing:
         if kind == 'DeclRefExpr':
             named = node.get('referencedDecl', {})
             return named.get('kind') == 'EnumConstantDecl' or named.get('id') in self.constants
-        signed = kind in ('UnaryOperator', 'BinaryOperator') and node.get('opcode') in SIGNS and (
-            kind == 'BinaryOperator' or node['opcode'] not in ('*', '&'))
-        joined = kind in JOINS or signed or (kind == 'MemberExpr' and not node.get('isArrow'))
+        joined = kind in JOINS or (kind in ('UnaryOperator', 'BinaryOperator') and node.get('opcode') in SIGNS
+                                    and (kind == 'BinaryOperator' or node['opcode'] not in ('*', '&')))
         return kind in LITERALS or (joined and bool(kids) and all(self.fixed(kid) for kid in kids))
 
     def edge(self, loc, end):
