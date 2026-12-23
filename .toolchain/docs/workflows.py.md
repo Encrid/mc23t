@@ -59,7 +59,7 @@ Thus each pull request into `dev` starts with the cache of `warm.yml`.
 A cache that a pull request saves serves only that pull request.
 
 In `mc23t`, `toolchain.yml` runs on each push to `dev`, and saves the cache of each target of the toolchain.
-Thus each pull request of `toolchain.yml` starts with that cache.
+Thus each pull request into `dev` starts with that cache. A pull request that changes a file of the key misses it.
 Its cache also keeps `build/zig`, the fetched zig. Thus `fetch --toolchain` does not download zig again.
 
 ## The release
