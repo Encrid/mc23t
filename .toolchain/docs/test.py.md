@@ -26,6 +26,8 @@
 | `named_by(text, line, found)` | Tells if `text` names the refusal `line`: the line holds it, and it starts no later than the end of `found`, the match of `[test] refusal`. |
 | `unclaimed(config, said, texts)` | Gives each refusal of the output that no text of `texts` names, with `named_by`: *Refusals*. |
 | `abnormal(code)` | Tells if a status is no normal end: a signal, or a number past 255, such as a crash of Windows. |
+| `killed_by(code)` | Tells if a kill ended a command: the signal 1, 2, 9 or 15, or 129, 130, 137 or 143, as a shell gives. |
+| `end_claimed(claims, code)` | Tells if the case claims how its command ends, and the claim is true. |
 | `no_result(claims, code, reached, rows, order)` | Gives the verdict of a table whose command a signal or a kill ended, or nothing: *A table*. `reached` is the count of the lines `row <n>:`. |
 | `answers_of(said, code)` | Cuts the output of a table at the lines `row <n>:` and `row <n> done`. It gives the text outside each answer, the answers, and the numbers of the lines `row <n>:`. An answer with no end, and each answer after it, goes to the text outside. With `abnormal`, so does the last answer. |
 | `source_of(item, outputs, values)` | Gives the file of an artifact, or a file of the project. |
@@ -48,7 +50,7 @@
 | `lacks_of(config, group)` | Gives the `lacks` of each rule that does not exempt the group. |
 | `run_refusal(config, run)` | Gives the verdict of a run that wrote into the build output or did not end in time, or nothing. |
 | `graded(held, broken)` | Gives the verdict of claims that hold or not, with `--break` or without it: *Verdicts*. |
-| `judged(config, group, broken, run)` | Gives the verdict of one run of a case. |
+| `judged(config, group, broken, run)` | Gives the verdict of one run of a case. If a kill ended the command and the case does not claim that end, the verdict is `has no result: the command ended with <status>`, also with `--break`. A crash of a false variant is a result: the false variant fails, as it must. |
 | `answered(config, group, broken, run, rows, order)` | Gives the verdict of each row of a table from one run, as *A table* tells. |
 | `table_verdicts(founds, count)` | Gives one verdict for each row from the verdicts of the copies of a table, as *A table* tells. |
 | `run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a case or a table at the same time, in threads, and gives each run. |
