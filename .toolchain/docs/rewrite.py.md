@@ -14,7 +14,9 @@ It holds the parts that these runs share.
    The folder of a copy depends only on the path of the input. Thus 2 artifacts with the same `inputs` and flags that compile 1 file give 1 job.
 
    It also keeps the parts of all the artifacts that compile the file. A file of a project with no parts has no part.
-3. `each` runs the command of each job, `{jobs}` jobs at the same time: `.toolchain/docs/toolchain.toml.md`, *The jobs*. It gives each syntax tree to the run, and gives the parts of the file with its result.
+3. `each` gives the jobs to `dumps`, which makes 1 tree for each key: *The kept trees*.
+   It makes `{jobs}` trees at the same time: `.toolchain/docs/toolchain.toml.md`, *The jobs*.
+   It gives each tree to the run, and gives the parts of the file with its result.
 4. `united` joins the results of `found` for 1 file: the functions that each tree uses, and their declarations.
 5. `copy_area` copies `src` and `include` into `<build>/<run>/tree.new`, and writes the area: *The area*. The run then writes its changes into the copies.
 6. `settled` moves into `<build>/<run>/tree` only each copy that changed: *The tree*.
@@ -149,6 +151,47 @@ A source can include a header, or embed a file, that a different artifact makes:
 The compile reads each input in the output folder of its maker in the cache of zig. That folder holds only the outputs of the maker.
 The copy has the same effect: the folder holds only the input, and no other file of `{out}`. Thus the dump of a clean folder reads the same header as the compile, and an `#embed` is never empty.
 
+## The kept trees
+
+A run with the test sources has a job for each variant of each artifact that compiles a test source.
+Most variants differ only by a `-D` that the file never reads. So `dumps` makes 1 tree for each key, and not 1 for each job.
+
+`tree_key` gives the key of a job, a SHA-256 of these parts:
+
+- the path of the source, and each flag of `dump` before `-o`, but no `--embed-dir`: the stand-ins of each artifact have the same bytes;
+- of the `-D` and `-U` flags, only each macro that a file of the job names or can make with `##`;
+- of `-fPIC`, `-fpic`, `-fPIE` and `-fpie`, only the flag whose macro a file of the job names, such as `__PIC__`. `-fPIE` also defines `__PIC__`;
+- no `-fvisibility=`, `-falign-functions` or `-falign-loops`, `CODE_ONLY`: they change the code that the compiler makes, and never a tree;
+- no `-I` folder, unless a file of the job names `__has_include` or `include_next`, `PROBES`;
+- the path and the SHA-256 of each file that the job includes;
+- the SHA-256 of `rewrite.py`, `OWN`: a change of the code that reads a tree makes each tree again.
+
+`reached` finds the included files by a scan of each `#include`, in the folder of the file, then in each `-I`, `-isystem` and `-iquote` folder.
+It takes each file of that name in each folder. Thus the key holds the file that the compile reads, also when clang searches the folders in another order.
+
+The scan also follows an `#include` in a branch of `#if`, so a key can hold more files than the compile, but never fewer.
+An `#include` that is not found is a header of zig or of the system. The path of zig and the target stay in the key.
+A `-I` folder changes a tree only by the files that it gives, and the key holds the path and the digest of each one.
+Thus the library, the archive and a test program that compile 1 source share 1 tree.
+
+An `#include` of a macro gives no file name. Then the key is the whole command with no output and the SHA-256 of the source, after `UNSCANNED`.
+Such a key holds no digest of the included files, so `kept_tree` makes its tree again in each run.
+
+A `##` can make a name from 2 parts, so `pastes` reads each one.
+With a fixed part on its left, the made name starts with that part. With a fixed part on its right, the name ends with it.
+If both parts are parameters of the macro, any name can come out, and the file keeps each `-D` and `-U`.
+
+`kept_tree` keeps the tree of each key, after `parsed`, in `<build>/trees/<key>.json`. A later run with the same key reads it, and dumps nothing.
+A file that changes changes the key, so a stale tree is never read. `clean` removes the folder with the rest of `<build>`.
+It writes each tree to a file of its own, then renames it. Thus 2 jobs of 1 key never read a part of a tree.
+
+## The dump phase
+
+The trees of a run are work of the whole machine. So `dumping` takes the use `dumps` of `.toolchain/docs/locks.py.md` while the run makes them.
+A second run then writes `the trees: waits for the use dumps, which another run holds`, and waits.
+When it starts, the phase writes `the trees: <jobs> jobs need <trees> trees, <kept> of them kept from a run before, <jobs> at a time`.
+Then it writes `the trees: <done> of <trees> made` each 30 seconds, so a long phase is never silent.
+
 ## Limits
 
 - A case that crashes, or that stops before its end, writes no line.
@@ -177,7 +220,22 @@ The copy has the same effect: the folder holds only the input, and no other file
 | `copied_inputs(values, files)` | Copies each file into a folder of its own, and gives `-I` and `--embed-dir=` for each folder. |
 | `input_files(config, values, artifact)` | Gives the full path of each file of the `inputs` of an artifact. |
 | `dump_jobs(config, values, tests)` | Gives a job for each file `.c` of `src` that an artifact of this target compiles, and for each different command `dump` of the file. A job holds its command and the set of the parts of the file. With `tests`, it gives the test sources too: *The test sources*. |
-| `each(config, values, use, tests)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `dump_jobs`, `{jobs}` jobs at the same time. |
+| `full(path)` | Gives the whole path, with no `..`, and with no call of the system. |
+| `split(root, flags)` | Gives the `-I` folders, the flags of the key, and the files of `-include`, from the flags of a dump. |
+| `pastes(text)` | Gives the fixed starts and ends of the names that each `##` of a file can make, or `None` if a `##` joins 2 parameters. |
+| `facts(path, memo)` | Gives the bytes, the SHA-256, the names and the `pastes` of a file, read 1 time for each run. |
+| `reached(source, dirs, memo)` | Gives each file that a source includes, from `scanned`, 1 time for each source and folders. |
+| `scanned(source, dirs, memo)` | Gives each file that a source includes, by a scan of each `#include`, or `None` for an `#include` of a macro. |
+| `located_in(name, places, memo)` | Gives each file `name` in the places, and keeps the answer for the run. |
+| `macro_used(flag, files, memo)` | Gives `macro_named` 1 time for each flag and files. |
+| `macro_named(flag, files, memo)` | Tells if a file of the job names the macro of a `-D` or `-U`, or can make it with `##`. |
+| `key_counted(flag, files, memo)` | Tells if a flag of a dump goes into the key of a job: *The kept trees*. |
+| `tree_key(root, command, memo)` | Gives the key of the tree of a job: *The kept trees*. |
+| `Told(total)` | Counts the trees made, and writes the count each 30 seconds: *The dump phase*. |
+| `kept_tree(root, folder, key, command)` | Reads the kept tree of a key, or dumps it, and keeps it in `folder`. |
+| `dumping(jobs, trees, kept, width)` | Holds the use `dumps`, and writes the first line of the phase: *The dump phase*. |
+| `dumps(root, jobs, width, folder, use)` | Gives the key of each job, and the result of `use` for the tree of each key, `width` keys at the same time. |
+| `each(config, values, use, tests)` | Gives the result of `use(root, path, tree)` and the sorted parts of the file, for each job of `dump_jobs`, from `dumps`. |
 | `united(files)` | Gives 1 result of `found` for each file of `files`: the functions that each of its trees uses, their declarations and their ends. |
 | `copy_area(root, where, more)` | Empties `where`, copies `src` and `include` into it, and writes `c23b_area.c`: *The area*. It also copies the folder of each path of `more` that is not in them. |
 | `plain(kind)` | Gives a type of the syntax tree with each `typedef` replaced, if the dump gives it. The checks of `leaks.py` read it, for example to find a pointer. |
