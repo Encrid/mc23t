@@ -1,8 +1,51 @@
 # .toolchain/tests/cases/messages.toml
 
 The group `messages` checks `.toolchain/tools/messages.py`.
-Each case writes a small project into `{case}/p` with `files`, and runs `messages.py --root {case}/p --out {case}/out`.
-In this document, each path of the small project starts with `{case}/p`.
+
+The first case is a rule case and a table: `.toolchain/tests/data/messages/rules.py <root> <seeds>`. Each line of its input is a mode, and each row runs 1 mode.
+It runs `check_messages` of `messages.py` in its own process, on files in memory: `ours` gives the files of the project, and `config_of` gives `[test] writers` and `[messages] own` of 6.
+For each seed, it makes 24 projects with xorshift. A project has some of the writers `say`, `warn` and `note`, or none, and 1 to 3 files of `src/a.c`, `src/b.c`, `include/g.h`, `tests/t.c` and `src/n.txt`.
+A file holds 1 to 3 calls of a writer, of `puts` or of a name that ends with a writer, at times with no string. A format is words, conversions, `%%`, quotes, a backslash before `t`, `n` or a quote, and parentheses, at times with a new line in it or at its end, in 1 to 3 strings.
+The output of the cases and the documents `readme.md`, `docs/extern`, `docs/usage` and `docs/other` hold some of the messages, with texts for the conversions, at times with a changed word. At times the output is not there, and at times `mine` leaves out `src/b.c`.
+The first call of the first 2 projects of each seed has a format of 6 own characters, and of 5.
+
+The rule: `check_messages` writes the faults of `.toolchain/docs/messages.py.md` in the order of the files and the calls, and the count. It matches each message as *The format* tells, with a matcher of `rules.py` and not a regular expression.
+For each mode, it writes `seed <n>: the messages: <fault>` for each project that breaks the rule. Then it writes `the reach of <kind>: <n>`, the count of the projects of each kind, and `the messages: <n> seeds, <n> fail`.
+A row claims 0 faults, and a reach of 1 or more for the kind of its part. Thus a cut that the seeds do not reach fails its row too.
+The input of each row is `kept`, and its false input is a mode that cuts 1 part of `messages.py`. The rule writes `the cut <mode> finds no text of messages.py to change` if the file no longer holds that part.
+
+| Kind | The projects |
+| --- | --- |
+| `concat`, `escape`, `trailing`, `paren-in-string` | A format in 2 or 3 strings, with a new line in it, with a new line at its end, or with a parenthesis that does not close. |
+| `few-own`, `own-limit` | A format of fewer than 6 own characters, or of 6. |
+| `conversion`, `percent` | A format with a conversion, or with `%%`. |
+| `backslash-n`, `backslash-quote` | A format with a backslash before `n`, or before a quote. |
+| `extern-doc`, `usage-doc` | A message that only a document of `docs/extern`, or of `docs/usage`, quotes. |
+| `no-writers`, `include`, `mine`, `prefixed` | No writers, a message in `include`, a file that `mine` leaves out, and a call of a name that ends with a writer. |
+| `other-call` | A call of a function that is not a writer, in a file that the check reads. |
+| `no-said`, `unwritten`, `unquoted` | No output of the cases, a message that no case wrote, and a message that no document quotes. |
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `no-concat` | The format is the first string only. |
+| `no-unescape` | `\n` stays as 2 characters. |
+| `old-order` | The escapes go in 3 passes, `\"`, then `\n`, then `\\`, as before the fix. |
+| `no-strip` | The white space at the ends of the format stays. |
+| `no-quoted` | A parenthesis in a string counts. |
+| `no-own`, `own-limit` | No limit of own characters, or a format of 6 own characters is no message. |
+| `no-conversion` | A conversion matches no text. |
+| `no-percent` | `%%` matches 2 characters. |
+| `no-extern`, `no-usage` | No document of `docs/extern`, or of `docs/usage`, counts. |
+| `no-writers` | A project with no writers checks each call. |
+| `no-include` | No header of `include` counts. |
+| `no-mine` | `mine` leaves out no file. |
+| `no-said` | No check that the output of the cases is there. |
+| `no-boundary` | A name that ends with a writer is a writer. |
+| `no-quote-check` | No check of the documents. |
+| `any-name` | Each function is a writer. |
+| `line-from-0` | The line of a message counts from 0. |
+
+The other cases write a small project into `{case}/p` with `files`. In this document, each path of the small project starts with `{case}/p`.
 
 | File | Content |
 | --- | --- |
@@ -13,14 +56,7 @@ In this document, each path of the small project starts with `{case}/p`.
 
 | Case | Claim | False variant |
 | --- | --- | --- |
-| a message that no case wrote | The format is `"the file %s is not there\n"`, and the output has a different text. `messages.py` writes `src/p.c:1: no case wrote: the file %s is not there`. | The output has `the file a.txt is not there`. |
-| a message that no document quotes | The output has the message, and the readme does not quote it. `messages.py` writes `src/p.c:1: no document quotes: the file %s is not there`. | The readme quotes `the file <path> is not there`. |
-| a message that a document of docs/extern quotes | `{case}/p/docs/extern/p.md` quotes the message. `messages.py` ends with 0. | The document quotes `the file is there`. |
-| a message that a document of docs/usage quotes | `{case}/p/docs/usage/p.md` quotes the message. `messages.py` ends with 0. | The document quotes `the file is there`. |
-| a format in two strings | The format is `"the file " "%s is gone\n"`. The output has `the file a.txt is there`. `messages.py` writes `no case wrote: the file %s is gone`. | The output has `the file a.txt is gone`. |
-| a format with few own characters | The format is `"%s\n"`. `messages.py` ends with 0. | The format is `"%s is gone\n"`. |
-| a function that is not a writer | `{case}/p/src/p.c` calls `puts`, which is not a writer. `messages.py` ends with 0. | `[test] writers` names `puts`. |
-| no output of the cases | `said.txt` is not there. `messages.py` stops: `said.txt is not there: run test first`. | `said.txt` is there. |
+| a message that no case wrote | `messages.py --root {case}/p --out {case}/out` runs. The format is `"the file %s is not there\n"`, and the output has a different text. `messages.py` writes `src/p.c:1: no case wrote: the file %s is not there`. | The output has `the file a.txt is not there`. |
 | the messages after the cases | `test.py` runs on the small project. Its one case writes `the file a.txt is not there`. Then `test.py` writes `no fault in 1 messages`. | The readme does not quote the message. |
 
 The last case runs `test.py`, and not `messages.py`. Its `folders` copy the group `.toolchain/tests/data/messages/said.toml` into `{case}/p/tests/cases`.

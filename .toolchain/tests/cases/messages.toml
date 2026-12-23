@@ -1,57 +1,35 @@
 [[case]]
+name = "for each generated project, output of the cases and documents, check_messages gives each message that no case wrote and that no document quotes"
+run = ["{python}", "{root}/.toolchain/tests/data/messages/rules.py", "{root}", "{seeds}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0 }
+rows = [
+    { name = "a format in strings that follow each other is all the strings together", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of concat: [1-9][0-9]*"] }, false = "no-concat" },
+    { name = "the escape of a new line in a format is a new line", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of escape: [1-9][0-9]*"] }, false = "no-unescape" },
+    { name = "the escapes of a format go from left to right in 1 pass, so a backslash before n or a quote stays a backslash", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of backslash-n: [1-9][0-9]*", "the reach of backslash-quote: [1-9][0-9]*"] }, false = "old-order" },
+    { name = "the white space at the end of a format does not count", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of trailing: [1-9][0-9]*"] }, false = "no-strip" },
+    { name = "a parenthesis in a string does not end the call", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of paren-in-string: [1-9][0-9]*"] }, false = "no-quoted" },
+    { name = "a format with fewer own characters than the most gives no message", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of few-own: [1-9][0-9]*"] }, false = "no-own" },
+    { name = "a format with exactly the own characters of the limit is a message", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of own-limit: [1-9][0-9]*"] }, false = "own-limit" },
+    { name = "a conversion matches any text on its line", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of conversion: [1-9][0-9]*"] }, false = "no-conversion" },
+    { name = "%% matches the character %", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of percent: [1-9][0-9]*"] }, false = "no-percent" },
+    { name = "a document of docs/extern quotes a message", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of extern-doc: [1-9][0-9]*"] }, false = "no-extern" },
+    { name = "a document of docs/usage quotes a message", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of usage-doc: [1-9][0-9]*"] }, false = "no-usage" },
+    { name = "a project with no writers has no message", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of no-writers: [1-9][0-9]*"] }, false = "no-writers" },
+    { name = "a header of include holds messages too", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of include: [1-9][0-9]*"] }, false = "no-include" },
+    { name = "only the files that mine names are checked", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of mine: [1-9][0-9]*"] }, false = "no-mine" },
+    { name = "no output of the cases stops the check, and says so", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of no-said: [1-9][0-9]*"] }, false = "no-said" },
+    { name = "a call of a name that only ends with a writer is no call of the writer", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of prefixed: [1-9][0-9]*"] }, false = "no-boundary" },
+    { name = "a message that no document quotes gives its fault", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of unquoted: [1-9][0-9]*"] }, false = "no-quote-check" },
+    { name = "a call of a function that is not a writer gives no message", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of other-call: [1-9][0-9]*"] }, false = "any-name" },
+    { name = "the line of a message counts from 1", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of unwritten: [1-9][0-9]*", "the reach of unquoted: [1-9][0-9]*"] }, false = "line-from-0" },
+]
+
+[[case]]
 name = "a message that no case wrote"
 run = ["{python}", "{root}/.toolchain/tools/messages.py", "--root", "{case}/p", "--out", "{case}/out"]
 files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\nwriters = [\"say\"]\n", "{case}/p/src/p.c" = "say(\"the file %s is not there\\n\", path);\n", "{case}/out/{target}/scratch/said.txt" = "something else\n", "{case}/p/readme.md" = "# p\n\n`the file <path> is not there`\n" }
 claims = { status_not = 0, has = ["src/p.c:1: no case wrote: the file %s is not there"] }
-false = { files = { "{case}/out/{target}/scratch/said.txt" = "the file a.txt is not there\n" } }
-
-[[case]]
-name = "a message that no document quotes"
-run = ["{python}", "{root}/.toolchain/tools/messages.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\nwriters = [\"say\"]\n", "{case}/p/src/p.c" = "say(\"the file %s is not there\\n\", path);\n", "{case}/out/{target}/scratch/said.txt" = "the file a.txt is not there\n", "{case}/p/readme.md" = "# p\n" }
-claims = { status_not = 0, has = ["src/p.c:1: no document quotes: the file %s is not there"] }
-false = { files = { "{case}/p/readme.md" = "# p\n\n`the file <path> is not there`\n" } }
-
-[[case]]
-name = "a message that a document of docs/extern quotes"
-run = ["{python}", "{root}/.toolchain/tools/messages.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\nwriters = [\"say\"]\n", "{case}/p/src/p.c" = "say(\"the file %s is not there\\n\", path);\n", "{case}/out/{target}/scratch/said.txt" = "the file a.txt is not there\n", "{case}/p/docs/extern/p.md" = "# p\n\n`the file <path> is not there`\n" }
-claims = { status = 0 }
-false = { files = { "{case}/p/docs/extern/p.md" = "# p\n\n`the file is there`\n" } }
-
-[[case]]
-name = "a message that a document of docs/usage quotes"
-run = ["{python}", "{root}/.toolchain/tools/messages.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\nwriters = [\"say\"]\n", "{case}/p/src/p.c" = "say(\"the file %s is not there\\n\", path);\n", "{case}/out/{target}/scratch/said.txt" = "the file a.txt is not there\n", "{case}/p/docs/usage/p.md" = "# p\n\n`the file <path> is not there`\n" }
-claims = { status = 0 }
-false = { files = { "{case}/p/docs/usage/p.md" = "# p\n\n`the file is there`\n" } }
-
-[[case]]
-name = "a format in two strings"
-run = ["{python}", "{root}/.toolchain/tools/messages.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\nwriters = [\"say\"]\n", "{case}/p/src/p.c" = "say(\"the file \" \"%s is gone\\n\", name(path));\n", "{case}/out/{target}/scratch/said.txt" = "the file a.txt is there\n", "{case}/p/readme.md" = "# p\n\n`the file <path> is gone`\n" }
-claims = { status_not = 0, has = ["src/p.c:1: no case wrote: the file %s is gone"] }
-false = { files = { "{case}/out/{target}/scratch/said.txt" = "the file a.txt is gone\n" } }
-
-[[case]]
-name = "a format with few own characters"
-run = ["{python}", "{root}/.toolchain/tools/messages.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\nwriters = [\"say\"]\n", "{case}/p/src/p.c" = "say(\"%s\\n\", text);\n", "{case}/out/{target}/scratch/said.txt" = "", "{case}/p/readme.md" = "# p\n" }
-claims = { status = 0 }
-false = { files = { "{case}/p/src/p.c" = "say(\"%s is gone\\n\", text);\n" } }
-
-[[case]]
-name = "a function that is not a writer"
-run = ["{python}", "{root}/.toolchain/tools/messages.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\nwriters = [\"say\"]\n", "{case}/p/src/p.c" = "puts(\"the file is not there\");\n", "{case}/out/{target}/scratch/said.txt" = "", "{case}/p/readme.md" = "# p\n" }
-claims = { status = 0 }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\nwriters = [\"puts\"]\n" } }
-
-[[case]]
-name = "no output of the cases"
-run = ["{python}", "{root}/.toolchain/tools/messages.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\nwriters = [\"say\"]\n", "{case}/p/src/p.c" = "say(\"the file %s is not there\\n\", path);\n", "{case}/p/readme.md" = "# p\n\n`the file <path> is not there`\n" }
-claims = { status_not = 0, has = ["said.txt is not there: run test first"] }
 false = { files = { "{case}/out/{target}/scratch/said.txt" = "the file a.txt is not there\n" } }
 
 [[case]]
