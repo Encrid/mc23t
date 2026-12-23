@@ -80,6 +80,10 @@ def stripped(node):
     return node
 
 
+def is_reference(kind):
+    return kind.get('desugaredQualType', kind['qualType']).endswith('&')
+
+
 def is_logical(node):
     node = stripped(node)
     return node.get('kind') == 'BinaryOperator' and node.get('opcode') in LOGICAL
@@ -129,7 +133,7 @@ class Probing:
 
     def walk(self, node, inside=False, depth=0):
         kind = node.get('kind')
-        if kind == 'VarDecl' and node.get('constexpr') and not node['type']['qualType'].endswith('&'):
+        if kind == 'VarDecl' and node.get('constexpr') and not is_reference(node['type']):
             self.constants.add(node.get('id'))
         stored = node.get('storageClass') == 'static' or node.get('constexpr')
         if kind in UNMEASURED or (kind == 'VarDecl' and stored):
