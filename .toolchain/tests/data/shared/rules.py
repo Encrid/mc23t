@@ -135,7 +135,7 @@ def loaded(root, finder, mode):
     if mode in CUTS:
         where, old, new = CUTS[mode]
         text = (root / where).read_text(encoding='utf-8')
-        if old not in text:
+        if text.count(old) != 1:
             print('the cut %s finds no text of %s to change' % (mode, where))
         texts[where] = text.replace(old, new)
         finder.texts[Path(where).name] = texts[where]

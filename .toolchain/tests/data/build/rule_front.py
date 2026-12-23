@@ -640,8 +640,10 @@ def graph_kinds(config, args, entry):
     kinds |= {'staged-dotted'} if config['build']['staged'] and any(one.get('folder') == 'sub/..' for one in rows) \
         else set()
     kinds |= {'runtime'} if args[1] == 'x86_64-windows-gnu' else set()
-    kinds |= {'same-name'} if any('data/a.c' in one['sources'] for one in rows) else set()
-    plain = [set(one['sources']) for one in rows
+    built = ranked_model(config, [part] if part else [])
+    built = built if entry == 'tests' else [one for one in built if not one.get('test')]
+    kinds |= {'same-name'} if any('data/a.c' in one['sources'] for one in built) else set()
+    plain = [set(one['sources']) for one in built
              if one['kind'] != 'file' and one.get('defines') and not one.get('inputs')]
     kinds |= {'define-used'} if any(sources & {'src/*.c', 'src/b.c'} for sources in plain) else set()
     kinds |= {'define-unused'} if any(sources & {'src/*.c', 'src/a.c'} for sources in plain) else set()

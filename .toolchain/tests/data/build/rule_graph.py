@@ -107,7 +107,7 @@ PARTS = {'tests-built': ('test-skipped',), 'no-rank': ('parts-order',), 'no-need
          'graph-always': ('again',), 'wait-all': ('link-file',), 'hides-always': ('forced-made',),
          'stage-twice': ('staged-same',), 'stage-text': ('staged-dotted',),
          'spec-unstamped': ('spec-unstamped',), 'spec-unset': ('built-main',), 'object-plain': ('same-name',),
-         'defines-all': ('define-unused',)}
+         'defines-all': ('define-unused', 'define-used')}
 FORCED = {'built-main': ('main', 1000), 'built-tests': ('tests', 1000), 'again': ('again', 1000),
           'staged-move': ('main', 1002), 'made-source': ('main', 1001), 'link-made': ('main', 1003),
           'link-file': ('main', 1001), 'unlinked': ('tests', 1005), 'input-folder': ('main', 1003),
@@ -116,5 +116,5 @@ FORCED = {'built-main': ('main', 1000), 'built-tests': ('tests', 1000), 'again':
           'target-other': ('main', 1005), 'shipped-same': ('main', 1001), 'runtime': ('main', 1002),
           'forced-made': ('main', 1025),
           'staged-same': ('main', 1043),
-          'staged-dotted': ('main', 1043), 'spec-unstamped': ('main', 1003), 'same-name': ('main', 1002),
-          'define-used': ('main', 1001), 'define-unused': ('main', 1001)}
+          'staged-dotted': ('main', 1043), 'spec-unstamped': ('main', 1003), 'same-name': ('main', 1004),
+          'define-used': ('main', 1004), 'define-unused': ('main', 1004)}
