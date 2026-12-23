@@ -1,6 +1,6 @@
 [[case]]
 name = "the key rule"
-run = ["{python}", "{root}/.toolchain/tests/data/keys/key_rule.py", "{root}", "{zig}", "{seeds}", "{case}"]
+run = ["{python}", "{root}/.toolchain/tests/data/keys/key_rule.py", "{root}", "{zig}", "{seeds}", "{case}", "{build}"]
 seeds = [1, 2, 3, 4]
 claims = { status = 0 }
 rows = [
