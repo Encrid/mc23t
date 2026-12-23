@@ -43,3 +43,4 @@ The case states the seeds 1 to 4. Only the row of the kind `apart` reads them: e
 | a missing source stops the run with a line | A job of `src/none.c` stops the run with `the dump of src/none.c needs`. | A text replace in `rewrite.py` finds no missing file, and the read raises an error. |
 | a run changes the mode of no file of its build folder | The program records each `chmod`. A run changes no mode in `build`, also in `build/trees/locks`. | A text replace in `locks.py` changes the mode of each folder of the locks. |
 | a flag -include-pch names no forced header | A job with `-include-pch none.pch` makes its tree, and does not stop for a missing forced header. | A text replace in `scan.py` reads `-include-pch` as `-include`. |
+| a forced header in a folder of headers is part of the key | A job with `-include f.h` finds `inc/f.h`. A change of `inc/f.h` makes a new tree. | A text replace in `scan.py` looks only in the folder of the run. |
