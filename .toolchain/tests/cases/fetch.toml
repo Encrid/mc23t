@@ -109,27 +109,27 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/zigged.py", "{r
 
 [[case]]
 name = "fetch writes the hook commit-msg into the repository"
-run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "fetch"]
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "written"]
 claims = { status = 0, line = ["the hook commit-msg checks each commit message", "the hook after fetch: there"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "none"] }
 
 [[case]]
 name = "the hook of fetch refuses a commit message with a bad verb, in the checkout and in a worktree"
-run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "fetch"]
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "bad"]
 claims = { status = 0, line = ["the checkout: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs", "a worktree: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "none"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "bad-none"] }
 
 [[case]]
 name = "the hook of fetch lets a good commit message pass, in the checkout and in a worktree"
-run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "fetch"]
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "good"]
 claims = { status = 0, line = ["the checkout: the verb make: made, and the hook said: no fault in 1 commit message", "a worktree: the verb make: made, and the hook said: no fault in 1 commit message"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "none"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "good-none"] }
 
 [[case]]
 name = "fetch keeps a hook commit-msg that is not its own"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "foreign"]
 claims = { status = 0, line = ["the hook commit-msg is not the hook of mc23t: it stays, and git checks no commit message", "the checkout: the verb let: made, and the hook said: nothing"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "fetch"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "foreign-not"] }
 
 [[case]]
 name = "fetch writes no hook into a core.hooksPath outside the repository"
