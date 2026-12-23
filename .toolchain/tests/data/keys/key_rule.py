@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import concurrent.futures
+import hashlib
 import os
 import random
 import re
@@ -277,10 +278,34 @@ def oracle(zig, home, line):
     return ''.join(one for one in done.stdout.splitlines(keepends=True) if not BUILT_IN.match(one))
 
 
-def texts(zig, jobs, memo):
+def inputs_digest(store, home, line):
+    # The text of zig cc -E depends only on the zig, the command, and the paths and bytes of the files of the job.
+    # The kept trees of the modes are under trees, and zig never reads them.
+    whole = hashlib.sha256('\0'.join([store['zig'], store['version']] + line[1:]).encode())
+    for path in sorted(one for one in home.rglob('*') if one.is_file() and one.relative_to(home).parts[0] != 'trees'):
+        whole.update(b'\0' + path.relative_to(home).as_posix().encode() + b'\0' + path.read_bytes())
+    return whole.hexdigest()
+
+
+def stored(store, home, line):
+    # The store keeps each text of zig in the build folder, so each world of --break and each later run reads it.
+    # A text holds the place of the job as <home>, so 2 places of 1 job give 1 text.
+    path = store['folder'] / (inputs_digest(store, home, line) + '.txt')
+    if path.is_file():
+        store['read'] += 1
+        return path.read_text(encoding='utf-8').replace('<home>', str(home))
+    text = oracle(store['zig'], home, line)
+    store['ran'] += 1
+    with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=store['folder'], suffix='.part', delete=False) as out:
+        out.write(text.replace(str(home), '<home>'))
+    os.replace(out.name, path)
+    return text
+
+
+def texts(store, jobs, memo):
     todo = [(name, home, line) for name, home, line in jobs if name not in memo]
     with concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
-        for name, text in zip([one[0] for one in todo], pool.map(lambda job: oracle(zig, job[1], job[2]), todo)):
+        for name, text in zip([one[0] for one in todo], pool.map(lambda job: stored(store, job[1], job[2]), todo)):
             memo[name] = text
     return [memo[name] for name, _, _ in jobs]
 
@@ -311,7 +336,7 @@ def judged(seed, one, text, tree, dumps, found):
     return []
 
 
-def checked(modes, zig, seed, work, reach, memo, pool):
+def checked(modes, store, seed, work, reach, memo, pool):
     draw = random.Random(seed)
     pairs = []
     for kind, edges in KINDS.items():
@@ -319,11 +344,11 @@ def checked(modes, zig, seed, work, reach, memo, pool):
             home = work / str(seed) / ('%s-%s' % (kind, edge))
             drawn(draw, home, kind, edge)
             # The first word is the zig of the case, as in a dump: key_counted reads the names of its headers.
-            line = [zig] + command(draw, kind, edge)[1:]
+            line = [store['zig']] + command(draw, kind, edge)[1:]
             pairs.append({'kind': kind, 'edge': edge, 'home': home, 'line': line})
     befores = each_mode(pool, modes, lambda mode, rewrite: [keyed(rewrite, one['home'], one['line'], b'rewrite.py',
                                                                     mode) for one in pairs])
-    firsts = texts(zig, [((seed, one['kind'], one['edge'], 0, tuple(one['line'])), one['home'], one['line'])
+    firsts = texts(store, [((seed, one['kind'], one['edge'], 0, tuple(one['line'])), one['home'], one['line'])
                          for one in pairs], memo)
     each_mode(pool, modes, lambda mode, rewrite: [served(rewrite, one['home'] / 'trees' / mode, key, one['line'], text,
                                                          []) for one, key, text in zip(pairs, befores[mode], firsts)])
@@ -343,7 +368,7 @@ def checked(modes, zig, seed, work, reach, memo, pool):
         one.update(text=text, after=after, own=own)
     thens = each_mode(pool, modes, lambda mode, rewrite: [keyed(rewrite, one['home'], one['after'], one['own'], mode)
                                                           for one in pairs])
-    seconds = texts(zig, [((seed, one['kind'], one['edge'], 1, tuple(one['after'])), one['home'], one['after'])
+    seconds = texts(store, [((seed, one['kind'], one['edge'], 1, tuple(one['after'])), one['home'], one['after'])
                           for one in pairs], memo)
 
     def finished(mode, rewrite):
@@ -404,6 +429,7 @@ def cut(rewrite, scan, mode):
 
 
 def main():
+    # The arguments: the root, the zig, the seeds, the folder of the case, and the build folder of the store.
     root, zig, work = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[4])
     # The seeds are a file of 1 seed on each line, as {seeds} gives, or a list with commas.
     given = Path(sys.argv[3])
@@ -432,13 +458,17 @@ def main():
     failed = {mode: [] for mode in modes}
     failing = dict.fromkeys(modes, 0)
     memo = {}
+    version = subprocess.run([zig, 'version'], capture_output=True, text=True).stdout.strip()
+    store = {'zig': zig, 'version': version, 'folder': Path(sys.argv[5]) / 'keys' / 'oracle', 'ran': 0, 'read': 0}
+    store['folder'].mkdir(parents=True, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(len(modes)) as pool:
         for seed in seeds:
-            for mode, found in checked(modes, zig, seed, work / 'keys', reach, memo, pool).items():
+            for mode, found in checked(modes, store, seed, work / 'keys', reach, memo, pool).items():
                 failed[mode] += found
                 failing[mode] += bool(found)
     for number, mode in enumerate(rows):
         print('row %d:' % (number + 1), flush=True)
+        print('the texts of zig: %d run, %d read from the store' % (store['ran'], store['read']))
         told(mode, seeds, failed[mode], failing[mode], reach[mode])
         print('row %d done' % (number + 1))
         print('', flush=True)
