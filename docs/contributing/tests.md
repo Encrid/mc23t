@@ -562,6 +562,32 @@ Put the hold before the lock of the thread that waits. Else the other thread can
 The copies of a case compete for the processors and the memory. Thus they find a fault that shows only under load.
 A case that fails in some copies writes the number of these copies, for example `differs in 2 of 6 copies`.
 
+## The full gate
+
+Before a pull request from `dev` into `main`, run each command of this table on the whole project. The table holds each command that a job of CI runs.
+Thus the pull request of a release finds no new fault. `workflows.py` checks that the table names each such command: `.toolchain/docs/workflows.py.md`.
+
+| Command | Where CI runs it |
+| --- | --- |
+| `python project.py check` | On each target, before `test`. |
+| `python project.py check --commits <base>..HEAD` | On each target, on each pull request. |
+| `python project.py test` | On each target, on each pull request. |
+| `python project.py test --debug` | On each target, on each pull request. |
+| `python project.py test --break --masks all` | On each target, only on a pull request into `main`. |
+| `python project.py test --branches` | On each target, only on a pull request into `main`. |
+| `python project.py test --leaks` | On each target, only on a pull request into `main`. |
+| `python project.py pack --target <target>` | On each target, after `test`. |
+| `python project.py test --build --target <target>` | On each target, in `warm.yml`. |
+| `python project.py test --build --branches --leaks --target <target>` | The trees of the gates `--branches` and `--leaks` on each target. |
+| `python project.py test --sanitize` | Only on `x86_64-linux-gnu`, on each pull request. |
+| `python .toolchain/tools/analyze.py` | Only on `x86_64-linux-gnu`, on each pull request. |
+| `python project.py test --toolchain` | Only in `mc23t`, on each target of the toolchain. |
+| `python project.py test --toolchain --break --masks all` | Only in `mc23t`, on a pull request into `main`. |
+
+A machine runs the commands of its own target. For each other target, it runs only the 2 commands with `--build`.
+They build each artifact and the trees of the gates. Thus a fault of the code of a different target shows before CI.
+A machine of a different system than `x86_64-linux-gnu` cannot run `test --sanitize`. CI runs it on each pull request into `dev`, so it finds nothing new on `main`.
+
 ## The settings
 
 `[test]` of `.toolchain/project.toml` holds the settings of the tests:

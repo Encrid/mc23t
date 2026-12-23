@@ -24,3 +24,18 @@ run = ["{python}", "{root}/.toolchain/tools/workflows.py", "--root", "{case}/p"]
 files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/.github/workflows/cla.yml" = "name: cla\non:\n  pull_request_target:\n" }
 claims = { status = 0, line = ["no fault in 1 workflows"] }
 false = { files = { "{case}/p/.github/workflows/cla.yml" = "name: cla\njobs:\n  cla:\n    strategy:\n      matrix:\n        include:\n          - target: x86_64-linux-gnu\n" } }
+
+[[case]]
+name = "for each generated set of workflows and document, the full gate names each command that checks the code, and a missing command gives its fault"
+run = ["{python}", "{root}/.toolchain/tests/data/workflows/rules.py", "{root}", "{seeds}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0 }
+rows = [
+    { name = "each run of the gates of a matrix is a command of the full gate", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of matrix: [1-9][0-9]*$"] }, false = "no-matrix" },
+    { name = "the order of the words of a command does not count", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of order: [1-9][0-9]*$"] }, false = "no-order" },
+    { name = "a command ends before its first word with a variable or a placeholder", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of stop: [1-9][0-9]*$", "(?m)^the reach of placeholder: [1-9][0-9]*$"] }, false = "no-stop" },
+    { name = "a command named after the section of the full gate is not in it", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of later-section: [1-9][0-9]*$"] }, false = "whole-doc" },
+    { name = "a command named outside the section of the full gate is not in it", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of outside: [1-9][0-9]*$", "(?m)^the reach of no-section: [1-9][0-9]*$"] }, false = "no-section" },
+    { name = "analyze.py is a command of the full gate", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of tool: [1-9][0-9]*$"] }, false = "no-tool" },
+    { name = "only check, test and pack of project.py are commands of the full gate", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of ungated: [1-9][0-9]*$"] }, false = "all-verbs" },
+]
