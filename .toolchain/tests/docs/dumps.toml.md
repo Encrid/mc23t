@@ -4,8 +4,8 @@ The group `dumps` checks the kept trees and the dump phase of `.toolchain/tools/
 Its case is a table. It runs `dump_keys.py` of `.toolchain/tests/data/dumps`, and the program answers each row.
 
 For each row, the program makes a project in a folder of the case, with the headers in `inc` and `other`.
-A short Python program stands in for zig. It writes the source of each dump to `count.txt`, and gives an empty tree.
-So the count of the lines tells how many trees the run made. The locks of the row are in a folder of the case.
+A short Python program stands in for zig. For each dump, it writes a new file `count.txt.<pid>.<time>`, and gives an empty tree.
+So the count of these files tells how many trees the run made, also when 2 dumps run at the same time. The locks of the row are in a folder of the case.
 The temporary folder of the row is `tmp` of the case, so the locks of the machine are in `tmp/mc23t-locks`.
 Each row names a kind. A second word cuts 1 part of `rewrite.py`, or changes the input, so the claim must fail.
 
