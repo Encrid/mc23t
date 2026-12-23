@@ -222,6 +222,8 @@ def dumped_rows(config, values, tests):
         if 'target' in artifact:
             continue
         kind, mine = build.planned(config, values, artifact)
+        if 'each' not in kind:
+            continue
         tops = ('src/', 'tests/') if tests and artifact['kind'] in TESTED else ('src/',)
         rows.append((artifact, kind, mine, [source for source in mine['sources']
                                             if source.startswith(tops) and source.endswith('.c')]))
