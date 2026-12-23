@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import concurrent.futures
+import contextlib
 import hashlib
 import os
 import random
@@ -12,6 +13,8 @@ import sys
 import tempfile
 import types
 from pathlib import Path
+
+import oracle
 
 # The rule of the key of a tree. For drawn pairs of dump commands, the compiler is the oracle: zig cc -E of the
 # 2 commands, with the line markers that the tree reads. kept_tree of rewrite.py keeps the tree of the first job, and
@@ -38,6 +41,9 @@ from pathlib import Path
 # reads no --embed-dir folder, probesize keeps no digest of a file of __has_embed, literal finds no value of a macro,
 # quoted reads a comment mark in quotes, given sees no -D of a macro, blind checks the values of a macro against
 # all the files that include it and not each file, comments finds no comment, and pch reads no -include-pch.
+# A mode that claims a tree of another text stops at the seed that gives it, once each kind reached its edges. The
+# mode kept and the modes of PROMISED run each seed, because they also claim that no tree has another text.
+PROMISED = ('own', 'defines', 'counted', 'comments')
 MACRO_NAMES = ('M1', 'M2', 'M3')
 UNUSED = ('U0', 'U1', 'U2')
 CODE = ('-fvisibility=hidden', '-falign-functions=16', '-falign-loops=16')
@@ -303,67 +309,23 @@ def served(rewrite, trees, key, line, text, dumps):
     return rewrite.kept_tree(trees.parent.parent, trees, key, line)['text']
 
 
-def oracle(zig, home, line, cache):
-    at = line.index('-o')
-    argv = [zig, 'cc'] + [one for one in line[1:at] if one != '-fsyntax-only'] + ['-E', line[-1]]
-    # The local cache of zig is outside the home, so the files of the home are only the files of the job.
-    done = subprocess.run(argv, cwd=home, capture_output=True, text=True,
-                          env=dict(os.environ, ZIG_LOCAL_CACHE_DIR=str(cache)))
-    if done.returncode != 0:
-        return 'error: ' + done.stderr, False
+def unmarked(text):
     # The tree reads the markers of the files, and not those of the built-in macros or of the command line, whose
     # lines move with a flag such as -fPIC.
-    return ''.join(one for one in done.stdout.splitlines(keepends=True) if not BUILT_IN.match(one)), True
+    return ''.join(one for one in text.splitlines(keepends=True) if not BUILT_IN.match(one))
 
 
-def inputs_digest(store, home, line):
-    # The text of zig cc -E depends only on the zig, the command, and the paths and bytes of the files of the job.
-    # The kept trees of the modes are under trees, and zig never reads them. A file holds the place of the job as
-    # a mark, as a text does, so 2 places of 1 job give 1 digest.
-    whole = hashlib.sha256('\0'.join([store['zig'], store['version']] + line[1:]).encode())
-    for path in sorted(one for one in home.rglob('*') if one.is_file() and one.relative_to(home).parts[0] != 'trees'):
-        data = path.read_bytes()
-        for form, mark in home_forms(home):
-            data = data.replace(form.encode(), mark.encode())
-        whole.update(b'\0' + path.relative_to(home).as_posix().encode() + b'\0' + data)
-    return whole.hexdigest()
-
-
-def home_forms(home):
-    # The place of the job in a text: with each backslash doubled, as in a line marker of Windows, as it is, and
-    # with forward slashes. Each form has a mark of its own.
-    return [(str(home).replace('\\', '\\\\'), '<home\\>'), (str(home), '<home>'), (home.as_posix(), '<home/>')]
-
-
-def stored(store, home, line):
-    # The store keeps each text of zig in the build folder, so each world of --break and each later run reads it.
-    # A text holds the place of the job as a mark, so 2 places of 1 job give 1 text.
-    path = store['folder'] / (inputs_digest(store, home, line) + '.txt')
-    if path.is_file():
-        text = path.read_text(encoding='utf-8')
-        for form, mark in reversed(home_forms(home)):
-            text = text.replace(mark, form)
-        return text, 'read'
-    text, good = oracle(store['zig'], home, line, store['folder'].parent / 'zig-cache')
-    # A failed run of zig is a fault of the row, and the store keeps no text of it.
-    if not good:
-        return text, 'ran'
-    kept = text
-    for form, mark in home_forms(home):
-        kept = kept.replace(form, mark)
-    with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=store['folder'], suffix='.part', delete=False) as out:
-        out.write(kept)
-    try:
-        os.replace(out.name, path)
-    except PermissionError:
-        os.unlink(out.name)
-    return text, 'ran'
+def preprocessed(store, home, line):
+    at = line.index('-o')
+    argv = [one for one in line[1:at] if one != '-fsyntax-only'] + ['-E', line[-1]]
+    return oracle.stored(store, home, line[1:], argv)
 
 
 def texts(store, jobs, memo):
     todo = [(name, home, line) for name, home, line in jobs if name not in memo]
     with concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
-        for name, (text, how) in zip([one[0] for one in todo], pool.map(lambda job: stored(store, *job[1:]), todo)):
+        made = pool.map(lambda job: preprocessed(store, *job[1:]), todo)
+        for (name, *_), (text, how) in zip(todo, made):
             memo[name] = text
             store[how] += 1
     return [memo[name] for name, _, _ in jobs]
@@ -463,6 +425,11 @@ def checked(modes, store, seed, work, reach, memo, pool):
             failed += judged(seed, one, text, tree, dumps, reach[mode][one['kind']])
         return failed
     return each_mode(pool, modes, finished)
+
+
+def proven(mode, failed, reach):
+    return mode != 'kept' and mode not in PROMISED and any(one == 'text' for one, _ in failed) \
+        and all(found['edges'] == set(KINDS[kind]) for kind, found in reach.items())
 
 
 def cut(rewrite, scan, mode):
@@ -565,28 +532,29 @@ def main():
             scan.system_names(zig)
             names = scan.NAMES
         scan.NAMES = names
-        # The dump is cut, so kept_tree needs no slot of the dumps of this machine.
-        rewrite.SLOTS[0] = 64
+        # The dump is cut and each mode has trees of its own, so kept_tree needs no lock. The rule of dumps checks them.
+        rewrite.locks = types.SimpleNamespace(uses_locked=lambda *given: contextlib.nullcontext(),
+                                              one_of=lambda *given: contextlib.nullcontext())
         cut(rewrite, scan, mode)
         modes[mode] = rewrite
     reach = {mode: {kind: {'same': 0, 'other': 0, 'over': 0, 'edges': set()} for kind in KINDS} for mode in modes}
     failed = {mode: [] for mode in modes}
-    failing = dict.fromkeys(modes, 0)
+    failing, ran = dict.fromkeys(modes, 0), dict.fromkeys(modes, 0)
     memo = {}
-    version = subprocess.run([zig, 'version'], capture_output=True, text=True).stdout.strip()
-    store = {'zig': zig, 'version': version, 'folder': Path(sys.argv[5]) / 'keys' / 'oracle', 'ran': 0, 'read': 0,
-             'first': seeds[0]}
-    store['folder'].mkdir(parents=True, exist_ok=True)
+    store = oracle.opened(zig, Path(sys.argv[5]) / 'keys' / 'oracle', unmarked)
+    store['first'] = seeds[0]
 
     with concurrent.futures.ThreadPoolExecutor(len(modes)) as pool:
         for seed in seeds:
-            for mode, found in checked(modes, store, seed, work / 'keys', reach, memo, pool).items():
+            live = {mode: modes[mode] for mode in modes if not proven(mode, failed[mode], reach[mode])}
+            for mode, found in checked(live, store, seed, work / 'keys', reach, memo, pool).items() if live else ():
                 failed[mode] += found
                 failing[mode] += bool(found)
+                ran[mode] += 1
     for number, mode in enumerate(rows):
         print('row %d:' % (number + 1), flush=True)
         print('the texts of zig: %d run, %d read from the store' % (store['ran'], store['read']))
-        told(mode, seeds, failed[mode], failing[mode], reach[mode])
+        told(mode, ran[mode], failed[mode], failing[mode], reach[mode])
         print('row %d done' % (number + 1))
         print('', flush=True)
 
@@ -597,7 +565,7 @@ def told(mode, seeds, failed, failing, reach):
     pairs = sum(found['same'] + found['other'] for found in reach.values())
     counts = {kind: sum(1 for one, _ in failed if one == kind) for kind in ('text', 'promise', 'error')}
     print('the key rule, %s: %d seeds, %d pairs, %d fail in %d seeds: %d trees of another text, %d broken '
-          'promises, %d errors of zig' % (mode, len(seeds), pairs, len(failed), failing, counts['text'],
+          'promises, %d errors of zig' % (mode, seeds, pairs, len(failed), failing, counts['text'],
                                          counts['promise'], counts['error']))
     print('reach: ' + ', '.join('%s %d same %d other %d over' % (kind, found['same'], found['other'], found['over'])
                                  for kind, found in reach.items()))
