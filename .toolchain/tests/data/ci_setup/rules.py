@@ -115,7 +115,7 @@ def need_wanted(name, held, system, cpu, kinds):
         url = filled(one['url'], values)
         file = filled(one.get('file', url.rsplit('/', 1)[-1]), values)
         members = [filled(member, values) for member in one.get('members', [])]
-        kinds.add('strip' if members and members[0].count('/') else 'whole')
+        kinds |= {'strip'} if members and members[0].count('/') else {'whole'} if members else set()
         lines += ['curl -fsSL -o "$%s/%s" %s' % (folder, file, url),
                   'echo "%s  $%s/%s" | sha256sum -c' % (filled(one['sha256'], values), folder, file)]
         lines += unpacked(folder, file, members, system)
