@@ -800,4 +800,5 @@ rows = [
     { name = "an argument with an unset variable names no file", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of unset: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-unset" },
     { name = "an argument whose variable holds an unset variable names no file", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of inner: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-recurse" },
     { name = "an argument with a variable that holds itself names no file", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of cycle: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-seen" },
+    { name = "the step of an artifact reads the imports of a named script that is already an input", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of sourced: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "given-unwalked" },
 ]
