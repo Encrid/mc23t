@@ -8,6 +8,7 @@ A short Python program stands in for zig. For each dump, it writes a new file `c
 So the count of these files tells how many trees the run made, also when 2 dumps run at the same time. The locks of the row are in a folder of the case.
 The temporary folder of the row is `tmp` of the case, so the locks of the machine are in `tmp/mc23t-locks`.
 Each row names a kind. A second word cuts 1 part of `rewrite.py`, or changes the input, so the claim must fail.
+The case states the seeds 1 to 4. Only the row of the kind `apart` reads them: each seed draws its sources.
 
 | Row | Claim | False variant |
 | --- | --- | --- |
@@ -23,4 +24,5 @@ Each row names a kind. A second word cuts 1 part of `rewrite.py`, or changes the
 | a second run waits for the trees with a line | A helper holds `dumps.0` of the machine. The run writes `the trees: waits for a use dumps`, and waits. | The helper holds `other`. |
 | 2 folders of locks share the dump slots of the machine | A helper holds `dumps.0` of the machine, and the run takes another `MC23T_LOCKS`. The run waits. | `machine` gives the folder of the locks. |
 | a kind with no step each gives no dump job | A project has an artifact of the kind `file` with `src/a.c` and a `flags` of text. `dump_jobs` gives no job. | `planned` gives the kind a step `each`. |
-| a run waits for the key that another run dumps | A helper holds `trees.<the last 2 characters of the key>`. The run writes the line of the wait for that use. | The helper holds `trees.zz`. |
+| a run waits for the key that another run dumps | A helper holds `trees.<the last 2 characters of the key>` in `build/trees/locks`, the folder of the key locks of the run. The run writes the line of the wait for that use. | The helper holds `trees.zz`. |
+| a run dumps the keys that other build folders and the folders of the locks hold | Each seed draws 1 to 4 sources with a key of their own. 3 helpers hold the use of each key: in another build folder, in `MC23T_LOCKS` and in the folder of the machine. The run dumps each key, and writes no line of a wait. The reach is the count of the held keys. | A text replace in `rewrite.py` puts the key locks in the folder of the locks again. The run waits, and the claim fails. |

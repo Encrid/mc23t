@@ -69,14 +69,14 @@ def run_lock(name):
 
 
 @contextlib.contextmanager
-def uses_locked(names, group):
+def uses_locked(names, group, place=None):
     taken = []
     try:
         for name in sorted(names):
-            inner = run_lock(name)
+            inner = run_lock(name if place is None else str(Path(place) / name))
             inner.acquire()
             taken.append((inner, None))
-            handle = opened(name)
+            handle = opened(name, place)
             try:
                 if not took(handle):
                     print('%s: waits for the use %s, which another run holds' % (group, name), flush=True)
