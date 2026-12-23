@@ -270,10 +270,12 @@ def served(rewrite, trees, key, line, text, dumps):
     return rewrite.kept_tree(trees.parent.parent, trees, key, line)['text']
 
 
-def oracle(zig, home, line):
+def oracle(zig, home, line, cache):
     at = line.index('-o')
     argv = [zig, 'cc'] + [one for one in line[1:at] if one != '-fsyntax-only'] + ['-E', line[-1]]
-    done = subprocess.run(argv, cwd=home, capture_output=True, text=True)
+    # The local cache of zig is outside the home, so the files of the home are only the files of the job.
+    done = subprocess.run(argv, cwd=home, capture_output=True, text=True,
+                          env=dict(os.environ, ZIG_LOCAL_CACHE_DIR=str(cache)))
     if done.returncode != 0:
         return 'error: ' + done.stderr
     # The tree reads the markers of the files, and not those of the built-in macros or of the command line, whose
@@ -297,7 +299,7 @@ def stored(store, home, line):
     if path.is_file():
         store['read'] += 1
         return path.read_text(encoding='utf-8').replace('<home>', str(home))
-    text = oracle(store['zig'], home, line)
+    text = oracle(store['zig'], home, line, store['folder'].parent / 'zig-cache')
     store['ran'] += 1
     with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=store['folder'], suffix='.part', delete=False) as out:
         out.write(text.replace(str(home), '<home>'))

@@ -8,6 +8,7 @@ Each pair changes 1 thing of 1 kind. A kind with 2 edges draws each edge: a chan
 `kept_tree` keeps the tree of the first job, and serves the second job. The program cuts only the dump, which gives the text of `zig cc -E`.
 The program keeps each text of zig in `<build>/keys/oracle/<digest>.txt`. The digest is of the zig, its version, the command, and the path and the bytes of each file of the job.
 Thus each world of `--break` and each later run reads the text, and runs zig only for a new job. The key under test is not in the digest.
+zig runs with its local cache in `<build>/keys/zig-cache`, so the folder of a job holds only the files of the job.
 
 The safety claim: the tree that `kept_tree` serves for the second job has the text of the second job.
 The promises of `rewrite.py.md`: a change that the key does not count serves the kept tree, and a change of `rewrite.py` dumps again.
