@@ -26,14 +26,26 @@ from pathlib import Path
 # Each seed also forces 1 run with 2 named groups and a -k from each, and the same run with the -k none too.
 # The rule counts its reach: the picks that only a later -k makes, the names outside the named groups that a -k
 # holds, and the runs with none.
-# Each line of the input names a mode. dumped and picks run the tools as they are. whole makes changed give write
+# The build rule. On the project of the dump rule, it gives the uses of the picked cases to changed of test.py, and
+# their -k to built_of of test.py. build.made is a stub that keeps the names of the artifacts that it gets. The rule:
+# changed builds each picked program, each artifact that is not a program, and no other artifact. built_of also
+# builds each program with no test = true. Each seed forces the picked program pt of the kind tool, whose file is
+# t_pt, and its case runs pt by the name of the artifact. It also forces the program pd with test = true, which no
+# case runs. The rule counts its reach: the artifacts that changed drops, the shipped programs that only built_of
+# keeps, and the cases that name their program by the name of the artifact.
+# Each line of the input names a mode. dumped, picks and built run the tools as they are. whole makes changed give write
 # the whole configuration, as it did. parts makes dump_jobs take the parts from the narrower configuration only.
 # first makes chosen read only the first -k. stored makes -k keep only its last value, as it did. wide makes -k
-# pick in each group, also with --group. quiet stops for no -k that no name holds.
+# pick in each group, also with --group. quiet stops for no -k that no name holds. made makes changed build each
+# artifact, as it did. every makes built_of build each artifact. unshipped makes built_of drop the shipped programs.
+# stem finds an artifact only by the name of its file.
 TARGETS = '["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", ' \
           '"aarch64-windows-gnu"]'
 PARTS = '[parts.a]\nname = "A"\nfolder = "a"\nuses = []\nthird_party = []\n\n' \
         '[parts.b]\nname = "B"\nfolder = "b"\nuses = ["a"]\nthird_party = []\n'
+TOOL = '\n[kinds.tool]\noutput = "t_{name}{exe}"\n' \
+       'each = { run = ["{zig}", "cc", "-c", "{source}", "-o", "{object}"] }\n' \
+       'steps = [{ run = ["{zig}", "cc", "{objects}", "-o", "{output}"] }]\n'
 CUTS = {
     'whole': ('test.py', '    written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else '
                          'scoped, values)\n', '    written = write(scoped, values)\n'),
@@ -44,8 +56,17 @@ CUTS = {
              '        groups = groups if args.k else [(group, cases) for group, cases in groups '
              'if group in args.group]\n'),
     'quiet': ('test.py', "            die('no case has %s in its name' % text)\n", '            pass\n'),
+    'made': ('test.py', '    made = build.made(needed_only(config, values, uses) if uses else config, values, ',
+             '    made = build.made(config, values, '),
+    'every': ('test.py', '    needed = config if args.built else needed_only(config, values, cases_of(config, values, '
+                         'args), True)\n', '    needed = config\n'),
+    'unshipped': ('test.py', 'needed_only(config, values, cases_of(config, values, args), True)',
+                  'needed_only(config, values, cases_of(config, values, args))'),
+    'stem': ('test.py', "        names = list(dict.fromkeys([stem(output.name), mine['name']]))\n",
+             "        names = [stem(output.name)]\n"),
 }
 PICKS = {'picks', 'first', 'stored', 'wide', 'quiet'}
+BUILT = {'built', 'made', 'every', 'unshipped', 'stem'}
 WORDS = ('red', 'blue', 'green', 'tall', 'wide', 'flat')
 
 
@@ -71,15 +92,17 @@ def drawn_project(draw, home):
     programs = []
     for at in range(draw.randint(2, 5)):
         programs.append(('p%d' % at, draw.choice('ab'), sorted(draw.sample(pool, draw.randint(1, min(3, len(pool)))))))
-    picked = sorted(draw.sample([name for name, _, _ in programs], draw.randint(1, len(programs))))
+    picked = sorted(draw.sample([name for name, _, _ in programs], draw.randint(1, len(programs)))) + ['pt']
     lead = next(one for one in programs if one[0] == picked[0])
     programs.append(('pd', draw.choice('ab'), ['src/d.c']))
     programs.append(('ps', 'b' if lead[1] == 'a' else 'a', [lead[2][0]]))
+    programs.append(('pt', draw.choice('ab'), [draw.choice(pool)]))
     archive = ('lib', 'a', [draw.choice(pool)])
-    text = '[project]\nname = "picks"\ntargets = %s\n\n%s' % (TARGETS, PARTS)
+    text = '[project]\nname = "picks"\ntargets = %s\n\n%s%s' % (TARGETS, PARTS, TOOL)
     for name, part, sources in programs + [archive]:
-        text += '\n[[artifact]]\nname = "%s"\nkind = "%s"\npart = "%s"\nsources = [%s]\n' % (
-            name, 'archive' if name == 'lib' else 'program', part, ', '.join('"%s"' % one for one in sources))
+        kind = 'archive' if name == 'lib' else 'tool' if name == 'pt' else 'program'
+        text += '\n[[artifact]]\nname = "%s"\nkind = "%s"\npart = "%s"\nsources = [%s]\n%s' % (
+            name, kind, part, ', '.join('"%s"' % one for one in sources), 'test = true\n' if name == 'pd' else '')
     (home / '.toolchain').mkdir(parents=True)
     (home / 'src').mkdir()
     (home / 'tests' / 'cases').mkdir(parents=True)
@@ -98,15 +121,53 @@ def dumped_of(test, home, picked):
             test.build.made = lambda config, values, tree=None, tests=True: []
             test.rewrite.settled = lambda values, run: None
             args = types.SimpleNamespace(part=None, group=None, k=None)
-            cases = [{'name': name, 'run': ['{out}/%s{exe}' % name]} for name in picked]
             jobs = test.changed(args, 'fail', lambda config, values: test.rewrite.dump_jobs(config, values),
-                                (config, values), uses=cases)[2]
+                                (config, values), uses=cases_of(picked))[2]
     finally:
         sys.argv = saved
     found = {}
     for (source, _), (_, parts) in jobs.items():
         found.setdefault(source, set()).update(parts)
     return found
+
+
+def cases_of(picked):
+    return [{'name': name, 'run': [name if name == 'pt' else '{out}/%s{exe}' % name]} for name in picked]
+
+
+def built_of(test, home, picked):
+    saved, given = sys.argv, {}
+    sys.argv = ['test.py', '--root', str(home)]
+
+    def made(config, values, tree=None, tests=True):
+        given.setdefault('runs', []).append(sorted(artifact['name'] for artifact in config['artifact']))
+        return [(artifact['name'], ['x']) for artifact in config['artifact']]
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            test.build.made, test.cases_of = made, lambda config, values, args: cases_of(picked)
+            test.rewrite.settled = lambda values, run: None
+            prepared = test.build.ready(test.shared.arguments(), True)
+            test.changed(types.SimpleNamespace(part=None, group=None, k=None), 'fail', lambda config, values: {},
+                         prepared, uses=cases_of(picked))
+            test.built_of(test.options())
+    finally:
+        sys.argv = saved
+    return given['runs']
+
+
+def build_checked(test, home, seed, reach):
+    artifacts, picked = drawn_project(random.Random(seed), home)
+    fail = sorted(name for name, _, _ in artifacts if name in picked or name == 'lib')
+    shipped = sorted(set(fail) | {name for name, _, _ in artifacts if name != 'pd'})
+    reach['dropped'] += len(artifacts) - len(fail)
+    reach['shipped'] += len(shipped) - len(fail)
+    reach['named'] += 'pt' in picked
+    found = built_of(test, home, picked)
+    if found == [fail, shipped]:
+        return False
+    print('seed %d: the picks %s build %s, and the rule gives %s' % (seed, ' '.join(picked), found, [fail, shipped]),
+          flush=True)
+    return True
 
 
 def dump_checked(test, home, seed, reach):
@@ -244,6 +305,17 @@ def dump_row(test, seeds, work):
     print('the dump rule fails: %s' % ('yes' if failed else 'no'))
 
 
+def build_row(test, seeds, work):
+    reach, failed = {'dropped': 0, 'shipped': 0, 'named': 0}, 0
+    for seed in seeds:
+        failed += build_checked(test, work / str(seed), seed, reach)
+    print('the build rule: %d seeds, %d fail' % (len(seeds), failed))
+    print('the reach of artifacts that changed drops: %d' % reach['dropped'])
+    print('the reach of shipped programs that only built_of keeps: %d' % reach['shipped'])
+    print('the reach of cases that name the artifact: %d' % reach['named'])
+    print('the build rule fails: %s' % ('yes' if failed else 'no'))
+
+
 def main():
     root, seeds, work = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     seeds = [int(one) for one in seeds.read_text(encoding='utf-8').split()]
@@ -255,6 +327,8 @@ def main():
         test = loaded(tools, mode)
         if mode in PICKS:
             picks_row(test, seeds)
+        elif mode in BUILT:
+            build_row(test, seeds, work / str(number))
         else:
             dump_row(test, seeds, work / str(number))
         print('row %d done' % (number + 1))

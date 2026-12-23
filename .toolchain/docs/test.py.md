@@ -87,7 +87,7 @@
 | `had(config, values, need)` | Tells if the machine has a need of a case: `llvm`, or `sanitize` on `x86_64-linux-gnu`. |
 | `strings(item)` | Gives each text in a value of a case: a text, a list or a table. |
 | `stem(text)` | Gives the name of a file with no folder, no `{exe}` and no `.exe`. |
-| `needed_only(config, values, uses, shipped)` | Gives the configuration with only the artifacts that `uses` names, each artifact that is not a program, and what they name. With `shipped`, it keeps each shipped program. |
+| `needed_only(config, values, uses, shipped)` | Gives the configuration with only the artifacts that `uses` names, each artifact that is not a program, and what they name. A use names an artifact by the name of its file or by the name of the artifact. With `shipped`, it keeps each shipped program. |
 | `cases_of(config, values, args)` | Gives each case of the picked groups. |
 | `changed(args, run, write, prepared, phases, uses)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. With `phases`, it says the time of the preparation and of the build of the tree. With `uses`, it dumps and builds only what they need. |
 | `scoped_exemptions(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
