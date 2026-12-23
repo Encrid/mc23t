@@ -23,7 +23,12 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `wrote(name, output)` | Stops if the steps of an artifact did not write its output. |
 | `specified(config, values, artifact, tree)` | Writes the spec of one artifact for the graph, and gives its path and its values. |
 | `arg(kind, value, prefix)` | Gives one argument of a step of the graph: `.toolchain/docs/graph.zig.md`. |
-| `marked(item, source, number)` | Gives the argument of the graph for one item of the step `each`: the source, `{object}`, `{deps}`, or a text. |
+| `changed_in(root, tree, memo)` | Gives each file of the tree with other bytes than the project, or with no file in the project: *The key of a compile*. |
+| `reach(root, source, flags, memo)` | Gives each file that a source includes with these flags, or `None` when the scan cannot tell. |
+| `system_read(flag)` | Tells if a header of the system can read the macro of a `-D`: *The key of a compile*. |
+| `shaped(mine, number, memo)` | Gives the path, the `-I` folders and the `-D` flags of the compile of one source: *The key of a compile*. |
+| `object_names(sources)` | Gives the name of the object of each source: its file name, and its number too when 2 sources have 1 name. |
+| `marked(item, source, name)` | Gives the argument of the graph for one item of the step `each`: the source, `{object}`, `{deps}`, or a text. |
 | `graphed(config, values, chosen, tree)` | Builds the artifacts of `chosen` with `zig build`: *The graph*. It gives the name and the files of each artifact. |
 | `build_one(spec)` | Does the steps of one artifact from its spec, as `build.py --one` asks. |
 | `packaged(config, values, made)` | Writes `package.txt`. |
@@ -58,8 +63,8 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `read(artifact, mine)` | Gives the files that an artifact reads with `#include` or `#embed`: its `inputs`. |
 | `makers_of(artifact, mine, makers, index)` | Gives the earlier step that makes each file that an artifact reads. It stops if no earlier step makes one. |
 | `missing_of(kind, mine, makers)` | Gives the files that an artifact links, and the ones that are not there. It stops if the kind has no `unlinked` steps. |
-| `compile_steps(kind, mine, inputs, index, values, root)` | Gives the step of the graph that compiles each source of an artifact, and the objects of the steps. |
-| `artifact_step(plan, index, makers, values, staging)` | Gives the steps of the graph for one artifact: *The graph*. |
+| `compile_steps(kind, mine, inputs, index, values, root, memo)` | Gives the step of the graph that compiles each source of an artifact, with the command of `shaped`, and the objects of the steps. |
+| `artifact_step(plan, index, makers, values, staging, memo)` | Gives the steps of the graph for one artifact: *The graph*. |
 | `run_graph(values, steps, root, out)` | Writes the graph, if it changed, and runs `zig build` on it. |
 | `results_of(done)` | Writes the messages of each step, copies the files of `beside`, and gives the outputs of each artifact. |
 
@@ -124,6 +129,33 @@ The graph has these steps:
 
 A file of `link` or of `shipped_archives` that a different artifact of the build makes is the output of the step of that artifact. Thus the step waits for it.
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
+
+## The key of a compile
+
+zig finds a step in its cache by the text of its command, the path of each input file, and the name of each output.
+The content of an input only tells if a step of the same key is still good. So 2 compiles of 1 file share 1 object only with the same command.
+`shaped` gives each compile the command that the clean build of the file has, when the file reads nothing that differs:
+
+- A `-D` of `defines` goes only to a source that names its macro in the files that it includes, or can make it with `##`.
+  `reach` finds these files with `reached` of `rewrite.py`, and `macro_used` of `rewrite.py` reads the names.
+  `.toolchain/docs/rewrite.py.md`, *The kept trees*, tells both.
+  Thus a variant compiles again only the files that read its `-D`, and a module of 1 shared file compiles that file 1 time.
+- `system_read` keeps each `-D` of a name with a leading `_`, and `NDEBUG`, `SYSTEM_READ`.
+  A header of the system reads them, and the scan does not read such headers.
+  Put any other macro of a header of the system in `flags`.
+- In a tree, a source compiles from the project, with its folders, when each file that it includes has the same bytes there.
+  `changed_in` finds each file of the tree with other bytes, or with no file in the project.
+  Thus the tree of `fail`, `branches` or `leaks` compiles again only the changed files, and the files that include them.
+  Such a source names its file by its path in the project, as in `__FILE__`.
+- These keep the whole command: an `#include` of a macro, a missing source or file of `-include`, and an artifact with `inputs`.
+
+`object_names` names each object after its source, so the object of a file has the same name in each artifact.
+The rule case of `.toolchain/tests/cases/shape.toml` checks that each command of `shaped` preprocesses to the text of the whole command.
+
+`build.py --one` runs `one`. It does the steps of the kind in order with `do`, as the runner `mpbt` does, with `{output}` at the file that zig gives.
+After `zig build`, `graphed` copies the files of `beside`.
+A step that fails stops `zig build`. Then `run` writes the command `zig build`, its status and its output, which names the command that failed.
+The first `zig build` of a version of zig on a machine takes longer, because zig builds its build runner into its global cache.
 
 `build.py --one` runs `build_one`. It does the steps of the kind in order with `do`, with `{output}` at the file that zig gives.
 With `[build] staged = true`, each step of 3 installs its output into `{out}/stage` in place of `{out}`.
