@@ -441,10 +441,10 @@ def kept_tree(root, folder, key, command):
             return json.loads(path.read_text(encoding='utf-8'))
         with locks.one_of('dumps', SLOTS[0], 'the trees'):
             hits = dumped(command, root)
-    folder.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=folder, suffix='.part', delete=False) as out:
-        json.dump(hits, out)
-    os.replace(out.name, path)
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=folder, suffix='.part', delete=False) as out:
+            json.dump(hits, out)
+        os.replace(out.name, path)
     return hits
 
 
