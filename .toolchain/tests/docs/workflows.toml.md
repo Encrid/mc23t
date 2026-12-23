@@ -36,4 +36,5 @@ Each seed makes 64 workflows of 1 to 3 targets, with 1 to 5 gates. The gates of 
 | the gates of a target can be in more than 1 job | `one-job` |
 | the keys of a job of the matrix can be in each order | `target-first` |
 | an empty line or a comment does not end a job of the matrix | `no-gap` |
+| a comment after a key is no part of its value | `no-note` |
 | a target in the with of a step is no job | `each-target` |

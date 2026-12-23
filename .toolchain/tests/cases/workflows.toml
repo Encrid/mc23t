@@ -44,5 +44,6 @@ rows = [
     { name = "the gates of a target can be in more than 1 job", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of split: [1-9][0-9]*$", "(?m)^the reach of whole: [1-9][0-9]*$"] }, false = "one-job" },
     { name = "the keys of a job of the matrix can be in each order", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of gates-first: [1-9][0-9]*$"] }, false = "target-first" },
     { name = "an empty line or a comment does not end a job of the matrix", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of gap: [1-9][0-9]*$"] }, false = "no-gap" },
+    { name = "a comment after a key is no part of its value", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of note: [1-9][0-9]*$"] }, false = "no-note" },
     { name = "a target in the with of a step is no job", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of with: [1-9][0-9]*$"] }, false = "each-target" },
 ]
