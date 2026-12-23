@@ -11,7 +11,7 @@ The cases of the options, of the report and of the files of a project run a shor
 Each rule case runs `.toolchain/tests/data/build/rules.py` with the root, the file of the seeds, the name of a rule and `{case}`.
 `rules.py` reads 1 input for each row from its input: `kept`, or the name of a cut.
 A cut replaces an exact text of `build.py` or `shared.py` in memory, and runs the changed code.
-If the text is not there, the row writes `the cut <mode> finds no text of <tool> to change`.
+If the text is not there exactly 1 time, the row writes `the cut <mode> finds no text of <tool> to change`.
 `rules.py` runs `kept` 1 time, and gives its lines to each row with the input `kept`.
 
 `.toolchain/tests/data/build/rule_base.py` holds the parts that each rule shares.
@@ -59,7 +59,7 @@ The rule case of the values has a row for each cut of `rule_values.py`.
 | `jobs-floor` | `shared.py` | a run with no free memory runs 1 job |
 | `jobs-free` | `shared.py` | the free memory divides the jobs, and jobs is the most |
 | `jobs-memory` | `shared.py` | a job_memory that is not a count of bytes above 0 is refused |
-| `cache-whole` | `build.py` | the cache of zig is a path from the folder of the project, or a whole path outside it |
+| `cache-whole` | `build.py` | the cache of zig is a whole path, with each .. of the path resolved |
 | `sdk-host` | `shared.py` | the SDK of macOS on a host that is not a Mac is refused |
 | `sdk-start` | `shared.py` | an xcrun that does not start is refused |
 | `sdk-path` | `shared.py` | an xcrun that fails or gives no path is refused, and the path of xcrun is the SDK |
@@ -126,8 +126,9 @@ The rule case of the refusals has a row for each cut of `rule_refusals.py`.
 | `no-twice` | `build.py` | 2 inputs with the same name are refused |
 | `case-twice` | `build.py` | 2 inputs whose names differ only in case are refused on each host |
 | `no-forced` | `build.py` | a made header of -include or -imacros, in each form, is refused for a kind with a step that hides it |
-| `forced-short` | `build.py` | a made header of a flag joined to its name, or of a long flag, is refused |
+| `forced-short` | `build.py` | a made header of a flag joined to its name is refused |
 | `forced-long` | `build.py` | a made header of --include or --imacros, apart or with =, is refused |
+| `no-kind-flags` | `build.py` | a made header of -include in the flags of the kind is refused |
 | `no-clash` | `build.py` | 2 artifacts that make the same file are refused |
 | `clash-tests` | `build.py` | 2 test artifacts of 2 parts that make the same file are refused |
 | `no-leave-check` | `build.py` | a --leave of a file that the deliverable does not hold is refused |
@@ -147,6 +148,8 @@ The rule case of the graph has a row for each cut of `rule_graph.py`.
 | `inputs-not-folder` | `build.py` | a made input is a folder of the step |
 | `sources-as-files` | `build.py` | the step of an artifact takes its sources as inputs, and not as arguments |
 | `no-deps` | `build.py` | each compile writes its file of deps, so a changed header builds the artifact again |
+| `object-plain` | `build.py` | 2 sources with 1 name give 2 objects, each with the number of its source |
+| `defines-all` | `build.py` | a compile gets only the defines that its source uses, when the artifact has no made inputs |
 | `work-by-name` | `build.py` | 2 artifacts with 1 name and 2 outputs each have their own spec |
 | `no-jobs-flag` | `build.py` | zig build gets the count of jobs |
 | `no-stage` | `build.py` | a build with staged outputs installs them into the stage |

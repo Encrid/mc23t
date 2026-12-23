@@ -24,7 +24,7 @@ CUTS = {'no-debug-folder': (S, "('-debug' if args.debug else '')", "''"),
                        'return min(most, os.cpu_count() or 1, most if free is None else free // each)'),
         'jobs-free': (S, 'most if free is None else free // each', 'most'),
         'jobs-memory': (S, 'isinstance(each, int) and not isinstance(each, bool) and each > 0', 'True'),
-        'cache-whole': (B, 'str(path.relative_to(root) if path.is_relative_to(root) else path)', 'str(path)'),
+        'cache-whole': (B, 'str(path.resolve())', 'str(path)'),
         'sdk-host': (S, "if platform.system() != 'Darwin':", 'if False:'),
         'sdk-start': (S, "    except OSError:\n        return None, 'xcrun did not start'",
                       "    except ValueError:\n        return None, 'xcrun did not start'"),
@@ -60,8 +60,9 @@ PARTS = {'no-variable-check': 'expand', 'no-config': 'config', 'no-debug-folder'
          'no-variants': 'path', 'path-folder': 'path', 'path-name': 'path'}
 FORCED = {'debug': ('values', 3), 'sanitize': ('values', 4), 'out-given': ('values', 1), 'out-default': ('values', 2),
           'set': ('values', 1), 'jobs-1': ('jobs', 11), 'jobs-free': ('jobs', 19), 'jobs-most': ('jobs', 1),
-          'memory-bad': ('jobs', 2), 'cache-in': ('cache', 1),
-          'cache-out': ('cache', 34), 'sdk-linux': ('sdk', 1), 'sdk-path': ('sdk', 23), 'sdk-empty': ('sdk', 17),
+          'memory-bad': ('jobs', 2), 'cache-home': ('cache', 1),
+          'cache-given': ('cache', 2), 'cache-dots': ('cache', 3), 'sdk-linux': ('sdk', 1), 'sdk-path': ('sdk', 23),
+          'sdk-empty': ('sdk', 17),
           'sdk-failed': ('sdk', 19), 'sdk-gone': ('sdk', 21), 'splice': ('expand', 9), 'joined': ('expand', 4),
           'list-in-text': ('expand', 25), 'no-variable': ('expand', 1), 'unset': ('expand', 2),
           'nested': ('expand', 6), 'config-sub': ('config', 2), 'config-list': ('config', 2),
@@ -70,7 +71,7 @@ FORCED = {'debug': ('values', 3), 'sanitize': ('values', 4), 'out-given': ('valu
           'config-valid': ('config', 2), 'tag-project': ('tag', 8), 'tag-part': ('tag', 1), 'tag-bad': ('tag', 1000),
           'module-default': ('path', 1), 'variant': ('path', 2), 'path-folder': ('path', 3), 'path-dash': ('path', 3)}
 KINDS = ('debug', 'sanitize', 'out-given', 'out-default', 'set', 'jobs-1', 'jobs-free', 'jobs-most',
-         'memory-bad', 'cache-in', 'cache-out', 'sdk-linux', 'sdk-path', 'sdk-empty',
+         'memory-bad', 'cache-home', 'cache-given', 'cache-dots', 'sdk-linux', 'sdk-path', 'sdk-empty',
          'sdk-failed', 'sdk-gone', 'splice', 'joined', 'list-in-text', 'no-variable', 'unset', 'nested',
          'config-sub', 'config-list', 'config-clash', 'toolchain-clash', 'local', 'no-targets', 'unknown-target',
          'twice-target', 'config-valid', 'tag-project', 'tag-part', 'tag-bad', 'module-default', 'variant',
@@ -129,21 +130,16 @@ def jobs_case(shared, draw):
 
 
 def cache_case(build, draw, here):
-    root = pick(draw, [here, here / 'other', here.parent])
-    cache = pick(draw, ['build/zig-cache', 'build/c%d' % (next(draw) % 9)])
-    given = pick(draw, [None, None, here / 'g'])
-    stop, got, _ = stopped(build.caches_of, {'build': {'cache': cache}}, root, given)
+    cache = pick(draw, ['build/zig-cache', 'build/c%d' % (next(draw) % 9), 'build/x/../c%d' % (next(draw) % 9)])
+    given = pick(draw, [None, None, here / 'g', here / 'g' / '..' / 'h'])
+    stop, got, _ = stopped(build.caches_of, {'build': {'cache': cache}}, given)
     places = {'ZIG_GLOBAL_CACHE_DIR': given or here / cache / 'global', 'ZIG_LOCAL_CACHE_DIR': here / cache / 'local'}
-    inside = places['ZIG_LOCAL_CACHE_DIR'].resolve().is_relative_to(root.resolve())
-    kinds = {'cache-in' if inside else 'cache-out'}
+    kinds = {'cache-given' if given else 'cache-home'}
+    kinds |= {'cache-dots'} if any('..' in Path(place).parts for place in places.values()) else set()
     if stop is not None or not isinstance(got, dict) or set(got) != set(places):
-        return ['caches_of %s gives %r and %r' % (root, stop, got)], kinds
-    faults = ['caches_of %s gives %s for %s, not a path to %s' % (root, got[name], name, place)
-              for name, place in places.items() if (root / got[name]).resolve() != place.resolve()]
-    faults += ['caches_of %s gives %s for %s, and it is %s' % (root, got[name], name, 'whole' if Path(got[name])
-               .is_absolute() else 'from the root') for name, place in places.items()
-               if Path(got[name]).is_absolute() == place.resolve().is_relative_to(root.resolve())]
-    return faults, kinds
+        return ['caches_of %r %s gives %r and %r' % (cache, given, stop, got)], kinds
+    return ['caches_of %r %s gives %s for %s, not the whole path %s' % (cache, given, got[name], name, place.resolve())
+            for name, place in places.items() if got[name] != str(place.resolve())], kinds
 
 
 def sdk_case(shared, draw, here):

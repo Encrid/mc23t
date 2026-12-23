@@ -9,6 +9,7 @@ import json
 import os
 import pathlib
 import pickle
+import re
 import stat
 import sys
 import tomllib
@@ -22,8 +23,8 @@ from rule_base import FREE, ZIG, Zig, drawn, pick, report, stopped
 PARSED = {}
 ORDER = ('x86_64-windows-gnu', 'x86_64-linux-gnu', 'aarch64-macos', 'aarch64-linux-gnu', 'x86_64-macos',
          'aarch64-windows-gnu')
-FIXTURE = {'src/a.c': 'int a;\n', 'src/b.c': 'int b;\n', 'src/shadow.h': '\n', 'inc/inc.h': '\n',
-           'data/one.txt': 'one\n', 'data/gen.txt': 'gen\n', 'data/outside.c': 'int outside;\n',
+FIXTURE = {'src/a.c': 'int a;\n', 'src/b.c': 'int b = W;\n', 'data/a.c': 'int c;\n', 'src/shadow.h': '\n',
+           'inc/inc.h': '\n', 'data/one.txt': 'one\n', 'data/gen.txt': 'gen\n', 'data/outside.c': 'int outside;\n',
            'kept/include/kept.h': 'int kept;\n', 'kept/include/sub/deep.h': 'int deep;\n',
            'LICENSES/AGPL-3.0-only.txt': 'licence\n', 'third_party/sample/license': 'sample\n',
            'docs/usage/a.md': '# A\n', 'docs/usage/b.md': '# B\n', 'readme.md': '# P\n', 'proof.c': 'int main;\n'}
@@ -56,7 +57,7 @@ def artifact_of(draw, number, before, with_parts, targets, tests):
     if kind == 'file':
         one['sources'] = pick(draw, [['data/one.txt'], ['{out}/pre.txt']])
         return one
-    one['sources'] = pick(draw, [['src/a.c'], ['src/*.c'], ['src/b.c', 'src/a.c'], ['{out}/pre.c']])
+    one['sources'] = pick(draw, [['src/a.c'], ['src/*.c', 'data/a.c'], ['src/b.c', 'src/a.c'], ['{out}/pre.c']])
     one['flags'] = [flag for flags in PLAIN_FLAGS if next(draw) % 4 == 0 for flag in flags]
     one.update({'target': pick(draw, targets[1:])} if len(targets) > 1 and next(draw) % 3 == 0 else {})
     one.update({'include': ['inc']} if next(draw) % 2 else {})
@@ -154,10 +155,14 @@ def compiled(one, index, sources, makers_in, root):
     steps = []
     inputs = [kinded('folder', maker, flag) for maker in makers_in for flag in ('-I', '--embed-dir=')]
     defines = ['-D' + item.replace('{word}', 'one') for item in one.get('defines', [])]
+    names = [Path(source).name for source in sources]
     for number, source in enumerate(sources):
-        args = [text('cc')] + [text(flag) for flag in one.get('flags', [])] + [text(item) for item in defines]
+        name = names[number] if names.count(names[number]) == 1 else '%d_%s' % (number, names[number])
+        body = (root / source).read_text(encoding='utf-8') if (root / source).is_file() and not makers_in else None
+        kept = [item for item in defines if body is None or re.search(r'\b%s\b' % item[2:].split('=')[0], body)]
+        args = [text('cc')] + [text(flag) for flag in one.get('flags', [])] + [text(item) for item in kept]
         args += inputs + [text('-I' + folder) for folder in one.get('include', [])] + [kinded('file', source)]
-        args += [text('-MF'), kinded('deps', '%d.d' % number), text('-o'), kinded('output', '%d.o' % number)]
+        args += [text('-MF'), kinded('deps', name + '.d'), text('-o'), kinded('output', name + '.o')]
         steps.append({'name': 'c%d_%d' % (index, number), 'program': ZIG, 'cwd': root.as_posix(), 'args': args})
     return steps
 
@@ -432,10 +437,11 @@ def setup(work):
 
 FAULTS = ('target', 'nozig', 'builtin', 'set', 'jobs', 'memory', 'tool', 'part-key', 'part-extra', 'part-uses',
           'part-arg', 'no-part', 'bad-part', 'compose-part', 'cycle', 'tag-project', 'sources', 'link', 'reads',
-          'shadow', 'twice', 'twice-case', 'forced', 'forced-joined', 'forced-long', 'clash', 'clash-test', 'leave',
-          'license', 'jobs-zero')
+          'shadow', 'twice', 'twice-case', 'forced', 'forced-joined', 'forced-long', 'forced-kind', 'clash',
+          'clash-test', 'leave', 'license', 'jobs-zero')
 STAGE = {'sources': 'plan', 'link': 'plan', 'reads': 'plan', 'shadow': 'plan', 'twice': 'plan', 'twice-case': 'plan',
-         'forced': 'plan', 'forced-joined': 'plan', 'forced-long': 'plan', 'leave': 'compose', 'license': 'compose'}
+         'forced': 'plan', 'forced-joined': 'plan', 'forced-long': 'plan', 'forced-kind': 'plan',
+         'leave': 'compose', 'license': 'compose'}
 
 
 def parted(config, args):
@@ -571,8 +577,12 @@ def input_mutated(draw, fault, config, out, first):
         return 'r0: 2 inputs have the name gen.h, and the compile finds only the first'
     made_header(config, 'm', 'gen.h', part)
     flags = pick(draw, {'forced': FORCED_FLAGS[0::2][:2], 'forced-joined': FORCED_FLAGS[1:4:2],
-                        'forced-long': FORCED_FLAGS[4:]}[fault])
-    one.update(kind='hid', inputs=['{out}/m/gen.h'], flags=pick(draw, [[], ['-O1']]) + flags)
+                        'forced-long': FORCED_FLAGS[4:], 'forced-kind': FORCED_FLAGS[0::2][:2]}[fault])
+    if fault == 'forced-kind':
+        config['kinds'] = copy.deepcopy(config['kinds'])
+        config['kinds']['hid']['flags'] = flags
+    one.update(kind='hid', inputs=['{out}/m/gen.h'],
+               flags=pick(draw, [[], ['-O1']]) + ([] if fault == 'forced-kind' else flags))
     return 'r0: the flag %s can name a made input, and a step of the kind hid has {flags} with no {inputs}' % flags[0]
 
 
@@ -630,6 +640,11 @@ def graph_kinds(config, args, entry):
     kinds |= {'staged-dotted'} if config['build']['staged'] and any(one.get('folder') == 'sub/..' for one in rows) \
         else set()
     kinds |= {'runtime'} if args[1] == 'x86_64-windows-gnu' else set()
+    kinds |= {'same-name'} if any('data/a.c' in one['sources'] for one in rows) else set()
+    plain = [set(one['sources']) for one in rows
+             if one['kind'] != 'file' and one.get('defines') and not one.get('inputs')]
+    kinds |= {'define-used'} if any(sources & {'src/*.c', 'src/b.c'} for sources in plain) else set()
+    kinds |= {'define-unused'} if any(sources & {'src/*.c', 'src/a.c'} for sources in plain) else set()
     return kinds
 
 
