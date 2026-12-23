@@ -1,7 +1,45 @@
 # .toolchain/tests/cases/dependencies.toml
 
 The group `dependencies` checks `.toolchain/tools/dependencies.py`.
-Its cases run `fetch.py` on the project in `.toolchain/tests/data/dependencies`, with the output in `{case}/out`.
+
+The first case is a rule case and a table: `.toolchain/tests/data/dependencies/rules.py <root> <seeds>`. Each line of its input is a mode, and each row runs 1 mode.
+It runs `take` of `dependencies.py` in its own process, on files in memory: `located` gives a path of a disk in memory, and `make` copies a folder of that disk.
+For each seed, it makes 24 projects with xorshift, and the last one is forced. A project has 1 to 4 dependencies, each from a folder or made first, at times optional, with a list in its folder or in the project.
+A list holds the key `package` or not, at times `version`, and 1 to 3 files with their digests, at times with an empty line. A file is at times not there or not what its list states, and its copy is at times there, right or changed.
+At times a folder or a list is not there. An `[[agree]]` compares the key `package` of some of the dependencies, with a length from 3 to 6.
+The forced project has 2 dependencies, with the packages `alpha` and `alphabet`, and a length of 4 or 5.
+
+The rule: `take` writes the lines of `.toolchain/docs/dependencies.py.md`, *take*, and sets the variable of each dependency that it reads to its `into` folder.
+When it stops, it gives the text of the first fault, in the order of the steps, and writes no copy. Else it writes each copy that is not there with its digest, and no other copy.
+For each mode, it writes `seed <n>: the dependencies: <fault>` for each project that breaks the rule. Then it writes `the reach of <kind>: <n>`, the count of the projects of each kind, and `the dependencies: <n> seeds, <n> fail`.
+A row claims 0 faults, and a reach of 1 or more for the kind of its part. Thus a cut that the seeds do not reach fails its row too.
+The input of each row is `kept`, and its false input is a mode that cuts 1 part of `dependencies.py`. The rule writes `the cut <mode> finds no text of dependencies.py to change` if the file no longer holds that part.
+
+| Kind | The projects |
+| --- | --- |
+| `optional-gone`, `optional-list-gone` | An optional dependency whose folder, or list, is not there. |
+| `list-gone` | A dependency that is not optional, and whose list is not there. |
+| `copy-kept` | A copy that is there with the digest of its list. |
+| `source-gone`, `tampered` | A file of a list that is not there, or that is not what the list states. |
+| `disagree`, `prefix-agree`, `empty-key` | Values of an agree that differ, that differ only after the length, or that hold an empty value. |
+| `made`, `taken` | A dependency with `make`, and a project that takes its dependencies. |
+| `project-list` | A dependency that it reads by a list of the project. |
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `no-optional-dir` | No check of the folder of an optional dependency. |
+| `no-list-check` | A list that is not there does not stop a dependency that is not optional. |
+| `no-skip` | A right copy is written again. |
+| `no-source` | No check that a file is there. |
+| `no-digest` | No check of the digest of a file. |
+| `no-agree` | No check of an agree. |
+| `no-length` | An agree compares the whole values. |
+| `no-make` | `make` does not run. |
+| `no-values` | No variable for a dependency. |
+| `no-empty-key` | A list with no key of an agree stops `take`. |
+| `list-in-source` | A list of the project is read in the folder of the dependency. |
+
+The other cases run `fetch.py` on the project in `.toolchain/tests/data/dependencies`, with the output in `{case}/out`. Thus they read and write real files, and `make` runs as a command.
 That project has four dependencies:
 
 - `sample` takes the folder `{sample}`. The default of `sample` is `sample`.
@@ -15,17 +53,10 @@ An `[[agree]]` compares the key `package` of the three dependencies.
 | --- | --- |
 | `sample` | `greeting.txt` and its list. The list gives the key `package` the value `sample`. |
 | `tampered` | A `greeting.txt` that does not have the digest of its list. |
-| `listed` | The list of `sample`, without `greeting.txt`. |
 | `other` | A different `greeting.txt` and its list. The list gives the key `package` the value `other`. |
 | `pins.txt` | The list of `pinned`, in the project: the key `package` with the value `pinned`, and the digest of `greeting.txt`. |
 
 | Case | Claim | False variant |
 | --- | --- | --- |
 | a dependency, taken | The copy of `greeting.txt` holds `hello from a dependency`, and `fetch` writes `taken: sample, package sample`. | `--set sample=tampered`. |
-| a dependency that is not what its list states | With `--set sample=tampered`, `fetch` stops: `refused` and `greeting.txt is not what`. | No `--set`. |
-| a copy that is there already | With `--set sample=listed` and a right copy of `greeting.txt`, `fetch` passes. | The copy is different, thus `fetch` stops: `greeting.txt is not there`. |
 | a dependency that is made first | `fetch` writes `taken: made, package sample`. | `--set made=other`: `make` copies `other`, whose package does not agree with `sample`, thus `fetch` writes no line `taken: made, package sample`. |
-| an optional dependency that is not there | `fetch` writes `not taken:` and `/nothing is not there`: the folder is not there. | `--set maybe=sample`. |
-| an optional dependency whose list is in the project | With `--set pinned=sample`, `fetch` takes `greeting.txt` by `pins.txt`, and writes `taken: pinned, package pinned`. | No `--set`: the folder is not there, so nothing is taken. |
-| a list that is not there | With `--set sample=nothing`, `fetch` stops: `nothing/package.txt is not there`. | No `--set`. |
-| dependencies that do not agree | With `--set made=other`, `fetch` stops: `refused: the dependencies do not agree`. | No `--set`. |

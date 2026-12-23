@@ -1,48 +1,30 @@
 [[case]]
+name = "for each generated set of dependencies, take gives the stated lines and copies, and each refusal writes no copy"
+run = ["{python}", "{root}/.toolchain/tests/data/dependencies/rules.py", "{root}", "{seeds}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0 }
+rows = [
+    { name = "an optional dependency whose folder is not there is not taken, and says so", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of optional-gone: [1-9][0-9]*"] }, false = "no-optional-dir" },
+    { name = "a list that is not there stops a dependency that is not optional", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of list-gone: [1-9][0-9]*"] }, false = "no-list-check" },
+    { name = "a copy that has the digest of its list is not written again", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of copy-kept: [1-9][0-9]*"] }, false = "no-skip" },
+    { name = "a file of a list that is not there stops, and writes no copy", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of source-gone: [1-9][0-9]*"] }, false = "no-source" },
+    { name = "a file that is not what its list states stops, and writes no copy", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of tampered: [1-9][0-9]*"] }, false = "no-digest" },
+    { name = "dependencies that do not agree stop, and write no copy", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of disagree: [1-9][0-9]*"] }, false = "no-agree" },
+    { name = "an agree compares the first length characters of each value", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of prefix-agree: [1-9][0-9]*"] }, false = "no-length" },
+    { name = "a dependency with make runs it before its list is read", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of made: [1-9][0-9]*"] }, false = "no-make" },
+    { name = "each dependency sets its variable to its into folder", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of taken: [1-9][0-9]*"] }, false = "no-values" },
+    { name = "a list with no key of an agree gives an empty value", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of empty-key: [1-9][0-9]*"] }, false = "no-empty-key" },
+    { name = "a list of a dependency can be a file of the project", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of project-list: [1-9][0-9]*"] }, false = "list-in-source" },
+]
+
+[[case]]
 name = "a dependency, taken"
 run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"]
 claims = { status = 0, line = ["taken: sample, package sample"], files = { "{case}/out/taken/sample/greeting.txt" = "hello from a dependency" } }
 false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "sample=tampered"] }
 
 [[case]]
-name = "a dependency that is not what its list states"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "sample=tampered"]
-claims = { status_not = 0, has = ["refused", "greeting.txt is not what"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"] }
-
-[[case]]
-name = "a copy that is there already"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "sample=listed"]
-files = { "{case}/out/taken/sample/greeting.txt" = "hello from a dependency" }
-claims = { status = 0, line = ["taken: sample, package sample"] }
-false = { files = { "{case}/out/taken/sample/greeting.txt" = "changed" } }
-
-[[case]]
 name = "a dependency that is made first"
 run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"]
 claims = { status = 0, line = ["taken: made, package sample"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "made=other"] }
-
-[[case]]
-name = "an optional dependency that is not there"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"]
-claims = { status = 0, has = ["not taken: ", "/nothing is not there"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "maybe=sample"] }
-
-[[case]]
-name = "a list that is not there"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "sample=nothing"]
-claims = { status_not = 0, has = ["nothing/package.txt is not there"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"] }
-
-[[case]]
-name = "dependencies that do not agree"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "made=other"]
-claims = { status_not = 0, has = ["refused: the dependencies do not agree"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"] }
-
-[[case]]
-name = "an optional dependency whose list is in the project"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "pinned=sample"]
-claims = { status = 0, line = ["taken: pinned, package pinned"], files = { "{case}/out/taken/pinned/greeting.txt" = "hello from a dependency" } }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"] }
