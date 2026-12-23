@@ -349,7 +349,7 @@ def compiled(tools, mode):
         texts[name] = texts[name].replace(old, new)
     spaces = {}
     for name, text in texts.items():
-        spaces[name] = {'__name__': name[:-3]}
+        spaces[name] = {'__name__': name[:-3], '__file__': str(tools / name)}
         exec(compile(text, str(tools / name), 'exec'), spaces[name])
     return spaces
 
