@@ -93,7 +93,7 @@ rows = [
 ]
 
 [[case]]
-name = "for each generated project, build.py gives zig the graph of the model, and keeps each spec that did not change"
+name = "for each generated project and its tests, build.py gives zig the graph of the model"
 run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "graph", "{case}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
 claims = { status = 0 }
@@ -118,17 +118,25 @@ rows = [
     { name = "an artifact of Windows takes its runtime files as inputs", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of runtime: [1-9][0-9]*"] }, false = "no-runtime" },
     { name = "a flag --include-directory= adds only a folder, and a kind with a step that hides the inputs is taken", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of hid-plain: [1-9][0-9]*"] }, false = "forced-prefix" },
     { name = "2 shipped artifacts of 2 parts can make the same file", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of shipped-same: [1-9][0-9]*"] }, false = "clash-parts" },
-    { name = "a second build keeps an input that is in the folder of a made source", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of self-input: [1-9][0-9]*"] }, false = "no-self" },
-    { name = "an unchanged spec keeps its file and its time", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "spec-always" },
-    { name = "a change of the free memory changes no spec", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "spec-jobs" },
-    { name = "a change of a value of a step changes its spec", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "spec-values" },
-    { name = "an unchanged graph keeps its file and its time", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "graph-always" },
     { name = "2 artifacts that do not wait for each other have no edge between them", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of link-file: [1-9][0-9]*"] }, false = "wait-all" },
     { name = "the spec of an artifact states if it is unstamped", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of spec-unstamped: [1-9][0-9]*"] }, false = "spec-unstamped" },
     { name = "the spec of an artifact holds the reason of each variable with no value", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of built-main: [1-9][0-9]*"] }, false = "spec-unset" },
     { name = "a made header of -include builds when each step of the kind has {inputs}", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of forced-made: [1-9][0-9]*"] }, false = "hides-always" },
     { name = "2 shipped artifacts that make the same file move it into its place one time, with staged outputs", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of staged-same: [1-9][0-9]*"] }, false = "stage-twice" },
     { name = "2 shipped artifacts whose outputs differ in text, and not in place, move the file one time", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of staged-dotted: [1-9][0-9]*"] }, false = "stage-text" },
+]
+
+[[case]]
+name = "for each generated project built 3 times, build.py keeps each spec and the graph that did not change"
+run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "again", "{case}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "a second build keeps an input that is in the folder of a made source", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of self-input: [1-9][0-9]*"] }, false = "no-self" },
+    { name = "an unchanged spec keeps its file and its time", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "spec-always" },
+    { name = "a change of the free memory changes no spec", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "spec-jobs" },
+    { name = "a change of a value of a step changes its spec", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "spec-values" },
+    { name = "an unchanged graph keeps its file and its time", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "graph-always" },
 ]
 
 [[case]]

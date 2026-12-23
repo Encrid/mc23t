@@ -79,8 +79,8 @@ def cases(shared, build, root, work):
 def checked(shared, build, seeds, work, mode):
     root = rule_front.setup(work)
     every, faults, reach, count = cases(shared, build, root, work), {}, {}, 0
-    chosen = PARTS.get(mode, KINDS)
-    entries = ('main', 'main', 'tests', 'again') if mode == 'kept' else sorted({FORCED[kind][0] for kind in chosen})
+    chosen = PARTS.get(mode, tuple(kind for kind in KINDS if FORCED[kind][0] in TABLES[TABLE]))
+    entries = KEPT[TABLE] if mode == 'kept' else sorted({FORCED[kind][0] for kind in chosen})
     forced = {kind: FORCED[kind] for kind in chosen}
     lines = forced_lines(every, forced)
     stop = early(RULE, mode, lines, chosen, len(forced))
@@ -97,6 +97,9 @@ def checked(shared, build, seeds, work, mode):
     return report(RULE, seeds, faults, lines, reach, chosen, len(forced))
 
 
+TABLE = 'graph'
+TABLES = {'graph': ('main', 'tests'), 'again': ('again',)}
+KEPT = {'graph': ('main', 'main', 'tests', 'main'), 'again': ('again',)}
 PARTS = {'tests-built': ('test-skipped',), 'no-rank': ('parts-order',), 'no-needed': ('part-needed',),
          'no-part-filter': ('part-filter',), 'no-made-link': ('link-made',), 'inputs-not-folder': ('input-folder',),
          'sources-as-files': ('built-main',), 'no-deps': ('built-main',), 'work-by-name': ('made-source',),
