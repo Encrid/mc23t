@@ -128,7 +128,7 @@ The rule case of the refusals has a row for each cut of `rule_refusals.py`.
 | `no-forced` | `build.py` | a made header of -include or -imacros, in each form, is refused for a kind with a step that hides it |
 | `forced-short` | `build.py` | a made header of a flag joined to its name is refused |
 | `forced-long` | `build.py` | a made header of --include or --imacros, apart or with =, is refused |
-| `no-kind-flags` | `build.py` | a made header of -include in the flags of the kind is refused |
+| `no-kind-flags` | `build.py` | a made header of -include or -imacros in the flags of the kind is refused |
 | `no-clash` | `build.py` | 2 artifacts that make the same file are refused |
 | `clash-tests` | `build.py` | 2 test artifacts of 2 parts that make the same file are refused |
 | `no-leave-check` | `build.py` | a --leave of a file that the deliverable does not hold is refused |
