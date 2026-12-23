@@ -10,12 +10,6 @@
 
     #include "sweep.h"
 
-    #ifndef _WIN32
-
-int unsetenv(const char *name);
-
-    #endif
-
 constexpr int ROWS_WORDS = 64;
 constexpr int ROWS_LINE = 16'384;
 
@@ -31,25 +25,6 @@ typedef int (*rows_run_fn_t)(int count, char **words);
         word = strtok(nullptr, " \t\r\n");
     }
     return (count);
-}
-
-static inline void rows_env(char *text, bool on)
-{
-    char *equals = strchr(text, '=');
-
-    assert(text != nullptr);
-    if (!on && equals)
-        equals[1] = '\0';
-    #ifdef _WIN32
-    _putenv(text);
-    #else
-    if (on)
-        putenv(text);
-    if (!on && equals) {
-        equals[0] = '\0';
-        unsetenv(text);
-    }
-    #endif
 }
 
 static inline void rows_refuse(char *calls, bool on)
@@ -69,11 +44,8 @@ static inline void rows_refuse(char *calls, bool on)
     int at = 0;
 
     assert(words != nullptr);
-    while (at + 1 < count && words[at][0] == '+') {
-        if (!strcmp(words[at], "+refuse"))
-            rows_refuse(words[at + 1], on);
-        if (!strcmp(words[at], "+env"))
-            rows_env(words[at + 1], on);
+    while (at + 1 < count && !strcmp(words[at], "+refuse")) {
+        rows_refuse(words[at + 1], on);
         at += 2;
     }
     for (int i = at; given && i < count; i++)

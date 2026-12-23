@@ -1,0 +1,99 @@
+[[read]]
+name = "C23_FAIL"
+why = "test.py tells a fail copy which calls fail; no case sets it"
+
+[[read]]
+name = "C23_FAIL_PART"
+why = "test.py tells a fail copy which parts of its code take part in the sweep; no case sets it"
+
+[[read]]
+name = "C23_LEAKS"
+why = "test.py tells a leaks copy the file for its counts; no case sets it"
+
+[[read]]
+name = "C23_BRANCHES"
+why = "test.py tells a branches copy the file for its outcomes; no case sets it"
+
+[[read]]
+name = "MC23T_LOCKS"
+why = "the machine can name the folder of the locks; a case sets it to keep its locks apart"
+
+[[read]]
+name = "LOCALAPPDATA"
+why = "shared.py refuses a zig_global_cache in the cache folder of the user on Windows; the machine sets it"
+
+[[read]]
+name = "XDG_CACHE_HOME"
+why = "shared.py refuses a zig_global_cache in the cache folder of the user on Linux; the machine sets it"
+
+[[read]]
+name = "C23_PHASES_CUT"
+why = "a case of the phase lines cuts a phase by this variable; only a case of test.py can set it"
+
+[[read]]
+name = "C23_TEST"
+why = "test.py marks each case that it runs, so that C23_PHASES_CUT works only inside a case"
+
+[[read]]
+name = "C23_FREE_MEMORY"
+why = "a run can state the free memory of the machine to build.py in place of the count of the system"
+
+[[read]]
+name = "GIT_EDITOR"
+why = "git gives the hook of a commit the editor; commits.py reads it to know a commit with no editor"
+
+[[read]]
+name = "GITHUB_API_URL"
+why = "the agreement check reads the address of the API on GitHub Actions"
+
+[[read]]
+name = "GITHUB_REPOSITORY"
+why = "the agreement check reads the repository on GitHub Actions"
+
+[[read]]
+name = "GITHUB_TOKEN"
+why = "the agreement check reads its token on GitHub Actions"
+
+[[read]]
+name = "GITHUB_EVENT_PATH"
+why = "the agreement check reads its event on GitHub Actions"
+
+[[read]]
+file = ".toolchain/tools/build.py"
+why = "build.py gives zig the cache folders ZIG_GLOBAL_CACHE_DIR and ZIG_LOCAL_CACHE_DIR, which it set itself before"
+
+[[set]]
+name = "C23_FREE_MEMORY"
+why = "the cases of build.py state the free memory, so that their outcome does not depend on the machine"
+
+[[set]]
+name = "PATH"
+why = "a case of a machine with no git gives a PATH with no git; a program finds git only by PATH"
+
+[[set]]
+name = "GIT_CONFIG_GLOBAL"
+why = "a case of git keeps the settings of the user from its run, so the run does not depend on the machine"
+
+[[set]]
+name = "GIT_CONFIG_NOSYSTEM"
+why = "a case of git keeps the settings of the system from its run, so the run does not depend on the machine"
+
+[[set]]
+name = "MC23T_LOCKS"
+why = "a case of the locks keeps its locks in its own folder, apart from the locks of the machine"
+
+[[set]]
+name = "MC23T_TOOLS"
+why = "a case of the locks tells its probe where the tools are"
+
+[[set]]
+name = "C23_SAID"
+why = "the case of the key env of test.py checks that a case can give a variable"
+
+[[set]]
+name = "ZIG_LOCAL_CACHE_DIR"
+why = "the case of the key env of test.py checks that a case can take a variable away"
+
+[[set]]
+name = "PYTHONUNBUFFERED"
+why = "the false input of a case of test.py takes the variable away, to show that test.py gives it"

@@ -218,13 +218,13 @@ false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/fail/swept/
 [[case]]
 name = "a program of rows runs each line as a command, with its marks and its status"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out"]
-claims = { status = 0, line = ["a row gives its words to the entry: as written", "a row can refuse a call: as written", "a row can set a variable of the environment: as written", "a variable of a row is gone in the next row: as written", "a row can give an empty word: as written", "a row with 2 marks does both: as written", "the status of a row is what the entry gives: as written", "rowed: 7 cases: 7 as written"] }
+claims = { status = 0, line = ["a row gives its words to the entry: as written", "a row can refuse a call: as written", "a row can give an empty word: as written", "a word with + that is no mark goes to the entry: as written", "the status of a row is what the entry gives: as written", "rowed: 5 cases: 5 as written"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--break"] }
 
 [[case]]
 name = "each row of a program of rows fails with its false input"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--break"]
-claims = { status = 0, line = ["rowed: 7 claims made false: 7 cases failed"] }
+claims = { status = 0, line = ["rowed: 5 claims made false: 5 cases failed"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out"] }
 
 [[case]]

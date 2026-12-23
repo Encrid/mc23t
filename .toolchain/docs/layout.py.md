@@ -40,6 +40,7 @@ The layout allows only the paths of this table.
 | `third_party/**` | Any file. |
 | `.toolchain/tools/<name>.py` | Needed: one file or more. The tools of the toolchain. |
 | `.toolchain/toolchain.toml` and `.toolchain/header.txt` | The values and the legal notice of the toolchain. |
+| `.toolchain/env_exempt.toml` | The variables of the environment that the toolchain may read and its cases may set: `.toolchain/docs/environment.py.md`. |
 | `.toolchain/config/<path>.toml` | A file of the configuration of the project, also in a folder of `.toolchain/config`. |
 | `.toolchain/docs/<name>.md` | A document of the toolchain. |
 | `.toolchain/runtime/<name>.c`, `.toolchain/runtime/<name>.h` | A source or a header that the toolchain adds to the shared libraries of a target: `.toolchain/docs/toolchain.toml.md`, *[targets.\<target\>]*. |

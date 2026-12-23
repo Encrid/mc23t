@@ -30,12 +30,13 @@ A line of the input is one row. `rows_run` cuts it into words at each space and 
 
 ## The marks of a row
 
-A row can start with marks. A mark begins with `+`, and `rows_run` does not give it to the entry.
+A row can start with marks, and `rows_run` does not give them to the entry. The only mark is `+refuse`.
+An other word that begins with `+` is no mark: the entry gets it as a word.
+A row takes no variable of the environment: `.toolchain/docs/environment.py.md` tells why.
 
 | Mark | Effect |
 | --- | --- |
 | `+refuse <function>=<number>` | In this row, the call number `<number>` of the function fails, as with `sweep_plan`: `.toolchain/docs/sweep.h.md`. The case states the function in `sweep`. After the row, no call fails. |
-| `+env <name>=<value>` | In this row, the variable of the environment has the value. After the row, `rows_run` removes the variable. |
 
 The mark `+refuse` takes more than one function, with a comma between them: `+refuse malloc=1,write=1`.
 A system that has no call of a function of the list refuses no call of it.
@@ -47,7 +48,6 @@ A row has 61 words at most, and a line 16383 characters at most. For a longer li
 | Function | Result |
 | --- | --- |
 | `rows_split(line, words)` | Cuts a line into its words, and gives their count. |
-| `rows_env(text, on)` | Sets the variable of the text `<name>=<value>` in the environment, or removes it. |
 | `rows_refuse(calls, on)` | Makes the calls of the list fail with `sweep_plan`, or makes no call fail. |
 | `rows_mark(words, count, on, given)` | Does the marks at the start of a row, or undoes them. With `given`, it puts `row` and the words after the marks into `given`, then `nullptr`. It gives the count of these arguments of the entry. |
 | `rows_run(run)` | Reads each line of the input, and calls the entry for it. It gives 0. |

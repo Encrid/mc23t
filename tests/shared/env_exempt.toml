@@ -1,0 +1,3 @@
+# The variables of the environment that the Python files of tests may read and the cases of the project may set.
+# Each entry is [[read]] with name or file, or [[set]] with name, and a why: .toolchain/docs/environment.py.md tells the check.
+# The toolchain keeps its own list in .toolchain/env_exempt.toml. A name must not be in the 2 lists.

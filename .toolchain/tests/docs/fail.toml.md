@@ -105,10 +105,10 @@ The case `refused` makes the 1st `wait_turn` fail, and claims that each thread s
 
 The program `swept` is a test program: `tests/main.c` includes `sweep.h`, and sweeps the `malloc` of `take_two` of `src/take.c`, or of `take_one` with the argument `one`.
 
-The program `rowed` is a test program of rows: `tests/main.c` gives its entry to `rows_run` of `rows.h`. Its table has 7 rows, which call `word_twice` of `src/word.c`, show a variable of the environment, or say their words.
+The program `rowed` is a test program of rows: `tests/main.c` gives its entry to `rows_run` of `rows.h`. Its table has 5 rows, which call `word_twice` of `src/word.c`, say their words, or give a word with `+` that is no mark.
 
 | Case | Behavior | False variant |
 | --- | --- | --- |
-| a program of rows runs each line as a command, with its marks and its status | `test` on `rowed` writes `<row>: as written` for each of the 7 rows. | `--break`. |
-| each row of a program of rows fails with its false input | `test --break` on `rowed` writes `rowed: 7 claims made false: 7 cases failed`. | A run with no `--break`. |
+| a program of rows runs each line as a command, with its marks and its status | `test` on `rowed` writes `<row>: as written` for each of the 5 rows. | `--break`. |
+| each row of a program of rows fails with its false input | `test --break` on `rowed` writes `rowed: 5 claims made false: 5 cases failed`. | A run with no `--break`. |
 | a program of rows gives back what it takes | `test --leaks` on `rowed` writes `leaks: 1 cases, 1 give back what they take`. | `--break`, which `--leaks` refuses. |
