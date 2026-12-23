@@ -16,6 +16,8 @@ It reads the line ends of Windows and of Linux.
 | `retired(text, words)` | Gives a fault for each retired word of `words` in `text`. |
 | `refused_names(args, settings)` | Gives each name of the files of `[check] refuse`, with the file as the configuration writes it. |
 | `refused_calls(text, names)` | Gives a fault for each call of a refused name in `text`. |
+| `case_files(root, settings)` | Gives each file `.toml` of `ours` in the folder of `[test] cases` and in `.toolchain/tests/cases`: *The case files*. |
+| `unparsed(text)` | Gives the fault of a text that `tomllib` does not read, with its line. |
 | `main()` | Runs the check. |
 
 ## The characters
@@ -74,6 +76,17 @@ A string starts and ends with `"`, `'`, `"""` or `'''`.
 In a string between two `"`, a `\` escapes the next character.
 The message is `<path>:<line>: a comment`.
 
+## The case files
+
+`content.py` also reads each file `.toml` of the folder of `[test] cases`, `tests/cases` by default, and of `.toolchain/tests/cases`, with `tomllib`.
+It takes the files of `ours` with no folder left out, so it skips a file that git ignores. The other checks do not read these folders.
+`content.py` only parses these files. No other rule of `content.py` reads a file of `tests`.
+If `[test] cases` names a folder outside the project, `content.py` stops: `[test] cases names <folder>, which is outside the project`.
+
+A case file that `tomllib` does not read, for example with a key 2 times in one table, makes `test` stop. Thus `check` finds it first.
+The message is `<path>:<line>: the case file is not TOML: <error>`. The error is the text of `tomllib`, and it can change with the version of Python.
+The line is `lineno` of the error. A Python before 3.14 has no `lineno`, so `content.py` takes the line from the text of the error.
+
 ## The Markdown files
 
 A file `.md` has no HTML comment.
@@ -84,7 +97,7 @@ The message is `<path>:<line>: a comment`.
 
 `[check.retired]` of `.toolchain/project.toml` holds the retired words of the project.
 `content.py` refuses each retired word as a whole word, in upper or lower case.
-It reads the files of `ours`, also the files of `tests`, but no file of `.toolchain`.
+It reads the files of `ours`, which leave out `tests`, and no file of `.toolchain`.
 Thus the table itself is no fault, and a project never gets a fault that only the toolchain can fix.
 
 The messages are:

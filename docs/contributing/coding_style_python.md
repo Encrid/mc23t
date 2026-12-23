@@ -52,6 +52,22 @@ A special method of a class, such as `__init__`, keeps its name.
 The name of a function tells its result, or its job if it gives no result. Examples: `zig_found` gives the zig that it found, and `fetch_zig` downloads zig.
 A person checks that the name tells the result in a review.
 
+The name of the file of a tool tells its job, for example `repeats.py`.
+A table of one tool takes the name of that tool, such as `[repeats]`, `[prose]` and `[commits]`.
+A table of exceptions takes the name of its tool, and its rule is that name: `[[repeats.exception]]` and `repeats`.
+`branches.py` and `leaks.py` follow this form. `test.py` also reads `[branches]` and `[leaks]`, since it runs these two tools.
+
+The tools that check the rules of a coding guide keep their exceptions in `[[style.exception]]`. Each exception names a rule of the guide.
+`style.py` and `calls.py` check `docs/contributing/coding_style.md`, and an exception names a rule such as A4. `style.py` reads `[style]`.
+`python_style.py` checks this guide. It reads `[style.python]`, and its exceptions name the rules P2 to P8.
+
+`analyze.py` reads `[[style.exception]]` too, and its exceptions name a check of `clang-tidy`.
+`c23.py` checks the rules N1 to N13 of `docs/contributing/coding_style.md`, *C23*, but keeps its exceptions in `[[c23.exception]]`.
+
+Some tables do not take the name of a tool: `[[dependency]]` and `[[agree]]` of `dependencies.py`, and `[ci]` of `ci_setup.py`.
+Many tools read the other tables of the build, such as `[zig]` and `[targets]`.
+A person checks these names in a review.
+
 ## P6 - The names of the tools are unique
 
 A function at the top level of a tool has a name that no other tool uses. Thus a name tells one job in each module.

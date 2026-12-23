@@ -33,3 +33,31 @@ name = "an exception for one function and one for a file"
 run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/excused", "--out", "{case}/out"]
 claims = { status = 1, line = ["faults: 4"], lacks = ["'walk' calls itself", "A6"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/graph", "--out", "{case}/out"] }
+
+[[case]]
+name = "calls reads a source that includes a header that only a step makes"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 0, line = ["no fault in 1 files"] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_none/.toolchain/project.toml"] } }
+
+[[case]]
+name = "a cycle of made inputs stops the dumps, and names its artifacts"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_cycle/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 1, has = ["the made inputs of the dumps form a cycle: cut.h, b.h, cut.h"] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_chain/.toolchain/project.toml"] } }
+
+[[case]]
+name = "a made input of the dumps that does not compile stops the dumps, and says so"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_broken/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h", ".toolchain/tests/data/build/graph/cut_broken/data/bad.c"] }
+claims = { status = 1, has = ["the build of a made input of the dumps stopped: cut.h, bad"] }
+false = { folders = { "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h", ".toolchain/tests/data/build/graph/cut_broken/fixed/bad.c"] } }
+
+[[case]]
+name = "an input that no step makes stops the dumps"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_gone/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
+claims = { status = 1, has = ["the dumps of show need ", "/gone.h, and no step of the build makes it"] }
+false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut/.toolchain/project.toml"] } }

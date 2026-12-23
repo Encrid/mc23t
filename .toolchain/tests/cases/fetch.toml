@@ -106,3 +106,123 @@ name = "a zig with the stamp of a different digest is not used"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/zigged.py", "{root}/.toolchain/tools", "{case}", "other"]
 claims = { status = 0, line = ["not found"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/zigged.py", "{root}/.toolchain/tools", "{case}", "pinned"] }
+
+[[case]]
+name = "fetch writes the hook commit-msg into the repository"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "written"]
+claims = { status = 0, line = ["the hook commit-msg checks each commit message", "the hook after fetch: there"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "none"] }
+
+[[case]]
+name = "the hook of fetch refuses a commit message with a bad verb, in the checkout and in a worktree"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "bad"]
+claims = { status = 0, line = ["the checkout: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs", "a worktree: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "bad-none"] }
+
+[[case]]
+name = "the hook of fetch lets a good commit message pass, in the checkout and in a worktree"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "good"]
+claims = { status = 0, line = ["the checkout: the verb make: made, and the hook said: no fault in 1 commit message", "a worktree: the verb make: made, and the hook said: no fault in 1 commit message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "good-none"] }
+
+[[case]]
+name = "fetch keeps a hook commit-msg that is not its own"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "foreign"]
+claims = { status = 0, line = ["the hook commit-msg is not the hook of mc23t: it stays, and git checks no commit message", "the checkout: the verb let: made, and the hook said: nothing"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "foreign-not"] }
+
+[[case]]
+name = "fetch writes no hook into a core.hooksPath outside the repository"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "outside"]
+claims = { status = 0, line = ["the hook commit-msg is not written: core.hooksPath names a folder outside the repository, and each repository that uses that folder would run it", "the hook after fetch: missing"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "inside"] }
+
+[[case]]
+name = "a second fetch keeps the hook as it is"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "again"]
+claims = { status = 0, line = ["the hook after a second fetch: unchanged"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "again-edited"] }
+
+[[case]]
+name = "the hook stops a commit when the Python of fetch is gone"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "gone"]
+claims = { status = 0, line = ["the checkout: the verb make: refused, and the hook said: the Python of fetch is gone: run project.py fetch again"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "gone-not"] }
+
+[[case]]
+name = "the hook refuses a line that starts with # in a message of -m"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "note"]
+claims = { status = 0, line = ["the checkout: the verb make: refused, and the hook said: a line that starts with # may be kept by git: remove it"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "note-not"] }
+
+[[case]]
+name = "the hook cuts the message of the editor at the line of the scissors"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "scissors"]
+claims = { status = 0, line = ["the checkout: the verb of the editor: made, and the hook said: no fault in 1 commit message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "scissors-two"] }
+
+[[case]]
+name = "the hook passes, and says so, when the commits.py of the worktree has no --message"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "fallback"]
+claims = { status = 0, line = ["a worktree: the verb let: made, and the hook said: commit message not checked: the commits.py of the worktree has no --message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "fallback-not"] }
+
+[[case]]
+name = "the hook takes the comment lines of a cherry-pick after a conflict, which git strips"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "conflict"]
+claims = { status = 0, line = ["the commit after a conflict: made, and the hook said: no fault in 1 commit message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "conflict-whitespace"] }
+
+[[case]]
+name = "the hook takes a line that starts with # in a message of -m when commit.cleanup is strip"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "strip"]
+claims = { status = 0, line = ["the checkout: the verb make: made, and the hook said: no fault in 1 commit message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "strip-not"] }
+
+[[case]]
+name = "the hook refuses a line that starts with # of the editor when commit.cleanup is verbatim"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "verbatim"]
+claims = { status = 0, line = ["the checkout: the verb of the editor: refused, and the hook said: a line that starts with # may be kept by git: remove it"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "verbatim-not"] }
+
+[[case]]
+name = "the hook takes the comment lines of cherry-pick --continue --no-edit, which git strips"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "pick-no-edit"]
+claims = { status = 0, line = ["the commit after a conflict: made, and the hook said: no fault in 1 commit message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "merge-no-edit"] }
+
+[[case]]
+name = "the hook refuses the comment lines of commit --no-edit after a merge, which git keeps"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "merge-no-edit"]
+claims = { status = 0, line = ["the commit after a conflict: refused, and the hook said: a line that starts with # may be kept by git: remove it"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "merge-edit"] }
+
+[[case]]
+name = "a line of -m while a cherry-pick waits is not seen by the hook, a stated gap that CI checks"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "pick-m"]
+claims = { status = 0, line = ["the commit after a conflict: made, and the hook said: no fault in 1 commit message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "merge-no-edit"] }
+
+[[case]]
+name = "the hook takes a line that starts with # when the editor of core.editor edits the message"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "core-editor"]
+claims = { status = 0, line = ["the checkout: the verb make: made, and the hook said: no fault in 1 commit message"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "core-editor-not"] }
+
+[[case]]
+name = "the hook runs --message when the commits.py of the worktree has no --hook"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "old-message"]
+claims = { status = 0, line = ["a worktree: the verb make: refused, and the hook said: a line that starts with # may be kept by git: remove it"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "old-message-not"] }
+
+[[case]]
+name = "the commits.py of mc23t holds the text that the hook looks for"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/grepped.py", "{root}", "shipped"]
+claims = { status = 0, line = ["the hook looks for '--hook': found in commits.py"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/grepped.py", "{root}", "double"] }
+
+[[case]]
+name = "the cases of the hook do not read the global configuration of git of the machine"
+run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "machine"]
+claims = { status = 0, line = ["the hook commit-msg checks each commit message", "the hook after fetch: there"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "machine-leaky"] }

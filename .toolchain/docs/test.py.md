@@ -6,7 +6,7 @@
 
 | Function | Result |
 | --- | --- |
-| `environment(changes, values)` | Gives the environment of a command, with the changes of `env`. |
+| `environment(changes, values)` | Gives the environment of a command: `PYTHONUNBUFFERED` and `C23_TEST`, each with the value `1`, then the changes of `env`. |
 | `common_env(config)` | Gives `[test] env`, or an empty table. A value that is no text and no `false` stops the run: `[test] env: write a table of names, each with a text or false`. |
 | `bound(kind, port)` | Binds a socket of a kind, TCP or UDP, on `127.0.0.1` and a port. It gives the bound port, or 0 if the system refuses the port. Port 0 asks the system for a free port. |
 | `free_port()` | Gives a port of this machine that is free for TCP and for UDP. UDP gives a free port, and TCP must accept the same number. Else it tries again. |
@@ -15,13 +15,19 @@
 | `waited(running, text)` | Reads the output until a line contains the text. It gives false if the output ends first. |
 | `type_text(running, text)` | Writes a text to the command. |
 | `fed(running, text)` | Writes the text with `type_text`, and closes the input. |
-| `paced(running)` | Reads the output line by line. At each empty line, which ends the answer to a row, it starts the timer again. |
+| `paced(running)` | Reads the output line by line. At each line `row <n>:`, which starts the answer to a row, it starts the timer again. |
 | `ended(running, text, rows)` | Starts `fed` on a thread of its own, reads the output, and waits for the end of the command. With `rows`, it reads the output with `paced`. It gives the status and the output. It reads no output that a step closed. |
 | `ordered(wanted, lines)` | Tells if the lines have each wanted line, in order. |
 | `holding(path, text)` | Tells if a file is there and contains the text. |
 | `same(path, said)` | Tells if a file is there and holds the same text as the output. |
 | `holds(claims, lacks, code, said, values)` | Tells if each claim is true. |
 | `claims_hold(claims, lacks, code, answer, values)` | Tells if each claim of a row is true on its answer, as *A table* tells. |
+| `refusal_of(config)` | Gives the pattern of `[test] refusal`, or nothing. A value that is no text, or no regular expression, stops the run: `[test] refusal is a regular expression that matches a line of output that names a refusal`. |
+| `named_of(claims, values)` | Gives the texts of `refused` of the claims, with the variables replaced. |
+| `named_by(text, line, found)` | Tells if `text` names the refusal `line`: the line holds it, and it starts no later than the end of `found`, the match of `[test] refusal`. |
+| `unclaimed(config, said, texts)` | Gives each refusal of the output that no text of `texts` names, with `named_by`: *Refusals*. |
+| `abnormal(code)` | Tells if a status is no normal end: a signal, or a number past 255, such as a crash of Windows. |
+| `answers_of(said, code)` | Cuts the output of a table at the lines `row <n>:` and `row <n> done`. It gives the text outside each answer, the answers, and the numbers of the lines `row <n>:`. An answer with no end, and each answer after it, goes to the text outside. With `abnormal`, so does the last answer. |
 | `source_of(item, outputs, values)` | Gives the file of an artifact, or a file of the project. |
 | `place_files(use, outputs, values)` | Fills the `folders` of a case with `place_file`, and then writes its `files`. It removes a file first, so that it never writes into a linked file. It gives the stamp of each file that it linked. |
 | `place_file(source, target, values)` | Places a file: a link to a file of the build folder, or else a copy. It removes the target first, and tells if it made a link. |
@@ -29,12 +35,15 @@
 | `sources_of(item, outputs, values)` | Gives the files of 1 item of `folders`: the artifact or the file, or each file of the project that a pattern with `*` matches. It stops the run if a pattern matches no file. |
 | `cleared(folder)` | Removes a folder with all its files, also a file that is read-only on Windows, such as an object of git. It changes the mode of no other file, so a link keeps the mode of its build output. |
 | `renamed(source, target)` | Renames a file onto its target. On Windows, it renames with the POSIX semantics, so the rename succeeds while a program holds the target open with a share of the delete. If the file system refuses it, it renames with `os.replace`. |
-| `scripted(running, script, outputs, values)` | Does the steps of a script. It stops the command, and then stops `test`, when a file that `remove` names does not exist. |
+| `script_stop(running, text)` | Stops the command of a script, and then stops `test` with the text. |
+| `scripted(running, script, outputs, values)` | Does the steps of a script. It calls `script_stop` when a source of `put` is missing or is no file, or when a file that `remove` names does not exist. |
 | `expanded_hold(hold, values)` | Gives the hold with the variables replaced in `file`, `call` and `until`: *The hold*. |
 | `hold_text(hold, values)` | Gives the text of a hold in `C23_FAIL`, or the empty text with no hold: *The hold*. |
 | `hold_checked(hold, name, path, calls, values)` | Stops if the hold of the case `name` of the file `path` has a fault: *The hold*. |
 | `made_false(case)` | Gives the false variant of a case. |
-| `typed_rows(use, broken, order, values)` | Gives the text that `test` writes to the command of a table. It is the input of each row of `order`, each on one line. With `broken`, it is the false input. |
+| `flipped_of(broken, at)` | Tells if the row `at` gets its false input. `broken` is a set of rows in a world of `masked`, else true or false for each row. |
+| `typed_rows(use, broken, order, values)` | Gives the text that `test` writes to the command of a table. It is the input of each row of `order`, each on one line. A row that `flipped_of` names gets its false input. |
+| `meant_of(use, broken, order, values)` | Gives the texts of `refused` of the false variant of a case, or of each row with its false input, with the variables replaced: *Refusals*. |
 | `tried(config, values, outputs, where, case, broken, counted, failing, part, order)` | Runs one case. With `order`, the case is a table, and the command gets the inputs of its rows in that order. With `counted`, it sets the variable `C23_LEAKS` of the case. `failing` gives the variables and the artifacts of the run `fail`, or `None`. `part` is the part of the case, or `False`. |
 | `lacks_of(config, group)` | Gives the `lacks` of each rule that does not exempt the group. |
 | `run_refusal(config, run)` | Gives the verdict of a run that wrote into the build output or did not end in time, or nothing. |
@@ -43,36 +52,59 @@
 | `answered(config, group, broken, run, rows, order)` | Gives the verdict of each row of a table from one run, as *A table* tells. |
 | `table_verdicts(founds, count)` | Gives one verdict for each row from the verdicts of the copies of a table, as *A table* tells. |
 | `run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a case or a table at the same time, in threads, and gives each run. |
-| `raced(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a table at the same time, with the rows in `order`. It gives the verdict of each row, and the output of the first copy that failed. |
-| `tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs the copies of a table in its order, and then the table in the reverse order. It gives the verdict of each row, and the output of the run that failed. |
+| `raced(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a table at the same time, with the rows in `order`. It gives the verdict of each row, the output of the first copy that failed, and the refusals outside each answer. |
+| `worlds_of(count, masks)` | Gives the sets of rows that get their false input in the worlds of a table: *The masks of a table*. |
+| `culprit(world, shows, flipped)` | Gives the row of `flipped` whose false input alone makes `shows` true for the result of its world. It first runs the world with no false row, and gives `SELF` if `shows` is true there. Else it gives nothing if no 1 row does it: *The masks of a table*. |
+| `losing(at)` | Gives the test of `culprit` for a world in which the row `at` fails. |
+| `carrying(line)` | Gives the test of `culprit` for a world whose refusals outside each answer hold `line`. |
+| `lost_of(rows, row, guilty, flipped, world)` | Gives the verdict of the true row of `row`, a number and a verdict, that lost its answer or refused. It keeps the row `guilty` of the world if its false input alone does it. Else it calls `culprit`. With `SELF`, it gives the verdict of the row in the world with no false row. |
+| `owned(found, tail, owner, flipped)` | `tail` is a refusal outside each answer, and the false rows whose `refused` names it. It gives the refusal to the row `owner`, if that row failed by its claim and does not name it. With no owner, it gives it to each such row of `flipped`. With `SELF`, each row that passed fails: *Refusals*. |
+| `masked(config, values, outputs, group, where, case, copies, counted, failing)` | Runs the worlds of a table with `--break`, and gives the verdict of each row and the output of the first world that failed. |
+| `tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)` | With `--break`, it gives the verdicts of `masked`. Else it runs the copies of a table in its order, and then the table in the reverse order. It gives the verdict of each row, and the output of the run that failed. |
 | `verdict(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs the copies of one case at the same time, and gives their verdict. |
+| `masks_of(config)` | Gives `--masks`, else `[test] masks`, else 1. `all` gives 16. A value that is no count from 1 to 16 and not `all` stops the run: `[test] masks and --masks are a count from 1 to 16, or all`. |
+| `refusals_checked(case, path)` | Stops if a text of `refused` of the case, of its false variant, of its helper or of a row is empty or blank: `<path>: the case <name> has a refused text that is empty, and an empty text names each line`. |
+| `seeds_checked(case, path)` | Stops if `seeds` is not a list of 1 or more whole numbers from 0 to 2^63 - 1. It also stops if the `run` of the case does not hold `{seeds}`. A text other than the 2 `run` must not hold it: *Rule cases*. |
+| `seeds_added(groups, count)` | Gives the groups with `count` random seeds after the fixed seeds of each rule case. |
+| `seeds_file(values, group, index, case)` | Writes the seeds of a rule case into `<build>/tmp/seeds/<run>/<group>/<number>.txt`, and gives the variables with `{seeds}`, and the path. For another case, it gives the variables and nothing. |
+| `swept(values, wrong)` | Removes `<build>/tmp/seeds/<run>` when `wrong` names no case. `main`, `measured` and `tallied` call it after `test`. |
+| `seeded(path, named, ends, broken)` | For a rule case that failed, adds to the verdict the seeds that fail and the path of the file: *Rule cases*. |
 | `uses_of(config, values, running)` | Gives the uses of each group of `running`, as *The uses* tells. It stops for each fault of *The uses*. |
 | `test(config, values, outputs, groups, broken, said, copies, counted, failing, workers)` | Runs the cases of all the groups with `workers` threads, as *The workers* tells, and writes each verdict. With `said`, it writes `said.txt`. It gives the names of the cases that failed. |
 | `slow_of(config)` | Gives `[test] slow`, or 10. A value below 0, or one that is no number, stops the run: `[test] slow is a count of seconds, 0 or more`. |
 | `timed(slow, took, seconds)` | Writes the slowest cases, the line of each slow case, and the time of the run, as *The times* tells. |
 | `lanes_of(jobs, uses)` | Gives the lanes of the cases. The cases of the groups with the same uses are 1 lane. Each case of a group with no use is 1 lane. |
-| `run_one(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs one case or table, and gives the name, the verdict and the outputs of each case or row. |
+| `run_one(config, values, outputs, group, index, case, broken, copies, counted, failing)` | Runs one case or table with the file of `seeds_file`. It gives the name, the verdict and the outputs of each case or row, after `seeded`. |
 | `told(named, ends, broken)` | Writes the verdict of each case or row, and the output of a run that failed. |
 | `workers_of(args, config)` | Gives `--workers`, or `[test] workers`, or the count of the processors. It stops if the count is not 1 or more: `[test] workers and --workers are a count of 1 or more`. |
-| `narrowed(case, text)` | Gives a case whose name contains `text`, or a table with only its rows whose name contains it, or nothing. |
-| `chosen(groups, text)` | Gives only the cases and the rows whose name contains `text`. It stops if no case has it: `no case has <text> in its name`. |
+| `narrowed(case, texts)` | Gives a case whose name contains one of `texts`, or a table with only its rows whose name contains one of them, or nothing. |
+| `chosen(groups, texts)` | Gives only the cases and the rows whose name contains one of `texts`. It stops for a text that no case of the groups has: `no case has <text> in its name`. |
 | `part_of_group(config, group)` | Gives the part of a group from `part_of` of `shared.py`, with a space before and after it, or `False`. |
 | `chosen_groups(config, groups, args)` | Gives only the groups of the parts of `--part` and the groups of `--group`, as *Groups* tells, then only the cases of `-k`, with `chosen`. |
 | `rowed(case, path)` | Checks the rows of a table, and stops at a fault: *A table*. |
 | `ruled(path, cases)` | Stops for a group that breaks a rule of `[test] tables`: `docs/contributing/tests.md`, *Its own process*. |
 | `groups_of(config, values, folder)` | Reads and checks the groups of a folder: `tests/cases`, or `.toolchain/tests/cases` of the repository `mc23t`. |
 | `had(config, values, need)` | Tells if the machine has a need of a case: `llvm`, or `sanitize` on `x86_64-linux-gnu`. |
-| `changed(args, run, write, prepared)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. |
+| `strings(item)` | Gives each text in a value of a case: a text, a list or a table. |
+| `stem(text)` | Gives the name of a file with no folder, no `{exe}` and no `.exe`. |
+| `needed_only(config, values, uses, shipped)` | Gives the configuration with only the artifacts that `uses` names, each artifact that is not a program, and what they name. A use names an artifact by the name of its file or by the name of the artifact. Each artifact that is not a program stays, and it keeps no other artifact of its name. With `shipped`, it keeps each shipped program. |
+| `cases_of(config, values, args)` | Gives each case of the picked groups. |
+| `changed(args, run, write, prepared, phases, uses)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. With `phases`, it says the time of the preparation and of the build of the tree. With `uses`, it dumps and builds only what they need. |
 | `scoped_exemptions(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
 | `measured(args)` | Runs the command `test --branches`, as *The branches* tells. |
 | `tallied(args)` | Runs the command `test --leaks`, as *The leaks* tells. |
+| `given(args)` | Keeps `--masks` and `--seeds`, and stops for a wrong option: *main*. |
+| `options()` | Reads the options of the command `test`, with `arguments` of `shared.py`. `-k` can come more than 1 time. |
 | `main()` | Runs the command `test`. |
 | `case_checked(case, path, config)` | Stops if a case has a key that is not known, no claim, no false variant, or a wrong `process` or `fail_parts`. |
 | `case_needs_checked(case, path, calls, values, systems)` | Stops if a case makes a call fail that `[fail.calls]` does not list, or states a wrong `hold`, `needs` or `systems`. |
 | `ready_cases(config, values, group, cases)` | Gives the cases of a group that run on this machine, and writes the cases that it leaves out. |
 | `group_results(group, mine, broken, lists)` | Waits for each case of a group, adds its time, its output and its wrong names to `lists`, and writes the line of the group. |
 | `built_of(args)` | Gives the configuration, the variables and the built artifacts, as steps 1 to 4 of *main* tell. |
-| `failing_of(args, config, values, groups)` | Builds the layer of `fail.py` if a case of the groups states `fail`, `sweep` or `hold`, and gives its outputs. |
+| `failing_of(args, config, values, groups, both)` | Builds the layer of `fail.py` if a case of the groups states `fail`, `sweep` or `hold`, and gives its outputs. With `both`, it reads each case and its false variant. |
+| `probed_tree(args)` | Builds the tree of `--branches` with `changed`. |
+| `counted_tree(args, phases)` | Builds the tree of `--leaks` with `changed`, and gives `phases` to `changed` and to `counted`. |
+| `trees_built(args, config, values)` | For `--build`: builds the tree of `fail` if a case of the groups of the run, or its false variant, needs it. With `--branches` and `--leaks`, it builds their trees too. It gives the text `, and the trees <names>`, or nothing. |
 
 ## main
 
@@ -81,12 +113,22 @@ Else `main` does these steps:
 
 1. It builds with `build`, which stops if the target does not run on this machine, and writes `the build took <seconds> s`. With `--toolchain`, it only calls `prepared` of `build.py`, and builds nothing.
    With `--toolchain`, the configuration has each target of `.toolchain/toolchain.toml`, so a test of the toolchain runs on each target.
+
+   It builds only what the picked cases use. It skips each test program that no picked case names.
+   A module or a library stays with what it links or reads: a scan at run time can find it.
+   With `--build`, it builds each artifact. The tree of the faults, `build/fail`, builds by the same rule for the cases with `fail`, `sweep` or `hold`.
 2. It stops if an artifact is not linked: `the cases need what is linked: <names>`.
-   With `--build`, it then writes `built <count> artifacts`, and ends. Thus a project can prove that each artifact builds, the test ones too, with no case.
-   `--build` stops with `--toolchain`, `--branches`, `--leaks` or `--break`: `--build builds each artifact and runs no case: it takes no --toolchain, --branches, --leaks or --break`.
+   With `--build`, it then builds the trees of `trees_built`, writes `built <count> artifacts`, and ends.
+   The line ends with `, and the trees <names>`, for example `, and the trees fail, branches`, when it built a tree. Thus a project can prove that each artifact builds, the test ones too, with no case.
+   `--build` stops with `--toolchain` or `--break`: `--build builds each artifact and runs no case: it takes no --toolchain or --break`.
 3. It reads the groups of `[test] cases` (the default is `tests/cases`). With `--toolchain`, it reads `.toolchain/tests/cases` of the repository `mc23t`.
 4. If there is no case, it writes `no case: <folder> holds no case`, and ends.
 5. With `--part`, it keeps only the groups of the named parts. With `--group`, it keeps only the named groups. With `-k`, it keeps only the cases whose name contains the text.
+   `-k` picks only in the groups that `--part` and `--group` keep. A text that no case of these groups has stops the run.
+
+   `-k` never adds a group. Thus a run that names its groups never runs more than these groups, and a hold keeps its cap.
+   `-k` can come more than 1 time: a case is picked if its name contains one of the texts. Thus 1 run picks the cases of many texts, and pays the build and the trees 1 time.
+   With `--seeds`, it adds the random seeds to each rule case: *Rule cases*.
 6. If a case states `fail` or `sweep`, it makes the run `fail`: *A changed run*, with `failed` of `fail.py`.
 7. It runs the groups, one time for each round of `--rounds`. Before each round of 2 rounds or more, it writes `round <n> of <rounds>`.
 8. With no `--break`, `--toolchain` or `-k`, it checks the messages of the code with `check_messages` of `messages.py`.
@@ -101,6 +143,13 @@ The number of workers is `--workers`, or `[test] workers`, or the count of the p
 `.toolchain/docs/workflows.py.md`, *The workflows*, tells which workflow runs the cases of the toolchain on each target.
 
 The message of step 1 is `<target> does not run here: build it, and test it where it runs`.
+After step 1, `main` reads `[test] masks` with `masks_of` and `[test] refusal` with `refusal_of`. So a wrong value stops each run, also a run with no `--break`.
+
+Before step 1, `given` stops for these options:
+
+- `--masks` with no `--break`: `--masks sets the worlds of the tables of --break: give --break too`.
+- `--seeds` with `--break`, `--branches`, `--leaks` or `--build`: `--seeds adds seeds to a run of the cases: it takes no --break, --branches, --leaks or --build`.
+- `--seeds` with a count that is not from 1 to 100000: `--seeds is a count of seeds from 1 to 100000`.
 
 ## Groups
 
@@ -126,6 +175,9 @@ A file with no case gives no group.
 - states a call in `fail`, also in its false variant, that `failing_calls` of `fail.py` does not give: `<path>: the case <name> makes <call> fail, and [fail.calls] does not list it`,
 - states such a call whose value is the empty text: `<path>: the case <name> makes <call> fail, and <call> gives no result, so no case can make it fail`,
 - states a `hold` that `hold_checked` refuses, also in its false variant: *The hold*,
+- states `seeds` that is not a list of 1 or more whole numbers from 0 to 2^63 - 1: `<path>: the case <name> states seeds, and seeds is a list of 1 or more whole numbers from 0 to 2^63 - 1`,
+- states `seeds`, and its run does not hold `{seeds}`: `<path>: the case <name> states seeds, and its run does not hold {seeds}`,
+- holds `{seeds}` in a text other than its `run` and the `run` of its false variant: `<path>: the case <name> holds {seeds} outside its run and the run of its false variant`,
 - states `systems` that is not a list of 1 or more systems of the targets: `<path>: the case <name> states systems <list>, and each must be the system of a target: <systems>`.
 
 With `tables = true` in `[test]`, `groups_of` then gives the cases of each file to `ruled`.
@@ -139,7 +191,7 @@ So a case that it leaves out runs in no run of `test`, also with `--branches` or
 `tried` runs one case:
 
 1. It empties the folder of the case, `<out>/cases/<group>/<number>`, or `<out>/cases/<group>/<number>/<copy>` for a copy, with `cleared`.
-2. It adds the variable `{case}`. If a text of the case holds `{port}`, it adds `{port}` too: a new free port.
+2. It adds the variable `{case}`. If a text of the case holds `{port}`, it adds `{port}` too: a new free port. A rule case also gets `{seeds}`: *Rule cases*.
 3. With `--break`, it uses the false variant of the case.
 4. It writes the files, and fills the folders of the case.
 5. If the case has a helper, it starts the helper, and waits for its text `wait`.
@@ -150,7 +202,7 @@ So a case that it leaves out runs in no run of `test`, also with `--branches` or
 A case that holds no `{port}` gets no port. In such a case, a value of `[variables]` that holds `{port}` stops `test`: `no variable {port} for <text>`.
 
 With `counted`, the command and the helper get the variable `C23_LEAKS`: the path of the folder of the case, with `.leaks` added.
-The environment of the command and of its helper is the one of `test`, with the changes of `[test] env`, then the changes of the case. So the `env` of a case replaces a variable of `[test] env`.
+The command and its helper get the environment of `test`, with `C23_TEST=1`, the changes of `[test] env`, then the changes of the case. So the `env` of a case replaces a variable of `[test] env`.
 If the case states `fail` or `hold`, the command gets the variable `C23_FAIL`: `.toolchain/docs/fail.py.md`, *The layer*. Else `tried` removes `C23_FAIL` from the environment of the command.
 
 A case that states `fail`, `sweep` or `hold` also gives the command `C23_FAIL_PART`, the part that `part_of_group` gives for the group of the case. With no such part, `tried` removes `C23_FAIL_PART` too.
@@ -172,8 +224,23 @@ If the system refuses a link, for example across 2 disks, `place_files` copies t
 A link shares its bytes with the build output. A case that opens a placed file for a write changes the output for each later case. A replace by a rename is safe.
 So `tried` takes the stamp of each linked file again when the case ends. If a stamp changed, the case fails: `wrote into the build output <paths>`.
 
-The step `put` of a script copies its file to `<case>.put`, beside the folder of the case, and then renames the copy onto its target.
+The step `put` of a script copies each of its files to `<case>.put<n>`, beside the folder of the case.
+Then it renames each copy onto its target, the last file of the step first.
 So a program that runs always finds the old file or the whole new file, and never a missing or a partial file.
+A copy can take long, for example when the antivirus scans the new file. Thus no copy runs between 2 renames of a step.
+
+Each copy reads its source before a file of the step lands. So a source that is also a target of the step gives its old file.
+When 2 keys name the same file, the first key lands last, and its file stays.
+Before the first copy, `scripted` checks that each source exists and is a file. So a missing source or a folder leaves no copy.
+
+A rename changes only the entries of the folders, and copies no content. So the files of a step land close together.
+A program that sees the first file of a step new finds each other file of the step new too.
+`.toolchain/tests/data/test/landed.py` proves it in each run of its case.
+
+The case also catches a put that copies and renames each file in turn. When such a put lands a file, the copy of the next file is missing or partial.
+The program can see the landed file late, after the next copy ended. Then it misses such a put, and it misses more under load.
+The true case does not depend on this time: each copy ends before the first rename, so the claim holds at each moment.
+
 A rename does not write into the old file, so a put never writes into a linked file.
 On Windows, `renamed` uses the POSIX semantics, so a put also replaces a file that the program holds open, if its handle shares the delete.
 
@@ -218,7 +285,9 @@ A case with `rows` is a table. `docs/contributing/tests.md`, *Tables*, gives its
 | A row has no claim. | `<file>: the row <name> claims nothing` |
 
 `tabled` runs the command with `raced` and `tried`. `tried` writes the inputs with `typed_rows`.
-`answered` cuts the output at each empty line. An answer is the text before an empty line; a text after the last empty line is no answer.
+
+`answered` cuts the output with `answers_of`. An answer is the text between a line `row <n>:` and the line `row <n> done`. A text outside each answer is no answer.
+An answer with no end line is no answer. When the command ends with `abnormal`, the last answer is no answer too.
 
 `claims_hold` judges the claims of a row on its answer with `holds`. The answer has no line end after its last line.
 For the claim `output`, `claims_hold` adds that line end, and compares the answer with the text of the file. Thus the file of a row is the lines of its answer, each with its line end.
@@ -228,6 +297,7 @@ For the claim `output`, `claims_hold` adds that line end, and compares the answe
 | --- | --- | --- |
 | A row does not answer in time, or the command does not end in time after its last answer. | `did not end in <timeout> seconds` | fails |
 | The command gave more answers than the table has rows. | `is one of <rows> rows, and the command gave <answers> answers` | fails |
+| The numbers of the lines `row <n>:` are not 1, 2, 3 and on. | `is in a run whose answers are not row 1: to row <n>: in order` | fails |
 | A claim of the case is false. | `is in a run that differs` | fails |
 | The command gave no answer to the row, and it is the first such row. | `has no answer: the command ended at this row` | fails |
 | The command gave no answer to the row. | `has no answer` | fails |
@@ -246,6 +316,28 @@ A row that fails then gets ` in the reverse order` after its verdict, and the ta
 
 `test` counts each row as a case. `narrowed` keeps the rows of `-k`.
 
+### The masks of a table
+
+With `--break`, `tabled` gives the table to `masked`. `masked` runs the table in each world of `worlds_of`, with `raced`.
+In a world, `flipped_of` gives the false input to the rows of the world, and the true input to the other rows.
+`answered` then judges a row of the world as a false variant, and each other row as a true case.
+
+`worlds_of` splits the rows by the bits of their numbers. For each bit, 1 world holds the rows where the bit is 0, and 1 world holds the rest.
+The count of bits is `masks_of`, but at most the bits of the number of the last row. A table of 1 row has 1 world.
+With 16 bits, 2 rows that differ in any bit of their numbers run apart in 1 world or more: `--masks all`.
+
+A row passes only if it passes in each world. When a true row fails with `differs` or `has no answer`, `culprit` looks for the cause.
+First it runs the world with no false row. If the row fails there too, the row fails by itself, with its verdict of that world.
+Else it runs the world again with half of the false rows. It keeps the half that still takes the answer, until 1 row is left.
+
+Then the verdict is `loses its true lines in the world where the row "<row>" runs its false input`.
+When no 1 row alone takes the answer, the verdict names each false row of the world: `loses its true lines in the world where the rows <rows> run their false input`.
+A true row with a refusal in its answer gets the same search. Its verdict starts with `refuses` in place of `loses its true lines`.
+
+The folder of a world is `<number>/world_<n>`. A run of `culprit` is a world too.
+`masked` keeps the verdicts of each world by its set of rows, so no world runs 2 times.
+`masked` calls `culprit` once for the first lost row of a world. `lost_of` takes that row for each other lost row whose answer it also takes.
+
 ## Verdicts
 
 `verdict` runs the copies of a case at the same time, in threads: `[test] copies` or `--copies` copies, or one copy if the case has `alone = true`.
@@ -259,6 +351,8 @@ The case passes only if each copy passes. If copies fail, the verdict of the fir
 | `test --break` | false | `fails, as it must` | passes |
 | `test --break` | true | `still as written` | fails |
 | both | a command does not end in time | `did not end in <timeout> seconds` | fails |
+| `test` | a refusal that no claim names | `refused, and no claim names it: <line>` | fails |
+| `test --break` | false, and a refusal that no claim names | `fails only by a refusal, not by its claim: <line>` | fails |
 
 `test` writes `<case>: <verdict>` for each case. With `--break`, it writes `<case>, made false: <verdict>`.
 For a case that fails, it writes the status and the output of each command.
@@ -274,6 +368,41 @@ If a case failed, `test` stops with the names of the cases that failed, after it
 `holds` tells if each claim of a case is true. It replaces the variables in each text of the claims.
 The output of a command is what it writes to its output and to its errors, without the carriage returns.
 A claim `line` compares full lines. A claim `order` ignores the spaces at the start and at the end of a line.
+A claim `refused` holds as a claim `has` does.
+
+### Refusals
+
+`judged` gives the output of the run to `unclaimed`, with the texts of `refused` of the claims and of `meant_of`.
+`unclaimed` gives each line that the pattern of `refusal_of` matches, and that no such text names, as `docs/contributing/tests.md`, *Refusals* tells.
+`named_by` decides if a text names a line, for `unclaimed`, and in `answered` for the false rows that name a refusal after the last answer.
+`answered` gives each answer to `unclaimed` with the texts of the table, of its row, and of the false input of that row.
+It also gives the text outside each answer and the output of the helper to `unclaimed`, with the texts of the table. `masked` gives each line of the result to `culprit` and `owned` on its own.
+
+| Run | Verdict |
+| --- | --- |
+| A case with such a line, in a run with no `--break` | `refused, and no claim names it: <line>` |
+| Each row of a table with such a line, in a run with no `--break` | `is in a run that refused, and no claim names it: <line>` |
+| A false variant whose claims are false and whose output has such a line | `fails only by a refusal, not by its claim: <line>` |
+| A row with its false input whose claims are false, with such a line in its answer | `fails only by a refusal, not by its claim: <line>` |
+| A row with its true input in a world of `--break`, with such a line in its answer | `refused, and no claim names it: <line>` |
+| The false row that `culprit` finds for such a line outside each answer | `fails only by a refusal, not by its claim: <line>` |
+| Each row, when such a line outside each answer comes also in the world with no false row | `refused, and no claim names it: <line>` |
+
+A verdict of a run that did not end in time, or that wrote into the build output, comes first.
+
+## Rule cases
+
+A case with `seeds` is a rule case: `docs/contributing/tests.md`, *Rule cases*. `seeds_checked` checks the key when `groups_of` reads the case.
+`run_one` writes the seeds with `seeds_file`, and `tried` gives the path in `{seeds}`. All copies of a case read 1 file.
+With `--seeds <count>`, `seeds_added` adds that count of random seeds after the fixed seeds, in each run with no `--break`.
+`seeds_added` stops if no case of the run states `seeds`: `--seeds adds seeds to the rule cases, and no case of the run states seeds`.
+
+When a rule case fails in a run with no `--break`, `seeded` reads each line `seed <n>: ` of its output.
+The verdict then ends with `: the seeds that fail are <seeds>: write them in the seeds of the case`.
+With no such line, it ends with `, and no line seed <n>: names the seed of the fault`.
+Then it ends with `; the seeds of the run are in <path>`, and the file stays.
+
+The path is `<build>/tmp/seeds/<run>/<group>/<number>.txt`. `<run>` is `RUN`: the date, the time, the process of the run and 8 random hex digits. `swept` removes the folder of the run only when each case passes.
 
 ## A changed run
 
@@ -282,6 +411,8 @@ A claim `line` compares full lines. A claim `order` ignores the spaces at the st
 1. It does the steps 1 to 10 of a build with `ready` of `build.py`, or it takes `prepared`.
 2. It sets the output folder of the target to `<build>/<run>/<target>`.
 3. It writes the changed copies of the sources, with the function `write` of the run. With `--part`, `write` gets only the named parts.
+   With `uses`, `write` gets the configuration with the key `dumped`: the configuration of `needed_only` for the uses. Thus the dump phase of the run makes only the trees of the artifacts that the picked cases need.
+   `settled` of `rewrite.py` then moves into the tree only the copies that changed.
 4. It builds the artifacts from these copies, with `made` of `build.py`.
 5. It stops if an artifact is not linked, as step 2 of *main* tells.
 6. It reads the groups of `tests/cases`, and keeps the groups and the cases that `chosen_groups` gives.
@@ -326,6 +457,18 @@ The message of step 1 is `--branches runs each case one time: it takes no --brea
 With `--part` or `--group`, step 5 reads only the exemptions whose `path` matches a file of cases of the run, with `scoped_exemptions`. Thus an exemption of a different part is no fault.
 The message of step 1 is `--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches`.
 `.toolchain/docs/leaks.py.md` tells what the run counts, and what the report contains.
+
+The pass says where its time goes, with `Phases` of `shared.py`. Each phase has its own line, in this order:
+
+- `the leaks pass: the preparation took <seconds> s`: `build.ready`. It fetches the sources, which can download, and takes the dependencies, which can run the make of a dependency.
+- `the leaks pass: the trees took <seconds> s`: the syntax trees of `counted`.
+- `the leaks pass: the rewrite took <seconds> s`: the copies and the counts of `counted`.
+- `the leaks pass: the build of the counted tree took <seconds> s`: `rewrite.settled` and `build.made`.
+- `the leaks pass: the cases took <seconds> s`: the read and the choice of the groups (`groups_of` and `chosen_groups`) of *A changed run*, then the steps 3 and 4 of this list.
+- `the leaks pass: the report took <seconds> s`: step 5 of this list. The line comes also when the report stops the run.
+
+A case can name a phase in the variable `C23_PHASES_CUT`, and then the pass does not say that phase.
+Outside a case of `test.py`, `C23_TEST` is not `1`, and `Phases` stops: `C23_PHASES_CUT is set, and only a case of test.py can set it`.
 
 ## The workers
 

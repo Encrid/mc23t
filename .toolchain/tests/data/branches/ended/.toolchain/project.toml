@@ -10,3 +10,11 @@ sources = ["src/*.c"]
 [test]
 timeout = 60
 copies = 1
+
+[[branches.exception]]
+rule = "branches"
+path = "src/ender.c"
+line = 23
+col = 13
+side = "macro"
+why = "The macro PICK holds the whole ternary, so its test has no place for a probe."

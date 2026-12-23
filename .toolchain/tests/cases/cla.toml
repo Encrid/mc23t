@@ -1,26 +1,14 @@
 [[case]]
-name = "a name of the record"
-run = ["{python}", "{root}/.toolchain/tools/cla.py", "--decide", "ann", "bob,ann"]
-claims = { status = 0, line = ["nothing, passes: ann has signed cla.md"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/cla.py", "--decide", "ann", "bob"] }
-
-[[case]]
-name = "the sentence of the author"
-run = ["{python}", "{root}/.toolchain/tools/cla.py", "--decide", "ann", "", "ann", "I have read cla.md and I sign it."]
-claims = { status = 0, line = ["record, passes: ann signs cla.md"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/cla.py", "--decide", "ann", "", "bob", "I have read cla.md and I sign it."] }
-
-[[case]]
-name = "each other author"
-run = ["{python}", "{root}/.toolchain/tools/cla.py", "--decide", "ann", "", "ann", "I sign, more or less."]
-claims = { status = 0, line = ["ask, fails: ann has not signed cla.md"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/cla.py", "--decide", "ann", "", "ann", "I have read cla.md and I sign it."] }
-
-[[case]]
-name = "a decision with too few values"
-run = ["{python}", "{root}/.toolchain/tools/cla.py", "--decide", "ann"]
-claims = { status_not = 0, has = ["usage: cla.py --decide <author> <signed> [<by> <said>]"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/cla.py", "--decide", "ann", "bob"] }
+name = "for each generated author, record and comment, cla.py --decide gives the decision of the rule, and each other count of values its usage text"
+run = ["{python}", "{root}/.toolchain/tests/data/cla/rules.py", "{root}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "an author in the record passes with nothing to do", in = "kept", claims = { matches = ["the decisions: [0-9]+ seeds, 0 fail", "the refusals: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of nothing: [1-9][0-9]*"] }, false = "no-signed" },
+    { name = "the sentence of another author records nothing, and the sentence of the author records", in = "kept", claims = { matches = ["the decisions: [0-9]+ seeds, 0 fail", "the refusals: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of ask-other-author: [1-9][0-9]*", "the reach of record: [1-9][0-9]*"] }, false = "no-by" },
+    { name = "the sentence with spaces around it records", in = "kept", claims = { matches = ["the decisions: [0-9]+ seeds, 0 fail", "the refusals: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of record-spaced: [1-9][0-9]*"] }, false = "no-strip" },
+    { name = "each other count of values gives the usage text, and no decision", in = "kept", claims = { matches = ["the decisions: [0-9]+ seeds, 0 fail", "the refusals: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of usage-0: [1-9][0-9]*", "the reach of usage-1: [1-9][0-9]*", "the reach of usage-3: [1-9][0-9]*", "the reach of usage-5: [1-9][0-9]*", "the reach of usage-6: [1-9][0-9]*"] }, false = "no-usage" },
+]
 
 [[case]]
 name = "a pull request of an author who signed"

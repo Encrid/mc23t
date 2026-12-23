@@ -21,11 +21,17 @@ dl = []
 dl = []
 
 [[artifact]]
+name = "limit.txt"
+kind = "file"
+sources = ["data/limit.txt"]
+
+[[artifact]]
 name = "chooser"
 kind = "library"
 folder = "built"
 path = true
 sources = ["src/chooser.c"]
+inputs = ["{out}/limit.txt"]
 
 [[artifact]]
 name = "loader"

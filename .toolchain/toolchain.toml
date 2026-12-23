@@ -152,7 +152,7 @@ guard_libraries = ["-lbcryptprimitives"]
 output = "{name}{exe}"
 each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{objects}", "{guard}", "{link}", "{guard_libraries}", "{flags}", "{rpath}", "-o", "{output}", "{stack}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{guard_libraries}", "{flags}", "{rpath}", "-o", "{output}", "{stack}"] },
 ]
 
 [kinds.library]
@@ -221,6 +221,8 @@ verbs = ["accept", "add", "adjust", "allow", "apply", "avoid", "build", "bump", 
     "trace", "track", "translate", "turn", "unify", "unpack", "update", "upgrade", "use", "validate", "verify",
     "warn", "wrap", "write"]
 headings = ["Change", "Reason", "Cases"]
+attribution = ["Generated with [", "Generated with Claude", "Co-Authored-By", "Claude-Session"]
+attribution_anywhere = ["claude.ai/code/", "claude.com/claude-code", "noreply@anthropic.com"]
 
 
 [[style.exception]]

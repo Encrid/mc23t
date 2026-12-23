@@ -64,10 +64,13 @@ They also stop if a list variable is a part of a text, and has no separator.
 | Key | Value |
 | --- | --- |
 | `name` | The name of the project. The title of `readme.md`, `package.txt` and the zip of `pack` take it. |
+| `template` | Optional. Only the template states `true`. A project that copies the template removes the key. |
 | `targets` | The targets of the project: a list of names of `[targets]` of `.toolchain/toolchain.toml`, for example `["x86_64-windows-gnu", "x86_64-linux-gnu"]`. A target that the project adds is named in the list too. |
 
 If `name` is empty, the tools that need it stop: `.toolchain/project.toml: write the name of the project in [project] name`.
 `prose.py` writes the same line as a fault, and still reads each document.
+With `template = true`, `prose.py` accepts the empty name while the title of `readme.md` is `# Project Name`, the title of the template.
+When the readme names a project, it writes a fault: `.toolchain/docs/prose.py.md`, *The readme*.
 
 The tools see only the targets of `targets`. Thus a build, a fetch, the matrices of the workflows and the zips of a release have only these targets.
 A port to one more target is one more name in `targets`, and one more row in each matrix: `.toolchain/docs/workflows.py.md`, *The check*.
@@ -273,7 +276,7 @@ An artifact is a file that the build makes, for example a program, a library or 
 | `flags` | Optional. More flags of the compiler, for example `-fvisibility=hidden` or `-lm`. They come after the sources and the files of `link`. They can contain variables. |
 | `link` | Optional. The files that the artifact links. |
 | `archives` | Optional. The static libraries that a kind links apart from `link`, with `{archives}`. Of the kinds of the toolchain, only `wasm_module` uses `{archives}`: it links the archives into the module, and merges the accessors of `link`. `zig build` makes each archive that a different artifact makes before this artifact, as for `link`. |
-| `inputs` | Optional. The files that another artifact of the build makes, which the sources read, for example with `#embed`. `{inputs}` holds each folder after `--embed-dir=`, the search path of `#embed`, and `zig build` makes each one before this artifact. An input is no file of `link`, and the deliverable does not hold it. |
+| `inputs` | Optional. The files that another artifact of the build makes, which the sources read, for example with `#embed`. `{inputs}` holds each folder after `-I` and after `--embed-dir=`, the search paths of `#include` and `#embed`. `zig build` makes each one before this artifact. Include a made header by its name. An input is no file of `link`, and the deliverable does not hold it. |
 | `beside` | Optional. The files to copy into the folder of the artifact. |
 | `manifest` | Optional. A list of texts for the steps. |
 | `folder` | Optional. The folder of the artifact, in the output folder of the target. |

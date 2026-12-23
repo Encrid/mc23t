@@ -1,0 +1,8 @@
+[[case]]
+name = "poison"
+run = ["{python}", "-c", "import sys\npoisoned = False\nfor at, line in enumerate(sys.stdin, 1):\n    name = line.strip()\n    print('row %d:' % at)\n    if poisoned and sys.argv[1] == 'leak':\n        print('tool: refused: poisoned')\n    poisoned = name == 'poison'\n    print('got ' + name)\n    print('row %d done' % at)", "own"]
+claims = { status = 0 }
+rows = [
+    { name = "the row a", in = "a", claims = { line = ["got a"] }, false = "poison" },
+    { name = "the row c", in = "c", claims = { line = ["got c"] }, false = "d" },
+]

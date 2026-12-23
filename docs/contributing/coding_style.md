@@ -11,7 +11,7 @@ Do not write unclear code that this document does not name.
 
 `python project.py check` checks the rules of this guide that a program can check.
 `[style]` of `.toolchain/toolchain.toml` gives the limits of the rules F3, F4, F5, F8, O3 and C1.
-`docs/contributing/decisions.md`, *The parts of the rules that a person checks*, names the parts that no program checks.
+*The parts that a person checks* names the parts that no program checks.
 `[check] refuse` names the lists of the calls that the code of a project must not make. The check refuses each such call in `src` and `include`.
 
 ## O - The files
@@ -894,6 +894,20 @@ Each row is a rule, and an exception names it by its identifier.
 | N13 | `= {0};` or `= {0},` | `= {};` |
 | H3 | `#define NAME 4`, a macro for a number | A typed `constexpr`, for example `constexpr int NAME = 4;` |
 
+## The coverage of JPL C
+
+The style follows the JPL Institutional Coding Standard for the C Programming Language, D-60411, where a tool or a review can check it.
+A person checks the parts of its rules 3, 15, 18, 19, 21, 29 and 30 that no tool checks.
+These rules of this guide deviate from it:
+
+| JPL rule | Rule | Deviation |
+| --- | --- | --- |
+| 1 | A4, A5 | The extensions that A4 names, and the exceptions of A5. |
+| 20 | H3, H4 | A macro with no arguments gives the fields or the values of a type. Else the fields are written 2 times, and the 2 lists drift. |
+| 20 | A5 | A `#if` on a macro of the processor, for the intrinsics. Its `#else` keeps each target. |
+
+Its rules 6 to 9 are for tasks. The OS layer of a project gives the tasks, and its review checks them.
+
 ## Exceptions
 
 A file can break a rule only if an exception names the rule and the file, and gives a full and correct reason.
@@ -914,6 +928,38 @@ For a fault of `clang-tidy`, `rule` is the name of its check, for example `clang
 
 The check refuses an exception that excuses no fault. Thus no exception stays after its reason or its file goes.
 `.toolchain/docs/project.toml.md`, *Exceptions*, gives the keys of each table of exceptions.
+
+## The parts that a person checks
+
+A program checks each rule or part of a rule that it can decide. A person checks the rest in the review.
+
+| Rule | A program checks | A person checks | Reason |
+| --- | --- | --- | --- |
+| O1 | The needed and the allowed files. | That each file is necessary. | Only a person knows the need of a file. |
+| O3 | The number of the functions. | One logical entity in a file. | An entity is a choice of design. |
+| O4 | The snake case. | The English. | The check has no dictionary. |
+| G1 | The notice of C, Python and Zig. | No other file: `REUSE.toml` gives their notice. | Other files can have no comment. |
+| G5 | A name that no header declares. | A name before `(` that is no declaration. | The check reads the text, and not the types. |
+| F1, V2 | Nothing. | Each rule. | Each one is a choice of design. |
+| F2 | The snake case. | The verb, `is_`, `has_` and `get_`. | A name can hold its verb at any place. |
+| F5 | The arguments, and a `struct` by value. | A copy through a name of `typedef`. | The check reads no type of another file. |
+| L2 | The indentation of the blocks. | The indentation of a continued line. | A continued line has more than one good place. |
+| L3 | The spaces that the text shows. | The spaces of a cast. | The text cannot always tell a cast from a product. |
+| L4 | The braces of the functions and of the blocks. | The braces of a type at the level of the file. | The text of a type has many forms. |
+| V1 | The case and `_t`. | The English. | The check has no dictionary. |
+| V3 | The `*` of the base types and of the types `_t`. | The `*` of other types. | The text cannot tell a type from a variable. |
+| V4 | The parameters, the variables and the constants. | A pointer to a function in a field of a local structure. | The check reads no type of a field. |
+| C2 | Where a `?` can be. | That it is simple. | Simple is a judgement. |
+| A1 | A parameter that points to a number. | The other pointers. | The check of the variables of `clang-tidy` is only for C++. |
+| A3 | The atomics of the file. | An atomic field of a type of another file. | The check reads one file. |
+| A4 | `__builtin_`, attributes, `__attribute__` and `__declspec`. | Other extensions. | `-pedantic-errors` refuses most of them. |
+| H1 | The items of a header. | The includes. | Only a person knows the need of an include. |
+| `docs/contributing/tests.md`, *Test a part* | `test --branches` measures the rows. | The choice of the rows, and one part for each program. | The classes of the inputs are a judgement. |
+| `docs/contributing/tests.md`, *Write a case* | The claims and the false variant. | A case for each behavior, and a false variant that runs the code. | Only a person reads the documents as behaviors. |
+| `docs/contributing/tests.md`, *Write a case* | The writes into the outputs of a build. | Each other write outside `{case}`. | A process can write at any place. |
+| `docs/contributing/commits.md` | The form, the type, the length and the first verb. | That the description is a command. | The check reads no grammar. |
+| `docs/contributing/pull_request.md` | The title and the headings. | One purpose, and the parts that the change needs. | A purpose is a judgement. |
+| `docs/contributing/documentation_style.md` | The citations of a path with a `/`. | The other citations and the names of the pseudo code. | These names are not always names of the code. |
 
 ## Attribution
 

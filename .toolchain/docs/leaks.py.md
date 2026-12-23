@@ -70,9 +70,10 @@ The count reads the value only after the call, because before the call the value
 2. `rewrite.each` gives a syntax tree for each compiled file `.c` of `src`, one tree for each different command: `.toolchain/docs/rewrite.py.md`.
 3. In each tree, `rewrite.found` finds the functions of the two lists that the file uses, and their declarations. It skips a function that the file defines, but not a callback.
    `rewrite.united` joins the trees of a file.
-4. `rewrite.copy_area` copies `src` and `include` into `<build>/leaks/tree`.
+4. `rewrite.copy_area` copies `src` and `include` into `<build>/leaks/tree.new`.
 5. `counted_text` writes the count and the layer of `fail.py` into each copy of a file that uses such a function.
 
+With `phases`, `counted` says the time of the steps 1 to 3, the trees, and the time of the steps 4 and 5, the rewrite.
 Then `test.py` builds the copies and runs the cases, and `report_leaks` writes the report: `.toolchain/docs/test.py.md`, *The leaks*.
 
 ## The count in a file
@@ -162,7 +163,7 @@ An exemption that excuses no kept resource is a fault, so a case that gives the 
 | `tested(effect, kinds)` | Gives the line that counts one effect, when its value is not zero. |
 | `counter_of(name, effects, kinds, declaration)` | Gives the `static` function that counts the calls of a function. |
 | `counted_text(text, path, used, ends, declared, names, kinds, outer)` | Gives a file with its count, inside `outer`, the layer of `fail.py`. |
-| `counted(config, values)` | Writes the copies with the counts and the layers, as *The steps* tells. It gives the files that count, and the kinds. |
+| `counted(config, values, phases)` | Writes the copies with the counts and the layers, as *The steps* tells. It gives the files that count, and the kinds. With `phases`, the trees and the rewrite each say how long they took. |
 | `added(path, files, slots)` | Gives the counts of one case, added kind by kind from the lines of its file. |
 | `excused(listed, system, case, file, kind)` | Tells if `counted_effects` holds an exemption for this kept resource of the case `case` of the file `file` on this system, and counts the match. |
 | `report_leaks(files, kinds, cases, excepted, system)` | Writes the report, as *The report* tells. `cases` gives the name, the file of the case and the file of the lines of each case. |

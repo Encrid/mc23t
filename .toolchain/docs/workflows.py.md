@@ -11,17 +11,17 @@ The command `check` runs it.
 | `cla.yml` | When `ci` or `toolchain` starts on a pull request, and on each new comment of a pull request. | It runs `cla`, which asks the author to sign `cla.md`, and sets the status `cla`. |
 | `pull_request.yml` | On each pull request: when it opens, and on each new title, description or commit. | It runs `commits.py --event`, which checks the title and the headings of the description: `.toolchain/docs/commits.py.md`, *The pull request*. |
 | `release.yml` | On each push of a tag `v*` or `*-v*`. | It makes the release of the project or of a part, as *The release* tells. |
-| `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `build`, and saves the cache of zig: *The cache of zig*. |
-| `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py` and `fetch --llvm`. On a pull request into `main`, it also runs `test --toolchain --break`. |
+| `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `test --build`, and saves the cache of zig: *The cache of zig*. |
+| `toolchain.yml` | Only in the repository `mc23t`: on each pull request, and on each push to `dev`. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py` and `fetch --llvm`. On a pull request into `main`, it also runs `test --toolchain --break --masks all`. |
 
 A change reaches `dev` or `main` only through a pull request, and the pull request runs the workflows.
 `ci.yml` runs again on the merge commit of each push to `main`, which is the commit of a release.
-`warm.yml` runs on each push to `dev`. No other workflow runs on the push of a branch.
+`warm.yml` and, in `mc23t`, `toolchain.yml` run on each push to `dev`. No other workflow runs on the push of a branch.
 The step `Runner` of `ci.yml` and of `release.yml` gives the runner what the cases need: `.toolchain/docs/ci_setup.py.md`.
 
 ## The jobs of ci.yml
 
-The job `gate` has a job for each target and each gate. A pull request into `dev` has the gates `test` and `test --debug`. A pull request into `main` has the 5 gates: `test`, `test --break`, `test --branches`, `test --leaks` and `test --debug`.
+The job `gate` has a job for each target and each gate. A pull request into `dev` has the gates `test` and `test --debug`. A pull request into `main` has the 5 gates: `test`, `test --break --masks all`, `test --branches`, `test --leaks` and `test --debug`.
 A push to `main` has the 5 gates too. Its base is the commit before the push, and its head is the commit of the push.
 
 Thus a job runs 1 gate, under its limit of 60 minutes. A project whose whole scope takes longer raises `timeout-minutes` in its copy of `ci.yml`.
@@ -48,7 +48,7 @@ zig hashes the content of each input, and `fetch` checks the stamp of each sourc
 A hosted runner of GitHub starts each job with an empty workspace, so it keeps nothing, and `actions/cache` gives it the global cache.
 `release.yml` keeps no cache and no workspace, so that a release comes from no kept file.
 
-The jobs of `ci.yml` and `warm.yml` keep the global cache of zig with `actions/cache`.
+The job `build` of `ci.yml` reads the cache of zig, and `warm.yml` and `toolchain.yml` keep it with `actions/cache`.
 Its folder is `[build] cache` of `.toolchain/toolchain.toml`.
 The job `sanitize` and the workflow `toolchain` on `x86_64-linux-gnu` also keep the archive of LLVM, 2 GB, with the key `llvm-<sha256>`. Thus a new archive gets a new key.
 
@@ -56,6 +56,27 @@ The key is the digest of `.toolchain/toolchain.toml`, `.toolchain/graph.zig`, `.
 These files give the version of zig, the steps of the build and the code that each build adds. A job that fails saves no cache.
 A run of a pull request can read the caches of its base branch: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching.
 Thus each pull request into `dev` starts with the cache of `warm.yml`.
+A cache that a pull request saves serves only that pull request.
+
+In `mc23t`, `toolchain.yml` runs on each push to `dev`, and saves the cache of each target of the toolchain.
+Thus each pull request into `dev` starts with that cache. A pull request that changes a file of the key misses it.
+Its cache also keeps `build/zig`, the fetched zig. Thus `fetch --toolchain` does not download zig again.
+
+A new push to `dev` does not stop a run of `toolchain.yml` on `dev`. Only a new run of a pull request stops the older run of that pull request.
+Thus each run on `dev` that starts ends, and saves the cache of each target. A run that waits is replaced by the run of a newer push.
+The group of the run is the branch, so at most 1 run on `dev` goes on and 1 run waits.
+
+The cache of `warm.yml` holds the whole folder of the cache of zig, with the objects of each source, and `build/trees`.
+`test --build` builds each artifact and the tree of `fail` that the cases need, so `build/trees` holds the trees of that tree.
+`ci.yml` only reads that cache. Thus a run of a pull request saves no entry of it.
+When the caches of the repository are past 10 GB, GitHub removes the oldest entries.
+
+Its key also holds the target, the digest of `.toolchain/tools` and the commit. A run takes the newest cache of its digests and target.
+If no cache has the digest of `.toolchain/tools`, a run takes the newest cache of the other digests and the target. Thus a change of a tool keeps the objects.
+
+zig keys each object by its command and the digests of its inputs.
+`rewrite.py` keys each tree by its counted flags, each file and name of its scan, `rewrite.py` and `scan.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees*.
+Thus a kept tree is read only when its key is the same, and a new key makes the tree again.
 
 ## The release
 
@@ -84,6 +105,18 @@ Thus the release of a part has 2 files: `<name>.zip`, with a folder for each tar
 A project that uses the release of a project names the zip of each target in a `[[source]]`, with the sha256 that `sha256.txt` gives.
 A project that uses the release of a part names `<name>.zip` in one `[[source]]`, with `top = "{target}"`.
 `.toolchain/docs/project.toml.md`, *[[source]]*, gives the keys.
+
+SLSA Build level 3 is not used. Its builder must run the build itself, and its images give no zig and no runner of the 6 targets.
+A key of the project does not sign the zips. A key needs a store and a rotation, and the provenance ties each zip to its commit with no key.
+
+The template meets each passing criterion of the OpenSSF Best Practices badge that a template can meet. The other criteria are for a project.
+
+| Rejected criterion | Reason |
+| --- | --- |
+| `version_tags_signed` | The signed provenance covers each zip. |
+| `dependency_monitoring` | Each `[[source]]` pins its sha256, and an update is a change with its review. |
+| `release_notes_vulns` | The notes of a release name no vulnerability. The section Security of the readme gives the private path of a report. |
+| `installation_common` | A project installs a zip with `[[source]]`, and not with an installer of the system. |
 
 ## The check
 

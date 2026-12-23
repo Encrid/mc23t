@@ -1,0 +1,9 @@
+[[case]]
+name = "leaks"
+run = ["{python}", "-c", "import sys\nleaked = False\nfor at, line in enumerate(sys.stdin, 1):\n    name = line.strip()\n    print('row %d:' % at)\n    leaked = leaked or name == 'leak'\n    print('got ' + name)\n    print('row %d done' % at)\nif leaked:\n    print('tool: refused: leaked at the exit')"]
+claims = { status = 0 }
+rows = [
+    { name = "the row a", in = "a", claims = { line = ["got a"] }, false = "leak" },
+    { name = "the row c", in = "c", claims = { line = ["got c"] }, false = "d" },
+    { name = "the row e", in = "e", claims = { line = ["got e"] }, false = "f" },
+]

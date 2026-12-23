@@ -1,0 +1,5 @@
+[[case]]
+name = "expanded"
+run = ["{python}", "-c", "import sys; print('tool: refused: target ' + sys.argv[1])", "elsewhere"]
+claims = { status = 0, refused = ["target {target}"] }
+false = { run = ["{python}", "-c", "print('none')"] }

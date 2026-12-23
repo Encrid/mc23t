@@ -1,0 +1,29 @@
+[[case]]
+name = "sanitizer 0"
+run = ["{python}", "-c", "import sys; print(sys.argv[1]); print('done')", "AddressSanitizer is on"]
+claims = { status = 0, line = ["done"] }
+false = { run = ["{python}", "-c", "print('none')"] }
+
+[[case]]
+name = "sanitizer 1"
+run = ["{python}", "-c", "import sys; print(sys.argv[1]); print('done')", "no error at run time"]
+claims = { status = 0, line = ["done"] }
+false = { run = ["{python}", "-c", "print('none')"] }
+
+[[case]]
+name = "sanitizer 2"
+run = ["{python}", "-c", "import sys; print(sys.argv[1]); print('done')", "LeakSanitizer is on"]
+claims = { status = 0, line = ["done"] }
+false = { run = ["{python}", "-c", "print('none')"] }
+
+[[case]]
+name = "sanitizer 3"
+run = ["{python}", "-c", "import sys; print(sys.argv[1]); print('done')", "Assertion x > 0 holds"]
+claims = { status = 0, line = ["done"] }
+false = { run = ["{python}", "-c", "print('none')"] }
+
+[[case]]
+name = "sanitizer 4"
+run = ["{python}", "-c", "import sys; print(sys.argv[1]); print('done')", "the assertion failed nowhere"]
+claims = { status = 0, line = ["done"] }
+false = { run = ["{python}", "-c", "print('none')"] }

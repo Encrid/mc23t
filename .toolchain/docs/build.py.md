@@ -11,7 +11,8 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | --- | --- |
 | `tools(config, values)` | Finds each program of `[tools]`, and sets its variable. |
 | `leb(n)` | Gives a number as an unsigned LEB128, the format of the numbers of WebAssembly. |
-| `run_in(step, values)` | Runs the command of a step in its folder `cwd`, as *Steps* tells. |
+| `rooted(values)` | Gives the values with the paths of `{sources}`, `{include}`, `{output}`, `{objects}`, `{link}` and `{archives}` from the root. |
+| `run_in(step, values)` | Runs the command of a step in its folder `cwd`, with `rooted` values, as *Steps* tells. |
 | `do(step, values, unstamped)` | Does one step of a kind. |
 | `copy_file(path, source)` | Writes a copy of `source` only if it is not there or is different. Then it gives the copy the mode of `source`, as *The deliverable* tells. |
 | `moved(path, tree)` | Gives the path in `tree` for a path of `src` or of `include`, and for each other path that `tree` holds. Else it gives the path. With no tree, it gives the path. |
@@ -23,7 +24,11 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `wrote(name, output)` | Stops if the steps of an artifact did not write its output. |
 | `specified(config, values, artifact, tree)` | Writes the spec of one artifact for the graph, and gives its path and its values. |
 | `arg(kind, value, prefix)` | Gives one argument of a step of the graph: `.toolchain/docs/graph.zig.md`. |
-| `marked(item, source, number)` | Gives the argument of the graph for one item of the step `each`: the source, `{object}`, `{deps}`, or a text. |
+| `changed_in(root, tree, memo)` | Gives each file of the tree with other bytes than the project, or with no file in the project: *The key of a compile*. |
+| `reach(root, source, flags, memo)` | Gives each file that a source includes with these flags, or `None` when the scan cannot tell, also when `unscannable` of `scan.py` is true. |
+| `shaped(mine, number, memo)` | Gives the path, the `-I` folders and the `-D` flags of the compile of one source: *The key of a compile*. |
+| `object_names(sources)` | Gives the name of the object of each source: its file name, and its number too when 2 sources have 1 name. |
+| `marked(item, source, name)` | Gives the argument of the graph for one item of the step `each`: the source, `{object}`, `{deps}`, or a text. |
 | `graphed(config, values, chosen, tree)` | Builds the artifacts of `chosen` with `zig build`: *The graph*. It gives the name and the files of each artifact. |
 | `build_one(spec)` | Does the steps of one artifact from its spec, as `build.py --one` asks. |
 | `packaged(config, values, made)` | Writes `package.txt`. |
@@ -44,17 +49,28 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `join(args)` | Runs the command `join`, as *The join* tells. |
 | `sanitizer(config, home, target)` | Gives the path of `clang` of the pinned LLVM for `--sanitize`: *Sanitizers*. |
 | `sanitized(argv, values)` | Gives a command of `zig cc` as a command of `clang` with the sanitizers: *Sanitizers*. |
+| `caches_of(config, given)` | Gives the variables of the caches of zig: `caches` of `shared.py`, with `[build] cache` of `config`, and the global folder `given` of `local`. Each folder is a whole path, so a zig that runs in another folder writes no cache there. |
 | `prepared(args, here)` | Gives the configuration and the variables, as steps 1 to 8 of *build* tell. It sets the variable `paths` with `path_defines`, and with `--sanitize` the variable `clang`. |
 | `ready(args, here)` | Does the steps 1 to 10 of *build*, and gives the configuration and the variables. |
 | `made(config, values, tree, tests)` | Builds each artifact and writes `package.txt`: step 11 of *build*. It gives the name and the files of each artifact. With `tests` false, it skips an artifact with `test = true`. |
 | `build(args, here, tests)` | Does all the steps of a build. With `here`, it stops if the target does not run here. With `tests` false, it builds no test artifact. |
 | `main()` | Runs the commands `build`, `pack` and `join`. It builds only the shippable artifacts, composes the deliverable, and after a `pack` makes the zip and proves the package. |
-| `read(artifact, mine)` | Gives the files that an artifact reads with `#embed`: its `inputs`. |
+| `shadowed(name, inputs, folders)` | Stops if 2 inputs have the same name. It also stops if a file of `folders` has the name of an input: *The inputs*. |
+| `forced(flag)` | Tells if a flag names a forced header: *The inputs*. |
+| `headers_reached(name, kind_name, kind, flag)` | Stops if a step of the kind has `{flags}` with no `{inputs}`: *The inputs*. |
+| `named_in(folder, leaf)` | Gives the files of `folder` whose name is `leaf`, with no regard to case. |
+| `searched(folders)` | Gives `-I<folder>` and `--embed-dir=<folder>` for each folder. |
+| `read(artifact, mine)` | Gives the files that an artifact reads with `#include` or `#embed`: its `inputs`. |
 | `makers_of(artifact, mine, makers, index)` | Gives the earlier step that makes each file that an artifact reads. It stops if no earlier step makes one. |
 | `missing_of(kind, mine, makers)` | Gives the files that an artifact links, and the ones that are not there. It stops if the kind has no `unlinked` steps. |
-| `compile_steps(kind, mine, inputs, index, values, root)` | Gives the step of the graph that compiles each source of an artifact, and the objects of the steps. |
-| `artifact_step(plan, index, makers, values, staging)` | Gives the steps of the graph for one artifact: *The graph*. |
-| `run_graph(values, steps, root, out)` | Writes the graph, if it changed, and runs `zig build` on it. |
+| `compile_steps(kind, mine, inputs, index, values, root, memo)` | Gives the step of the graph that compiles each source of an artifact, with the command of `shaped`, and the objects of the steps. |
+| `reached_modules(start)` | Gives the path of a Python file and of each module next to it that it imports, and that they import in turn. An import inside a function counts too. It looks only for `<name>.py` next to the file: *The graph*. |
+| `own_modules()` | Gives `reached_modules` of `build.py`. |
+| `filled(text, values)` | Tells if each variable of a text, and of its values in turn, has a value that is not unset. It is false for a list in a text with no separator, and for a variable that holds itself. |
+| `filled_items(items, values)` | Replaces the variables of each filled item, as `expanded` does, and drops each other item. |
+| `named_files(steps, mine, root, out, given)` | Gives each file that a filled argument of a step names, from the folder of `cwd`. It drops the first filled item of the program, so an unset variable in the program drops no argument. The other items of a list variable in the program stay. A step with `cwd` gets `rooted` values. It gives a file of `given` with no other test, and skips the files in `{out}`. |
+| `artifact_step(plan, index, makers, values, staging, memo)` | Gives the steps of the graph for one artifact: *The graph*. |
+| `run_graph(values, steps, out)` | Writes the graph, if it changed, and runs `zig build` on it. |
 | `results_of(done)` | Writes the messages of each step, copies the files of `beside`, and gives the outputs of each artifact. |
 
 ## build
@@ -66,8 +82,9 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 3. It stops if no target runs here and `--target` is not given: `no target runs on <system> <machine>: name one`.
 4. It stops if the configuration does not have the target: `no target <target>; the targets: <targets>`.
 5. With `here`, it stops if the target is not the target of this machine.
-6. It sets the caches of zig to `[build] cache` of `HERE`.
-7. It stops if the pinned zig is not there: `zig <version> is neither fetched nor on the path`.
+6. It reads the settings of the machine 1 time, with `local` of `shared.py`. It sets the caches of zig to `[build] cache` of `HERE`, with `caches_of`. The settings of the machine can move the global one: `.toolchain/docs/project.py.md`, *The settings of one machine*.
+   Then it makes that folder with `cache_made` of `shared.py`.
+7. It stops if the pinned zig is not there: `zig <version> is not fetched: run fetch`.
 8. It makes the variables, and checks the parts. With `--part`, it keeps the parts of `needed`. `prepared` does the steps 1 to 8.
 9. It checks that each source is fetched.
 10. It finds the tools, and takes the dependencies.
@@ -77,9 +94,7 @@ The command `build` and the command `pack` build only the shippable artifacts. S
 
 The caches of zig are the variables `ZIG_GLOBAL_CACHE_DIR` and `ZIG_LOCAL_CACHE_DIR` of the environment.
 The commands of the steps and of the cases get them too.
-When the cache is in the folder of the project, each variable is a path from that folder, since each step runs there.
-Thus an archive that zig makes names its members with no folder of the machine. Else each variable is a whole path.
-A step with `cwd` gets whole paths: *Steps*.
+Each variable is a whole path, so a zig that runs in another folder, as a step with `cwd` does, writes no cache there.
 
 `tools` stops if a program is not there: `the tool <name> is not at <path>`.
 
@@ -113,9 +128,22 @@ The graph has these steps:
    The files of `{sources}` and of `{runtime}` are inputs of the kind `input`, and no arguments.
    Windows refuses a command of more than 32767 characters.
 3. For each artifact, a step that copies its output to its path in `{out}`.
+   No step of 1 or 2 waits for a step of 3. Thus a step reads a made input only in a folder of `{inputs}`, not at its path in `{out}`.
 
 A file of `link` or of `shipped_archives` that a different artifact of the build makes is the output of the step of that artifact. Thus the step waits for it.
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
+
+In each step of 2, `build.py` is an input of the kind `file`. Each other module of `own_modules` is an input of the kind `input`.
+`build.py` imports `scan.py`, and not `rewrite.py` or `locks.py`. Thus a change of the tree cache builds no artifact again.
+
+Each file of `named_files` for the steps that `build_one` does is an input of the kind `input` too. So is each module of `reached_modules` of each such file that ends in `.py`, but no module in `{out}`.
+Thus a step of 2 runs again, also with a kept local cache of zig, when one of these files changes.
+
+A file that a script opens by a path that no argument and no import names is not an input. The program of a step is not an input either.
+`reached_modules` does not follow a package, `import a.b`, `from . import <name>` or `python -m`. It does not read the imports of a file that does not parse.
+It parses the bytes of each file, so a byte order mark or a coding line does not stop it.
+
+A step must write only in `{out}`. A file that it writes in a different folder, and that an argument or an import names, is an input of the next build. Then the step can run again on each build.
 
 `build.py --one` runs `build_one`. It does the steps of the kind in order with `do`, with `{output}` at the file that zig gives.
 With `[build] staged = true`, each step of 3 installs its output into `{out}/stage` in place of `{out}`.
@@ -126,6 +154,29 @@ With more than one move, it writes `build.py: moved <count> files into place, <m
 After `zig build`, `graphed` copies the files of `beside`.
 A step that fails stops `zig build`. Then `run` writes the command `zig build`, its status and its output, which names the command that failed.
 The first `zig build` of a version of zig on a machine takes longer, because zig builds its build runner into its global cache.
+
+## The key of a compile
+
+zig finds a step in its cache by the text of its command, the path of each input file, and the name of each output.
+The content of an input only tells if a step of the same key is still good. So 2 compiles of 1 file share 1 object only with the same command.
+`shaped` gives each compile the command that the clean build of the file has, when the file reads nothing that differs:
+
+- A `-D` of `defines` goes only to a source that names its macro in the files that it includes, or can make it with `##`.
+  `reach` finds these files with `reached` of `scan.py`, and `macro_used` of `scan.py` reads the names.
+  `reach` gets the `-D` flags of `defines` too, so a `-D` of the macro of an `#include` keeps the whole command.
+  `.toolchain/docs/scan.py.md`, *The scan*, tells both.
+  Thus a variant compiles again only the files that read its `-D`, and a module of 1 shared file compiles that file 1 time.
+- `system_read` of `scan.py` keeps each `-D` that a header of zig can read, for example `NDEBUG`, `UNICODE` or `NOMINMAX`.
+  The scan does not read such headers: `.toolchain/docs/scan.py.md`, *The headers of zig*.
+  Thus the `-D` of a common macro, for example `DEBUG`, goes to each source when these headers name it too.
+- In a tree, a source compiles from the project, with its folders, when each file that it includes has the same bytes there.
+  `changed_in` finds each file of the tree with other bytes, or with no file in the project.
+  Thus the tree of `fail`, `branches` or `leaks` compiles again only the changed files, and the files that include them.
+  Such a source names its file by its path in the project, as in `__FILE__`.
+- These keep the whole command: an `#include` that the scan cannot read, a missing source or forced header, `-include-pch`, and `inputs`.
+
+`object_names` names each object after its source, so the object of a file has the same name in each artifact.
+The rule case of `.toolchain/tests/cases/shape.toml` checks that each command of `shaped` preprocesses to the text of the whole command.
 
 ## Artifacts
 
@@ -139,8 +190,7 @@ These are the steps for an artifact. `planned` does the steps 1 to 4, and the gr
 4. It sets `{output}`, then `{work}`, `{sources}`, `{defines}`, `{include}`, `{link}`, `{archives}` and `{manifest}`, then `{flags}`, which can use them.
    `{flags}` holds the `flags` of the kind, then the `flags` of the artifact.
    For a changed copy in the folder `tree`, it sets `{tree}`, and `{probed}` holds the `probed` of the kind. Else `{probed}` is empty.
-   With `inputs`, it also sets `{inputs}`: a folder after `--embed-dir=` for each file of the key.
-   A file that is not there stops the build before it: `<file> is not there, and <name> reads it`.
+   With `inputs`, it also sets `{inputs}`: *The inputs*.
 5. It makes the folder of the output, and the folder `obj`.
 6. With `each`, the step `each` runs for each source: *Each source*.
 7. If a file of `link` or of `shipped_archives` is not there, it does the `unlinked` steps of the kind.
@@ -148,7 +198,6 @@ These are the steps for an artifact. `planned` does the steps 1 to 4, and the gr
 
 *The graph* tells these steps.
 A file of `link` that a different artifact of the build makes counts as there.
-With `inputs`, each input is an input of the step: `zig build` makes it before, and runs the step again when it changes.
 
 With a tree, step 4 changes each path that is in `src` or in `include`, for the sources and the folders of `include`.
 It gives the copy of the path in the tree.
@@ -167,6 +216,45 @@ An artifact that is not linked gives no file. `graphed` writes `compiled, not li
 Before it builds, `made` stops if 2 artifacts make the same file: `the artifacts <name> of <part>, ... make the same file <path>`.
 It allows 2 artifacts of 2 parts to make the same file only when neither is a test artifact. Each part is packed apart, so each package holds its own file, for example `leaks.toml`.
 
+## The inputs
+
+With `inputs`, `planned` sets `{inputs}`: for the folder of each file of the key, `-I<folder>` and `--embed-dir=<folder>`.
+A file that is not there stops the build before it: `<file> is not there, and <name> reads it`.
+Each input is an input of the step: `zig build` makes it before, and runs the step again when it changes.
+
+Thus a header that a step makes is there before each compile that includes it, also in a clean folder.
+Give the header in `inputs`, and include it by its name, for example `#include "cut.h"`.
+A path such as `{out}/cuts/x.h` in a define or in `-include` is not an input, so no step comes before it.
+
+Give such a header in `inputs`, and its name in `-include`, for example `flags = ["-include", "cut.h"]`.
+Then each step that has `{flags}` needs `{inputs}` too, for example a link step that compiles a source of a tree.
+
+A forced header comes from a flag that starts with `-include` or `-imacros`, `FORCED` of `scan.py`.
+It also comes from a flag `--include` or `--imacros`, `FORCED_LONG`, alone or with `=`.
+Such a flag can be in the `flags` of the artifact or of its kind.
+Thus `-include cut.h`, `-includecut.h`, `--include=cut.h` and `--imacros cut.h` are each such a flag.
+`--include-directory=inc` and `--include-with-prefix=inc` only add a folder of headers, so they are not such a flag.
+
+With such a flag and `inputs`, `planned` refuses a kind with such a step: `<name>: the flag <flag> can name a made input, and a step of the kind <kind> has {flags} with no {inputs}`.
+`<flag>` is the first such flag, as the `flags` give it.
+The link of `program` has `{inputs}` for this reason.
+
+Only the folders of `inputs` are given as `-I`. Thus a made header that only a different made header includes must be in `inputs` too.
+
+The compile looks for a header first in the folder of the source. Then it looks in the folders of `{include}`, then of `{inputs}`, and last of the system.
+Thus a file in an earlier folder hides a made input with the same name.
+
+For a kind that uses `{inputs}`, `planned` refuses such an input.
+It compares the names with no regard to case, as the file systems of Windows and macOS do. Thus each host gives the same result.
+The input itself does not count, for example `{out}/gen.h` when a made source is in `{out}`.
+
+| Case | Message |
+| --- | --- |
+| The folder of a source, or a folder of `include`, holds a file with the name of an input. | `<name>: the input <file> has the name of <path>, which the compile finds first` |
+| 2 inputs have the same name. | `<name>: 2 inputs have the name <leaf>, and the compile finds only the first` |
+
+A made input hides a header of the system with the same name, for example `assert.h`. Give a made header a name of the project, for example `cut_wide.h`.
+
 ## Modules
 
 `[[modules]]` of `project.toml` declares the test modules of the folder `built`.
@@ -182,7 +270,7 @@ Its value is the output path of the artifact. An artifact's `defines` splices `{
 
 The step `each` of the kind runs once for each source, as its own step of the graph.
 `{object}` is `{work}/<number>.o`, and `{deps}` is the same path with `.d` in place of `.o`. `<number>` is the place of the source, from 0.
-Each of these paths is from the root when `{out}` is in the root, as the caches of zig are. Thus an archive names its members with no folder of the machine.
+Each of these paths is from the root when `{out}` is in the root. Thus an archive names its members with no folder of the machine.
 `{objects}` then gives the objects in the same order.
 
 ## Steps
@@ -192,7 +280,7 @@ A step with a key that `KEYS['step']` does not have stops the tool.
 `copy` and `rename` take their paths from the root.
 
 With `cwd`, `run` runs in that folder, with the whole paths of `.toolchain/docs/project.toml.md`, *[kinds.\<kind\>]*.
-`graphed` gives `zig build` the caches of zig as whole paths, thus each step gets them so. A path from the root names a different folder in `cwd`.
+`graphed` gives `zig build` the caches of zig, which are whole paths, so each step gets them.
 `do` stops if the folder is not there: `<folder> is not there, and a step of <name> runs in it`.
 
 A `section` step adds a custom section of WebAssembly to the end of the output.

@@ -13,6 +13,9 @@ It changes no value: each touch is an `or` with 0, which writes back the value t
 It keeps `rax` and `rcx`, and it does not move the stack pointer, as the compiler needs.
 The function is naked: the compiler adds no code before or after its assembly, so the assembly runs as written.
 
+C cannot write this function: it runs with no frame, and keeps each register of its caller.
+Thus the file breaks A4 with `[[gnu::naked]]` and A5 with `__asm__`. Each break has an exception in `.toolchain/toolchain.toml`.
+
 ## Functions
 
 | Function | Result |

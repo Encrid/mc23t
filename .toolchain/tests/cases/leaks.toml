@@ -244,3 +244,13 @@ name = "a failed call is not counted in a test source"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "two"]
 claims = { status = 0, line = ["two: as written", "leaks: 1 cases, 1 give back what they take"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "keeps"] }
+
+[[case]]
+name = "the phases of the leaks pass"
+run = ["{python}", "-I", "{root}/.toolchain/tests/data/leaks/phases.py", "{root}/.toolchain/tools", "{case}"]
+claims = { status = 0 }
+rows = [
+    { name = "the leaks pass says the time of each phase, in order", in = "as is", claims = { matches = ['the leaks pass: the preparation took [0-9]+\.[0-9] s\nthe leaks pass: the trees took [0-9]+\.[0-9] s\nthe leaks pass: the rewrite took [0-9]+\.[0-9] s\nthe leaks pass: the build of the counted tree took [0-9]+\.[0-9] s\nthe leaks pass: the cases took [0-9]+\.[0-9] s\nthe leaks pass: the report took [0-9]+\.[0-9] s'] }, false = "cut" },
+    { name = "the line of the report comes also when the report stops the run", in = "stops", claims = { matches = ['the leaks pass: the report took [0-9]+\.[0-9] s'], has = ["the report stops the run"] }, false = "stops cut" },
+    { name = "a cut of a phase outside a case of test.py is refused", in = "outside", claims = { has = ["C23_PHASES_CUT is set, and only a case of test.py can set it"] }, false = "cut" },
+]

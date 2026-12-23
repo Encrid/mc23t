@@ -7,9 +7,11 @@ import hashlib
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import threading
+import time
 import tomllib
 from pathlib import Path
 
@@ -19,15 +21,15 @@ NAME = re.compile(r'\{([a-z_][a-z0-9_]*)(?::([^{}]*))?\}')
 KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
         'case': {'name', 'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold',
                  'claims', 'false', 'alone',
-                 'ignore', 'rows', 'sweep', 'process', 'systems', 'needs'},
-        'row': {'name', 'in', 'claims', 'false'},
-        'claim of a row': {'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output'},
+                 'ignore', 'rows', 'sweep', 'process', 'systems', 'needs', 'seeds'},
+        'row': {'name', 'in', 'claims', 'false', 'refused'},
+        'claim of a row': {'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output', 'refused'},
         'false': {'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold',
-                  'ignore'},
+                  'ignore', 'refused'},
         'helper': {'run', 'wait', 'stdin', 'claims'},
         'script': {'wait', 'put', 'remove', 'type', 'close', 'signal', 'pause'},
         'claims': {'status', 'status_not', 'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output',
-                   'files'},
+                   'files', 'refused'},
         'source': {'name', 'url', 'sha256', 'into', 'top', 'patches'},
         'part': {'name', 'folder', 'uses', 'third_party', 'package'},
         'kind': {'takes', 'gives'}}
@@ -37,13 +39,101 @@ TAG = re.compile(r'(?:([a-z0-9_]+)-)?v\d+\.\d+\.\d+')
 UNSET = {}
 ORIGIN = {}
 IGNORED = {}
+LOCAL = 'toolchain.local.toml'
+CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
 EXCEPTION = re.compile(r'^[ \t]*\[\[[ \t]*([a-z0-9_]+)\.exception[ \t]*\]\]', re.M)
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stderr.reconfigure(encoding='utf-8')
 
 
+class Phases:
+    def __init__(self, label):
+        self.label, self.at, self.cut = label, time.monotonic(), os.environ.get('C23_PHASES_CUT')
+        if self.cut is not None and os.environ.get('C23_TEST') != '1':
+            die('C23_PHASES_CUT is set, and only a case of test.py can set it')
+
+    def done(self, name):
+        now = time.monotonic()
+        if name != self.cut:
+            print('the %s pass: %s took %.1f s' % (self.label, name, now - self.at), flush=True)
+        self.at = now
+
+
 def die(why):
     sys.exit('%s: %s' % (Path(sys.argv[0]).name, why))
+
+
+FOLD = os.name == 'nt' or sys.platform == 'darwin'
+
+
+def home_folder():
+    try:
+        return Path.home()
+    except RuntimeError as error:
+        die('the home folder of the user is not known (%s): set HOME, or USERPROFILE on Windows' % error)
+
+
+def folded(path):
+    text = path.as_posix().rstrip('/')
+    return text.casefold() if FOLD else text
+
+
+def user_caches(home):
+    return [Path(os.environ.get('LOCALAPPDATA') or home / 'AppData' / 'Local'),
+            Path(os.environ.get('XDG_CACHE_HOME') or home / '.cache'), home / 'Library' / 'Caches']
+
+
+def local(root=HERE):
+    path, name = root / '.toolchain' / 'config' / LOCAL, '.toolchain/config/' + LOCAL
+    if not path.is_file():
+        return None
+    try:
+        text = path.read_text(encoding='utf-8')
+    except UnicodeDecodeError as error:
+        die('%s is not UTF-8: %s' % (name, error))
+    except OSError as error:
+        die('%s cannot be read: %s' % (name, error.strerror or error))
+    try:
+        table = tomllib.loads(text)
+    except ValueError as error:
+        die("%s is no TOML: %s. Write a path of Windows in '...', or with forward slashes" % (name, error))
+    build = table.get('build', {})
+    if set(table) - {'build'} or not isinstance(build, dict) or set(build) - {'zig_global_cache'}:
+        die('%s holds only [build] zig_global_cache' % name)
+    if 'zig_global_cache' not in build:
+        return None
+    given = build['zig_global_cache']
+    if not isinstance(given, str):
+        die('%s: zig_global_cache is a text, the path of a folder' % name)
+    if not given.strip():
+        die('%s: zig_global_cache is empty: write the path of a folder, or remove the key' % name)
+    folder = Path(given)
+    if not folder.is_absolute():
+        die('%s: zig_global_cache is %s, a relative path: write the absolute path of a folder' % (name, given))
+    home = home_folder().resolve()
+    folder, kept = folder.resolve(), [folded(cache.resolve()) for cache in user_caches(home)]
+    mine = folded(folder)
+    if mine == folded(home) or any(mine == cache or mine.startswith(cache + '/') for cache in kept):
+        die('%s: zig_global_cache names %s, which is the home folder or in a cache folder of the user: '
+            'write a folder outside them' % (name, folder.as_posix()))
+    if folder.exists() and not folder.is_dir():
+        die('%s: zig_global_cache names %s, which is a file and not a folder' % (name, folder.as_posix()))
+    return folder
+
+
+def cache_made(folder):
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        die('.toolchain/config/%s: zig_global_cache names %s, and the folder cannot be made: %s'
+            % (LOCAL, folder.as_posix(), error.strerror or error))
+
+
+def caches(root, cache, given=None):
+    found = {name: root / cache / leaf for name, leaf in CACHES.items()}
+    if given:
+        found['ZIG_GLOBAL_CACHE_DIR'] = given
+    return found
 
 
 def known(table, what, where):
@@ -75,7 +165,12 @@ def config_of(root, every=False):
     matched = [('toolchain.toml', HERE / '.toolchain' / 'toolchain.toml')] + ([('project.toml',
                                                                                 own)] if own.is_file() else [])
     where = root / '.toolchain' / 'config'
-    matched += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))]
+    for path in sorted(where.rglob('*.local.toml')):
+        if path != where / LOCAL:
+            die('.toolchain/config/%s: only .toolchain/config/%s holds the settings of one machine'
+                % (path.relative_to(where).as_posix(), LOCAL))
+    matched += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))
+                if path != where / LOCAL]
     for name, path in matched:
         text = path.read_text(encoding='utf-8')
         more = tomllib.loads(text)
@@ -300,8 +395,8 @@ def arguments(*valued, **flags):
     ap.add_argument('--out', type=Path)
     ap.add_argument('--set', action='append', default=[], metavar='NAME=VALUE')
     for option in valued:
-        name, kind = option if isinstance(option, tuple) else (option, str)
-        ap.add_argument(name, type=kind)
+        name, kind, *how = option if isinstance(option, tuple) else (option, str)
+        ap.add_argument(name, type=kind, action=how[0] if how else 'store')
     for name, flag in flags.items():
         ap.add_argument(flag, dest=name, action='store_true')
     args = ap.parse_args()
@@ -349,6 +444,8 @@ def document(path):
 
 
 def repository(root):
+    if not shutil.which('git'):
+        return False
     top = subprocess.run(['git', '-C', str(root), 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
     return not top.returncode and Path(top.stdout.strip()).resolve() == Path(root).resolve()
 
@@ -361,7 +458,7 @@ def base(root, branch):
     return None
 
 
-def ours(root):
+def ours(root, left_out=('tests/', '.toolchain/tests/')):
     if repository(root):
         found = subprocess.run(['git', 'ls-files', '-co', '--exclude-standard'], cwd=root, capture_output=True,
                                text=True).stdout.split('\n')
@@ -370,9 +467,10 @@ def ours(root):
         for folder, subfolders, names in os.walk(root):
             subfolders[:] = [name for name in subfolders
                              if name != '__pycache__' and not (name == 'build' and Path(folder) == root)]
-            found += [(Path(folder) / name).relative_to(root).as_posix() for name in names]
-    left_out = ('tests/', '.toolchain/tests/') + ignored(root)
-    return [path for path in found if path and not path.startswith(left_out) and (root / path).is_file()]
+            found += [(Path(folder) / name).relative_to(root).as_posix() for name in names
+                      if Path(folder) / name != root / '.toolchain' / 'config' / LOCAL]
+    skipped = tuple(left_out) + ignored(root)
+    return [path for path in found if path and not path.startswith(skipped) and (root / path).is_file()]
 
 
 def ignored(root):

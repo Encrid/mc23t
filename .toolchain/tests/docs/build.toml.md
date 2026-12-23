@@ -102,7 +102,7 @@ Thus each machine checks a file that holds a path of its machine without the fix
 | the files of a project, walked | `shared.repository` writes `False` for `{case}/w`. `shared.ours` gives `{case}/w/a.txt` and `{case}/w/src/build/e.txt`. It leaves out `tests`, the folder `build` at the root and `__pycache__`. | `{case}/w/src/b.txt` is also there. |
 | the files of a project, from git | The program makes `{case}/g` a repository of git, and `shared.repository` writes `True`. `shared.ours` gives `a.txt` and `.gitignore`, but not `tests` or a file that git ignores. | `{case}/g/src/b.txt` is also there. |
 | a package that holds a path of its machine is refused | `build --pack` on `leaky` stops: `stamped.txt` holds the folder of the project. | `--set stamp=leaky`: `stamped.txt` holds no folder, thus `pack` writes the zip. |
-| the cache of zig is a path from the folder of the project | `build.prepared` on the template, which holds the cache, sets `ZIG_LOCAL_CACHE_DIR` to `build/zig-cache/local`. | `build.prepared` on `built`, which does not hold the cache: a whole path. |
+| a zig that runs in another folder writes no cache of zig there | `cache_cwd.py` runs `build.prepared` on mc23t, then `zig build-obj` in `{case}/other`. The compile ends with 0, and `{case}/other` holds no cache of zig. | `relative`: the local cache is `build/zig-cache/local`, its path from the root, as before. The compile writes it in `{case}/other`. |
 | an archive of a release holds no path of its machine | `build --pack --target x86_64-windows-gnu` on the copy of `archived` writes its zip, thus `one.a` holds no folder of the machine. Without `-fstrip`, each object of `one.a` holds its own path. | `--debug`: the debug information of `one.a` holds the folder of the project, thus `pack` stops. |
 | a program of a release holds no path of its machine | `build --pack --target x86_64-linux-gnu` on `started` writes its zip, thus `sizer` holds no folder of the machine. `sizer` links objects that zig builds for glibc, with their debug information. Without `-s`, `sizer` keeps it. | `--debug`: the debug information of `sizer` holds the folder of the project, thus `pack` stops. |
 | the headers of a table start from its folder | `build` on `composed` writes `include/kept.h`, and `{case}/out/{target}/include/kept.h` holds the header of `kept`. | `--set place=.`: the folder of the project has no `include/kept.h`. |
@@ -142,14 +142,31 @@ Thus each machine checks a file that holds a path of its machine without the fix
 | a program that writes past a local buffer stops before it returns | `smash.py program` builds `runtime` for the target of the machine, and `smasher` writes 64 bytes into a buffer of 16 bytes of its own frame. The guard of the stack stops it: `the program stops before it returns`. On Windows the status must be 0xC0000602, the status of `RaiseFailFastException`. | 8 bytes, which fit: `the program returns`. |
 | a library that writes past a local buffer stops before it returns | The same, with the buffer in the frame of `smash` of `smashed`, a shared library: `the library stops before it returns`. | 8 bytes: `the library returns`. |
 | each run of a program of Windows fills its guard of the stack from the system | `smash.py guard` runs `guarded` 2 times, and each run writes its `__stack_chk_guard`: `2 runs of guarded have 2 guards`. | `bare_guarded`, which links no `windows_guard.c` and keeps the constant guard of zig: `1 guards`. |
-| an unchanged artifact does not build again | 2 builds with no change: the step of `note` runs one time, so `log.txt` holds 1 start and 1 end. | `note.txt` changes between the 2 builds. |
+| an unchanged artifact does not build again | 2 builds with no change: the step of `note` runs one time, so `log.txt.note.log` holds 1 start and 1 end. | `note.txt` changes between the 2 builds. |
 | a change of the free memory builds no artifact again | The first build runs with no free memory, so 1 job, and the second with 100 GiB, so more jobs. The step of `note` runs one time: `jobs` is no part of the spec of an artifact. | `note.txt` changes between the 2 builds. |
 | a change of a value of a step builds the artifact again | `word` changes from `one` to `two` between the 2 builds, so the command of the step changes, and it runs 2 times. | `word` does not change. |
 | 2 artifacts that do not wait for each other build at the same time | The steps of `a` and `b` run `mark.py` with `meet`: each one waits until the other one starts, for 20 seconds at most. So each one starts before the other one ends, also on a slow machine, and `order.py` writes `together`. `C23_FREE_MEMORY` is 100 GB, so `build.py` runs more than 1 job also with little free memory. | `b` links the output of `a`. |
+| 2 steps at the same time each keep each line of their own log | The steps of `a` and `b` run at the same time. `mark.py` writes the lines of each step to `log.txt.<name>.log`, so no 2 processes append to 1 file. On Windows such appends can lose a line. | `graph/shared_log`: each step writes to `log.txt.x.log`, so `log.txt.a.log` is not there. |
 | 2 artifacts with 1 name and 2 outputs | The artifacts `a` of the kinds `one` and `two` write `a.txt` and `a.md`, each with its own spec. | The second artifact is `b`, so no `a.md` is there. |
 | an artifact waits for the artifact that it links | `b` links `{out}/a.txt`, so `b` starts after `a` ends, and `order.py` writes `apart`. | `b` links nothing. |
 | a kind that passes a file between its steps, with a section | `note.txt` changes from `old` to `new` between the 2 builds. The output starts with `new` and ends with the section. | `note.txt` does not change. |
 | a program that embeds the file of an input prints it | `show` has `inputs = ["{out}/word.txt"]`, and embeds `word.txt` with `#embed`. The program writes `one`. The source is `data/word.txt`, so `#embed` finds only the file that the build makes. | The root of the build holds no project, so `build` stops. |
+| a clean build compiles a source that includes a header that only a step makes | `graph/cut`: `show` has `inputs = ["{out}/cut.h"]`, and `src/show.c` has `#include "cut.h"`. The artifact `cut.h` copies `data/cut.h`, so the header is only in `{out}`. The program writes `cut`. | `graph/cut_old`: the kind gives `--embed-dir={out}` in place of `{inputs}`, as `{inputs}` was. The compile does not find `cut.h`, and the build stops. |
+| an input with the name of a file in the folder of a source stops the build | `src` of `graph/cut` also holds a `cut.h`, which the compile finds before the made `cut.h`: `show: the input <file> has the name of <case>/p/src/cut.h, which the compile finds first`. | `src` holds only `show.c`, so the build ends with 0. |
+| 2 inputs with the same name stop the build | `graph/cut_twice`: the artifacts `cut.h` of the folders `a` and `b` are both inputs of `show`: `show: 2 inputs have the name cut.h, and the compile finds only the first`. | `graph/cut_once`: only `{out}/a/cut.h` is an input, and the build ends with 0. |
+| 2 inputs whose names differ only in case stop the build on each host | `graph/cut_case`: the inputs `{out}/a/cut.h` and `{out}/b/Cut.h`: `show: 2 inputs have the name cut.h, and the compile finds only the first`. | `graph/cut_once`: only `{out}/a/cut.h`. |
+| a second build keeps an input that is in the folder of a made source | `graph/cut_made`: the source `{out}/gen.c` includes the input `{out}/gen.h`. Before the second build, `{out}` holds `gen.h`, and it is the input itself, so both builds end with 0. | `inc/gen.h` is in the folder of `include`, so the build stops. |
+| a made header of -include builds when each step of the kind has {inputs} | `graph/cut_include`: the kind `direct` compiles and links in 1 step, with `{flags}` and `{inputs}`. `show` has `flags = ["-include", "cut.h"]`, and its source has no `#include`. The program writes `cut`. | `graph/cut_include_old`: the step has no `{inputs}`, so `build` stops. |
+| a kind with {flags} and no {inputs} in a step is refused for a made header of -include | `graph/cut_include_old`: `show: the flag -include can name a made input, and a step of the kind direct has {flags} with no {inputs}`. | `graph/cut_include`. |
+| a made header of -include joined to its name is refused for a kind with a step that hides it | `graph/cut_joined`: `flags = ["-includecut.h"]`, and the step has no `{inputs}`. The build stops with the same message, which names its flag. | `graph/cut_include`: the step has `{inputs}`, so the build passes. |
+| a made header of -include in the flags of the kind is refused for a kind with a step that hides it | `graph/cut_kind_flag`: the `flags` of the kind `direct` hold `-include cut.h`, and the step has no `{inputs}`. The build stops with the same message, which names its flag. | `graph/cut_include`. |
+| a made header of -imacros is refused for a kind with a step that hides it | `graph/cut_imacros`: `flags = ["-imacros", "cut.h"]`, and the step has no `{inputs}`. The build stops with the same message, which names its flag. | `graph/cut_imacros_reached`: the same flag, and the step has `{inputs}`, so the build passes. |
+| a made header of -imacros joined to its name is refused for a kind with a step that hides it | `graph/cut_imacros_joined`: `flags = ["-imacroscut.h"]`. The build stops with the same message, which names its flag. | `graph/cut_imacros_reached`: the same flag, and the step has `{inputs}`, so the build passes. |
+| a made header of --include= is refused for a kind with a step that hides it | `graph/cut_long_include`: `flags = ["--include=cut.h"]`, and the step has no `{inputs}`. The build stops, and names `--include=cut.h`. | `graph/cut_long_include_reached`: the same flag, and the step has `{inputs}`, so the build passes. |
+| a made header of --imacros= is refused for a kind with a step that hides it | `graph/cut_imacros_long`: `flags = ["--imacros=cut.h"]`, and the step has no `{inputs}`. The build stops, and names `--imacros=cut.h`. | `graph/cut_imacros_long_reached`: the same flag, and the step has `{inputs}`, so the build passes. |
+| a made header of --imacros apart from its name is refused for a kind with a step that hides it | `graph/cut_imacros_apart`: `flags = ["--imacros", "cut.h"]`, and the step has no `{inputs}`. The build stops, and names `--imacros`. | `graph/cut_imacros_apart_reached`: the same flags, and the step has `{inputs}`, so the build passes. |
+| a flag --include-directory= adds only a folder, and a kind with a step that hides the inputs is taken | `graph/cut_include_directory`: `flags = ["--include-directory=data"]`, the made `cut.h` in `inputs`, and the step has no `{inputs}`. The compile finds `cut.h` in the folder of its source, and the build passes. | `graph/cut_long_include`: `--include=cut.h` with the same step is refused. |
+| a step that hides the inputs finds a header in a folder of the sources, not in {out}, also with staged outputs | `graph/cut_include_directory_staged`: the project of `graph/cut_include_directory` with `[build] staged = true`. The build passes. | `graph/cut_include_out_staged`: `--include-directory={out}`. The graph copies `cut.h` into `{out}/stage`, so the compile does not find it: `file not found`. Without `staged`, a copy into `{out}` has no order to the compile, so such a build passes or fails by chance. |
 | a changed input builds the program again | `data/word.txt` changes from `one` to `two` between the 2 builds, and the program writes `two`. | The input does not change, so `rebuilt2.py` stops. |
 | a changed header builds the artifact again | `src/h.h` changes from `VALUE 1` to `VALUE 2` between the 2 builds, and the program writes `2`. | The header does not change. |
 | the steps of a kind that write no output | The step of `silent` prints `1` and writes no `{output}`: `the steps of note wrote no note.txt`. | The kind `marked`, which writes its output. |
@@ -170,3 +187,53 @@ The case `the free memory divides the jobs` needs a machine with 2 processors or
 | 2 artifacts of 1 part that make the same file are refused | `build.py` on `same_file` stops: `the artifacts same.txt of alpha, same.txt of alpha make the same file same.txt`. | `--set second=other.txt`. |
 | 2 test artifacts of 2 parts that make the same file are refused | `test.py --build` on `same_file`, with `second=other.txt` and `probe=probe.txt`, stops: `the artifacts probe.txt of alpha, probe.txt of beta make the same file probe.txt`. | `probe` keeps its default. |
 | 2 shipped artifacts of 2 parts can make the same file | `test.py --build` on `same_file` with `second=other.txt` builds 6 artifacts, `shared.txt` of each part among them. | `second` keeps `same.txt`, so the build stops. |
+
+## The modules of the tools
+
+The last case is a rule case and a table: `.toolchain/tests/data/build/modules.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.
+For each seed, it makes 2 folders of tools with xorshift: `build.py` and 2 to 6 other modules, each with imports of some others.
+An import is `import <module>` or `from <module> import x`, at the top or inside a function. Each module also imports a module of the library and a module that is not there.
+
+For each seed, it also makes a kind with steps, in 3 forms. In the first, the artifact links nothing, and `build_one` does `steps`. In the second, a link is missing, and `build_one` does `unlinked`.
+In the third, `{sources}` holds a script that imports `h1`, and a step names `{sources}`. Thus the script is an input already, and its imports must be inputs too. `{sources}` also holds `out/gen.py`, which imports `outmod` in `{out}`, and `outmod` must not be an input.
+The arguments of `steps` name scripts, files of the tools and files in the folder of `cwd`. They also use lists, a list with a separator, files in `{out}`, files that are not there, and unset variables.
+A variable can hold a path with a variable, an unset variable, or itself.
+The first 2 steps name each form of argument once, without and with `cwd`.
+A last step has a program with an unset variable, then a script. The script is an input, since `named_files` drops the program and not the first filled item.
+Another step has only `{tool}`, a list variable of the program and a script. The script is an input, since `named_files` drops only the first item of the program.
+Each module `m<n>.py` with an odd `<n>` starts with a byte order mark.
+A named script `s<n>.py` imports some of 4 modules `h0` to `h3` next to it, at the top or inside a function, and these modules import some of the others.
+
+The rule `the modules`: `own_modules`, run with `__file__` in that folder, gives `build.py` and each module that `build.py` reaches through imports, and no other.
+The rule `the step of an artifact`: for each form, the step of `build.py --one` takes the real `build.py` as an argument of the kind `file`, and each other module of `own_modules` as an input.
+Its other inputs are the files that an argument of a step that `build_one` does names, after the program, and no file in `{out}`.
+Each module that a named `.py` file reaches through imports, from the folder of that file, is an input too. A stop of the step is a fault of the seed.
+
+It writes `seed <n>: the modules: <fault>` and `seed <n>: the step of an artifact: <fault>` for each fault. Then it writes `the reach of <kind>: <n>` for each kind, and the 2 counts of faults.
+The reach of `from`, `nested`, `depth` and `bom` is the count of modules that the cut of the row takes away from the model. The reach of `tools` is the count of modules of the tools but `build.py`.
+The reach of `scripts` and `script-imports` is the count of distinct files and modules that the steps must take. The other kinds count the arguments of their form, `unlinked` counts the seeds, `sourced` counts the modules that the source reaches, and `out-imports`, `program` and `listed` count the seeds.
+The input of each row is `kept`. Its false input cuts 1 part of `build.py`.
+In the row of `kept`, `modules.py` writes `the cut <mode> finds no text of build.py to change` for each cut whose text is gone, and the rows claim that line is not there. The same holds for the cut of a false row.
+The output of a row is the same for the same text of `build.py`, so `modules.py` computes it 1 time for each text.
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `no-from` | `own_modules` does not follow `from <module> import`. |
+| `no-depth` | `own_modules` follows only the imports of `build.py`. |
+| `top-only` | `own_modules` reads only the top statements of a module, not the body of a function. |
+| `text-read` | `own_modules` reads each module as text. A module that starts with a byte order mark does not parse, and its imports are lost. |
+| `text-tool` | The step takes `build.py` as text, so zig does not hash its bytes. |
+| `no-inputs` | The step takes no other module as an input. |
+| `no-scripts` | The step takes no file that a step of the kind names. |
+| `with-out` | The step also takes the files in `{out}` that a step of the kind names. |
+| `no-script-imports` | The step takes no module that a named script imports. |
+| `steps-only` | The step reads `steps` also when a link is missing. |
+| `no-cwd` | A relative argument names a file from the root, not from the folder of `cwd`. |
+| `no-flat` | A list variable names no file. |
+| `no-unset` | `filled` does not check for an unset variable. |
+| `no-recurse` | `filled` does not check the variables in the value of a variable. |
+| `no-seen` | `filled` does not stop at a variable that holds itself. |
+| `walk-out` | The step also takes a module in `{out}` that a named script imports. |
+| `given-unwalked` | `named_files` drops a named file that is an input already, so nobody reads its imports. |
+| `program-first` | `named_files` fills the items, then drops the first one. An unset variable of the program drops the script after it. |
+| `program-dropped` | `named_files` drops the whole first item before it fills it. A list variable of the program loses its script. |

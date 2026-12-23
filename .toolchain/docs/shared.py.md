@@ -24,6 +24,13 @@ A tool that reads the output of a tool reads it as UTF-8.
 
 | Function | Result |
 | --- | --- |
+| `Phases(label)` | Times the phases of a pass. `done(name)` prints `the <label> pass: <name> took <seconds> s`, the time since the last phase, and starts the next one. It prints nothing for the phase that `C23_PHASES_CUT` names: `.toolchain/docs/test.py.md`, *The leaks*. |
+| `home_folder()` | Gives the home folder of the user. It stops with a message if Python does not know it. |
+| `folded(path)` | Gives the path as a text with `/`, with no regard to case on Windows and macOS (`FOLD`). |
+| `user_caches(home)` | Gives the cache folders of the user of the home folder `home`: `.toolchain/docs/project.py.md`, *The settings of one machine*. |
+| `local(root)` | Gives the folder of `zig_global_cache` in the file `toolchain.local.toml` of the folder `.toolchain/config` of `root`, a whole path. The path is not the home folder, and not in a cache folder of `user_caches`. It does not make it. Gives none with no file or no key. It stops with a message of `.toolchain/docs/project.py.md`, *The settings of one machine*. |
+| `cache_made(folder)` | Makes the folder of the global cache. An error of the system stops the run with the path: `.toolchain/docs/project.py.md`, *The settings of one machine*. |
+| `caches(root, cache, given)` | Gives the folder of each variable of `CACHES`: `global` and `local` in `cache` of `root`. The folder `given`, from `local`, replaces the global folder. |
 | `die(why)` | Stops the tool with the message `<tool>: <why>`, where `<tool>` is the file name of the tool. |
 | `known(table, what, where)` | Gives `table`. It stops if `table` has a key that `KEYS[what]` does not have. |
 | `merged(into, more, name, whence, above)` | Adds the keys of `more`, the file `name`, to `into`, as the section *The configuration* tells. `whence` gives the file of each key. |
@@ -47,14 +54,14 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `free_memory()` | Gives the bytes of memory that the machine can still give, as *The free memory* tells. |
 | `floor_of(config)` | Gives `[test] memory_floor`, or 2 GiB. It stops if the value is not a count of bytes: `[test] memory_floor is a count of bytes, 0 or more`. |
 | `Room(floor)` | Lets a job start only when the free memory is at least the floor, or when no other job of the room runs. |
-| `arguments(*valued, **flags)` | Reads the options of the command line. Each item of `valued` adds an option that has a value. An item can be a pair of the option and the type of its value, for example `('--copies', int)`. Each item of `flags` adds an option that has no value. |
+| `arguments(*valued, **flags)` | Reads the options of the command line. Each item of `valued` adds an option that has a value. An item can be a pair of the option and the type of its value, for example `('--copies', int)`. A third item is the action of `argparse`: with `('-k', str, 'append')`, the option can come more than 1 time, and its value is a list. Each item of `flags` adds an option that has no value. |
 | `header(mark)` | Gives a pattern for the lines of `.toolchain/header.txt`, each one after `mark`, as the section *The legal notice* tells. |
 | `split_top(text, what)` | Cuts the text at each character `what` that no parentheses, brackets or braces hold, and gives the pieces. |
 | `project_name(config)` | Gives `[project] name`, as the section *The name of the project* tells. |
 | `document(path)` | Gives the document of a file, as the section *The documents* tells. |
-| `repository(root)` | Tells if the root is the top folder of a git repository. |
+| `repository(root)` | Tells if the root is the top folder of a git repository. With no program `git` on the path, it gives false, as `fetch.py` does. |
 | `base(root, branch)` | Gives the base of `HEAD` against a branch, as the section *The files of the project* tells. |
-| `ours(root)` | Gives the files of the project, as the section *The files of the project* tells. |
+| `ours(root, left_out)` | Gives the files of the project, as the section *The files of the project* tells. It leaves out the paths that start with a text of `left_out`, `tests/` and `.toolchain/tests/` by default. |
 | `ignored(root)` | Gives the folders of `[check] ignore` of the root, each with a `/` at its end. |
 | `report(faults, count, items)` | Writes the faults of a check, and ends the check, as the section *The report of a check* tells. |
 | `zig_folder(zig)` | Gives the folder of the pinned zig, from `[zig] folder` and `[zig] version`. |

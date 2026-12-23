@@ -132,15 +132,17 @@ def counted_text(text, path, used, ends, declared, names, kinds, outer=(0, '', '
     return out + text[last:] + b'\n' + (tail + outer[2] + rewrite.writer(values)).encode()
 
 
-def counted(config, values):
+def counted(config, values, phases=None):
     names, kinds = counted_effects(config, values)
     calls = fail.failing_calls(config, values)
     callbacks = {name for name, effects in names.items()
                  if any((act, place) == ('give', 'result') or (act == 'take' and place[0].isdigit())
                         for act, _, place, _ in effects)}
-    root, where = Path(values['root']), rewrite.tree(values, 'leaks')
+    root, where = Path(values['root']), rewrite.new_tree(values, 'leaks')
     files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(
         top, path, tree, {**calls, **names}, callbacks), True))
+    if phases:
+        phases.done('the trees')
     rewrite.copy_area(root, where, [path for (path, _, _, _), _ in files])
     counting = []
     for (path, used, declared, ends), parts in files:
@@ -152,6 +154,8 @@ def counted(config, values):
         (where / path).write_bytes(counted_text(text, path, [name for name in used if name in names], ends, declared,
                                              names, kinds, outer))
         counting.append(path)
+    if phases:
+        phases.done('the rewrite')
     return counting, kinds
 
 

@@ -25,7 +25,7 @@ jobs:
           - target: x86_64-windows-gnu
             runner: windows-latest
             architecture: x64
-        gate: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main') && '[{"name":"test","run":"test"},{"name":"break","run":"test --break"},{"name":"branches","run":"test --branches"},{"name":"leaks","run":"test --leaks"},{"name":"debug","run":"test --debug"}]' || '[{"name":"test","run":"test"},{"name":"debug","run":"test --debug"}]') }}
+        gate: ${{ fromJSON((github.base_ref == 'main' || github.ref == 'refs/heads/main') && '[{"name":"test","run":"test"},{"name":"break","run":"test --break --masks all"},{"name":"branches","run":"test --branches"},{"name":"leaks","run":"test --leaks"},{"name":"debug","run":"test --debug"}]' || '[{"name":"test","run":"test"},{"name":"debug","run":"test --debug"}]') }}
     runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 60
     env:
@@ -42,10 +42,15 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.platform.architecture }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: build/zig-cache/global
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.platform.target }}
+          path: |
+            build/zig-cache
+            build/trees
+          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.platform.target }}-${{ hashFiles('.toolchain/tools/**') }}-${{ github.sha }}
+          restore-keys: |
+            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.platform.target }}-${{ hashFiles('.toolchain/tools/**') }}-
+            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.platform.target }}-
       - name: Runner
         run: |
           python .toolchain/tools/ci_setup.py --target ${{ matrix.platform.target }} > "$RUNNER_TEMP/runner.sh"

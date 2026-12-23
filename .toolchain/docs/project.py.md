@@ -55,7 +55,7 @@ If the command is not in the table, `project.py` stops with the message
 | `--pack` | Puts the package into a zip file. The command `pack` gives this option to `.toolchain/tools/build.py`. |
 | `--join` | Joins the zips of the targets. The command `join` gives this option to `.toolchain/tools/build.py`. |
 | `--break` | Runs the false variant of each case. It is an option of `test` only. |
-| `-k <text>` | Runs only the cases whose name contains `<text>`. It is an option of `test` only. |
+| `-k <text>` | Runs only the cases whose name contains `<text>`. It can come more than one time, and it picks only in the groups of `--group` and `--part`: `.toolchain/docs/test.py.md`. It is an option of `test` only. |
 | `--copies <number>` | Runs this number of copies of each case at the same time. It is an option of `test` only. |
 | `--rounds <number>` | Runs all the cases this number of times. It is an option of `test` only. |
 | `--toolchain` | Runs the cases of the toolchain, in place of the cases of the project. Only the repository `mc23t` has them. It is an option of `test` only. |
@@ -102,13 +102,14 @@ The workflow `release.yml` gives `--tag` in place of `--part`: `.toolchain/docs/
 - `join` writes `<build>/<name>.zip` for each part of `--part`, with a folder for each target.
 - Each case runs in its own empty folder, `<build>/<target>/cases/<group>/<number>`.
 - `test` writes the output of the commands of all the cases into `<build>/<target>/said.txt`, but not with `--break`.
-- `test --branches` puts the sources with the probes into `<build>/branches/tree`, and its build, its cases and the
+- `test --branches` puts the sources with the probes into `<build>/branches/tree`, through `<build>/branches/tree.new`, and its build, its cases and the
   file of the hits `hits.bin` into `<build>/branches/<target>`.
-- `test --leaks` puts the sources with the counts into `<build>/leaks/tree`, and its build and its cases into
+- `test --leaks` puts the sources with the counts into `<build>/leaks/tree`, through `<build>/leaks/tree.new`, and its build and its cases into
   `<build>/leaks/<target>`. The lines of a case are in `<build>/leaks/<target>/cases/<group>/<number>.leaks`.
-- For the cases that state `fail`, `test` puts the sources with the layers into `<build>/fail/tree`, and their build and
+- For the cases that state `fail`, `test` puts the sources with the layers into `<build>/fail/tree`, through `<build>/fail/tree.new`, and their build and
   these cases into `<build>/fail/<target>`.
-- The caches of zig are in `build/zig-cache` of the folder of `project.py`. Thus a build does not use a cache of the machine.
+- The caches of zig are in `build/zig-cache` of the folder of `project.py`. The settings of one machine can move the global cache to a folder that the trees of the machine share.
+  A build never uses the cache of the user.
 
 `build` writes the path of each artifact.
 `pack` also writes what `packed` writes: `.toolchain/docs/build.py.md`, *The zip*.
@@ -116,6 +117,58 @@ The workflow `release.yml` gives `--tag` in place of `--part`: `.toolchain/docs/
 ### The zip
 
 `pack` puts into the zip the files that `.toolchain/docs/build.py.md`, *The zip*, lists.
+
+## The settings of one machine
+
+`toolchain.local.toml` in `.toolchain/config` holds the settings of one machine.
+The line `/.toolchain/config/*.local.toml` of `.gitignore` makes git ignore it. It covers the folder `.toolchain/config` only, not its subfolders.
+`layout.py` refuses a tracked file whose name ends with `.local.toml`, in each folder.
+The configuration refuses each other file whose name ends with `.local.toml` in `.toolchain/config`: `.toolchain/config/<file>: only .toolchain/config/toolchain.local.toml holds the settings of one machine`.
+With no git, the walk of `ours` in `shared.py` leaves it out too.
+
+It holds one key: `zig_global_cache` of `[build]`, the whole path of the folder of the global cache of zig.
+A relative path is refused, so that the folder does not depend on the tree or on the folder of the command.
+The home folder and the cache folders of the user are refused too, with each folder in them. Thus the setting cannot bring back the cache of the user.
+The cache folders are `LOCALAPPDATA` (else `AppData/Local` of the home folder), `XDG_CACHE_HOME` (else `.cache` of the home folder) and `Library/Caches` of the home folder.
+A project and its cache can be in the home folder, out of these folders.
+
+On Windows and macOS the compare is with no regard to case, as their file systems compare names so by default. On Linux the case counts.
+`home_folder` reads the home folder 1 time for each read of the settings.
+
+A folder outside the project is the purpose of the key, so it is allowed.
+Each tool that prepares a build makes the folder with `cache_made`: `build.py`, `test.py`, and `calls.py`, which `check` runs.
+`calls.py` runs zig with the cache to read the syntax trees, so zig needs the folder too. `layout` does not make it.
+
+```toml
+[build]
+zig_global_cache = "/opt/zig-cache"
+```
+
+With the key, the worktrees and clones of a machine share 1 global cache of zig. So each tree does not build the same files again.
+
+zig locks each manifest of its cache while it writes it. So 2 trees, or 2 runs at the same time, can use 1 cache safely.
+The locks of mc23t do not cover this: they are in the git folder of 1 clone, and 2 clones have 2 such folders.
+The cache only grows. To clear it, remove the folder while no build runs. The next build fills it again.
+
+The local cache of zig stays in the tree. With no file, the global cache is in the tree too.
+The configuration of the project does not read a file of `.toolchain/config` whose name ends with `.local.toml`.
+
+With no known home folder, a tool stops: `<tool>: the home folder of the user is not known (<reason>): set HOME, or USERPROFILE on Windows`.
+
+A tool stops with one of these messages. Each one comes after the path of the settings, as `<tool>: .toolchain/config/<file>`:
+
+- `cannot be read: <error>`;
+- `is not UTF-8: <error>`;
+- `is no TOML: <error>. Write a path of Windows in '...', or with forward slashes`: a backslash in `"..."` starts an escape of TOML;
+- `holds only [build] zig_global_cache`;
+- `: zig_global_cache is a text, the path of a folder`;
+- `: zig_global_cache is empty: write the path of a folder, or remove the key`;
+- `: zig_global_cache is <path>, a relative path: write the absolute path of a folder`;
+- `: zig_global_cache names <path>, which is the home folder or in a cache folder of the user: write a folder outside them`;
+- `: zig_global_cache names <path>, which is a file and not a folder`;
+- `: zig_global_cache names <path>, and the folder cannot be made: <error>`, from `build.py`.
+
+The cases of `.toolchain/tests/cases/shared.toml` prove each of these: `.toolchain/tests/docs/shared.toml.md`.
 
 ## Cases
 

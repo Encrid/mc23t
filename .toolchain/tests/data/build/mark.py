@@ -9,8 +9,9 @@ from pathlib import Path
 MEET = 20.0
 
 log, word, wait = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+lines = Path('%s.%s.log' % (log, word))
 start = time.time()
-with open(log, 'a', encoding='utf-8') as out:
+with open(lines, 'a', encoding='utf-8') as out:
     out.write('start %s\n' % word)
 if wait == 'meet':
     mine = log.with_name('%s.%s.start' % (log.name, word))
@@ -20,7 +21,7 @@ if wait == 'meet':
         time.sleep(0.05)
 else:
     time.sleep(float(wait))
-with open(log, 'a', encoding='utf-8') as out:
+with open(lines, 'a', encoding='utf-8') as out:
     out.write('end %s\n' % word)
 with open('%s.%s' % (log, word), 'w', encoding='utf-8') as times:
     times.write('%f\n%f\n' % (start, time.time()))
