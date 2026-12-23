@@ -309,6 +309,18 @@ def shared(rewrite, home, broken):
         'yes' if 'the trees: waits for a use dumps' in said.getvalue() else 'no')
 
 
+def order(rewrite, home, broken):
+    if broken:
+        rewrite = replaced(rewrite, "'\\0'.join(path.as_posix() for path in forced)", "''")
+    for name in ('inc', 'other'):
+        (home / name / 'f.h').write_text('#define FORCED_BY_%s 1\n' % name.upper(), encoding='utf-8')
+    line, more = command(home, 'src/a.c', '-DONE'), '-I' + (home / 'other').as_posix()
+    head, tail = line[:2], ['-include', 'f.h'] + line[3:]
+    jobs = [('src/a.c', head + folders + tail) for folders in ([line[2], more], [more, line[2]])]
+    return 'a forced header keeps a tree for each order of the folders: %s' % (
+        'yes' if made(rewrite, home, jobs) == 2 else 'no')
+
+
 def slots(rewrite, home, broken):
     locks = rewrite.locks
     if broken:
@@ -591,7 +603,7 @@ KINDS = {'variants': variants, 'pasted': pasted, 'header': header, 'again': agai
          'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed, 'shared': shared, 'eachless': eachless,
          'apart': apart, 'removed': removed, 'touched': touched, 'ticks': ticks, 'unkept': unkept,
          'missing': missing, 'modes': modes, 'precompiled': precompiled,
-         'forced': forced, 'slots': slots, 'theirs': theirs}
+         'forced': forced, 'slots': slots, 'theirs': theirs, 'order': order}
 SEEDED = {'apart'}
 
 
