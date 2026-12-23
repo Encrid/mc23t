@@ -85,7 +85,11 @@
 | `ruled(path, cases)` | Stops for a group that breaks a rule of `[test] tables`: `docs/contributing/tests.md`, *Its own process*. |
 | `groups_of(config, values, folder)` | Reads and checks the groups of a folder: `tests/cases`, or `.toolchain/tests/cases` of the repository `mc23t`. |
 | `had(config, values, need)` | Tells if the machine has a need of a case: `llvm`, or `sanitize` on `x86_64-linux-gnu`. |
-| `changed(args, run, write, prepared, phases)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. With `phases`, it says the time of the preparation and of the build of the tree. |
+| `strings(item)` | Gives each text in a value of a case: a text, a list or a table. |
+| `stem(text)` | Gives the name of a file with no folder, no `{exe}` and no `.exe`. |
+| `needed_only(config, values, uses, shipped)` | Gives the configuration with only the artifacts that `uses` names, each artifact that is not a program, and what they name. With `shipped`, it keeps each shipped program. |
+| `cases_of(config, values, args)` | Gives each case of the picked groups. |
+| `changed(args, run, write, prepared, phases, uses)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. With `phases`, it says the time of the preparation and of the build of the tree. With `uses`, it builds only what they need. |
 | `scoped_exemptions(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
 | `measured(args)` | Runs the command `test --branches`, as *The branches* tells. |
 | `tallied(args)` | Runs the command `test --leaks`, as *The leaks* tells. |
@@ -108,6 +112,10 @@ Else `main` does these steps:
 
 1. It builds with `build`, which stops if the target does not run on this machine, and writes `the build took <seconds> s`. With `--toolchain`, it only calls `prepared` of `build.py`, and builds nothing.
    With `--toolchain`, the configuration has each target of `.toolchain/toolchain.toml`, so a test of the toolchain runs on each target.
+
+   It builds only what the picked cases use. It skips each test program that no picked case names.
+   A module or a library stays with what it links or reads: a scan at run time can find it.
+   With `--build`, it builds each artifact. The tree of the faults, `build/fail`, builds by the same rule for the cases with `fail`, `sweep` or `hold`.
 2. It stops if an artifact is not linked: `the cases need what is linked: <names>`.
    With `--build`, it then builds the trees of `trees_built`, writes `built <count> artifacts`, and ends.
    The line ends with `, and the trees <names>`, for example `, and the trees fail, branches`, when it built a tree. Thus a project can prove that each artifact builds, the test ones too, with no case.
