@@ -42,15 +42,18 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.platform.architecture }}
+      - name: Month
+        id: month
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
             build/zig-cache
             build/trees
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.platform.target }}-${{ hashFiles('.toolchain/tools/**') }}-${{ github.sha }}
+          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.platform.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/tools/**') }}-${{ github.sha }}
           restore-keys: |
-            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.platform.target }}-${{ hashFiles('.toolchain/tools/**') }}-
-            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.platform.target }}-
+            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.platform.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/tools/**') }}-
+            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.platform.target }}-${{ steps.month.outputs.month }}-
       - name: Runner
         run: |
           python .toolchain/tools/ci_setup.py --target ${{ matrix.platform.target }} > "$RUNNER_TEMP/runner.sh"
@@ -92,10 +95,13 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'
+      - name: Month
+        id: month
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: build/zig-cache/global
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-sanitize
+          path: build/zig-cache
+          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-sanitize-${{ steps.month.outputs.month }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: build/archives/18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78

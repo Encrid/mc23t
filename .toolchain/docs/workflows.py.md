@@ -52,15 +52,21 @@ The job `build` of `ci.yml` reads the cache of zig, and `warm.yml` and `toolchai
 Its folder is `[build] cache` of `.toolchain/toolchain.toml`.
 The job `sanitize` and the workflow `toolchain` on `x86_64-linux-gnu` also keep the archive of LLVM, 2 GB, with the key `llvm-<sha256>`. Thus a new archive gets a new key.
 
-The key is the digest of `.toolchain/toolchain.toml`, `.toolchain/graph.zig`, `.toolchain/config` and `.toolchain/runtime`, and the target.
+The key holds the digest of `.toolchain/toolchain.toml`, `.toolchain/graph.zig`, `.toolchain/config` and `.toolchain/runtime`, the target, and the month.
 These files give the version of zig, the steps of the build and the code that each build adds. A job that fails saves no cache.
 A run of a pull request can read the caches of its base branch: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching.
 Thus each pull request into `dev` starts with the cache of `warm.yml`.
 A cache that a pull request saves serves only that pull request.
 
+The step `Month` gives the month of the run in UTC, for example `2026-12`. No key and no line of `restore-keys` names another month.
+Thus a cache grows only within 1 month, and the first run of a target in each month starts with no cache.
+
 In `mc23t`, `toolchain.yml` runs on each push to `dev`, and saves the cache of each target of the toolchain.
 Thus each pull request into `dev` starts with that cache. A pull request that changes a file of the key misses it.
 Its cache also keeps `build/zig`, the fetched zig. Thus `fetch --toolchain` does not download zig again.
+
+The caches of `toolchain.yml` and of the job `sanitize` hold the whole folder of the cache of zig, with the local cache.
+The local cache holds the build runner of `graph.zig`. Thus a run does not compile the runner again before its first build.
 
 A new push to `dev` does not stop a run of `toolchain.yml` on `dev`. Only a new run of a pull request stops the older run of that pull request.
 Thus each run on `dev` that starts ends, and saves the cache of each target. A run that waits is replaced by the run of a newer push.
@@ -71,8 +77,8 @@ The cache of `warm.yml` holds the whole folder of the cache of zig, with the obj
 `ci.yml` only reads that cache. Thus a run of a pull request saves no entry of it.
 When the caches of the repository are past 10 GB, GitHub removes the oldest entries.
 
-Its key also holds the target, the digest of `.toolchain/tools` and the commit. A run takes the newest cache of its digests and target.
-If no cache has the digest of `.toolchain/tools`, a run takes the newest cache of the other digests and the target. Thus a change of a tool keeps the objects.
+Its key also holds the digest of `.toolchain/tools` and the commit. A run takes the newest cache of its digests, target and month.
+If no cache has the digest of `.toolchain/tools`, a run takes the newest cache of the other digest, the target and the month. Thus a change of a tool keeps the objects.
 
 zig keys each object by its command and the digests of its inputs.
 `rewrite.py` keys each tree by its counted flags, each file and name of its scan, `rewrite.py` and `scan.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees*.
