@@ -692,12 +692,9 @@ def sanitized(argv, values):
     return kept + SANITIZERS
 
 
-def caches_of(config, root, given=None):
-    root, found = Path(root).resolve(), {}
-    for name, path in shared.caches(shared.HERE, config['build']['cache'], given).items():
-        path = path.resolve()
-        found[name] = str(path.relative_to(root) if path.is_relative_to(root) else path)
-    return found
+def caches_of(config, given=None):
+    return {name: str(path.resolve()) for name, path in shared.caches(shared.HERE, config['build']['cache'],
+                                                                       given).items()}
 
 
 def prepared(args, here=False):
@@ -709,7 +706,7 @@ def prepared(args, here=False):
     if here and target != home:
         die('%s does not run here: build it, and test it where it runs' % target)
     given = shared.local(shared.HERE)
-    os.environ.update(caches_of(config, args.root, given))
+    os.environ.update(caches_of(config, given))
     if given:
         shared.cache_made(given)
     zig = fetch.zig_found(config['zig']) or die('zig %s is not fetched: run fetch' % config['zig']['version'])
