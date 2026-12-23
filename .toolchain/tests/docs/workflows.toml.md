@@ -13,17 +13,24 @@ The next cases write a small project into `{case}/p` with `files`: `.toolchain/p
 
 ### The full gate
 
-`.toolchain/tests/data/workflows/rules.py <root> <seeds>` checks 1 rule over generated workflows and documents.
+`.toolchain/tests/data/workflows/rules.py <root> <seeds>` checks 2 rules over generated workflows and documents.
 The rule `the full gate`: `gate_faults` names each command that checks the code and that *The full gate* does not name.
 It names only those. *The full gate* is a section of `docs/contributing/tests.md`.
-Each seed makes 64 sets of 1 or 2 workflows and a document. A command is in a step, in a block of steps, or in the gates of a matrix.
+Each seed makes 64 sets of 1 or 2 workflows and a document. A command is in a step or in a block of steps.
+
+The rule `the jobs`: `job_faults` names each gate that a target does not run, runs 2 times, or names with no step.
+Each seed makes 64 workflows of 1 to 3 targets, with 1 to 5 gates. The gates of a target are in 1 or 2 jobs. At times a target names no gate.
 
 | Row | Mode of the false input |
 | --- | --- |
-| each run of the gates of a matrix is a command of the full gate | `no-matrix` |
 | the order of the words of a command does not count | `no-order` |
 | a command ends before its first word with a variable or a placeholder | `no-stop` |
 | a command named after the section of the full gate is not in it | `whole-doc` |
 | a command named outside the section of the full gate is not in it | `no-section` |
 | analyze.py is a command of the full gate | `no-tool` |
 | only check, test and pack of project.py are commands of the full gate | `all-verbs` |
+| a gate that no job of a target runs is a fault | `no-lost` |
+| a gate that 2 jobs of a target run is a fault | `no-twice` |
+| a gate of a job that no step runs is a fault | `no-step` |
+| a target of the matrix that names no gate is a fault | `no-bare` |
+| the gates of a target can be in more than 1 job | `one-job` |
