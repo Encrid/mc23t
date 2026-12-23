@@ -6,6 +6,7 @@ Its case is a table. It runs `dump_keys.py` of `.toolchain/tests/data/dumps`, an
 For each row, the program makes a project in a folder of the case, with the headers in `inc` and `other`.
 A short Python program stands in for zig. It writes the source of each dump to `count.txt`, and gives an empty tree.
 So the count of the lines tells how many trees the run made. The locks of the row are in a folder of the case.
+The temporary folder of the row is `tmp` of the case, so the locks of the machine are in `tmp/mc23t-locks`.
 Each row names a kind. A second word cuts 1 part of `rewrite.py`, or changes the input, so the claim must fail.
 
 | Row | Claim | False variant |
@@ -19,5 +20,6 @@ Each row names a kind. A second word cuts 1 part of `rewrite.py`, or changes the
 | a header of 1 name in 2 folders keeps a tree for each order of the folders | 2 jobs with the folders `inc` and `other` in 2 orders make 2 trees. | `FOLDERS` is empty. |
 | a changed header makes a new tree | A change of `inc/a.h` makes a new tree. | `reached` gives only the source. |
 | a second run with no change dumps nothing | A second run reads the kept tree. | `kept_tree` dumps each time. |
-| a second run waits for the trees with a line | A helper holds `dumps.0`. The run writes `the trees: waits for a use dumps`, and waits. | The helper holds `other`. |
+| a second run waits for the trees with a line | A helper holds `dumps.0` of the machine. The run writes `the trees: waits for a use dumps`, and waits. | The helper holds `other`. |
+| 2 folders of locks share the dump slots of the machine | A helper holds `dumps.0` of the machine, and the run takes another `MC23T_LOCKS`. The run waits. | `machine` gives the folder of the locks. |
 | a run waits for the key that another run dumps | A helper holds `trees.<the last 2 characters of the key>`. The run writes the line of the wait for that use. | The helper holds `trees.zz`. |
