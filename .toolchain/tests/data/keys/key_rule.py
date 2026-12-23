@@ -552,7 +552,7 @@ def main():
     os.environ['MC23T_LOCKS'] = str(work / 'locks')
     # The temporary folder is of the case too, so the locks of the machine are in work/tmp/mc23t-locks.
     (work / 'tmp').mkdir(parents=True, exist_ok=True)
-    tempfile.tempdir = str(work / 'tmp')
+    tempfile.tempdir = os.environ['MC23T_MACHINE'] = str(work / 'tmp')
     rows = [line.strip() for line in sys.stdin]
     modes, names = {}, None
     for mode in dict.fromkeys(rows):

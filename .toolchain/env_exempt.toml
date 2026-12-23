@@ -19,6 +19,10 @@ name = "MC23T_LOCKS"
 why = "the machine can name the folder of the locks; a case sets it to keep its locks apart"
 
 [[read]]
+name = "MC23T_MACHINE"
+why = "a case names the folder of the dump slots, so that it keeps out of the slots of the machine"
+
+[[read]]
 name = "LOCALAPPDATA"
 why = "shared.py refuses a zig_global_cache in the cache folder of the user on Windows; the machine sets it"
 
