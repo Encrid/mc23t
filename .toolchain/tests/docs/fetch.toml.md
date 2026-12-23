@@ -43,7 +43,7 @@ It writes `seed <n>: the <rule>: sample <n>: <fault>` for each input that breaks
 Then it writes `the reach of <kind>: <n>`, the count of the inputs of each kind, and `the <rule>: <n> seeds, <n> fail`.
 The input of each row is `kept`, and its false input is a mode that cuts 1 part of the tool in memory.
 A run with a cut stops at the first input that breaks the rule, so each false row runs only the inputs that it needs.
-The program writes the answer of `kept` into a file beside the file of the seeds, with a key of the tool text and the seeds. The other worlds of the same run read that file, and do not run `kept` again. If a world cannot read or write that file while a different world writes it, the world uses its own answer.
+In a world of `test --break`, the program writes the answer of `kept` into a file beside the file of the seeds, with a key of the tool text and the seeds. The other worlds of the same run read that file, and do not run `kept` again. This is so only when `kept` is the first answer of the world. Thus the run as written, its rounds and copies, the reverse order, and a `kept` after a cut still run `kept`. If a world cannot read or write that file while a different world writes it, the world uses its own answer.
 A row claims 0 faults and a reach of 1 or more for the kinds of its part. Each kind that a rule counts has a row that claims it.
 The program writes `the cut <mode> finds no text of <tool> to change` if the tool does not hold that part exactly 1 time. Then the false row passes, and `test --break` names it.
 A row with the same code as an earlier row writes the lines of that row again, and does not run the rule again.
@@ -222,7 +222,7 @@ With no `sh` on the path, it runs `git hook run commit-msg -- msg.txt`.
 The rule, as the table of *The hook* tells: no `commits.py`, and no `--message`, each pass and write their line. A Python that is not there stops with its line.
 Else the hook runs `commits.py` with `--hook` if it holds `'--hook'`, else with `--message`, with `-E -s`, and ends with its status.
 Then the rule takes the text that the hook looks for from `HOOK`. It writes `the shipped commits.py: ...` if the `commits.py` of mc23t does not hold it.
-A run with a cut runs the hook only for the states of its kinds in the table, as only these states can change.
+A run with a cut runs the hook only for the states of its kinds in the table, as these states show its fault in each seed.
 
 | Mode of the false input | Cut | Kinds |
 | --- | --- | --- |

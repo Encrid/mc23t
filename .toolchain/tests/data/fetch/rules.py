@@ -720,9 +720,10 @@ def main():
                 print('the cut %s finds no text of fetch.py to change' % mode)
             text = text.replace(old, new)
         if text not in memo:
-            memo[text] = ran(text, tools, rule, seeds, work, mode in CUTS) if mode in CUTS else remembered(
-                seeds_file.parent / ('kept_%s_%s.txt' % (rule, hashlib.sha256((text + repr(seeds)).encode()).hexdigest()
-                                                           [:16])), lambda: ran(text, tools, rule, seeds, work, False))
+            shared = mode not in CUTS and not memo and any(part.startswith('world_') for part in work.parts)
+            key = hashlib.sha256((text + repr(seeds)).encode()).hexdigest()[:16]
+            memo[text] = remembered(seeds_file.parent / ('kept_%s_%s.txt' % (rule, key)), lambda: ran(
+                text, tools, rule, seeds, work, False)) if shared else ran(text, tools, rule, seeds, work, mode in CUTS)
         print(memo[text], end='')
         print('row %d done' % number, flush=True)
 
