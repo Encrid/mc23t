@@ -23,6 +23,8 @@ In a run with `--part` or `--group`, `check_messages` reads only the files that 
 
 The format is the first string of the arguments of the call. If more strings follow it directly, the format is all the strings together.
 `messages.py` changes the escapes `\"`, `\n` and `\\` to their characters, and removes the white space at the start and at the end.
+
+It reads the escapes from left to right, in 1 pass. Thus `\\n` gives a backslash and `n`. It keeps a different escape, such as `\t`, as it is.
 A call with no string gives no message, for example the definition of the writer.
 
 A conversion of the format, for example `%s` or `%d`, matches any text on the line.
