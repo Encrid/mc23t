@@ -430,7 +430,8 @@ def staged(out, done):
     for _, mine, missing in done:
         output = Path(mine['output'])
         stage = out / STAGE / output.resolve().relative_to(out)
-        if not missing and stage.is_file() and (not output.is_file() or output.read_bytes() != stage.read_bytes()):
+        if (not missing and stage.is_file() and (stage, output) not in moves
+                and (not output.is_file() or output.read_bytes() != stage.read_bytes())):
             moves.append((stage, output))
     times = []
     for stage, output in moves:
