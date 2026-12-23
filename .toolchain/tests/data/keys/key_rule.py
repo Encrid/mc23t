@@ -36,8 +36,8 @@ from pathlib import Path
 # counts no -D for the headers of zig, leading counts only a name with a leading _ and NDEBUG for them, forced finds
 # no forced header, forms finds only -include, after reads no -idirafter folder, embed sees no #embed, embeddir
 # reads no --embed-dir folder, probesize keeps no digest of a file of __has_embed, literal finds no value of a macro,
-# quoted reads a comment mark in quotes, given sees no -D of a macro, blind sees no include of a macro that only
-# another file defines, comments finds no comment, and pch reads no -include-pch.
+# quoted reads a comment mark in quotes, given sees no -D of a macro, blind checks the values of a macro against
+# all the files that include it and not each file, comments finds no comment, and pch reads no -include-pch.
 MACRO_NAMES = ('M1', 'M2', 'M3')
 UNUSED = ('U0', 'U1', 'U2')
 CODE = ('-fvisibility=hidden', '-falign-functions=16', '-falign-loops=16')
@@ -71,7 +71,7 @@ KINDS = {
     'assert': {'other': ('other', None)},
     'winapi': {'other': ('other', None)},
     'macro': {'other': ('other', None), 'given': ('other', None), 'unset': ('same', 'share'),
-              'twice': ('other', None), 'blind': ('other', None)},
+              'twice': ('other', None), 'blind': ('other', None), 'guarded': ('other', None)},
     'pch': {'header': ('other', None)},
     'spelled': {'digraph': ('other', None), 'spliced': ('other', None)},
     'own': {'same': ('same', 'split')},
@@ -152,11 +152,14 @@ def drawn(draw, home, kind, edge):
                    'given': ['#ifndef NAMED', '#define NAMED "named.h"', '#endif', '#include NAMED'],
                    'unset': ['/*', '#define UNSET_H OTHER_H', '*/', '#ifdef UNSET_H', '#include UNSET_H', '#endif'],
                    'twice': ['#define TWICE "tw.h"', '#include TWICE'],
-                   'blind': ['#define BLIND "b.h"', '#include BLIND', '#include "deep/x.h"']}[edge]
-    if kind == 'macro' and edge == 'blind':
-        # deep/x.h includes BLIND with no value of its own, so its "b.h" is deep/b.h, from its own folder.
+                   'blind': ['#define BLIND "b.h"', '#include BLIND', '#include "deep/x.h"'],
+                   'guarded': ['#define BLIND "b.h"', '#include BLIND', '#include "deep/x.h"']}[edge]
+    if kind == 'macro' and edge in ('blind', 'guarded'):
+        # deep/x.h includes BLIND of the source, so its "b.h" is deep/b.h, from its own folder. With guarded, it
+        # has a value of its own too, in a branch that the compile skips.
         write(home / 'inc' / 'b.h', 'int b_inc;\n')
-        write(home / 'src' / 'deep' / 'x.h', '#include BLIND\n')
+        guard = '#ifndef BLIND\n#define BLIND "a.h"\n#endif\n' if edge == 'guarded' else ''
+        write(home / 'src' / 'deep' / 'x.h', guard + '#include BLIND\n')
         write(home / 'src' / 'deep' / 'b.h', 'int b_deep;\n')
     if kind == 'pch':
         write(home / 'pre.h', '#define PRE 1\nint pre_h;\n')
@@ -271,7 +274,7 @@ def changed(draw, home, kind, edge, line):
         return line[:at] + ['-Ialt', '-Iinc'] + line[at + 2:], None
     if kind == 'macro':
         return line, {'other': 'inc/named.h', 'given': 'inc/given.h', 'unset': 'sys/orphan.h',
-                      'blind': 'src/deep/b.h'}[edge]
+                      'blind': 'src/deep/b.h', 'guarded': 'src/deep/b.h'}[edge]
     if kind == 'pch':
         return line, 'pre.h'
     if kind == 'spelled':
@@ -517,7 +520,7 @@ def cut(rewrite, scan, mode):
         rewrite.scan = replaced(scan, '    if names.keys() & {one.group()',
                                 '    if False and names.keys() & {one.group()')
     if mode == 'blind':
-        rewrite.scan = replaced(scan, 'update(values or {None})', 'update(values)')
+        rewrite.scan = replaced(scan, 'for own in owns for path', 'for own in [frozenset().union(*owns)] for path')
     if mode == 'comments':
         scan.COMMENT = re.compile(rb'((?!))')
     if mode == 'pch':

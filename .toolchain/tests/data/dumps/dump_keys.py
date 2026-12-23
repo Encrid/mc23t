@@ -91,8 +91,8 @@ def neutral(rewrite, home, broken):
 
 def unscanned(rewrite, home, broken):
     if broken == 'values':
-        rewrite.scan = replaced(rewrite.scan, '    return any(not set(found) <= values',
-                                '    return False and any(not set(found) <= values')
+        rewrite.scan = replaced(rewrite.scan, '    return any(not set(values_of(name, path, memo)) <= own',
+                                '    return False and any(not set(values_of(name, path, memo)) <= own')
     elif broken:
         kept = rewrite.kept_tree
         rewrite.kept_tree = lambda root, folder, key, line: kept(root, folder, key.removeprefix(rewrite.UNSCANNED),
