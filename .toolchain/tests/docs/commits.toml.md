@@ -1,7 +1,25 @@
 # .toolchain/tests/cases/commits.toml
 
 The group `commits` checks `.toolchain/tools/commits.py`.
-Each case runs `.toolchain/tests/data/commits/commit.py`, which makes a git repository with some commits, then runs `commits.py` on it.
+
+The first case is a rule case: `.toolchain/tests/data/commits/rules.py <root> <mode> <seeds>`.
+For each seed, it makes 64 messages with xorshift: a type of `[commits] types`, `feature` or `Fix`; a scope `sum`, `a-b`, none, `a b` or `a(b`; a first word of `[commits] verbs`, `the` or `Correct`; up to `[commits] words` + 3 words; at times a character that is not ASCII, a line with no type, or a second line.
+The rule: `faults` gives the faults of the stated form, in this order, and no other. A second line gives `the message has more than 1 line`. A first line that is not `type(scope): description`, with a scope of no spaces and no parentheses, gives `the line is not type(scope): description`; else a type that is not in `[commits] types` gives `the type <type> is not in the list`. A description of more words than `[commits] words` gives `the description has <n> words, and <words> is the most`. The first character that is not ASCII gives `the message has a character that is not ASCII: U+<hex>`. A first word that is not in `[commits] verbs` or `added_verbs` gives `the description starts with '<word>', which is not a verb of [commits] verbs`.
+It writes `seed <n>: the messages: <message> gives <faults>, not <faults>` for each fault, then `the messages: <n> seeds, <n> fail`.
+Each other mode cuts 1 part of `commits.py` and stops if `commits.py` no longer holds that part. The false variant is `no-type`: `faults` does not check the type.
+
+| Mode | Cut |
+| --- | --- |
+| `no-lines` | No check of a second line. |
+| `no-form` | The pattern of the line takes a line with no `type(scope): `. |
+| `no-type` | No check of the type. |
+| `scope-space` | The scope can hold spaces. |
+| `no-scope` | The scope can be absent. |
+| `no-words` | 1 more word than `[commits] words` passes. |
+| `no-ascii` | No check of the characters. |
+| `no-verb` | No check of the first word. |
+
+The cases of a repository run `.toolchain/tests/data/commits/commit.py`, which makes a git repository with some commits, then runs `commits.py` on it.
 
 ```sh
 python .toolchain/tests/data/commits/commit.py <folder> <message> ... -- <command> ...
@@ -38,18 +56,11 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 
 | Case | Claim | False variant |
 | --- | --- | --- |
-| a message with a body | The message is `fix(sum): correct the sum`, an empty line and `The sum was wrong.`. `commits.py` writes `the message has more than 1 line`. | The message is `fix(sum): correct the sum`. |
-| a line of a different form | The message is `Correct the sum`. `commits.py` writes `the line is not type(scope): description`. | The message is `fix(sum): correct the sum`. |
-| a type that is not in the list | The message is `feature(sum): add the sum`. `commits.py` writes `the type feature is not in the list`. | The message is `feat(sum): add the sum`. |
-| a scope | The message is `fix(sum): correct the sum`. `commits.py` ends with 0. | The scope is `the sum`, with a space. |
-| a description with too many words | The description has 21 words. `commits.py` writes `the description has 21 words, and 20 is the most`. | The description has 20 words. |
 | a range of commits | The messages are `Correct the sum`, then `fix(sum): correct the sum`. With `--commits HEAD`, `commits.py` writes `the line is not type(scope): description`. | No `--commits`. Thus `commits.py` checks the last commit only. |
 | a range that git does not know | With `--commits nowhere`, `commits.py` stops: `git log nowhere:`. | `--commits HEAD`. |
 | a folder with no repository | `commits.py` runs on `{case}/plain`, a folder with no repository of its own. It writes `no fault in 0 commits`. | `commits.py` runs on a repository with the commit `fix(sum): correct the sum`. |
 | a repository with no commit | `commit.py` gets no message. `commits.py` writes `no fault in 0 commits`. | `commit.py` gets the message `fix(sum): correct the sum`. |
 | a branch from dev, with a bad commit before its last one | `commit.py` makes `fix(sum): start the sum` on `dev`, then the branch `topic` with `Correct the sum` and `fix(sum): correct the sum`. `commits.py` checks the 2 commits of the branch, and writes `the line is not type(scope): description` and `faults: 1`. | All 3 commits are on `dev`. Thus `commits.py` checks only the last commit. |
-| a line with no scope | The message is `fix: correct the sum`. `commits.py` writes `the line is not type(scope): description`. | The message is `fix(sum): correct the sum`. |
-| a description that does not start with a verb | `fix(sum): the sum is right`: the fault of the first word `the`. | `fix(sum): correct the sum`. |
 | a pull request with the title and the headings of the guide | `good.json`: `no fault in 1 pull request`. | `title.json`. |
 | a pull request with a title of a different form | `title.json`: `the title: the line is not type(scope): description`. | `good.json`. |
 | a pull request with no heading Cases | `missing.json`: `the description has no heading ## Cases`. | `good.json`. |
@@ -59,7 +70,6 @@ The author of the commits is `c23`, with the address `c23@example.com`.
 | a branch from the work branch checks only its own commits | The same `main`. A branch from `dev` with 1 good commit: `no fault in 1 commits`. | Its commit is `Correct the sum`: a fault. |
 | a pull request with a character that is not ASCII in its description | `wide.json`: `the description line 3 has a character that is not ASCII: U+2019`. | `good.json`. |
 | a pull request with lines of attribution in its description | `footer.json`: line 13 for `Generated with [`, and line 15 for `claude.ai/code/`, 2 faults. | `good.json`. |
-| a commit message with a character that is not ASCII | The message `fix(sum): correct the sum<U+2019>s part`: `the message has a character that is not ASCII: U+2019`. | The message `fix(sum): correct the part of the sum`. |
 | a trailer Co-Authored-By in the description, with other spaces and hyphens | `Co-authored-by : A <a@example.com>`: line 12, `Co-Authored-By`. | `Co-authors were not asked.` |
 | a line Claude-Session in the description | `Claude-Session: https://example.com/1`: line 12. | `The Claude session was short.`, in the middle of a sentence. |
 | a line of attribution in another case, after the marks of markdown | `> generated WITH [the tool](...)`: line 12, `Generated with [`. | `> generated with zig`, with no `[`. |

@@ -1,32 +1,9 @@
 [[case]]
-name = "a message with a body"
-run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum\n\nThe sum was wrong.", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
-claims = { status_not = 0, has = ["the message has more than 1 line"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
-
-[[case]]
-name = "a line of a different form"
-run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "Correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
-claims = { status_not = 0, has = ["the line is not type(scope): description"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
-
-[[case]]
-name = "a type that is not in the list"
-run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "feature(sum): add the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
-claims = { status_not = 0, has = ["the type feature is not in the list"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "feat(sum): add the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
-
-[[case]]
-name = "a scope"
-run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
-claims = { status = 0 }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(the sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
-
-[[case]]
-name = "a description with too many words"
-run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): add one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
-claims = { status_not = 0, has = ["the description has 21 words, and 20 is the most"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): add one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
+name = "for each generated commit message, faults of commits.py names each fault of the stated form, in order, and only those"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/rules.py", "{root}", "kept", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, matches = ["the messages: [0-9]+ seeds, 0 fail"] }
+false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/rules.py", "{root}", "no-type", "{seeds}"] }
 
 [[case]]
 name = "a range of commits"
@@ -58,18 +35,6 @@ name = "a branch from dev, with a bad commit before its last one"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "+topic", "Correct the sum", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
 claims = { status_not = 0, has = ["the line is not type(scope): description", "faults: 1"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): start the sum", "Correct the sum", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
-
-[[case]]
-name = "a line with no scope"
-run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix: correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
-claims = { status_not = 0, has = ["the line is not type(scope): description"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
-
-[[case]]
-name = "a description that does not start with a verb"
-run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): the sum is right", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
-claims = { status_not = 0, has = ["the description starts with 'the', which is not a verb of [commits] verbs"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
 
 [[case]]
 name = "a pull request with the title and the headings of the guide"
@@ -124,12 +89,6 @@ name = "a pull request with lines of attribution in its description"
 run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/footer.json"]
 claims = { status = 1, line = ["the description line 13 is a line of attribution: Generated with [", "the description line 15 is a line of attribution: claude.ai/code/", "faults: 2"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--event", "{root}/.toolchain/tests/data/commits/good.json"] }
-
-[[case]]
-name = "a commit message with a character that is not ASCII"
-run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum\u2019s part", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"]
-claims = { status_not = 0, has = ["the message has a character that is not ASCII: U+2019"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the part of the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
 
 [[case]]
 name = "a trailer Co-Authored-By in the description, with other spaces and hyphens"
