@@ -126,6 +126,7 @@ Else `main` does these steps:
 5. With `--part`, it keeps only the groups of the named parts. With `--group`, it keeps only the named groups. With `-k`, it keeps only the cases whose name contains the text.
    `-k` picks only in the groups that `--part` and `--group` keep. A text that no case of these groups has stops the run.
 
+   `-k` never adds a group. Thus a run that names its groups never runs more than these groups, and a hold keeps its cap.
    `-k` can come more than 1 time: a case is picked if its name contains one of the texts. Thus 1 run picks the cases of many texts, and pays the build and the trees 1 time.
    With `--seeds`, it adds the random seeds to each rule case: *Rule cases*.
 6. If a case states `fail` or `sweep`, it makes the run `fail`: *A changed run*, with `failed` of `fail.py`.
