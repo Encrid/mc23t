@@ -1,14 +1,160 @@
 [[case]]
+name = "for each generated project and run, the values, the jobs, the config, the tags and the paths of the macros are those of the model"
+run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "values", "{case}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "a variable that has no value stops the build", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of no-variable: [1-9][0-9]*"] }, false = "no-variable-check" },
+    { name = "the files of .toolchain/config merge into the config", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of config-list: [1-9][0-9]*", "the reach of config-valid: [1-9][0-9]*"] }, false = "no-config" },
+    { name = "a build for debugging writes into the folder of the target with -debug", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of debug: [1-9][0-9]*"] }, false = "no-debug-folder" },
+    { name = "the variable toolchain names the toolchain of the tools", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of out-default: [1-9][0-9]*"] }, false = "no-toolchain" },
+    { name = "a build for debugging takes the values of [debug]", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of debug: [1-9][0-9]*"] }, false = "no-debug-values" },
+    { name = "--set gives a variable its value", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of set: [1-9][0-9]*"] }, false = "no-set" },
+    { name = "a run with no free memory runs 1 job", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of jobs-1: [1-9][0-9]*"] }, false = "jobs-floor" },
+    { name = "the free memory divides the jobs", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of jobs-free: [1-9][0-9]*"] }, false = "jobs-free" },
+    { name = "a job_memory that is not a count of bytes above 0 is refused", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of memory-bad: [1-9][0-9]*"] }, false = "jobs-memory" },
+    { name = "a free memory that is not a count of bytes is refused", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of free-bad: [1-9][0-9]*"] }, false = "free-parse" },
+    { name = "the cache of zig is a path from the folder of the project", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of cache-in: [1-9][0-9]*"] }, false = "cache-whole" },
+    { name = "the SDK of macOS on a host that is not a Mac is refused", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of sdk-linux: [1-9][0-9]*"] }, false = "sdk-host" },
+    { name = "an xcrun that does not start is refused", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of sdk-gone: [1-9][0-9]*"] }, false = "sdk-start" },
+    { name = "an xcrun that fails or gives no path is refused, and the path of xcrun is the SDK", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of sdk-failed: [1-9][0-9]*", "the reach of sdk-empty: [1-9][0-9]*", "the reach of sdk-path: [1-9][0-9]*"] }, false = "sdk-path" },
+    { name = "a variable with no value gives the reason of the variable", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of unset: [1-9][0-9]*"] }, false = "no-unset" },
+    { name = "a list variable as an item gives its items", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of splice: [1-9][0-9]*"] }, false = "no-splice" },
+    { name = "a list variable inside a text is refused", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of list-in-text: [1-9][0-9]*"] }, false = "no-list-check" },
+    { name = "a variable in the value of a variable expands too", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of nested: [1-9][0-9]*"] }, false = "no-recurse" },
+    { name = "a file in a folder of .toolchain/config merges too", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of config-sub: [1-9][0-9]*"] }, false = "no-subfolders" },
+    { name = "a list of tables in 2 files joins", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of config-list: [1-9][0-9]*"] }, false = "no-list-join" },
+    { name = "a key in 2 files of config is refused", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of config-clash: [1-9][0-9]*", "the reach of toolchain-clash: [1-9][0-9]*"] }, false = "no-clash" },
+    { name = "a local file of config other than the file of the machine is refused", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of local: [1-9][0-9]*"] }, false = "no-local" },
+    { name = "a project with no targets is refused", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of no-targets: [1-9][0-9]*"] }, false = "no-targets" },
+    { name = "a target in [project] targets that the toolchain does not have is refused", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of unknown-target: [1-9][0-9]*"] }, false = "no-unknown-target" },
+    { name = "a target 2 times in [project] targets is refused", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of twice-target: [1-9][0-9]*"] }, false = "no-twice-target" },
+    { name = "a tag that is not the tag of a release is refused", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of tag-bad: [1-9][0-9]*"] }, false = "tag-form" },
+    { name = "the tag of a part names the part", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of tag-part: [1-9][0-9]*"] }, false = "tag-part" },
+    { name = "a module gets the defaults of [module]", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of module-default: [1-9][0-9]*"] }, false = "no-defaults" },
+    { name = "a variant of a module is a module too", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of variant: [1-9][0-9]*"] }, false = "no-variants" },
+    { name = "the path of a library starts from its folder", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of path-folder: [1-9][0-9]*"] }, false = "path-folder" },
+    { name = "the macro of a library with a dash in its name has an underscore in place of the dash", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of path-dash: [1-9][0-9]*"] }, false = "path-name" },
+]
+
+[[case]]
+name = "for each generated kind of steps, build.py --one does each step as the model does, and each leb128 count reads back"
+run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "steps", "{case}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "a step with contains stops the build when the output does not hold the text", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of contains-pass: [1-9][0-9]*", "the reach of contains-fail: [1-9][0-9]*"] }, false = "no-contains" },
+    { name = "a step with section adds the section with its name and its leb128 size", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of section: [1-9][0-9]*"] }, false = "no-section" },
+    { name = "an unstamped artifact gets no section", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of unstamped: [1-9][0-9]*"] }, false = "no-unstamped" },
+    { name = "a count of 128 or more takes more than 1 byte of leb128", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of leb-128: [1-9][0-9]*", "the reach of leb-wide: [1-9][0-9]*"] }, false = "leb-short" },
+    { name = "a step with copy copies the file", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of copy: [1-9][0-9]*"] }, false = "no-copy" },
+    { name = "a step with rename renames the work file to the output", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of rename: [1-9][0-9]*"] }, false = "no-rename" },
+    { name = "steps that write no output stop the build", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of wrote: [1-9][0-9]*"] }, false = "no-wrote" },
+    { name = "a step that runs in a folder that is not there stops the build", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of cwd-gone: [1-9][0-9]*"] }, false = "no-cwd" },
+    { name = "a step that runs in a folder gets whole paths of its files", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of cwd-there: [1-9][0-9]*"] }, false = "cwd-paths" },
+    { name = "a step with a key that a step does not have is refused", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of bad-key: [1-9][0-9]*"] }, false = "no-known" },
+]
+
+[[case]]
+name = "for each generated fault of a project or a run, build.py stops with its text, and writes nothing after its stage"
+run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "refusals", "{case}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "a target that the toolchain does not have is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of target: [1-9][0-9]*"] }, false = "no-target-check" },
+    { name = "a zig that is not fetched is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of nozig: [1-9][0-9]*"] }, false = "no-zig-check" },
+    { name = "a built-in variable in [variables] is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of builtin: [1-9][0-9]*"] }, false = "no-builtin" },
+    { name = "a --set of a variable that [variables] does not have is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of set: [1-9][0-9]*"] }, false = "no-set-check" },
+    { name = "a count of jobs of 0 is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of jobs-zero: [1-9][0-9]*"] }, false = "jobs-zero" },
+    { name = "a job_memory of 0 is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of memory: [1-9][0-9]*"] }, false = "no-memory-check" },
+    { name = "a tool that is not there is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of tool: [1-9][0-9]*"] }, false = "no-tool-check" },
+    { name = "a part that states no name, folder, uses or third_party is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of part-key: [1-9][0-9]*"] }, false = "no-part-key" },
+    { name = "a key that a part does not have is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of part-extra: [1-9][0-9]*"] }, false = "no-part-known" },
+    { name = "a part that the project does not have, in --part or in uses, is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of part-uses: [1-9][0-9]*", "the reach of part-arg: [1-9][0-9]*"] }, false = "no-part-name" },
+    { name = "an artifact or a table of [compose] with no part, in a project with parts, is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of no-part: [1-9][0-9]*", "the reach of compose-part: [1-9][0-9]*"] }, false = "no-part-stated" },
+    { name = "an artifact of a part that [parts] does not have is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of bad-part: [1-9][0-9]*"] }, false = "no-part-known-of" },
+    { name = "parts that use each other are refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of cycle: [1-9][0-9]*"] }, false = "no-cycle" },
+    { name = "the tag of the project in a project with parts is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of tag-project: [1-9][0-9]*"] }, false = "no-tag-project" },
+    { name = "sources that match no file are refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of sources: [1-9][0-9]*"] }, false = "no-sources-check" },
+    { name = "a link that is not there is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of link: [1-9][0-9]*"] }, false = "no-link-check" },
+    { name = "an input that no artifact before it makes is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of reads: [1-9][0-9]*"] }, false = "no-reads-check" },
+    { name = "an input with the name of a file in the folder of a source is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of shadow: [1-9][0-9]*"] }, false = "no-shadow" },
+    { name = "2 inputs with the same name are refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of twice: [1-9][0-9]*", "the reach of twice-case: [1-9][0-9]*"] }, false = "no-twice" },
+    { name = "2 inputs whose names differ only in case are refused on each host", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of twice-case: [1-9][0-9]*"] }, false = "case-twice" },
+    { name = "a made header of -include or -imacros, in each form, is refused for a kind with a step that hides it", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of forced: [1-9][0-9]*", "the reach of forced-joined: [1-9][0-9]*", "the reach of forced-long: [1-9][0-9]*"] }, false = "no-forced" },
+    { name = "a made header of a flag joined to its name, or of a long flag, is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of forced-joined: [1-9][0-9]*", "the reach of forced-long: [1-9][0-9]*"] }, false = "forced-short" },
+    { name = "a made header of --include or --imacros, apart or with =, is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of forced-long: [1-9][0-9]*"] }, false = "forced-long" },
+    { name = "2 artifacts that make the same file are refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of clash: [1-9][0-9]*", "the reach of clash-test: [1-9][0-9]*"] }, false = "no-clash" },
+    { name = "2 test artifacts of 2 parts that make the same file are refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of clash-test: [1-9][0-9]*"] }, false = "clash-tests" },
+    { name = "a --leave of a file that the deliverable does not hold is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of leave: [1-9][0-9]*"] }, false = "no-leave-check" },
+    { name = "a folder of third_party with no licence is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of license: [1-9][0-9]*"] }, false = "no-license-check" },
+]
+
+[[case]]
+name = "for each generated project, build.py gives zig the graph of the model, and keeps each spec that did not change"
+run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "graph", "{case}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "a build skips the test artifacts", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of test-skipped: [1-9][0-9]*"] }, false = "tests-built" },
+    { name = "a build makes each part after the parts that it uses", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of parts-order: [1-9][0-9]*"] }, false = "no-rank" },
+    { name = "a build of a part makes the parts that it uses, and their uses", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of part-needed: [1-9][0-9]*"] }, false = "no-needed" },
+    { name = "a build of a part makes no other part", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of part-filter: [1-9][0-9]*"] }, false = "no-part-filter" },
+    { name = "an artifact waits for the artifact that it links", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of link-made: [1-9][0-9]*"] }, false = "no-made-link" },
+    { name = "a made input is a folder of the step", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of input-folder: [1-9][0-9]*"] }, false = "inputs-not-folder" },
+    { name = "the step of an artifact takes its sources as inputs, and not as arguments", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of built-main: [1-9][0-9]*"] }, false = "sources-as-files" },
+    { name = "each compile writes its file of deps, so a changed header builds the artifact again", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of built-main: [1-9][0-9]*"] }, false = "no-deps" },
+    { name = "2 artifacts with 1 name and 2 outputs each have their own spec", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of made-source: [1-9][0-9]*"] }, false = "work-by-name" },
+    { name = "zig build gets the count of jobs", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of built-main: [1-9][0-9]*"] }, false = "no-jobs-flag" },
+    { name = "a build with staged outputs installs them into the stage", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of staged-move: [1-9][0-9]*"] }, false = "no-stage" },
+    { name = "a build with staged outputs moves them into place after zig build", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of staged-move: [1-9][0-9]*"] }, false = "no-move" },
+    { name = "an artifact for a different target takes the values of its target", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of target-other: [1-9][0-9]*"] }, false = "no-target-values" },
+    { name = "a source in the output folder is a made file, and not a file of the root", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of made-source: [1-9][0-9]*"] }, false = "no-made-source" },
+    { name = "a test artifact with a link that is not there compiles, and is not linked", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of unlinked: [1-9][0-9]*"] }, false = "no-unlinked" },
+    { name = "an artifact of Windows takes its runtime files as inputs", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of runtime: [1-9][0-9]*"] }, false = "no-runtime" },
+    { name = "a flag --include-directory= adds only a folder, and a kind with a step that hides the inputs is taken", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of hid-plain: [1-9][0-9]*"] }, false = "forced-prefix" },
+    { name = "2 shipped artifacts of 2 parts can make the same file", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of shipped-same: [1-9][0-9]*"] }, false = "clash-parts" },
+    { name = "a second build keeps an input that is in the folder of a made source", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of self-input: [1-9][0-9]*"] }, false = "no-self" },
+    { name = "an unchanged spec keeps its file and its time", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "spec-always" },
+    { name = "a change of the free memory changes no spec", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "spec-jobs" },
+    { name = "a change of a value of a step changes its spec", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "spec-values" },
+    { name = "an unchanged graph keeps its file and its time", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "graph-always" },
+    { name = "2 artifacts that do not wait for each other have no edge between them", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of link-file: [1-9][0-9]*"] }, false = "wait-all" },
+    { name = "a made header of -include builds when each step of the kind has {inputs}", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of forced-made: [1-9][0-9]*"] }, false = "hides-always" },
+    { name = "2 shipped artifacts that make the same file move it into its place one time, with staged outputs", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of staged-same: [1-9][0-9]*"] }, false = "stage-twice" },
+]
+
+[[case]]
+name = "for each generated project, the deliverables, the zips, the joins and the check of the paths are those of the model"
+run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "deliver", "{case}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "a file that --leave names is not in the deliverable", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of leave: [1-9][0-9]*"] }, false = "no-leave" },
+    { name = "the proof links the files of [package] link", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of proof: [1-9][0-9]*"] }, false = "no-proof-link" },
+    { name = "the proof includes the folders of [package] include", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of proof: [1-9][0-9]*"] }, false = "no-proof-include" },
+    { name = "the proof includes each folder in the include folder of the deliverable", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of proof: [1-9][0-9]*"] }, false = "no-proof-subs" },
+    { name = "the headers of a table go into the folder into", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of compose-into: [1-9][0-9]*"] }, false = "compose-into" },
+    { name = "the headers of a table start from its folder from", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of views: [1-9][0-9]*"] }, false = "compose-from" },
+    { name = "the readme of a part is in its deliverable", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of part-views: [1-9][0-9]*"] }, false = "no-readme" },
+    { name = "the deliverable of a part holds the licences of its own third_party", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of part-views: [1-9][0-9]*"] }, false = "part-third-party" },
+    { name = "a project with parts has a deliverable for each part", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of part-views: [1-9][0-9]*"] }, false = "no-views" },
+    { name = "the deliverable of a part holds only the artifacts of that part", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of part-views: [1-9][0-9]*"] }, false = "part-view-artifacts" },
+    { name = "each file of a deliverable keeps its mode", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of views: [1-9][0-9]*"] }, false = "no-mode" },
+    { name = "the files of beside are next to the output", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of beside: [1-9][0-9]*"] }, false = "no-beside" },
+    { name = "a deliverable that holds a path of its machine is refused", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of leak-root: [1-9][0-9]*"] }, false = "no-leak" },
+    { name = "a deliverable that holds the build folder is refused", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of leak-build: [1-9][0-9]*"] }, false = "leak-build" },
+    { name = "a join makes one zip with a folder for each target", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of join-all: [1-9][0-9]*"] }, false = "join-folder" },
+    { name = "a join keeps the mode of each file", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of join-all: [1-9][0-9]*"] }, false = "join-mode" },
+    { name = "a join with the zip of a target missing is refused", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of join-missing: [1-9][0-9]*"] }, false = "join-missing" },
+    { name = "a join with no part joins nothing", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of join-none: [1-9][0-9]*"] }, false = "join-every" },
+]
+
+[[case]]
 name = "a program linked with a library"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out"]
 claims = { status = 0, line = ["greeter_static: as written", "greeter: 2 cases: 2 as written"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--break"] }
-
-[[case]]
-name = "a variant without its section"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--set", "said=first,second"]
-claims = { status_not = 0, has = ["plain.txt does not hold 'first,second'"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out"] }
 
 [[case]]
 name = "a build for debugging"
@@ -21,163 +167,6 @@ name = "a package in a zip"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack"]
 claims = { status = 0, line = ["{case}/out/built-{target}.zip", "greet{library}", "greet_static.a", "include/greet.h", "include/sub/extra.h", "LICENSES/AGPL-3.0-only.txt", "third_party/sample/license", "package proof: built ran"], matches_not = ["(?m)^greeter_static/"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "LICENSES/AGPL-3.0-only.txt"] }
-
-[[case]]
-name = "a file that --leave names is not in the deliverable and not in the zip"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "LICENSES/AGPL-3.0-only.txt"]
-claims = { status = 0, line = ["{case}/out/built-{target}.zip", "third_party/sample/license", "package proof: built ran"], matches_not = ["(?m)^LICENSES/"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--leave", "third_party/sample/license"] }
-
-[[case]]
-name = "a --leave of a file that the deliverable does not hold is refused"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--leave", "none.txt"]
-claims = { status = 1, has = ["build.py: --leave none.txt: the deliverable holds no none.txt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--leave", "LICENSES/AGPL-3.0-only.txt"] }
-
-[[case]]
-name = "the proof links the files of [package] link"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack"]
-claims = { status = 0, line = ["package proof: built ran"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--set", "outside={case}/none.c"] }
-
-[[case]]
-name = "the proof includes the folders of [package] include"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack"]
-claims = { status = 0, line = ["package proof: built ran"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out", "--pack", "--set", "outside_include={case}/none"] }
-
-[[case]]
-name = "a build skips the test artifacts"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out"]
-claims = { status = 0, has = ["greet_static.a"], lacks = ["greeter_static"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/built", "--out", "{case}/out"] }
-
-[[case]]
-name = "a module over the defaults, with a path"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/module", "--out", "{case}/out"]
-claims = { status = 0, has = ["built/mod", "built/two", "built/three", "pathcheck"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out"] }
-
-[[case]]
-name = "the files of config merge"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/config", "--out", "{case}/out"]
-claims = { status = 0, has = ["thing"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out"] }
-
-[[case]]
-name = "a variable that [variables] does not have"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out", "--set", "nowhere=1"]
-claims = { status_not = 0, has = ["--set nowhere=1: [variables] has no nowhere"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out"] }
-
-[[case]]
-name = "a key in project.toml and in toolchain.toml"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/twice", "--out", "{case}/out"]
-claims = { status_not = 0, has = ["project.toml states variables.language, and toolchain.toml states it too"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out"] }
-
-[[case]]
-name = "a list of tables in two files"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/joined", "--out", "{case}/out"]
-claims = { status = 0, has = ["alpha", "beta"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/config", "--out", "{case}/out"] }
-
-[[case]]
-name = "a key in two files of config"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/clash", "--out", "{case}/out"]
-claims = { status_not = 0, has = ["config/two.toml states variables.word, and config/one.toml states it too"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out"] }
-
-[[case]]
-name = "a file in a folder of config"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[variables]\nword = \"one\"\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\nsources = [\"note.txt\"]\n", "{case}/p/.toolchain/config/more/word.toml" = "[variables]\nword = \"two\"\n", "{case}/p/note.txt" = "note\n" }
-claims = { status_not = 0, has = ["config/more/word.toml states variables.word, and project.toml states it too"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\nsources = [\"note.txt\"]\n" } }
-
-[[case]]
-name = "a built-in variable in [variables]"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/builtin", "--out", "{case}/out"]
-claims = { status_not = 0, has = ["[variables] names a built-in variable or a key of a target: root"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out"] }
-
-[[case]]
-name = "a text with the SDK of macOS on a host that is not a Mac"
-run = ["{python}", "-c", "import sys, platform, subprocess, types; sys.path.insert(0, sys.argv[1]); kind = sys.argv[4]; real = subprocess.run; platform.system = lambda: 'Linux' if kind == 'linux' else 'Darwin'; fake = lambda: types.SimpleNamespace(returncode=0 if kind == 'ok' else 1, stdout='/fake/MacOSX.sdk' if kind == 'ok' else ''); gone = lambda: (_ for _ in ()).throw(FileNotFoundError('xcrun')); subprocess.run = lambda a, **k: (gone() if kind == 'missing' else fake()) if a[0] == 'xcrun' else real(a, **k); import build; sys.argv = ['build.py', '--root', sys.argv[2], '--out', sys.argv[3], '--target', 'x86_64-linux-gnu']; build.main()", "{root}/.toolchain/tools", "{root}/.toolchain/tests/data/build/sdk", "{case}/out", "linux"]
-claims = { status_not = 0, matches = ["[{]macos_sdk[}] needs a macOS host with xcrun: this host is not a Mac"] }
-false = { run = ["{python}", "-c", "import sys, platform, subprocess, types; sys.path.insert(0, sys.argv[1]); kind = sys.argv[4]; real = subprocess.run; platform.system = lambda: 'Linux' if kind == 'linux' else 'Darwin'; fake = lambda: types.SimpleNamespace(returncode=0 if kind == 'ok' else 1, stdout='/fake/MacOSX.sdk' if kind == 'ok' else ''); gone = lambda: (_ for _ in ()).throw(FileNotFoundError('xcrun')); subprocess.run = lambda a, **k: (gone() if kind == 'missing' else fake()) if a[0] == 'xcrun' else real(a, **k); import build; sys.argv = ['build.py', '--root', sys.argv[2], '--out', sys.argv[3], '--target', 'x86_64-linux-gnu']; build.main()", "{root}/.toolchain/tools", "{root}/.toolchain/tests/data/build/sdk", "{case}/out", "ok"] }
-
-[[case]]
-name = "the SDK of macOS that xcrun gives"
-run = ["{python}", "-c", "import sys, platform, subprocess, types; sys.path.insert(0, sys.argv[1]); kind = sys.argv[4]; real = subprocess.run; platform.system = lambda: 'Linux' if kind == 'linux' else 'Darwin'; fake = lambda: types.SimpleNamespace(returncode=0 if kind == 'ok' else 1, stdout='/fake/MacOSX.sdk' if kind == 'ok' else ''); gone = lambda: (_ for _ in ()).throw(FileNotFoundError('xcrun')); subprocess.run = lambda a, **k: (gone() if kind == 'missing' else fake()) if a[0] == 'xcrun' else real(a, **k); import build; sys.argv = ['build.py', '--root', sys.argv[2], '--out', sys.argv[3], '--target', 'x86_64-linux-gnu']; build.main()", "{root}/.toolchain/tools", "{root}/.toolchain/tests/data/build/sdk", "{case}/out", "ok"]
-claims = { status = 0, line = ["/fake/MacOSX.sdk"] }
-false = { run = ["{python}", "-c", "import sys, platform, subprocess, types; sys.path.insert(0, sys.argv[1]); kind = sys.argv[4]; real = subprocess.run; platform.system = lambda: 'Linux' if kind == 'linux' else 'Darwin'; fake = lambda: types.SimpleNamespace(returncode=0 if kind == 'ok' else 1, stdout='/fake/MacOSX.sdk' if kind == 'ok' else ''); gone = lambda: (_ for _ in ()).throw(FileNotFoundError('xcrun')); subprocess.run = lambda a, **k: (gone() if kind == 'missing' else fake()) if a[0] == 'xcrun' else real(a, **k); import build; sys.argv = ['build.py', '--root', sys.argv[2], '--out', sys.argv[3], '--target', 'x86_64-linux-gnu']; build.main()", "{root}/.toolchain/tools", "{root}/.toolchain/tests/data/build/sdk", "{case}/out", "fail"] }
-
-[[case]]
-name = "an xcrun that gives no path"
-run = ["{python}", "-c", "import sys, platform, subprocess, types; sys.path.insert(0, sys.argv[1]); kind = sys.argv[4]; real = subprocess.run; platform.system = lambda: 'Linux' if kind == 'linux' else 'Darwin'; fake = lambda: types.SimpleNamespace(returncode=0 if kind == 'ok' else 1, stdout='/fake/MacOSX.sdk' if kind == 'ok' else ''); gone = lambda: (_ for _ in ()).throw(FileNotFoundError('xcrun')); subprocess.run = lambda a, **k: (gone() if kind == 'missing' else fake()) if a[0] == 'xcrun' else real(a, **k); import build; sys.argv = ['build.py', '--root', sys.argv[2], '--out', sys.argv[3], '--target', 'x86_64-linux-gnu']; build.main()", "{root}/.toolchain/tools", "{root}/.toolchain/tests/data/build/sdk", "{case}/out", "fail"]
-claims = { status_not = 0, matches = ["[{]macos_sdk[}] needs a macOS host with xcrun: xcrun gave no path"] }
-false = { run = ["{python}", "-c", "import sys, platform, subprocess, types; sys.path.insert(0, sys.argv[1]); kind = sys.argv[4]; real = subprocess.run; platform.system = lambda: 'Linux' if kind == 'linux' else 'Darwin'; fake = lambda: types.SimpleNamespace(returncode=0 if kind == 'ok' else 1, stdout='/fake/MacOSX.sdk' if kind == 'ok' else ''); gone = lambda: (_ for _ in ()).throw(FileNotFoundError('xcrun')); subprocess.run = lambda a, **k: (gone() if kind == 'missing' else fake()) if a[0] == 'xcrun' else real(a, **k); import build; sys.argv = ['build.py', '--root', sys.argv[2], '--out', sys.argv[3], '--target', 'x86_64-linux-gnu']; build.main()", "{root}/.toolchain/tools", "{root}/.toolchain/tests/data/build/sdk", "{case}/out", "ok"] }
-
-[[case]]
-name = "an xcrun that does not start"
-run = ["{python}", "-c", "import sys, platform, subprocess, types; sys.path.insert(0, sys.argv[1]); kind = sys.argv[4]; real = subprocess.run; platform.system = lambda: 'Linux' if kind == 'linux' else 'Darwin'; fake = lambda: types.SimpleNamespace(returncode=0 if kind == 'ok' else 1, stdout='/fake/MacOSX.sdk' if kind == 'ok' else ''); gone = lambda: (_ for _ in ()).throw(FileNotFoundError('xcrun')); subprocess.run = lambda a, **k: (gone() if kind == 'missing' else fake()) if a[0] == 'xcrun' else real(a, **k); import build; sys.argv = ['build.py', '--root', sys.argv[2], '--out', sys.argv[3], '--target', 'x86_64-linux-gnu']; build.main()", "{root}/.toolchain/tools", "{root}/.toolchain/tests/data/build/sdk", "{case}/out", "missing"]
-claims = { status_not = 0, matches = ["[{]macos_sdk[}] needs a macOS host with xcrun: xcrun did not start"] }
-false = { run = ["{python}", "-c", "import sys, platform, subprocess, types; sys.path.insert(0, sys.argv[1]); kind = sys.argv[4]; real = subprocess.run; platform.system = lambda: 'Linux' if kind == 'linux' else 'Darwin'; fake = lambda: types.SimpleNamespace(returncode=0 if kind == 'ok' else 1, stdout='/fake/MacOSX.sdk' if kind == 'ok' else ''); gone = lambda: (_ for _ in ()).throw(FileNotFoundError('xcrun')); subprocess.run = lambda a, **k: (gone() if kind == 'missing' else fake()) if a[0] == 'xcrun' else real(a, **k); import build; sys.argv = ['build.py', '--root', sys.argv[2], '--out', sys.argv[3], '--target', 'x86_64-linux-gnu']; build.main()", "{root}/.toolchain/tools", "{root}/.toolchain/tests/data/build/sdk", "{case}/out", "ok"] }
-
-[[case]]
-name = "the SDK of macOS in [variables]"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[variables]\nmacos_sdk = \"here\"\n" }
-claims = { status_not = 0, has = ["[variables] names a built-in variable or a key of a target: macos_sdk"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out"] }
-[[case]]
-name = "a target that the toolchain does not have"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out", "--target", "nowhere"]
-claims = { status_not = 0, has = ["no target nowhere; the targets: "] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out"] }
-
-[[case]]
-name = "a tool that is not there"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out", "--set", "tool=nowhere"]
-claims = { status_not = 0, has = ["the tool interpreter is not at nowhere"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out"] }
-
-[[case]]
-name = "sources that match no file"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out", "--set", "source=none.txt"]
-claims = { status_not = 0, has = ["no file matches the sources of copy.txt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out"] }
-
-[[case]]
-name = "a link that is not there"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out", "--set", "linked=missing.txt"]
-claims = { status_not = 0, has = ["missing.txt is not there, and copy.txt is linked with it"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/copy", "--out", "{case}/out"] }
-
-[[case]]
-name = "a variable that has no value"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/unknown", "--out", "{case}/out"]
-claims = { status_not = 0, has = ["no variable "] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/unknown", "--out", "{case}/out", "--set", "named=named.txt"] }
-
-[[case]]
-name = "a list variable as the sources"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/spliced", "--out", "{case}/out"]
-claims = { status = 0, line = ["spliced.txt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/spliced", "--out", "{case}/out", "--set", "inputs=none.txt"] }
-
-[[case]]
-name = "a list variable in a text"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/listed", "--out", "{case}/out"]
-claims = { status_not = 0, has = [" is a list inside a text: write "] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/listed", "--out", "{case}/out", "--set", "named=named.txt"] }
-
-[[case]]
-name = "an artifact for a different target"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/targeted", "--out", "{case}/out"]
-claims = { status = 0, files = { "{case}/out/{target}/scratch/package.txt" = "  far-nowhere.txt\n" } }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/untargeted", "--out", "{case}/out"] }
 
 [[case]]
 name = "an option with a value"
@@ -212,12 +201,6 @@ claims = { status = 0, line = ["True", "a.txt", ".gitignore"], lacks = ["b.txt",
 false = { files = { "{case}/g/src/b.txt" = "b" } }
 
 [[case]]
-name = "a package that holds a path of its machine is refused"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/leaky", "--out", "{case}/out", "--pack"]
-claims = { status = 1, has = [", a path of the machine that built it"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/leaky", "--out", "{case}/out", "--pack", "--set", "stamp=leaky"] }
-
-[[case]]
 name = "a zig that runs in another folder writes no cache of zig there"
 run = ["{python}", "{root}/.toolchain/tests/data/build/cache_cwd.py", "{root}/.toolchain/tools", "{root}", "{case}", "kept"]
 claims = { status = 0, line = ["the compile ends with 0", "the caches of zig in the other folder: none"] }
@@ -237,187 +220,10 @@ claims = { status = 0, line = ["{case}/out/started-x86_64-linux-gnu.zip", "sizer
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/started", "--out", "{case}/out", "--pack", "--target", "x86_64-linux-gnu", "--debug"] }
 
 [[case]]
-name = "the headers of a table start from its folder"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/composed", "--out", "{case}/out"]
-claims = { status = 0, line = ["include/kept.h"], files = { "{case}/out/{target}/include/kept.h" = "int kept(void);" } }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/composed", "--out", "{case}/out", "--set", "place=."] }
-
-[[case]]
 name = "a step that runs in a folder"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/placed", "--out", "{case}/out"]
 claims = { status = 0, has = ["placed{exe}"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/placed", "--out", "{case}/out", "--set", "side=."] }
-
-[[case]]
-name = "a step that runs in a folder that is not there"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/placed", "--out", "{case}/out", "--set", "side=nowhere"]
-claims = { status_not = 0, has = ["/nowhere is not there, and a step of placed runs in it"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/placed", "--out", "{case}/out"] }
-
-[[case]]
-name = "a program of a package keeps its execute bits"
-run = ["{python}", "-c", "import subprocess, sys, zipfile; subprocess.run([sys.executable, sys.argv[1], '--root', sys.argv[2], '--out', sys.argv[3], '--pack'], check=True, capture_output=True); print(zipfile.ZipFile(sys.argv[4]).getinfo(sys.argv[5]).external_attr >> 16 & 0o100 != 0)", "{root}/.toolchain/tools/build.py", "{root}/.toolchain/tests/data/build/built", "{case}/out", "{case}/out/built-{target}.zip", "greeter{exe}"]
-claims = { status = 0, line = ["True"] }
-false = { run = ["{python}", "-c", "import subprocess, sys, zipfile; subprocess.run([sys.executable, sys.argv[1], '--root', sys.argv[2], '--out', sys.argv[3], '--pack'], check=True, capture_output=True); print(zipfile.ZipFile(sys.argv[4]).getinfo(sys.argv[5]).external_attr >> 16 & 0o100 != 0)", "{root}/.toolchain/tools/build.py", "{root}/.toolchain/tests/data/build/built", "{case}/out", "{case}/out/built-{target}.zip", "include/greet.h"] }
-
-[[case]]
-name = "a build of a part makes the parts that it uses, and their uses"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--part", "gamma"]
-claims = { status = 0, has = ["scratch/alpha.txt", "scratch/beta.txt", "scratch/gamma.txt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--part", "beta"] }
-
-[[case]]
-name = "a build of a part makes no other part"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--part", "alpha"]
-claims = { status = 0, has = ["scratch/alpha.txt"], lacks = ["beta.txt", "gamma.txt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out"] }
-
-[[case]]
-name = "a part that the project does not have"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--part", "nowhere"]
-claims = { status_not = 0, has = ["no part nowhere; the parts: alpha beta gamma"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--part", "alpha"] }
-
-[[case]]
-name = "an artifact with no part, in a project with parts"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\nsources = [\"note.txt\"]\n", "{case}/p/note.txt" = "note\n" }
-claims = { status_not = 0, has = ["note states no part, and the project has parts"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\npart = \"a\"\nsources = [\"note.txt\"]\n" } }
-
-[[case]]
-name = "the readme of a part in its deliverable"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\npart = \"a\"\nsources = [\"note.txt\"]\n", "{case}/p/note.txt" = "note\n", "{case}/p/docs/usage/a.md" = "# A\n\nA part.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n" }
-claims = { status = 0, line = ["readme.md"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/q", "--out", "{case}/out"], files = { "{case}/q/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\npart = \"a\"\nsources = [\"note.txt\"]\n", "{case}/q/note.txt" = "note\n" } }
-[[case]]
-name = "a table of [compose] with no part, in a project with parts"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n\n[compose.headers]\nheaders = []\n", "{case}/p/note.txt" = "note\n" }
-claims = { status_not = 0, has = ["[compose.headers] states no part, and the project has parts"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n\n[compose.headers]\npart = \"a\"\nheaders = []\n" } }
-
-[[case]]
-name = "an artifact of a part that [parts] does not have"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\npart = \"a\"\nsources = [\"note.txt\"]\n", "{case}/p/note.txt" = "note\n" }
-claims = { status_not = 0, has = ["note states the part a, and [parts] does not have it"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\nsources = [\"note.txt\"]\n" } }
-
-[[case]]
-name = "a part that states no uses"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nthird_party = []\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\npart = \"a\"\nsources = [\"note.txt\"]\n", "{case}/p/note.txt" = "note\n" }
-claims = { status_not = 0, has = ["[parts.a] states no uses"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\npart = \"a\"\nsources = [\"note.txt\"]\n" } }
-
-[[case]]
-name = "a part that states no folder"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nuses = []\nthird_party = []\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\npart = \"a\"\nsources = [\"note.txt\"]\n", "{case}/p/note.txt" = "note\n" }
-claims = { status_not = 0, has = ["[parts.a] states no folder"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\npart = \"a\"\nsources = [\"note.txt\"]\n" } }
-
-[[case]]
-name = "a key that a part does not have"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nuse = []\nthird_party = []\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\npart = \"a\"\nsources = [\"note.txt\"]\n", "{case}/p/note.txt" = "note\n" }
-claims = { status_not = 0, has = ["[parts.a]: a part has no key use"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\npart = \"a\"\nsources = [\"note.txt\"]\n" } }
-
-[[case]]
-name = "a pack of a part writes the zip of the part"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--pack", "--part", "beta"]
-claims = { status = 0, line = ["{case}/out/Family-Beta-{target}.zip", "beta.txt", "include/beta.h", "LICENSES/AGPL-3.0-only.txt", "package proof: Family-Beta ran"], matches_not = ["(?m)^alpha[.]txt$", "(?m)^third_party/"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--pack", "--part", "alpha"] }
-
-[[case]]
-name = "the zip of a part holds the licences of its third_party"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--pack", "--part", "alpha"]
-claims = { status = 0, line = ["{case}/out/Family-Alpha-{target}.zip", "third_party/sample/license"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--pack", "--part", "gamma"] }
-
-[[case]]
-name = "a folder of third_party with no licence"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = [\"sample\"]\n\n[[artifact]]\nname = \"note\"\nkind = \"file\"\npart = \"a\"\nsources = [\"note.txt\"]\n", "{case}/p/note.txt" = "note\n" }
-claims = { status_not = 0, has = ["third_party/sample/license is not there, and the deliverable needs it"] }
-false = { files = { "{case}/p/third_party/sample/license" = "The licence of sample.\n" } }
-
-[[case]]
-name = "a pack with no part writes the zip of each part"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--pack"]
-claims = { status = 0, line = ["{case}/out/Family-Alpha-{target}.zip", "{case}/out/Family-Beta-{target}.zip", "{case}/out/Family-Gamma-{target}.zip", "package proof: Family-Beta ran"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--pack", "--part", "alpha"] }
-
-[[case]]
-name = "the headers of a table go into the folder into"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--part", "alpha"]
-claims = { status = 0, line = ["include/alpha.h"], files = { "{case}/out/{target}/include/alpha.h" = "ALPHA_VALUE" } }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--part", "alpha", "--set", "place=other"] }
-
-[[case]]
-name = "a join makes one zip with a folder for each target"
-run = ["{python}", "-c", "import subprocess, sys, zipfile; tool, root, out, *targets = sys.argv[1:]; [subprocess.run([sys.executable, tool, '--root', root, '--out', out, '--pack', '--part', 'alpha', '--target', target], check=True, capture_output=True) for target in targets]; joined = subprocess.run([sys.executable, tool, '--root', root, '--out', out, '--join', '--part', 'alpha']); joined.returncode and sys.exit(joined.returncode); print('\\n'.join(zipfile.ZipFile(out + '/Family-Alpha.zip').namelist()))", "{root}/.toolchain/tools/build.py", "{root}/.toolchain/tests/data/build/family", "{case}/out", "x86_64-windows-gnu", "x86_64-linux-gnu", "aarch64-macos", "aarch64-linux-gnu", "x86_64-macos", "aarch64-windows-gnu"]
-claims = { status = 0, line = ["{case}/out/Family-Alpha.zip", "x86_64-windows-gnu/alpha.txt", "x86_64-linux-gnu/alpha.txt", "aarch64-macos/alpha.txt", "aarch64-linux-gnu/alpha.txt", "x86_64-macos/alpha.txt", "aarch64-windows-gnu/alpha.txt", "aarch64-windows-gnu/include/alpha.h", "aarch64-windows-gnu/third_party/sample/license"] }
-false = { run = ["{python}", "-c", "import subprocess, sys, zipfile; tool, root, out, *targets = sys.argv[1:]; [subprocess.run([sys.executable, tool, '--root', root, '--out', out, '--pack', '--part', 'alpha', '--target', target], check=True, capture_output=True) for target in targets]; joined = subprocess.run([sys.executable, tool, '--root', root, '--out', out, '--join', '--part', 'alpha']); joined.returncode and sys.exit(joined.returncode); print('\\n'.join(zipfile.ZipFile(out + '/Family-Alpha.zip').namelist()))", "{root}/.toolchain/tools/build.py", "{root}/.toolchain/tests/data/build/family", "{case}/out", "x86_64-windows-gnu", "x86_64-linux-gnu", "aarch64-macos", "aarch64-linux-gnu", "x86_64-macos"] }
-
-[[case]]
-name = "a join with no part joins nothing"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--join"]
-claims = { status = 0, lacks = ["zip"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--join", "--part", "alpha"] }
-
-[[case]]
-name = "the tag of a part names the part"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--tag", "alpha-v0.1.0"]
-claims = { status = 0, has = ["scratch/alpha.txt"], lacks = ["beta.txt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--tag", "v0.1.0"] }
-
-[[case]]
-name = "the tag of the project in a project with parts"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--tag", "v0.1.0"]
-claims = { status_not = 0, has = ["the project has parts, so the tag v0.1.0 must name a part: <part>-v<major>.<minor>.<patch>"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--tag", "alpha-v0.1.0"] }
-
-[[case]]
-name = "a tag that is not the tag of a release"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--tag", "alpha-0.1.0"]
-claims = { status_not = 0, has = ["the tag alpha-0.1.0 is not v<major>.<minor>.<patch> or <part>-v<major>.<minor>.<patch>"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--tag", "alpha-v0.1.0"] }
-
-[[case]]
-name = "a build makes each part after the parts that it uses"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/ordered", "--out", "{case}/out"]
-claims = { status = 0, order = ["{case}/out/{target}/scratch/zeta.txt", "{case}/out/{target}/scratch/alpha.txt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/unordered", "--out", "{case}/out"] }
-
-[[case]]
-name = "a build of a part makes the parts that it uses first"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/ordered", "--out", "{case}/out", "--part", "alpha"]
-claims = { status = 0, order = ["{case}/out/{target}/scratch/zeta.txt", "{case}/out/{target}/scratch/alpha.txt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/unordered", "--out", "{case}/out", "--part", "alpha"] }
-
-[[case]]
-name = "parts that use each other"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = [\"b\"]\nthird_party = []\n\n[parts.b]\nname = \"B\"\nfolder = \"b\"\nuses = [\"a\"]\nthird_party = []\n" }
-claims = { status_not = 0, has = ["the uses of the parts make a cycle: "] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = [\"b\"]\nthird_party = []\n\n[parts.b]\nname = \"B\"\nfolder = \"b\"\nuses = []\nthird_party = []\n" } }
-
-[[case]]
-name = "a part that uses a part that [parts] does not have"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = [\"nowhere\"]\nthird_party = []\n" }
-claims = { status_not = 0, has = ["no part nowhere; the parts: a"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[parts.a]\nname = \"A\"\nfolder = \"a\"\nuses = []\nthird_party = []\n" } }
-
-[[case]]
-name = "the variable toolchain names the toolchain of the tools"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/toolchained", "--out", "{case}/out"]
-claims = { status = 0, files = { "{case}/out/{target}/notice.txt" = "SPDX-License-Identifier: AGPL-3.0-only" } }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/toolchained", "--out", "{case}/out", "--set", "place=other"] }
 
 [[case]]
 name = "a library of x86_64-windows-gnu links no compiler_rt"
@@ -457,87 +263,11 @@ claims = { status = 0, line = ["2 runs of guarded have 2 guards"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "guard", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "bare_guarded"] }
 
 [[case]]
-name = "an unchanged artifact does not build again"
-run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; print(open(sys.argv[1]).read(), end='')", "{case}/p/log.txt.note.log"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/output/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/output/note.txt"] }
-claims = { status = 0, matches = ["end note\n"], matches_not = ["end note\nstart note"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "{case}/p/note.txt", "changed", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; print(open(sys.argv[1]).read(), end='')", "{case}/p/log.txt.note.log"] }
-
-[[case]]
-name = "a change of the free memory builds no artifact again"
-run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "$C23_FREE_MEMORY", "107374182400", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; print(open(sys.argv[1]).read(), end='')", "{case}/p/log.txt.note.log"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/output/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/output/note.txt"] }
-env = { C23_FREE_MEMORY = "0" }
-claims = { status = 0, matches = ["end note\n"], matches_not = ["end note\nstart note"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "{case}/p/note.txt", "changed", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; print(open(sys.argv[1]).read(), end='')", "{case}/p/log.txt.note.log"] }
-
-[[case]]
-name = "a change of a value of a step builds the artifact again"
-run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "{case}/p/.toolchain/config/word.toml", "[variables]\\nword = \"two\"\\n", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; print(open(sys.argv[1]).read(), end='')", "{case}/p/log.txt.note.log"]
-folders = { "{case}/p/.toolchain/config" = [".toolchain/tests/data/build/graph/flagged/.toolchain/config/word.toml"], "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/flagged/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/flagged/note.txt"] }
-claims = { status = 0, matches = ["end note\nstart note"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; print(open(sys.argv[1]).read(), end='')", "{case}/p/log.txt.note.log"] }
-
-[[case]]
-name = "2 artifacts that do not wait for each other build at the same time"
-run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "{root}/.toolchain/tests/data/build/order.py", "{case}/p/log.txt", "a", "b"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/together/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/together/a.txt", ".toolchain/tests/data/build/graph/together/b.txt"] }
-env = { C23_FREE_MEMORY = "107374182400" }
-claims = { status = 0, line = ["together"] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/linked/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/linked/a.txt", ".toolchain/tests/data/build/graph/linked/b.txt"] } }
-
-[[case]]
-name = "2 artifacts with 1 name and 2 outputs"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/named/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/named/a.txt"] }
-claims = { status = 0, files = { "{case}/out/{target}/scratch/a.txt" = "one", "{case}/out/{target}/scratch/a.md" = "two" } }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/renamed/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/renamed/a.txt"] } }
-
-[[case]]
-name = "an artifact waits for the artifact that it links"
-run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "{root}/.toolchain/tests/data/build/order.py", "{case}/p/log.txt", "a", "b"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/linked/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/linked/a.txt", ".toolchain/tests/data/build/graph/linked/b.txt"] }
-claims = { status = 0, line = ["apart"] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/together/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/together/a.txt", ".toolchain/tests/data/build/graph/together/b.txt"] } }
-
-[[case]]
-name = "a kind that passes a file between its steps, with a section"
-run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "{case}/p/note.txt", "new", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; d = open(sys.argv[1], 'rb').read(); print(d[:3].decode(), d.endswith(b'y'))", "{case}/out/{target}/scratch/note.bin"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/chained/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/chained/note.txt"] }
-claims = { status = 0, line = ["new True"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{python}", "-c", "import sys; d = open(sys.argv[1], 'rb').read(); print(d[:3].decode(), d.endswith(b'y'))", "{case}/out/{target}/scratch/note.bin"] }
-
-[[case]]
-name = "a program that embeds the file of an input prints it"
-run = ["{python}", "{root}/.toolchain/tests/data/build/embed.py", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{case}/out/{target}/scratch/show{exe}"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/embed/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/embed/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/embed/data/word.txt"] }
-claims = { status = 0, line = ["one"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/build/embed.py", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}", "--out", "{case}/out"], stdin = "" }
-[[case]]
 name = "a clean build compiles a source that includes a header that only a step makes"
 run = ["{python}", "{root}/.toolchain/tests/data/build/embed.py", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "++", "{case}/out/{target}/scratch/show{exe}"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
 claims = { status = 0, line = ["cut"] }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_old/.toolchain/project.toml"] } }
-[[case]]
-name = "a changed input builds the program again"
-run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt2.py", "{case}/p/data/word.txt", "two|N|", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{case}/out/{target}/scratch/show{exe}"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/embed/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/embed/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/embed/data/word.txt"] }
-claims = { status = 0, line = ["two"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt2.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{case}/out/{target}/scratch/show{exe}"] }
-[[case]]
-name = "a changed header builds the artifact again"
-run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "{case}/p/src/h.h", "#define VALUE 2\\n", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{case}/out/{target}/scratch/show{exe}"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/header/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/header/src/a.c", ".toolchain/tests/data/build/graph/header/src/h.h"] }
-claims = { status = 0, line = ["2"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/build/rebuilt.py", "-", "", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py", "++", "{case}/out/{target}/scratch/show{exe}"] }
-
-[[case]]
-name = "the steps of a kind that write no output"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/silent/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/silent/note.txt"] }
-claims = { status_not = 0, has = ["the steps of note wrote no note.txt"] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/output/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/output/note.txt"] } }
 
 [[case]]
 name = "an archive built outside the root holds no path of its machine"
@@ -545,56 +275,6 @@ run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/proj", 
 folders = { "{case}/proj/.toolchain" = [".toolchain/tests/data/build/archived/.toolchain/project.toml"], "{case}/proj/src" = [".toolchain/tests/data/build/archived/src/one.c"] }
 claims = { status = 0, line = ["one.a"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/proj", "--out", "{case}/out", "--pack", "--target", "x86_64-windows-gnu", "--debug"] }
-
-[[case]]
-name = "a library with a path gets its macro in any folder"
-run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import build, shared; [print(line.replace('{', '<').replace('}', '>')) for line in build.path_defines(shared.config_of(Path(sys.argv[2])))]", "{root}/.toolchain/tools", "{case}/p"]
-claims = { status = 0, line = ['FAR_LIB_PATH="<out>/side/far-lib<library>"', 'BARE_PATH="<out>/bare<library>"'] }
-
-[case.files]
-"{case}/p/.toolchain/project.toml" = '''
-[project]
-name = "pathed"
-targets = ["x86_64-linux-gnu"]
-
-[[artifact]]
-name = "far-lib"
-kind = "library"
-folder = "side"
-sources = ["src/far.c"]
-path = true
-
-[[artifact]]
-name = "bare"
-kind = "library"
-sources = ["src/far.c"]
-path = true
-'''
-
-[case.false.files]
-"{case}/p/.toolchain/project.toml" = '''
-[project]
-name = "pathed"
-targets = ["x86_64-linux-gnu"]
-
-[[artifact]]
-name = "far-lib"
-kind = "library"
-folder = "side"
-sources = ["src/far.c"]
-
-[[artifact]]
-name = "bare"
-kind = "library"
-sources = ["src/far.c"]
-'''
-
-[[case]]
-name = "the step of an artifact takes its sources as inputs, and not as arguments"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--set", "mark={root}/.toolchain/tests/data/build/mark.py"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/output/.toolchain/project.toml"], "{case}/p" = [".toolchain/tests/data/build/graph/output/note.txt"] }
-claims = { status = 0, files = { "{case}/out/{target}/scratch/obj/graph.json" = '"kind": "input"' } }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/test/project.toml"] } }
 
 [[case]]
 name = "the default of float joins no product and no sum"
@@ -607,33 +287,6 @@ name = "the flags of an artifact override float"
 run = ["{python}", "-c", "import subprocess, sys; subprocess.run([sys.executable, sys.argv[1], '--root', sys.argv[2], '--out', sys.argv[3]] + sys.argv[5:], check=True); sys.exit(subprocess.run([sys.argv[4], '0x1.00000004p+0', '0x1.fffffff8p-1', '-1']).returncode)", "{root}/.toolchain/tools/build.py", "{root}/.toolchain/tests/data/build/contract", "{case}/out", "{case}/out/{target}/mad{exe}", "--set", "override=-ffp-contract=on"]
 claims = { status = 0, line = ["fused"] }
 false = { run = ["{python}", "-c", "import subprocess, sys; subprocess.run([sys.executable, sys.argv[1], '--root', sys.argv[2], '--out', sys.argv[3]] + sys.argv[5:], check=True); sys.exit(subprocess.run([sys.argv[4], '0x1.00000004p+0', '0x1.fffffff8p-1', '-1']).returncode)", "{root}/.toolchain/tools/build.py", "{root}/.toolchain/tests/data/build/contract", "{case}/out", "{case}/out/{target}/mad{exe}"] }
-
-[[case]]
-name = "a count of jobs that is not a whole number above 0"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/contract", "--out", "{case}/out", "--set", "jobs=0"]
-claims = { status = 1, has = ["[variables] jobs is 0, and it must be a whole number above 0"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/contract", "--out", "{case}/out", "--set", "jobs=1"] }
-
-[[case]]
-name = "a run with no free memory runs 1 job"
-run = ["{python}", "{root}/.toolchain/tests/data/build/jobs.py", "{root}/.toolchain/tools", "8"]
-env = { C23_FREE_MEMORY = "0" }
-claims = { status = 0, line = ["1"] }
-false = { env = { C23_FREE_MEMORY = "3221225472" } }
-
-[[case]]
-name = "the free memory divides the jobs"
-run = ["{python}", "{root}/.toolchain/tests/data/build/jobs.py", "{root}/.toolchain/tools", "8"]
-env = { C23_FREE_MEMORY = "3221225472" }
-claims = { status = 0, line = ["2"] }
-false = { env = { C23_FREE_MEMORY = "0" } }
-
-[[case]]
-name = "a free memory that is not a count of bytes"
-run = ["{python}", "{root}/.toolchain/tests/data/build/jobs.py", "{root}/.toolchain/tools", "8"]
-env = { C23_FREE_MEMORY = "lots" }
-claims = { status = 1, has = ["C23_FREE_MEMORY is lots, and it must be a count of bytes"] }
-false = { env = { C23_FREE_MEMORY = "0" } }
 
 [[case]]
 name = "2 artifacts of 1 part that make the same file are refused"
@@ -652,125 +305,6 @@ name = "2 shipped artifacts of 2 parts can make the same file"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/same_file", "--out", "{case}/out", "--build", "--set", "second=other.txt"]
 claims = { status = 0, line = ["built 6 artifacts"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/same_file", "--out", "{case}/out", "--build"] }
-
-[[case]]
-name = "a source that a command before the build makes in the output folder"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/made/plain", "--out", "{case}/out", "--target", "x86_64-linux-gnu"]
-files = { "{case}/out/x86_64-linux-gnu/scratch/made.txt" = "made\n" }
-claims = { status = 0, files = { "{case}/out/x86_64-linux-gnu/scratch/copy.txt" = "made\n" } }
-false = { files = { "{case}/out/x86_64-linux-gnu/scratch/made.txt" = "other\n" } }
-
-[[case]]
-name = "a build with staged outputs moves them into place after zig build"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/made/staged", "--out", "{case}/out", "--target", "x86_64-linux-gnu"]
-files = { "{case}/out/x86_64-linux-gnu/scratch/made.txt" = "made\n" }
-claims = { status = 0, has = ["build.py: moved 2 files into place, "], files = { "{case}/out/x86_64-linux-gnu/scratch/copy.txt" = "made\n", "{case}/out/x86_64-linux-gnu/scratch/note.txt" = "note\n" } }
-false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{root}/.toolchain/tests/data/build/made/plain", "--out", "{case}/out", "--target", "x86_64-linux-gnu"] }
-
-[[case]]
-name = "an input with the name of a file in the folder of a source stops the build"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c", ".toolchain/tests/data/build/graph/cut/data/cut.h"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: the input ", "/scratch/cut.h has the name of ", "/p/src/cut.h, which the compile finds first"] }
-false = { folders = { "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"] } }
-
-[[case]]
-name = "2 inputs with the same name stop the build"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_twice/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: 2 inputs have the name cut.h, and the compile finds only the first"] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_once/.toolchain/project.toml"] } }
-
-[[case]]
-name = "2 inputs whose names differ only in case stop the build on each host"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_case/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: 2 inputs have the name cut.h, and the compile finds only the first"] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_once/.toolchain/project.toml"] } }
-
-[[case]]
-name = "a second build keeps an input that is in the folder of a made source"
-run = ["{python}", "{root}/.toolchain/tests/data/build/embed.py", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "++", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_made/.toolchain/project.toml"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"], "{case}/out/{target}/scratch" = [".toolchain/tests/data/build/graph/cut_made/data/gen.c"] }
-claims = { status = 0 }
-false = { files = { "{case}/p/inc/gen.h" = "#define CUT_WORD \"old\"\n" } }
-
-[[case]]
-name = "a made header of -include builds when each step of the kind has {inputs}"
-run = ["{python}", "{root}/.toolchain/tests/data/build/embed.py", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "++", "{case}/out/{target}/scratch/show{exe}"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 0, line = ["cut"] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include_old/.toolchain/project.toml"] } }
-
-[[case]]
-name = "a kind with {flags} and no {inputs} in a step is refused for a made header of -include"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include_old/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: the flag -include can name a made input, and a step of the kind direct has "] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include/.toolchain/project.toml"] } }
-
-[[case]]
-name = "a made header of -include joined to its name is refused for a kind with a step that hides it"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_joined/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: the flag -includecut.h can name a made input, and a step of the kind direct has "] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include/.toolchain/project.toml"] } }
-
-[[case]]
-name = "a made header of -include in the flags of the kind is refused for a kind with a step that hides it"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_kind_flag/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: the flag -include can name a made input, and a step of the kind direct has "] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include/.toolchain/project.toml"] } }
-
-[[case]]
-name = "a made header of -imacros is refused for a kind with a step that hides it"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: the flag -imacros can name a made input, and a step of the kind direct has "] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_reached/.toolchain/project.toml"] } }
-
-[[case]]
-name = "a made header of -imacros joined to its name is refused for a kind with a step that hides it"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_joined/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: the flag -imacroscut.h can name a made input, and a step of the kind direct has "] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_reached/.toolchain/project.toml"] } }
-
-[[case]]
-name = "a made header of --include= is refused for a kind with a step that hides it"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_long_include/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: the flag --include=cut.h can name a made input, and a step of the kind direct has "] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_long_include_reached/.toolchain/project.toml"] } }
-
-[[case]]
-name = "a made header of --imacros= is refused for a kind with a step that hides it"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_long/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: the flag --imacros=cut.h can name a made input, and a step of the kind direct has "] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_long_reached/.toolchain/project.toml"] } }
-
-[[case]]
-name = "a flag --include-directory= adds only a folder, and a kind with a step that hides the inputs is taken"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include_directory/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 0, lacks = ["can name a made input"] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_long_include/.toolchain/project.toml"] } }
-
-[[case]]
-name = "a step that hides the inputs finds a header in a folder of the sources, not in {out}, also with staged outputs"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include_directory_staged/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 0, lacks = ["file not found"] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_include_out_staged/.toolchain/project.toml"] } }
-
-[[case]]
-name = "a made header of --imacros apart from its name is refused for a kind with a step that hides it"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out"]
-folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_apart/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut_include/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
-claims = { status = 1, has = ["show: the flag --imacros can name a made input, and a step of the kind direct has "] }
-false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_imacros_apart_reached/.toolchain/project.toml"] } }
 
 [[case]]
 name = "2 steps at the same time each keep each line of their own log"
