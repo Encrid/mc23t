@@ -13,6 +13,7 @@ Each rule case runs `.toolchain/tests/data/build/rules.py` with the root, the fi
 A cut replaces an exact text of `build.py` or `shared.py` in memory, and runs the changed code.
 If the text is not there exactly 1 time, the row writes `the cut <mode> finds no text of <tool> to change`.
 `rules.py` runs `kept` 1 time, and gives its lines to each row with the input `kept`.
+In a world of `test --break`, it writes the lines of `kept` into a file beside the file of the seeds, with a key of the tools, the rules and the seeds. The other worlds of the same run read that file, and do not run `kept` again. This is so only when `kept` is the first answer of the world. Thus the run as written, its rounds and copies, the reverse order, and a `kept` after a cut still run `kept`.
 
 `.toolchain/tests/data/build/rule_base.py` holds the parts that each rule shares.
 It holds the xorshift generator, the load of the tools with a cut, a fake zig, and the report.
