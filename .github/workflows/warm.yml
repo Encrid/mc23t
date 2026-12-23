@@ -36,15 +36,18 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.architecture }}
+      - name: Month
+        id: month
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
             build/zig-cache
             build/trees
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}-${{ hashFiles('.toolchain/tools/**') }}-${{ github.sha }}
+          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/tools/**') }}-${{ github.sha }}
           restore-keys: |
-            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}-${{ hashFiles('.toolchain/tools/**') }}-
-            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}-
+            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/tools/**') }}-
+            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-
       - name: Fetch
         run: python project.py fetch
       - name: Build
