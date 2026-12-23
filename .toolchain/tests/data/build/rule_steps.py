@@ -160,9 +160,9 @@ def checked(shared, build, seeds, work, mode):
     faults, reach, count = {}, {}, 0
     lines, numbers = [], (0, 127, 128, 16383, 16384, (1 << 40) + 3)
     for number, one in enumerate(forced()):
-        lines += faults_of(build, one, root, work / ('f%d' % number))[0]
+        lines += ['input %d: %s' % (number, fault) for fault in faults_of(build, one, root, work / ('f%d' % number))[0]]
     for n in numbers:
-        lines += leb_faults(build, n)[0]
+        lines += ['leb %d: %s' % (n, fault) for fault in leb_faults(build, n)[0]]
     stop = early(RULE, mode, lines, KINDS, len(forced()) + len(numbers))
     if stop:
         return stop

@@ -12,6 +12,7 @@ CUTS = {'no-target-check': (B, "    if target not in config['targets']:", '    i
                             "zig = fetch.zig_found(config['zig']) or 'zig' or die("),
         'no-builtin': (S, '    if set(own) & set(values):', '    if False:'),
         'no-set-check': (S, '        if name not in own:', '        if False:'),
+        'jobs-digit': (S, '    if not jobs.isdigit() or int(jobs) < 1:', '    if int(jobs) < 1:'),
         'jobs-zero': (S, '    if not jobs.isdigit() or int(jobs) < 1:', '    if not jobs.isdigit():'),
         'no-memory-check': (S, 'isinstance(each, int) and not isinstance(each, bool) and each > 0', 'True'),
         'no-tool-check': (B, 'found = shutil.which(located(path, values)) or die(',
@@ -43,7 +44,7 @@ CUTS = {'no-target-check': (B, "    if target not in config['targets']:", '    i
         'no-license-check': (B, "        die('%s is not there, and the deliverable needs it' % missing[0])",
                                 '        pass')}
 PARTS = {'no-target-check': ('target',), 'no-zig-check': ('nozig',), 'no-builtin': ('builtin',),
-         'no-set-check': ('set',), 'jobs-zero': ('jobs-zero',), 'no-memory-check': ('memory',),
+         'no-set-check': ('set',), 'jobs-zero': ('jobs-zero',), 'jobs-digit': ('jobs',), 'no-memory-check': ('memory',),
          'no-tool-check': ('tool',), 'no-part-key': ('part-key',), 'no-part-known': ('part-extra',),
          'no-part-name': ('part-uses', 'part-arg'), 'no-part-stated': ('no-part', 'compose-part'),
          'no-part-known-of': ('bad-part',), 'no-cycle': ('cycle',), 'no-tag-project': ('tag-project',),
@@ -67,17 +68,18 @@ def checked(shared, build, seeds, work, mode):
     chosen = PARTS.get(mode, KINDS)
     lines = []
     for kind in chosen:
-        found, kinds = next(result for result in (tried(every[kind], drawn(seed), 'f%d_%s' % (seed, kind))
-                                                  for seed in range(1000, 1020)) if result[1])
-        lines += found
+        seed, found = next((seed, result[0]) for seed, result in ((seed, tried(every[kind], drawn(seed),
+                                                                               'f%d_%s' % (seed, kind)))
+                                                                  for seed in range(1000, 1020)) if result[1])
+        lines += ['seed %d of %s: %s' % (seed, kind, fault) for fault in found]
     stop = early(RULE, mode, lines, chosen, len(chosen))
     if stop:
         return stop
     for seed in seeds:
         draw = drawn(seed)
-        for step in range(5 if mode == 'kept' else 2):
+        for step in range(4 if mode == 'kept' else 2):
             count += 1
-            found, kinds = tried(every[chosen[(seed * 5 + step) % len(chosen)]], draw, 'r%d' % count)
+            found, kinds = tried(every[chosen[(seed * 4 + step) % len(chosen)]], draw, 'r%d' % count)
             faults.setdefault(seed, []).extend(found)
             for kind in kinds:
                 reach[kind] = reach.get(kind, 0) + 1

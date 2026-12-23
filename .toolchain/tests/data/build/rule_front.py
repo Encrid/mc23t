@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import ast
 import copy
 import graphlib
 import hashlib
@@ -18,8 +19,6 @@ from pathlib import Path
 import rule_base
 from rule_base import FREE, ZIG, Zig, drawn, pick, report, stopped
 
-RULE = 'the builds'
-CUTS = {}
 PARSED = {}
 ORDER = ('x86_64-windows-gnu', 'x86_64-linux-gnu', 'aarch64-macos', 'aarch64-linux-gnu', 'x86_64-macos',
          'aarch64-windows-gnu')
@@ -48,11 +47,11 @@ def toolchain_of(root):
     return pickle.loads(PARSED[root])
 
 
-def artifact_of(draw, number, before, parted, targets, tests):
+def artifact_of(draw, number, before, with_parts, targets, tests):
     kind = pick(draw, ['file', 'cc', 'cc'])
     one = {'name': ('f%d.txt' if kind == 'file' else 'c%d') % number, 'kind': kind}
     one.update({'folder': 'sub'} if next(draw) % 3 == 0 else {})
-    one.update({'part': pick(draw, ['a', 'b'])} if parted else {})
+    one.update({'part': pick(draw, ['a', 'b'])} if with_parts else {})
     one.update({'test': True} if number and next(draw) % 3 == 0 else {})
     if kind == 'file':
         one['sources'] = pick(draw, [['data/one.txt'], ['{out}/pre.txt']])
@@ -62,7 +61,8 @@ def artifact_of(draw, number, before, parted, targets, tests):
     one.update({'target': pick(draw, targets[1:])} if len(targets) > 1 and next(draw) % 3 == 0 else {})
     one.update({'include': ['inc']} if next(draw) % 2 else {})
     one.update({'defines': ['W={word}']} if next(draw) % 3 == 0 else {})
-    one.update({'beside': ['{root}/data/one.txt']} if next(draw) % 4 == 0 else {})
+    beside = next(draw) % 4
+    one.update({'beside': ['{root}/data/one.txt']} if beside == 0 else {'unstamped': True} if beside == 1 else {})
     linked = [other for other in before if other.get('part') == one.get('part') and not other.get('test')]
     if linked and next(draw) % 2:
         other = pick(draw, linked)
@@ -89,15 +89,16 @@ def output_name(one, target):
 def project_of(draw, tests=False):
     target = pick(draw, ['x86_64-linux-gnu', 'x86_64-windows-gnu', 'aarch64-windows-gnu', 'aarch64-macos'])
     targets = [target] + ([pick(draw, [name for name in ORDER if name != target])] if next(draw) % 2 else [])
-    parted = next(draw) % 3 == 0
+    with_parts = next(draw) % 3 == 0
     config = {'project': {'name': 'p', 'targets': targets}, 'variables': {'word': 'one'}, 'kinds': KINDS_OF,
-              'build': {'staged': next(draw) % 2 == 0}, 'tools': {'py': '{python}'}, 'artifact': []}
+              'build': {'staged': next(draw) % 2 == 0, 'job_memory': 1 << 30}, 'tools': {'py': '{python}'},
+              'artifact': []}
     if next(draw) % 2:
         config['artifact'].append(dict({'name': 'gen.h', 'kind': 'file', 'folder': 'm', 'sources': ['data/gen.txt']},
-                                       **({'part': 'a'} if parted else {})))
+                                       **({'part': 'a'} if with_parts else {})))
     for number in range(1 + next(draw) % 3):
-        config['artifact'].append(artifact_of(draw, number, config['artifact'], parted, targets, tests))
-    if parted:
+        config['artifact'].append(artifact_of(draw, number, config['artifact'], with_parts, targets, tests))
+    if with_parts:
         config['parts'] = copy.deepcopy(PARTS)
         config['parts']['b']['package'] = dict(PACKAGE)
         config['compose'] = {'h': {'part': 'a', 'from': 'kept', 'headers': ['include/**/*.h'],
@@ -105,11 +106,13 @@ def project_of(draw, tests=False):
     else:
         config.update(package=dict(PACKAGE), third_party=pick(draw, [['sample'], []]), readme='readme.md',
                       compose={'h': {'from': 'kept', 'headers': ['include/**/*.h'], 'into': pick(draw, ['', 'inc2'])}})
-    if parted and next(draw) % 4 == 0:
+    same = next(draw) if with_parts else 1
+    if with_parts and same % 4 < 2:
         config['artifact'] += [{'name': 'same.txt', 'kind': 'file', 'part': part, 'sources': ['data/one.txt']}
                                for part in ('a', 'b')]
+        config['artifact'][-1].update({'folder': 'sub/..'} if config['build']['staged'] else {})
     args = ['--target', target]
-    args += ['--part', pick(draw, ['a', 'b'])] if parted and next(draw) % 2 else []
+    args += ['--part', pick(draw, ['a', 'b'])] if with_parts and next(draw) % 2 else []
     args += ['--pack'] if next(draw) % 2 else []
     return config, args
 
@@ -177,7 +180,8 @@ def graph_model(config, rows, root, out, target, here, toolchain):
         makers_in = [makers[Path(item.replace('{out}', out.as_posix())).resolve()] for item in one.get('inputs', [])]
         more = compiled(one, index, sources, makers_in, root) if one['kind'] != 'file' else []
         spec = (out / 'obj' / places[index].relative_to(out.resolve())).as_posix() + '.json'
-        args = [text(BUILD_PY), text('--one'), kinded('file', Path(spec).resolve().as_posix())]
+        args = [kinded('file', BUILD_PY), text('--one'), kinded('file', Path(spec).resolve().as_posix())]
+        args += [kinded('input', module) for module in MODULES]
         args += [kinded('made', step['name']) for step in more]
         args += [] if missing else [kinded('made', makers[link]) if link in makers else kinded('file', link.as_posix())
                                     for link in links]
@@ -196,6 +200,22 @@ def graph_model(config, rows, root, out, target, here, toolchain):
 
 
 BUILD_PY = ''
+LAST = {'places': 0}
+MODULES = []
+
+
+def tool_modules(build_py):
+    here, found, waiting = Path(build_py).parent, set(), [Path(build_py).stem]
+    while waiting:
+        name = waiting.pop()
+        path = here / (name + '.py')
+        if name in found or not path.is_file():
+            continue
+        found.add(name)
+        for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+            waiting += [alias.name for alias in node.names] if isinstance(node, ast.Import) else []
+            waiting += [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
+    return sorted((here / (name + '.py')).as_posix() for name in found - {Path(build_py).stem})
 
 
 def config_stub(shared, config, toolchain_bytes):
@@ -252,13 +272,16 @@ def zig_model(out, here, jobs):
 
 def package_model(config, outputs, out, target):
     lines = ['package %s' % config['project']['name'], 'target %s' % target]
-    paths = []
+    paths = {}
     for place, one in outputs:
         if not one.get('test'):
-            paths += [place] + [place.parent / 'one.txt' for _ in one.get('beside', [])]
-    for path in dict.fromkeys(paths):
-        rel = path.relative_to(out).as_posix()
-        data = rule_base.made_bytes(rel) if path.name != 'one.txt' else FIXTURE['data/one.txt'].encode('utf-8')
+            named = where(one, out, target)
+            paths.setdefault(named.relative_to(out).as_posix(), place)
+            for _ in one.get('beside', []):
+                paths.setdefault((named.parent / 'one.txt').relative_to(out).as_posix(), place.parent / 'one.txt')
+    for rel, path in paths.items():
+        install = path.relative_to(out.resolve()).as_posix()
+        data = rule_base.made_bytes(install) if path.name != 'one.txt' else FIXTURE['data/one.txt'].encode('utf-8')
         lines.append('%s  %s' % (hashlib.sha256(data).hexdigest(), rel))
     return '\n'.join(lines) + '\n'
 
@@ -306,7 +329,8 @@ def proof_got(graph):
     texts = [arg['value'] for step in graph['steps'] if step['name'].startswith('c') for arg in step['args']
              if arg['kind'] == 'text' and arg['value'].startswith('-I')]
     step = next(step for step in graph['steps'] if step['name'] == 'a0')
-    return texts, [arg['value'] for arg in step['args'] if arg['kind'] == 'file'][1:]
+    return texts, [arg['value'] for arg in step['args'] if arg['kind'] == 'file' and arg['value'] != BUILD_PY
+                   and not arg['value'].endswith('.json')]
 
 
 def views_faults(config, args, rows, root, folder, said, calls, modes):
@@ -320,9 +344,11 @@ def views_faults(config, args, rows, root, folder, said, calls, modes):
             mode = stat.S_IMODE(source.stat().st_mode) | stat.S_IWUSR
             got = [one for path, one in modes if path == (dist / name).as_posix()]
             faults += [] if got and got[-1] == mode else ['%s gets the modes %s, not %o' % (name, got, mode)]
-        if '--pack' not in args:
+        packed = folder / ('%s-%s.zip' % (view[0], target))
+        if '--pack' not in args or not packed.is_file():
+            faults += ['%s is not there' % packed.name] if '--pack' in args else []
             continue
-        with zipfile.ZipFile(folder / ('%s-%s.zip' % (view[0], target))) as packing:
+        with zipfile.ZipFile(packed) as packing:
             names = packing.namelist()
             bits = {info.filename: info.external_attr >> 16 for info in packing.infolist()}
         faults += [] if names == list(kit) else ['the zip of %s holds %s, not %s' % (view[0], names, list(kit))]
@@ -347,7 +373,8 @@ def built_faults(shared, build, config, args, entry, root, folder):
     rows = ranked_model(config, [args[args.index('--part') + 1]] if '--part' in args else [])
     rows = rows if entry == 'tests' else [one for one in rows if not one.get('test')]
     steps, outputs = graph_model(config, rows, root, out, target, HERE[0], toolchain_of(HERE[0]))
-    jobs = max(1, min(8, os.cpu_count() or 1, FREE // (3 << 29)))
+    each, most = config['build']['job_memory'], toolchain_of(HERE[0])['variables']['jobs']
+    jobs = max(1, min(most, os.cpu_count() or 1, FREE // each))
     mains = [call for call in calls if call[2] is not None and Path(call[0][6]) == out]
     want = [zig_model(out, HERE[0], jobs)] if steps else []
     got = [call[0] for call in mains]
@@ -358,12 +385,29 @@ def built_faults(shared, build, config, args, entry, root, folder):
     want = package_model(config, outputs, out, target)
     faults += [] if package == want else ['package.txt is %r, not %r' % (package, want)]
     places = len(dict.fromkeys(place for place, _ in outputs))
+    LAST['places'] = places
     moved = bool(config['build'].get('staged')) and places > 1
     faults += [] if moved == ('build.py: moved %d files into place, ' % places in said) else [
         'the moves of %d outputs give %r' % (places, said)]
+    faults += spec_faults(rows, outputs, out, target, entry)
     if entry == 'main':
         faults += views_faults(config, args, rows, root, folder, said, calls, modes)
     return ['%s %r: %s' % (entry, args, fault) for fault in faults]
+
+
+def spec_faults(rows, outputs, out, target, entry):
+    faults = []
+    for one in rows:
+        spec = Path((out / 'obj' / where(one, out, target).resolve().relative_to(out.resolve())).as_posix() + '.json')
+        held = json.loads(spec.read_text(encoding='utf-8')) if spec.is_file() else {}
+        want = {'kind_name': one['kind'], 'unstamped': one.get('unstamped', False), 'unset': UNSET,
+                'inputs': len(one.get('inputs', []))}
+        got = {key: held.get(key) for key in want}
+        faults += [] if got == want else ['the spec of %s holds %s, not %s' % (one['name'], got, want)]
+    return faults
+
+
+UNSET = {'macos_sdk': '{macos_sdk} needs a macOS host with xcrun: this host is not a Mac'}
 
 
 def fixture(work):
@@ -376,8 +420,11 @@ def fixture(work):
 
 def setup(work):
     global BUILD_PY
+    if ROOT[0] is not None:
+        return ROOT[0]
     HERE[0] = Path(sys.argv[1]).resolve()
     BUILD_PY = (HERE[0] / '.toolchain' / 'tools' / 'build.py').resolve().as_posix()
+    MODULES[:] = tool_modules(BUILD_PY)
     toolchain_of(HERE[0])
     ROOT[0] = fixture(work)
     return ROOT[0]
@@ -442,7 +489,9 @@ def mutated(draw, fault, config, args, out):
                 graphlib.TopologicalSorter({part: table['uses'] for part, table in config['parts'].items()}).prepare()
             except graphlib.CycleError as error:
                 cycle = ' '.join(error.args[1])
-        return {'target': 'no target nowhere; the targets: ' + targets, 'nozig': 'zig 0.17.1 is not fetched: run fetch',
+        version = toolchain_of(HERE[0])['zig']['version']
+        return {'target': 'no target nowhere; the targets: ' + targets,
+                'nozig': 'zig %s is not fetched: run fetch' % version,
                 'set': '--set nowhere=1: [variables] has no nowhere',
                 'memory': '[build] job_memory is a count of bytes above 0',
                 'tag-project': 'the project has parts, so the tag v0.1.0 must name a part: '
@@ -460,7 +509,7 @@ def more_mutated(draw, fault, config, args, out, first):
         config['variables'][name] = 'x'
         return '[variables] names a built-in variable or a key of a target: ' + name
     if fault in ('jobs', 'jobs-zero'):
-        value = '0' if fault == 'jobs-zero' else pick(draw, ['x', '-2'])
+        value = '0' if fault == 'jobs-zero' else pick(draw, ['x', '-2', '1.5'])
         args += ['--set', 'jobs=' + value]
         return '[variables] jobs is %s, and it must be a whole number above 0' % value
     if fault == 'part-key':
@@ -474,13 +523,8 @@ def more_mutated(draw, fault, config, args, out, first):
         config['compose']['h'].pop('part')
         return '[compose.h] states no part, and the project has parts'
     if fault == 'bad-part':
-        if 'parts' in config:
-            return None
-        first['part'] = 'a'
-        return '%s states the part a, and [parts] does not have it' % first['name']
-    if fault == 'sources':
-        first['sources'] = ['none/*.c']
-        return 'no file matches the sources of %s' % first['name']
+        first['part'] = 'nowhere' if 'parts' in config else 'a'
+        return '%s states the part %s, and [parts] does not have it' % (first['name'], first['part'])
     if fault == 'clash':
         config['artifact'].append(copy.deepcopy(first))
         owner = first.get('part') or 'the project'
@@ -497,10 +541,13 @@ def more_mutated(draw, fault, config, args, out, first):
         else:
             config['third_party'] = ['missing']
         return 'third_party/missing/license is not there, and the deliverable needs it'
-    return input_mutated(draw, fault, config, out)
+    return input_mutated(draw, fault, config, out, first)
 
 
-def input_mutated(draw, fault, config, out):
+def input_mutated(draw, fault, config, out, first):
+    if fault == 'sources':
+        first['sources'] = ['none/*.c']
+        return 'no file matches the sources of %s' % first['name']
     one = reader(config)
     part = one.get('part')
     if fault == 'link':
@@ -540,8 +587,6 @@ def refusal_case(shared, build, draw, root, folder, fault):
     target, sub = sub_of(args)
     out = folder / sub / 'scratch'
     want = mutated(draw, fault, config, args, out)
-    if want is None:
-        return [], set()
     try:
         stop, said, calls, _ = ran(shared, build, config, args, entry, root, folder)
     finally:
@@ -560,7 +605,7 @@ def graph_kinds(config, args, entry):
     rows = config['artifact']
     names = [one['name'] for one in rows]
     kinds = {'built-' + entry}
-    kinds |= {'staged-move'} if config['build']['staged'] and len(rows) > 1 else set()
+    kinds |= {'staged-move'} if config['build']['staged'] and LAST['places'] > 1 else set()
     kinds |= {'made-source'} if any(one['sources'][0].startswith('{out}/') for one in rows) else set()
     kinds |= {'link-made'} if any(item.startswith('{out}/') and 'missing' not in item for one in rows
                                   for item in one.get('link', [])) else set()
@@ -580,7 +625,10 @@ def graph_kinds(config, args, entry):
     kinds |= {'part-needed'} if part == 'b' and any(one.get('part') == 'a' for one in rows) else set()
     kinds |= {'target-other'} if any(one.get('target') for one in rows) else set()
     kinds |= {'shipped-same'} if 'same.txt' in names else set()
+    kinds |= {'spec-unstamped'} if any(one.get('unstamped') and not one.get('test') for one in rows) else set()
     kinds |= {'staged-same'} if 'same.txt' in names and config['build']['staged'] else set()
+    kinds |= {'staged-dotted'} if config['build']['staged'] and any(one.get('folder') == 'sub/..' for one in rows) \
+        else set()
     kinds |= {'runtime'} if args[1] == 'x86_64-windows-gnu' else set()
     return kinds
 
@@ -655,13 +703,14 @@ def leak_case(build, draw, folder):
 
 
 def deliver_kinds(config, args):
+    rows = [one for one in ranked_model(config, [args[args.index('--part') + 1]] if '--part' in args else [])
+            if not one.get('test')]
+    views = views_model(config, args, rows)
     kinds = {'views'} | ({'pack'} if '--pack' in args else set())
-    package = config.get('package') or config.get('parts', {}).get('b', {}).get('package')
-    kinds |= {'proof'} if '--pack' in args and package and ('parts' not in config or '--part' not in args
-                                                           or args[args.index('--part') + 1] == 'b') else set()
+    kinds |= {'proof'} if '--pack' in args and any(view[5] for view in views) else set()
     kinds |= {'leave'} if '--leave' in args else set()
-    kinds |= {'compose-into'} if any(one.get('into') for one in config['compose'].values()) else set()
-    kinds |= {'third-party'} if config.get('third_party') or 'parts' in config else set()
+    kinds |= {'compose-into'} if any(table.get('into') for view in views for table in view[2]) else set()
+    kinds |= {'third-party'} if any(view[3] for view in views) else set()
     kinds |= {'part-views'} if 'parts' in config else set()
-    kinds |= {'beside'} if any(one.get('beside') for one in config['artifact']) else set()
+    kinds |= {'beside'} if any(one.get('beside') for view in views for one in view[1]) else set()
     return kinds

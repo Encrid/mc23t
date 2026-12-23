@@ -334,9 +334,6 @@ def jobs_of(config, most):
 
 
 def free_memory():
-    said = os.environ.get('C23_FREE_MEMORY')
-    if said is not None:
-        return int(said) if said.isdigit() else die('C23_FREE_MEMORY is %s, and it must be a count of bytes' % said)
     if os.name == 'nt':
         class Status(ctypes.Structure):
             _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong)] + [

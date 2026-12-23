@@ -40,6 +40,8 @@ def loaded(tools, cut):
         tool, old, new = cut
         found = old in texts[tool]
         texts[tool] = texts[tool].replace(old, new)
+    for name in ('shared', 'dependencies', 'fetch'):
+        __import__(name)
     old_shared = sys.modules['shared']
     shared = module('shared', tools / 'shared.py', texts['shared'])
     sys.modules['shared'] = shared
@@ -47,8 +49,9 @@ def loaded(tools, cut):
         build = module('build', tools / 'build.py', texts['build'])
     finally:
         sys.modules['shared'] = old_shared
-    shared.REAL = {'macos_sdk': shared.macos_sdk, 'free_memory': shared.free_memory}
+    shared.REAL = {'macos_sdk': shared.macos_sdk, 'free_memory': shared.free_memory, 'local': shared.local}
     shared.macos_sdk = lambda: (None, 'this host is not a Mac')
+    shared.local = lambda root=None: None
     shared.free_memory = lambda: FREE
     return shared, build, found
 
@@ -104,7 +107,8 @@ def report(rule, seeds, faults, forced, reach, kinds, count):
         lines += ['seed %d: %s: %s' % (seed, rule, fault) for fault in faults.get(seed, [])]
     lines += ['the forced inputs of %s: %s' % (rule, fault) for fault in forced]
     lines += ['the reach of %s: %d' % (kind, reach.get(kind, 0)) for kind in kinds]
-    lines.append('the forced inputs of %s: %d, %d fail' % (rule, count, len(forced)))
+    failed = len({line.split(': ', 1)[0] for line in forced})
+    lines.append('the forced inputs of %s: %d, %d fail' % (rule, count, failed))
     lines.append('%s: %d seeds, %d fail' % (rule, len(seeds), sum(1 for seed in seeds if faults.get(seed))))
     return [line.encode('ascii', 'backslashreplace').decode() for line in lines]
 
@@ -119,8 +123,8 @@ def forced_lines(every, forced):
         places.setdefault(place, []).append(kind)
     for (name, seed), kinds in places.items():
         found, got = tried(every[name], drawn(seed), 'f%d_%s' % (seed, name))
-        lines += found + ['the seed %d of %s gives %s, not %s' % (seed, name, sorted(got), kind) for kind in kinds
-                          if kind not in got]
+        found += ['it gives %s, not %s' % (sorted(got), kind) for kind in kinds if kind not in got]
+        lines += ['seed %d of %s: %s' % (seed, name, fault) for fault in found]
     return lines
 
 
