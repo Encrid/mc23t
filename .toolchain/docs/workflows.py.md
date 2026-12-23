@@ -11,7 +11,7 @@ The command `check` runs it.
 | `cla.yml` | When `ci` or `toolchain` starts on a pull request, and on each new comment of a pull request. | It runs `cla`, which asks the author to sign `cla.md`, and sets the status `cla`. |
 | `pull_request.yml` | On each pull request: when it opens, and on each new title, description or commit. | It runs `commits.py --event`, which checks the title and the headings of the description: `.toolchain/docs/commits.py.md`, *The pull request*. |
 | `release.yml` | On each push of a tag `v*` or `*-v*`. | It makes the release of the project or of a part, as *The release* tells. |
-| `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `build`, and saves the cache of zig: *The cache of zig*. |
+| `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `test --build`, and saves the cache of zig: *The cache of zig*. |
 | `toolchain.yml` | Only in the repository `mc23t`: on each pull request, and on each push to `dev`. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py` and `fetch --llvm`. On a pull request into `main`, it also runs `test --toolchain --break --masks all`. |
 
 A change reaches `dev` or `main` only through a pull request, and the pull request runs the workflows.
@@ -67,10 +67,13 @@ Thus each run on `dev` that starts ends, and saves the cache of each target. A r
 The group of the run is the branch, so at most 1 run on `dev` goes on and 1 run waits.
 
 The cache of `warm.yml` holds the whole folder of the cache of zig, with the objects of each source, and `build/trees`.
+`test --build` builds each artifact and the tree of `fail` that the cases need, so `build/trees` holds the trees of that tree.
 `ci.yml` only reads that cache. Thus a run of a pull request saves no entry of it.
 When the caches of the repository are past 10 GB, GitHub removes the oldest entries.
 
-Its key also holds the digest of `.toolchain/tools` and the commit. A run takes the newest cache of its digests and target.
+Its key also holds the target, the digest of `.toolchain/tools` and the commit. A run takes the newest cache of its digests and target.
+If no cache has the digest of `.toolchain/tools`, a run takes the newest cache of the other digests and the target. Thus a change of a tool keeps the objects.
+
 zig keys each object by its command and the digests of its inputs.
 `rewrite.py` keys each tree by its counted flags, each file and name of its scan, and `rewrite.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees*.
 Thus a kept tree is read only when its key is the same, and a new key makes the tree again.
