@@ -17,8 +17,19 @@ from pathlib import Path
 # Each seed also forces 2 programs that no case runs: 1 with a source of its own, and 1 of the other part with a
 # source of a picked program. The rule counts its reach: the sources that it drops, and the parts that come from a
 # program that no case runs.
-# Each line of the input names a mode. dumped runs the tools as they are. whole makes changed give write the whole
-# configuration, as it did. parts makes dump_jobs take the parts from the narrower configuration only.
+# The pick rule. Each seed draws groups of cases and tables, and 8 runs of options: only -k, only --group, or both.
+# Each -k is a word of a name, or the mark c<n> of 1 case. With --group, the -k comes from a name of a named group.
+# options of test.py reads the command line, and chosen_groups picks the cases. The rule: --group keeps only the
+# named groups. In them, a case is picked whole if its name holds a -k. Else a table keeps the rows whose name holds
+# a -k. With no -k, each case of the kept groups stays. The order of the groups and of the cases stays. A -k that no
+# name of the kept groups holds stops the run: no case has <text> in its name.
+# Each seed also forces 1 run with 2 named groups and a -k from each, and the same run with the -k none too.
+# The rule counts its reach: the picks that only a later -k makes, the names outside the named groups that a -k
+# holds, and the runs with none.
+# Each line of the input names a mode. dumped and picks run the tools as they are. whole makes changed give write
+# the whole configuration, as it did. parts makes dump_jobs take the parts from the narrower configuration only.
+# first makes chosen read only the first -k. stored makes -k keep only its last value, as it did. wide makes -k
+# pick in each group, also with --group. quiet stops for no -k that no name holds.
 TARGETS = '["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", ' \
           '"aarch64-windows-gnu"]'
 PARTS = '[parts.a]\nname = "A"\nfolder = "a"\nuses = []\nthird_party = []\n\n' \
@@ -27,7 +38,15 @@ CUTS = {
     'whole': ('test.py', '    written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else '
                          'scoped, values)\n', '    written = write(scoped, values)\n'),
     'parts': ('rewrite.py', "dumped_rows(config, values, tests) if 'dumped' in config else []", '[]'),
+    'first': ('test.py', 'narrowed(case, texts) for case in cases', 'narrowed(case, texts[:1]) for case in cases'),
+    'stored': ('test.py', "shared.arguments(('-k', str, 'append'),", "shared.arguments('-k',"),
+    'wide': ('test.py', '        groups = [(group, cases) for group, cases in groups if group in args.group]\n',
+             '        groups = groups if args.k else [(group, cases) for group, cases in groups '
+             'if group in args.group]\n'),
+    'quiet': ('test.py', "            die('no case has %s in its name' % text)\n", '            pass\n'),
 }
+PICKS = {'picks', 'first', 'stored', 'wide', 'quiet'}
+WORDS = ('red', 'blue', 'green', 'tall', 'wide', 'flat')
 
 
 def loaded(tools, mode):
@@ -106,6 +125,125 @@ def dump_checked(test, home, seed, reach):
     return True
 
 
+def drawn_groups(draw):
+    groups, count = [], 0
+    for at in range(draw.randint(2, 4)):
+        cases = []
+        for _ in range(draw.randint(1, 4)):
+            name = '%s %s c%d' % (draw.choice(WORDS), draw.choice(WORDS), count)
+            count += 1
+            if draw.random() < 0.5:
+                cases.append({'name': name})
+            else:
+                cases.append({'name': name, 'rows': [{'name': '%s r%d' % (draw.choice(WORDS), one)}
+                                                     for one in range(draw.randint(1, 3))]})
+        groups.append(('g%d' % at, cases))
+    return groups
+
+
+def names_of(groups):
+    return [name for _, cases in groups for case in cases
+            for name in [case['name']] + [row['name'] for row in case.get('rows', [])]]
+
+
+def drawn_options(draw, groups):
+    how = draw.choice(('k', 'group', 'both'))
+    named = draw.sample([group for group, _ in groups], draw.randint(1, 2)) if how != 'k' else []
+    names = names_of([one for one in groups if one[0] in named or not named])
+    texts = [draw.choice(draw.choice(names).split()) for _ in range(draw.randint(1, 3))] if how != 'group' else []
+    return named, texts
+
+
+def forced_options(groups):
+    return [groups[0][0], groups[1][0]], [groups[0][1][0]['name'].split()[-1], groups[1][1][-1]['name'].split()[0]]
+
+
+def oracle(groups, named, texts):
+    groups = [one for one in groups if one[0] in named or not named]
+    lost = [text for text in texts if not any(text in name for name in names_of(groups))]
+    if lost:
+        return 'an error: test.py: no case has %s in its name' % lost[0]
+    found = []
+    for group, cases in groups:
+        if not texts:
+            found.append((group, cases))
+        else:
+            kept = []
+            for case in cases:
+                rows = [row for row in case.get('rows', []) if any(text in row['name'] for text in texts)]
+                if any(text in case['name'] for text in texts):
+                    kept.append(case)
+                elif rows:
+                    kept.append(dict(case, rows=rows))
+            found.append((group, kept))
+    return [(group, cases) for group, cases in found if cases]
+
+
+def flat(groups):
+    if isinstance(groups, str):
+        return groups
+    return [(group, case['name'], row['name']) for group, cases in groups for case in cases
+            for row in case.get('rows', [{'name': ''}])]
+
+
+def reached(groups, named, texts, reach):
+    if 'none' in texts:
+        reach['lost'] += 1
+        return
+    first = flat(oracle(groups, named, texts[:1]))
+    for one in flat(oracle(groups, named, texts)):
+        reach['later'] += one not in first
+    outside = names_of([one for one in groups if named and one[0] not in named])
+    reach['outside'] += sum(any(text in name for text in texts) for name in outside)
+
+
+def picked_of(test, named, texts, groups):
+    saved = sys.argv
+    sys.argv = ['test.py'] + [one for group in named for one in ('--group', group)] + \
+        [one for text in texts for one in ('-k', text)]
+    try:
+        return test.chosen_groups({}, groups, test.options())
+    except (Exception, SystemExit) as error:
+        return 'an error: %s' % error
+    finally:
+        sys.argv = saved
+
+
+def pick_checked(test, seed, reach):
+    draw, wrong = random.Random(seed), 0
+    groups = drawn_groups(draw)
+    forced = forced_options(groups)
+    for named, texts in [drawn_options(draw, groups) for _ in range(8)] + [forced, (forced[0], forced[1] + ['none'])]:
+        reached(groups, named, texts, reach)
+        found, rule = picked_of(test, named, texts, groups), oracle(groups, named, texts)
+        if found != rule:
+            wrong += 1
+            print('seed %d: --group %s -k %s picks %s, and the rule gives %s' % (
+                seed, named, texts, flat(found), flat(rule)), flush=True)
+    return wrong
+
+
+def picks_row(test, seeds):
+    reach, failed = {'later': 0, 'outside': 0, 'lost': 0}, 0
+    for seed in seeds:
+        failed += bool(pick_checked(test, seed, reach))
+    print('the pick rule: %d seeds, %d fail' % (len(seeds), failed))
+    print('the reach of picks that only a later -k makes: %d' % reach['later'])
+    print('the reach of names outside the named groups that a -k holds: %d' % reach['outside'])
+    print('the reach of -k that no name holds: %d' % reach['lost'])
+    print('the pick rule fails: %s' % ('yes' if failed else 'no'))
+
+
+def dump_row(test, seeds, work):
+    reach, failed = {'dropped': 0, 'parts': 0}, 0
+    for seed in seeds:
+        failed += dump_checked(test, work / str(seed), seed, reach)
+    print('the dump rule: %d seeds, %d fail' % (len(seeds), failed))
+    print('the reach of dropped sources: %d' % reach['dropped'])
+    print('the reach of parts from programs that no case runs: %d' % reach['parts'])
+    print('the dump rule fails: %s' % ('yes' if failed else 'no'))
+
+
 def main():
     root, seeds, work = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     seeds = [int(one) for one in seeds.read_text(encoding='utf-8').split()]
@@ -115,13 +253,10 @@ def main():
         mode = line.strip()
         print('row %d:' % (number + 1), flush=True)
         test = loaded(tools, mode)
-        reach, failed = {'dropped': 0, 'parts': 0}, 0
-        for seed in seeds:
-            failed += dump_checked(test, work / str(number) / str(seed), seed, reach)
-        print('the dump rule: %d seeds, %d fail' % (len(seeds), failed))
-        print('the reach of dropped sources: %d' % reach['dropped'])
-        print('the reach of parts from programs that no case runs: %d' % reach['parts'])
-        print('the dump rule fails: %s' % ('yes' if failed else 'no'))
+        if mode in PICKS:
+            picks_row(test, seeds)
+        else:
+            dump_row(test, seeds, work / str(number))
         print('row %d done' % (number + 1))
         print('', flush=True)
 
