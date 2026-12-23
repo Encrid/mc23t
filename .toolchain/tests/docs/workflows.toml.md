@@ -28,6 +28,7 @@ Each seed makes 64 workflows of 1 to 3 targets, with 1 to 5 gates. The gates of 
 | a command named after the section of the full gate is not in it | `whole-doc` |
 | a command named outside the section of the full gate is not in it | `no-section` |
 | analyze.py is a command of the full gate | `no-tool` |
+| a script of the project is a command of the full gate | `no-own` |
 | only check, test and pack of project.py are commands of the full gate | `all-verbs` |
 | a gate that no job of a target runs is a fault | `no-lost` |
 | a gate that 2 jobs of a target run is a fault | `no-twice` |

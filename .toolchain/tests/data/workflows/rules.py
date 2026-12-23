@@ -17,6 +17,7 @@ CUTS = {'no-order': ('return tuple(sorted(command.split()))', 'return tuple(comm
         'whole-doc': (r"return rest.split('\n## ')[0] if mark else ''", "return rest if mark else ''"),
         'no-section': (r"return rest.split('\n## ')[0] if mark else ''", 'return text'),
         'no-tool': (r'|\.toolchain/tools/analyze\.py', ''),
+        'no-own': (r'|%s)\b', r'|%s(?!))\b'),
         'all-verbs': ('(?:check|test|pack)', r'\w+'),
         'no-lost': ('for gate in steps if gate not in gates]', 'for gate in []]'),
         'no-twice': ('if gates.count(gate) > 1]', 'if False]'),
@@ -50,6 +51,8 @@ def shuffled(draw, items):
 def command(draw):
     if next(draw) % 6 == 0:
         return ['.toolchain/tools/analyze.py']
+    if next(draw) % 6 == 0:
+        return [pick(draw, ('tests/twin/lock.py', 'tools/reference.py'))] + ['.', '--other'][:next(draw) % 3]
     verb = pick(draw, ('check', 'test', 'test', 'pack'))
     words = []
     for _ in range(next(draw) % 3):
@@ -114,7 +117,8 @@ def made(draw):
         words = command(draw)
         if not any(sorted(words) == sorted(one) for one in gated):
             gated.append(words)
-    kinds |= {'tool'} if any(words[0] != 'project.py' for words in gated) else set()
+    kinds |= {'tool'} if any(words[0].startswith('.toolchain') for words in gated) else set()
+    kinds |= {'own'} if any(words[0].startswith('t') for words in gated) else set()
     count = 1 + next(draw) % 2
     texts = [workflow(draw, gated[at::count], kinds) for at in range(count)]
     doc, listed = document(draw, gated, kinds)
@@ -208,7 +212,7 @@ def checked(faults, seeds):
         for line in lines[:3]:
             print('seed %d: the full gate: %s' % (seed, line))
     for name in ('listed', 'missing', 'stop', 'order', 'placeholder', 'outside', 'no-section',
-                 'later-section', 'tool', 'ungated'):
+                 'later-section', 'tool', 'own', 'ungated'):
         print('the reach of %s: %d' % (name, reach.get(name, 0)))
     print('the full gate: %d seeds, %d fail' % (len(seeds), failed))
 
