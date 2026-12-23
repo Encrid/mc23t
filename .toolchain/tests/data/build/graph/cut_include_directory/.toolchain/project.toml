@@ -11,7 +11,7 @@ sources = ["data/cut.h"]
 name = "show"
 kind = "direct"
 sources = ["src/show.c"]
-flags = ["--include-directory={out}"]
+flags = ["--include-directory=data"]
 inputs = ["{out}/cut.h"]
 
 [kinds.direct]
