@@ -1,71 +1,85 @@
 # .toolchain/tests/cases/shared.toml
 
-The group `shared` checks `.toolchain/tools/shared.py`.
-Each case runs `.toolchain/tests/data/shared/drive.py`, which calls 1 function of `shared.py`:
+The group `shared` checks `.toolchain/tools/shared.py`, with the parts of `build.py` and `layout.py` that use the settings of one machine.
+Each case is a rule case and a table: `.toolchain/tests/data/shared/rules.py <root> <seeds> <case>`.
 
-| Command | Call | Output |
-| --- | --- | --- |
-| `drive.py config <root>` | `config_of(<root>)` | `words <words>`, the value of `[commits] words`. |
-| `drive.py tag <tag>` | `arguments()` with `--tag <tag>` | `part <part>`, or `part none` for the tag of the project. |
-| `drive.py split <text>` | `split_top(<text>, ',')` | The parts with `|` between them. |
-| `drive.py repository <root>` | `repository(<root>)` | `a repository: True` or `a repository: False`. |
-| `drive.py folded <path>`, `drive.py kept <path>` | `folded(<path>)` with `FOLD` true or false, on each system | `folded <text>` or `kept <text>`. |
+```sh
+python .toolchain/tests/data/shared/rules.py <root> <seeds> <case>
+```
 
-The cases of the settings of one machine run `.toolchain/tests/data/shared/localed.py <mode> <case> <name> <text>`.
-It sets `HOME` and `USERPROFILE` to `<case>/user`, and removes `LOCALAPPDATA` and `XDG_CACHE_HOME`. Thus the home folder and its cache folders are in the case on each host.
-With a `<text>` that is not `-`, it writes `<text>` into `<case>/here/.toolchain/config/<name>`.
-The text `<latin-1>` writes a setting with a byte that is not UTF-8. Then:
+Each line of the input is a class, then a space and a mode for the false input. Each row runs 1 class.
+For each row, `rules.py` loads the tools of `<root>` in its own process, and applies the cut of the mode to 1 file in memory.
+If that file no longer holds the text of the cut, it writes `the cut <mode> finds no text of <file> to change`. Then the false row passes, and `test --break` names it.
+For each seed, a class makes its inputs with xorshift, and checks each input against the rule of the class.
+It writes `seed <n>: <rule>: <fault>` for each fault of a generated input, and `the forced <class>: <fault>` for each fault of a forced input.
+Then it writes `the reach of <kind>: <n>` for each kind of the generated inputs, `the forced <class>: <n> faults`, and `the <class>: <n> seeds, <n> fail`.
 
-| Mode | Call | Output |
-| --- | --- | --- |
-| `local` | `local(<case>/here)` | `local: <folder>`, or the message that stops it. |
-| `local-appdata`, `local-xdg` | `local` with `LOCALAPPDATA` or `XDG_CACHE_HOME` set to `<case>/set` | As `local`. |
-| `nohome` | `local` with no `HOME`, `USERPROFILE`, `HOMEDRIVE` or `HOMEPATH`, and a stand-in of `Path.home` that raises `RuntimeError` | As `local`. |
-| `local-case`, `local-case-flipped` | `local`, then `another case: refused` or `taken`, and if that is what this system wants. On Windows and macOS that is the stop with the full line of the cache folder, which it prints. On Linux it is no stop. `local-case-flipped` turns `FOLD` of `shared.py` the other way first | The message of a stop, and the line. |
-| `local-unreadable` | `local`, with a stand-in of `Path.read_text` that raises `PermissionError` for `toolchain.local.toml` | As `local`. |
-| `prepared` | `prepared` of `build.py` on mc23t, with `local` of `<case>/here`. `this_target` gives no target, as on an aarch64 host, so it names the first target of the project | `global: <folder>` of `ZIG_GLOBAL_CACHE_DIR`, and `made: True` when the folder is there. `<case>` and `<root>` stand for the folders. |
-| `config` | `config_of(<case>/here, True)` | `in the configuration: True` when `[build]` holds `zig_global_cache`. |
-| `ours` | `ours(<case>/here)`, with no git, and a file `kept.txt` | Each file. |
-| `layout` | `faults` of `layout.py` for the path `<name>` | The faults of that path. |
-| `ignored` | `git check-ignore` of the path `<name>` in a new repository with the `.gitignore` of mc23t | `ignored: True` or `ignored: False`. |
+A class with no generated input writes no line of seeds. A row claims 0 faults, and a reach of 1 or more for each kind of its part.
+The 4 cases split the rows, so the workers of `test` run them at the same time.
 
-The other groups run each other function of `shared.py` through their tools.
+## The settings of one machine
 
-`local-unreadable` uses a stand-in, because Windows has no mode of a file that stops only the read of its owner.
-Each refusal of a cache folder claims the full line, with the path of the case.
+The classes of the settings make 2 inputs for each seed, and the forced inputs of the class.
+An input is a file `.toolchain/config/toolchain.local.toml` in a folder of `<case>`, or no file. The home folder is `user` in the folder of the seed.
+`rules.py` sets `HOME` and `USERPROFILE` to that folder, removes `LOCALAPPDATA` and `XDG_CACHE_HOME`, and sets `FOLD` of `shared.py` for each input.
+The rule: `local` gives the folder, or nothing, or stops with the text of the refusal of the table below. The file of the setting does not change, and `local` makes no folder.
+The class `case` sets `FOLD` true or false at random. The other classes set it true.
 
-| Case | Claim | False variant |
-| --- | --- | --- |
-| a key that 2 files state | `.toolchain/project.toml` states `[commits] words`, which `.toolchain/toolchain.toml` states: the message of the 2 files. | The project states `[commits] added_verbs`, a key of its own. |
-| a key of the project next to the keys of the toolchain | The project adds `[commits] added_verbs`, and keeps `words 20` of the toolchain. | The project states `[commits] words`. |
-| the tag of a part names the part | `alpha-v1.2.3` gives `part alpha`. | `v1.2.3`, the tag of the project. |
-| a tag of a different form | `1.2.3` stops with the message of a tag. | `v1.2.3`. |
-| a split at the top level only | `a(b,c),d` gives `a(b,c)|d`. | `a,b(c,d)`. |
-| a machine with no git has no repository | With `PATH` set to the folder of the case, which holds no `git`, the root of mc23t gives `a repository: False`, and no traceback. | No `env`: `git` is on the path, so the root gives `a repository: True`. |
-| a build takes the global cache of zig from the settings of the machine, and makes its folder | `prepared`: `global: <case>/cache`, and `made: True`. | No file: the global cache is in `build/zig-cache`. |
-| a relative path of the global cache is refused | `cache`: the message of a relative path. | An absolute path. |
-| a global cache in the cache folder .cache of the user is refused | `<case>/user/.cache/zig`: the message of the home folder and the cache folders. | `<case>/user/zig`, which is taken. |
-| a global cache in the cache folder AppData/Local of the user is refused | `LOCALAPPDATA` is not set, so the cache folder is the fall back `AppData/Local` of the home folder. `<case>/user/AppData/Local/zig`: the same message. | `<case>/user/zig`. |
-| a global cache that is the home folder is refused | `<case>/user`: the same message. | `<case>/user/zig`. |
-| a global cache in the home folder, out of its cache folders, is taken | `<case>/user/zig`: `local: <case>/user/zig`. | `<case>/user/.cache/zig`, which is refused. |
-| a global cache that names a file is refused | `<case>/afile` is a file: the message of a file. | `<case>/cache`. |
-| a global cache that cannot be made stops the build | `<case>/afile/zig`, under a file: `build.py` stops with the message of a folder that cannot be made. | `<case>/cache`. |
-| a setting of the machine that is not TOML is refused | `"C:\zig"` holds the escape `\z`: the message of no TOML. | The path in single quotes. |
-| a setting of the machine with another key is refused | `[build] other = 1`: `holds only [build] zig_global_cache`. | Only `zig_global_cache`. |
-| a global cache that is not a text is refused | `5`: the message of a text. | A text. |
-| an empty global cache is refused | `""`: the message of an empty path. | A path. |
-| the configuration of the project does not read the settings of the machine | `config`: `in the configuration: False`. | The same file as `machine.toml`, which the configuration reads. |
-| the walk with no git leaves out the settings of the machine | `ours`: `kept.txt`, and no `local.toml`. | The file `.toolchain/toolchain.local.toml`, out of `config`: the configuration does not read it, and the walk keeps it. |
-| a tracked file of the settings of a machine is a fault of the layout | `layout`: the fault of the settings of one machine. | `.toolchain/config/machine.toml`. |
-| git ignores the settings of the machine in .toolchain/config | `ignored`: `ignored: True`. | The file in `.toolchain/config/sub`: `ignored: False`. |
-| another file of the settings of one machine is refused | `config` with `other.local.toml`: `.toolchain/config/other.local.toml: only .toolchain/config/toolchain.local.toml holds the settings of one machine`. | `toolchain.local.toml`: the configuration reads, and leaves it out. |
-| a global cache in the folder of LOCALAPPDATA is refused | `LOCALAPPDATA` is `<case>/set`, and the cache is `<case>/set/zig`: refused. | `<case>/elsewhere/zig`: taken. |
-| a global cache in the folder of XDG_CACHE_HOME is refused | `XDG_CACHE_HOME` is `<case>/set`, and the cache is `<case>/set/zig`: refused. | `<case>/elsewhere/zig`: taken. |
-| a global cache in Library/Caches of the home folder is refused | The cache is `Library/Caches/zig` of the home folder of the case: refused. | `Library/zig`: taken. |
-| a setting of the machine that is not UTF-8 is refused | The file holds the byte of `e` with an accent in Latin-1: `is not UTF-8`. | A file in UTF-8: taken. |
-| the walk with no git stops at another file of the settings of one machine | `ours` with `.toolchain/config/sub/toolchain.local.toml`: the configuration stops the walk: `.toolchain/config/sub/toolchain.local.toml: only .toolchain/config/toolchain.local.toml holds the settings of one machine`. | `toolchain.local.toml`: the walk passes. |
-| a setting of the machine that cannot be read is refused | `local-unreadable`: `.toolchain/config/toolchain.local.toml cannot be read: Permission denied`. | `local` with the same file: taken. |
-| a machine with no known home folder stops with a message | `nohome`: `the home folder of the user is not known (Could not determine home directory.): set HOME, or USERPROFILE on Windows`, and no line `Traceback`. `Path.home` raises on each system only with a stand-in, as Linux and macOS read the home folder of the user database. | `local` with the same file: taken. |
-| a cache folder in another case is refused on Windows and macOS, and taken on Linux | `local-case` with `<case>/user/library/caches/zig`: `as this system wants: True`. Their file systems compare names with no regard to case by default. | `local-case-flipped`: the other compare gives `False`. |
-| folded gives a path with no regard to case when FOLD is true | `drive.py folded A/B`: `folded a/b`, on each system. | `kept A/B`. |
-| folded keeps the case of a path when FOLD is false | `drive.py kept A/B`: `kept A/B`, on each system. | `folded a/b`. |
+| Trigger | Text of the refusal |
+| --- | --- |
+| A file that is not UTF-8 | `<file> is not UTF-8: <error>` |
+| A file that cannot be read | `<file> cannot be read: <error>` |
+| A file that is no TOML | `<file> is no TOML: <error>. Write a path of Windows in '...', or with forward slashes` |
+| A key or a table other than `[build] zig_global_cache` | `<file> holds only [build] zig_global_cache` |
+| A value that is not a text | `<file>: zig_global_cache is a text, the path of a folder` |
+| An empty text, or only spaces | `<file>: zig_global_cache is empty: write the path of a folder, or remove the key` |
+| A relative path | `<file>: zig_global_cache is <path>, a relative path: write the absolute path of a folder` |
+| No known home folder | `the home folder of the user is not known (<error>): set HOME, or USERPROFILE on Windows` |
+| The home folder, or a folder in a cache folder of the user | `<file>: zig_global_cache names <folder>, which is the home folder or in a cache folder of the user: write a folder outside them` |
+| A file | `<file>: zig_global_cache names <folder>, which is a file and not a folder` |
+
+The cache folders are `LOCALAPPDATA` or `AppData/Local`, `XDG_CACHE_HOME` or `.cache`, and `Library/Caches`, each of the home folder when no variable gives it.
+A file that cannot be read uses a stand-in of `Path.read_text`, as Windows has no mode of a file that stops only the read of its owner.
+No known home folder uses a stand-in of `Path.home` that raises `RuntimeError`, as Linux and macOS read the home folder of the user database.
+
+| Class | Inputs | Mode of the false input | Cut |
+| --- | --- | --- | --- |
+| `utf8` | A file with a byte of Latin-1 | `no-utf8` | No catch of the error of the encoding. |
+| `read` | An absolute folder, and a file that cannot be read | `no-read` | No catch of the error of the read. |
+| `toml` | A path of Windows with a wrong escape | `no-toml` | No catch of the error of TOML. |
+| `only` | Another key, another table, or a `build` that is no table | `no-only` | No check of the keys. |
+| `text` | A number, a boolean or a list | `no-text` | No check of the type. |
+| `empty` | An empty text, or spaces | `no-empty` | No check of an empty text. |
+| `relative` | A relative path | `no-relative` | No check of a relative path. |
+| `file` | The path of a file | `no-file` | No check of a file. |
+| `home` | The home folder, with or with no last slash | `no-home` | No check of the home folder. |
+| `cache` | A cache folder, a folder of the home folder, a folder outside it, a path under a file, no file, or no key | `no-caches` | No check of the cache folders. |
+| `near` | A folder whose name starts with the name of a cache folder, such as `.cachex` | `no-nested` | A folder whose name starts with the name of a cache folder is refused. |
+| `localappdata` | `LOCALAPPDATA` set to a folder of the case, and a folder in it or outside it | `no-localappdata` | `LOCALAPPDATA` is not read. |
+| `xdg` | `XDG_CACHE_HOME` set to a folder of the case, and a folder in it or outside it | `no-xdg` | `XDG_CACHE_HOME` is not read. |
+| `library` | A folder in `Library/Caches` | `no-library` | No check of `Library/Caches`. |
+| `case` | A cache folder in another case | `no-fold` | `folded` keeps the case. |
+| `nohome` | An absolute folder, and no known home folder | `no-known` | No catch of the error of `Path.home`. |
+
+## The global cache, the walk, the layout and git
+
+| Class | Rule | Mode of the false input | Cut |
+| --- | --- | --- | --- |
+| `made` | `cache_made` makes a new folder. A path under a file stops with `<file>: zig_global_cache names <folder>, and the folder cannot be made: <error>`, and makes nothing. | `no-made` | No catch of the error of the folder. |
+| `prepared` | `prepared` of `build.py` sets `ZIG_GLOBAL_CACHE_DIR` to the folder of `local`, and makes it. With no setting, it is `build/zig-cache/global`. | `no-given`, `no-prepare` | `prepared` does not give the folder to `caches_of`, or does not make it. |
+| `walk` | 2 generated folders for each seed, and 3 forced folders. Another file `*.local.toml` in `.toolchain/config` stops `config_of` and `ours`: `<file>: only .toolchain/config/toolchain.local.toml holds the settings of one machine`. Else `config_of` reads each other file of `.toolchain/config`, and not the settings of one machine. With no git, `ours` gives each file but `tests`, `build` of the root, `__pycache__` and the settings of one machine. | `no-others`, `reads-local`, `walks-local`, `walks-build` | No stop for another file, `config_of` reads the settings, or `ours` keeps the settings or `build`. |
+| `layout` | `faults` of `layout.py` gives `<path>: the settings of one machine: git must ignore this file` for each path that ends with `.local.toml`, and no other such fault. | `no-fault` | No check of the name. |
+| `ignore` | `git check-ignore`, in a new repository with the `.gitignore` of mc23t, ignores each file `*.local.toml` of `.toolchain/config`, and not one in a folder below it. | `no-ignore` | The `.gitignore` has no line for the settings. |
+
+`prepared` runs with a stand-in of `zig_found` of `fetch.py`, so it runs no zig. A stand-in of `this_target` gives no target, as on an aarch64 host.
+`ours` runs with a stand-in of `repository` that gives false, so it walks the folder as with no git.
+
+## The configuration and the other functions
+
+| Class | Rule | Mode of the false input | Cut |
+| --- | --- | --- | --- |
+| `merge` | 48 generated sets of 3 tables for each seed. `merged` joins the tables, and the lists of tables, of 2 files. A key of 2 files stops: `<file> states <key>, and <first> states it too`, where `<first>` stated it first. 2 forced folders check `config_of`: `[commits] words` stops, and `[commits] added_verbs` keeps `words 20`. | `no-collide`, `no-deep`, `no-join`, `first-name` | No stop, no join of tables or of lists, or the stop names the wrong file. |
+| `tags` | 24 generated tags for each seed. `arguments` with `--tag` adds the part of `<part>-v<major>.<minor>.<patch>`, and adds nothing for `v<major>.<minor>.<patch>`. Each other tag stops: `the tag <tag> is not v<major>.<minor>.<patch> or <part>-v<major>.<minor>.<patch>`. | `loose-tag`, `no-part` | The pattern takes a tag with more text after it, or the part is not added. |
+| `splits` | 48 generated texts for each seed. `split_top` splits at each comma outside brackets. | `no-depth` | The depth of the brackets is not counted. |
+| `folds` | 48 generated paths for each seed. `folded` gives the path with no last slash, in lower case only when `FOLD` is true. `FOLD` is true on Windows and macOS only. | `no-fold`, `always-fold`, `fold-system` | `folded` keeps the case, or always folds it, or `FOLD` is wrong for the system. |
+| `repository` | A new repository is a repository, and a folder in it is not one. With `PATH` set to a folder with no `git`, a repository is not one. | `no-which`, `no-top` | No check of `git` on the path, or no check of the root. |
