@@ -31,16 +31,16 @@ from pathlib import Path
 # changed builds each picked program, each artifact that is not a program, and no other artifact. built_of also
 # builds each program with no test = true. Each seed forces the picked program pt of the kind tool, whose file is
 # t_pt, and its case runs pt by the name of the artifact. It also forces the program pd with test = true, which no
-# case runs, and the archive pd, which is not a program and thus always builds. The rule counts its reach: the
+# case runs, and the file pd, which is not a program and thus always builds. The rule counts its reach: the
 # artifacts that changed drops, the shipped programs that only built_of keeps, the cases that name their program by
-# the name of the artifact, and the archives with the name of a dropped program.
+# the name of the artifact, and the files with the name of a dropped program.
 # Each line of the input names a mode. dumped, picks and built run the tools as they are. whole makes changed give write
 # the whole configuration, as it did. parts makes dump_jobs take the parts from the narrower configuration only.
 # first makes chosen read only the first -k. stored makes -k keep only its last value, as it did. wide makes -k
 # pick in each group, also with --group. quiet stops for no -k that no name holds. made makes changed build each
 # artifact, as it did. every makes built_of build each artifact. unshipped makes built_of drop the shipped programs.
-# stem finds an artifact only by the name of its file. twin drops an artifact that is not a program when a dropped
-# program has 1 of its names.
+# stem finds an artifact only by the name of its file. twin keeps each artifact with the file name of an artifact
+# that is not a program, as it did, so it also keeps the dropped program pd.
 TARGETS = '["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", ' \
           '"aarch64-windows-gnu"]'
 PARTS = '[parts.a]\nname = "A"\nfolder = "a"\nuses = []\nthird_party = []\n\n' \
@@ -64,11 +64,11 @@ CUTS = {
                          'args), True)\n', '    needed = config\n'),
     'unshipped': ('test.py', 'needed_only(config, values, cases_of(config, values, args), True)',
                   'needed_only(config, values, cases_of(config, values, args))'),
-    'stem': ('test.py', "        names = list(dict.fromkeys([stem(output.name), mine['name']]))\n",
-             "        names = [stem(output.name)]\n"),
-    'twin': ('test.py', '    waiting += [names[0] for names, _, picked in order if not picked]\n',
-             '    waiting += [names[0] for names, _, _ in order if not any(picked for other, _, picked in order '
-             'if set(other) & set(names))]\n'),
+    'stem': ('test.py', "        for name in dict.fromkeys([stem(output.name), mine['name']]):\n",
+             "        for name in [stem(output.name)]:\n"),
+    'twin': ('test.py', '    todo = [artifact for artifact, droppable in order if not droppable]\n',
+             '    todo = [one for artifact, droppable in order if not droppable\n'
+             '            for one in named[stem(build.output_of(config, values, artifact)[1].name)]]\n'),
 }
 PICKS = {'picks', 'first', 'stored', 'wide', 'quiet'}
 BUILT = {'built', 'made', 'every', 'unshipped', 'stem', 'twin'}
@@ -103,7 +103,7 @@ def drawn_project(draw, home):
     programs.append(('pd', draw.choice('ab'), ['src/d.c'], 'program'))
     programs.append(('ps', 'b' if lead[1] == 'a' else 'a', [lead[2][0]], 'program'))
     programs.append(('pt', draw.choice('ab'), [draw.choice(pool)], 'tool'))
-    archives = [('lib', 'a', [draw.choice(pool)], 'archive'), ('pd', draw.choice('ab'), ['src/e.c'], 'archive')]
+    archives = [('lib', 'a', [draw.choice(pool)], 'archive'), ('pd', draw.choice('ab'), ['src/e.c'], 'file')]
     text = '[project]\nname = "picks"\ntargets = %s\n\n%s%s' % (TARGETS, PARTS, TOOL)
     for name, part, sources, kind in programs + archives:
         text += '\n[[artifact]]\nname = "%s"\nkind = "%s"\npart = "%s"\nsources = [%s]\n%s' % (
@@ -164,12 +164,12 @@ def built_of(test, home, picked):
 
 def build_checked(test, home, seed, reach):
     artifacts, picked = drawn_project(random.Random(seed), home)
-    fail = sorted((name, kind) for name, _, _, kind in artifacts if name in picked or kind == 'archive')
+    fail = sorted((name, kind) for name, _, _, kind in artifacts if name in picked or kind in ('archive', 'file'))
     shipped = sorted(set(fail) | {(name, kind) for name, _, _, kind in artifacts if (name, kind) != ('pd', 'program')})
     reach['dropped'] += len(artifacts) - len(fail)
     reach['shipped'] += len(shipped) - len(fail)
     reach['named'] += 'pt' in picked
-    reach['twin'] += ('pd', 'archive') in fail and 'pd' not in picked
+    reach['twin'] += ('pd', 'file') in fail and 'pd' not in picked
     found = built_of(test, home, picked)
     if found == [fail, shipped]:
         return False
@@ -322,7 +322,7 @@ def build_row(test, seeds, work):
     print('the reach of artifacts that changed drops: %d' % reach['dropped'])
     print('the reach of shipped programs that only built_of keeps: %d' % reach['shipped'])
     print('the reach of cases that name the artifact: %d' % reach['named'])
-    print('the reach of archives with the name of a dropped program: %d' % reach['twin'])
+    print('the reach of files with the name of a dropped program: %d' % reach['twin'])
     print('the build rule fails: %s' % ('yes' if failed else 'no'))
 
 

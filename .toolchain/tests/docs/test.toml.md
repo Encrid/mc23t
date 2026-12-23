@@ -306,11 +306,11 @@ It draws the programs that the picked cases run, and forces 2 programs that no c
 The jobs must dump each source of the picked programs and of the archive, and no other source. Each source must have the parts of each artifact of the whole project that compiles it.
 The reach is the count of the dropped sources, and of the sources that get a part from a program that no case runs.
 
-The build rule: each seed draws the project of the dump rule. It also forces the picked program `pt` of the kind `tool`, whose file is `t_pt`, the program `pd` with `test = true`, and the archive `pd`.
+The build rule: each seed draws the project of the dump rule. It also forces the picked program `pt` of the kind `tool`, whose file is `t_pt`, the program `pd` with `test = true`, and the file `pd` of the kind `file`, whose file is `pd`.
 The case of `pt` runs it by the name of the artifact. `build.made` is a stub that keeps the names of the artifacts that it gets.
-`changed` with the uses of the picked cases must build each picked program and each archive, and no other artifact.
+`changed` with the uses of the picked cases must build each picked program, each archive and the file, and no other artifact.
 `built_of` with the cases of `-k` must also build each program with no `test = true`.
-The reach is the count of the artifacts that `changed` drops, of the shipped programs that only `built_of` keeps, of the cases that name the artifact, and of the archives with the name of a dropped program.
+The reach is the count of the artifacts that `changed` drops, of the shipped programs that only `built_of` keeps, of the cases that name the artifact, and of the files with the name of a dropped program.
 
 The pick rule: each seed draws groups of cases and tables, and 8 runs of options: only `-k`, only `--group`, or both.
 Each `-k` is a word of a name, or the mark `c<n>` of 1 case. With `--group`, each `-k` comes from a name of a named group.
@@ -330,7 +330,7 @@ The reach is the count of the picks that only a later `-k` makes, of the names o
 | a build of -k that builds each artifact breaks the build rule | `every`: `built_of` builds the whole configuration. | `built`. |
 | a build of -k with no shipped program breaks the build rule | `unshipped`: `built_of` keeps no program that no case runs. | `built`. |
 | a search by the name of the file only breaks the build rule | `stem`: `needed_only` finds an artifact only by the name of its file, so the case of `pt` finds no artifact. | `built`. |
-| a drop of an archive with the name of a dropped program breaks the build rule | `twin`: `needed_only` drops an artifact that is not a program when a dropped program has 1 of its names. | `built`. |
+| a keep by the file name of an artifact that is not a program breaks the build rule | `twin`: `needed_only` keeps each artifact whose name is the file name of an artifact that is not a program, as it did. It keeps the dropped program `pd` with the file `pd`. | `built`. |
 | a case of the kept groups is picked if one of the -k is in its name | The pick rule holds in each seed, and each of its 3 reaches is 1 or more. | `first`. |
 | a pick by the first -k only breaks the pick rule | `first`: `chosen` reads only the first `-k`. | `picks`. |
 | a -k that keeps only its last value breaks the pick rule | `stored`: `options` reads `-k` with no `append`, as it did. | `picks`. |
