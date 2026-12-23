@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
 import functools
+import hashlib
 import io
 import os
 import shlex
@@ -63,6 +64,9 @@ print('ran %%s %%s E=%%d s=%%d' %% (sys.argv[1], name, sys.flags.ignore_environm
 sys.exit(%d)
 '''
 STATES = ('missing', 'hook', 'fallback', 'old', 'gone')
+CHANGED = {'no-tool': ('missing',), 'no-fallback': ('fallback',), 'no-message': ('old',), 'no-python': ('gone',),
+           'no-flags': ('hook',), 'exit-status': ('hook', 'fallback'), 'grep-text': ('hook',)}
+WANTED = list(STATES)
 MARKS = {'hook': "'--hook' and --message", 'decoy': '"--hook" and --message', 'prose': 'the flag --hook, --message',
          'message': '--message only', 'old': "'--hook' and no other flag"}
 
@@ -250,6 +254,8 @@ def script_want(state, status):
 def script(space, draw, work, number):
     top, kinds = hook_repo(work / 'hook'), set()
     state, status = script_state(draw, top, kinds, number)
+    if state not in WANTED:
+        return [], set()
     python = work / 'nowhere' / 'python' if state == 'gone' else Path(sys.executable)
     hook = top / '.git' / 'hooks' / 'commit-msg'
     hook.write_text(space['HOOK'] % (space['MARK'], shlex.quote(python.as_posix())), encoding='utf-8', newline='\n')
@@ -353,18 +359,23 @@ def messages(space, draw, work, number):
 RULES = {'folder': folder, 'hooked': hooked, 'script': script, 'messages': messages}
 
 
-def checked(space, rule, seeds, work, tools):
-    shared, reach, failed = sys.modules['shared'], {}, 0
+def checked(space, rule, seeds, work, tools, first=False):
+    shared, reach, failed, ran = sys.modules['shared'], {}, 0, 0
     here = shared.HERE
     if rule in ('folder', 'hooked'):
         space['subprocess'] = shared.subprocess = Remembered
     for seed in seeds:
+        if first and failed:
+            break
+        ran += 1
         draw, lines = drawn(seed), []
         for number in range(SAMPLES[rule]):
             faults, kinds = RULES[rule](space, draw, work, number)
             for kind in kinds:
                 reach[kind] = reach.get(kind, 0) + 1
             lines += ['sample %d: %s' % (number, fault) for fault in faults]
+            if first and faults:
+                break
         failed += 1 if lines else 0
         for line in lines:
             print(('seed %d: the %s: %s' % (seed, rule, line)).encode('ascii', 'backslashreplace').decode())
@@ -374,7 +385,7 @@ def checked(space, rule, seeds, work, tools):
             print('the shipped commits.py: %s' % line)
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
-    print('the %s: %d seeds, %d fail' % (rule, len(seeds), failed))
+    print('the %s: %d seeds, %d fail' % (rule, ran, failed))
 
 
 def writable(function, path, _):
@@ -382,11 +393,35 @@ def writable(function, path, _):
     function(path)
 
 
+def remembered(path, make):
+    try:
+        return path.read_text(encoding='utf-8')
+    except OSError:
+        text = make()
+    part = path.with_name('%s.%d.part' % (path.name, os.getpid()))
+    part.write_text(text, encoding='utf-8')
+    try:
+        os.replace(part, path)
+    except OSError:
+        part.unlink()
+    return text
+
+
 def isolated(work, mode):
     machine = work / 'machine.gitconfig'
     machine.write_text('[core]\n\thooksPath = %s\n' % (work / 'machine_hooks').as_posix(), encoding='utf-8')
     os.environ['GIT_CONFIG_GLOBAL'] = str(machine if mode == 'leaky' else work / 'none')
     os.environ['GIT_CONFIG_NOSYSTEM'] = '1'
+
+
+def ran(text, tools, name, rule, seeds, work, mode, cut):
+    isolated(work, mode)
+    WANTED[:] = CHANGED.get(mode, STATES)
+    space, out = {'__name__': name[:-3]}, io.StringIO()
+    exec(compile(text, str(tools / name), 'exec'), space)
+    with contextlib.redirect_stdout(out):
+        checked(space, rule, seeds, work / ('leaky' if mode == 'leaky' else 'kept'), tools, cut)
+    return out.getvalue()
 
 
 def main():
@@ -405,16 +440,15 @@ def main():
         print('row %d:' % number)
         if mode in CUTS[name]:
             old, new = CUTS[name][mode]
-            if old not in text:
+            if text.count(old) != 1:
                 print('the cut %s finds no text of %s to change' % (mode, name))
             text = text.replace(old, new)
         if (mode == 'leaky', text) not in memo:
-            isolated(work, mode)
-            space, out = {'__name__': name[:-3]}, io.StringIO()
-            exec(compile(text, str(tools / name), 'exec'), space)
-            with contextlib.redirect_stdout(out):
-                checked(space, rule, seeds, work / ('leaky' if mode == 'leaky' else 'kept'), tools)
-            memo[mode == 'leaky', text] = out.getvalue()
+            cut = mode in CUTS[name]
+            key = hashlib.sha256((mode + text + repr(seeds)).encode()).hexdigest()[:16]
+            make = functools.partial(ran, text, tools, name, rule, seeds, work, mode, cut)
+            memo[mode == 'leaky', text] = make() if cut else remembered(
+                seeds_file.parent / ('kept_%s_%s.txt' % (rule, key)), make)
         print(memo[mode == 'leaky', text], end='')
         print('row %d done' % number, flush=True)
 

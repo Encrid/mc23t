@@ -654,21 +654,40 @@ RULES = {'patches': patches, 'sources': sources, 'archives': archives, 'unpack':
 SAMPLES = {'patches': 32, 'sources': 6, 'archives': 8, 'unpack': 8, 'found': 8}
 
 
-def checked(space, rule, seeds, work):
-    reach, failed = {}, 0
+def checked(space, rule, seeds, work, first=False):
+    reach, failed, ran = {}, 0, 0
     for seed in seeds:
+        if first and failed:
+            break
+        ran += 1
         draw, lines = drawn(seed), []
         for number in range(SAMPLES[rule]):
             faults, kinds = RULES[rule](space, draw, work / ('s%d' % seed) / str(number), number)
             for kind in kinds:
                 reach[kind] = reach.get(kind, 0) + 1
             lines += ['sample %d: %s' % (number, fault) for fault in faults]
+            if first and faults:
+                break
         failed += 1 if lines else 0
         for line in lines:
             print(('seed %d: the %s: %s' % (seed, rule, line)).encode('ascii', 'backslashreplace').decode())
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
-    print('the %s: %d seeds, %d fail' % (rule, len(seeds), failed))
+    print('the %s: %d seeds, %d fail' % (rule, ran, failed))
+
+
+def remembered(path, make):
+    try:
+        return path.read_text(encoding='utf-8')
+    except OSError:
+        text = make()
+    part = path.with_name('%s.%d.part' % (path.name, os.getpid()))
+    part.write_text(text, encoding='utf-8')
+    try:
+        os.replace(part, path)
+    except OSError:
+        part.unlink()
+    return text
 
 
 def space_of(text, tools):
@@ -676,6 +695,13 @@ def space_of(text, tools):
     exec(compile(text, str(tools / 'fetch.py'), 'exec'), space)
     space['archive_folder'] = lambda fetch: Path(fetch['archives'])
     return space
+
+
+def ran(text, tools, rule, seeds, work, first):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        checked(space_of(text, tools), rule, seeds, fresh(work / rule), first)
+    return out.getvalue()
 
 
 def main():
@@ -690,14 +716,13 @@ def main():
         print('row %d:' % number)
         if mode in CUTS:
             old, new = CUTS[mode]
-            if old not in text:
+            if text.count(old) != 1:
                 print('the cut %s finds no text of fetch.py to change' % mode)
             text = text.replace(old, new)
         if text not in memo:
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                checked(space_of(text, tools), rule, seeds, fresh(work / rule))
-            memo[text] = out.getvalue()
+            memo[text] = ran(text, tools, rule, seeds, work, mode in CUTS) if mode in CUTS else remembered(
+                seeds_file.parent / ('kept_%s_%s.txt' % (rule, hashlib.sha256((text + repr(seeds)).encode()).hexdigest()
+                                                           [:16])), lambda: ran(text, tools, rule, seeds, work, False))
         print(memo[text], end='')
         print('row %d done' % number, flush=True)
 
