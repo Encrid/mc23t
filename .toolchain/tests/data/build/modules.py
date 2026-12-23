@@ -24,10 +24,11 @@ CUTS = {'no-from': ('if isinstance(node, ast.ImportFrom) and node.module]', 'if 
         'no-recurse': ('        if not all(filled(str(one)', '        if False and all(filled(str(one)'),
         'no-seen': (' or m.group(1) in seen or', ' or'),
         'walk-out': ('\n              if not Path(module).is_relative_to(out)]', ']'),
-        'given-unwalked': ('                found.append(near)\n                continue', '                continue')}
+        'given-unwalked': ('                found.append(near)\n                continue', '                continue'),
+        'text-read': ('ast.parse(path.read_bytes())', "ast.parse(path.read_text(encoding='utf-8'))")}
 STDLIB = ('os', 'sys', 'json', 'pathlib')
-KINDS = ('depth', 'from', 'nested', 'tools', 'scripts', 'out', 'script-imports', 'unlinked', 'cwd', 'lists', 'unset',
-         'inner', 'cycle', 'sourced', 'out-imports')
+KINDS = ('depth', 'from', 'nested', 'bom', 'tools', 'scripts', 'out', 'script-imports', 'unlinked', 'cwd', 'lists',
+         'unset', 'inner', 'cycle', 'sourced', 'out-imports')
 PICKS = 11
 
 
@@ -55,6 +56,10 @@ def reached_by(edges, start, follow):
     return reached
 
 
+def marked(name):
+    return name[1:].isdigit() and int(name[1:]) % 2 == 1
+
+
 def tools(draw, where):
     count = 3 + next(draw) % 5
     names = ['build'] + ['m%d' % index for index in range(1, count)]
@@ -68,11 +73,12 @@ def tools(draw, where):
                 edges[name][other] = next(draw) % 4
                 lines.append(import_line(edges[name][other], other))
         lines += ['import %s' % STDLIB[next(draw) % len(STDLIB)], 'from missing_%s import y' % name]
-        (where / (name + '.py')).write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        (where / (name + '.py')).write_text('\n'.join(lines) + '\n', encoding='utf-8-sig' if marked(name) else 'utf-8')
     reached = reached_by(edges, ['build'], lambda name, form: True)
     lost = {'from': reached - reached_by(edges, ['build'], lambda name, form: form % 2),
             'nested': reached - reached_by(edges, ['build'], lambda name, form: form < 2),
-            'depth': reached - reached_by(edges, ['build'], lambda name, form: name == 'build')}
+            'depth': reached - reached_by(edges, ['build'], lambda name, form: name == 'build'),
+            'bom': reached - reached_by(edges, ['build'], lambda name, form: not marked(name))}
     base = where.resolve()
     return {(base / (name + '.py')).as_posix() for name in reached}, edges, {k: len(v) for k, v in lost.items()}
 
@@ -239,7 +245,7 @@ def modules_faults(text, made, seed, reach):
 
 def step_faults(build, tool, own, made, seed, reach):
     folder, variants, counts = made[seed]
-    for kind in KINDS[4:]:
+    for kind in KINDS[5:]:
         reach[kind] = reach.get(kind, 0) + (1 if kind == 'unlinked' else counts.get(kind, 0))
     lines = []
     for name, (kind, mine, wanted) in variants.items():

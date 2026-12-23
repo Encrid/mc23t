@@ -199,6 +199,7 @@ In the third, `{sources}` holds a script that imports `h1`, and a step names `{s
 The arguments of `steps` name scripts, files of the tools and files in the folder of `cwd`. They also use lists, a list with a separator, files in `{out}`, files that are not there, and unset variables.
 A variable can hold a path with a variable, an unset variable, or itself.
 The first 2 steps name each form of argument once, without and with `cwd`.
+Each module `m<n>.py` with an odd `<n>` starts with a byte order mark.
 A named script `s<n>.py` imports some of 4 modules `h0` to `h3` next to it, at the top or inside a function, and these modules import some of the others.
 
 The rule `the modules`: `own_modules`, run with `__file__` in that folder, gives `build.py` and each module that `build.py` reaches through imports, and no other.
@@ -207,7 +208,7 @@ Its other inputs are the files that an argument of a step that `build_one` does 
 Each module that a named `.py` file reaches through imports, from the folder of that file, is an input too. A stop of the step is a fault of the seed.
 
 It writes `seed <n>: the modules: <fault>` and `seed <n>: the step of an artifact: <fault>` for each fault. Then it writes `the reach of <kind>: <n>` for each kind, and the 2 counts of faults.
-The reach of `from`, `nested` and `depth` is the count of modules that the cut of the row takes away from the model. The reach of `tools` is the count of modules of the tools but `build.py`.
+The reach of `from`, `nested`, `depth` and `bom` is the count of modules that the cut of the row takes away from the model. The reach of `tools` is the count of modules of the tools but `build.py`.
 The reach of `scripts` and `script-imports` is the count of distinct files and modules that the steps must take. The other kinds count the arguments of their form, `unlinked` counts the seeds, `sourced` counts the modules that the source reaches, and `out-imports` counts the seeds.
 The input of each row is `kept`. Its false input cuts 1 part of `build.py`.
 In the row of `kept`, `modules.py` writes `the cut <mode> finds no text of build.py to change` for each cut whose text is gone, and the rows claim that line is not there. The same holds for the cut of a false row.
@@ -218,6 +219,7 @@ The output of a row is the same for the same text of `build.py`, so `modules.py`
 | `no-from` | `own_modules` does not follow `from <module> import`. |
 | `no-depth` | `own_modules` follows only the imports of `build.py`. |
 | `top-only` | `own_modules` reads only the top statements of a module, not the body of a function. |
+| `text-read` | `own_modules` reads each module as text. A module that starts with a byte order mark does not parse, and its imports are lost. |
 | `text-tool` | The step takes `build.py` as text, so zig does not hash its bytes. |
 | `no-inputs` | The step takes no other module as an input. |
 | `no-scripts` | The step takes no file that a step of the kind names. |
