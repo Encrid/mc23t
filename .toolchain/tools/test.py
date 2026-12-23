@@ -986,18 +986,16 @@ def stem(text):
 
 
 def needed_only(config, values, uses, shipped=False):
-    named, programs, order = {}, set(), []
+    named, order = {}, []
     for artifact in build.artifacts(config):
         mine, output = build.output_of(config, values, artifact)
         names = list(dict.fromkeys([stem(output.name), mine['name']]))
         for name in names:
             named.setdefault(name, []).append(artifact)
-        order.append((names, artifact))
         program = config['kinds'][artifact['kind']].get('output', '').endswith('{exe}')
-        if program and (artifact.get('test') or not shipped):
-            programs.update(names)
+        order.append((names, artifact, program and (artifact.get('test') or not shipped)))
     keep, waiting = set(), [stem(text) for text in strings(uses)]
-    waiting += [names[0] for names, _ in order if not programs.intersection(names)]
+    waiting += [names[0] for names, _, picked in order if not picked]
     while waiting:
         name = waiting.pop()
         for artifact in named.get(name, []) if name not in keep else []:
@@ -1005,7 +1003,7 @@ def needed_only(config, values, uses, shipped=False):
                                                         if key != 'name'})]
         keep.add(name)
     return dict(config, module={}, modules=[],
-                artifact=[dict(artifact, variants=[]) for names, artifact in order if keep.intersection(names)])
+                artifact=[dict(artifact, variants=[]) for names, artifact, _ in order if keep.intersection(names)])
 
 
 def cases_of(config, values, args):

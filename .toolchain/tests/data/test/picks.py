@@ -31,14 +31,16 @@ from pathlib import Path
 # changed builds each picked program, each artifact that is not a program, and no other artifact. built_of also
 # builds each program with no test = true. Each seed forces the picked program pt of the kind tool, whose file is
 # t_pt, and its case runs pt by the name of the artifact. It also forces the program pd with test = true, which no
-# case runs. The rule counts its reach: the artifacts that changed drops, the shipped programs that only built_of
-# keeps, and the cases that name their program by the name of the artifact.
+# case runs, and the archive pd, which is not a program and thus always builds. The rule counts its reach: the
+# artifacts that changed drops, the shipped programs that only built_of keeps, the cases that name their program by
+# the name of the artifact, and the archives with the name of a dropped program.
 # Each line of the input names a mode. dumped, picks and built run the tools as they are. whole makes changed give write
 # the whole configuration, as it did. parts makes dump_jobs take the parts from the narrower configuration only.
 # first makes chosen read only the first -k. stored makes -k keep only its last value, as it did. wide makes -k
 # pick in each group, also with --group. quiet stops for no -k that no name holds. made makes changed build each
 # artifact, as it did. every makes built_of build each artifact. unshipped makes built_of drop the shipped programs.
-# stem finds an artifact only by the name of its file.
+# stem finds an artifact only by the name of its file. twin drops an artifact that is not a program when a dropped
+# program has 1 of its names.
 TARGETS = '["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", ' \
           '"aarch64-windows-gnu"]'
 PARTS = '[parts.a]\nname = "A"\nfolder = "a"\nuses = []\nthird_party = []\n\n' \
@@ -64,9 +66,12 @@ CUTS = {
                   'needed_only(config, values, cases_of(config, values, args))'),
     'stem': ('test.py', "        names = list(dict.fromkeys([stem(output.name), mine['name']]))\n",
              "        names = [stem(output.name)]\n"),
+    'twin': ('test.py', '    waiting += [names[0] for names, _, picked in order if not picked]\n',
+             '    waiting += [names[0] for names, _, _ in order if not any(picked for other, _, picked in order '
+             'if set(other) & set(names))]\n'),
 }
 PICKS = {'picks', 'first', 'stored', 'wide', 'quiet'}
-BUILT = {'built', 'made', 'every', 'unshipped', 'stem'}
+BUILT = {'built', 'made', 'every', 'unshipped', 'stem', 'twin'}
 WORDS = ('red', 'blue', 'green', 'tall', 'wide', 'flat')
 
 
@@ -91,25 +96,26 @@ def drawn_project(draw, home):
     pool = ['src/s%d.c' % at for at in range(draw.randint(3, 7))]
     programs = []
     for at in range(draw.randint(2, 5)):
-        programs.append(('p%d' % at, draw.choice('ab'), sorted(draw.sample(pool, draw.randint(1, min(3, len(pool)))))))
-    picked = sorted(draw.sample([name for name, _, _ in programs], draw.randint(1, len(programs)))) + ['pt']
+        programs.append(('p%d' % at, draw.choice('ab'), sorted(draw.sample(pool, draw.randint(1, min(3, len(pool))))),
+                         'program'))
+    picked = sorted(draw.sample([one[0] for one in programs], draw.randint(1, len(programs)))) + ['pt']
     lead = next(one for one in programs if one[0] == picked[0])
-    programs.append(('pd', draw.choice('ab'), ['src/d.c']))
-    programs.append(('ps', 'b' if lead[1] == 'a' else 'a', [lead[2][0]]))
-    programs.append(('pt', draw.choice('ab'), [draw.choice(pool)]))
-    archive = ('lib', 'a', [draw.choice(pool)])
+    programs.append(('pd', draw.choice('ab'), ['src/d.c'], 'program'))
+    programs.append(('ps', 'b' if lead[1] == 'a' else 'a', [lead[2][0]], 'program'))
+    programs.append(('pt', draw.choice('ab'), [draw.choice(pool)], 'tool'))
+    archives = [('lib', 'a', [draw.choice(pool)], 'archive'), ('pd', draw.choice('ab'), ['src/e.c'], 'archive')]
     text = '[project]\nname = "picks"\ntargets = %s\n\n%s%s' % (TARGETS, PARTS, TOOL)
-    for name, part, sources in programs + [archive]:
-        kind = 'archive' if name == 'lib' else 'tool' if name == 'pt' else 'program'
+    for name, part, sources, kind in programs + archives:
         text += '\n[[artifact]]\nname = "%s"\nkind = "%s"\npart = "%s"\nsources = [%s]\n%s' % (
-            name, kind, part, ', '.join('"%s"' % one for one in sources), 'test = true\n' if name == 'pd' else '')
+            name, kind, part, ', '.join('"%s"' % one for one in sources),
+            'test = true\n' if (name, kind) == ('pd', 'program') else '')
     (home / '.toolchain').mkdir(parents=True)
     (home / 'src').mkdir()
     (home / 'tests' / 'cases').mkdir(parents=True)
     (home / '.toolchain' / 'project.toml').write_text(text, encoding='utf-8')
-    for source in pool + ['src/d.c']:
+    for source in pool + ['src/d.c', 'src/e.c']:
         (home / source).write_text('int f_%s(void) { return 1; }\n' % Path(source).stem, encoding='utf-8')
-    return programs + [archive], picked
+    return programs + archives, picked
 
 
 def dumped_of(test, home, picked):
@@ -140,7 +146,8 @@ def built_of(test, home, picked):
     sys.argv = ['test.py', '--root', str(home)]
 
     def made(config, values, tree=None, tests=True):
-        given.setdefault('runs', []).append(sorted(artifact['name'] for artifact in config['artifact']))
+        given.setdefault('runs', []).append(sorted((artifact['name'], artifact['kind'])
+                                                   for artifact in config['artifact']))
         return [(artifact['name'], ['x']) for artifact in config['artifact']]
     try:
         with contextlib.redirect_stdout(io.StringIO()):
@@ -157,11 +164,12 @@ def built_of(test, home, picked):
 
 def build_checked(test, home, seed, reach):
     artifacts, picked = drawn_project(random.Random(seed), home)
-    fail = sorted(name for name, _, _ in artifacts if name in picked or name == 'lib')
-    shipped = sorted(set(fail) | {name for name, _, _ in artifacts if name != 'pd'})
+    fail = sorted((name, kind) for name, _, _, kind in artifacts if name in picked or kind == 'archive')
+    shipped = sorted(set(fail) | {(name, kind) for name, _, _, kind in artifacts if (name, kind) != ('pd', 'program')})
     reach['dropped'] += len(artifacts) - len(fail)
     reach['shipped'] += len(shipped) - len(fail)
     reach['named'] += 'pt' in picked
+    reach['twin'] += ('pd', 'archive') in fail and 'pd' not in picked
     found = built_of(test, home, picked)
     if found == [fail, shipped]:
         return False
@@ -172,11 +180,12 @@ def build_checked(test, home, seed, reach):
 
 def dump_checked(test, home, seed, reach):
     artifacts, picked = drawn_project(random.Random(seed), home)
-    kept = [one for one in artifacts if one[0] in picked or one[0] == 'lib']
-    sources = {source for _, _, mine in kept for source in mine}
-    parts = {source: {part for _, part, mine in artifacts if source in mine} for source in sources}
-    reach['dropped'] += len({source for _, _, mine in artifacts for source in mine} - sources)
-    reach['parts'] += sum(parts[source] != {part for _, part, mine in kept if source in mine} for source in sources)
+    kept = [one for one in artifacts if one[0] in picked or one[3] == 'archive']
+    sources = {source for _, _, mine, _ in kept for source in mine}
+    parts = {source: {part for _, part, mine, _ in artifacts if source in mine} for source in sources}
+    reach['dropped'] += len({source for _, _, mine, _ in artifacts for source in mine} - sources)
+    reach['parts'] += sum(parts[source] != {part for _, part, mine, _ in kept if source in mine}
+                          for source in sources)
     found = dumped_of(test, home, picked)
     if found == parts:
         return False
@@ -306,13 +315,14 @@ def dump_row(test, seeds, work):
 
 
 def build_row(test, seeds, work):
-    reach, failed = {'dropped': 0, 'shipped': 0, 'named': 0}, 0
+    reach, failed = {'dropped': 0, 'shipped': 0, 'named': 0, 'twin': 0}, 0
     for seed in seeds:
         failed += build_checked(test, work / str(seed), seed, reach)
     print('the build rule: %d seeds, %d fail' % (len(seeds), failed))
     print('the reach of artifacts that changed drops: %d' % reach['dropped'])
     print('the reach of shipped programs that only built_of keeps: %d' % reach['shipped'])
     print('the reach of cases that name the artifact: %d' % reach['named'])
+    print('the reach of archives with the name of a dropped program: %d' % reach['twin'])
     print('the build rule fails: %s' % ('yes' if failed else 'no'))
 
 
