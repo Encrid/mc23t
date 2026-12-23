@@ -54,10 +54,6 @@ why = "the agreement check reads its token on GitHub Actions"
 name = "GITHUB_EVENT_PATH"
 why = "the agreement check reads its event on GitHub Actions"
 
-[[read]]
-file = ".toolchain/tools/build.py"
-why = "build.py gives zig the cache folders ZIG_GLOBAL_CACHE_DIR and ZIG_LOCAL_CACHE_DIR, which it set itself before"
-
 [[set]]
 name = "PATH"
 why = "a case of a machine with no git gives a PATH with no git; a program finds git only by PATH"
