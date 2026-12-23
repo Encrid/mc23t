@@ -203,7 +203,7 @@ def edited(draw, lines, old_nl, kinds):
         final = at == len(hunks) - 1 and start + len(old) == count
         body = body_of(draw, (head, dropped, added, tail), final, (old_nl, new_nl), kinds)
         kinds |= {'insert'} if not old else set()
-        kinds |= {'one'} if 1 in (len(old), len(made)) else set()
+        kinds |= {'one'} if len(old) == 1 else set()
         kinds |= {'shift'} if parts and shift else set()
         head_line = '@@ -%s +%s @@%s' % (header(start + 1 if old else start, len(old)),
                                          header(start + shift + 1 if made else start + shift, len(made)),
@@ -613,7 +613,7 @@ def zig_sample(draw, where, kinds, forced):
     said_version = zig['version'] if next(draw) % 4 and not forced else '0.0.1'
     good = stamp in ('a', 'b') and place == 'one' and said_version == zig['version']
     kinds.add('zig-found' if good else 'zig-none' if stamp == 'none' else 'zig-other' if stamp == 'other'
-              else 'zig-place' if place != 'one' else 'zig-version')
+              else 'zig-place' if place == 'deep' else 'zig-absent' if place == 'none' else 'zig-version')
     return zig, said_version, binary.as_posix() if good else None
 
 
