@@ -6,6 +6,7 @@ import io
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -30,6 +31,7 @@ def prepared(home):
     (home / 'other').mkdir()
     (home / 'stub.py').write_text(STUB, encoding='utf-8')
     os.environ.update(STUB_COUNT=str(home / 'count.txt'), MC23T_LOCKS=str(home / 'locks'))
+    tempfile.tempdir = str(home / 'tmp')
 
 
 def command(home, source, define):
@@ -128,7 +130,8 @@ def again(rewrite, home, broken):
 
 
 def waits(rewrite, home, broken):
-    helper = subprocess.Popen([sys.executable, str(Path(rewrite.__file__).parent / 'locks.py'), str(home / 'locks'), '60',
+    helper = subprocess.Popen([sys.executable, str(Path(rewrite.__file__).parent / 'locks.py'),
+                               str(home / 'tmp' / 'mc23t-locks'), '60',
                                'other' if broken else 'dumps.0'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     helper.stdout.readline()
     said = io.StringIO()
@@ -172,9 +175,37 @@ def keyed(rewrite, home, broken):
         'yes' if 'the trees: waits for the use %s' % held in said.getvalue() else 'no')
 
 
+def shared(rewrite, home, broken):
+    machine = rewrite.locks.machine
+    if broken:
+        rewrite.locks.machine = rewrite.locks.folder
+    helper = subprocess.Popen([sys.executable, str(Path(rewrite.__file__).parent / 'locks.py'),
+                               str(home / 'tmp' / 'mc23t-locks'), '60', 'dumps.0'],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    helper.stdout.readline()
+    os.environ['MC23T_LOCKS'] = str(home / 'another')
+    said = io.StringIO()
+
+    def run():
+        with contextlib.redirect_stdout(said):
+            rewrite.dumps(home, [('src/a.c', command(home, 'src/a.c', '-DONE'))], 1, home / 'build' / 'trees',
+                          lambda root, path, tree: tree)
+    thread = threading.Thread(target=run)
+    thread.start()
+    start = time.monotonic()
+    while thread.is_alive() and 'waits for' not in said.getvalue() and time.monotonic() - start < 30:
+        time.sleep(0.05)
+    helper.stdin.close()
+    helper.wait()
+    thread.join()
+    rewrite.locks.machine = machine
+    return 'a run with another folder of locks waits for the dump slot of the machine: %s' % (
+        'yes' if 'the trees: waits for a use dumps' in said.getvalue() else 'no')
+
+
 KINDS = {'variants': variants, 'pasted': pasted, 'header': header, 'again': again, 'waits': waits,
          'neutral': neutral, 'unscanned': unscanned, 'code': code,
-         'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed}
+         'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed, 'shared': shared}
 
 
 def main():
