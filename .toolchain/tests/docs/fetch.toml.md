@@ -1,7 +1,7 @@
 # .toolchain/tests/cases/fetch.toml
 
 The group `fetch` checks `.toolchain/tools/fetch.py`, and the part of `.toolchain/tools/commits.py` that the hook of `fetch` runs.
-It has 2 cases of the whole path, then 9 rule cases. No case uses the network: an address is a `file:` address of the folder of the case.
+It has 2 cases of the whole path, then 10 rule cases. No case uses the network: an address is a `file:` address of the folder of the case.
 
 ## The cases of the whole path
 
@@ -128,6 +128,44 @@ An archive that is there counts as `kept` only when the digest is right, else as
 | `no-stop` | A download that gives no new byte goes on. | `stops` |
 | `keep-part` | A download with a different digest keeps its part file. | `maker` |
 | `no-rename` | A download keeps its part file, and gives no archive. | `fresh` |
+
+### mirrors
+
+`rules.py` makes 12 inputs for each seed: an archive of 300 to 599 bytes, a list of 0 to 4 mirrors, and a kept list that is not there, 100 seconds old or 90,000 seconds old.
+In 1 of 4 inputs a folder has the name of the kept list, so nothing can replace it. At times a part file is there, with the first bytes of the archive or with other bytes.
+The server of the list gives the list, an error, or a page with no mirror.
+`urlopen`, the clock and the random order are stand-ins, so no input uses the network, and none waits. The stand-in of the random order turns the list around.
+Each mirror does 1 of these: it gives the archive, with or without its length, takes a range, gives an error, refuses each range, does not answer, or has an address that is no address.
+Or it gives other bytes, is too slow, is slow only at first, comes slowly to its end, does not end, or ends too soon with right or with other bytes.
+The maker takes a range. At times each of its answers ends after 250 bytes, with right or with other bytes, and so does a mirror. A run that asks more than 60 times stops with a fault.
+The rule: `shared_archive` asks for the stated addresses, each from the stated byte and with its limit of time, and the maker is the last one. Then the folder holds only the right archive. If the maker gives other bytes from byte 0, `shared_archive` stops with its message, and the folder holds no archive.
+A second call finds the archive, and does not ask for the mirrors.
+
+| Mode of the false input | Cut | Kinds |
+| --- | --- | --- |
+| `no-mirrors` | `shared_archive` asks no mirror. | `mirror` |
+| `mirror-only` | `shared_archive` ends after the mirrors. | `fallback` |
+| `no-shuffle` | The order of the list. | `order` |
+| `no-source` | An address with no `source`. | `mirror` |
+| `mirror-trusted` | No check of the digest of the archive of a mirror. | `way-bad` |
+| `mirror-keep-bad` | A file with a different digest stays as the part file. | `way-bad` |
+| `mirror-raises` | An error of the server stops `fetch`. | `way-error` |
+| `mirror-restart` | Each mirror starts from byte 0. | `resume` |
+| `no-rate` | No check of the speed. | `way-slow` |
+| `no-grace` | The speed counts from the first byte. | `way-late` |
+| `no-length` | The end of the answer is the end of the archive. | `way-short` |
+| `no-age` | A kept list is never old. | `list-old` |
+| `always-list` | Each download asks for the list. | `list-young` |
+| `empty-list` | Each answer replaces the kept list. | `list-bad` |
+| `mirror-odd` | `mirror_gives` stops on a `ValueError`. | `way-odd` |
+| `mirror-once` | A mirror gets no second try. | `again` |
+| `maker-once` | The maker gets no second try. | `maker-again` |
+| `maker-ever` | Each wrong archive of the maker gives a new try. | `wrong` |
+| `refuse-whole` | An error 416 is the end of the archive, also from byte 0. | `way-refuse` |
+| `no-size` | No limit of the bytes. | `way-endless` |
+| `end-late` | The speed counts also after the end. | `way-crawl` |
+| `list-crash` | An error of the system at the list stops `fetch`. | `list-stuck` |
+| `list-odd` | A line that is not ASCII is a mirror. | `list-odd` |
 
 ### unpack
 
