@@ -68,7 +68,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `own_modules()` | Gives `reached_modules` of `build.py`. |
 | `filled(text, values)` | Tells if each variable of a text, and of its values in turn, has a value that is not unset. It is false for a list in a text with no separator, and for a variable that holds itself. |
 | `filled_items(items, values)` | Replaces the variables of each filled item, as `expanded` does, and drops each other item. |
-| `named_files(steps, mine, root, out, given)` | Gives each file that a filled argument of a step names, after the program, from the folder of `cwd`. A step with `cwd` gets `rooted` values. It gives a file of `given` with no other test, and skips the files in `{out}`. |
+| `named_files(steps, mine, root, out, given)` | Gives each file that a filled argument of a step names, from the folder of `cwd`. It drops the program before it fills the items, so an unset variable in the program drops no argument. A step with `cwd` gets `rooted` values. It gives a file of `given` with no other test, and skips the files in `{out}`. |
 | `artifact_step(plan, index, makers, values, staging, memo)` | Gives the steps of the graph for one artifact: *The graph*. |
 | `run_graph(values, steps, out)` | Writes the graph, if it changed, and runs `zig build` on it. |
 | `results_of(done)` | Writes the messages of each step, copies the files of `beside`, and gives the outputs of each artifact. |
