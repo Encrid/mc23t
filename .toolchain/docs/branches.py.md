@@ -17,9 +17,11 @@ The parentheses, the casts and `!` do not change a condition.
 The measure does not probe a constant part: `static_assert`, `sizeof`, `_Generic`, a `case` label, an `enum`, and the value of a `static` or `constexpr` variable.
 
 A condition that the build decides gets no probe, because no case can change it.
-Each leaf of such a condition is a literal, an `enum` constant, or a `constexpr` variable or a member of one. The compiler knows the value of each.
-A condition with one other leaf, such as a parameter, a call or a `sizeof`, keeps its probe. So does each other operand of `&&` and `||`.
+Each leaf of such a condition is a literal, an `enum` constant, or a `constexpr` variable. The compiler knows the value of each.
+A condition with one other leaf, such as a parameter, a member, a call or a `sizeof`, keeps its probe. So does each other operand of `&&` and `||`.
 
+A `constexpr` reference of C++ is not such a leaf, because the value behind it can change.
+A condition that starts or ends in the body of a macro stays in the report as not measured, also if the build decides it.
 If 2 builds compile the same condition and only one of them decides it, it keeps its probe.
 The report names each condition that it leaves out, and their count: *The report*.
 

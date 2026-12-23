@@ -18,7 +18,7 @@ LEFT_BARE = ('leaf', 'not', 'paren', 'same', 'wrap', 'twice', 'limit')
 KINDS = ['if', 'while', 'do', 'for', 'for-empty', 'ternary', 'logical', 'stripped', 'case', 'default', 'case-colon',
          'static', 'sizeof', 'global', 'header', 'outside', 'prototype', 'same-begin', 'same-end', 'macro-whole',
          'macro-object', 'macro-partial', 'macro-written', 'macro-other', 'ifpos', 'cxx', 'wasm', 'guard',
-         'decided', 'enum-decided', 'one-runtime', 'const-runtime']
+         'decided', 'enum-decided', 'one-runtime', 'const-runtime', 'reference']
 CUTS = {
     'no-depth': ('branches', "((begin, 1, depth), prefix + '(('), ((end, 0, -depth),",
                  "((begin, 1, 0), prefix + '(('), ((end, 0, 0),"),
@@ -46,6 +46,7 @@ CUTS = {
     'no-fixed': ('branches', '        fixed = self.fixed(node)', '        fixed = False'),
     'any-leaf': ('branches', 'all(self.fixed(kid) for kid in kids)', 'any(self.fixed(kid) for kid in kids)'),
     'any-variable': ('branches', "named.get('id') in self.constants", 'bool(named)'),
+    'any-reference': ('branches', " and not node['type']['qualType'].endswith('&'):", ':'),
     'no-enum': ('branches', "named.get('kind') == 'EnumConstantDecl' or ", ''),
     'cxx-map': ('branches', '#if !defined(__wasm__) && !defined(__cplusplus)', '#if !defined(__wasm__)'),
 }
@@ -139,11 +140,11 @@ def reference(unit, name, token):
 
 
 def flagged(unit):
-    name = ['CFLAG', 'CFLAG', 'EFLAG', 'KFLAG', '7'][unit.draws(5)]
+    name = ['CFLAG', 'CFLAG', 'EFLAG', 'KFLAG', 'RFLAG', '7'][unit.draws(6)]
     first = unit.word(name)
     held = unit.node('IntegerLiteral', first, first) if name == '7' else reference(unit, name, first)
-    fixed = name != 'KFLAG'
-    unit.seen.add({'EFLAG': 'enum-decided', 'KFLAG': 'const-runtime'}.get(name, 'decided'))
+    fixed = name not in ('KFLAG', 'RFLAG')
+    unit.seen.add({'EFLAG': 'enum-decided', 'KFLAG': 'const-runtime', 'RFLAG': 'reference'}.get(name, 'decided'))
     if unit.draws(2):
         return dict(expression('leaf', held, [first]), fixed=fixed)
     sign = unit.word('+')
@@ -572,7 +573,9 @@ def other_item(unit, kind):
 
 def flags_of(unit):
     found = []
-    for name, kind, more in (('CFLAG', 'VarDecl', {'constexpr': True}), ('KFLAG', 'VarDecl', {}),
+    for name, kind, more in (('CFLAG', 'VarDecl', {'constexpr': True, 'type': {'qualType': 'const int'}}),
+                             ('RFLAG', 'VarDecl', {'constexpr': True, 'type': {'qualType': 'const int &'}}),
+                             ('KFLAG', 'VarDecl', {'type': {'qualType': 'int'}}),
                              ('EFLAG', 'EnumConstantDecl', {})):
         first, value = unit.word(name), unit.word('1')
         unit.put('\n')
