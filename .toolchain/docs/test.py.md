@@ -10,12 +10,11 @@
 | `common_env(config)` | Gives `[test] env`, or an empty table. A value that is no text and no `false` stops the run: `[test] env: write a table of names, each with a text or false`. |
 | `bound(kind, port)` | Binds a socket of a kind, TCP or UDP, on `127.0.0.1` and a port. It gives the bound port, or 0 if the system refuses the port. Port 0 asks the system for a free port. |
 | `free_port()` | Gives a port of this machine that is free for TCP and for UDP. UDP gives a free port, and TCP must accept the same number. Else it tries again. It also tries again for a port among the last 256 ports that it gave. Thus 2 runs at the same time get different ports. |
-| `watched(timeout, stop)` | Starts a timer that calls `stop` after `timeout` seconds, and gives it. |
-| `timed_start(argv, root, timeout, env, use)` | Starts a command with `timed_start` of `signals.py`, with a timer of `watched` that stops it after `timeout` seconds. `use` is the case, or nothing for a helper. |
+| `timed_start(argv, root, timeout, env, use)` | Starts a command with `timed_start` of `signals.py`, with a limit of `.toolchain/docs/watch.py.md` that stops it after `timeout` seconds. `use` is the case, or nothing for a helper. |
 | `waited(running, text)` | Reads the output until a line contains the text. It gives false if the output ends first. |
 | `type_text(running, text)` | Writes a text to the command. |
 | `fed(running, text)` | Writes the text with `type_text`, and closes the input. |
-| `paced(running)` | Reads the output line by line. At each line `row <n>:`, which starts the answer to a row, it starts the timer again. |
+| `paced(running)` | Reads the output line by line. At each line `row <n>:`, which starts the answer to a row, it starts the limit again. |
 | `ended(running, text, rows)` | Starts `fed` on a thread of its own, reads the output, and waits for the end of the command. With `rows`, it reads the output with `paced`. It gives the status and the output. It reads no output that a step closed. |
 | `ordered(wanted, lines)` | Tells if the lines have each wanted line, in order. |
 | `holding(path, text)` | Tells if a file is there and contains the text. |
@@ -73,6 +72,7 @@
 | `seeded(path, named, ends, broken)` | For a rule case that failed, adds to the verdict the seeds that fail and the path of the file: *Rule cases*. |
 | `uses_of(config, values, running)` | Gives the uses of each group of `running`, as *The uses* tells. It stops for each fault of *The uses*. |
 | `test(config, values, outputs, groups, broken, said, copies, counted, failing, workers)` | Runs the cases of all the groups with `workers` threads and `workers` slots, as *The workers* tells, and writes each verdict. With `said`, it writes `said.txt`. It gives the names of the cases that failed. |
+| `start_of(config)` | Gives `[test] thread_start`, or 60 seconds: `.toolchain/docs/watch.py.md`. Another value stops the run: `[test] thread_start is a count of seconds above 0`. |
 | `slow_of(config)` | Gives `[test] slow`, or 10. A value below 0, or one that is no number, stops the run: `[test] slow is a count of seconds, 0 or more`. |
 | `timed(slow, took, seconds)` | Writes the slowest cases, the line of each slow case, and the time of the run, as *The times* tells. |
 | `lanes_of(jobs, uses)` | Gives the lanes of the cases. The cases of the groups with the same uses are 1 lane. Each case of a group with no use is 1 lane. |

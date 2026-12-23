@@ -28,6 +28,7 @@ import rewrite
 import scope
 import shared
 import signals
+import watch
 from messages import check_messages
 from shared import die, expand, expanded, files, known, located, status
 
@@ -78,12 +79,6 @@ def free_port():
     return port
 
 
-def watched(timeout, stop):
-    watch = threading.Timer(timeout, stop)
-    watch.start()
-    return watch
-
-
 def timed_start(argv, root, timeout, env=None, use=None):
     proc = signals.started(argv, root, env, use or {})
     late = threading.Event()
@@ -91,8 +86,8 @@ def timed_start(argv, root, timeout, env=None, use=None):
     def stop():
         late.set()
         proc.kill()
-    return {'proc': proc, 'late': late, 'watch': watched(timeout, stop), 'said': [],
-            'again': lambda: watched(timeout, stop)}
+    return {'proc': proc, 'late': late, 'watch': watch.limited(timeout, stop), 'said': [],
+            'again': lambda: watch.limited(timeout, stop)}
 
 
 def waited(running, text):
@@ -129,7 +124,8 @@ def paced(running):
 
 def ended(running, text, rows=False):
     feed = threading.Thread(target=fed, args=(running, text))
-    feed.start()
+    with watch.starting('the input of a command'):
+        feed.start()
     if rows:
         paced(running)
     if not running['proc'].stdout.closed:
@@ -524,8 +520,10 @@ def table_verdicts(founds, count):
 def run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order=None):
     wheres = [where] if count == 1 else ['%s/%d' % (where, one_copy) for one_copy in range(count)]
     with concurrent.futures.ThreadPoolExecutor(count) as pool:
-        return list(pool.map(lambda place: tried(config, values, outputs, place, case, broken, counted, failing,
-                                                 part_of_group(config, group), order), wheres))
+        with watch.starting('a copy of a case'):
+            runs = pool.map(lambda place: tried(config, values, outputs, place, case, broken, counted, failing,
+                                                part_of_group(config, group), order), wheres)
+        return list(runs)
 
 
 def raced(config, values, outputs, group, where, case, broken, count, counted, failing, order):
@@ -577,7 +575,9 @@ def spread(task, count, alone=False):
         free.release()
     try:
         with concurrent.futures.ThreadPoolExecutor(min(count, SLOTS['count'])) as pool:
-            return list(pool.map(lambda at: slotted(free, task, at), range(count)))
+            with watch.starting('a world of a table'):
+                found = pool.map(lambda at: slotted(free, task, at), range(count))
+            return list(found)
     finally:
         if free:
             free.acquire()
@@ -763,7 +763,7 @@ def group_results(group, mine, broken, lists):
         wrong += [name for name, ok, _ in named if not ok]
     print('%s: %d claims made false: %d cases failed' % (group, count, right) if broken else
           '%s: %d cases: %d as written' % (group, count, right))
-    print('%s: its cases took %.1f s' % (group, spent))
+    print('%s: its cases took %.1f s' % (group, spent), flush=True)
 
 
 def test(config, values, outputs, groups, broken, said, copies, counted=False, failing=None, workers=1):
@@ -786,11 +786,13 @@ def test(config, values, outputs, groups, broken, said, copies, counted=False, f
             except BaseException as error:
                 future.set_exception(error)
 
+    watch.START = start_of(config)
     slow, begun, took = slow_of(config), time.monotonic(), []
     common_env(config)
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
-        for lane in lanes:
-            pool.submit(ran, lane)
+        with watch.starting('a worker'):
+            for lane in lanes:
+                pool.submit(ran, lane)
         try:
             for (group, _), mine in zip(groups, jobs):
                 group_results(group, mine, broken, (took, texts, wrong))
@@ -801,6 +803,13 @@ def test(config, values, outputs, groups, broken, said, copies, counted=False, f
     if said:
         (Path(values['out']) / 'said.txt').write_text('\n'.join(texts), encoding='utf-8', newline='\n')
     return wrong
+
+
+def start_of(config):
+    seconds = config.get('test', {}).get('thread_start', watch.START)
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or seconds <= 0:
+        die('[test] thread_start is a count of seconds above 0')
+    return seconds
 
 
 def slow_of(config):

@@ -1,0 +1,44 @@
+[[case]]
+name = "for each thread of a run that does not start for want of memory, the run ends and names it"
+run = ["{python}", "{root}/.toolchain/tests/data/watch/starts.py", "{root}"]
+claims = { status = 0 }
+apart = true
+rows = [
+    { name = "a command starts no timer thread, so a thread with no memory cannot stop the run there", in = "timer", claims = { line = ["ended with 0", "the thread started"] }, false = "timer timer" },
+    { name = "a watcher that does not start ends the run", in = "watcher", claims = { line = ["ended with 1", "test.py: the thread of the time limits did not start in 1 seconds"] }, false = "watcher watcher-start" },
+    { name = "an error in the watcher ends the run and names the error", in = "error", claims = { line = ["ended with 1", "test.py: the thread of the time limits stopped: MemoryError: no memory"] }, false = "error watcher-quiet" },
+    { name = "the end of the run by the watcher ends each command", in = "error", claims = { line = ["ended with 1", "the other command is ended"] }, false = "error program-left" },
+    { name = "a thread of the input of a command that does not start ends the run", in = "input", claims = { line = ["ended with 1", "test.py: the thread of the input of a command did not start in 1 seconds"] }, false = "input input" },
+    { name = "a thread of a copy of a case that does not start ends the run", in = "copy", claims = { line = ["ended with 1", "test.py: the thread of a copy of a case did not start in 1 seconds"] }, false = "copy copy" },
+    { name = "a thread of a world of a table that does not start ends the run", in = "world", claims = { line = ["ended with 1", "test.py: the thread of a world of a table did not start in 1 seconds"] }, false = "world world" },
+    { name = "a thread of a worker that does not start ends the run", in = "worker", claims = { line = ["ended with 1", "test.py: the thread of a worker did not start in 1 seconds"] }, false = "worker worker" },
+    { name = "an error at the end of 1 command also ends a command whose time is over after it", in = "two", claims = { line = ["ended with 1", "the other command is ended"] }, false = "two taken-all" },
+    { name = "a thread of the progress of the trees that does not start ends the run", in = "progress", claims = { line = ["ended with 1", "test.py: the thread of the progress of the trees did not start in 1 seconds"] }, false = "progress progress" },
+    { name = "a thread of a tree that does not start ends the run", in = "tree", claims = { line = ["ended with 1", "test.py: the thread of a tree did not start in 1 seconds"] }, false = "tree tree" },
+    { name = "[test] thread_start sets the seconds of the start of a thread", in = "setting", claims = { line = ["ended with 1", "test.py: the thread of a worker did not start in 2 seconds"] }, false = "setting setting" },
+    { name = "a [test] thread_start of 0 stops the run", in = "bad-setting", claims = { line = ["ended with 1", "stopped: test.py: [test] thread_start is a count of seconds above 0"] }, false = "setting" },
+]
+
+[[case]]
+name = "for each thread of a console of Windows that does not start for want of memory, the run ends and names it"
+systems = ["windows"]
+run = ["{python}", "{root}/.toolchain/tests/data/watch/starts.py", "{root}"]
+claims = { status = 0 }
+apart = true
+rows = [
+    { name = "a thread of the screen of a console that does not start ends the run", in = "console", claims = { line = ["ended with 1", "test.py: the thread of the screen of a console did not start in 1 seconds"] }, false = "console console" },
+    { name = "a thread of the end of a console that does not start ends the run", in = "console-end", claims = { line = ["ended with 1", "test.py: the thread of the end of a console did not start in 1 seconds"] }, false = "console-end console-end" },
+]
+
+[[case]]
+name = "for each generated set of time limits, the watcher calls each limit that is past 1 time, and no other"
+run = ["{python}", "{root}/.toolchain/tests/data/watch/limits.py", "{root}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "a new limit that ends before the others is called in its time", in = "kept", claims = { matches = ["(?m)^the limits: [0-9]+ seeds, 0 fail$", "(?m)^the reach of waiting: [1-9][0-9]*$"] }, false = "no-notify" },
+    { name = "a limit that is taken back is not called", in = "kept", claims = { matches = ["(?m)^the limits: [0-9]+ seeds, 0 fail$", "(?m)^the reach of cancelled: [1-9][0-9]*$"] }, false = "no-cancel" },
+    { name = "a limit is not called before its time", in = "kept", claims = { matches = ["(?m)^the limits: [0-9]+ seeds, 0 fail$", "(?m)^the reach of waiting: [1-9][0-9]*$"] }, false = "early" },
+    { name = "a limit is called 1 time", in = "kept", claims = { matches = ["(?m)^the limits: [0-9]+ seeds, 0 fail$", "(?m)^the reach of due: [1-9][0-9]*$"] }, false = "twice" },
+    { name = "the limits that are past are called in the order of their ends", in = "kept", claims = { matches = ["(?m)^the limits: [0-9]+ seeds, 0 fail$", "(?m)^the reach of due: [1-9][0-9]*$"] }, false = "no-order" },
+]

@@ -14,7 +14,7 @@ CUTS = {'serial': ('    if alone or count < 2:\n        return [task(at)', '    
         'no-alone': ('    if alone or count < 2:\n        return [task(at)',
                      '    if count < 2:\n        return [task(at)'),
         'no-cap': ('ThreadPoolExecutor(min(count, SLOTS[\'count\']))', 'ThreadPoolExecutor(count)'),
-        'completed': ('            return list(pool.map(lambda at: slotted(free, task, at), range(count)))',
+        'completed': ('            return list(found)',
                       '            return [one.result() for one in concurrent.futures.as_completed(\n'
                       '                [pool.submit(slotted, free, task, at) for at in range(count)])]'),
         'one-folder': ("'%s/world_%d' % (where, at)", "'%s/world' % where"),
