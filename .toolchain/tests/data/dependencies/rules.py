@@ -22,7 +22,9 @@ CUTS = {'no-optional-dir': ("if dependency.get('optional') and not source.is_dir
         'no-values': ("values[dependency['name']] = into.as_posix()", 'into.as_posix()'),
         'list-in-source': ("listing = source / expand(dependency['list'], values)",
                            "listing = source / expand(dependency['list'], values).rsplit('/', 1)[-1]"),
-        'no-empty-key': ("['keys'].get(key.split('.')[1], '')", "['keys'][key.split('.')[1]]")}
+        'no-empty-key': ("['keys'].get(key.split('.')[1], '')", "['keys'][key.split('.')[1]]"),
+        'no-optional-list': ("if not listing.is_file():\n            print('not taken",
+                             "if False:\n            print('not taken")}
 
 
 def drawn(seed):
@@ -138,6 +140,9 @@ def forced(draw):
         files['/src/%s/a.txt' % name] = data
         files['/src/%s/package.txt' % name] = ('package %s\n%s  a.txt' % (package, sha(data))).encode()
         rows.append({'name': name, 'from': '{src}/' + name, 'into': '{build}/taken/' + name, 'list': 'package.txt'})
+    files['/src/d2/a.txt'] = b'x'
+    rows.append({'name': 'd2', 'from': '{src}/d2', 'into': '{build}/taken/d2', 'list': 'package.txt',
+                 'optional': True})
     agree = [{'keys': ['d0.package', 'd1.package'], 'length': 4 + next(draw) % 2}]
     return {'dependency': rows, 'agree': agree}, files, set()
 
@@ -161,12 +166,7 @@ def wanted(config, files, kinds):
                 return lines, '%s is not there' % listing, values, []
             lines.append('not taken: %s is not there' % listing)
             continue
-        keys, digests = {}, {}
-        for line in disk.files[listing].decode().splitlines():
-            if len(line) > 66 and line[64:66] == '  ':
-                digests[line[66:]] = line[:64]
-            elif line:
-                keys[line.partition(' ')[0]] = line.partition(' ')[2]
+        keys, digests = listed(disk.files[listing])
         kinds |= {'project-list'} if row['list'].startswith('{root}') else set()
         found[row['name']] = (source, listing, keys, digests)
     for rule in config['agree']:
@@ -179,8 +179,28 @@ def wanted(config, files, kinds):
             kinds.add('disagree')
             return lines, 'refused: the dependencies do not agree: ' + ', '.join(
                 '%s %s' % pair for pair in said.items()), values, []
+    writes, stop = copies_wanted(disk, found, kinds)
+    if stop:
+        return lines, stop, values, []
+    for name, (_, _, keys, _) in found.items():
+        kinds.add('taken')
+        lines.append('taken: %s, %s' % (name, ', '.join('%s %s' % pair for pair in keys.items())))
+    return lines, None, values, writes
+
+
+def listed(data):
+    keys, digests = {}, {}
+    for line in data.decode().splitlines():
+        if len(line) > 66 and line[64:66] == '  ':
+            digests[line[66:]] = line[:64]
+        elif line:
+            keys[line.partition(' ')[0]] = line.partition(' ')[2]
+    return keys, digests
+
+
+def copies_wanted(disk, found, kinds):
     writes = []
-    for name, (source, listing, keys, digests) in found.items():
+    for name, (source, listing, _, digests) in found.items():
         for file, digest in digests.items():
             copy = '/build/taken/%s/%s' % (name, file)
             if copy in disk.files and sha(disk.files[copy]) == digest:
@@ -188,15 +208,13 @@ def wanted(config, files, kinds):
                 continue
             if source + '/' + file not in disk.files:
                 kinds.add('source-gone')
-                return lines, '%s/%s is not there' % (source, file), values, []
+                return [], '%s/%s is not there' % (source, file)
             if sha(disk.files[source + '/' + file]) != digest:
                 kinds.add('tampered')
-                return lines, 'refused: %s/%s is not what %s states' % (source, file, listing), values, []
-            writes.append(copy)
-    for name, (_, _, keys, _) in found.items():
-        kinds.add('taken')
-        lines.append('taken: %s, %s' % (name, ', '.join('%s %s' % pair for pair in keys.items())))
-    return lines, None, values, writes
+                return [], 'refused: %s/%s is not what %s states' % (source, file, listing)
+            kinds |= {'made-copy'} if source.startswith('/build/') else set()
+            writes.append((copy, disk.files[source + '/' + file]))
+    return writes, None
 
 
 def copied(disk, source, into):
@@ -233,14 +251,13 @@ def fault(space, config, files, want):
     if stop:
         held = held and status not in (0, None) and err == 'fetch.py: ' + stop and not disk.writes
     else:
-        held = held and status == 0 and not err and sorted(disk.writes) == sorted(writes) and all(
-            disk.files[copy] == files[copy.replace('/build/taken/', '/src/', 1)] for copy in writes
-            if copy.replace('/build/taken/', '/src/', 1) in files)
+        held = held and status == 0 and not err and sorted(disk.writes) == sorted(copy for copy, _ in writes) and all(
+            disk.files[copy] == data for copy, data in writes)
     if held:
         return None
     return '%s with %d files: status %s, %r %r, wrote %s, not %r %r, writes %s' % (
         [row['name'] + ('?' if row.get('optional') else '') for row in config['dependency']], len(files), status,
-        said, err, sorted(disk.writes), lines, stop, sorted(writes))
+        said, err, sorted(disk.writes), lines, stop, sorted(copy for copy, _ in writes))
 
 
 @functools.cache
