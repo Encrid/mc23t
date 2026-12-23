@@ -170,7 +170,7 @@ def scripts(draw, where):
     wanted.add(touched(where / 'tools' / 'second.py'))
     steps.append({'run': ['{tool}']})
     counts['listed'] = 1
-    many =['{here}/%s' % Path(path).name for path in sorted(wanted) if Path(path).name.startswith('l')]
+    many = ['{here}/%s' % Path(path).name for path in sorted(wanted) if Path(path).name.startswith('l')]
 
     mine = {'name': 'a', 'root': where.as_posix(), 'sources': [], 'plain': [], 'include': [], 'objects': [], 'link': [],
             'archives': [], 'output': str(where / 'out' / 'a'), 'work': str(where / 'out' / 'a'),
