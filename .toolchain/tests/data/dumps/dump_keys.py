@@ -308,6 +308,66 @@ def eachless(rewrite, home, broken):
     return 'a kind with no step each gives no dump job: %s' % ('yes' if not jobs else 'no')
 
 
+def said_by(rewrite, home, jobs):
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        rewrite.dumps(home, jobs, 1, home / 'build' / 'trees', lambda root, path, tree: tree)
+    return said.getvalue()
+
+
+def aged(path, days):
+    old = time.time() - days * 86400
+    os.utime(path, (old, old))
+
+
+def removed(rewrite, home, broken):
+    if broken:
+        rewrite.pruned = lambda folder, keys: 0
+    trees, jobs = home / 'build' / 'trees', [('src/a.c', command(home, 'src/a.c', '-DONE'))]
+    made(rewrite, home, jobs)
+    used = next(trees.glob('*.json'))
+    for name in ('old', 'new'):
+        (trees / (name + '.json')).write_text('{}', encoding='utf-8')
+    aged(trees / 'old.json', rewrite.UNREAD_DAYS + 1)
+    aged(used, rewrite.UNREAD_DAYS + 1)
+    made(rewrite, home, jobs)
+    right = used.is_file() and (trees / 'new.json').is_file() and not (trees / 'old.json').is_file()
+    return 'a run removes the trees that no run read for %d days, and keeps the others: %s' % (
+        rewrite.UNREAD_DAYS, 'yes' if right else 'no')
+
+
+def touched(rewrite, home, broken):
+    if broken:
+        rewrite = replaced(rewrite, 'os.utime(path)', 'None')
+    jobs = [('src/a.c', command(home, 'src/a.c', '-DONE'))]
+    made(rewrite, home, jobs)
+    used = next((home / 'build' / 'trees').glob('*.json'))
+    aged(used, rewrite.UNREAD_DAYS + 1)
+    made(rewrite, home, jobs)
+    return 'a run that reads a kept tree marks it as read: %s' % (
+        'yes' if used.stat().st_mtime > time.time() - 86400 else 'no')
+
+
+def ticks(rewrite, home, broken):
+    if broken:
+        rewrite = replaced(rewrite, 'while not self.stop.wait(WHEN):', 'while False:')
+    rewrite.WHEN = 0.05
+    dumped = rewrite.dumped
+    rewrite.dumped = lambda line, root: time.sleep(0.5) or dumped(line, root)
+    said = said_by(rewrite, home, [('src/a.c', command(home, 'src/a.c', '-DONE'))])
+    return 'a long dump phase writes its count: %s' % ('yes' if 'the trees: 0 of 1 made' in said else 'no')
+
+
+def unkept(rewrite, home, broken):
+    if broken:
+        rewrite = replaced(rewrite, ' for key in first if not key.startswith(UNSCANNED))', ' for key in first)')
+    jobs = [('src/m.c', command(home, 'src/m.c', '-DONE'))]
+    made(rewrite, home, jobs)
+    said = said_by(rewrite, home, jobs)
+    return 'a run counts no tree of an include of a macro as kept: %s' % (
+        'yes' if '1 jobs need 1 trees, 0 of them kept' in said else 'no')
+
+
 def missing(rewrite, home, broken):
     if broken:
         rewrite = replaced(rewrite, 'missing = [one for one in starts if not one.is_file()]', 'missing = []')
@@ -325,7 +385,8 @@ def missing(rewrite, home, broken):
 KINDS = {'variants': variants, 'pasted': pasted, 'header': header, 'again': again, 'waits': waits,
          'neutral': neutral, 'unscanned': unscanned, 'code': code,
          'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed, 'shared': shared, 'eachless': eachless,
-         'apart': apart, 'missing': missing}
+         'apart': apart, 'removed': removed, 'touched': touched, 'ticks': ticks, 'unkept': unkept,
+         'missing': missing}
 SEEDED = {'apart'}
 
 
