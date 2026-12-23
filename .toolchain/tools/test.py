@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import collections
 import concurrent.futures
 import copy
 import ctypes
@@ -71,6 +72,9 @@ def free_port():
     port = 0
     while port == 0:
         port = bound(socket.SOCK_STREAM, bound(socket.SOCK_DGRAM, 0))
+        with PORTED:
+            port = 0 if port in PORTS else port
+            PORTS.extend([port] if port else [])
     return port
 
 
@@ -558,18 +562,44 @@ def carrying(line):
 LOST = ('differs', 'has no answer', 'refused, and no claim names it')
 
 
+def slotted(free, task, at):
+    if not free:
+        return task(at)
+    with free:
+        return task(at)
+
+
+def spread(task, count, alone=False):
+    if alone or count < 2:
+        return [task(at) for at in range(count)]
+    free = SLOTS['free']
+    if free:
+        free.release()
+    try:
+        with concurrent.futures.ThreadPoolExecutor(min(count, SLOTS['count'])) as pool:
+            return list(pool.map(lambda at: slotted(free, task, at), range(count)))
+    finally:
+        if free:
+            free.acquire()
+
+
 def masked(config, values, outputs, group, where, case, copies, counted, failing):
     rows, forward, kept = case['rows'], list(range(len(case['rows']))), {}
     count = 1 if case.get('alone') else copies
+    first = list(dict.fromkeys(worlds_of(len(rows), masks_of(config))))
+
+    def run(flipped, at):
+        return raced(config, values, outputs, group, '%s/world_%d' % (where, at), case, flipped, count, counted,
+                     failing, forward)
 
     def world(flipped):
         if flipped not in kept:
-            kept[flipped] = raced(config, values, outputs, group, '%s/world_%d' % (where, len(kept)), case, flipped,
-                                  count, counted, failing, forward)
+            kept[flipped] = run(flipped, len(kept))
         return kept[flipped]
 
+    kept.update(zip(first, spread(lambda at: run(first[at], at), len(first), case.get('alone'))))
     found, shown = [(True, 'fails, as it must')] * len(rows), None
-    for flipped in worlds_of(len(rows), masks_of(config)):
+    for flipped in first:
         verdicts, ends, tail = world(flipped)
         lost = [at for at, (ok, how) in enumerate(verdicts) if not ok and at not in flipped and how.startswith(LOST)]
         guilty = culprit(world, losing(lost[0]), flipped) if lost else None
@@ -626,6 +656,8 @@ ONLY = 'fails only by a refusal, not by its claim: %s'
 UNNAMED = 'refused, and no claim names it: %s'
 USE = re.compile(r'[A-Za-z0-9_-]+')
 GIVEN = {'masks': None, 'seeds': None}
+SLOTS = {'free': None, 'count': os.cpu_count() or 1}
+PORTS, PORTED = collections.deque(maxlen=256), threading.Lock()
 TOP = 1 << 63
 SEED = re.compile(r'^seed (\d+): ', re.M)
 
@@ -739,13 +771,15 @@ def test(config, values, outputs, groups, broken, said, copies, counted=False, f
     jobs = [[(group, index, case, concurrent.futures.Future()) for index, case in enumerate(cases)]
             for group, cases in groups]
     lanes, stop, room = lanes_of(jobs, uses), threading.Event(), shared.Room(shared.floor_of(config))
+    slot = threading.BoundedSemaphore(workers)
+    SLOTS.update(free=slot, count=workers)
 
     def ran(lane):
         for group, index, case, future in lane:
             if stop.is_set():
                 return
             try:
-                with room, locks.uses_locked(uses.get(group, []), group):
+                with room, locks.uses_locked(uses.get(group, []), group), slot:
                     start = time.monotonic()
                     found = run_one(config, values, outputs, group, index, case, broken, copies, counted, failing)
                     future.set_result((found, time.monotonic() - start))

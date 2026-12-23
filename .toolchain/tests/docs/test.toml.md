@@ -336,3 +336,33 @@ The reach is the count of the picks that only a later `-k` makes, of the names o
 | a -k that keeps only its last value breaks the pick rule | `stored`: `options` reads `-k` with no `append`, as it did. | `picks`. |
 | a -k that picks outside the named groups breaks the pick rule | `wide`: with `-k`, `chosen_groups` keeps each group, also with `--group`. | `picks`. |
 | a run that goes on past a -k that no name holds breaks the pick rule | `quiet`: `chosen` does not stop for such a `-k`. | `picks`. |
+
+## The runs of a table
+
+`.toolchain/tests/data/test/runs.py <root> <seeds>` checks 3 rules over generated tables, with stand-ins of the runs.
+Each row cuts the text of `test.py` in memory, as the other rule programs do, and prints a guard line if the cut text is missing.
+
+The rule `the worlds`: `masked` gives the verdicts and the output that a model of a serial run gives.
+The model judges the worlds in the order of `worlds_of`, and finds each culprit with the same halves.
+A stand-in pool runs the tasks in a drawn order, so the worlds end in an order that is not theirs.
+Each world runs 1 time at most, in its own folder. The first pass makes 1 pool of the worlds, with at most the slots of the run.
+A table with `alone` or with 1 world makes no pool. Each world takes a slot, and the count of free slots never goes below 0.
+
+The rule `the reverse order`: `tabled` with a stand-in of `run_copies` starts the command 1 time in the order of the table and 1 time in the reverse order.
+A row that needs the state of an earlier row fails ` in the reverse order`. The programs count rows, keep a memo, or keep no state.
+Half of the tables give each row the same input, as the rule programs do with `kept`.
+
+The rule `the ports`: `free_port` with a stand-in of `bound` that gives a port again gives a new port for each call.
+
+| Row | Mode of the false input |
+| --- | --- |
+| the worlds of the first pass run at the same time | `serial` |
+| the worlds of a table with alone run one after the other | `no-alone` |
+| the worlds that run at the same time are at most the slots | `no-cap` |
+| each world keeps its own result, in each order in which the worlds end | `completed` |
+| each world has a folder of its own | `one-folder` |
+| each world runs 1 time at most | `no-memo` |
+| a table lends its own slot to its worlds while it waits for them | `no-lend` |
+| each world of the first pass takes a slot | `no-slot` |
+| 2 runs of the cases never get the same port | `ports` |
+| a table whose rows have the same input still runs again in the reverse order | `kept-once` |
