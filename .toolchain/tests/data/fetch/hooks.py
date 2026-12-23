@@ -16,7 +16,11 @@ GIT = ['git', '-c', 'user.name=case', '-c', 'user.email=case@example.invalid', '
 OLD = 10 ** 18
 SCISSORS = ' ------------------------ >8 ------------------------'
 CLEANUPS = ('default', 'default', 'default', 'strip', 'verbatim', 'whitespace', 'scissors')
-EDITORS = (None, ':', ':', 'true', 'vim')
+EDITORS = (None, ':', 'true')
+SCENARIOS = {'-m': (':', None, 'keeps'), 'editor': ('set', None, 'strips'), 'core-editor': (None, None, 'strips'),
+             'merge-no-edit': (':', None, 'keeps'), 'pick-no-edit': (':', 'CHERRY_PICK_HEAD', 'strips'),
+             'revert-no-edit': (':', 'REVERT_HEAD', 'strips'), 'pick-edit': ('set', 'CHERRY_PICK_HEAD', 'strips'),
+             'pick-commit': (':', 'CHERRY_PICK_HEAD', 'keeps')}
 CUTS = {
     'fetch.py': {
         'no-own': ('own = top and Path(top).resolve() == shared.HERE.resolve()', 'own = bool(top)'),
@@ -24,6 +28,8 @@ CUTS = {
         'no-outside': ('if not folder.is_relative_to(common):', 'if False:'),
         'no-foreign': ("if hook.is_file() and MARK not in hook.read_text(encoding='utf-8', errors='replace'):",
                        'if False:'),
+        'no-rewrite': ("if not hook.is_file() or hook.read_text(encoding='utf-8', errors='replace') != text:",
+                       'if not hook.is_file():'),
         'always-write': ("if not hook.is_file() or hook.read_text(encoding='utf-8', errors='replace') != text:",
                          'if True:'),
         'no-top': ('    if not shared.repository(root):\n        return\n', '    if False:\n        return\n'),
@@ -49,14 +55,14 @@ CUTS = {
     },
 }
 TOOLS = {'folder': 'fetch.py', 'hooked': 'fetch.py', 'script': 'fetch.py', 'messages': 'commits.py'}
-SAMPLES = {'folder': 4, 'hooked': 6, 'script': 6, 'messages': 32}
+SAMPLES = {'folder': 4, 'hooked': 6, 'script': 5, 'messages': 32}
 FAKE = '''import sys
 # %s
 name = sys.argv[2].replace(chr(92), '/').rsplit('/', 1)[-1]
 print('ran %%s %%s E=%%d s=%%d' %% (sys.argv[1], name, sys.flags.ignore_environment, sys.flags.no_user_site))
 sys.exit(%d)
 '''
-STATES = ('missing', 'hook', 'decoy', 'message', 'old', 'gone')
+STATES = ('missing', 'hook', 'fallback', 'old', 'gone')
 MARKS = {'hook': "'--hook' and --message", 'decoy': '"--hook" and --message', 'prose': 'the flag --hook, --message',
          'message': '--message only', 'old': "'--hook' and no other flag"}
 
@@ -101,12 +107,15 @@ def called(function, *args):
     return result, None, out.getvalue()
 
 
-def repo(folder, more=()):
+def repo(folder, more=(), commit=True):
     folder.mkdir(parents=True)
     git(folder, 'init', '-q', '-b', 'main')
-    for key, value in more:
-        git(folder, 'config', key, value)
-    git(folder, 'commit', '-q', '--allow-empty', '-m', 'case')
+    if more:
+        with open(folder / '.git' / 'config', 'a', encoding='utf-8') as config:
+            config.write(''.join('[%s]\n\t%s = %s\n' % (key, name, value.replace('\\', '/'))
+                                 for (key, name), value in more))
+    if commit:
+        git(folder, 'commit', '-q', '--allow-empty', '-m', 'case')
     return folder
 
 
@@ -125,24 +134,25 @@ def layouts(work):
 
 def folder(space, draw, work, number):
     places = layouts(work / 'layouts')
-    name = pick(draw, sorted(places))
+    inner = sorted(name for name in places if 'inner' in name)
+    name = 'tree' if number == 0 else pick(draw, inner) if number == 1 else pick(draw, sorted(places))
     place, base = places[name]
     setting = pick(draw, ('build/archives', 'cache', 'a/b/c'))
     sys.modules['shared'].HERE = place
     got, stop, _ = called(space['archive_folder'], {'archives': setting})
     want = (base / setting).resolve()
-    kind = 'own' if name == 'main' else 'worktree' if name == 'tree' else 'inner'
+    kinds = {'worktree'} if name == 'tree' else {'inner'} if name != 'main' else set()
     if stop or got is None or got.resolve() != want:
-        return ['%s with %s gives %r and the stop %r, not %s' % (name, setting, got, stop, want)], {kind}
-    return [], {kind}
+        return ['%s with %s gives %r and the stop %r, not %s' % (name, setting, got, stop, want)], kinds
+    return [], kinds
 
 
 @functools.cache
 def repos(work, leaky):
     shared = work / 'shared'
-    plain = repo(work / 'plain')
-    inside = repo(work / 'inside', [('core.hooksPath', str(work / 'inside' / '.git' / 'kept_hooks'))])
-    outside = repo(work / 'outside', [('core.hooksPath', str(shared))])
+    plain = repo(work / 'plain', commit=False)
+    inside = repo(work / 'inside', [(('core', 'hooksPath'), str(work / 'inside' / '.git' / 'kept_hooks'))], False)
+    outside = repo(work / 'outside', [(('core', 'hooksPath'), str(shared))], False)
     for one in (plain, inside, outside):
         (one / 'sub').mkdir()
     return {'plain': (plain, plain / '.git' / 'hooks'), 'inside': (inside, inside / '.git' / 'kept_hooks'),
@@ -208,7 +218,7 @@ def hooked(space, draw, work, number):
 
 @functools.cache
 def hook_repo(work):
-    return repo(work)
+    return repo(work, commit=False)
 
 
 def script_state(draw, top, kinds, number):
@@ -221,7 +231,7 @@ def script_state(draw, top, kinds, number):
         tool.unlink()
     if state != 'missing':
         tool.parent.mkdir(parents=True, exist_ok=True)
-        mark = pick(draw, ('decoy', 'prose')) if state == 'decoy' else state
+        mark = pick(draw, ('decoy', 'prose', 'message')) if state == 'fallback' else state
         tool.write_text(FAKE % (MARKS.get(mark, MARKS['hook']), status), encoding='utf-8', newline='\n')
     kinds.add(state)
     return state, status
@@ -245,8 +255,9 @@ def script(space, draw, work, number):
     hook.write_text(space['HOOK'] % (space['MARK'], shlex.quote(python.as_posix())), encoding='utf-8', newline='\n')
     hook.chmod(0o755)
     (top / 'msg.txt').write_text('fix(test): make it\n', encoding='utf-8')
-    done = subprocess.run(['git', '-C', str(top), 'hook', 'run', 'commit-msg', '--', str(top / 'msg.txt')],
-                          capture_output=True, text=True)
+    shell = shutil.which('sh')
+    args = [shell, str(hook), 'msg.txt'] if shell else ['git', 'hook', 'run', 'commit-msg', '--', 'msg.txt']
+    done = subprocess.run(args, cwd=top, capture_output=True, text=True)
     lines = [line.strip() for line in (done.stdout + done.stderr).splitlines() if line.strip()]
     code, line = script_want(state, status)
     if done.returncode != code or line not in lines:
@@ -263,72 +274,79 @@ def shipped(space, tools):
     return [] if wanted in text else ['the hook looks for %s, and the commits.py of mc23t does not hold it' % wanted]
 
 
-def message_lines(draw, char, kinds):
+def message_lines(draw, char, edited, kinds):
     lines = ['fix(test): make it']
     for _ in range(next(draw) % 4):
         lines.append(pick(draw, ('', char + ' a note', char, char + '   ', 'more', char + ' Conflicts:')))
-    if next(draw) % 4 == 0:
-        kinds.add('scissors')
+    if edited and next(draw) % 3 == 0:
         lines.append(char + SCISSORS)
-        lines += [pick(draw, (char + ' below', 'diff --git a b', '')) for _ in range(1 + next(draw) % 3)]
+        below = [pick(draw, (char + ' below', 'diff --git a b', '')) for _ in range(1 + next(draw) % 3)]
+        lines += below
+        kinds |= {'scissors'} if 'diff --git a b' in below else set()
     return lines
 
 
-def message_want(lines, char, cleanup, editor, step, hooked):
-    if char + SCISSORS in lines:
-        lines = lines[:lines.index(char + SCISSORS)]
-    worded = any(line.startswith(char) and any(one.isalnum() or one == '_' for one in line[1:]) for line in lines)
-    if cleanup != 'default':
-        taken = cleanup == 'strip'
-    elif not hooked:
-        taken = char in [line.rstrip() for line in lines]
-    else:
-        taken = editor != ':' or step is not None
-    kept = '\n'.join(line.rstrip() for line in lines if not line.startswith(char)).strip('\n')
-    return kept, ['a line that starts with %s may be kept by git: remove it' % char] if worded and not taken else []
-
-
-def message_kinds(lines, char, cleanup, editor, step, hooked):
+def worded_of(lines, char):
     lines = lines[:lines.index(char + SCISSORS)] if char + SCISSORS in lines else lines
-    worded = any(line.startswith(char) and line[1:].strip() for line in lines)
-    kinds = {'note'} if worded else set()
-    if worded:
-        kinds.add('cleanup-' + cleanup if cleanup != 'default' else 'by-hand' if not hooked else
-                  'editor-' + ('none' if editor is None else 'colon' if editor == ':' else 'set') + (
-                      '-step' if step and editor == ':' else ''))
-    return kinds
+    return any(line.startswith(char) and any(one.isalnum() or one == '_' for one in line[1:]) for line in lines)
 
 
-def messages(space, draw, work, number):
-    kinds, char = set(), pick(draw, ('#', '#', ';'))
-    lines = message_lines(draw, char, kinds)
-    cleanup, editor = pick(draw, CLEANUPS), pick(draw, EDITORS)
-    step, hooked_run = pick(draw, (None, None, 'CHERRY_PICK_HEAD', 'REVERT_HEAD')), next(draw) % 4 != 0
-    settings = {'commit.cleanup': cleanup if cleanup != 'default' else None,
-                'core.commentChar': char if char != '#' else None}
+def message_want(lines, char, cleanup, scenario):
+    cut = lines[:lines.index(char + SCISSORS)] if char + SCISSORS in lines else lines
+    kept = '\n'.join(line.rstrip() for line in cut if not line.startswith(char)).strip('\n')
+    if scenario == 'by-hand':
+        taken = cleanup == 'strip' if cleanup != 'default' else char in [line.rstrip() for line in cut]
+    else:
+        strips = cleanup == 'strip' or cleanup == 'default' and SCENARIOS[scenario][2] == 'strips'
+        taken = strips or cleanup == 'default' and scenario == 'pick-commit'
+    return kept, ['a line that starts with %s may be kept by git: remove it' % char] if worded_of(
+        lines, char) and not taken else []
+
+
+def message_kinds(lines, char, cleanup, scenario):
+    if not worded_of(lines, char):
+        return set()
+    kinds = {'cleanup-' + cleanup} if cleanup != 'default' else {scenario}
+    kinds |= {'note'} if message_want(lines, char, cleanup, scenario)[1] else set()
+    return kinds | ({'gap'} if scenario == 'pick-commit' and cleanup == 'default' else set())
+
+
+def message_env(work, scenario, draw):
+    editor, step, _ = SCENARIOS.get(scenario, (pick(draw, EDITORS), None, ''))
+    editor = pick(draw, ('true', 'vim')) if editor == 'set' else editor
     gitdir = work / 'gitdir'
     gitdir.mkdir(parents=True, exist_ok=True)
     for name in ('CHERRY_PICK_HEAD', 'REVERT_HEAD'):
         (gitdir / name).unlink(missing_ok=True)
     if step:
         (gitdir / step).write_text('0' * 40, encoding='utf-8')
+    os.environ.pop('GIT_EDITOR', None)
+    if editor is not None:
+        os.environ['GIT_EDITOR'] = editor
+    return gitdir
+
+
+def messages(space, draw, work, number):
+    kinds, char = set(), pick(draw, ('#', '#', ';'))
+    scenario, cleanup = pick(draw, sorted(SCENARIOS) + ['by-hand']), pick(draw, CLEANUPS)
+    lines = message_lines(draw, char, scenario in ('editor', 'core-editor', 'pick-edit'), kinds)
+    settings = {'commit.cleanup': cleanup if cleanup != 'default' else None,
+                'core.commentChar': char if char != '#' else None}
+    old = os.environ.get('GIT_EDITOR')
+    gitdir = message_env(work, scenario, draw)
     space['git_setting'] = lambda root, name, default: settings.get(name) or default
     space['subprocess'] = type('Fake', (), {'run': staticmethod(lambda *a, **k: subprocess.CompletedProcess(
         a, 0, str(gitdir) + '\n', ''))})
     path = work / 'message.txt'
     path.write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
-    old = os.environ.pop('GIT_EDITOR', None)
-    if editor is not None:
-        os.environ['GIT_EDITOR'] = editor
-    got, stop, _ = called(space['message_of'], path, work, hooked_run)
+    got, stop, _ = called(space['message_of'], path, work, scenario != 'by-hand')
     os.environ.pop('GIT_EDITOR', None)
     if old is not None:
         os.environ['GIT_EDITOR'] = old
-    want = message_want(lines, char, cleanup, editor, step, hooked_run)
-    kinds |= message_kinds(lines, char, cleanup, editor, step, hooked_run)
+    want = message_want(lines, char, cleanup, scenario)
+    kinds |= message_kinds(lines, char, cleanup, scenario)
     if stop or got != want:
-        return ['%r with %s, GIT_EDITOR %r, %s, %s gives %r and the stop %r, not %r' % (
-            lines, cleanup, editor, step, 'hook' if hooked_run else 'by hand', got, stop, want)], kinds
+        return ['%r, %s, %s gives %r and the stop %r, not %r' % (lines, cleanup, scenario, got, stop, want)], kinds
     return [], kinds
 
 
