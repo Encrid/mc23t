@@ -8,6 +8,8 @@ from shared import arguments, config_of, die, ours, report, this_target, variabl
 
 SPEC = r'%[-+ #0]*(?:\*|\d+)?(?:\.(?:\*|\d+))?(?:hh|h|ll|l|z|j|t)?[diouxXcsfgeEp]'
 LITERAL = r'"((?:[^"\\\n]|\\.)*)"'
+ESCAPE = re.compile(r'\\(.)')
+ESCAPES = {'"': '"', 'n': '\n', '\\': '\\'}
 
 
 def call_arguments(text, at):
@@ -33,7 +35,7 @@ def messages(text, writers):
         run = re.search(r'%s(?:\s*%s)*' % (LITERAL, LITERAL), call_arguments(text, m.end() - 1))
         if run:
             said = ''.join(re.findall(LITERAL, run.group(0)))
-            said = said.replace('\\"', '"').replace('\\n', '\n').replace('\\\\', '\\')
+            said = ESCAPE.sub(lambda m: ESCAPES.get(m.group(1), m.group(0)), said)
             yield text.count('\n', 0, m.start()) + 1, said.strip()
 
 
