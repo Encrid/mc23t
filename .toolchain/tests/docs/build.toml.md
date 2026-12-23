@@ -191,15 +191,40 @@ The case `the free memory divides the jobs` needs a machine with 2 processors or
 ## The modules of the tools
 
 The last case is a rule case and a table: `.toolchain/tests/data/build/modules.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.
-For each seed, it makes 2 folders of tools with xorshift: `build.py` and 2 to 6 other modules, each with `import <module>` or `from <module> import x` of some others, a module of the library and a module that is not there.
+For each seed, it makes 2 folders of tools with xorshift: `build.py` and 2 to 6 other modules, each with imports of some others.
+An import is `import <module>` or `from <module> import x`, at the top or inside a function. Each module also imports a module of the library and a module that is not there.
+
+For each seed, it also makes a kind with steps, in 2 forms. In the first, the artifact links nothing, and `build_one` does `steps`. In the second, a link is missing, and `build_one` does `unlinked`.
+The arguments of `steps` name scripts, files of the tools and files in the folder of `cwd`. They also use lists, a list with a separator, files in `{out}`, files that are not there, and unset variables.
+A variable can hold a path with a variable, an unset variable, or itself.
+The first 2 steps name each form of argument once, without and with `cwd`.
+A named script `s<n>.py` imports some of 4 modules `h0` to `h3` next to it, at the top or inside a function, and these modules import some of the others.
+
 The rule `the modules`: `own_modules`, run with `__file__` in that folder, gives `build.py` and each module that `build.py` reaches through imports, and no other.
-The rule `the step of an artifact`: the step of `build.py --one` for an artifact takes the real `build.py` as an argument of the kind `file`, and each other module of `own_modules` as an input.
-It writes `seed <n>: the modules: <fault>` and `the step of an artifact: <fault>` for each fault, then `the reach of <kind>: <n>` for `depth`, `from` and `tools`, and the 2 counts of faults.
-The input of each row is `kept`. Its false input cuts 1 part of `build.py`, and `modules.py` writes `the cut <mode> finds no text of build.py to change` if that part is gone.
+The rule `the step of an artifact`: for each form, the step of `build.py --one` takes the real `build.py` as an argument of the kind `file`, and each other module of `own_modules` as an input.
+Its other inputs are the files that an argument of a step that `build_one` does names, after the program, and no file in `{out}`.
+Each module that a named `.py` file reaches through imports, from the folder of that file, is an input too. A stop of the step is a fault of the seed.
+
+It writes `seed <n>: the modules: <fault>` and `seed <n>: the step of an artifact: <fault>` for each fault. Then it writes `the reach of <kind>: <n>` for each kind, and the 2 counts of faults.
+The reach of `from`, `nested` and `depth` is the count of modules that the cut of the row takes away from the model. The reach of `tools` is the count of modules of the tools but `build.py`.
+The reach of `scripts` and `script-imports` is the count of distinct files and modules that the steps must take. The other kinds count the arguments of their form, and `unlinked` counts the seeds.
+The input of each row is `kept`. Its false input cuts 1 part of `build.py`.
+In the row of `kept`, `modules.py` writes `the cut <mode> finds no text of build.py to change` for each cut whose text is gone, and the rows claim that line is not there. The same holds for the cut of a false row.
+The output of a row is the same for the same text of `build.py`, so `modules.py` computes it 1 time for each text.
 
 | Mode of the false input | Cut |
 | --- | --- |
 | `no-from` | `own_modules` does not follow `from <module> import`. |
 | `no-depth` | `own_modules` follows only the imports of `build.py`. |
+| `top-only` | `own_modules` reads only the top statements of a module, not the body of a function. |
 | `text-tool` | The step takes `build.py` as text, so zig does not hash its bytes. |
 | `no-inputs` | The step takes no other module as an input. |
+| `no-scripts` | The step takes no file that a step of the kind names. |
+| `with-out` | The step also takes the files in `{out}` that a step of the kind names. |
+| `no-script-imports` | The step takes no module that a named script imports. |
+| `steps-only` | The step reads `steps` also when a link is missing. |
+| `no-cwd` | A relative argument names a file from the root, not from the folder of `cwd`. |
+| `no-flat` | A list variable names no file. |
+| `no-unset` | `filled` does not check for an unset variable. |
+| `no-recurse` | `filled` does not check the variables in the value of a variable. |
+| `no-seen` | `filled` does not stop at a variable that holds itself. |

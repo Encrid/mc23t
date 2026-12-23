@@ -39,17 +39,21 @@ def leb(n):
     return bytes((n >> shift & 0x7f) | (0x80 if n >> shift + 7 else 0) for shift in range(0, max(n.bit_length(), 1), 7))
 
 
+def rooted(values):
+    root = Path(values['root'])
+    return dict(values, sources=[(root / path).as_posix() for path in values['sources']],
+                include=['-I' + (root / path[2:]).as_posix() for path in values['include']],
+                output=(root / values['output']).as_posix(),
+                objects=[(root / path).as_posix() for path in values['objects']],
+                link=[(root / path).as_posix() for path in values['link']],
+                archives=[(root / path).as_posix() for path in values['archives']])
+
+
 def run_in(step, values):
-    root, folder = Path(values['root']), located(step['cwd'], values)
+    folder = located(step['cwd'], values)
     if not folder.is_dir():
         die('%s is not there, and a step of %s runs in it' % (folder.as_posix(), values['name']))
-    whole = dict(values, sources=[(root / path).as_posix() for path in values['sources']],
-                 include=['-I' + (root / path[2:]).as_posix() for path in values['include']],
-                 output=(root / values['output']).as_posix(),
-                 objects=[(root / path).as_posix() for path in values['objects']],
-                 link=[(root / path).as_posix() for path in values['link']],
-                 archives=[(root / path).as_posix() for path in values['archives']])
-    run(sanitized(expanded(step['run'], whole), values), folder)
+    run(sanitized(expanded(step['run'], rooted(values)), values), folder)
 
 
 def do(step, values, unstamped):
@@ -240,18 +244,63 @@ def compile_steps(kind, mine, inputs, index, values, root):
 
 
 @functools.cache
-def own_modules():
-    found, waiting = set(), ['build']
+def reached_modules(start):
+    found, waiting, here = set(), [Path(start).stem], Path(start).parent
     while waiting:
         name = waiting.pop()
-        path = Path(__file__).resolve().with_name(name + '.py')
+        path = here / (name + '.py')
         if name in found or not path.is_file():
             continue
         found.add(name)
-        tree = ast.parse(path.read_text(encoding='utf-8'))
+        try:
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+        except (SyntaxError, UnicodeDecodeError, ValueError):
+            continue
         waiting += [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
         waiting += [node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module]
-    return sorted(Path(__file__).resolve().with_name(name + '.py').as_posix() for name in found)
+    return sorted((here / (name + '.py')).as_posix() for name in found)
+
+
+def own_modules():
+    return reached_modules(Path(__file__).resolve().as_posix())
+
+
+def filled(text, values, seen=()):
+    for m in shared.NAME.finditer(text):
+        value = values.get(m.group(1))
+        if value is None or m.group(1) in seen or isinstance(value, list) and m.group(2) is None:
+            return False
+        if not all(filled(str(one), values, seen + (m.group(1),)) for one in
+                   (value if isinstance(value, list) else [value])):
+            return False
+    return True
+
+
+def filled_items(items, values):
+    out = []
+    for item in items:
+        whole = shared.NAME.fullmatch(item)
+        if whole and whole.group(2) is None and isinstance(values.get(whole.group(1)), list):
+            out += filled_items(values[whole.group(1)], values)
+        elif filled(item, values):
+            out.append(expand(item, values))
+    return out
+
+
+def named_files(steps, mine, root, out, given):
+    found = []
+    for step in steps:
+        if 'run' not in step or not filled(step.get('cwd', ''), mine):
+            continue
+        folder, values = root / expand(step.get('cwd', ''), mine), rooted(mine) if 'cwd' in step else mine
+        for item in filled_items(step['run'], values)[1:]:
+            near = Path(os.path.normpath(folder / item)).as_posix()
+            if near in given or not os.path.isfile(near):
+                continue
+            path = Path(near).resolve()
+            if not path.is_relative_to(out):
+                found.append(path.as_posix())
+    return list(dict.fromkeys(found))
 
 
 def artifact_step(plan, index, makers, values, staging):
@@ -270,6 +319,11 @@ def artifact_step(plan, index, makers, values, staging):
     read_files = [(root / source).as_posix() for source in mine['sources']]
     read_files += expanded(mine.get('runtime', []) + mine.get('guard', []), mine)
     args += [arg('input', Path(root / item).as_posix()) for item in read_files]
+    key = 'unlinked' if missing else 'steps'
+    given = {item['value'] for item in args}
+    named = named_files(kind.get(key, []), mine, root, out, given)
+    named += [module for path in named if path.endswith('.py') for module in reached_modules(path)]
+    args += [arg('input', path) for path in dict.fromkeys(named) if path not in given]
     args += [arg('text', 'unlinked' if missing else 'steps'), arg('output', Path(mine['output']).name)]
     step = {'name': 'a%d' % index, 'program': Path(sys.executable).as_posix(), 'cwd': root.as_posix(), 'args': args}
     if not missing:
