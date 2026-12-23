@@ -11,7 +11,7 @@ import tempfile
 
 
 def opened(zig, folder, clean=lambda text: text):
-    # clean gives the part of the text that the rule reads, and the store keeps only that part.
+    # clean gives the part of a text that the rule reads. The store keeps the whole text.
     version = subprocess.run([zig, 'version'], capture_output=True, text=True).stdout.strip()
     folder.mkdir(parents=True, exist_ok=True)
     return {'zig': zig, 'version': version, 'folder': folder, 'clean': clean, 'ran': 0, 'read': 0}
@@ -39,22 +39,30 @@ def inputs_digest(store, home, words):
     return whole.hexdigest()
 
 
+def read_text(path):
+    # On Windows, a text that another world replaces at this moment cannot be opened: the caller then runs zig.
+    try:
+        return path.read_text(encoding='utf-8')
+    except (FileNotFoundError, PermissionError):
+        return None
+
+
 def stored(store, home, words, argv):
     # words is the command of the digest, and argv is the command of zig. A text holds the place of the job as a
     # mark, so 2 places of 1 job give 1 text.
     path = store['folder'] / (inputs_digest(store, home, words) + '.txt')
-    if path.is_file():
-        text = path.read_text(encoding='utf-8')
+    text = read_text(path)
+    if text is not None:
         for form, mark in reversed(home_forms(home)):
             text = text.replace(mark, form)
-        return text, 'read'
+        return store['clean'](text), 'read'
     # The local cache of zig is outside the home, so the files of the home are only the files of the job.
     done = subprocess.run([store['zig'], 'cc'] + argv, cwd=home, capture_output=True, text=True,
                           env=dict(os.environ, ZIG_LOCAL_CACHE_DIR=str(store['folder'].parent / 'zig-cache')))
     # A failed run of zig is a fault of the row, and the store keeps no text of it.
     if done.returncode != 0:
         return 'error: ' + done.stderr, 'ran'
-    text = kept = store['clean'](done.stdout)
+    kept = done.stdout
     for form, mark in home_forms(home):
         kept = kept.replace(form, mark)
     with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=store['folder'], suffix='.part', delete=False) as out:
@@ -63,4 +71,4 @@ def stored(store, home, words, argv):
         os.replace(out.name, path)
     except PermissionError:
         os.unlink(out.name)
-    return text, 'ran'
+    return store['clean'](done.stdout), 'ran'

@@ -11,7 +11,7 @@ The store is `oracle.py`, which the shape rule also uses.
 Thus each world of `--break` and each later run reads the text, and runs zig only for a new job. The key under test is not in the digest.
 zig runs with its local cache in `<build>/keys/zig-cache`, so the folder of a job holds only the files of the job.
 A text writes the place of the job as `<home>`, as `<home/>` with forward slashes, and as `<home\>` with doubled backslashes.
-The digest reads each file with the same marks, so 2 places of 1 job give 1 digest.
+The digest reads the command and each file with the same marks, so 2 places of 1 job give 1 digest.
 The store keeps no text of a failed run of zig.
 Only the first seed draws the kind `pch`, since each place of a job needs a precompiled header of its own.
 The kind `pch` keeps its precompiled header in `<build>/keys/pch`, by the place and the bytes of `pre.h`. Thus the header has the same bytes in each run, and the store finds its texts.
