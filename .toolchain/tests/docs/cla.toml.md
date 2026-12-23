@@ -1,21 +1,31 @@
 # .toolchain/tests/cases/cla.toml
 
-The group `cla` checks `.toolchain/tools/cla.py`. The first 2 cases are rule cases of `cla.py --decide`, with `.toolchain/tests/data/cla/rules.py`:
+The group `cla` checks `.toolchain/tools/cla.py`. The first case is a rule case and a table of `cla.py --decide`, with `.toolchain/tests/data/cla/rules.py`:
 
 ```sh
-python .toolchain/tests/data/cla/rules.py <root> <mode> <seeds>
+python .toolchain/tests/data/cla/rules.py <root> <seeds>
 ```
 
-For each seed, `rules.py` makes 16 inputs of each rule with xorshift, and runs the code of `cla.py --decide` on each input in the process of `rules.py`. Thus a rule takes no new process for each input.
-The authors are `ann`, `bob`, `cy` and `dee`. A comment is the sentence, the sentence with spaces, tabs or new lines around it, a changed sentence, or empty.
-It writes `seed <n>: <rule>: <fault>` for each input that breaks a rule, then `<rule>: <n> seeds, <n> fail`.
+Each line of its input is a mode, and each row runs 1 mode. For each seed, `rules.py` makes 16 inputs of each rule with xorshift. It runs the code of `cla.py --decide` on each input in the process of `rules.py`, so a rule takes no new process for each input.
+The authors are `ann`, `bob`, `cy` and `dee`. Half of the comments come from the author. A comment is the sentence, the sentence with spaces, tabs or new lines around it or after it, a changed sentence, or empty.
+It writes `seed <n>: <rule>: <fault>` for each input that breaks a rule. Then it checks 11 forced inputs, 1 for each kind, and writes `the forced inputs: <fault>` for each fault.
+Then it writes `the reach of <kind>: <n>` for each kind, `the forced inputs: 11, <n> fail`, and `<rule>: <n> seeds, <n> fail` for each rule.
+The kinds: `nothing`, `record`, `record-spaced`, `ask-other-author`, `ask-other-text`, `ask-no-comment`, and `usage-<count>` for 0, 1, 3, 5 and 6 values.
 
-| Rule | The rule | The mode of the false variant |
-| --- | --- | --- |
-| the decisions | An author in the record gives `nothing, passes: <author> has signed cla.md`. Else a comment of the author that is the sentence, with no spaces around it, gives `record, passes: <author> signs cla.md`. Else `ask, fails: <author> has not signed cla.md`. | `no-signed`: `decide` does not read the record. |
-| the refusals | 0, 1, 3, 5 or 6 values stop with `cla.py: usage: cla.py --decide <author> <signed> [<by> <said>]`, and write no decision. | `no-usage`: `cla.py` does not count the values. |
+| Rule | The rule |
+| --- | --- |
+| the decisions | An author in the record gives `nothing, passes: <author> has signed cla.md`. Else a comment of the author that is the sentence, with or without spaces around it, gives `record, passes: <author> signs cla.md`. Else `ask, fails: <author> has not signed cla.md`. |
+| the refusals | 0, 1, 3, 5 or 6 values stop with `cla.py: usage: cla.py --decide <author> <signed> [<by> <said>]`, and write no decision. |
 
-The modes `no-by` and `no-strip` cut 2 other parts of `decide`: the check of the author of the comment, and the removal of the spaces around the sentence.
+The input of each row is `kept`. Each row claims 0 faults and a reach of 1 or more for the kinds of its part. Its false input is a mode that cuts 1 part of `cla.py`.
+`rules.py` writes `the cut <mode> finds no text of cla.py to change` if `cla.py` no longer holds that part. Then the false row passes, and `test --break` names it.
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `no-signed` | `decide` does not read the record. |
+| `no-by` | `decide` does not check the author of the comment. |
+| `no-strip` | `decide` does not remove the spaces around the sentence. |
+| `no-usage` | `cla.py` does not count the values. |
 
 The other cases are the authors `ann` and `bob`.
 
