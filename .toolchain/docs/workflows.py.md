@@ -48,7 +48,7 @@ zig hashes the content of each input, and `fetch` checks the stamp of each sourc
 A hosted runner of GitHub starts each job with an empty workspace, so it keeps nothing, and `actions/cache` gives it the global cache.
 `release.yml` keeps no cache and no workspace, so that a release comes from no kept file.
 
-The job `build` of `ci.yml` reads the cache of zig, and `warm.yml` and `toolchain.yml` keep it with `actions/cache`.
+The job `gate` of `ci.yml` reads the cache of zig, and `warm.yml` and `toolchain.yml` keep it with `actions/cache`.
 Its folder is `[build] cache` of `.toolchain/toolchain.toml`.
 The job `sanitize` and the workflow `toolchain` on `x86_64-linux-gnu` also keep the archive of LLVM, 2 GB, with the key `llvm-<sha256>`. Thus a new archive gets a new key.
 
@@ -69,7 +69,7 @@ The caches of `toolchain.yml` and of the job `sanitize` hold the whole folder of
 The local cache holds the build runner of `graph.zig`. Thus a run does not compile the runner again before its first build.
 
 A new push to `dev` does not stop a run of `toolchain.yml` on `dev`. Only a new run of a pull request stops the older run of that pull request.
-Thus each run on `dev` that starts ends, and saves the cache of each target. A run that waits is replaced by the run of a newer push.
+Thus each run on `dev` that starts ends. It saves the cache of a target only when no cache has its key: the first run of each month and digest. A run that waits is replaced by the run of a newer push.
 The group of the run is the branch, so at most 1 run on `dev` goes on and 1 run waits.
 
 The cache of `warm.yml` holds the whole folder of the cache of zig, with the objects of each source, and `build/trees`.
