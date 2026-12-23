@@ -21,8 +21,8 @@ from pathlib import Path
 # -D flags that it drops, the sources that leave the tree, the -D flags that system_read keeps, and the sources of an
 # artifact with inputs that read a header of an input folder. It also counts the seeds that fail: since each seed
 # changes a source that it compiles, the cut tree fails in every seed. Each seed has an artifact with inputs whose
-# source reads MG only in a header of its input folder, so the cut inputs fails in every seed too.
-# The headers of zig name MA to MD, so system_read keeps them: the macros of the project have names that they lack.
+# source reads SHAPE_G only in a header of its input folder, so the cut inputs fails in every seed too.
+# The headers of zig name MA to MD and MG, so system_read keeps them: the macros of the project have other names.
 MACROS = ('SHAPE_A', 'SHAPE_B', 'SHAPE_C', 'SHAPE_D')
 DEFINES = ('SHAPE_A=1', 'SHAPE_B=2', 'SHAPE_C', 'SHAPE_D=4', 'MK_TAIL=1', 'NDEBUG')
 FED = 'src/fed.c'
@@ -70,7 +70,7 @@ def drawn(seed, home):
     for changed in [draw.choice(sources)] + ([draw.choice(headers)] if draw.random() < 0.5 else []):
         changed.write_text(changed.read_text(encoding='utf-8') + 'int changed_%d;\n' % seed, encoding='utf-8')
     (home / 'gen').mkdir()
-    (home / 'gen' / 'g.h').write_text('#pragma once\nint g_gen = MG;\n', encoding='utf-8')
+    (home / 'gen' / 'g.h').write_text('#pragma once\nint g_gen = SHAPE_G;\n', encoding='utf-8')
     (home / FED).write_text('#include "g.h"\nint fed_%d;\n' % seed, encoding='utf-8')
     return defines, tree
 
@@ -95,7 +95,7 @@ def checked(build, scan, zig, home, seed, memo, counts):
              'plain_include': ['-Iinclude'], 'flags': [], 'defines': defines, 'inputs': [], 'zig': zig}
     copied = dict(clean, sources=[(tree / one).as_posix() for one in plain],
                   include=['-I' + (tree / 'include').as_posix()], tree=tree.as_posix())
-    fed = dict(clean, sources=[FED], plain=[FED], defines=defines + ['-DMG=7'], inputs=['gen'])
+    fed = dict(clean, sources=[FED], plain=[FED], defines=defines + ['-DSHAPE_G=7'], inputs=['gen'])
     shape = {}
     found = []
     for mine in (clean, copied, fed):
