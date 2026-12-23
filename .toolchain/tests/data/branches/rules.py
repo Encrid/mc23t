@@ -637,14 +637,16 @@ def glue_wanted(one):
 
 
 def glue_compared(mods, folder, one, want):
-    test, calls, was = mods['test'], [], os.environ.get('C23_BRANCHES')
+    test, calls, runs, was = mods['test'], [], [], os.environ.get('C23_BRANCHES')
     folder.mkdir(parents=True, exist_ok=True)
     values = {'out': folder.as_posix(), 'system': SYSTEM}
     config = {'branches': {'exception': copy.deepcopy(one['entries'])}}
     stubs = {'probed_tree': lambda args: (config, values, (one['probes'], {}), {}, []),
-             'test': lambda *argv, **words: [], 'swept': lambda *argv: None,
-             'branches': types.SimpleNamespace(parts=mods['branches'].parts, report_branches=lambda *argv: calls.append(
-                 (argv, os.environ.get('C23_BRANCHES'), (folder / 'hits.bin').read_bytes())))}
+             'test': lambda *argv, **words: runs.append((os.environ.get('C23_BRANCHES'),
+                                                         (folder / 'hits.bin').read_bytes())) or [],
+             'swept': lambda *argv: None,
+             'branches': types.SimpleNamespace(parts=mods['branches'].parts,
+                                               report_branches=lambda *argv: calls.append(argv))}
     kept = {name: getattr(test, name) for name in stubs}
     vars(test).update(stubs)
     args = types.SimpleNamespace(broken=False, toolchain=False, copies=None, rounds=None, workers=1,
@@ -656,9 +658,11 @@ def glue_compared(mods, folder, one, want):
         os.environ.pop('C23_BRANCHES', None) if was is None else os.environ.update(C23_BRANCHES=was)
     entries, line, size = want
     hits = (folder / 'hits.bin').as_posix()
-    good = [(argv[3], argv[5], Path(seen).as_posix(), data) for argv, seen, data in calls] == [
-        (entries, one['part'] or [], hits, bytes(size))] and lines == ([line] if line else []) and status == 0
-    return [] if good else ['%r gives %s, %r and the calls %r' % (one, status, lines + [stop], calls)]
+    good = [(argv[3], argv[5]) for argv in calls] == [(entries, one['part'] or [])] and [
+        (seen and Path(seen).as_posix(), data) for seen, data in runs] == [(hits, bytes(size))] \
+        and lines == ([line] if line else []) and status == 0
+    return [] if good else ['%r gives %s, %r, the runs %r and the calls %r' % (one, status, lines + [stop], runs,
+                                                                               calls)]
 
 
 def scope_made(draw):
@@ -798,21 +802,31 @@ def main():
     tools = root / '.toolchain' / 'tools'
     base = set(sys.modules)
     sys.path.insert(0, str(tools))
-    codes = {}
+    __import__('shared')
+    codes, said = {}, {}
     inputs = inputs_of(dict(RULES[name], name=name), seeds)
     for number, line in enumerate(sys.stdin, 1):
         mode = line.strip()
         print('row %d:' % number)
-        folder = case / ('row%d' % number)
-        shutil.rmtree(folder, ignore_errors=True)
-        folder.mkdir(parents=True)
-        mods = loaded(tools, mode, base, codes)
-        if mode == 'kept':
-            cuts_checked(tools, name)
-        rule = dict(RULES[name], name=name)
-        rule['compared'] = rule['compared'](mods, folder)
-        judged(rule, inputs)
+        if mode not in said:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                row_ran(tools, name, mode, case / ('row%d' % number), (base, codes, inputs))
+            said[mode] = out.getvalue()
+        print(said[mode], end='')
         print('row %d done' % number, flush=True)
+
+
+def row_ran(tools, name, mode, folder, held):
+    base, codes, inputs = held
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    mods = loaded(tools, mode, base, codes)
+    if mode == 'kept':
+        cuts_checked(tools, name)
+    rule = dict(RULES[name], name=name)
+    rule['compared'] = rule['compared'](mods, folder)
+    judged(rule, inputs)
 
 
 if __name__ == '__main__':
