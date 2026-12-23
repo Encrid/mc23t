@@ -1,23 +1,55 @@
 # .toolchain/tests/cases/ci_setup.toml
 
 The group `ci_setup` checks `.toolchain/tools/ci_setup.py`.
-Each case writes `.toolchain/project.toml` into `{case}` with `files`, and copies 1 needs file of `.toolchain/tests/data/ci_setup/<set>/needs.toml` into `{case}/.toolchain/config` with `folders`. Then it runs `ci_setup.py --root {case}` for a named target.
 A case cannot install a package or download an archive on each machine. Thus each case checks the commands that `ci_setup.py` writes, and runs none of them.
-Each machine writes the same commands for a named target. So each case gives the same output on each machine.
 The needs of the cases are made up: no name of a real need, so the group stays free of every field.
+
+The first case is a rule case and a table: `.toolchain/tests/data/ci_setup/rules.py <root> <seeds>`. Each line of its input is a mode, and each row runs 1 mode.
+It runs the code of `ci_setup.py` in its own process, and gives it the settings in memory in place of `config_of`. Thus an input writes no file.
+For each seed, it makes 16 projects with xorshift. A project declares some of the needs `alpha` to `echo`, each with a table for some of the systems `linux`, `darwin` and `windows`.
+A table holds pinned packages or brews, a row of values for each processor, 0 to 2 archives and 0 to 2 commands. An archive has a url and a digest, at times with a placeholder, and at times a `file`, an `into` and members of 1 depth.
+The project needs some of its needs in a random order, and runs on a random target of `.toolchain/toolchain.toml`.
+
+The rule of the commands: `commands` gives the lines of the steps of `.toolchain/docs/ci_setup.py.md`, *The commands*, and no other line.
+Then it makes 1 project for each refusal, with 1 trigger in it. The rule of the refusals: each trigger stops with its text of *Output*, and writes no command.
+A need that is not declared and a target that runs on no machine go through `main`. The other triggers go through `commands`.
+
+For each mode, it writes `seed <n>: <rule>: <fault>` for each input that breaks a rule. Then it writes `the reach of <kind>: <n>`, the count of the inputs of each kind, and `<rule>: <n> seeds, <n> fail`.
+A row claims 0 faults for the 2 rules, and a reach of 1 or more for each kind of its part. Thus a cut that the seeds do not reach fails its row too.
+The input of each row is `kept`, and its false input is a mode that cuts 1 part of `ci_setup.py`, or of `expand` in `shared.py`. The rule writes `the cut <mode> finds no text of <file> to change` if the file no longer holds that part.
+
+| Kind | The inputs |
+| --- | --- |
+| `apt`, `brew` | A Linux or a macOS target, and a need with packages or brews. |
+| `no-packages` | A Linux or a macOS target, and needs with no packages or brews. |
+| `empty` | No line: no need, or no need with a table for the system. |
+| `shared`, `strip`, `whole` | An archive into the folder of an archive before it, an archive with members in folders, or an archive with no members in folders. |
+| `windows`, `plain` | An archive on Windows, or on Linux or macOS. |
+| `cpu-row` | A need with lines, and the second processor of its system. |
+| `mixed` | A need with archives and commands. |
+| `order` | 2 needs with lines, not in sorted order. |
+| `undeclared`, `loose`, `depths`, `machine`, `key`, `identifier`, `placeholder` | The triggers of the refusals. |
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `no-sort` | The packages are not sorted. |
+| `no-update` | No `sudo apt-get update`. |
+| `no-empty` | No packages give an install with no package. |
+| `no-shared` | Each archive makes its folder again. |
+| `no-strip` | No `--strip-components`. |
+| `plain-windows` | Windows unpacks with plain `tar`. |
+| `windows-everywhere` | Each system unpacks with the `tar.exe` of Windows. |
+| `first-cpu` | The placeholders take the first row of values. |
+| `commands-first` | The commands of a need come before its archives. |
+| `sorted-needs` | The needs give their lines in sorted order. |
+| `no-loose`, `no-declared`, `no-depths`, `no-machine`, `no-key`, `no-identifier` | No check of the trigger of the refusal. |
+| `no-placeholder` | `expand` does not check that a placeholder has a value. |
+
+The second case runs `ci_setup.py --root {case}` for the target `x86_64-linux-gnu`. It writes `.toolchain/project.toml` with `files`, and copies `.toolchain/tests/data/ci_setup/full/needs.toml` with `folders`.
+Thus it reads the settings from files, and writes the commands to its output.
 
 | Case | Claim | False variant |
 | --- | --- | --- |
-| a project with no needs gives no command | `ci_setup.py` writes nothing. | The project needs `alpha`. |
-| the packages of each need in one install, then the commands of each need | On Linux, 1 sorted install holds the pinned packages of the 2 needs, then the commands of each need come in the order of `[ci] needs`. | The project needs only `alpha`. |
-| the brews of each need in one install on macOS | On macOS, 1 brew install holds the brews of the 2 needs, and the Linux tables give nothing. | The Linux target. |
-| an archive for x86_64 of Windows, with the values of the cpu and the folders of the member dropped | The 2 archives of `beta` share 1 folder. The url and the digest take the texts of `AMD64`. The member drops its folder. The commands come last. | The `arm64` target. |
-| an archive for arm64 of Windows takes the other row of values | The url and the digest take the texts of `ARM64`. | The project needs `alpha`, which Windows does not serve. |
-| an archive unpacks with plain tar on Linux | The folder, the download, the check and the unpack use plain paths and `tar`. | The macOS target, which the need does not serve. |
-| a package of apt with no version | `zulu` has no version: the message of a package with no version. | `zulu=1.2-1`. |
-| a need that is not declared | `[ci] needs: sound is not a need: alpha beta gamma second`. | The project needs `alpha`. |
-| a placeholder with no text for the cpu of the target | The values hold only `AMD64`, and the target is `arm64`: `no variable .part.`. | The `x86_64` target. |
-| the members of an archive drop different counts of folders | The members hold 1 member in a folder and 1 member at the top: the message of the 2 counts. | The needs file of the set `full`. |
-| a target that runs on no machine | `--target nowhere`: `no machine runs the target nowhere`. | The target `x86_64-linux-gnu`. |
+| the packages of each need in one install, then the commands of each need | 1 sorted install holds the pinned packages of the 2 needs, then the commands of each need come in the order of `[ci] needs`. | The project needs only `alpha`. |
 
 The workflows run the commands for real: the projects that state needs prove them on each runner.
