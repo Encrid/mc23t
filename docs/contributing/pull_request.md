@@ -56,7 +56,7 @@ The workflow `release` then checks the tag, and makes the release. `.toolchain/d
 1. Make sure that `python project.py check` passes.
 2. Make sure that `python project.py test` passes for the case groups that test the change. `python .toolchain/tools/scope.py --changed <file> --into dev` reads the list of the changed paths in `<file>`, and writes `--group <group>` for each such group. Give these options to the command.
 3. If the change has no file of code, run no case. Each file of code has a group: `docs/contributing/tests.md`.
-4. In a project, run `python project.py test --target <target> --build` for each target of `[project] targets` that does not run here.
+4. In a project, run `python project.py fetch --target <target>` and `python project.py test --target <target> --build` for each target of `[project] targets` that does not run here.
    It builds each artifact and its trees, so a fault of a different target shows before CI.
 5. Read the full change, and remove each part that the change does not need.
 6. Make sure that the documents describe the change, and that a case checks each new behavior.
