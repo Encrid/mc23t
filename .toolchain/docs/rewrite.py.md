@@ -9,6 +9,7 @@ It holds the parts that these runs share.
 1. `dump_jobs` finds each artifact that the build makes for this target.
 2. It takes each file `.c` of `src` that such an artifact compiles, with its command `dump`: *The syntax tree*.
    A file gets 1 job for each different command, with no regard to the output of the command. Thus a variant with a different `defines` gets a tree of its own.
+   It takes no file of an artifact whose kind has no step `each`, since such a kind compiles nothing. Its `flags` can be text that is no flag of the compiler.
 
    The command of an artifact with `inputs` holds the folders of the copies of its inputs: *The made inputs*.
    The folder of a copy depends only on the path of the input. Thus 2 artifacts with the same `inputs` and flags that compile 1 file give 1 job.
