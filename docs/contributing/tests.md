@@ -176,6 +176,7 @@ rows = [
 - `test --break` starts the command in 1 world or more. In each world, some rows get their false input: *The masks of a table*. Each such row must then fail.
 - A row can also have `refused`: the refusals that its false input causes: *Refusals*.
 - `test` then runs the table in the reverse order. A row must answer the same in each order. A row that needs the state that a different row left fails: `differs in the reverse order`.
+- A table with `apart = true` has no run in the reverse order. Use it only when the program runs each row in a process and a folder of its own. Then the order of the rows cannot change an answer.
 - If the program ends before it answers each row, the first row with no answer fails, and each row after it. `test` names that first row.
 - The time of `[test] timeout` is for one row: it starts again at each line `row <n>:`. If a row does not answer in time, each row of the table fails.
 - `test` runs the copies of a table at the same time, as it does for a case: *Run the tests*. Each copy has a folder of its own, and a row must pass in each copy. The run in the reverse order has one copy.
@@ -260,6 +261,7 @@ A change runs only the groups that test a changed file: `.toolchain/docs/scope.p
 | `needs` | What the case needs from the machine: `llvm`, the pinned LLVM, or `sanitize`, the pinned LLVM on `x86_64-linux-gnu`. On a machine that lacks it, the case does not run, and `test` writes `<group>: <n> cases need what this machine lacks: <names>`. |
 | `systems` | The systems on which the case runs, for example `["windows"]`. Each is the `system` of a target. On another system, the case does not run, and `test` writes `<group>: <n> cases for another system: <names>`. A false variant cannot state it. |
 | `alone` | `true` if the case must not run at the same time as a copy of itself. Such a case runs one time with `--copies`. |
+| `apart` | `true` if each row of the table runs in a process and a folder of its own. The table then has no run in the reverse order: *Tables*. |
 
 Each case starts in an empty folder, `{case}`. The command runs in the folder of the project.
 `test` replaces the variables in all the texts of a case, also in the texts of `files`.

@@ -9,6 +9,7 @@ from pathlib import Path
 
 MASK = (1 << 64) - 1
 WORDS = ('Ada', 'Bob', 'Eve')
+AGAIN = '    if broken or counted or len(forward) < 2%s or not all(ok for ok, _ in found):'
 CUTS = {'serial': ('    if alone or count < 2:\n        return [task(at)', '    if True:\n        return [task(at)'),
         'no-alone': ('    if alone or count < 2:\n        return [task(at)',
                      '    if count < 2:\n        return [task(at)'),
@@ -22,9 +23,9 @@ CUTS = {'serial': ('    if alone or count < 2:\n        return [task(at)', '    
         'no-lend': ('    if free:\n        free.release()\n', ''),
         'no-slot': ('    with free:\n        return task(at)', '    if free:\n        return task(at)'),
         'ports': ('            port = 0 if port in PORTS else port', '            port = port'),
-        'kept-once': ('    if broken or counted or len(forward) < 2 or not all(ok for ok, _ in found):',
-                      "    if broken or counted or len(forward) < 2 or not all(ok for ok, _ in found)"
-                      " or len({row['in'] for row in case['rows']}) == 1:")}
+        'apart': (AGAIN % " or case.get('apart')", AGAIN % ''),
+        'kept-once': (AGAIN % " or case.get('apart')",
+                      AGAIN[:-1] % " or case.get('apart')" + " or len({row['in'] for row in case['rows']}) == 1:")}
 
 
 def drawn(seed):
@@ -193,7 +194,7 @@ def program(kind, lines):
 
 def tried_reverse(space, draw, reach):
     count, kind = 2 + next(draw) % 4, pick(draw, ('fresh', 'counting', 'memo'))
-    kept = chance(draw, 2)
+    kept, apart = chance(draw, 2), chance(draw, 3)
     ins = [WORDS[0]] * count if kept else [pick(draw, WORDS) for _ in range(count)]
     answers = program(kind, ins).split('\n')[1::3]
     rows = [{'name': 'row %d' % at, 'in': ins[at], 'false': 'x', 'claims': {'line': [answers[at]]}}
@@ -206,15 +207,16 @@ def tried_reverse(space, draw, reach):
         return [([(0, program(kind, [case['rows'][at]['in'] for at in order]))], [case['claims']], mine)] * count
     space['run_copies'] = run_copies
     back = program(kind, ins[::-1]).split('\n')[1::3][::-1]
-    want = [(True, 'as written')] * count if back == answers else [
+    want = [(True, 'as written')] * count if back == answers or apart else [
         (True, 'as written') if back[at] == answers[at] else (False, 'differs in the reverse order')
         for at in range(count)]
-    found, _ = space['tabled']({'test': {'timeout': 60}}, {}, {}, 'g', 0, {'name': 't', 'rows': rows,
-                                                                          'claims': {'status': 0}}, False, 1)
+    case = {'name': 't', 'rows': rows, 'claims': {'status': 0}} | ({'apart': True} if apart else {})
+    found, _ = space['tabled']({'test': {'timeout': 60}}, {}, {}, 'g', 0, case, False, 1)
     faults = [] if found == want else ['%s rows %r of a %s program give %r, not %r' % (count, ins, kind, found, want)]
-    if starts != [list(range(count)), list(range(count))[::-1]]:
+    if starts != [list(range(count))] + ([] if apart else [list(range(count))[::-1]]):
         faults.append('%d rows start the command in the orders %r' % (count, starts))
-    reached(reach, '%s-%s' % ('kept' if kept else 'mixed', 'shared' if back != answers else 'fresh'))
+    reached(reach, 'apart' if apart else '%s-%s' % ('kept' if kept else 'mixed',
+                                                  'shared' if back != answers else 'fresh'))
     return faults
 
 
@@ -223,8 +225,8 @@ def tried_ports(space, draw, reach):
     draw = drawn(next(draw))
 
     def bound(kind, port):
-        given.append(port or 40000 + next(draw) % (count + size))
-        return given[-1]
+        given.extend([] if port else [40000 + next(draw) % (count + size)])
+        return port or given[-1]
     space['bound'], space['PORTS'] = bound, collections.deque(maxlen=256)
     ports = [space['free_port']() for _ in range(count)]
     if len(set(given)) < len(given):

@@ -171,6 +171,8 @@ A file with no case gives no group.
 - has a key that a case does not have, or its false variant or its helper has such a key,
 - holds a step or a value of `ignore` that `allowed` of `signals.py` refuses, also in its false variant: `.toolchain/docs/signals.py.md`, *The checks*,
 - claims nothing: `<path>: the case <name> claims nothing`,
+- states `alone` or `apart` with a value that is not true or false: `<path>: the case <name> states <key> <value>, and it must be true or false`,
+- states `apart` with no `rows`: `<path>: the case <name> states apart, and it has no rows`,
 - has no false variant: `<path>: the case <name> has no false variant`,
 - states a `process` that is no reason: `<path>: the case <name> states the process <word>, and a process is status, signal, helper, command, state, script`,
 - states the process `script` with no key `script` and no key `stdin`: `<path>: the case <name> states the process script, and it has no script and no stdin`,
@@ -312,6 +314,7 @@ If a row fails in copies, `table_verdicts` gives it the verdict of the first cop
 That verdict ends with `in <failed> of <copies> copies`.
 
 `tabled` runs a table of 2 rows or more a second time, with the rows in the reverse order. That run has one copy.
+A table with `apart = true` has no second run.
 It does so only if each row passed, in a run with no `--break` that counts no leaks.
 The second run has the folder `<number>/reverse`.
 A row that fails then gets ` in the reverse order` after its verdict, and the table shows the output of that run.

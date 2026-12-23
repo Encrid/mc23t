@@ -1,0 +1,6 @@
+[[case]]
+name = "apart"
+run = ["{python}", "-c", ""]
+claims = { status = 0 }
+apart = true
+false = { run = ["{python}", "-c", "import sys; sys.exit(1)"] }

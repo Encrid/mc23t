@@ -630,7 +630,7 @@ def tabled(config, values, outputs, group, index, case, broken, copies, counted=
     if broken:
         return masked(config, values, outputs, group, where, case, copies, counted, failing)
     found, ends, _ = raced(config, values, outputs, group, where, case, broken, count, counted, failing, forward)
-    if broken or counted or len(forward) < 2 or not all(ok for ok, _ in found):
+    if broken or counted or len(forward) < 2 or case.get('apart') or not all(ok for ok, _ in found):
         return found, ends
     back, again, _ = raced(config, values, outputs, group, where + '/reverse', case, broken, 1, counted, failing,
                         forward[::-1])
@@ -903,6 +903,11 @@ def case_checked(case, path, config):
     signals.allowed(made_false(case), path)
     if not case.get('claims'):
         die('%s: the case %s claims nothing' % (path, case['name']))
+    for key in ('alone', 'apart'):
+        if not isinstance(case.get(key, False), bool):
+            die('%s: the case %s states %s %r, and it must be true or false' % (path, case['name'], key, case[key]))
+    if 'apart' in case and 'rows' not in case:
+        die('%s: the case %s states apart, and it has no rows' % (path, case['name']))
     if 'rows' in case:
         rowed(case, path)
     elif 'false' not in case:
