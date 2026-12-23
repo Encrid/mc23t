@@ -327,6 +327,28 @@ def slots(rewrite, home, broken):
     return '2 runs with 2 temporary folders share the dump slots: %s' % ('yes' if good else 'no')
 
 
+def theirs(rewrite, home, broken):
+    # A stand-in of Linux: it refuses O_CREAT for a file that is there, as for a file of a different user in /tmp.
+    locks, opened = rewrite.locks, os.open
+    if broken:
+        locks = replaced(locks, 'os.open(path, os.O_RDWR)', 'os.open(path, os.O_RDWR | os.O_CREAT, 0o666)')
+
+    def refusing(path, flags, *mode):
+        if flags & os.O_CREAT and Path(path).exists():
+            raise PermissionError(13, 'Permission denied', str(path))
+        return opened(path, flags, *mode)
+    os.open = refusing
+    try:
+        for _ in range(2):
+            os.close(locks.opened('dumps.0', locks.machine()))
+        said = 'yes'
+    except PermissionError:
+        said = 'no'
+    finally:
+        os.open, sys.modules['locks'] = opened, rewrite.locks
+    return 'a run opens the lock that a different user made: %s' % said
+
+
 # The rule of the place of a key lock: a run dumps each key that it needs, with no wait, while another run holds
 # the lock of each such key in another build folder, in the folder of the locks and in the folder of the machine.
 # Each seed draws 1 to 4 sources of their own text, so each source has a key of its own. The cut puts the lock of a
@@ -569,7 +591,7 @@ KINDS = {'variants': variants, 'pasted': pasted, 'header': header, 'again': agai
          'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed, 'shared': shared, 'eachless': eachless,
          'apart': apart, 'removed': removed, 'touched': touched, 'ticks': ticks, 'unkept': unkept,
          'missing': missing, 'modes': modes, 'precompiled': precompiled,
-         'forced': forced, 'slots': slots}
+         'forced': forced, 'slots': slots, 'theirs': theirs}
 SEEDED = {'apart'}
 
 
