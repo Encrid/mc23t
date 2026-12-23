@@ -12,11 +12,11 @@ The command `check` runs it.
 | `pull_request.yml` | On each pull request: when it opens, and on each new title, description or commit. | It runs `commits.py --event`, which checks the title and the headings of the description: `.toolchain/docs/commits.py.md`, *The pull request*. |
 | `release.yml` | On each push of a tag `v*` or `*-v*`. | It makes the release of the project or of a part, as *The release* tells. |
 | `warm.yml` | On each push to `dev`. | On each target, it runs `fetch` and `build`, and saves the cache of zig: *The cache of zig*. |
-| `toolchain.yml` | Only in the repository `mc23t`: on each pull request. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py` and `fetch --llvm`. On a pull request into `main`, it also runs `test --toolchain --break --masks all`. |
+| `toolchain.yml` | Only in the repository `mc23t`: on each pull request, and on each push to `dev`. | On each target of the toolchain, it runs `fetch --toolchain` and `test --toolchain`. On `x86_64-linux-gnu`, it first runs `repository.py` and `fetch --llvm`. On a pull request into `main`, it also runs `test --toolchain --break --masks all`. |
 
 A change reaches `dev` or `main` only through a pull request, and the pull request runs the workflows.
 `ci.yml` runs again on the merge commit of each push to `main`, which is the commit of a release.
-`warm.yml` runs on each push to `dev`. No other workflow runs on the push of a branch.
+`warm.yml` and, in `mc23t`, `toolchain.yml` run on each push to `dev`. No other workflow runs on the push of a branch.
 The step `Runner` of `ci.yml` and of `release.yml` gives the runner what the cases need: `.toolchain/docs/ci_setup.py.md`.
 
 ## The jobs of ci.yml
@@ -48,7 +48,7 @@ zig hashes the content of each input, and `fetch` checks the stamp of each sourc
 A hosted runner of GitHub starts each job with an empty workspace, so it keeps nothing, and `actions/cache` gives it the global cache.
 `release.yml` keeps no cache and no workspace, so that a release comes from no kept file.
 
-The jobs of `ci.yml` and `warm.yml` keep the global cache of zig with `actions/cache`.
+The jobs of `ci.yml`, `warm.yml` and `toolchain.yml` keep the global cache of zig with `actions/cache`.
 Its folder is `[build] cache` of `.toolchain/toolchain.toml`.
 The job `sanitize` and the workflow `toolchain` on `x86_64-linux-gnu` also keep the archive of LLVM, 2 GB, with the key `llvm-<sha256>`. Thus a new archive gets a new key.
 
@@ -56,6 +56,11 @@ The key is the digest of `.toolchain/toolchain.toml`, `.toolchain/graph.zig`, `.
 These files give the version of zig, the steps of the build and the code that each build adds. A job that fails saves no cache.
 A run of a pull request can read the caches of its base branch: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching.
 Thus each pull request into `dev` starts with the cache of `warm.yml`.
+A cache that a pull request saves serves only that pull request.
+
+In `mc23t`, `toolchain.yml` runs on each push to `dev`, and saves the cache of each target of the toolchain.
+Thus each pull request of `toolchain.yml` starts with that cache.
+Its cache also keeps `build/zig`, the fetched zig. Thus `fetch --toolchain` does not download zig again.
 
 ## The release
 
