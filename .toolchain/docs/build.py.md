@@ -132,7 +132,7 @@ A file of `link` or of `shipped_archives` that a different artifact of the build
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
 
 In each step of 2, `build.py` is an input of the kind `file`. Each other module of `own_modules` is an input of the kind `input`.
-Each file of `named_files` for the steps that `build_one` does is an input of the kind `input` too. So is each module of `reached_modules` of each such file that ends in `.py`.
+Each file of `named_files` for the steps that `build_one` does is an input of the kind `input` too. So is each module of `reached_modules` of each such file that ends in `.py`, but no module in `{out}`.
 Thus a step of 2 runs again, also with a kept local cache of zig, when one of these files changes.
 
 A file that a script opens by a path that no argument and no import names is not an input. The program of a step is not an input either.

@@ -325,7 +325,8 @@ def artifact_step(plan, index, makers, values, staging):
     key = 'unlinked' if missing else 'steps'
     given = {item['value'] for item in args}
     named = named_files(kind.get(key, []), mine, root, out, given)
-    named += [module for path in named if path.endswith('.py') for module in reached_modules(path)]
+    named += [module for path in named if path.endswith('.py') for module in reached_modules(path)
+              if not Path(module).is_relative_to(out)]
     args += [arg('input', path) for path in dict.fromkeys(named) if path not in given]
     args += [arg('text', 'unlinked' if missing else 'steps'), arg('output', Path(mine['output']).name)]
     step = {'name': 'a%d' % index, 'program': Path(sys.executable).as_posix(), 'cwd': root.as_posix(), 'args': args}
