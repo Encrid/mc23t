@@ -5,6 +5,18 @@ claims = { status = 0, files = { "{case}/out/third_party/sample/sample/greeting.
 false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch", "--out", "{case}/out", "--set", "patch=wrong"] }
 
 [[case]]
+name = "with --target, fetch gets the source of a target that does not run here"
+run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out", "--target", "far"]
+claims = { status = 0, files = { "{case}/out/sample/far/sample/greeting.txt" = "hello" } }
+false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out"] }
+
+[[case]]
+name = "with a --target that the project does not have, fetch stops"
+run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out", "--target", "farther"]
+claims = { status = 1, refused = ["fetch.py: no target farther; the targets: "] }
+false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out", "--target", "far"] }
+
+[[case]]
 name = "in a real repository, the hook of fetch refuses what git keeps and a bad verb, in the checkout and in a worktree"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "all"]
 claims = { status = 0, line = ["commit --no-edit after a merge: refused, and the hook said: a line that starts with # may be kept by git: remove it", "cherry-pick --continue --no-edit: made, and the hook said: no fault in 1 commit message; the message has 0 comment lines", "the checkout: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs", "a worktree: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs"] }
@@ -38,6 +50,8 @@ rows = [
     { name = "a source that is not fetched stops a run that does not fetch", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of unfetched: [1-9][0-9]*"] }, false = "no-fetching" },
     { name = "an archive with no folder of the top stops the fetch", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of top: [1-9][0-9]*"] }, false = "no-top" },
     { name = "the stamp holds the digest of each patch, so a changed patch fetches the source again", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of stale: [1-9][0-9]*", "the reach of stale-patched: [1-9][0-9]*"] }, false = "no-patch-stamp" },
+    { name = "a source that is patched for one target is not fetched for a different target", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of target-patched: [1-9][0-9]*"] }, false = "no-top-stamp" },
+    { name = "the stamp of a patched source holds the whole top folder, and not only its last part", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of inner-patched: [1-9][0-9]*"] }, false = "last-top-stamp" },
     { name = "the variable of a source is its top folder, also for each target", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of target: [1-9][0-9]*"] }, false = "tree-value" },
     { name = "fetch applies each patch to the top folder", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of patched: [1-9][0-9]*"] }, false = "no-patches" },
     { name = "fetch expands the variables in the sha256 of a source", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of digest-variable: [1-9][0-9]*"] }, false = "no-expand-sha256" },

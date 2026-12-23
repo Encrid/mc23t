@@ -43,8 +43,8 @@ Then it takes the dependencies with `dependencies.py`, and writes the hook `comm
 2. It stops if no target of the project runs on this machine: `fetch runs on a machine of a target`.
 3. If the pinned zig is not there, it downloads zig. Then it writes the path of zig.
    With `--llvm`, it fetches only the pinned LLVM, writes the folder of `clang`, and stops.
-4. It makes the variables, with the target of this machine.
-5. It fetches each source.
+4. It makes the variables, with the target of `--target`, or else of this machine. A target that the project does not have stops it: `no target <name>; the targets: <the targets>`.
+5. It fetches each source of that target.
 6. It takes the dependencies with `dependencies.py`.
 7. It writes the hook `commit-msg` with `hooked`: *The hook*.
 
@@ -191,7 +191,7 @@ The message is `<patch> does not apply to <file>`. The tool writes a file only a
 
 ## Sources
 
-The stamp of a source is the digest of its archive, then the digest of each patch, with a space between them.
+The stamp of a source is the digest of its archive, then the digest of each patch, with a space between them. If the source has a patch and its `top` holds a variable, the path of the `top` folder comes last.
 `sources` does these steps for each source:
 
 1. It sets the variable `{<name>}` to the `top` folder of the source.
@@ -205,7 +205,9 @@ If the address has no `://`, it is a file of the project, and `sources` makes a 
 
 `sha256` and `top` can hold variables. When `top` holds `{target}`, one archive with one digest holds the files of each target, each in a folder of its own.
 The command `fetch` fetches it one time. Each build sets `{<name>}` to the folder of its own target.
-`fetch` applies the patches only to the `top` folder of the target of this machine.
+
+`fetch` applies the patches only to the `top` folder of the target that it fetches. Thus a source with patches is fetched for 1 target at a time, and a build of a different target stops: `run fetch`.
+To keep the source of each target, put `{target}` into `into`.
 
 ## Limits
 

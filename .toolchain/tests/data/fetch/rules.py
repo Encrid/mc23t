@@ -59,8 +59,9 @@ CUTS = {
                 'if False:'),
     'no-fetching': ('        if not fetching:\n', '        if False:\n'),
     'no-top': ("if 'top' in source and not tree.is_dir():", 'if False:'),
-    'no-patch-stamp': ('stamp = \' \'.join([stamp] + [shared.sha256(patch.read_bytes()) for patch in patches])',
-                       "stamp = ' '.join([stamp])"),
+    'no-patch-stamp': ('[shared.sha256(patch.read_bytes()) for patch in patches]', '[]'),
+    'no-top-stamp': ("[expand(source.get('top', ''), values)] * bool(patches and '{' in source.get('top', ''))", '[]'),
+    'last-top-stamp': ("[expand(source.get('top', ''), values)] *", '[tree.name] *'),
     'tree-value': ("values[source['name']] = tree.as_posix()", "values[source['name']] = into.as_posix()"),
     'no-patches': ('        for patch in patches:\n            patched(tree, patch)',
                    '        for patch in []:\n            patched(tree, patch)'),
@@ -345,12 +346,14 @@ def zip_bytes(members):
 def source_tree(draw, kinds, forced):
     if next(draw) % 4 == 0 and not forced:
         kinds.add('target')
-        tops = list(TARGETS)
-        top, expr = pick(draw, tops), '{place}'
+        inner = pick(draw, ('', '/pkg'))
+        tops = [target + inner for target in TARGETS]
+        top, expr = pick(draw, tops), '{place}' + inner
+        kinds |= {'target-inner'} if inner else set()
     else:
         tops = [pick(draw, ('pkg', 'lib-1.2'))]
         top, expr = tops[0], pick(draw, (tops[0], tops[0], '{top}', None if not forced else tops[0]))
-    kinds |= {'top-variable'} if expr in ('{place}', '{top}') else set()
+    kinds |= {'top-variable'} if expr and '{' in expr else set()
     files = {}
     for folder in tops:
         files[folder + '/name.txt'] = folder.encode('utf-8')
@@ -392,10 +395,11 @@ def source_sample(draw, where, archives, forced):
               'sha256': '{digest}' if variable else digest, 'into': '{build}/third_party/' + name, 'patches': made}
     if expr is not None:
         source['top'] = 'nowhere' if missing else expr
-    values = {'root': proj.as_posix(), 'build': (proj / 'out').as_posix(), 'target': top, 'place': '{target}',
+    values = {'root': proj.as_posix(), 'build': (proj / 'out').as_posix(), 'target': top.split('/')[0], 'place': '{target}',
               'top': top, 'digest': digest}
     config = {'source': [source], 'fetch': {'archives': archives.as_posix(), 'timeout': 5}}
-    stamp = ' '.join([digest] + [hashlib.sha256((proj / one).read_bytes()).hexdigest() for one in made])
+    stamp = ' '.join([digest] + [hashlib.sha256((proj / one).read_bytes()).hexdigest() for one in made]
+                     + [top] * bool(made and expr and '{' in expr))
     sample = {'name': name, 'into': proj / 'out' / 'third_party' / name, 'files': files, 'plain': plain,
               'stamp': stamp, 'real': real, 'digest': digest, 'missing': missing, 'expr': expr, 'top': top}
     return config, values, sample, kinds
@@ -454,6 +458,8 @@ def sources(space, draw, where, number):
     if values.get(sample['name']) != top.as_posix():
         faults.append('{%s} is %r, not %r' % (sample['name'], values.get(sample['name']), top.as_posix()))
     if 'target' in kinds and not faults and stop is None:
+        top_name = sample['top']
+        kinds |= {'target-patched'} | ({'inner-patched'} if '/' in top_name else set()) if ' ' in sample['stamp'] else set()
         faults += other_target(space, config, values, sample)
     return faults, kinds
 
@@ -462,7 +468,10 @@ def other_target(space, config, values, sample):
     other = next(one for one in TARGETS if one != values['target'])
     again = dict(values, target=other)
     _, stop, _, _ = called(space['sources'], config, again, False)
-    want = (sample['into'] / other).as_posix()
+    want = (sample['into'] / (other + sample['top'][len(values['target']):])).as_posix()
+    if len(sample['stamp'].split(' ')) > 1:
+        lost = said('%s is not fetched as project.toml states: run fetch' % sample['name'])
+        return [] if stop == lost else ['the target %s has no patches, and the stop is %r' % (other, stop)]
     if stop is not None or again.get(sample['name']) != want:
         return ['for the target %s, the stop is %r, and {%s} is %r, not %r' % (other, stop, sample['name'],
                                                                                again.get(sample['name']), want)]
