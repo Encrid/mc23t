@@ -17,10 +17,9 @@ A cut of the scan serves a tree of another text. A cut that counts more breaks a
 
 | Row | Claim | False variant |
 | --- | --- | --- |
-| each served tree has the text of its job and each promise holds | `kept`: 0 fail, and each kind reaches its edges. | `folders`. |
-| a key with no folder order serves a tree of another text | `folders` makes `FOLDERS` empty. | `kept`. |
+| each served tree has the text of its job and each promise holds | `kept`: 0 fail, and each kind reaches its edges. | `looked`. |
 | a scan blind to an include of a macro serves a tree of another text | `macro` gives `INCLUDE` no match for an `#include` of a macro. | `kept`. |
-| a scan that never finds 2 files of 1 name serves a tree of another text | `twice` never marks 2 files of 1 name. | `kept`. |
+| a key with no name of the scan serves a tree of another text | `looked` gives the key no name of the scan and no file that it finds. Thus a new order of the folders gives the same key. | `kept`. |
 | a key blind to pastes serves a tree of another text | `pastes` finds no paste. | `kept`. |
 | a scan of the first file of a name only serves a tree of another text | `first` makes `located_in` give only the first file. | `kept`. |
 | a key that reads no header serves a tree of another text | `reached` gives only the source. | `kept`. |

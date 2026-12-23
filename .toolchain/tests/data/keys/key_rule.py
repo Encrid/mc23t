@@ -23,8 +23,8 @@ from pathlib import Path
 # change that it does not. The rule counts its reach: for each kind, the pairs with the same and with other text.
 # Each edge that names a text must reach it.
 # Each line of the input names a mode. kept runs rewrite.py as it is. Each other mode cuts 1 part:
-# folders keeps no folder, own reads no rewrite.py, macro does not see an #include of a macro, twice never finds
-# 2 files of 1 name, defines counts each -D, pastes sees no paste, first takes only the first file of a name,
+# looked keeps no name of the scan and no file that it finds, own reads no rewrite.py, macro does not see an
+# #include of a macro, defines counts each -D, pastes sees no paste, first takes only the first file of a name,
 # reached reads no included file, counted counts each flag, prefix gives no key the mark of UNSCANNED, again lets
 # kept_tree serve a key of UNSCANNED, probed looks for no name of __has_include, next does not follow #include_next,
 # pic never counts a flag of MACROS, and spelled sees no %:include and no #include that a backslash splits.
@@ -198,8 +198,8 @@ def changed(draw, home, kind, edge, line):
 
 
 class Blind(dict):
-    def __setitem__(self, key, value):
-        super().__setitem__(key, False if isinstance(key, tuple) and key[0] == 'twice' else value)
+    def get(self, key, default=None):
+        return default if isinstance(key, tuple) and key[0] == 'looked' else super().get(key, default)
 
 
 def keyed(rewrite, home, line, own, mode):
@@ -207,7 +207,7 @@ def keyed(rewrite, home, line, own, mode):
     if mode != 'own':
         rewrite.OWN = own
     try:
-        return rewrite.tree_key(home, line, Blind() if mode == 'twice' else {})
+        return rewrite.tree_key(home, line, Blind() if mode == 'looked' else {})
     finally:
         rewrite.OWN = kept
 
@@ -293,8 +293,6 @@ def checked(rewrite, zig, seed, work, mode, reach, memo):
 
 
 def cut(rewrite, mode):
-    if mode == 'folders':
-        rewrite.FOLDERS = ()
     if mode == 'macro':
         rewrite.INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include(?:_next)?\b[ \t]*([<"])([^>"\n]+)[>"]', re.M)
     if mode == 'defines':
