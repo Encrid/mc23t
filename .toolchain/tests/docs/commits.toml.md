@@ -2,13 +2,15 @@
 
 The group `commits` checks `.toolchain/tools/commits.py`.
 
-The first case is a rule case: `.toolchain/tests/data/commits/rules.py <root> <mode> <seeds>`.
+The first case is a rule case and a table: `.toolchain/tests/data/commits/rules.py <root> <seeds>`. Each line of its input is a mode, and each row runs 1 mode.
 For each seed, it makes 64 messages with xorshift: a type of `[commits] types`, `feature` or `Fix`; a scope `sum`, `a-b`, none, `a b` or `a(b`; a first word of `[commits] verbs`, `the` or `Correct`; up to `[commits] words` + 3 words; at times a character that is not ASCII, a line with no type, or a second line.
 The rule: `faults` gives the faults of the stated form, in this order, and no other. A second line gives `the message has more than 1 line`. A first line that is not `type(scope): description`, with a scope of no spaces and no parentheses, gives `the line is not type(scope): description`; else a type that is not in `[commits] types` gives `the type <type> is not in the list`. A description of more words than `[commits] words` gives `the description has <n> words, and <words> is the most`. The first character that is not ASCII gives `the message has a character that is not ASCII: U+<hex>`. A first word that is not in `[commits] verbs` or `added_verbs` gives `the description starts with '<word>', which is not a verb of [commits] verbs`.
-It writes `seed <n>: the messages: <message> gives <faults>, not <faults>` for each fault, then `the messages: <n> seeds, <n> fail`.
-Each other mode cuts 1 part of `commits.py` and stops if `commits.py` no longer holds that part. The false variant is `no-type`: `faults` does not check the type.
+For each mode, it writes `seed <n>: the messages: <message> gives <faults>, not <faults>` for each fault. Then it checks 11 forced messages, 1 for each kind, and writes `the forced messages: <message> gives <faults>, not <faults>` for each fault.
+Then it writes `the reach of <kind>: <n>`, the count of the generated messages of each kind, then `the forced messages: 11, <n> fail` and `the messages: <n> seeds, <n> fail`. A row claims 0 faults and a reach of 1 or more for each kind of its part. Thus a cut that the seeds do not reach fails its row too.
+The kinds: `valid`, `lines`, `form`, `type`, `words-limit` (the most words), `words-over-1` (1 word more), `ascii`, `verb`, `scope-space`, `scope-paren` and `scope-none`.
+The input of each row is `kept`, and its false input is a mode that cuts 1 part of `commits.py`. The rule writes `the cut <mode> finds no text of commits.py to change` if `commits.py` no longer holds that part. Then the false row passes, and `test --break` names it.
 
-| Mode | Cut |
+| Mode of the false input | Cut |
 | --- | --- |
 | `no-lines` | No check of a second line. |
 | `no-form` | The pattern of the line takes a line with no `type(scope): `. |

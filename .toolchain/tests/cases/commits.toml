@@ -1,9 +1,18 @@
 [[case]]
 name = "for each generated commit message, faults of commits.py names each fault of the stated form, in order, and only those"
-run = ["{python}", "{root}/.toolchain/tests/data/commits/rules.py", "{root}", "kept", "{seeds}"]
+run = ["{python}", "{root}/.toolchain/tests/data/commits/rules.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0, matches = ["the messages: [0-9]+ seeds, 0 fail"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/rules.py", "{root}", "no-type", "{seeds}"] }
+claims = { status = 0 }
+rows = [
+    { name = "a second line gives its fault", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the forced messages: [0-9]+, 0 fail", "the reach of lines: [1-9][0-9]*"] }, false = "no-lines" },
+    { name = "a line that is not type(scope): description gives its fault, and a message of the form passes", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the forced messages: [0-9]+, 0 fail", "the reach of form: [1-9][0-9]*", "the reach of valid: [1-9][0-9]*", "the reach of scope-paren: [1-9][0-9]*"] }, false = "no-form" },
+    { name = "a type that is not in the list gives its fault", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the forced messages: [0-9]+, 0 fail", "the reach of type: [1-9][0-9]*"] }, false = "no-type" },
+    { name = "a scope with a space gives the fault of the form", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the forced messages: [0-9]+, 0 fail", "the reach of scope-space: [1-9][0-9]*"] }, false = "scope-space" },
+    { name = "a line with no scope gives the fault of the form", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the forced messages: [0-9]+, 0 fail", "the reach of scope-none: [1-9][0-9]*"] }, false = "no-scope" },
+    { name = "a description of 1 word more than the most gives its fault, and the most passes", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the forced messages: [0-9]+, 0 fail", "the reach of words-over-1: [1-9][0-9]*", "the reach of words-limit: [1-9][0-9]*"] }, false = "no-words" },
+    { name = "a character that is not ASCII gives its fault", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the forced messages: [0-9]+, 0 fail", "the reach of ascii: [1-9][0-9]*"] }, false = "no-ascii" },
+    { name = "a first word that is not a verb gives its fault", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the forced messages: [0-9]+, 0 fail", "the reach of verb: [1-9][0-9]*"] }, false = "no-verb" },
+]
 
 [[case]]
 name = "a range of commits"
