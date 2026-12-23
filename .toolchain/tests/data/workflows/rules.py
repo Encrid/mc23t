@@ -10,13 +10,19 @@ OPTIONS = ('--debug', '--branches', '--leaks', '--break --masks all', '--build',
 STOPS = ('"$BASE..$HEAD"', '${{ matrix.target }}', '"$TAG"', '$groups')
 UNGATED = ('project.py fetch', 'project.py fetch --llvm', '.toolchain/tools/scope.py --changed x',
            'project.py join --out assets', '.toolchain/tools/repository.py')
-CUTS = {'no-matrix': ('for one in GATE.findall(text)]', 'for one in []]'),
-        'no-order': ('return tuple(sorted(command.split()))', 'return tuple(command.split())'),
+NAMES = ('test', 'debug', 'break', 'branches', 'leaks')
+TARGETS = ('x86_64-linux-gnu', 'aarch64-macos', 'x86_64-windows-gnu')
+CUTS = {'no-order': ('return tuple(sorted(command.split()))', 'return tuple(command.split())'),
         'no-stop': ('''if any(char in word for char in '$"<`'):''', 'if False:'),
         'whole-doc': (r"return rest.split('\n## ')[0] if mark else ''", "return rest if mark else ''"),
         'no-section': (r"return rest.split('\n## ')[0] if mark else ''", 'return text'),
         'no-tool': (r'|\.toolchain/tools/analyze\.py', ''),
-        'all-verbs': ('(?:check|test|pack)', r'\w+')}
+        'all-verbs': ('(?:check|test|pack)', r'\w+'),
+        'no-lost': ('for gate in steps if gate not in gates]', 'for gate in []]'),
+        'no-twice': ('if gates.count(gate) > 1]', 'if False]'),
+        'no-step': ('if gate not in steps]', 'if False]'),
+        'no-bare': ('{target: [] for target in TARGET.findall(text)} if steps else {}', '{}'),
+        'one-job': ('jobs.setdefault(target, []).extend(gates.split())', 'jobs[target] = gates.split()')}
 
 
 def drawn(seed):
@@ -55,23 +61,15 @@ def spoken(draw, words, kinds):
 
 
 def workflow(draw, gated, kinds):
-    lines, runs = ['jobs:', '  gate:', '    steps:'], []
+    lines = ['jobs:', '  gate:', '    steps:']
     for words in gated:
-        place = pick(draw, ('run', 'run', 'block', 'matrix')) if words[0] == 'project.py' and words[1] == 'test' \
-            else pick(draw, ('run', 'block'))
-        if place == 'matrix':
-            runs.append(' '.join(words[1:]))
-            kinds.add('matrix')
-        elif place == 'run':
+        if next(draw) % 2:
             lines.append('      - run: python %s' % spoken(draw, words, kinds))
         else:
             lines += ['      - run: |', '          echo start', '          python %s' % spoken(draw, words, kinds)]
     for _ in range(next(draw) % 3):
         lines.append('      - run: python %s' % pick(draw, UNGATED))
         kinds.add('ungated')
-    if runs:
-        lines.append("        gate: ${{ fromJSON('[%s]') }}" % ','.join('{"name":"g%d","run":"%s"}' % (at, run)
-                                                                       for at, run in enumerate(runs)))
     return NEW.join(lines) + NEW
 
 
@@ -121,6 +119,57 @@ def made(draw):
     return texts, doc, want, kinds
 
 
+def jobs_of(draw, target, steps, kinds):
+    gates = [gate for gate in shuffled(draw, steps) if next(draw) % 8]
+    twice = pick(draw, steps) if next(draw) % 4 == 0 else None
+    ghost = 'ghost' if next(draw) % 4 == 0 else None
+    gates += ([twice] if twice else []) + ([ghost] if ghost else [])
+    at = next(draw) % (len(gates) + 1)
+    jobs = [part for part in (gates[:at], gates[at:]) if part]
+    kinds |= {'split'} if len(jobs) > 1 else set()
+    kinds |= {'ghost'} if ghost else set()
+    return jobs, gates
+
+
+def laid(draw):
+    steps = sorted({pick(draw, NAMES) for _ in range(1 + next(draw) % 5)})
+    kinds, lines, lost, twice, ghosts = set(), ['jobs:', '  gate:', '      matrix:', '        include:'], [], [], []
+    for target in TARGETS[:1 + next(draw) % 3]:
+        jobs, gates = jobs_of(draw, target, steps, kinds)
+        if not jobs or next(draw) % 8 == 0:
+            jobs, gates = [], []
+            lines += ['          - target: ' + target, '            runner: r'] + ['            gates:'] * (next(draw) % 2)
+            kinds.add('bare')
+        for job in jobs:
+            lines += ['          - target: ' + target, '            runner: r', '            gates: ' + ' '.join(job)]
+        ghosts += ['w.yml: no step runs the gate ghost of ' + target] if 'ghost' in gates else []
+        lost += ['w.yml: no job of %s runs the gate %s' % (target, gate) for gate in steps if gate not in gates]
+        twice += ['w.yml: %s runs the gate %s %d times' % (target, gate, gates.count(gate)) for gate in steps
+                  if gates.count(gate) > 1]
+    lines += ['    steps:'] + ["      - if: ${{ contains(steps.scope.outputs.gates, '%s') }}" % gate for gate in steps]
+    kinds |= ({'lost'} if lost else set()) | ({'twice'} if twice else set())
+    kinds |= set() if lost + twice + ghosts else {'whole'}
+    return NEW.join(lines) + NEW, sorted(lost + twice + ghosts), kinds
+
+
+def laid_checked(faults, seeds):
+    reach, failed = dict.fromkeys(('split', 'ghost', 'lost', 'twice', 'whole', 'bare'), 0), 0
+    for seed in seeds:
+        draw, lines = drawn(seed), []
+        for _ in range(64):
+            text, want, kinds = laid(draw)
+            for name in kinds:
+                reach[name] += 1
+            got = sorted(faults('w.yml', text))
+            lines += ['%r gives %s, not %s' % (text, got, want)] if got != want else []
+        failed += 1 if lines else 0
+        for line in lines[:3]:
+            print('seed %d: the jobs: %s' % (seed, line))
+    for name, count in reach.items():
+        print('the reach of %s: %d' % (name, count))
+    print('the jobs: %d seeds, %d fail' % (len(seeds), failed))
+
+
 def checked(faults, seeds):
     reach, failed = {}, 0
     for seed in seeds:
@@ -134,7 +183,7 @@ def checked(faults, seeds):
         failed += 1 if lines else 0
         for line in lines[:3]:
             print('seed %d: the full gate: %s' % (seed, line))
-    for name in ('listed', 'missing', 'matrix', 'stop', 'order', 'placeholder', 'outside', 'no-section',
+    for name in ('listed', 'missing', 'stop', 'order', 'placeholder', 'outside', 'no-section',
                  'later-section', 'tool', 'ungated'):
         print('the reach of %s: %d' % (name, reach.get(name, 0)))
     print('the full gate: %d seeds, %d fail' % (len(seeds), failed))
@@ -157,6 +206,7 @@ def main():
         space = {'__name__': 'workflows'}
         exec(compile(text, str(tools / 'workflows.py'), 'exec'), space)
         checked(space['gate_faults'], seeds)
+        laid_checked(space['job_faults'], seeds)
         print('row %d done' % number, flush=True)
 
 

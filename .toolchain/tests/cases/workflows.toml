@@ -26,16 +26,20 @@ claims = { status = 0, line = ["no fault in 1 workflows"] }
 false = { files = { "{case}/p/.github/workflows/cla.yml" = "name: cla\njobs:\n  cla:\n    strategy:\n      matrix:\n        include:\n          - target: x86_64-linux-gnu\n" } }
 
 [[case]]
-name = "for each generated set of workflows and document, the full gate names each command that checks the code, and a missing command gives its fault"
+name = "for each generated set of workflows and document, the full gate names each command that checks the code, and each target runs each gate 1 time"
 run = ["{python}", "{root}/.toolchain/tests/data/workflows/rules.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4]
 claims = { status = 0 }
 rows = [
-    { name = "each run of the gates of a matrix is a command of the full gate", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of matrix: [1-9][0-9]*$"] }, false = "no-matrix" },
     { name = "the order of the words of a command does not count", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of order: [1-9][0-9]*$"] }, false = "no-order" },
     { name = "a command ends before its first word with a variable or a placeholder", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of stop: [1-9][0-9]*$", "(?m)^the reach of placeholder: [1-9][0-9]*$"] }, false = "no-stop" },
     { name = "a command named after the section of the full gate is not in it", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of later-section: [1-9][0-9]*$"] }, false = "whole-doc" },
     { name = "a command named outside the section of the full gate is not in it", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of outside: [1-9][0-9]*$", "(?m)^the reach of no-section: [1-9][0-9]*$"] }, false = "no-section" },
     { name = "analyze.py is a command of the full gate", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of tool: [1-9][0-9]*$"] }, false = "no-tool" },
     { name = "only check, test and pack of project.py are commands of the full gate", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of ungated: [1-9][0-9]*$"] }, false = "all-verbs" },
+    { name = "a gate that no job of a target runs is a fault", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of lost: [1-9][0-9]*$", "(?m)^the reach of whole: [1-9][0-9]*$"] }, false = "no-lost" },
+    { name = "a gate that 2 jobs of a target run is a fault", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of twice: [1-9][0-9]*$", "(?m)^the reach of whole: [1-9][0-9]*$"] }, false = "no-twice" },
+    { name = "a gate of a job that no step runs is a fault", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of ghost: [1-9][0-9]*$", "(?m)^the reach of whole: [1-9][0-9]*$"] }, false = "no-step" },
+    { name = "a target of the matrix that names no gate is a fault", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of bare: [1-9][0-9]*$"] }, false = "no-bare" },
+    { name = "the gates of a target can be in more than 1 job", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of split: [1-9][0-9]*$", "(?m)^the reach of whole: [1-9][0-9]*$"] }, false = "one-job" },
 ]

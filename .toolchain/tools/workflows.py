@@ -11,7 +11,8 @@ TOOLCHAIN = '.github/workflows/toolchain.yml'
 DOC = 'docs/contributing/tests.md'
 SECTION = 'The full gate'
 COMMAND = re.compile(r'python ((?:project\.py (?:check|test|pack)|\.toolchain/tools/analyze\.py)\b[^\n]*)')
-GATE = re.compile(r'"run":"([^"]+)"')
+JOB = re.compile(r'^\s*- target: (\S+)\s*\n(?:(?!\s*- ).*\n)*?\s*gates: (.+)$', re.M)
+STEP = re.compile(r"contains\(steps\.scope\.outputs\.gates, '([^']+)'\)")
 SPAN = re.compile(r'`python ([^`\n]+)`')
 
 
@@ -24,6 +25,20 @@ def faults(root, paths, targets, every):
             found += ['%s: the matrix does not build %s' % (path, target) for target in sorted(mine)
                       if target not in named]
             found += ['%s: %s is not a target of the %s' % (path, name, whose) for name in named if name not in mine]
+    return found
+
+
+def job_faults(path, text):
+    steps = list(dict.fromkeys(STEP.findall(text)))
+    jobs = {target: [] for target in TARGET.findall(text)} if steps else {}
+    for target, gates in JOB.findall(text):
+        jobs.setdefault(target, []).extend(gates.split())
+    found = ['%s: no step runs the gate %s of %s' % (path, gate, target) for target, gates in jobs.items()
+             for gate in dict.fromkeys(gates) if gate not in steps]
+    for target, gates in jobs.items():
+        found += ['%s: no job of %s runs the gate %s' % (path, target, gate) for gate in steps if gate not in gates]
+        found += ['%s: %s runs the gate %s %d times' % (path, target, gate, gates.count(gate)) for gate in steps
+                  if gates.count(gate) > 1]
     return found
 
 
@@ -41,8 +56,7 @@ def words_of(command):
 
 
 def commands_of(text):
-    return [command_of(one) for one in COMMAND.findall(text)] + [command_of('project.py ' + one)
-                                                                  for one in GATE.findall(text)]
+    return [command_of(one) for one in COMMAND.findall(text)]
 
 
 def section_of(text):
@@ -63,6 +77,7 @@ def main():
     doc = (root / DOC).read_text(encoding='utf-8') if (root / DOC).is_file() else ''
     texts = [(root / path).read_text(encoding='utf-8') for path in paths]
     report(faults(root, paths, set(config_of(root)['targets']), set(config_of(root, True)['targets']))
+           + [fault for path, text in zip(paths, texts) for fault in job_faults(path, text)]
            + gate_faults(texts, doc), len(paths), 'workflows')
 
 
