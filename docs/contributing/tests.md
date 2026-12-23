@@ -555,6 +555,7 @@ Put the hold before the lock of the thread that waits. Else the other thread can
 | `python project.py test --copies <number>` | Runs this number of copies of each case at the same time. Each copy must pass. |
 | `python project.py test --build` | Builds each artifact, the test ones too, and runs no case. It also builds the tree of `fail` when a case of the run, or its false variant, states `fail`, `sweep` or `hold`. Thus the run of the cases builds nothing in its time. |
 | `python project.py test --build --branches --leaks` | Builds the trees of `--branches` and `--leaks` too. |
+| `python project.py test --target <target> --build` | Builds a target that does not run here, with its trees, and runs no case. The full local gate runs it for each target of CI, so a fault of the trees of a different target shows before CI. |
 | `python project.py test --workers <number>` | Runs this number of cases at the same time. With 1, the cases run one after the other. |
 | `python project.py test --rounds <number>` | Runs all the cases this number of times, one round after the other. |
 

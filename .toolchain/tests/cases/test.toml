@@ -247,6 +247,16 @@ claims = { status_not = 0, has = ["nowhere does not run here: build it, and test
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"] }
 
 [[case]]
+name = "--build takes each target that does not run here, and asks for the build of its artifacts and its trees"
+run = ["{python}", "{root}/.toolchain/tests/data/test/foreign.py", "{root}", "{root}/.toolchain/tests/data/fail/failed", "{case}/out", "-k", "second"]
+claims = { status = 0 }
+rows = [
+    { name = "--build asks for the build of the artifacts of a target that does not run here", in = "kept", claims = { line = ["ended with 0: built 1 artifacts, and the trees fail, branches, leaks / the build of <target>, the tree fail of <target>, the build of the tree of <target>, the tree branches of <target>, the build of the tree of <target>, the tree leaks of <target>, the build of the tree of <target>"] }, false = "refused" },
+    { name = "--build writes each tree of a target that does not run here", in = "kept", claims = { line = ["ended with 0: built 1 artifacts, and the trees fail, branches, leaks / the build of <target>, the tree fail of <target>, the build of the tree of <target>, the tree branches of <target>, the build of the tree of <target>, the tree leaks of <target>, the build of the tree of <target>"] }, false = "trees-refused" },
+    { name = "--build asks for the build of each tree of a target that does not run here", in = "kept", claims = { line = ["ended with 0: built 1 artifacts, and the trees fail, branches, leaks / the build of <target>, the tree fail of <target>, the build of the tree of <target>, the tree branches of <target>, the build of the tree of <target>, the tree leaks of <target>, the build of the tree of <target>"] }, false = "no-trees" },
+]
+
+[[case]]
 name = "--build builds each artifact and runs no case"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--build"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/fails.toml"] }

@@ -1055,7 +1055,7 @@ def cases_of(config, values, args):
 
 
 def changed(args, run, write, prepared=None, phases=None, uses=None):
-    config, values = prepared or build.ready(args, True)
+    config, values = prepared or build.ready(args, not getattr(args, 'built', False))
     if phases:
         phases.done('the preparation')
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
@@ -1149,7 +1149,7 @@ def built_of(args):
         config, values = build.prepared(args, True)
         return config, values, []
     start = time.monotonic()
-    config, values = build.ready(args, True)
+    config, values = build.ready(args, not args.built)
     needed = config if args.built else needed_only(config, values, cases_of(config, values, args), True)
     made = build.made(needed, values)
     print('the build took %.1f s' % (time.monotonic() - start))
