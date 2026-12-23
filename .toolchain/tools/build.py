@@ -152,8 +152,8 @@ def shadowed(name, inputs, folders):
 
 
 def forced(flag):
-    return flag.startswith(scan.FORCED) or flag in scan.FORCED_LONG or flag.startswith(
-        tuple(long + '=' for long in scan.FORCED_LONG))
+    return (flag.startswith(scan.FORCED) and not flag.startswith(scan.PRECOMPILED) or flag in scan.FORCED_LONG
+            or flag.startswith(tuple(long + '=' for long in scan.FORCED_LONG)))
 
 
 def headers_reached(name, kind_name, kind, flag):

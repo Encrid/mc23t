@@ -75,7 +75,7 @@ Its key also holds the target, the digest of `.toolchain/tools` and the commit. 
 If no cache has the digest of `.toolchain/tools`, a run takes the newest cache of the other digests and the target. Thus a change of a tool keeps the objects.
 
 zig keys each object by its command and the digests of its inputs.
-`rewrite.py` keys each tree by its counted flags, each file and name of its scan, and `rewrite.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees*.
+`rewrite.py` keys each tree by its counted flags, each file and name of its scan, `rewrite.py` and `scan.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees*.
 Thus a kept tree is read only when its key is the same, and a new key makes the tree again.
 
 ## The release

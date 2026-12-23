@@ -358,6 +358,19 @@ def ticks(rewrite, home, broken):
     return 'a long dump phase writes its count: %s' % ('yes' if 'the trees: 0 of 1 made' in said else 'no')
 
 
+def precompiled(rewrite, home, broken):
+    if broken:
+        rewrite.scan = replaced(rewrite.scan, 'if not long and not one.startswith(PRECOMPILED) else None',
+                                'if not long else None')
+    line = command(home, 'src/a.c', '-DONE')
+    try:
+        made(rewrite, home, [('src/a.c', line[:2] + ['-include-pch', 'none.pch'] + line[2:])])
+        said = 'made'
+    except SystemExit as stop:
+        said = str(stop)
+    return 'a flag -include-pch names no forced header: %s' % ('yes' if said == 'made' else 'no')
+
+
 def unkept(rewrite, home, broken):
     if broken:
         rewrite = replaced(rewrite, ' for key in first if not key.startswith(UNSCANNED))', ' for key in first)')
@@ -399,7 +412,7 @@ KINDS = {'variants': variants, 'pasted': pasted, 'header': header, 'again': agai
          'neutral': neutral, 'unscanned': unscanned, 'code': code,
          'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed, 'shared': shared, 'eachless': eachless,
          'apart': apart, 'removed': removed, 'touched': touched, 'ticks': ticks, 'unkept': unkept,
-         'missing': missing, 'modes': modes}
+         'missing': missing, 'modes': modes, 'precompiled': precompiled}
 SEEDED = {'apart'}
 
 

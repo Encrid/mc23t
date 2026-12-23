@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 from pathlib import Path
 
 # The rule of the key of a tree. For drawn pairs of dump commands, the compiler is the oracle: zig cc -E of the
@@ -33,8 +34,8 @@ from pathlib import Path
 # kept_tree serve a key of UNSCANNED, probed looks for no name of __has_include, next does not follow #include_next,
 # pic never counts a flag of MACROS, spelled sees no %:include and no #include that a backslash splits, system
 # counts no -D for the headers of zig, leading counts only a name with a leading _ and NDEBUG for them, forced finds
-# no forced header, forms finds only -include, after reads no -idirafter folder, embed sees no #embed, and embeddir
-# reads no --embed-dir folder.
+# no forced header, forms finds only -include, after reads no -idirafter folder, embed sees no #embed, embeddir
+# reads no --embed-dir folder, and probesize keeps no digest of a file of __has_embed.
 MACRO_NAMES = ('M1', 'M2', 'M3')
 UNUSED = ('U0', 'U1', 'U2')
 CODE = ('-fvisibility=hidden', '-falign-functions=16', '-falign-loops=16')
@@ -64,7 +65,7 @@ KINDS = {
     'forced': {'other': ('other', None), 'edited': ('other', None), 'joined': ('other', None),
                'long': ('other', None), 'macros': ('other', None)},
     'after': {'other': ('other', None)},
-    'embed': {'quote': ('other', None), 'dir': ('other', None), 'has': ('other', None)},
+    'embed': {'quote': ('other', None), 'dir': ('other', None), 'has': ('other', None), 'empty': ('other', None)},
     'assert': {'other': ('other', None)},
     'winapi': {'other': ('other', None)},
     'macro': {'other': ('other', None)},
@@ -152,9 +153,11 @@ def drawn(draw, home, kind, edge):
     if kind == 'embed':
         write(home / 'src' / 'blob.bin', 'AB')
         write(home / 'emb' / 'blob.bin', 'CD')
+        write(home / 'emb' / 'empty.bin', '')
         source += {'quote': ['const unsigned char e[] = {', '#embed "blob.bin"', '};'],
                    'dir': ['const unsigned char e[] = {', '#embed <blob.bin>', '};'],
-                   'has': ['#if __has_embed(<new.bin>)', 'int has;', '#endif']}[edge]
+                   'has': ['#if __has_embed(<new.bin>)', 'int has;', '#endif'],
+                   'empty': ['#if __has_embed(<empty.bin>) == __STDC_EMBED_EMPTY__', 'int empty;', '#endif']}[edge]
     if kind == 'assert':
         source += ['#include <assert.h>', 'void checked(int x) { assert(x); }']
     if kind == 'winapi':
@@ -234,7 +237,7 @@ def changed(draw, home, kind, edge, line):
     if kind == 'after':
         return line, 'late/late.h'
     if kind == 'embed':
-        return line, {'quote': 'src/blob.bin', 'dir': 'emb/blob.bin', 'has': 'emb/new.bin'}[edge]
+        return line, {'quote': 'src/blob.bin', 'dir': 'emb/blob.bin', 'has': 'emb/new.bin', 'empty': 'emb/empty.bin'}[edge]
     if kind == 'assert':
         return added(line, '-DNDEBUG'), None
     if kind == 'winapi':
@@ -426,6 +429,22 @@ def cut(rewrite, scan, mode):
     if mode == 'embeddir':
         split = scan.split
         scan.split = lambda root, flags: split(root, flags)[:3] + ([],)
+    if mode == 'probesize':
+        rewrite.scan = replaced(scan, '            elif embed:\n', '            elif how == \'embed\':\n')
+
+
+def replaced(module, old, new):
+    # A cut: the module again, from its text with 1 exact replace. A text that is not there gives a line.
+    path = Path(module.__file__)
+    text = path.read_text(encoding='utf-8')
+    if old not in text:
+        print('the cut text is not in %s: %s' % (path.name, old), flush=True)
+        return module
+    fresh = types.ModuleType(module.__name__)
+    fresh.__file__ = str(path)
+    exec(compile(text.replace(old, new), str(path), 'exec'), fresh.__dict__)
+    fresh.NAMES = module.NAMES
+    return fresh
 
 
 def main():
@@ -447,8 +466,10 @@ def main():
             sys.modules.pop(name, None)
         import rewrite
         import scan
-        # The names of the headers of zig are 1 set for each mode, read 1 time.
-        names = scan.NAMES if names is None else names
+        # The names of the headers of zig are 1 set for each mode, read 1 time before the threads.
+        if names is None:
+            scan.system_names(zig)
+            names = scan.NAMES
         scan.NAMES = names
         # The dump is cut, so kept_tree needs no slot of the dumps of this machine.
         rewrite.SLOTS[0] = 64

@@ -24,4 +24,5 @@ rows = [
     { name = "a run counts no tree of an include of a macro as kept", in = "unkept", claims = { line = ["a run counts no tree of an include of a macro as kept: yes"] }, false = "unkept counted" },
     { name = "a missing source stops the run with a line", in = "missing", claims = { line = ["a missing source stops the run with a line: yes"] }, false = "missing read" },
     { name = "a run changes the mode of no file of its build folder", in = "modes", claims = { line = ["a run changes the mode of no file of its build folder: yes"] }, false = "modes all" },
+    { name = "a flag -include-pch names no forced header", in = "precompiled", claims = { line = ["a flag -include-pch names no forced header: yes"] }, false = "precompiled forced" },
 ]
