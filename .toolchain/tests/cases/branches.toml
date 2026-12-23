@@ -1,14 +1,80 @@
 [[case]]
-name = "branches that no case reaches"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/missed", "--out", "{case}/out", "--branches"]
-claims = { status = 1, line = ["src/branchy.c:13:5: no case calls this function", "src/branchy.c:24:9: no case reaches this case", "src/branchy.c:34:17: no case makes this condition false", "src/branchy.c:38:22: no case makes this condition true", "src/branchy.c:40:9: this condition is in a macro, and is not measured", "src/branchy.h:11:9: no case makes this condition true", "branches: 17 outcomes, 9 reached"], has = ["outcomes not reached: 8; branches not measured: 1"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/reached", "--out", "{case}/out", "--branches"] }
+name = "for each generated set of probes, hits, gaps and exemptions, report_branches writes the stated lines and ends as stated"
+run = ["{python}", "{root}/.toolchain/tests/data/branches/rules.py", "{root}", "report", "{case}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "an outcome that no case reaches gives its line, and a run that reaches each outcome passes", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the forced inputs of report: [0-9]+, 0 fail", "the reach of true: [1-9][0-9]*", "the reach of false: [1-9][0-9]*", "the reach of all-reached: [1-9][0-9]*", "the reach of empty: [1-9][0-9]*"] }, false = "no-unreached" },
+    { name = "a function or a label counts by the bit of its true side", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the forced inputs of report: [0-9]+, 0 fail", "the reach of function: [1-9][0-9]*", "the reach of case: [1-9][0-9]*"] }, false = "side-bit" },
+    { name = "a branch in a macro gives its line", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the forced inputs of report: [0-9]+, 0 fail", "the reach of gap: [1-9][0-9]*"] }, false = "no-gaps" },
+    { name = "an exemption excuses the unreached outcome that it names", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the forced inputs of report: [0-9]+, 0 fail", "the reach of exempt-outcome: [1-9][0-9]*", "the reach of glob: [1-9][0-9]*"] }, false = "no-excuse" },
+    { name = "an exemption of the side macro excuses the branch in a macro that it names", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the forced inputs of report: [0-9]+, 0 fail", "the reach of exempt-gap: [1-9][0-9]*"] }, false = "no-macro-excuse" },
+    { name = "an exemption of the side macro with no line excuses each branch of its file in a macro", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the forced inputs of report: [0-9]+, 0 fail", "the reach of exempt-whole: [1-9][0-9]*"] }, false = "no-whole" },
+    { name = "an exemption that may reach is no fault when a case reaches its branch", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the forced inputs of report: [0-9]+, 0 fail", "the reach of may-reach: [1-9][0-9]*"] }, false = "no-may" },
+    { name = "an exemption for a different system does not apply", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the forced inputs of report: [0-9]+, 0 fail", "the reach of elsewhere: [1-9][0-9]*"] }, false = "no-system" },
+    { name = "a run of parts names the measured parts", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the forced inputs of report: [0-9]+, 0 fail", "the reach of named: [1-9][0-9]*"] }, false = "no-named" },
+    { name = "the count of the excused outcomes ends the summary", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the forced inputs of report: [0-9]+, 0 fail", "the reach of exempt-outcome: [1-9][0-9]*", "the reach of exempt-gap: [1-9][0-9]*"] }, false = "no-exempt" },
+]
 
 [[case]]
-name = "each branch reached"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/reached", "--out", "{case}/out", "--branches"]
-claims = { status = 0, line = ["branches: 16 outcomes, 16 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/missed", "--out", "{case}/out", "--branches"] }
+name = "each generated fault of an exemption or of the options gives its text, and the run changes no input"
+run = ["{python}", "{root}/.toolchain/tests/data/branches/rules.py", "{root}", "refusals", "{case}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "an exemption with no why gives its text and excuses nothing", in = "kept", claims = { matches = ["refusals: [0-9]+ seeds, 0 fail", "the forced inputs of refusals: [0-9]+, 0 fail", "the reach of why: [1-9][0-9]*", "the reach of blank-why: [1-9][0-9]*", "the reach of held: [1-9][0-9]*"] }, false = "no-why" },
+    { name = "a may_reach that is not true or false gives its text", in = "kept", claims = { matches = ["refusals: [0-9]+ seeds, 0 fail", "the forced inputs of refusals: [0-9]+, 0 fail", "the reach of may: [1-9][0-9]*"] }, false = "no-kinds" },
+    { name = "the report writes each fault of an exemption", in = "kept", claims = { matches = ["refusals: [0-9]+ seeds, 0 fail", "the forced inputs of refusals: [0-9]+, 0 fail", "the reach of why: [1-9][0-9]*", "the reach of may: [1-9][0-9]*"] }, false = "no-wrong" },
+    { name = "an exemption that matches no outcome gives its text", in = "kept", claims = { matches = ["refusals: [0-9]+ seeds, 0 fail", "the forced inputs of refusals: [0-9]+, 0 fail", "the reach of nothing: [1-9][0-9]*"] }, false = "no-stale" },
+    { name = "--branches refuses --break, --toolchain, --copies and --rounds before it builds", in = "kept", claims = { matches = ["refusals: [0-9]+ seeds, 0 fail", "the forced inputs of refusals: [0-9]+, 0 fail", "the reach of flags: [1-9][0-9]*", "the reach of no-flags: [1-9][0-9]*"] }, false = "no-flags" },
+]
+
+[[case]]
+name = "for each generated syntax tree and its source, walked finds the stated probes and probed_text writes them in order"
+run = ["{python}", "{root}/.toolchain/tests/data/branches/rules.py", "{root}", "walk", "{case}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "a condition inside another condition closes first", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of same-begin: [1-9][0-9]*", "the reach of same-end: [1-9][0-9]*"] }, false = "no-depth" },
+    { name = "each operand of && and || is a condition", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of logical: [1-9][0-9]*"] }, false = "no-logical" },
+    { name = "parentheses, casts and ! do not make a test with && or || a condition", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of stripped: [1-9][0-9]*"] }, false = "no-strip" },
+    { name = "a constant part gets no probe", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of static: [1-9][0-9]*", "the reach of sizeof: [1-9][0-9]*", "the reach of case-colon: [1-9][0-9]*", "the reach of global: [1-9][0-9]*"] }, false = "no-unmeasured" },
+    { name = "the test of a do loop is a condition", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of do: [1-9][0-9]*"] }, false = "no-do" },
+    { name = "the test of a for loop is a condition, and an empty test is none", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of for: [1-9][0-9]*", "the reach of for-empty: [1-9][0-9]*"] }, false = "no-for" },
+    { name = "a case gets its probe after the colon of its label", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of case: [1-9][0-9]*", "the reach of case-colon: [1-9][0-9]*", "the reach of default: [1-9][0-9]*"] }, false = "no-label" },
+    { name = "each function of src gets a probe, and a function outside the project or with no body gets none", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of header: [1-9][0-9]*", "the reach of outside: [1-9][0-9]*", "the reach of prototype: [1-9][0-9]*"] }, false = "no-function" },
+    { name = "a probe that ends in a call of a macro ends at the end of the call", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of macro-whole: [1-9][0-9]*", "the reach of macro-object: [1-9][0-9]*"] }, false = "no-edge" },
+    { name = "a condition that holds a part of a call of a macro is not measured", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of macro-partial: [1-9][0-9]*", "the reach of ifpos: [1-9][0-9]*"] }, false = "no-partial" },
+    { name = "a condition that starts or ends in an argument of a macro starts or ends at the call", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of macro-whole: [1-9][0-9]*"] }, false = "no-arg-edge" },
+    { name = "each call of a macro that writes a function gets its own probe and row", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of macro-written: [1-9][0-9]*"] }, false = "no-inward" },
+    { name = "a function whose body a macro of another file writes is not measured", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of macro-other: [1-9][0-9]*"] }, false = "no-macro-function" },
+    { name = "the probes keep outcomes.h out of a C++ file and a wasm module", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of cxx: [1-9][0-9]*", "the reach of wasm: [1-9][0-9]*", "the reach of guard: [1-9][0-9]*"] }, false = "cxx-map" },
+]
+
+[[case]]
+name = "for each generated run of parts or groups, the stated files get probes, layers and exemptions"
+run = ["{python}", "{root}/.toolchain/tests/data/branches/rules.py", "{root}", "scope", "{case}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "a run of a group probes only the files that the group claims", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of claimed-out: [1-9][0-9]*"] }, false = "no-claimed" },
+    { name = "a run of parts probes only the files of src and include in the named parts", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of part-in: [1-9][0-9]*", "the reach of part-out: [1-9][0-9]*", "the reach of nested-part: [1-9][0-9]*", "the reach of test-file: [1-9][0-9]*"] }, false = "no-named-part" },
+    { name = "a run with no part probes each file", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of full-run: [1-9][0-9]*"] }, false = "no-full" },
+    { name = "a file is measured only when each group that tests it runs", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of group-none: [1-9][0-9]*", "the reach of group-some: [1-9][0-9]*", "the reach of group-all: [1-9][0-9]*"] }, false = "any-group" },
+    { name = "a file with no probes keeps its layer of fail", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of layer-only: [1-9][0-9]*", "the reach of plain-copy: [1-9][0-9]*"] }, false = "no-layer" },
+    { name = "each probed header gets probes with names of its own", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of two-headers: [1-9][0-9]*"] }, false = "one-prefix" },
+    { name = "a run of groups names the groups whose code it measured", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of group-line: [1-9][0-9]*", "the reach of scoped-out: [1-9][0-9]*"] }, false = "no-group-line" },
+]
+
+[[case]]
+name = "for each generated set of artifacts, dump_jobs gives 1 dump for each variant of a source, with its inputs"
+run = ["{python}", "{root}/.toolchain/tests/data/branches/rules.py", "{root}", "dumps", "{case}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "each variant of a source gets its own tree", in = "kept", claims = { matches = ["dumps: [0-9]+ seeds, 0 fail", "the forced inputs of dumps: [0-9]+, 0 fail", "the reach of variants: [1-9][0-9]*", "the reach of shared: [1-9][0-9]*", "the reach of parted: [1-9][0-9]*"] }, false = "one-tree" },
+    { name = "the dump of a source finds a copy of each made input of its artifact", in = "kept", claims = { matches = ["dumps: [0-9]+ seeds, 0 fail", "the forced inputs of dumps: [0-9]+, 0 fail", "the reach of inputs: [1-9][0-9]*"] }, false = "no-inputs" },
+]
 
 [[case]]
 name = "a probed file can have a function with a name of io.h"
@@ -17,64 +83,10 @@ claims = { status = 0, line = ["branches: 9 outcomes, 9 reached"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/named", "--out", "{case}/out", "--branches", "-k", "mixed"] }
 
 [[case]]
-name = "an outcome that only a C++ file reaches is not reached"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/named", "--out", "{case}/out", "--branches", "-k", "mixed"]
-claims = { status = 1, line = ["named: 1 cases: 1 as written", "src/sign.h:11:9: no case makes this condition true", "branches: 9 outcomes, 0 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/named", "--out", "{case}/out", "--branches"] }
-
-[[case]]
 name = "branches of a project with no source"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/empty", "--out", "{case}/out", "--branches"]
 claims = { status = 0, line = ["branches: 0 outcomes, 0 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/reached", "--out", "{case}/out", "--branches"] }
-
-[[case]]
-name = "branches with a false variant"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/empty", "--out", "{case}/out", "--branches", "--break"]
-claims = { status_not = 0, has = ["--branches runs each case one time: it takes no --break, --toolchain, --copies or --rounds"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/empty", "--out", "{case}/out", "--branches"] }
-
-[[case]]
-name = "an exemption excuses an unreached branch"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/excused", "--out", "{case}/out", "--branches"]
-claims = { status = 0, line = ["branches: 4 outcomes, 3 reached, 1 exempt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/badexempt", "--out", "{case}/out", "--branches"] }
-
-[[case]]
-name = "an exemption that may reach is no fault when a case reaches its branch"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}/proj", "--out", "{case}/out", "--branches"]
-folders = { "{case}/proj/src" = [".toolchain/tests/data/branches/mayreach/src/defend.c"], "{case}/proj/tests/cases" = [".toolchain/tests/data/branches/mayreach/tests/cases/defend.toml"] }
-files = { "{case}/proj/.toolchain/project.toml" = "[project]\nname = \"mayreach\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"defend\"\nkind = \"program\"\nsources = [\"src/*.c\"]\ninclude = [\"src\"]\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/defend.c\"\nline = 10\ncol = 9\nside = \"true\"\nwhy = \"A value from outside the code can be negative in some runs.\"\nmay_reach = true\n\n[test]\ntimeout = 60\ncopies = 1\n" }
-claims = { status = 0, line = ["branches: 4 outcomes, 4 reached"] }
-false = { files = { "{case}/proj/.toolchain/project.toml" = "[project]\nname = \"mayreach\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"defend\"\nkind = \"program\"\nsources = [\"src/*.c\"]\ninclude = [\"src\"]\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/defend.c\"\nline = 10\ncol = 9\nside = \"true\"\nwhy = \"A value from outside the code can be negative in some runs.\"\n\n[test]\ntimeout = 60\ncopies = 1\n" } }
-
-[[case]]
-name = "an exemption that may reach names a branch of the code"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}/proj", "--out", "{case}/out", "--branches"]
-folders = { "{case}/proj/src" = [".toolchain/tests/data/branches/mayreach/src/defend.c"], "{case}/proj/tests/cases" = [".toolchain/tests/data/branches/mayreach/tests/cases/defend.toml"] }
-files = { "{case}/proj/.toolchain/project.toml" = "[project]\nname = \"mayreach\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"defend\"\nkind = \"program\"\nsources = [\"src/*.c\"]\ninclude = [\"src\"]\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/defend.c\"\nline = 99\ncol = 9\nside = \"true\"\nwhy = \"A value from outside the code can be negative in some runs.\"\nmay_reach = true\n\n[test]\ntimeout = 60\ncopies = 1\n" }
-claims = { status = 1, has = [".toolchain/project.toml:11: branches the exception for 'src/defend.c' excuses nothing"] }
-false = { files = { "{case}/proj/.toolchain/project.toml" = "[project]\nname = \"mayreach\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"defend\"\nkind = \"program\"\nsources = [\"src/*.c\"]\ninclude = [\"src\"]\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/defend.c\"\nline = 10\ncol = 9\nside = \"true\"\nwhy = \"A value from outside the code can be negative in some runs.\"\nmay_reach = true\n\n[test]\ntimeout = 60\ncopies = 1\n" } }
-
-[[case]]
-name = "may_reach is true or false"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}/proj", "--out", "{case}/out", "--branches"]
-folders = { "{case}/proj/src" = [".toolchain/tests/data/branches/mayreach/src/defend.c"], "{case}/proj/tests/cases" = [".toolchain/tests/data/branches/mayreach/tests/cases/defend.toml"] }
-files = { "{case}/proj/.toolchain/project.toml" = "[project]\nname = \"mayreach\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"defend\"\nkind = \"program\"\nsources = [\"src/*.c\"]\ninclude = [\"src\"]\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/defend.c\"\nline = 10\ncol = 9\nside = \"true\"\nwhy = \"A value from outside the code can be negative in some runs.\"\nmay_reach = \"yes\"\n\n[test]\ntimeout = 60\ncopies = 1\n" }
-claims = { status = 1, has = ["the exception for 'src/defend.c' has a may_reach that is not true or false"] }
-false = { files = { "{case}/proj/.toolchain/project.toml" = "[project]\nname = \"mayreach\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"defend\"\nkind = \"program\"\nsources = [\"src/*.c\"]\ninclude = [\"src\"]\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/defend.c\"\nline = 10\ncol = 9\nside = \"true\"\nwhy = \"A value from outside the code can be negative in some runs.\"\nmay_reach = true\n\n[test]\ntimeout = 60\ncopies = 1\n" } }
-
-[[case]]
-name = "an exemption for a different system does not apply"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/systemed", "--out", "{case}/out", "--branches"]
-claims = { status = 1, line = ["src/defend.c:10:9: no case makes this condition true"], lacks = ["excuses nothing"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/excused", "--out", "{case}/out", "--branches"] }
-
-[[case]]
-name = "an exemption with no reason or no target is a fault"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/badexempt", "--out", "{case}/out", "--branches"]
-claims = { status = 1, line = ["src/defend.c:10:9: no case makes this condition true", ".toolchain/project.toml:11: the exception for 'src/defend.c' states no why", ".toolchain/project.toml:18: branches the exception for 'src/defend.c' excuses nothing"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/excused", "--out", "{case}/out", "--branches"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/empty", "--out", "{case}/out", "--branches", "--break"] }
 
 [[case]]
 name = "an outcome stays when the program ends with _Exit or abort"
@@ -87,105 +99,3 @@ name = "a closed library keeps its outcomes"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/loaded", "--out", "{case}/out", "--branches"]
 claims = { status = 0, line = ["branches: 3 outcomes, 3 reached"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/loaded", "--out", "{case}/out", "--branches", "-k", "one"] }
-
-[[case]]
-name = "a probe holds each call of a macro in full"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/expanded", "--out", "{case}/out", "--branches"]
-claims = { status = 1, line = ["src/macros.c:28:14: this condition is in a macro, and is not measured", "src/macros.c:30:9: this condition is in a macro, and is not measured", "src/macros.c:32:5: this condition is in a macro, and is not measured", "branches: 17 outcomes, 17 reached"], has = ["outcomes not reached: 0; branches not measured: 3"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/expanded", "--out", "{case}/out", "--branches", "-k", "none"] }
-
-[[case]]
-name = "an exemption with the side macro excuses a condition in a macro"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--branches"]
-folders = { "{case}/src" = [".toolchain/tests/data/branches/expanded/src/macros.c"], "{case}/tests/cases" = [".toolchain/tests/data/branches/expanded/tests/cases/macros.toml"] }
-claims = { status = 0, line = ["branches: 17 outcomes, 17 reached, 3 exempt"] }
-false = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"expanded\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"macros\"\nkind = \"program\"\nsources = [\"src/*.c\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/macros.c\"\nline = 28\ncol = 14\nside = \"true\"\nwhy = \"A side that is not macro does not excuse a condition in a macro.\"\n" } }
-
-[case.files]
-"{case}/.toolchain/project.toml" = "[project]\nname = \"expanded\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"macros\"\nkind = \"program\"\nsources = [\"src/*.c\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/macros.c\"\nline = 28\ncol = 14\nside = \"macro\"\nwhy = \"The body of a macro of a third party.\"\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/macros.c\"\nline = 30\ncol = 9\nside = \"macro\"\nwhy = \"The body of a macro of a third party.\"\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/macros.c\"\nline = 32\ncol = 5\nside = \"macro\"\nwhy = \"The body of a macro of a third party.\"\n"
-
-[[case]]
-name = "a condition in a nested if after 3 operands"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/nested", "--out", "{case}/out", "--branches"]
-claims = { status = 0, line = ["branches: 16 outcomes, 16 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/nested", "--out", "{case}/out"] }
-
-[[case]]
-name = "a program that embeds an input is measured"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/embedded", "--out", "{case}/out", "--branches"]
-claims = { status = 0, line = ["branches: 3 outcomes, 3 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/embedded", "--out", "{case}/out", "--branches", "-k", "word"] }
-
-[[case]]
-name = "a run of a part measures only the files of its part"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches", "--part", "app"]
-claims = { status = 0, line = ["branches: measured parts app", "branches: 3 outcomes, 3 reached"], lacks = ["src/core"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches"] }
-
-[[case]]
-name = "a run of a part with no use measures its own files"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches", "--part", "core"]
-claims = { status = 0, line = ["branches: measured parts core", "branches: 9 outcomes, 9 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches", "--part", "app"] }
-
-[[case]]
-name = "a full run measures the files of each part"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches"]
-claims = { status = 0, line = ["branches: 12 outcomes, 12 reached"], lacks = ["measured parts"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches", "--part", "app"] }
-
-[[case]]
-name = "a run of a part keeps the layer of fail in the files of other parts"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches", "--part", "app"]
-claims = { status = 0, line = ["app without memory: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches", "--part", "app", "-k", "app one"] }
-
-[[case]]
-name = "a run of a group measures only the code that the group tests"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches", "--group", "app/app"]
-claims = { status = 0, line = ["branches: measured the code of the groups app/app", "branches: 3 outcomes, 3 reached"], lacks = ["src/core"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches"] }
-
-[[case]]
-name = "the cases of a group reach each branch of the code that the group tests"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches", "--group", "app/app", "-k", "app one"]
-claims = { status_not = 0, has = ["outcomes not reached: 1"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/shared", "--out", "{case}/out", "--branches", "--group", "app/app"] }
-
-[[case]]
-name = "a file is measured only when each group that tests it runs"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/grouped", "--out", "{case}/out", "--branches", "--group", "one"]
-claims = { status = 0, line = ["branches: 0 outcomes, 0 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/grouped", "--out", "{case}/out", "--branches", "--group", "one", "--group", "two"] }
-
-[[case]]
-name = "the groups that test a file reach its branches together"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/grouped", "--out", "{case}/out", "--branches", "--group", "one", "--group", "two"]
-claims = { status = 0, line = ["branches: 3 outcomes, 3 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/grouped", "--out", "{case}/out", "--branches", "--group", "one", "--group", "two", "-k", "one"] }
-
-[[case]]
-name = "each variant of a source gets its own tree"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/variants", "--out", "{case}/out", "--branches"]
-claims = { status = 0, line = ["branches: 5 outcomes, 5 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/variants", "--out", "{case}/out", "--branches", "-k", "plain"] }
-
-[[case]]
-name = "each call of a macro that writes a function gets its own probe"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/written", "--out", "{case}/out", "--branches"]
-claims = { status = 0, line = ["branches: 5 outcomes, 5 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/written", "--out", "{case}/out", "--branches", "-k", "one"] }
-
-[[case]]
-name = "a function that a macro writes and no case calls"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/written", "--out", "{case}/out", "--branches", "-k", "one"]
-claims = { status = 1, line = ["src/written.c:9:1: no case calls this function", "branches: 5 outcomes, 3 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/written", "--out", "{case}/out", "--branches"] }
-
-[[case]]
-name = "an exemption of the side macro with no line excuses each branch of its file in a macro"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--branches"]
-folders = { "{case}/src" = [".toolchain/tests/data/branches/expanded/src/macros.c"], "{case}/tests/cases" = [".toolchain/tests/data/branches/expanded/tests/cases/macros.toml"] }
-files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"expanded\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"macros\"\nkind = \"program\"\nsources = [\"src/*.c\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/macros.c\"\nside = \"macro\"\nwhy = \"Each macro of the file is a third-party form, so no branch in it needs a probe.\"\n" }
-claims = { status = 0, line = ["branches: 17 outcomes, 17 reached, 3 exempt"] }
-false = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"expanded\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[artifact]]\nname = \"macros\"\nkind = \"program\"\nsources = [\"src/*.c\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[[branches.exception]]\nrule = \"branches\"\npath = \"src/other.c\"\nside = \"macro\"\nwhy = \"Each macro of the file is a third-party form, so no branch in it needs a probe.\"\n" } }

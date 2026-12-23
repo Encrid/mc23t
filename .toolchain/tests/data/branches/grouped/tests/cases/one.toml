@@ -1,5 +1,0 @@
-[[case]]
-name = "one"
-run = ["{out}/main{exe}"]
-claims = { status = 0, line = ["one"] }
-false = { run = ["{out}/main{exe}", "more"] }
