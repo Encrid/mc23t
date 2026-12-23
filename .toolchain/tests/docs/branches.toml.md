@@ -7,14 +7,18 @@ The last 4 cases run `test --branches` on a project of `.toolchain/tests/data/br
 ## The rule cases
 
 Each rule case runs `.toolchain/tests/data/branches/rules.py <root> <rule> <case> <seeds>`. Each line of its input is a mode, and each row runs 1 mode.
-For each row, `rules.py` loads `exceptions.py`, `scope.py`, `rewrite.py`, `branches.py` and `test.py` again from their text, in a folder `{case}/row<n>` of its own.
+For each row, `rules.py` loads `exceptions.py`, `scope.py`, `rewrite.py`, `branches.py` and `test.py` again from their text in `.toolchain/tools`.
+Before the load, it drops each module that uses one of these 5 modules, such as `fail.py` and `leaks.py`. Thus no row uses a module of a different row.
 The mode `kept` loads the text as it is. Each other mode is a cut: it replaces 1 exact text of 1 tool before the load.
-If the tool no longer holds that text, `rules.py` writes `the cut <mode> finds no text of <tool>.py to change`. Then the false row passes, and `test --break` names it.
+If the tool no longer holds that text, `rules.py` writes `the cut <mode> finds no text of <tool>.py to change`.
+The row `kept` also counts the text of each cut in its tool, and writes `the cuts of <rule>: <n>, <k> stale`. Each row claims 0 stale cuts.
+Each row has a folder `{case}/row<n>` for the files that it writes. Each tool gets a copy of the dicts and lists of each input, so a tool cannot change the input of the next row.
 
 For each seed, `rules.py` makes its inputs with xorshift, and checks each input against the rule. It writes `seed <n>: <rule>: <fault>` for each fault. An exception of the code is a fault too.
-Then it takes 1 forced input for each kind of the rule: the first input of a fixed stream, from the seed 2^40, that reaches the kind. It writes `the forced inputs of <rule>: <fault>` for each fault.
+Then it takes 1 forced input for each kind of the rule: the first input of a fixed stream, from the seed 2^40, that reaches the kind.
+For each fault of a forced input, it writes `forced <kind> (seed 2^40+<n>): <rule>: <fault>`, with the number of the input in the stream.
 Then it writes `the reach of <kind>: <n>`, the count of the generated inputs of each kind. Then it writes `the forced inputs of <rule>: <n>, <k> fail` and `<rule>: <n> seeds, <k> fail`.
-A row claims 0 faults and a reach of 1 or more for each kind of its part. Thus a cut that the seeds do not reach fails its row too.
+A row claims 0 faults and a reach of 1 or more for each kind that its cut changes. Thus the kept row fails when the seeds no longer reach a kind that it claims.
 The input of each row is `kept`, and its false input is a cut. Each table below gives the cut of each row.
 
 ### report
@@ -33,7 +37,8 @@ The first exemption that matches an unreached outcome or a branch in a macro exc
 | `exempt-outcome`, `exempt-gap`, `exempt-whole` | An exemption excuses an outcome, a branch in a macro, or each branch in a macro of its file. |
 | `may-reach` | An exemption with `may_reach = true` names a reached outcome. |
 | `stale` | An exemption excuses nothing. |
-| `elsewhere` | An exemption for the system `elsewhere` names an outcome. |
+| `elsewhere` | An exemption for the system `elsewhere` names an unreached outcome or a branch in a macro. |
+| `other-system` | An exemption for the system `elsewhere`. It excuses nothing, and it is not stale. |
 | `named`, `glob`, `empty-file` | Named parts, a pattern of paths that excuses, and a file with no probe. |
 
 | Mode of the false input | Cut |
@@ -46,6 +51,7 @@ The first exemption that matches an unreached outcome or a branch in a macro exc
 | `no-whole` | An exemption of the side `macro` with no line excuses nothing. |
 | `no-may` | `may_reach` does not count a reached outcome. |
 | `no-system` | An exemption applies on each system. |
+| `stale-system` | An exemption for a different system is stale. |
 | `no-named` | The report does not name the measured parts. |
 | `no-exempt` | The summary leaves out the count of the excused outcomes. |
 
@@ -107,6 +113,7 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 | `no-logical` | The operands of `&&` and `||` are not conditions. |
 | `no-strip` | A test does not look through parentheses, casts and `!`. |
 | `no-unmeasured` | The constant parts get probes. |
+| `no-decided` | The test of `if`, of `while` and of `?:` is not a condition. |
 | `no-do`, `no-for` | The wrong child is the test of `do` or of `for`. |
 | `no-label` | A label gets its probe at the first `:` after `case`. |
 | `no-function` | A function gets no probe. |
@@ -119,11 +126,11 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 
 ### scope
 
-For each seed, `scope` makes 32 inputs of 4 sorts:
+For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it is 1 input in 7, and each other sort is 2 in 7:
 - `gets_probes`, with generated parts, paths, named parts and a function of the claimed files. The rule: a file gets probes only if it is claimed, and, with named parts, if it is a file of `src` or `include` of a named part.
 - `group_filter` of `scope.py`, with generated groups and their `code`. A stand-in of `groups` gives the groups. The rule: a file is measured only if a group tests it and each group that tests it is named.
-- `written`, on generated files in `{case}/row<n>/root`, with probes and layers. The rule: a probed file holds its probes, its part of the hits and its layer. A file with a layer and no probes holds its layer, and each other file is a copy. 2 probed files never share the names of their probes.
-- `measured` of `test.py`, with stand-ins of `probed_tree`, `test`, `swept` and `report_branches`. The rule: the file of the hits has 1 zero byte for each outcome, and `C23_BRANCHES` names it. With `--group`, the run writes `branches: measured the code of the groups <groups>`. With `--part` or `--group`, it keeps only the exemptions of the probed files.
+- `written`, on the 4 files of `{case}/row<n>/root`, with generated probes and layers. The row writes these files 1 time. The rule: a probed file holds its probes, its part of the hits and its layer. A file with a layer and no probes holds its layer, and each other file is a copy. 2 probed files never share the names of their probes.
+- `measured` of `test.py`, with stand-ins of `probed_tree`, `test`, `swept` and `report_branches`. The rule: the file of the hits has 2 zero bytes for each probe, and 2 for a probed file with no probe. `C23_BRANCHES` names the file while the cases run. With `--group`, the run writes `branches: measured the code of the groups <groups>`. With `--part` or `--group`, it keeps only the exemptions of the probed files.
 
 | Kind | Input |
 | --- | --- |
@@ -131,7 +138,7 @@ For each seed, `scope` makes 32 inputs of 4 sorts:
 | `nested-part`, `test-file` | A file of the part `app/ui` in the part `app`, and a file of `tests`. |
 | `group-none`, `group-some`, `group-all` | A file whose groups are named: none, some, or each one. |
 | `probed`, `probed-layer`, `layer-only`, `plain-copy`, `two-headers` | The files of `written`. |
-| `group-line`, `part-named`, `scoped-out`, `whole-exemptions` | The runs of `measured`. |
+| `group-line`, `part-named`, `scoped-out`, `whole-exemptions`, `hits` | The runs of `measured`: a run of groups, of parts, a run that drops an exemption, a full run with exemptions, and a run with probes. |
 
 | Mode of the false input | Cut |
 | --- | --- |
@@ -142,12 +149,16 @@ For each seed, `scope` makes 32 inputs of 4 sorts:
 | `no-layer` | A file with no probes loses its layer. |
 | `one-prefix` | Each header gets the names of the probes of a source. |
 | `no-group-line` | The run does not name the measured groups. |
+| `no-scoped` | A run of parts or groups keeps each exemption. |
+| `short-hits` | The file of the hits has half of its bytes. |
+| `no-env` | `C23_BRANCHES` names the output folder. |
 
 ### dumps
 
-For each seed, `dumps` makes 8 sets of artifacts. Each artifact compiles some of `src/one.c`, `src/two.c`, `src/three.h` and `tests/four.c`, with its flags, its part and the made inputs `made0` and `made1`.
+For each seed, `dumps` makes 4 sets of artifacts. Each artifact compiles some of `src/one.c`, `src/two.c`, `src/three.h` and `tests/four.c`, with its flags, its part and the made inputs `made0` and `made1`.
 `dump_jobs` of `rewrite.py` runs with a stand-in of `build`, whose dump is `zig cc {flags} {inputs} -o {work}.dump {source}`.
-The rule: each source `.c` of `src` gets 1 dump for each pair of flags and inputs. Each dump has an `--embed-dir` with a copy of each input of its artifact. Each source gets the parts of each artifact that compiles it.
+The rule: each source `.c` of `src` gets 1 dump for each pair of flags and inputs. After its flags, each dump has `-I` and `--embed-dir` for each input of its artifact.
+Each of these folders holds a copy of its input. Each dump has the parts of each artifact that compiles its source.
 
 | Kind | Input |
 | --- | --- |
@@ -163,13 +174,17 @@ The rule: each source `.c` of `src` gets 1 dump for each pair of flags and input
 | Project | Content |
 | --- | --- |
 | `empty` | A project with no source and no case. |
-| `loaded` | The library `chooser`, with one condition, and the test program `loader` that opens it, calls it and closes it. The case `both` calls it with 1 and with 0. The case `one` calls it with 1. |
-| `ended` | The program `ender`. With the argument `exit` it ends with `_Exit(1)`, with a different argument it calls `abort`, and with no argument it ends with 0. Its three cases run the three paths. Only the paths of `_Exit` and of `abort` make the condition `count > 1` true. |
+| `loaded` | The library `chooser`, with one condition, and the test program `loader` that opens it, calls it and closes it. The case `both` calls it with 1 and with 0. The case `one` calls it with 1. `chooser` embeds `data/limit.txt` with `#embed`, through the file artifact `limit.txt`. Thus its dump needs `--embed-dir`. |
+| `ended` | The program `ender`. With the argument `exit` it ends with `_Exit(1)`, with a different argument it calls `abort`, and with no argument it ends with 0. Its three cases run the three paths. |
 | `named` | The C program `told`, with its own `static void tell`, a name of `io.h`. The C++ program `mixed`, which includes the probed header `sign.h` of `told`. Its kind `cxx_program` compiles with `-std=c++17 -Wall -Wextra -Werror`. 3 cases of `told` and 1 case of `mixed` reach each outcome. |
+
+`ender` also holds 3 forms of a macro that the rule `walk` writes by hand. Thus a real dump of clang and a real build check them.
+`MAKE` writes the function `started`. `WRAP(count > 1)` is a whole call in a condition, and the paths of `_Exit` and `abort` make it true.
+`PICK(count)` holds the whole `?:`, so its test is not measured. An exemption of the side `macro` excuses it.
 
 | Case | Claim | False variant |
 | --- | --- | --- |
 | a probed file can have a function with a name of io.h | `test` on `named` builds the C and the C++ program with probes, and writes `branches: 9 outcomes, 9 reached`. With the header of `main` before this fix, the build of `told` stops on `tell` on Windows. | `-k mixed`, thus only the C++ case runs. |
-| branches of a project with no source | `test` writes `branches: 0 outcomes, 0 reached`, and ends with 0. | `--break`, which `--branches` refuses. |
-| an outcome stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 7 outcomes, 7 reached`, and ends with 0. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
-| a closed library keeps its outcomes | `test` writes `branches: 3 outcomes, 3 reached`, and ends with 0. On macOS this needs the constructor that keeps the library mapped. | `-k one`, thus the condition is never false. |
+| branches of a project with no source | `test` writes `branches: 0 outcomes, 0 reached`, and ends with 0. | `--root` of `ended`, which has 8 outcomes. |
+| an outcome stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 8 outcomes, 8 reached, 1 exempt`, and ends with 0. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
+| a closed library keeps its outcomes | `test` writes `branches: 3 outcomes, 3 reached`, and ends with 0. On macOS this needs the constructor that keeps the library mapped. The dump and the build of `chooser` find `limit.txt`. | `-k one`, thus the condition is never false. |
