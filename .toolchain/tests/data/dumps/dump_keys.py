@@ -38,7 +38,8 @@ def prepared(home):
     (home / 'src' / 'u.c').write_text(UNSET, encoding='utf-8')
     (home / 'other').mkdir()
     (home / 'stub.py').write_text(STUB, encoding='utf-8')
-    os.environ.update(STUB_COUNT=str(home / 'count.txt'), MC23T_LOCKS=str(home / 'locks'))
+    os.environ.update(STUB_COUNT=str(home / 'count.txt'), MC23T_LOCKS=str(home / 'locks'),
+                      MC23T_MACHINE=str(home / 'tmp'))
     tempfile.tempdir = str(home / 'tmp')
 
 
@@ -308,6 +309,24 @@ def shared(rewrite, home, broken):
         'yes' if 'the trees: waits for a use dumps' in said.getvalue() else 'no')
 
 
+def slots(rewrite, home, broken):
+    locks = rewrite.locks
+    if broken:
+        locks = replaced(locks, "os.environ.get('MC23T_MACHINE') or stated_temp()", 'tempfile.gettempdir()')
+    os.environ.pop('MC23T_MACHINE')
+    kept, found = {name: os.environ.get(name) for name in ('TMP', 'TEMP', 'TMPDIR')}, set()
+    for name in ('one', 'two'):
+        (home / name).mkdir()
+        os.environ.update(dict.fromkeys(kept, str(home / name)))
+        tempfile.tempdir = None
+        found.add(locks.machine())
+    for name, value in kept.items():
+        os.environ.pop(name) if value is None else os.environ.update({name: value})
+    sys.modules['locks'] = rewrite.locks
+    good = len(found) == 1 and not found.pop().is_relative_to(home)
+    return '2 runs with 2 temporary folders share the dump slots: %s' % ('yes' if good else 'no')
+
+
 # The rule of the place of a key lock: a run dumps each key that it needs, with no wait, while another run holds
 # the lock of each such key in another build folder, in the folder of the locks and in the folder of the machine.
 # Each seed draws 1 to 4 sources of their own text, so each source has a key of its own. The cut puts the lock of a
@@ -545,7 +564,7 @@ KINDS = {'variants': variants, 'pasted': pasted, 'header': header, 'again': agai
          'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed, 'shared': shared, 'eachless': eachless,
          'apart': apart, 'removed': removed, 'touched': touched, 'ticks': ticks, 'unkept': unkept,
          'missing': missing, 'modes': modes, 'precompiled': precompiled,
-         'forced': forced}
+         'forced': forced, 'slots': slots}
 SEEDED = {'apart'}
 
 
