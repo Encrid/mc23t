@@ -63,7 +63,8 @@ Thus each pull request into `dev` starts with that cache. A pull request that ch
 Its cache also keeps `build/zig`, the fetched zig. Thus `fetch --toolchain` does not download zig again.
 
 A new push to `dev` does not stop a run of `toolchain.yml` on `dev`. Only a new run of a pull request stops the older run of that pull request.
-Thus each run on `dev` ends, and saves the cache of each target. The group of the run is the branch, so at most 1 run on `dev` goes on and 1 run waits.
+Thus each run on `dev` that starts ends, and saves the cache of each target. A run that waits is replaced by the run of a newer push.
+The group of the run is the branch, so at most 1 run on `dev` goes on and 1 run waits.
 
 ## The release
 
