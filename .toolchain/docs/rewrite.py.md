@@ -7,7 +7,7 @@ It holds the parts that these runs share.
 ## The steps
 
 1. `dump_jobs` finds each artifact that the build makes for this target.
-   A configuration with the key `dumped` holds a narrower configuration: `dump_jobs` then finds only its artifacts. *A changed run* of `.toolchain/docs/test.py.md` gives it.
+   A configuration with the key `dumped` holds a narrower configuration: `dump_jobs` then finds only its artifacts: `.toolchain/docs/test.py.md`, *A changed run*.
 2. It takes each file `.c` of `src` that such an artifact compiles, with its command `dump`: *The syntax tree*.
    A file gets 1 job for each different command, with no regard to the output of the command. Thus a variant with a different `defines` gets a tree of its own.
    It takes no file of an artifact whose kind has no step `each`, since such a kind compiles nothing. Its `flags` can be text that is no flag of the compiler.
