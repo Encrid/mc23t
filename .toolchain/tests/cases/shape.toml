@@ -3,8 +3,8 @@ name = "the shape rule"
 run = ["{python}", "{root}/.toolchain/tests/data/shape/shape_rule.py", "{root}", "{zig}", "1,2,3,4,5,6", "{case}"]
 claims = { status = 0 }
 rows = [
-    { name = "each command of shaped preprocesses to the text of the whole command", in = "kept", claims = { matches = ["the shape rule, kept: 6 seeds, 0 fail, reach: [1-9][0-9]* drops, [1-9][0-9]* moves, [1-9][0-9]* system keeps"] }, false = "named" },
-    { name = "a drop of each named define fails the shape rule", in = "named", claims = { matches = ["the shape rule, named: 6 seeds, [1-9][0-9]* fail"] }, false = "kept" },
-    { name = "a tree with no changed file fails the shape rule", in = "tree", claims = { matches = ["the shape rule, tree: 6 seeds, [1-9][0-9]* fail, reach: [0-9]+ drops, [1-9][0-9]* moves"] }, false = "kept" },
-    { name = "a drop of the defines of the system fails the shape rule", in = "system", claims = { matches = ["the shape rule, system: 6 seeds, [1-9][0-9]* fail"] }, false = "kept" },
+    { name = "each command of shaped preprocesses to the text of the whole command", in = "kept", claims = { matches = ["the shape rule, kept: [0-9]+ seeds, 0 fail in 0 seeds, reach: [1-9][0-9]* drops, [1-9][0-9]* moves, [1-9][0-9]* system keeps"] }, false = "named" },
+    { name = "a drop of each named define fails the shape rule", in = "named", claims = { line = ["the shape rule, named: fails in at least 1 seed: yes"], matches = ["the shape rule, named: [0-9]+ seeds, [0-9]+ fail in [0-9]+ seeds, reach: [1-9][0-9]* drops"] }, false = "kept" },
+    { name = "a tree with no changed file fails the shape rule in every seed", in = "tree", claims = { line = ["the shape rule, tree: fails in every seed: yes"], matches = ["the shape rule, tree: [0-9]+ seeds, [0-9]+ fail in [0-9]+ seeds, reach: [0-9]+ drops, [1-9][0-9]* moves"] }, false = "kept" },
+    { name = "a drop of the defines of the system fails the shape rule", in = "system", claims = { line = ["the shape rule, system: fails in at least 1 seed: yes"], matches = ["the shape rule, system: [0-9]+ seeds, [0-9]+ fail in [0-9]+ seeds, reach: [1-9][0-9]* drops"] }, false = "kept" },
 ]
