@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import ast
+import functools
 import graphlib
 import json
 import os
@@ -237,14 +239,30 @@ def compile_steps(kind, mine, inputs, index, values, root):
     return steps, objects
 
 
+@functools.cache
+def own_modules():
+    found, waiting = set(), ['build']
+    while waiting:
+        name = waiting.pop()
+        path = Path(__file__).resolve().with_name(name + '.py')
+        if name in found or not path.is_file():
+            continue
+        found.add(name)
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+        waiting += [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
+        waiting += [node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module]
+    return sorted(Path(__file__).resolve().with_name(name + '.py').as_posix() for name in found)
+
+
 def artifact_step(plan, index, makers, values, staging):
     artifact, kind, mine, spec = plan
     root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
     links, missing = missing_of(kind, mine, makers)
     inputs = makers_of(artifact, mine, makers, index)
     steps, objects = compile_steps(kind, mine, inputs, index, values, root)
-    args = [arg('text', Path(__file__).resolve().as_posix()), arg('text', '--one'), arg('file',
-                                                                                        spec.resolve().as_posix())]
+    tool = Path(__file__).resolve().as_posix()
+    args = [arg('file', tool), arg('text', '--one'), arg('file', spec.resolve().as_posix())]
+    args += [arg('input', module) for module in own_modules() if module != tool]
     args += objects
     args += [arg('made', makers[path]) if path in makers else arg('file', path.as_posix())
              for path in ([] if missing else links)]

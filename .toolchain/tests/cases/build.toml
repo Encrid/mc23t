@@ -779,3 +779,15 @@ folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/together
 env = { C23_FREE_MEMORY = "107374182400" }
 claims = { status = 0, files = { "{case}/p/log.txt.a.log" = "start a\nend a\n", "{case}/p/log.txt.b.log" = "start b\nend b\n" } }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/shared_log/.toolchain/project.toml"] } }
+
+[[case]]
+name = "for each generated folder of tools, own_modules gives the modules that build.py imports, and each is an input of the step of an artifact"
+run = ["{python}", "{root}/.toolchain/tests/data/build/modules.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0 }
+rows = [
+    { name = "own_modules follows each from-import", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of from: [1-9][0-9]*"] }, false = "no-from" },
+    { name = "own_modules follows the imports of each module it finds", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of depth: [1-9][0-9]*"] }, false = "no-depth" },
+    { name = "the step of an artifact takes build.py as a file, so zig hashes its bytes", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of tools: [1-9][0-9]*"] }, false = "text-tool" },
+    { name = "the step of an artifact takes each other module of the tools as an input", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of tools: [1-9][0-9]*"] }, false = "no-inputs" },
+]
