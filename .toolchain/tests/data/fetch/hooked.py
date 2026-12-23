@@ -9,7 +9,6 @@ import sys
 import tomllib
 from pathlib import Path
 
-CONFLICTS = ('merge-no-edit', 'merge-edit')
 SAID = ('the description starts with', 'no fault in', 'may be kept')
 
 
@@ -22,9 +21,8 @@ def committed(repo, place, verb):
     (repo / 'change.txt').write_text('a change\n', encoding='utf-8')
     git(repo, 'add', '-A')
     status, lines = git(repo, 'commit', '-q', '-m', 'fix(test): %s the change' % verb)
-    said = [line for line in lines if any(text in line for text in SAID)]
     print('%s: the verb %s: %s, and the hook said: %s' % (place, verb, 'refused' if status else 'made',
-                                                          ' | '.join(said) if said else 'nothing'))
+                                                          said_of(lines)))
 
 
 def fetched(root, repo):
@@ -72,7 +70,13 @@ def sides(repo):
     git(repo, 'checkout', '-q', 'main')
 
 
-def conflicted(repo, mode):
+def said_of(lines):
+    said = [line for line in lines if any(text in line for text in SAID)]
+    return ' | '.join(said) if said else 'nothing'
+
+
+def merged(repo):
+    _, head = git(repo, 'rev-parse', 'HEAD')
     git(repo, 'merge', 'side')
     (repo / 'x.txt').write_text('three\n', encoding='utf-8')
     git(repo, 'add', '-A')
@@ -80,28 +84,35 @@ def conflicted(repo, mode):
     message = Path(place[0]) / 'MERGE_MSG'
     rest = message.read_text(encoding='utf-8').split('\n', 1)[1]
     message.write_text('fix(test): make the change 3\n' + rest, encoding='utf-8', newline='\n')
-    more, env = (['commit', '--no-edit'], None) if mode == 'merge-no-edit' else (['commit'], dict(os.environ,
-                                                                                                GIT_EDITOR='true'))
-    status, lines = git(repo, *more, env=env)
-    said = [line for line in lines if any(text in line for text in SAID)]
-    print('the commit after a conflict: %s, and the hook said: %s' % ('refused' if status else 'made',
-                                                                      ' | '.join(said) if said else 'nothing'))
+    status, lines = git(repo, 'commit', '--no-edit')
+    print('commit --no-edit after a merge: %s, and the hook said: %s' % ('refused' if status else 'made',
+                                                                        said_of(lines)))
+    git(repo, 'merge', '--abort')
+    git(repo, 'reset', '-q', '--hard', head[0])
+
+
+def picked(repo):
+    git(repo, 'cherry-pick', 'side')
+    (repo / 'x.txt').write_text('three\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    status, lines = git(repo, 'cherry-pick', '--continue', '--no-edit')
+    _, body = git(repo, 'log', '-1', '--format=%B')
+    print('cherry-pick --continue --no-edit: %s, and the hook said: %s; the message has %d comment lines' % (
+        'refused' if status else 'made', said_of(lines), sum(line.startswith('#') for line in body)))
 
 
 def main():
     root, case, mode = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    if mode not in ('bad', 'bad-none') + CONFLICTS:
+    if mode not in ('all', 'none'):
         sys.exit('hooked.py: no mode %s' % mode)
     os.environ.update(GIT_CONFIG_GLOBAL=str(case / 'none'), GIT_CONFIG_NOSYSTEM='1')
     repo, other = made(root, case), case / 'other'
-    if mode in CONFLICTS:
-        sides(repo)
-    if mode != 'bad-none':
+    sides(repo)
+    if mode == 'all':
         fetched(root, repo)
-    if mode in CONFLICTS:
-        conflicted(repo, mode)
-        return
-    git(repo, 'worktree', 'add', '-q', '-b', 'side', str(other))
+    merged(repo)
+    picked(repo)
+    git(repo, 'worktree', 'add', '-q', '-b', 'other', str(other))
     for place, folder in (('the checkout', repo), ('a worktree', other)):
         committed(folder, place, 'let')
 

@@ -19,6 +19,11 @@ TARGETS = ('x86_64-linux-gnu', 'aarch64-macos', 'x86_64-windows-gnu')
 MODES = (0o755, 0o644, 0o700, 0o600, 0o711, 0o744)
 STAMP = (1980, 1, 1, 0, 0, 0)
 WRONG = '1' * 64
+MARK = '\\ No newline at end of file'
+STAMPED = "    if not stamp.is_file() or stamp.read_text(encoding='utf-8') not in pinned:\n        return None\n"
+NO_STAMP = "    if stamp.is_file() and stamp.read_text(encoding='utf-8') not in pinned:\n        return None\n"
+OTHER = '    if not stamp.is_file():\n        return None\n'
+ZIG, LLVM = '    found = [p for', '    found = [path for'
 CUTS = {
     'no-shift': ('shift += len(new) - len(old)', 'shift += 0'),
     'no-crlf': (".replace('\\r\\n', '\\n'))[1:]", ")[1:]"),
@@ -26,7 +31,28 @@ CUTS = {
     'no-check': ('if lines[at + shift:at + shift + len(old)] != old:', 'if False:'),
     'one-part': ("patch.read_text(encoding='utf-8').replace('\\r\\n', '\\n'))[1:]:",
                  "patch.read_text(encoding='utf-8').replace('\\r\\n', '\\n'))[1:2]:"),
-    'insert-start': ('yield int(m.group(1)) - (1 if old else 0), old, new', 'yield int(m.group(1)) - 1, old, new'),
+    'insert-start': ("yield int(m.group(1)) - (0 if m.group(2) == '0' else 1), old, new, whole",
+                     'yield int(m.group(1)) - 1, old, new, whole'),
+    'no-end': ("return old + [''] * (ends[1] and not ends[0]), new + [''] * (ends[0] and not ends[1]), whole",
+               'return old, new, whole'),
+    'no-marker-skip': ("if body.startswith('\\\\'):", 'if False:'),
+    'no-blank': ("body[:1] not in ('', ' ', '-', '+')", "body[:1] not in (' ', '-', '+')"),
+    'no-whole': ('            if not whole:\n', '            if False:\n'),
+    'no-expand-sha256': ("expand(source['sha256'], values)", "source['sha256']"),
+    'no-expand-top': ("into / expand(source.get('top', ''), values)", "into / source.get('top', '')"),
+    'no-rename': ('            part.replace(path)\n', '            pass\n'),
+    'all-exec': ('if member.external_attr >> 16 & 0o111:\n                made.chmod(made.stat().st_mode | '
+                 'member.external_attr >> 16 & 0o111)',
+                 'if True:\n                made.chmod(made.stat().st_mode | 0o111)'),
+    'zig-no-stamp': (STAMPED + ZIG, NO_STAMP + ZIG),
+    'zig-other-digest': (STAMPED + ZIG, OTHER + ZIG),
+    'zig-deep': ("folder.glob('*/zig*')", "folder.glob('**/zig*')"),
+    'zig-never': ("return found[0].as_posix() if version == zig['version'] else None", 'return None'),
+    'llvm-no-stamp': (STAMPED + LLVM, NO_STAMP + LLVM),
+    'llvm-other-digest': (STAMPED + LLVM, OTHER + LLVM),
+    'llvm-never': ('return found[0].parent.as_posix() if found else None', 'return None'),
+    'llvm-missing': ('return found[0].parent.as_posix() if found else None',
+                     'return found[0].parent.as_posix() if found else folder.as_posix()'),
     'no-kept': ("if (into / 'fetched.txt').is_file() and (into / 'fetched.txt').read_text(encoding='utf-8') == stamp:",
                 'if False:'),
     'no-fetching': ('        if not fetching:\n', '        if False:\n'),
@@ -46,12 +72,8 @@ CUTS = {
     'trusted': ("filter='data')", "filter='fully_trusted')"),
     'no-keep': ('if wanted(member.name, keep)', 'if True'),
     'tar-folder': ('packed.extractall(folder, ', 'packed.extractall(folder.parent, '),
-    'zig-stamp': ("not in pinned:\n        return None\n    found = [p for p",
-                  "not in pinned and False:\n        return None\n    found = [p for p"),
     'zig-version': ("return found[0].as_posix() if version == zig['version'] else None",
                     'return found[0].as_posix() if found else None'),
-    'llvm-stamp': ("not in pinned:\n        return None\n    found = [path for",
-                   "not in pinned and False:\n        return None\n    found = [path for"),
 }
 
 
@@ -98,8 +120,14 @@ def tree_of(folder):
             if path.is_file()}
 
 
+def writable(function, path, _):
+    os.chmod(path, 0o700)
+    function(path)
+
+
 def fresh(folder):
-    shutil.rmtree(folder, ignore_errors=True)
+    if folder.exists():
+        shutil.rmtree(folder, onexc=writable)
     folder.mkdir(parents=True)
     return folder
 
@@ -108,48 +136,82 @@ def header(start, count):
     return '%d' % start if count == 1 else '%d,%d' % (start, count)
 
 
-def hunk(draw, lines, start, end, kinds):
+def hunk(draw, lines, start):
     count = len(lines)
-    before = min(next(draw) % 3, end - start)
-    gone = min(next(draw) % 4, end - start - before)
+    if next(draw) % 6 == 0:
+        return [start, [], [], [pick(draw, WORDS) for _ in range(1 + next(draw) % 3)], []], start
+    before = min(next(draw) % 3, count - start - 1)
+    gone = min(next(draw) % 4, count - start - before)
     added = [pick(draw, WORDS) for _ in range(next(draw) % 4)]
     if not gone and not added:
         added = ['added']
     middle = start + before + gone
     after = min(next(draw) % 3, count - middle)
-    if next(draw) % 6 == 0:
-        before, gone, after, middle = 0, 0, 0, start
-    head, dropped, tail = lines[start:start + before], lines[start + before:middle], lines[middle:middle + after]
-    body = ([' ' + line for line in head] + ['-' + line for line in dropped] + ['+' + line for line in added]
-            + [' ' + line for line in tail])
+    return [start, lines[start:start + before], lines[start + before:middle], added,
+            lines[middle:middle + after]], middle + after
+
+
+def ended(draw, lines, hunks, pos, old_nl):
+    new_nl, last = old_nl if next(draw) % 4 else not old_nl, hunks[-1]
+    if new_nl != old_nl and pos == len(lines) - 1:
+        last[2], last[3], last[4] = last[2] + last[4] + lines[-1:], last[3] + last[4] + lines[-1:], []
+    elif new_nl != old_nl and pos < len(lines):
+        hunks.append([len(lines) - 1, [], lines[-1:], lines[-1:], []])
+    elif pos == len(lines) and (new_nl != old_nl or not old_nl):
+        if last[4] and new_nl != old_nl:
+            last[2], last[3], last[4] = last[2] + last[4], last[3] + last[4], []
+        if not last[4] and not last[3]:
+            last[3] = ['added']
+    last = hunks[-1]
+    if last[0] + len(last[1] + last[2] + last[4]) == len(lines) and not last[4] and last[3][-1:] == ['']:
+        last[3][-1] = 'zeta'
+    return new_nl
+
+
+def body_of(draw, segments, final, ends, kinds):
+    head, dropped, added, tail = segments
+    old_nl, new_nl = ends
+    body = [' ' + line for line in head] + ['-' + line for line in dropped]
+    if final and not tail and not old_nl:
+        body.append(MARK)
+        kinds |= {'marker-mid'} if added else set()
+    body += ['+' + line for line in added]
+    body += [MARK] if final and not tail and not new_nl else []
+    body += [' ' + line for line in tail]
+    body += [MARK] if final and tail and not old_nl else []
     if '' in head + tail and next(draw) % 2:
         body = ['' if line == ' ' else line for line in body]
         kinds.add('blank')
-    return start, head + dropped + tail, head + added + tail, body, middle + after
+    return body
 
 
-def edited(draw, lines, newline, kinds):
-    count, end = len(lines), len(lines) if newline else len(lines) - 1
-    pos, new, parts, shift = 0, [], [], 0
+def edited(draw, lines, old_nl, kinds):
+    count, pos, hunks = len(lines), 0, []
+    if not old_nl and lines[-1] == '':
+        lines[-1] = 'zeta'
     for _ in range(1 + next(draw) % 3):
-        start = pos + next(draw) % 3
-        if start >= end:
+        start = pos + next(draw) % 3 if not hunks else pos + 1 + next(draw) % 2
+        if start >= count:
             break
-        start, old, made, body, pos_next = hunk(draw, lines, start, end, kinds)
-        new += lines[pos:start] + made
+        one, pos = hunk(draw, lines, start)
+        hunks.append(one)
+    new_nl = ended(draw, lines, hunks, pos, old_nl)
+    kinds |= {'newline-add'} if new_nl and not old_nl else {'newline-drop'} if old_nl and not new_nl else set()
+    new, parts, shift, prev = [], [], 0, 0
+    for at, (start, head, dropped, added, tail) in enumerate(hunks):
+        old, made = head + dropped + tail, head + added + tail
+        final = at == len(hunks) - 1 and start + len(old) == count
+        body = body_of(draw, (head, dropped, added, tail), final, (old_nl, new_nl), kinds)
         kinds |= {'insert'} if not old else set()
         kinds |= {'one'} if 1 in (len(old), len(made)) else set()
         kinds |= {'shift'} if parts and shift else set()
-        if not newline and pos_next == count and old:
-            body.append('\\ No newline at end of file')
-            kinds.add('backslash')
-        head = '@@ -%s +%s @@%s' % (header(start + 1 if old else start, len(old)),
-                                    header(start + shift + 1 if made else start + shift, len(made)),
-                                    pick(draw, ('', ' def x():')))
-        parts.append([head] + body)
-        shift += len(made) - len(old)
-        pos = pos_next
-    return new + lines[pos:], parts
+        head_line = '@@ -%s +%s @@%s' % (header(start + 1 if old else start, len(old)),
+                                         header(start + shift + 1 if made else start + shift, len(made)),
+                                         pick(draw, ('', ' def x():')))
+        parts.append([head_line] + body)
+        new += lines[prev:start] + made
+        shift, prev = shift + len(made) - len(old), start + len(old)
+    return new + lines[prev:], new_nl, parts
 
 
 def text_of(lines, newline):
@@ -169,6 +231,15 @@ def spoiled(hunks, draw):
         return None
     at, row = pick(draw, olds)
     hunks[at][row] = (hunks[at][row][:1] or ' ') + 'nothing like it'
+    return hunks
+
+
+def cut_short(hunks, draw):
+    at = next(draw) % len(hunks)
+    rows = [row for row, line in enumerate(hunks[at]) if row and not line.startswith('\\')]
+    if not rows:
+        return None
+    hunks[at] = hunks[at][:rows[-1]]
     return hunks
 
 
@@ -196,33 +267,35 @@ class Held:
 
 def patch_sample(draw):
     kinds, files, parts, wrong = set(), [], [], None
-    refuse = next(draw) % 5 == 0
+    fault = pick(draw, (None, None, None, 'refused', 'truncated'))
     for index in range(1 + next(draw) % 3):
         name = '%s%d.txt' % (pick(draw, ('a', 'b/c', 'd e')), index)
         lines = [pick(draw, WORDS) for _ in range(3 + next(draw) % 10)]
         newline = next(draw) % 4 != 0
-        new, hunks = edited(draw, lines, newline, kinds)
-        if refuse and wrong is None and spoiled(hunks, draw):
+        new, new_nl, hunks = edited(draw, lines, newline, kinds)
+        if fault and wrong is None and (spoiled if fault == 'refused' else cut_short)(hunks, draw):
             wrong = index
-        files.append((name, text_of(lines, newline), text_of(new, newline)))
+        files.append((name, text_of(lines, newline), text_of(new, new_nl)))
         parts.append(part_of(name, hunks))
     patch_text = ''.join(parts)
     if next(draw) % 4 == 0:
         patch_text, kinds = patch_text.replace('\n', '\r\n'), kinds | {'crlf'}
     kinds |= {'files'} if len(files) > 1 else set()
-    kinds |= {'refused'} if wrong is not None else set()
+    kinds |= {fault} if wrong is not None else set()
     tree, patch = Held({}, 'tree'), Held({}, 'third_party/p.patch')
     for name, old, _ in files:
         (tree / name).write_bytes(old.encode('utf-8'))
     patch.write_bytes(patch_text.encode('utf-8'))
-    return tree, patch, files, wrong, kinds
+    return tree, patch, files, (wrong, fault), kinds
 
 
-def patches(space, draw, where):
-    tree, patch, files, wrong, kinds = patch_sample(draw)
+def patches(space, draw, where, number):
+    tree, patch, files, (wrong, fault), kinds = patch_sample(draw)
     _, stop, _, _ = called(space['patched'], tree, patch)
-    faults = []
-    want = None if wrong is None else said('%s does not apply to %s' % (patch.as_posix(), files[wrong][0]))
+    faults, want = [], None
+    if wrong is not None:
+        text = 'does not apply to %s' if fault == 'refused' else 'has a hunk of %s that ends before its lines'
+        want = said('%s %s' % (patch.as_posix(), text % files[wrong][0]))
     if stop != want:
         faults.append('the stop is %r, not %r' % (stop, want))
     for index, (name, old, new) in enumerate(files):
@@ -243,14 +316,15 @@ def zip_bytes(members):
     return buffer.getvalue()
 
 
-def source_tree(draw, kinds):
-    if next(draw) % 4 == 0:
+def source_tree(draw, kinds, forced):
+    if next(draw) % 4 == 0 and not forced:
         kinds.add('target')
         tops = list(TARGETS)
         top, expr = pick(draw, tops), '{place}'
     else:
         tops = [pick(draw, ('pkg', 'lib-1.2'))]
-        top, expr = tops[0], tops[0] if next(draw) % 5 else None
+        top, expr = tops[0], pick(draw, (tops[0], tops[0], '{top}', None if not forced else tops[0]))
+    kinds |= {'top-variable'} if expr in ('{place}', '{top}') else set()
     files = {}
     for folder in tops:
         files[folder + '/name.txt'] = folder.encode('utf-8')
@@ -266,31 +340,34 @@ def source_patches(draw, files, top, expr, where, kinds):
         names = sorted(name for name in files if name.startswith(top + '/f'))
         name = pick(draw, names)
         lines = files[name].decode('utf-8').split('\n')[:-1]
-        new, hunks = edited(draw, lines, True, set())
+        new, new_nl, hunks = edited(draw, lines, True, set())
         inner = name[len(top) + 1:] if expr else name
         (where / ('p%d.patch' % index)).write_text(part_of(inner, hunks), encoding='utf-8', newline='\n')
-        files[name] = text_of(new, True).encode('utf-8')
+        files[name] = text_of(new, new_nl).encode('utf-8')
         made.append('p%d.patch' % index)
     kinds |= {'patched'} if made else set()
     return made
 
 
-def source_sample(draw, where, archives):
+def source_sample(draw, where, archives, forced):
     kinds, name = set(), pick(draw, ('sample', 'other'))
     proj = fresh(where / 'proj')
-    files, top, expr = source_tree(draw, kinds)
+    files, top, expr = source_tree(draw, kinds, forced)
     archive = zip_bytes([(path, data, 0o644) for path, data in sorted(files.items())])
     (proj / 'a.zip').write_bytes(archive)
     real = hashlib.sha256(archive).hexdigest()
-    missing = expr is not None and 'target' not in kinds and next(draw) % 6 == 0
+    missing = forced == 'top' or expr is not None and 'target' not in kinds and next(draw) % 6 == 0
     plain = dict(files)
     made = [] if missing else source_patches(draw, files, top, expr, proj, kinds)
-    digest = WRONG if next(draw) % 7 == 0 else real
-    source = {'name': name, 'url': 'a.zip' if next(draw) % 3 else (proj / 'a.zip').as_uri(), 'sha256': digest,
-              'into': '{build}/third_party/' + name, 'patches': made}
+    digest = WRONG if forced == 'maker' or next(draw) % 7 == 0 else real
+    variable = next(draw) % 3 == 0
+    kinds |= {'digest-variable'} if variable else set()
+    source = {'name': name, 'url': 'a.zip' if next(draw) % 3 else (proj / 'a.zip').as_uri(),
+              'sha256': '{digest}' if variable else digest, 'into': '{build}/third_party/' + name, 'patches': made}
     if expr is not None:
         source['top'] = 'nowhere' if missing else expr
-    values = {'root': proj.as_posix(), 'build': (proj / 'out').as_posix(), 'target': top, 'place': '{target}'}
+    values = {'root': proj.as_posix(), 'build': (proj / 'out').as_posix(), 'target': top, 'place': '{target}',
+              'top': top, 'digest': digest}
     config = {'source': [source], 'fetch': {'archives': archives.as_posix(), 'timeout': 5}}
     stamp = ' '.join([digest] + [hashlib.sha256((proj / one).read_bytes()).hexdigest() for one in made])
     sample = {'name': name, 'into': proj / 'out' / 'third_party' / name, 'files': files, 'plain': plain,
@@ -298,14 +375,14 @@ def source_sample(draw, where, archives):
     return config, values, sample, kinds
 
 
-def prior(draw, sample, kinds):
-    into, state = sample['into'], pick(draw, ('none', 'none', 'kept', 'stale'))
+def prior(draw, sample, kinds, forced):
+    into, state = sample['into'], 'none' if forced else pick(draw, ('none', 'none', 'kept', 'stale'))
     if state != 'none':
         into.mkdir(parents=True)
         (into / 'mark.txt').write_text('a file of an older fetch', encoding='utf-8')
         stale = sample['stamp'].split(' ')[0] if ' ' in sample['stamp'] else '0' * 64
         (into / 'fetched.txt').write_text(sample['stamp'] if state == 'kept' else stale, encoding='utf-8')
-    kinds.add(state)
+        kinds.add(state)
     return state
 
 
@@ -322,15 +399,23 @@ def source_want(sample, state, fetching):
     return None, dict(sample['files'], **{'fetched.txt': sample['stamp'].encode('utf-8')})
 
 
-def sources(space, draw, where):
-    fresh(where)
-    config, values, sample, kinds = source_sample(draw, where, where.parent.parent / 'archives')
-    state = prior(draw, sample, kinds)
-    fetching = next(draw) % 4 != 0
-    kinds |= {'unfetched'} if not fetching and state != 'kept' else set()
-    kinds |= {'maker'} if fetching and state != 'kept' and sample['digest'] != sample['real'] else set()
-    kinds |= {'top'} if fetching and state != 'kept' and sample['missing'] and sample['digest'] == sample['real'] \
+def source_kinds(sample, state, fetching, made):
+    live = fetching and state != 'kept'
+    kinds = {'unfetched'} if not fetching and state != 'kept' else set()
+    kinds |= {'maker'} if live and sample['digest'] != sample['real'] else set()
+    kinds |= {'top'} if live and sample['missing'] and sample['digest'] == sample['real'] else set()
+    kinds |= {'stale-patched'} if state == 'stale' and made and live and sample['digest'] == sample['real'] \
         else set()
+    return kinds
+
+
+def sources(space, draw, where, number):
+    fresh(where)
+    forced = {1: 'top', 2: 'maker'}.get(number)
+    config, values, sample, kinds = source_sample(draw, where, where.parent.parent / 'archives', forced)
+    state = prior(draw, sample, kinds, forced)
+    fetching = forced is not None or next(draw) % 4 != 0
+    kinds |= source_kinds(sample, state, fetching, config['source'][0]['patches'])
     before = tree_of(sample['into'])
     _, stop, _, _ = called(space['sources'], config, values, fetching)
     want, tree = source_want(sample, state, fetching)
@@ -386,7 +471,7 @@ def archive_want(state, part, name, data, digest, present):
     return None, lines, {name: data}
 
 
-def archives(space, draw, where):
+def archives(space, draw, where, number):
     fresh(where)
     kinds, name = set(), 'pkg%d.%s' % (next(draw) % 9, pick(draw, ('zip', 'tar.gz', 'tar.xz')))
     data = bytes(next(draw) % 256 for _ in range(20 + next(draw) % 200))
@@ -399,7 +484,8 @@ def archives(space, draw, where):
     if present:
         source.write_bytes(data)
     want, lines, files = archive_want(state, part, name, data, digest, present)
-    kinds.add({'none': 'fresh', 'archive': 'kept', 'changed': 'changed'}.get(state, 'part'))
+    kinds.add('kept' if state == 'archive' and digest == real else 'changed' if state in ('archive', 'changed')
+              else 'fresh' if state == 'none' else 'part')
     kinds |= {'rewrite'} if state in ('part', 'junk') and present and digest == real else set()
     kinds |= {'stops'} if want and 'stops at' in want else set()
     kinds |= {'maker'} if want and 'maker' in want else set()
@@ -445,7 +531,8 @@ def zipped(space, draw, where, kinds):
     space['Path'] = Recorded
     _, stop, _, _ = called(space['unpacked'], where / 'a.zip', out)
     space['Path'] = Path
-    kinds.add('zip-exec' if any(mode & 0o111 for _, _, mode in members) else 'zip-plain')
+    kinds |= {'zip-exec'} if any(mode & 0o111 for _, _, mode in members) else set()
+    kinds |= {'zip-plain'} if any(not mode & 0o111 for _, _, mode in members) else set()
     faults = [] if stop is None else ['the stop is %r' % stop]
     for name, data, mode in members:
         if not (out / name).is_file() or (out / name).read_bytes() != data:
@@ -497,10 +584,10 @@ def tarred(space, draw, where, kinds):
     return faults
 
 
-def unpack(space, draw, where):
+def unpack(space, draw, where, number):
     fresh(where)
     kinds = set()
-    if next(draw) % 2:
+    if number % 2:
         return zipped(space, draw, where, kinds), kinds
     return tarred(space, draw, where, kinds), kinds
 
@@ -510,20 +597,20 @@ class Ran:
         self.stdout, self.returncode = stdout, 0
 
 
-def zig_sample(draw, where, kinds):
+def zig_sample(draw, where, kinds, forced):
     folder = fresh(where / 'zig')
     pinned = {'a': {'sha256': 'a' * 64}, 'b': {'sha256': 'b' * 64}}
     zig = {'folder': folder.as_posix(), 'version': '0.9.%d' % (next(draw) % 3), 'archives': pinned}
-    stamp = pick(draw, ('none', 'other', 'a', 'b'))
+    stamp = 'a' if forced else pick(draw, ('none', 'other', 'a', 'b'))
     if stamp != 'none':
         (folder / 'fetched.txt').write_text('c' * 64 if stamp == 'other' else stamp * 64, encoding='utf-8')
-    place = pick(draw, ('none', 'one', 'one', 'deep'))
+    place = 'one' if forced else pick(draw, ('none', 'one', 'one', 'deep'))
     name = pick(draw, ('zig', 'zig.exe'))
     binary = folder / 'zig-x' / name if place == 'one' else folder / 'zig-x' / 'bin' / name
     if place != 'none':
         binary.parent.mkdir(parents=True)
         binary.write_bytes(b'')
-    said_version = zig['version'] if next(draw) % 4 else '0.0.1'
+    said_version = zig['version'] if next(draw) % 4 and not forced else '0.0.1'
     good = stamp in ('a', 'b') and place == 'one' and said_version == zig['version']
     kinds.add('zig-found' if good else 'zig-none' if stamp == 'none' else 'zig-other' if stamp == 'other'
               else 'zig-place' if place != 'one' else 'zig-version')
@@ -547,10 +634,10 @@ def llvm_sample(draw, where, kinds):
     return llvm, clang.parent.as_posix() if good else None
 
 
-def found(space, draw, where):
+def found(space, draw, where, number):
     fresh(where)
     kinds, faults = set(), []
-    zig, version, want = zig_sample(draw, where, kinds)
+    zig, version, want = zig_sample(draw, where, kinds, number == 1)
     space['subprocess'] = type('Fake', (), {'run': staticmethod(lambda *a, **k: Ran(version + '\n'))})
     got, stop, _, _ = called(space['zig_found'], zig)
     space['subprocess'] = __import__('subprocess')
@@ -572,7 +659,7 @@ def checked(space, rule, seeds, work):
     for seed in seeds:
         draw, lines = drawn(seed), []
         for number in range(SAMPLES[rule]):
-            faults, kinds = RULES[rule](space, draw, work / ('s%d' % seed) / str(number))
+            faults, kinds = RULES[rule](space, draw, work / ('s%d' % seed) / str(number), number)
             for kind in kinds:
                 reach[kind] = reach.get(kind, 0) + 1
             lines += ['sample %d: %s' % (number, fault) for fault in faults]
