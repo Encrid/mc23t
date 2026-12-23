@@ -30,6 +30,6 @@ name = "the packs of the parts"
 run = ["{python}", "{root}/.toolchain/tests/data/parts/order.py", "{root}", "{root}/.toolchain/tests/data/parts/uses", "{case}"]
 claims = { status = 0 }
 rows = [
-    { name = "each pack uses the same folder, so it takes the objects before it", in = "kept", claims = { line = ["the packs use 1 folder: yes"] }, false = "own-folder" },
+    { name = "each pack uses the same folder", in = "kept", claims = { line = ["the packs use 1 folder: yes"] }, false = "own-folder" },
     { name = "a pack finds no file that a run before it left", in = "kept", claims = { line = ["each pack starts with third_party only: yes"] }, false = "left-files" },
 ]

@@ -11,6 +11,7 @@ The section ends at the next heading of level 2. A missing command gives the fau
 | Function | What it does |
 | --- | --- |
 | `faults(root, paths, targets, every)` | Gives the faults of the matrix of each workflow. |
+| `targeted(text)` | Gives the keys `target` and `gates` of each row of a matrix that names a target. |
 | `job_faults(path, text)` | Gives the faults of the gates of the jobs of a workflow: *The jobs of ci.yml*. |
 | `command_of(text)` | Gives the words of a command before the first word that holds `$`, `"`, `<` or a backtick. |
 | `words_of(command)` | Gives the sorted words of a command. Thus the order of its words does not count. |

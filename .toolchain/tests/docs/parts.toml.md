@@ -14,6 +14,6 @@ In `uses`, `b` uses `a`. In `alone`, `b` uses no part. The project `none` has no
 | each part packs alone | The pack of `b` alone in `uses` builds `a.txt` too: `no fault in 2 parts`. | The project `alone`. |
 | a part that needs a part that its uses does not name | In `alone`, the pack of the whole project passes, but the pack of `b` alone does not build `a.txt`: `b: the pack of the part alone fails: build.py: `, and `a.txt is not there, and b.txt is linked with it`. No line names `a`. | The project `uses`. |
 | a project with no part | The project `none`: `no fault in 0 parts`. | The project `uses`. |
-| each pack uses the same folder, so it takes the objects before it | 3 packs have 1 `--out`. | Each part has a folder of its own. |
+| each pack uses the same folder | 3 packs have 1 `--out`. | Each part has a folder of its own. |
 | a pack finds no file that a run before it left | The folder of each pack holds only `third_party` when the pack starts. | The folder is not emptied. |
 | a build folder with no third_party stops | The build folder has no `third_party`: `third_party is not there: run fetch first`. | The folder is there. |

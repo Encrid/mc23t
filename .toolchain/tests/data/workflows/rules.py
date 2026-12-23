@@ -21,10 +21,12 @@ CUTS = {'no-order': ('return tuple(sorted(command.split()))', 'return tuple(comm
         'no-lost': ('for gate in steps if gate not in gates]', 'for gate in []]'),
         'no-twice': ('if gates.count(gate) > 1]', 'if False]'),
         'no-step': ('if gate not in steps]', 'if False]'),
-        'no-bare': ('in TARGET.findall(row.group()):', 'in TARGET.findall(row.group()) if GATES.search(row.group()) else []:'),
-        'one-job': ("jobs.setdefault(target, []).extend(' '.join(GATES.findall(row.group())).split())",
-                    "jobs[target] = ' '.join(GATES.findall(row.group())).split()"),
-        'target-first': ("GATES = re.compile(r'^ *(?:- )?gates", "GATES = re.compile(r'^ *gates")}
+        'no-bare': ("if 'target' in row]", "if 'target' in row and 'gates' in row]"),
+        'one-job': ("jobs.setdefault(row['target'], []).extend(row.get('gates', '').split())",
+                    "jobs[row['target']] = row.get('gates', '').split()"),
+        'target-first': ("KEY = r'^%s(?:- |  )(target|gates)", "KEY = r'^%s(?:- (?=target)|  )(target|gates)"),
+        'no-gap': (r'(?:\1  .*|[ \t]*(?:#.*)?$)', r'\1  .*'),
+        'each-target': (r"KEY = r'^%s(?:- |  )", r"KEY = r'^%s(?:- | +)")}
 
 
 def drawn(seed):
@@ -137,6 +139,13 @@ def row_of(keys):
     return [('            ' if at else '          - ') + key for at, key in enumerate(keys)]
 
 
+def parted_by(draw, lines, kinds):
+    if next(draw) % 4 == 0:
+        lines.insert(len(lines) - 1, ['', '# a note', '    # a note'][next(draw) % 3])
+        kinds.add('gap')
+    return lines
+
+
 def laid(draw):
     steps = sorted({pick(draw, NAMES) for _ in range(1 + next(draw) % 5)})
     kinds, lines, lost, twice, ghosts = set(), ['jobs:', '  gate:', '      matrix:', '        include:'], [], [], []
@@ -149,19 +158,22 @@ def laid(draw):
         for job in jobs:
             keys = shuffled(draw, ['target: ' + target, 'runner: r', 'gates: ' + ' '.join(job)])
             kinds |= {'gates-first'} if keys[0].startswith('gates') else set()
-            lines += row_of(keys)
+            lines += parted_by(draw, row_of(keys), kinds)
         ghosts += ['w.yml: no step runs the gate ghost of ' + target] if 'ghost' in gates else []
         lost += ['w.yml: no job of %s runs the gate %s' % (target, gate) for gate in steps if gate not in gates]
         twice += ['w.yml: %s runs the gate %s %d times' % (target, gate, gates.count(gate)) for gate in steps
                   if gates.count(gate) > 1]
     lines += ['    steps:'] + ["      - if: ${{ contains(steps.scope.outputs.gates, '%s') }}" % gate for gate in steps]
+    if next(draw) % 2:
+        lines += ['      - uses: a/b', '        with:', '          target: none']
+        kinds.add('with')
     kinds |= ({'lost'} if lost else set()) | ({'twice'} if twice else set())
     kinds |= set() if lost + twice + ghosts else {'whole'}
     return NEW.join(lines) + NEW, sorted(lost + twice + ghosts), kinds
 
 
 def laid_checked(faults, seeds):
-    reach, failed = dict.fromkeys(('split', 'ghost', 'lost', 'twice', 'whole', 'bare', 'gates-first'), 0), 0
+    reach, failed = dict.fromkeys(('split', 'ghost', 'lost', 'twice', 'whole', 'bare', 'gates-first', 'gap', 'with'), 0), 0
     for seed in seeds:
         draw, lines = drawn(seed), []
         for _ in range(64):
