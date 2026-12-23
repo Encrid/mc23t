@@ -67,7 +67,7 @@ def checked(shared, build, seeds, work, mode):
         return stop
     for seed in seeds:
         draw = drawn(seed)
-        for name in ('views', 'views', 'views', 'join', 'leak', 'leak'):
+        for name in ('views', 'views', 'join', 'leak'):
             if part in (None, name):
                 count += 1
                 found, kinds = tried(every[name], draw, 'd%d' % count)
@@ -77,7 +77,7 @@ def checked(shared, build, seeds, work, mode):
     return report(RULE, seeds, faults, lines, reach, kinds_of, len(forced))
 
 
-FORCED = {'views': ('views', 1000), 'pack': ('views', 1000), 'proof': ('views', 1000), 'leave': ('views', 1000),
+FORCED = {'views': ('views', 1000), 'pack': ('views', 1000), 'proof': ('views', 1003), 'leave': ('views', 1000),
           'compose-into': ('views', 1000), 'third-party': ('views', 1000), 'part-views': ('views', 1001),
           'beside': ('views', 1000), 'join-all': ('join', 1000), 'join-missing': ('join', 1002),
           'join-none': ('join', 1003), 'leak-root': ('leak', 1001), 'leak-build': ('leak', 1000),

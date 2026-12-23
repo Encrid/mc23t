@@ -3,28 +3,27 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import argparse
 import os
-import pickle
+import re
 import sys
-import tomllib
 import types
 from pathlib import Path
 
 from rule_base import FREE, ZIG, drawn, early, forced_lines, pick, report, stopped, tried
+from rule_front import toolchain_of
 
 RULE = 'the values'
-PARSED = {}
 S = 'shared'
 B = 'build'
 CUTS = {'no-debug-folder': (S, "('-debug' if args.debug else '')", "''"),
         'no-toolchain': (S, "'toolchain': (HERE / '.toolchain').as_posix()",
                             "'toolchain': (args.root / '.toolchain').as_posix()"),
+        'no-sanitize-folder': (S, "('-sanitize' if getattr(args, 'sanitize', False) else '')", "''"),
         'no-debug-values': (S, "        values.update(config.get('debug', {}))", '        pass'),
         'no-set': (S, '        values[name] = value', '        pass'),
         'jobs-floor': (S, 'return max(1, min(most, os.cpu_count() or 1, most if free is None else free // each))',
                        'return min(most, os.cpu_count() or 1, most if free is None else free // each)'),
         'jobs-free': (S, 'most if free is None else free // each', 'most'),
         'jobs-memory': (S, 'isinstance(each, int) and not isinstance(each, bool) and each > 0', 'True'),
-        'free-parse': (S, 'int(said) if said.isdigit() else die(', 'int(said) if True else die('),
         'cache-whole': (B, 'str(path.relative_to(root) if path.is_relative_to(root) else path)', 'str(path)'),
         'sdk-host': (S, "if platform.system() != 'Darwin':", 'if False:'),
         'sdk-start': (S, "    except OSError:\n        return None, 'xcrun did not start'",
@@ -52,8 +51,8 @@ CUTS = {'no-debug-folder': (S, "('-debug' if args.debug else '')", "''"),
         'path-folder': (B, "(artifact.get('folder'), artifact['name'])", "(artifact['name'],)"),
         'path-name': (B, ".upper().replace('-', '_')", '.upper()')}
 PARTS = {'no-variable-check': 'expand', 'no-config': 'config', 'no-debug-folder': 'values', 'no-toolchain': 'values',
-         'no-debug-values': 'values', 'no-set': 'values',
-         'jobs-floor': 'jobs', 'jobs-free': 'jobs', 'jobs-memory': 'jobs', 'free-parse': 'free', 'cache-whole': 'cache',
+         'no-debug-values': 'values', 'no-sanitize-folder': 'values', 'no-set': 'values',
+         'jobs-floor': 'jobs', 'jobs-free': 'jobs', 'jobs-memory': 'jobs', 'cache-whole': 'cache',
          'sdk-host': 'sdk', 'sdk-start': 'sdk', 'sdk-path': 'sdk', 'no-unset': 'expand', 'no-splice': 'expand',
          'no-list-check': 'expand', 'no-recurse': 'expand', 'no-subfolders': 'config', 'no-list-join': 'config',
          'no-clash': 'config', 'no-local': 'config', 'no-targets': 'config', 'no-unknown-target': 'config',
@@ -61,17 +60,17 @@ PARTS = {'no-variable-check': 'expand', 'no-config': 'config', 'no-debug-folder'
          'no-variants': 'path', 'path-folder': 'path', 'path-name': 'path'}
 FORCED = {'debug': ('values', 3), 'sanitize': ('values', 4), 'out-given': ('values', 1), 'out-default': ('values', 2),
           'set': ('values', 1), 'jobs-1': ('jobs', 11), 'jobs-free': ('jobs', 19), 'jobs-most': ('jobs', 1),
-          'memory-bad': ('jobs', 2), 'free-digits': ('free', 2), 'free-bad': ('free', 1), 'cache-in': ('cache', 1),
+          'memory-bad': ('jobs', 2), 'cache-in': ('cache', 1),
           'cache-out': ('cache', 34), 'sdk-linux': ('sdk', 1), 'sdk-path': ('sdk', 23), 'sdk-empty': ('sdk', 17),
           'sdk-failed': ('sdk', 19), 'sdk-gone': ('sdk', 21), 'splice': ('expand', 9), 'joined': ('expand', 4),
           'list-in-text': ('expand', 25), 'no-variable': ('expand', 1), 'unset': ('expand', 2),
           'nested': ('expand', 6), 'config-sub': ('config', 2), 'config-list': ('config', 2),
           'config-clash': ('config', 1), 'toolchain-clash': ('config', 6), 'local': ('config', 3),
           'no-targets': ('config', 70), 'unknown-target': ('config', 5), 'twice-target': ('config', 38),
-          'config-valid': ('config', 2), 'tag-project': ('tag', 8), 'tag-part': ('tag', 1), 'tag-bad': ('tag', 3),
+          'config-valid': ('config', 2), 'tag-project': ('tag', 8), 'tag-part': ('tag', 1), 'tag-bad': ('tag', 1000),
           'module-default': ('path', 1), 'variant': ('path', 2), 'path-folder': ('path', 3), 'path-dash': ('path', 3)}
 KINDS = ('debug', 'sanitize', 'out-given', 'out-default', 'set', 'jobs-1', 'jobs-free', 'jobs-most',
-         'memory-bad', 'free-digits', 'free-bad', 'cache-in', 'cache-out', 'sdk-linux', 'sdk-path', 'sdk-empty',
+         'memory-bad', 'cache-in', 'cache-out', 'sdk-linux', 'sdk-path', 'sdk-empty',
          'sdk-failed', 'sdk-gone', 'splice', 'joined', 'list-in-text', 'no-variable', 'unset', 'nested',
          'config-sub', 'config-list', 'config-clash', 'toolchain-clash', 'local', 'no-targets', 'unknown-target',
          'twice-target', 'config-valid', 'tag-project', 'tag-part', 'tag-bad', 'module-default', 'variant',
@@ -80,12 +79,6 @@ KINDS = ('debug', 'sanitize', 'out-given', 'out-default', 'set', 'jobs-1', 'jobs
 
 def fail(kinds, got, want, what):
     return ([] if got == want else ['%s gives %r, not %r' % (what, got, want)]), kinds
-
-
-def toolchain_of(root):
-    if root not in PARSED:
-        PARSED[root] = pickle.dumps(tomllib.loads((root / '.toolchain' / 'toolchain.toml').read_text(encoding='utf-8')))
-    return pickle.loads(PARSED[root])
 
 
 def values_case(shared, draw, here):
@@ -111,6 +104,14 @@ def values_case(shared, draw, here):
     return fail(kinds | ({'set'} if sets else set()), have, want, 'variables of %s %r' % (target, vars(args)))
 
 
+JOB_MEMORY = [0]
+
+
+def job_memory_of(here):
+    text = (here / '.toolchain' / 'docs' / 'toolchain.toml.md').read_text(encoding='utf-8')
+    return int(re.search(r'\| `job_memory` \|[^|]*The default is ([0-9]+)', text).group(1))
+
+
 def jobs_case(shared, draw):
     most, free = 1 + next(draw) % 16, pick(draw, [None, 0, 1 << 30, 3 << 30, 3 << 30, 64 << 30])
     memory = pick(draw, [None, None, 1 << 30, 0, -1, 'x', True])
@@ -118,7 +119,7 @@ def jobs_case(shared, draw):
     shared.free_memory = lambda: free
     stop, got, _ = stopped(shared.jobs_of, config, most)
     shared.free_memory = lambda: FREE
-    each, cpu = 3 << 29 if memory is None else memory, os.cpu_count() or 1
+    each, cpu = JOB_MEMORY[0] if memory is None else memory, os.cpu_count() or 1
     if not (isinstance(each, int) and not isinstance(each, bool) and each > 0):
         return fail({'memory-bad'}, stop, 'build.py: [build] job_memory is a count of bytes above 0', 'jobs_of')
     share = most if free is None else free // each
@@ -127,30 +128,22 @@ def jobs_case(shared, draw):
     return fail({kind}, (stop, got), (None, want), 'jobs_of(%d) with %r free and %r each' % (most, free, memory))
 
 
-def free_case(shared, draw):
-    text = pick(draw, ['0', '123', str(next(draw) % 100000), 'lots', '', '-1', '1.5'])
-    old = os.environ.get('C23_FREE_MEMORY')
-    os.environ['C23_FREE_MEMORY'] = text
-    try:
-        stop, got, _ = stopped(shared.REAL['free_memory'])
-    finally:
-        os.environ.pop('C23_FREE_MEMORY') if old is None else os.environ.update(C23_FREE_MEMORY=old)
-    if text.isascii() and text.isdigit():
-        return fail({'free-digits'}, (stop, got), (None, int(text)), 'the free memory %r' % text)
-    want = 'build.py: C23_FREE_MEMORY is %s, and it must be a count of bytes' % text
-    return fail({'free-bad'}, (stop, got), (want, None), 'the free memory %r' % text)
-
-
 def cache_case(build, draw, here):
     root = pick(draw, [here, here / 'other', here.parent])
     cache = pick(draw, ['build/zig-cache', 'build/c%d' % (next(draw) % 9)])
     given = pick(draw, [None, None, here / 'g'])
     stop, got, _ = stopped(build.caches_of, {'build': {'cache': cache}}, root, given)
     places = {'ZIG_GLOBAL_CACHE_DIR': given or here / cache / 'global', 'ZIG_LOCAL_CACHE_DIR': here / cache / 'local'}
-    want = {name: str(path.resolve().relative_to(root.resolve())) if path.resolve().is_relative_to(root.resolve())
-            else str(path.resolve()) for name, path in places.items()}
     inside = places['ZIG_LOCAL_CACHE_DIR'].resolve().is_relative_to(root.resolve())
-    return fail({'cache-in' if inside else 'cache-out'}, (stop, got), (None, want), 'caches_of %s' % root)
+    kinds = {'cache-in' if inside else 'cache-out'}
+    if stop is not None or not isinstance(got, dict) or set(got) != set(places):
+        return ['caches_of %s gives %r and %r' % (root, stop, got)], kinds
+    faults = ['caches_of %s gives %s for %s, not a path to %s' % (root, got[name], name, place)
+              for name, place in places.items() if (root / got[name]).resolve() != place.resolve()]
+    faults += ['caches_of %s gives %s for %s, and it is %s' % (root, got[name], name, 'whole' if Path(got[name])
+               .is_absolute() else 'from the root') for name, place in places.items()
+               if Path(got[name]).is_absolute() == place.resolve().is_relative_to(root.resolve())]
+    return faults, kinds
 
 
 def sdk_case(shared, draw, here):
@@ -168,8 +161,8 @@ def sdk_case(shared, draw, here):
     try:
         config = toolchain_of(here)
         args = argparse.Namespace(root=here, out=here / 'build', debug=False, sanitize=False, set=[])
-        stated = shared.variables(config, args, 'x86_64-linux-gnu', ZIG)
-        stop, got, _ = stopped(lambda: shared.expand('{macos_sdk}', stated))
+        stop, got, _ = stopped(lambda: shared.expand('{macos_sdk}', shared.variables(config, args, 'x86_64-linux-gnu',
+                                                                                     ZIG)))
     finally:
         shared.platform, shared.subprocess = old
         shared.macos_sdk = lambda: (None, 'this host is not a Mac')
@@ -335,7 +328,7 @@ def path_case(build, draw):
 
 def cases(shared, build, here, work, toolchain):
     return {'values': lambda draw, n: values_case(shared, draw, here), 'jobs': lambda draw, n: jobs_case(shared, draw),
-            'free': lambda draw, n: free_case(shared, draw), 'cache': lambda draw, n: cache_case(build, draw, here),
+            'cache': lambda draw, n: cache_case(build, draw, here),
             'sdk': lambda draw, n: sdk_case(shared, draw, here), 'expand': lambda draw, n: expand_case(shared, draw),
             'config': lambda draw, n: config_case(shared, draw, here, work / n, toolchain),
             'tag': lambda draw, n: tag_case(shared, draw), 'path': lambda draw, n: path_case(build, draw)}
@@ -343,6 +336,7 @@ def cases(shared, build, here, work, toolchain):
 
 def checked(shared, build, seeds, work, mode):
     here = Path(sys.argv[1]).resolve()
+    JOB_MEMORY[0] = job_memory_of(here)
     every, faults, reach, count = cases(shared, build, here, work, toolchain_of(here)), {}, {}, 0
     every = {name: case for name, case in every.items() if PARTS.get(mode, name) == name}
     forced = {kind: place for kind, place in FORCED.items() if place[0] in every}
@@ -352,7 +346,7 @@ def checked(shared, build, seeds, work, mode):
         return stop
     for seed in seeds:
         draw = drawn(seed)
-        for _ in range(4):
+        for _ in range(6):
             count += 1
             for name, case in every.items():
                 found, kinds = tried(case, draw, 'c%d' % count)

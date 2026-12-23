@@ -1,0 +1,20 @@
+[project]
+name = "p"
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+
+[[artifact]]
+name = "word.txt"
+kind = "file"
+sources = ["data/word.txt"]
+
+[[artifact]]
+name = "show"
+kind = "program"
+sources = ["src/show.c"]
+include = ["src"]
+inputs = ["{out}/word.txt"]
+
+[[artifact]]
+name = "kept"
+kind = "program"
+sources = ["src/kept.c"]

@@ -27,15 +27,13 @@ def main():
     sys.path.insert(0, str(tools))
     __import__('shared')
     family = __import__('rule_' + rule)
-    kept, runs = None, 0
+    found = {}
     for number, line in enumerate(sys.stdin, 1):
         mode = line.strip()
         print('row %d:' % number)
-        if mode != 'kept' or kept is None:
-            runs += 1
-            lines = answer(family, tools, seeds, work / str(runs), mode)
-            kept = lines if mode == 'kept' else kept
-        print('\n'.join(kept if mode == 'kept' else lines))
+        if mode not in found:
+            found[mode] = answer(family, tools, seeds, work / str(len(found) + 1), mode)
+        print('\n'.join(found[mode]))
         print('row %d done' % number, flush=True)
 
 

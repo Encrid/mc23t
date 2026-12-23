@@ -51,12 +51,10 @@ def imports(path):
 
 
 def main():
-    mode, root, out, name, project = sys.argv[1:6]
+    root, out, name, project = sys.argv[1:5]
     dll = built(root, out, project) / (name + '.dll')
-    if mode == 'size':
-        print('%s.dll: %s' % (name, 'under 16 KB' if dll.stat().st_size < 16384 else '16 KB or more'))
-    else:
-        print('\n'.join(imports(dll)))
+    print('%s.dll: %s' % (name, 'under 16 KB' if dll.stat().st_size < 16384 else '16 KB or more'))
+    print('\n'.join(imports(dll)))
 
 
 if __name__ == '__main__':

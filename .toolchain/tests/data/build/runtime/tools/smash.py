@@ -35,7 +35,7 @@ def main():
     if mode == 'guard':
         print(guards(folder, exe, sys.argv[6]))
     else:
-        print(stops(folder, exe, mode, sys.argv[6]))
+        print('\n'.join(stops(folder, exe, where, sys.argv[6]) for where in ('program', 'library')))
 
 
 if __name__ == '__main__':

@@ -200,6 +200,3 @@ For example, the check of the commits gives `items='commits'`, and writes `no fa
 On Windows, `free_memory` gives the least of the free physical memory and of the free commit of `GlobalMemoryStatusEx`.
 On Linux, it gives `MemAvailable` of `/proc/meminfo`. On macOS, it gives the free, inactive, speculative and purgeable pages of `vm_stat`.
 It gives nothing on another system.
-
-When the variable `C23_FREE_MEMORY` holds a count of bytes, `free_memory` gives that count, so a case can set the free memory.
-If the variable holds something else, the tool stops: `C23_FREE_MEMORY is <value>, and it must be a count of bytes`.

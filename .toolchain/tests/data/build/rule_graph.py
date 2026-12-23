@@ -42,12 +42,17 @@ CUTS = {'tests-built': (B, 'config, values, built = build(args, tests=False)',
         'graph-always': (B, "    if not graph.is_file() or graph.read_text(encoding='utf-8') != text:", '    if True:'),
         'wait-all': (B, '    args += objects\n',
                      "    args += objects + [arg('made', 'a%d' % (index - 1))] * (index > 0)\n"),
-        'stage-twice': (B, ' and (stage, output) not in moves\n                and (not output', ' and (not output'),
+        'stage-twice': (B, ' and stage not in [one for one, _ in moves]\n                and (not output',
+                        ' and (not output'),
+        'spec-unstamped': (B, "'unstamped': artifact.get('unstamped', False)", "'unstamped': False"),
+        'spec-unset': (B, "'unset': shared.UNSET,", "'unset': {},"),
+        'stage-text': (B, 'stage not in [one for one, _ in moves]', '(stage, output) not in moves'),
         'hides-always': (B, "    if any('{flags}' in command and '{inputs}' not in command for command in commands):",
                          '    if True:')}
 KINDS = ('built-main', 'built-tests', 'again', 'staged-move', 'made-source', 'link-made', 'link-file', 'unlinked',
          'input-folder', 'self-input', 'hid-plain', 'test-skipped', 'parts-order', 'part-filter', 'part-needed',
-         'target-other', 'shipped-same', 'runtime', 'forced-made', 'staged-same')
+         'target-other', 'shipped-same', 'runtime', 'forced-made', 'staged-same', 'staged-dotted',
+         'spec-unstamped')
 
 
 def one_case(shared, build, root, work, entry):
@@ -57,6 +62,7 @@ def one_case(shared, build, root, work, entry):
         if entry == 'again':
             for one in config['artifact']:
                 one.pop('test', None)
+                one.pop('folder', None) if one.get('folder') == 'sub/..' else None
             args = [arg for arg in args if arg != '--pack']
             found = rule_front.again_faults(shared, build, config, args, root, folder)
             return found, rule_front.graph_kinds(config, args, 'main') - {'built-main', 'test-skipped'} | {'again'}
@@ -98,12 +104,14 @@ PARTS = {'tests-built': ('test-skipped',), 'no-rank': ('parts-order',), 'no-need
          'no-runtime': ('runtime',), 'forced-prefix': ('hid-plain',), 'clash-parts': ('shipped-same',),
          'no-self': ('self-input',), 'spec-always': ('again',), 'spec-jobs': ('again',), 'spec-values': ('again',),
          'graph-always': ('again',), 'wait-all': ('link-file',), 'hides-always': ('forced-made',),
-         'stage-twice': ('staged-same',)}
+         'stage-twice': ('staged-same',), 'stage-text': ('staged-dotted',),
+         'spec-unstamped': ('spec-unstamped',), 'spec-unset': ('built-main',)}
 FORCED = {'built-main': ('main', 1000), 'built-tests': ('tests', 1000), 'again': ('again', 1000),
-          'staged-move': ('main', 1002), 'made-source': ('main', 1000), 'link-made': ('main', 1002),
+          'staged-move': ('main', 1002), 'made-source': ('main', 1001), 'link-made': ('main', 1003),
           'link-file': ('main', 1001), 'unlinked': ('tests', 1005), 'input-folder': ('main', 1003),
           'self-input': ('again', 1003), 'hid-plain': ('main', 1004), 'test-skipped': ('main', 1001),
           'parts-order': ('main', 1001), 'part-filter': ('main', 1020), 'part-needed': ('main', 1004),
-          'target-other': ('main', 1001), 'shipped-same': ('main', 1001), 'runtime': ('main', 1002),
+          'target-other': ('main', 1005), 'shipped-same': ('main', 1001), 'runtime': ('main', 1002),
           'forced-made': ('main', 1025),
-          'staged-same': ('main', 1043)}
+          'staged-same': ('main', 1043),
+          'staged-dotted': ('main', 1043), 'spec-unstamped': ('main', 1003)}

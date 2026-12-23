@@ -1,9 +1,9 @@
 # .toolchain/tests/cases/build.toml
 
 The group `build` checks `.toolchain/tools/build.py`, and the parts of `.toolchain/tools/shared.py` that the tools share.
-5 rule cases check the logic of the tools with generated inputs, and with no zig.
+5 rule cases check the logic of the tools with generated inputs, and with no zig. The last case, on the modules of the tools, is a rule case too.
 The other cases run `build.py` or `test.py` on a project in `.toolchain/tests/data/build`, with the output in `{case}/out`.
-They keep 1 end-to-end build for each path that only zig shows.
+They keep 1 end-to-end build for each path that only zig shows, and 1 second build of a changed project.
 The cases of the options, of the report and of the files of a project run a short Python program that calls `shared`.
 
 ## The rule cases
@@ -24,7 +24,8 @@ Each rule writes `seed <n>: <rule>: <fault>` for each fault, and `<rule>: 8 seed
 It writes `the reach of <kind>: <n>` for each kind of input, and the faults of its forced inputs.
 A forced input is a fixed seed that gives 1 kind, so each kind runs on each machine.
 It writes `the forced inputs of <rule>: <n>, <k> fail`.
-A row with a cut runs only the inputs that the cut can change, so the false rows of `--break` stay fast.
+A row with a cut of the values, the refusals, the graph or the deliverable runs only the inputs that the cut can change.
+Thus the false rows of `--break` stay fast. A row with a cut of the steps runs each input.
 
 `.toolchain/tests/data/build/rule_front.py` makes a project for `build.py` from a seed, and gives the model of its graph.
 A project has 1 to 3 artifacts of the kinds `file`, `cc` and `hid`, the file `gen.h` that a step makes, and parts or no parts.
@@ -33,7 +34,7 @@ The kind `hid` has steps with `{flags}` and no `{inputs}`.
 
 | Rule | File | Its inputs |
 | --- | --- | --- |
-| the values | `rule_values.py` | Values, jobs, free memory, the cache of zig, the SDK of macOS, texts with variables, files of config, tags and the macros of paths. |
+| the values | `rule_values.py` | Values, jobs, the cache of zig, the SDK of macOS, texts with variables, files of config, tags and the macros of paths. |
 | the steps | `rule_steps.py` | Kinds with the steps `copy`, `rename`, `section`, `contains`, `cwd` and `run`, which `build_one` does, and counts for `leb`. |
 | the refusals | `rule_refusals.py` | A fault of a project or of a run. The rule checks the text of the stop, and that no stage after the fault writes a file. |
 | the graph | `rule_graph.py` | Builds of a project, of its tests and of the same project 3 times. It checks the graph, the commands of zig, the moves and the specs. |
@@ -50,21 +51,21 @@ The rule case of the values has a row for each cut of `rule_values.py`.
 | --- | --- | --- |
 | `no-variable-check` | `shared.py` | a variable that has no value stops the build |
 | `no-config` | `shared.py` | the files of .toolchain/config merge into the config |
-| `no-debug-folder` | `shared.py` | a build for debugging writes into the folder of the target with -debug |
+| `no-debug-folder` | `shared.py` | the output folder is --out or build, and a build for debugging writes into the folder of the target with -debug |
+| `no-sanitize-folder` | `shared.py` | a build with sanitizers writes into the folder of the target with -sanitize |
 | `no-toolchain` | `shared.py` | the variable toolchain names the toolchain of the tools |
 | `no-debug-values` | `shared.py` | a build for debugging takes the values of [debug] |
 | `no-set` | `shared.py` | --set gives a variable its value |
 | `jobs-floor` | `shared.py` | a run with no free memory runs 1 job |
-| `jobs-free` | `shared.py` | the free memory divides the jobs |
+| `jobs-free` | `shared.py` | the free memory divides the jobs, and jobs is the most |
 | `jobs-memory` | `shared.py` | a job_memory that is not a count of bytes above 0 is refused |
-| `free-parse` | `shared.py` | a free memory that is not a count of bytes is refused |
-| `cache-whole` | `build.py` | the cache of zig is a path from the folder of the project |
+| `cache-whole` | `build.py` | the cache of zig is a path from the folder of the project, or a whole path outside it |
 | `sdk-host` | `shared.py` | the SDK of macOS on a host that is not a Mac is refused |
 | `sdk-start` | `shared.py` | an xcrun that does not start is refused |
 | `sdk-path` | `shared.py` | an xcrun that fails or gives no path is refused, and the path of xcrun is the SDK |
 | `no-unset` | `shared.py` | a variable with no value gives the reason of the variable |
 | `no-splice` | `shared.py` | a list variable as an item gives its items |
-| `no-list-check` | `shared.py` | a list variable inside a text is refused |
+| `no-list-check` | `shared.py` | a list variable inside a text is refused, and with a separator it joins |
 | `no-recurse` | `shared.py` | a variable in the value of a variable expands too |
 | `no-subfolders` | `shared.py` | a file in a folder of .toolchain/config merges too |
 | `no-list-join` | `shared.py` | a list of tables in 2 files joins |
@@ -74,7 +75,7 @@ The rule case of the values has a row for each cut of `rule_values.py`.
 | `no-unknown-target` | `shared.py` | a target in [project] targets that the toolchain does not have is refused |
 | `no-twice-target` | `shared.py` | a target 2 times in [project] targets is refused |
 | `tag-form` | `shared.py` | a tag that is not the tag of a release is refused |
-| `tag-part` | `shared.py` | the tag of a part names the part |
+| `tag-part` | `shared.py` | the tag of a part names the part, and the tag of the project names no part |
 | `no-defaults` | `build.py` | a module gets the defaults of [module] |
 | `no-variants` | `build.py` | a variant of a module is a module too |
 | `path-folder` | `build.py` | the path of a library starts from its folder |
@@ -89,13 +90,13 @@ The rule case of the steps has a row for each cut of `rule_steps.py`.
 | `no-contains` | `build.py` | a step with contains stops the build when the output does not hold the text |
 | `no-section` | `build.py` | a step with section adds the section with its name and its leb128 size |
 | `no-unstamped` | `build.py` | an unstamped artifact gets no section |
-| `leb-short` | `build.py` | a count of 128 or more takes more than 1 byte of leb128 |
+| `leb-short` | `build.py` | a count under 128 takes 1 byte of leb128, and a count of 128 or more takes more |
 | `no-copy` | `build.py` | a step with copy copies the file |
 | `no-rename` | `build.py` | a step with rename renames the work file to the output |
 | `no-wrote` | `build.py` | steps that write no output stop the build |
 | `no-cwd` | `build.py` | a step that runs in a folder that is not there stops the build |
-| `cwd-paths` | `build.py` | a step that runs in a folder gets whole paths of its files |
-| `no-known` | `build.py` | a step with a key that a step does not have is refused |
+| `cwd-paths` | `build.py` | a step runs in the root, or in its folder with whole paths of its files |
+| `no-known` | `build.py` | a step with a key that a step does not have is refused, and a valid step is taken |
 
 ### the refusals
 
@@ -108,6 +109,7 @@ The rule case of the refusals has a row for each cut of `rule_refusals.py`.
 | `no-builtin` | `shared.py` | a built-in variable in [variables] is refused |
 | `no-set-check` | `shared.py` | a --set of a variable that [variables] does not have is refused |
 | `jobs-zero` | `shared.py` | a count of jobs of 0 is refused |
+| `jobs-digit` | `shared.py` | a count of jobs that is not a whole number is refused |
 | `no-memory-check` | `shared.py` | a job_memory of 0 is refused |
 | `no-tool-check` | `build.py` | a tool that is not there is refused |
 | `no-part-key` | `build.py` | a part that states no name, folder, uses or third_party is refused |
@@ -161,8 +163,11 @@ The rule case of the graph has a row for each cut of `rule_graph.py`.
 | `spec-values` | `build.py` | a change of a value of a step changes its spec |
 | `graph-always` | `build.py` | an unchanged graph keeps its file and its time |
 | `wait-all` | `build.py` | 2 artifacts that do not wait for each other have no edge between them |
+| `spec-unstamped` | `build.py` | the spec of an artifact states if it is unstamped |
+| `spec-unset` | `build.py` | the spec of an artifact holds the reason of each variable with no value |
 | `hides-always` | `build.py` | a made header of -include builds when each step of the kind has {inputs} |
 | `stage-twice` | `build.py` | 2 shipped artifacts that make the same file move it into its place one time, with staged outputs |
+| `stage-text` | `build.py` | 2 shipped artifacts whose outputs differ in text, and not in place, move the file one time |
 
 ### the deliverable
 
@@ -180,9 +185,9 @@ The rule case of the deliverable has a row for each cut of `rule_deliver.py`.
 | `part-third-party` | `build.py` | the deliverable of a part holds the licences of its own third_party |
 | `no-views` | `build.py` | a project with parts has a deliverable for each part |
 | `part-view-artifacts` | `build.py` | the deliverable of a part holds only the artifacts of that part |
-| `no-mode` | `build.py` | each file of a deliverable keeps its mode |
+| `no-mode` | `build.py` | each file of a deliverable keeps its mode, also in the zip |
 | `no-beside` | `build.py` | the files of beside are next to the output |
-| `no-leak` | `build.py` | a deliverable that holds a path of its machine is refused |
+| `no-leak` | `build.py` | a deliverable that holds a path of its machine is refused, and a clean one is taken |
 | `leak-build` | `build.py` | a deliverable that holds the build folder is refused |
 | `join-folder` | `build.py` | a join makes one zip with a folder for each target |
 | `join-mode` | `build.py` | a join keeps the mode of each file |
@@ -194,14 +199,10 @@ The rule case of the deliverable has a row for each cut of `rule_deliver.py`.
 | Project | Content |
 | --- | --- |
 | `built` | The library `greet`, the program `greeter`, the archive `greet_static` (with the flag `-DGREETING`), the program `greeter_static` that links it, and the artifact `stamped`, with its variant `plain`. |
-| `same_file` | The parts `alpha` and `beta`, and 6 artifacts of the kind `file`: `same.txt` and `{second}` of `alpha`; `shared.txt` of each part; and the test artifacts `{probe}` of `alpha` and `probe.txt` of `beta`. By default, `second` is `same.txt` and `probe` is `probe_alpha.txt`. |
 | `archived` | The archive `one`. |
 | `started` | The program `sizer`, which calls `stat`. |
-| `placed` | The program `placed`, whose kind compiles `src/main.c` with the folder `include`, and `side.c` by its bare name, in the folder `{side}`. `side` is `side`, the folder that holds `side.c`. |
-| `family` | The parts `alpha`, `beta` and `gamma`, each with one artifact `<part>.txt` of the kind `file`. `beta` uses `alpha`, and `gamma` uses `beta`. |
-| `ordered` | The parts `alpha` and `zeta`, in `alpha.toml` and `zeta.toml` of `.toolchain/config`. `alpha.txt` links `zeta.txt`, and `alpha` uses `zeta`. |
-| `unordered` | The same parts, but `alpha` uses no part. |
-| `runtime` | The library `small` of the kind `library`, the same library `bare` of the kind `bare_library`, which adds no `runtime`, the library `checked`, and the program `checker`, which links `checked`. `tools/inspect.py` builds the project that its last argument names, for `x86_64-windows-gnu`, and gives the size or the imports of one library. |
+| `rebuilt` | The programs `show` and `kept`, and the artifact `word.txt` of the kind `file`. `show` includes `src/value.h`, embeds `word.txt`, and writes `<VALUE> <word>`. |
+| `runtime` | The library `small` of the kind `library`, the same library `bare` of the kind `bare_library`, which adds no `runtime`, the library `checked`, and the program `checker`, which links `checked`. `tools/inspect.py` builds the project that its last argument names, for `x86_64-windows-gnu`, and gives the size and the imports of one library. |
 
 In `built`, `greet` gets its greeting from `defines`.
 `greeter` includes `.toolchain/tests/data/build/built/include/greet.h`, links `greet`, and has `greet` beside it in its folder.
@@ -223,12 +224,7 @@ Then it checks that the output contains `{said}`. The default of `said` is `writ
 The section holds the items of `manifest` with commas between them: `first,second`.
 The variant `plain` is unstamped.
 
-In `family`, `beta.txt` links `alpha.txt`, and `gamma.txt` links `beta.txt`. Thus a build of a part fails if a part of its `uses` is not built.
-`[compose.alpha]` and `[compose.beta]` take `<part>.h` from `include/<part>`, into the folder of the variable `place`, which is `include`.
-The `third_party` of `alpha` is `sample`, and the other parts have none. `beta` has the package proof `tests/beta/package/proof.c`, which includes `beta.h`.
-The groups `alpha/alpha` and `beta/beta` each have one case. `gamma` has no group.
-
-The case of an archive of a release copies `archived` into `{case}/proj`, and builds it there, with its output folder in the root, as in a project.
+The case of an archive copies `archived` into `{case}/proj`, and builds it there.
 The caches of zig stay in the template. With a new cache, zig builds its build runner again, which takes more than a minute.
 The cases of a release build for a named target: the archive for Windows, and the program for Linux.
 Thus each machine checks a file that holds a path of its machine without the fix.
@@ -236,7 +232,6 @@ Thus each machine checks a file that holds a path of its machine without the fix
 | Case | Claim | False variant |
 | --- | --- | --- |
 | a program linked with a library | `test` on `built` passes the cases `greeter` and `greeter_static`: the archive and its flag work. | `test --break`. |
-| a build for debugging | With `--debug`, `package.txt` is in `{case}/out/{target}-debug`. | No `--debug`. |
 | a package in a zip | `build --pack` writes the path of the zip, and the names of the files in it. The proof builds with the nested header `include/sub/extra.h`. `greeter_static` has `test = true`, thus no name of the zip starts with `greeter_static/`. | `--leave LICENSES/AGPL-3.0-only.txt`: no line is `LICENSES/AGPL-3.0-only.txt`, and the proof still runs. |
 | an option with a value | `shared.arguments('--commits')` gets `--commits a..b`, and the program writes `a..b`. | No `--commits`, thus the program writes `None`. |
 | a report with faults | `shared.report` gets two faults. It writes them and `faults: 2`, and the status is 1. | No fault. |
@@ -244,25 +239,18 @@ Thus each machine checks a file that holds a path of its machine without the fix
 | the files of a project, walked | `shared.repository` writes `False` for `{case}/w`. `shared.ours` gives `{case}/w/a.txt` and `{case}/w/src/build/e.txt`. It leaves out `tests`, the folder `build` at the root and `__pycache__`. | `{case}/w/src/b.txt` is also there. |
 | the files of a project, from git | The program makes `{case}/g` a repository of git, and `shared.repository` writes `True`. `shared.ours` gives `a.txt` and `.gitignore`, but not `tests` or a file that git ignores. | `{case}/g/src/b.txt` is also there. |
 | a zig that runs in another folder writes no cache of zig there | `cache_cwd.py` runs `build.prepared` on mc23t, then `zig build-obj` in `{case}/other`. The compile ends with 0, and `{case}/other` holds no cache of zig. | `relative`: the local cache is `build/zig-cache/local`, its path from the root, as before. The compile writes it in `{case}/other`. |
-| an archive of a release holds no path of its machine | `build --pack --target x86_64-windows-gnu` on the copy of `archived` writes its zip, thus `one.a` holds no folder of the machine. Without `-fstrip`, each object of `one.a` holds its own path. | `--debug`: the debug information of `one.a` holds the folder of the project, thus `pack` stops. |
 | a program of a release holds no path of its machine | `build --pack --target x86_64-linux-gnu` on `started` writes its zip, thus `sizer` holds no folder of the machine. `sizer` links objects that zig builds for glibc, with their debug information. Without `-s`, `sizer` keeps it. | `--debug`: the debug information of `sizer` holds the folder of the project, thus `pack` stops. |
-| a step that runs in a folder | `build` on `placed` builds `placed{exe}`: from the folder `side`, the step finds `side.c`, `src/main.c` and `include/placed.h`. | `--set side=.`: the folder of the project has no `side.c`. |
-| a library of x86_64-windows-gnu links no compiler_rt | `inspect.py size` writes `small.dll: under 16 KB`. | `bare.dll`, which links compiler_rt: `16 KB or more`. |
-| a library of x86_64-windows-gnu takes its moves and its fills from Windows | `inspect.py imports` writes `KERNEL32.dll: RtlMoveMemory` and `KERNEL32.dll: RtlFillMemory` for `small.dll`. | `bare.dll`, which imports neither. |
+| a library of x86_64-windows-gnu links no compiler_rt, and takes its moves and its fills from Windows | `inspect.py` writes `small.dll: under 16 KB`, `KERNEL32.dll: RtlMoveMemory` and `KERNEL32.dll: RtlFillMemory`. | `bare.dll`, which links compiler_rt and imports neither: `16 KB or more`. |
 | a library moves, fills, compares and counts each byte, and touches no byte outside its buffers | `test` on `runtime` builds for the target of the machine, and the case `checker` writes `bad 0`: `checker: 1 cases: 1 as written`. | `--break`: `checker` gets the argument `wrong`, and writes `bad 1`. |
-| a program that writes past a local buffer stops before it returns | `smash.py program` builds `runtime` for the target of the machine, and `smasher` writes 64 bytes into a buffer of 16 bytes of its own frame. The guard of the stack stops it: `the program stops before it returns`. On Windows the status must be 0xC0000602, the status of `RaiseFailFastException`. | 8 bytes, which fit: `the program returns`. |
-| a library that writes past a local buffer stops before it returns | The same, with the buffer in the frame of `smash` of `smashed`, a shared library: `the library stops before it returns`. | 8 bytes: `the library returns`. |
+| a program or a library that writes past a local buffer stops before it returns | `smash.py stack` builds `runtime` for the target of the machine. `smasher` writes 64 bytes into a buffer of 16 bytes of its own frame, and then into the frame of `smash` of `smashed`, a shared library. The guard of the stack stops each: `the program stops before it returns` and `the library stops before it returns`. On Windows the status must be 0xC0000602, the status of `RaiseFailFastException`. | 8 bytes, which fit: `the program returns`. |
 | each run of a program of Windows fills its guard of the stack from the system | `smash.py guard` runs `guarded` 2 times, and each run writes its `__stack_chk_guard`: `2 runs of guarded have 2 guards`. | `bare_guarded`, which links no `windows_guard.c` and keeps the constant guard of zig: `1 guards`. |
-| 2 steps at the same time each keep each line of their own log | The steps of `a` and `b` run at the same time. `mark.py` writes the lines of each step to `log.txt.<name>.log`, so no 2 processes append to 1 file. On Windows such appends can lose a line. | `graph/shared_log`: each step writes to `log.txt.x.log`, so `log.txt.a.log` is not there. |
 | a clean build compiles a source that includes a header that only a step makes | `graph/cut`: `show` has `inputs = ["{out}/cut.h"]`, and `src/show.c` has `#include "cut.h"`. The artifact `cut.h` copies `data/cut.h`, so the header is only in `{out}`. The program writes `cut`. | `graph/cut_old`: the kind gives `--embed-dir={out}` in place of `{inputs}`, as `{inputs}` was. The compile does not find `cut.h`, and the build stops. |
-| an archive built outside the root holds no path of its machine | With the output folder and the cache of zig outside the project, `--pack` of `archived` for `x86_64-windows-gnu` passes the check of the paths. | `--debug`: the debug data holds the folder of the project. |
+| a second build makes again the program whose header and input changed, and keeps the other program | `again.py` builds a copy of `rebuilt`. It writes `#define VALUE 2` to `src/value.h` and `two` to `word.txt`, and builds again. `kept` keeps its time and its bytes: `kept is kept`. `show` writes `2 two`. | No change, thus `show` writes `1 one`. |
+| an archive built outside the root holds no path of its machine | With the output folder and the cache of zig outside the project, `--pack` of the copy of `archived` for `x86_64-windows-gnu` writes its zip. Thus `one.a` holds no folder of the machine. Without `-fstrip`, each object of `one.a` holds its own path. | `--debug`: the debug data holds the folder of the project, thus `pack` stops. |
 | the default of float joins no product and no sum | `build.py` builds `mad` of `.toolchain/tests/data/build/contract`. Its function `add_product` gives `a * b + c`, with the target feature `fma` on x86_64. Thus on x86_64, the 2 cases need a processor with FMA, as each runner of CI has. `mad` writes `separate`: the result is the product, rounded, plus `c`. | The artifact has the flag `-ffp-contract=on`. |
 | the flags of an artifact override float | The same build, with `--set override=-ffp-contract=on`. `{flags}` comes after `{float}`, thus `mad` writes `fused`: 1 fused multiply-add. | The artifact has no flag of its own. |
 
 `.toolchain/docs/build.py.md` gives the limits of these cases.
-| 2 artifacts of 1 part that make the same file are refused | `build.py` on `same_file` stops: `the artifacts same.txt of alpha, same.txt of alpha make the same file same.txt`. | `--set second=other.txt`. |
-| 2 test artifacts of 2 parts that make the same file are refused | `test.py --build` on `same_file`, with `second=other.txt` and `probe=probe.txt`, stops: `the artifacts probe.txt of alpha, probe.txt of beta make the same file probe.txt`. | `probe` keeps its default. |
-| 2 shipped artifacts of 2 parts can make the same file | `test.py --build` on `same_file` with `second=other.txt` builds 6 artifacts, `shared.txt` of each part among them. | `second` keeps `same.txt`, so the build stops. |
 
 ## The modules of the tools
 
