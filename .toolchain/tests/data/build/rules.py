@@ -44,7 +44,7 @@ def key_of(tools, seeds, rule):
 def main():
     root, rule, work = Path(sys.argv[1]), sys.argv[3], Path(sys.argv[4])
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    world = any(part.startswith('world_') for part in work.resolve().parts)
+    world = any(part.startswith('world_') for part in work.resolve().parts[-2:])
     tools = root / '.toolchain' / 'tools'
     sys.path.insert(0, str(tools))
     __import__('shared')
