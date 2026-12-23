@@ -17,9 +17,10 @@ Each row names a kind. A second word cuts 1 part of `rewrite.py`, or changes the
 | an include of a macro makes its tree again in each run | The key of an `#include` of a macro is in `UNSCANNED`, so a second run dumps it again. | The prefix of `UNSCANNED` is cut from the key. |
 | a change of rewrite.py makes a new tree | A new `OWN` makes the tree again. | `OWN` stays the same. |
 | a changed header behind an -isystem header of its name first in the command makes a new tree | `-isystem other` comes before `-I inc` in the command, so the scan finds `other/a.h` first. A change of `inc/a.h` makes a new tree. clang reads `-I` before `-isystem`, so the claim holds for the order of the command only. | `located_in` gives only the first match. |
-| a header of 1 name in 2 folders keeps a tree for each order of the folders | 2 jobs with the folders `inc` and `other` in 2 orders make 2 trees. | `FOLDERS` is empty. |
+| a header of 1 name in 2 folders keeps a tree for each order of the folders | 2 jobs with the folders `inc` and `other` in 2 orders make 2 trees. The key holds the files of each name in the order of the folders. | The 2 jobs have 1 order. |
 | a changed header makes a new tree | A change of `inc/a.h` makes a new tree. | `reached` gives only the source. |
 | a second run with no change dumps nothing | A second run reads the kept tree. | `kept_tree` dumps each time. |
 | a second run waits for the trees with a line | A helper holds `dumps.0` of the machine. The run writes `the trees: waits for a use dumps`, and waits. | The helper holds `other`. |
 | 2 folders of locks share the dump slots of the machine | A helper holds `dumps.0` of the machine, and the run takes another `MC23T_LOCKS`. The run waits. | `machine` gives the folder of the locks. |
+| a kind with no step each gives no dump job | A project has an artifact of the kind `file` with `src/a.c` and a `flags` of text. `dump_jobs` gives no job. | `planned` gives the kind a step `each`. |
 | a run waits for the key that another run dumps | A helper holds `trees.<the last 2 characters of the key>`. The run writes the line of the wait for that use. | The helper holds `trees.zz`. |
