@@ -21,7 +21,8 @@ Then it takes the dependencies with `dependencies.py`, and writes the hook `comm
 | `llvm_found(llvm)` | Gives the folder of `clang` of the pinned LLVM, or nothing: *LLVM*. |
 | `fetch_llvm(config, home)` | Downloads the pinned LLVM for the target of this machine, and unpacks only the files of `[llvm] keep`. |
 | `wanted(name, keep)` | Tells if a file of an archive matches a path of `keep`, inside the top folder. With no `keep`, each file matches. |
-| `hunks(part)` | Gives each hunk of the part of a patch: its first line, its old lines and its new lines. |
+| `hunk_lines(bodies, counts)` | Reads the lines of 1 hunk, up to its counts: its old lines, its new lines, and whether it has all its lines. *Patches* tells how it reads the end of a file. |
+| `hunks(part)` | Gives each hunk of the part of a patch: its first line, its old lines, its new lines, and whether it has all its lines. |
 | `patched(tree, patch)` | Applies a patch to the files of a folder. |
 | `sources(config, values, fetching)` | Fetches each source, or checks that each source is fetched. |
 | `git_path(root, *more)` | Gives the absolute path that `git rev-parse --path-format=absolute` gives with the arguments `more`, or nothing. |
@@ -138,19 +139,25 @@ So a program of a zip can run on Linux and on macOS. Windows has no execute bit,
 A patch has a part for each file. A part starts with `diff --git`.
 `patched` reads the name of the file from the line `+++ b/<file>`.
 
-A hunk starts with `@@ -<line>,<count> +<line>,<count> @@`.
+A hunk starts with `@@ -<line>,<count> +<line>,<count> @@`. A count that is not there is 1.
 Its old lines are the lines of context and the lines that start with `-`.
 Its new lines are the lines of context and the lines that start with `+`.
-A line that starts with `\` is not a line of the file.
+A line of context can be empty, with no space.
+
+A line `\ No newline at end of file` is not a line of the file. It tells that the line before it ends the file with no new line.
+After a line of context, it holds for the old and the new file. After a line with `-`, it holds for the old file, and after a line with `+`, for the new file.
+Thus a hunk that adds the new line at the end of the file, or removes it, changes the end of the file.
+
+A hunk ends when it has its counts of old and new lines. A hunk whose part ends first, or that meets a line of another form first, stops the tool: `<patch> has a hunk of <file> that ends before its lines`.
 
 `patched` applies the hunks of a part in their order. The shift starts at 0.
 
 1. The tool stops if the old lines are not at the line of the hunk, plus the shift.
-   A hunk with no old lines, as `git diff -U0` writes an insert, names the line after which its new lines go.
+   A hunk with an old count of 0, as `git diff -U0` writes an insert, names the line after which its new lines go.
 2. The new lines replace the old lines.
 3. The shift grows by the number of new lines, less the number of old lines.
 
-The message is `<patch> does not apply to <file>`.
+The message is `<patch> does not apply to <file>`. The tool writes a file only after each hunk of its part applies.
 `patched` reads a patch with the line ends of Windows or of Linux.
 
 ## Sources
