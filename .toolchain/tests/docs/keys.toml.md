@@ -13,6 +13,7 @@ A tree that is dumped again for the same text is a cost, not a fault, and the pr
 The program counts its reach: for each kind, the pairs with the same text and with another text. Each edge must reach its text.
 
 Each row names a mode. Each mode other than `kept` cuts 1 part of the key.
+The rows share the drawn pairs and the texts of zig. Each mode keys the pairs with its own import of `rewrite.py` and `scan.py`, in a thread of its own.
 A cut of the scan serves a tree of another text. A cut that counts more breaks a promise, and serves no tree of another text.
 
 | Row | Claim | False variant |

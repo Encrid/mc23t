@@ -23,6 +23,8 @@ from pathlib import Path
 # Each pair changes 1 thing, of 1 kind. A kind with 2 edges draws each edge: a change that the text shows, and a
 # change that it does not. The rule counts its reach: for each kind, the pairs with the same and with other text.
 # Each edge that names a text must reach it.
+# The rows share the drawn pairs and the texts of zig: each mode keys the pairs with its own import of rewrite.py
+# and scan.py, in a thread of its own.
 # Each line of the input names a mode. kept runs rewrite.py as it is. Each other mode cuts 1 part:
 # looked keeps no name of the scan and no file that it finds, own reads no rewrite.py, macro does not see an
 # #include of a macro, defines counts each -D, pastes sees no paste, first takes only the first file of a name,
@@ -258,10 +260,10 @@ def keyed(rewrite, home, line, own, mode):
         rewrite.OWN = kept
 
 
-def served(rewrite, home, key, line, text, dumps):
+def served(rewrite, trees, key, line, text, dumps):
     # kept_tree dumps through dumped, which the rule cuts: it gives the oracle text of the job.
     rewrite.dumped = lambda command, root: dumps.append(command) or {'text': text}
-    return rewrite.kept_tree(home, home / 'trees', key, line)['text']
+    return rewrite.kept_tree(trees.parent.parent, trees, key, line)['text']
 
 
 def oracle(zig, home, line):
@@ -283,7 +285,33 @@ def texts(zig, jobs, memo):
     return [memo[name] for name, _, _ in jobs]
 
 
-def checked(rewrite, zig, seed, work, mode, reach, memo):
+def each_mode(pool, modes, job):
+    # The modes share the drawn files, and each mode keys them with its own rewrite.py in a thread of its own.
+    return dict(zip(modes, pool.map(lambda mode: job(mode, modes[mode]), modes)))
+
+
+def judged(seed, one, text, tree, dumps, found):
+    kind, edge = one['kind'], one['edge']
+    want, promise = KINDS[kind][edge]
+    same_text = one['text'] == text
+    found['same' if same_text else 'other'] += 1
+    found['over'] += bool(dumps) and same_text
+    if want is None or want == ('same' if same_text else 'other'):
+        found['edges'].add(edge)
+    where = 'seed %d: %s %s, for %s' % (seed, kind, edge, ' '.join(one['after']))
+    if text.startswith('error: ') or one['text'].startswith('error: '):
+        said = text if text.startswith('error') else one['text']
+        return [('error', '%s: zig cc -E failed: %s' % (where, said[:200]))]
+    if tree != text:
+        return [('text', '%s: kept_tree serves the tree of another text' % where)]
+    if promise == 'share' and dumps:
+        return [('promise', '%s: kept_tree dumps again, where rewrite.py.md promises the kept tree' % where)]
+    if promise == 'split' and not dumps:
+        return [('promise', '%s: kept_tree serves the kept tree, where rewrite.py.md promises a dump' % where)]
+    return []
+
+
+def checked(modes, zig, seed, work, reach, memo, pool):
     draw = random.Random(seed)
     pairs = []
     for kind, edges in KINDS.items():
@@ -292,13 +320,15 @@ def checked(rewrite, zig, seed, work, mode, reach, memo):
             drawn(draw, home, kind, edge)
             # The first word is the zig of the case, as in a dump: key_counted reads the names of its headers.
             line = [zig] + command(draw, kind, edge)[1:]
-            before = keyed(rewrite, home, line, b'rewrite.py', mode)
-            pairs.append({'kind': kind, 'edge': edge, 'home': home, 'line': line, 'before': before})
+            pairs.append({'kind': kind, 'edge': edge, 'home': home, 'line': line})
+    befores = each_mode(pool, modes, lambda mode, rewrite: [keyed(rewrite, one['home'], one['line'], b'rewrite.py',
+                                                                    mode) for one in pairs])
     firsts = texts(zig, [((seed, one['kind'], one['edge'], 0, tuple(one['line'])), one['home'], one['line'])
                          for one in pairs], memo)
+    each_mode(pool, modes, lambda mode, rewrite: [served(rewrite, one['home'] / 'trees' / mode, key, one['line'], text,
+                                                         []) for one, key, text in zip(pairs, befores[mode], firsts)])
     for one, text in zip(pairs, firsts):
         kind, edge, home = one['kind'], one['edge'], one['home']
-        served(rewrite, home, one['before'], one['line'], text, [])
         own, after = b'rewrite.py', one['line']
         steps = ([kind] if kind != 'mixed'
                  else draw.sample(('define', 'code', 'own', 'header', 'order'), draw.randint(1, 3)))
@@ -310,33 +340,20 @@ def checked(rewrite, zig, seed, work, mode, reach, memo):
             if path:
                 write(home / path, ((home / path).read_text(encoding='utf-8') if (home / path).is_file() else '')
                       + EDITS.get(path, 'int edited;\n'))
-        one.update(text=text, after=after, own=own, then=keyed(rewrite, home, after, own, mode))
+        one.update(text=text, after=after, own=own)
+    thens = each_mode(pool, modes, lambda mode, rewrite: [keyed(rewrite, one['home'], one['after'], one['own'], mode)
+                                                          for one in pairs])
     seconds = texts(zig, [((seed, one['kind'], one['edge'], 1, tuple(one['after'])), one['home'], one['after'])
                           for one in pairs], memo)
-    failed = []
-    for one, text in zip(pairs, seconds):
-        kind, edge = one['kind'], one['edge']
-        want, promise = KINDS[kind][edge]
-        dumps = []
-        tree = served(rewrite, one['home'], one['then'], one['after'], text, dumps)
-        same_text = one['text'] == text
-        found = reach[kind]
-        found['same' if same_text else 'other'] += 1
-        found['over'] += bool(dumps) and same_text
-        if want is None or want == ('same' if same_text else 'other'):
-            found['edges'].add(edge)
-        where = 'seed %d: %s %s, for %s' % (seed, kind, edge, ' '.join(one['after']))
-        if text.startswith('error: ') or one['text'].startswith('error: '):
-            said = text if text.startswith('error') else one['text']
-            failed.append(('error', '%s: zig cc -E failed: %s' % (where, said[:200])))
-        elif tree != text:
-            failed.append(('text', '%s: kept_tree serves the tree of another text' % where))
-        elif promise == 'share' and dumps:
-            failed.append(('promise', '%s: kept_tree dumps again, where rewrite.py.md promises the kept tree' % where))
-        elif promise == 'split' and not dumps:
-            failed.append(('promise', '%s: kept_tree serves the kept tree, where rewrite.py.md promises a dump'
-                           % where))
-    return failed
+
+    def finished(mode, rewrite):
+        failed = []
+        for one, key, text in zip(pairs, thens[mode], seconds):
+            dumps = []
+            tree = served(rewrite, one['home'] / 'trees' / mode, key, one['after'], text, dumps)
+            failed += judged(seed, one, text, tree, dumps, reach[mode][one['kind']])
+        return failed
+    return each_mode(pool, modes, finished)
 
 
 def cut(rewrite, scan, mode):
@@ -397,39 +414,51 @@ def main():
     # The temporary folder is of the case too, so the locks of the machine are in work/tmp/mc23t-locks.
     (work / 'tmp').mkdir(parents=True, exist_ok=True)
     tempfile.tempdir = str(work / 'tmp')
-    memo = {}
-    for number, line in enumerate(sys.stdin):
-        mode = line.strip()
-        print('row %d:' % (number + 1), flush=True)
+    rows = [line.strip() for line in sys.stdin]
+    modes, names = {}, None
+    for mode in dict.fromkeys(rows):
         for name in ('rewrite', 'build', 'scan'):
             sys.modules.pop(name, None)
         import rewrite
         import scan
+        # The names of the headers of zig are 1 set for each mode, read 1 time.
+        names = scan.NAMES if names is None else names
+        scan.NAMES = names
         # The dump is cut, so kept_tree needs no slot of the dumps of this machine.
         rewrite.SLOTS[0] = 64
         cut(rewrite, scan, mode)
-        reach = {kind: {'same': 0, 'other': 0, 'over': 0, 'edges': set()} for kind in KINDS}
-        failed, failing = [], 0
+        modes[mode] = rewrite
+    reach = {mode: {kind: {'same': 0, 'other': 0, 'over': 0, 'edges': set()} for kind in KINDS} for mode in modes}
+    failed = {mode: [] for mode in modes}
+    failing = dict.fromkeys(modes, 0)
+    memo = {}
+    with concurrent.futures.ThreadPoolExecutor(len(modes)) as pool:
         for seed in seeds:
-            found = checked(rewrite, zig, seed, work / 'keys' / mode, mode, reach, memo)
-            failed, failing = failed + found, failing + bool(found)
-        for _, one in failed[:3]:
-            print(one)
-        pairs = sum(found['same'] + found['other'] for found in reach.values())
-        counts = {kind: sum(1 for one, _ in failed if one == kind) for kind in ('text', 'promise', 'error')}
-        print('the key rule, %s: %d seeds, %d pairs, %d fail in %d seeds: %d trees of another text, %d broken '
-              'promises, %d errors of zig' % (mode, len(seeds), pairs, len(failed), failing, counts['text'],
-                                             counts['promise'], counts['error']))
-        print('reach: ' + ', '.join('%s %d same %d other %d over' % (kind, found['same'], found['other'], found['over'])
-                                     for kind, found in reach.items()))
-        edges = all(found['edges'] == set(KINDS[kind]) for kind, found in reach.items())
-        print('the key rule, %s: each kind reaches its edges: %s' % (mode, 'yes' if edges else 'no'))
-        print('the key rule, %s: fails in at least 1 pair: %s' % (mode, 'yes' if failed else 'no'))
-        print('the key rule, %s: fails through another text: %s' % (mode, 'yes' if counts['text'] else 'no'))
-        print('the key rule, %s: breaks a promise: %s' % (mode, 'yes' if counts['promise'] else 'no'))
+            for mode, found in checked(modes, zig, seed, work / 'keys', reach, memo, pool).items():
+                failed[mode] += found
+                failing[mode] += bool(found)
+    for number, mode in enumerate(rows):
+        print('row %d:' % (number + 1), flush=True)
+        told(mode, seeds, failed[mode], failing[mode], reach[mode])
         print('row %d done' % (number + 1))
         print('', flush=True)
 
+
+def told(mode, seeds, failed, failing, reach):
+    for _, one in failed[:3]:
+        print(one)
+    pairs = sum(found['same'] + found['other'] for found in reach.values())
+    counts = {kind: sum(1 for one, _ in failed if one == kind) for kind in ('text', 'promise', 'error')}
+    print('the key rule, %s: %d seeds, %d pairs, %d fail in %d seeds: %d trees of another text, %d broken '
+          'promises, %d errors of zig' % (mode, len(seeds), pairs, len(failed), failing, counts['text'],
+                                         counts['promise'], counts['error']))
+    print('reach: ' + ', '.join('%s %d same %d other %d over' % (kind, found['same'], found['other'], found['over'])
+                                 for kind, found in reach.items()))
+    edges = all(found['edges'] == set(KINDS[kind]) for kind, found in reach.items())
+    print('the key rule, %s: each kind reaches its edges: %s' % (mode, 'yes' if edges else 'no'))
+    print('the key rule, %s: fails in at least 1 pair: %s' % (mode, 'yes' if failed else 'no'))
+    print('the key rule, %s: fails through another text: %s' % (mode, 'yes' if counts['text'] else 'no'))
+    print('the key rule, %s: breaks a promise: %s' % (mode, 'yes' if counts['promise'] else 'no'))
 
 if __name__ == '__main__':
     main()
