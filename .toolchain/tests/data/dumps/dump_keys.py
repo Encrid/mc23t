@@ -50,7 +50,7 @@ def made(rewrite, home, jobs):
 
 def variants(rewrite, home, broken):
     if broken:
-        rewrite.macro_used = lambda flag, files, memo: True
+        rewrite.scan.macro_used = lambda flag, files, memo: True
     jobs = [('src/a.c', command(home, 'src/a.c', '-DONE_VARIANT')),
             ('src/a.c', command(home, 'src/a.c', '-DTWO_VARIANT'))]
     return '2 variants of 1 source make 1 tree: %s' % ('yes' if made(rewrite, home, jobs) == 1 else 'no')
@@ -58,7 +58,7 @@ def variants(rewrite, home, broken):
 
 def pasted(rewrite, home, broken):
     if broken:
-        rewrite.pastes = lambda text: (set(), set())
+        rewrite.scan.pastes = lambda text: (set(), set())
     jobs = [('src/p.c', command(home, 'src/p.c', '-DX_SUFFIX=1')),
             ('src/p.c', command(home, 'src/p.c', '-DX_SUFFIX=2'))]
     return 'a macro that ## can make keeps a tree for each value: %s' % (
@@ -67,7 +67,7 @@ def pasted(rewrite, home, broken):
 
 def header(rewrite, home, broken):
     if broken:
-        rewrite.reached = lambda source, dirs, memo: {source}
+        rewrite.scan.reached = lambda source, dirs, memo, embeds=(): {source}
     jobs = [('src/a.c', command(home, 'src/a.c', '-DONE'))]
     made(rewrite, home, jobs)
     (home / 'inc' / 'a.h').write_text('#define A_VALUE 2\n', encoding='utf-8')
@@ -76,7 +76,7 @@ def header(rewrite, home, broken):
 
 def neutral(rewrite, home, broken):
     if broken:
-        rewrite.key_counted = lambda flag, files, memo: True
+        rewrite.key_counted = lambda flag, files, memo, zig=None: True
     one = command(home, 'src/a.c', '-DONE')
     two = one[:2] + ['-I' + (home / 'other').as_posix(), '-fvisibility=hidden', '-falign-functions=64'] + one[2:]
     jobs = [('src/a.c', one), ('src/a.c', two)]
@@ -97,8 +97,8 @@ def unscanned(rewrite, home, broken):
 
 def ordered(rewrite, home, broken):
     if broken:
-        first = rewrite.located_in
-        rewrite.located_in = lambda name, places, memo: first(name, places, memo)[:1]
+        first = rewrite.scan.located_in
+        rewrite.scan.located_in = lambda name, places, memo: first(name, places, memo)[:1]
     (home / 'other' / 'a.h').write_text('#define A_VALUE 3\n', encoding='utf-8')
     one = command(home, 'src/a.c', '-DONE')
     jobs = [('src/a.c', one[:2] + ['-isystem', (home / 'other').as_posix()] + one[2:])]
@@ -228,19 +228,22 @@ def drawn_keys(rewrite, home, seed):
     return jobs, sorted({rewrite.tree_key(home, line, {}) for _, line in jobs})
 
 
-def placed(rewrite, broken):
-    if not broken:
-        return rewrite
-    path = Path(rewrite.__file__)
+def replaced(module, old, new):
+    # A cut: the module again, from its text with 1 exact replace. A text that is not there gives a line.
+    path = Path(module.__file__)
     text = path.read_text(encoding='utf-8')
-    if PLACE_CUT[0] not in text:
-        print('the cut text is not in rewrite.py: %s' % PLACE_CUT[0], flush=True)
-        return rewrite
-    module = types.ModuleType('rewrite')
-    module.__file__ = str(path)
-    sys.modules['rewrite'] = module
-    exec(compile(text.replace(PLACE_CUT[0], PLACE_CUT[1]), str(path), 'exec'), module.__dict__)
-    return module
+    if old not in text:
+        print('the cut text is not in %s: %s' % (path.name, old), flush=True)
+        return module
+    fresh = types.ModuleType(module.__name__)
+    fresh.__file__ = str(path)
+    sys.modules[module.__name__] = fresh
+    exec(compile(text.replace(old, new), str(path), 'exec'), fresh.__dict__)
+    return fresh
+
+
+def placed(rewrite, broken):
+    return replaced(rewrite, *PLACE_CUT) if broken else rewrite
 
 
 def apart(rewrite, home, broken, seeds):
@@ -305,10 +308,24 @@ def eachless(rewrite, home, broken):
     return 'a kind with no step each gives no dump job: %s' % ('yes' if not jobs else 'no')
 
 
+def missing(rewrite, home, broken):
+    if broken:
+        rewrite = replaced(rewrite, 'missing = [one for one in starts if not one.is_file()]', 'missing = []')
+    try:
+        made(rewrite, home, [('src/none.c', command(home, 'src/none.c', '-DONE'))])
+        said = 'no stop'
+    except SystemExit as stop:
+        said = str(stop)
+    except Exception as error:
+        said = type(error).__name__
+    return 'a missing source stops the run with a line: %s' % (
+        'yes' if 'the dump of src/none.c needs' in said else 'no')
+
+
 KINDS = {'variants': variants, 'pasted': pasted, 'header': header, 'again': again, 'waits': waits,
          'neutral': neutral, 'unscanned': unscanned, 'code': code,
          'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed, 'shared': shared, 'eachless': eachless,
-         'apart': apart}
+         'apart': apart, 'missing': missing}
 SEEDED = {'apart'}
 
 
@@ -321,7 +338,8 @@ def main():
         kind, *rest = line.split()
         home = case / str(number)
         prepared(home)
-        sys.modules.pop('rewrite', None)
+        for name in ('rewrite', 'build', 'scan'):
+            sys.modules.pop(name, None)
         rewrite = importlib.import_module('rewrite')
         print('row %d:' % (number + 1), flush=True)
         given = (seeds,) if kind in SEEDED else ()

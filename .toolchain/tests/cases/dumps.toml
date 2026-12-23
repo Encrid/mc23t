@@ -18,4 +18,5 @@ rows = [
     { name = "a kind with no step each gives no dump job", in = "eachless", claims = { line = ["a kind with no step each gives no dump job: yes"] }, false = "eachless cut" },
     { name = "a run waits for the key that another run dumps", in = "keyed", claims = { line = ["a run waits for the key that another run dumps: yes"] }, false = "keyed other" },
     { name = "a run dumps the keys that other build folders and the folders of the locks hold", in = "apart", claims = { line = ["a run dumps the keys that other places hold, with no wait: yes"], matches = ["the reach of keys held in other places: [1-9][0-9]*"] }, false = "apart shared" },
+    { name = "a missing source stops the run with a line", in = "missing", claims = { line = ["a missing source stops the run with a line: yes"] }, false = "missing read" },
 ]

@@ -29,6 +29,13 @@ A cut of the scan serves a tree of another text. A cut that counts more breaks a
 | a scan blind to include next serves a tree of another text | `next` does not follow `#include_next`. | `kept`. |
 | a scan blind to a digraph or a split include serves a tree of another text | `spelled` sees no `%:include`, and no `#include` that a backslash splits. | `kept`. |
 | a key that never counts a pic flag serves a tree of another text | `pic` never counts a flag of `MACROS`. | `kept`. |
+| a key that counts no define for the headers of zig serves a tree of another text | `system` makes `system_read` of `scan.py` take no `-D`. The kind `assert` includes `<assert.h>` and adds `-DNDEBUG`, which only that header reads. | `kept`. |
+| a key that counts only a leading underscore and NDEBUG for the headers of zig serves a tree of another text | `leading` makes `system_read` take only a name with a leading `_`, and `NDEBUG`. The kind `winapi` includes `<minwindef.h>` of the target `x86_64-windows-gnu`, and adds `-DNOMINMAX`. | `kept`. |
+| a key with no forced header serves a tree of another text | `forced` finds no forced header, so the key holds no digest of `forced.h`. The kind `forced` edits `forced.h` and `macros.h` under each form of the flag. | `kept`. |
+| a key that finds only the include flag serves a tree of another text | `forms` finds only `-include`, so `--include=forced.h` and `-imacros macros.h` give no file. | `kept`. |
+| a scan blind to an idirafter folder serves a tree of another text | `after` reads no `-idirafter` folder, so the edit of `late/late.h` keeps the key. | `kept`. |
+| a scan blind to embed serves a tree of another text | `embed` sees no `#embed`, so the edit of an embedded file keeps the key. | `kept`. |
+| a scan blind to an embed folder serves a tree of another text | `embeddir` reads no `--embed-dir` folder, so `#embed <blob.bin>` and `__has_embed` find no file. | `kept`. |
 | a key with no rewrite.py breaks a promise | `own` keeps 1 `OWN` for each `rewrite.py`. | `kept`. |
 | a key that counts each define breaks a promise | `defines` makes `macro_used` take each `-D`. | `kept`. |
 | a key that counts each flag breaks a promise | `counted` makes `key_counted` take each flag. | `kept`. |
