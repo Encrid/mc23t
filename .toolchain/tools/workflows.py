@@ -11,7 +11,7 @@ DOC = 'docs/contributing/tests.md'
 SECTION = 'The full gate'
 COMMAND = re.compile(r'python ((?:project\.py (?:check|test|pack)|\.toolchain/tools/analyze\.py)\b[^\n]*)')
 ROW = re.compile(r'^( *)- .*(?:\n(?:\1  .*|[ \t]*(?:#.*)?$))*', re.M)
-KEY = r'^%s(?:- |  )(target|gates): *(\S.*?)\s*$'
+KEY = r'^%s(?:- |  )(target|gates): *([^\s#].*?)\s*(?:\s#.*)?$'
 STEP = re.compile(r"contains\(steps\.scope\.outputs\.gates, '([^']+)'\)")
 SPAN = re.compile(r'`python ([^`\n]+)`')
 

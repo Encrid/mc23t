@@ -26,6 +26,7 @@ CUTS = {'no-order': ('return tuple(sorted(command.split()))', 'return tuple(comm
                     "jobs[row['target']] = row.get('gates', '').split()"),
         'target-first': ("KEY = r'^%s(?:- |  )(target|gates)", "KEY = r'^%s(?:- (?=target)|  )(target|gates)"),
         'no-gap': (r'(?:\1  .*|[ \t]*(?:#.*)?$)', r'\1  .*'),
+        'no-note': (r'(?:\s#.*)?$', '$'),
         'each-target': (r"KEY = r'^%s(?:- |  )", r"KEY = r'^%s(?:- | +)")}
 
 
@@ -143,6 +144,9 @@ def parted_by(draw, lines, kinds):
     if next(draw) % 4 == 0:
         lines.insert(len(lines) - 1, ['', '# a note', '    # a note'][next(draw) % 3])
         kinds.add('gap')
+    if next(draw) % 4 == 0:
+        lines[0] += '  # a note'
+        kinds.add('note')
     return lines
 
 
@@ -173,7 +177,7 @@ def laid(draw):
 
 
 def laid_checked(faults, seeds):
-    reach, failed = dict.fromkeys(('split', 'ghost', 'lost', 'twice', 'whole', 'bare', 'gates-first', 'gap', 'with'), 0), 0
+    reach, failed = dict.fromkeys(('split', 'ghost', 'lost', 'twice', 'whole', 'bare', 'gates-first', 'gap', 'with', 'note'), 0), 0
     for seed in seeds:
         draw, lines = drawn(seed), []
         for _ in range(64):
