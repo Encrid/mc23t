@@ -5,13 +5,14 @@ seeds = [1, 2, 3, 4]
 claims = { status = 0 }
 rows = [
     { name = "an optional dependency whose folder is not there is not taken, and says so", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of optional-gone: [1-9][0-9]*"] }, false = "no-optional-dir" },
+    { name = "an optional dependency with no list is not taken, and says so", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of optional-list-gone: [1-9][0-9]*"] }, false = "no-optional-list" },
     { name = "a list that is not there stops a dependency that is not optional", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of list-gone: [1-9][0-9]*"] }, false = "no-list-check" },
     { name = "a copy that has the digest of its list is not written again", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of copy-kept: [1-9][0-9]*"] }, false = "no-skip" },
     { name = "a file of a list that is not there stops, and writes no copy", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of source-gone: [1-9][0-9]*"] }, false = "no-source" },
     { name = "a file that is not what its list states stops, and writes no copy", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of tampered: [1-9][0-9]*"] }, false = "no-digest" },
     { name = "dependencies that do not agree stop, and write no copy", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of disagree: [1-9][0-9]*"] }, false = "no-agree" },
     { name = "an agree compares the first length characters of each value", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of prefix-agree: [1-9][0-9]*"] }, false = "no-length" },
-    { name = "a dependency with make runs it before its list is read", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of made: [1-9][0-9]*"] }, false = "no-make" },
+    { name = "a dependency with make runs it before its list is read", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of made: [1-9][0-9]*", "the reach of made-copy: [1-9][0-9]*"] }, false = "no-make" },
     { name = "each dependency sets its variable to its into folder", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of taken: [1-9][0-9]*"] }, false = "no-values" },
     { name = "a list with no key of an agree gives an empty value", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of empty-key: [1-9][0-9]*"] }, false = "no-empty-key" },
     { name = "a list of a dependency can be a file of the project", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of project-list: [1-9][0-9]*"] }, false = "list-in-source" },
@@ -19,9 +20,9 @@ rows = [
 
 [[case]]
 name = "a dependency, taken"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"]
-claims = { status = 0, line = ["taken: sample, package sample"], files = { "{case}/out/taken/sample/greeting.txt" = "hello from a dependency" } }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "sample=tampered"] }
+run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "pinned=sample"]
+claims = { status = 0, line = ["taken: sample, package sample", "taken: pinned, package pinned"], files = { "{case}/out/taken/sample/greeting.txt" = "hello from a dependency", "{case}/out/taken/pinned/greeting.txt" = "hello from a dependency" } }
+false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "pinned=sample", "--set", "sample=tampered"] }
 
 [[case]]
 name = "a dependency that is made first"
