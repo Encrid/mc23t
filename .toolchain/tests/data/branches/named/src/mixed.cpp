@@ -3,12 +3,12 @@
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
-#include <cstdio>
+#include <stdio.h>
 
 #include "sign.h"
 
 int main(int argc, char **)
 {
-    std::printf("mixed sign %d\n", get_sign(argc - 1));
+    printf("mixed sign %d\n", get_sign(argc - 1));
     return (0);
 }

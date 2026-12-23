@@ -192,7 +192,7 @@ Each of these folders holds a copy of its input. Each dump has the parts of each
 | `empty` | A project with no source and no case. |
 | `loaded` | The library `chooser`, with one condition, and the test program `loader` that opens it, calls it and closes it. The case `both` calls it with 1 and with 0. The case `one` calls it with 1. `chooser` embeds `data/limit.txt` with `#embed`, through the file artifact `limit.txt`. Thus its dump needs `--embed-dir`. |
 | `ended` | The program `ender`. With the argument `exit` it ends with `_Exit(1)`, with a different argument it calls `abort`, and with no argument it ends with 0. Its three cases run the three paths. `steady` is the same source with `STEADY`, which makes `level` a `constexpr` variable. |
-| `named` | The C program `told`, with its own `static void tell`, a name of `io.h`. The C++ program `mixed`, which includes the probed header `sign.h` of `told`. Its kind `cxx_program` compiles with `-std=c++17 -Wall -Wextra -Werror`. 3 cases of `told` and 1 case of `mixed` reach each outcome. |
+| `named` | The C program `told`, with its own `static void tell`, a name of `io.h`. The C++ program `mixed`, which includes the probed header `sign.h` of `told`. Its kind `cxx_program` compiles with `-std=c++17 -Wall -Wextra -Werror`, and links with `-nostdlib++`. Thus zig does not build libc++, which can take more than 5 minutes on a runner with an empty cache. 3 cases of `told` and 1 case of `mixed` reach each outcome. |
 
 `ender` also holds 3 forms of a macro that the rule `walk` writes by hand. Thus a real dump of clang and a real build check them.
 `MAKE` writes the function `started`. `WRAP(count > 1)` is a whole call in a condition, and the paths of `_Exit` and `abort` make it true.
