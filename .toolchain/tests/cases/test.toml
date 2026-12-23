@@ -1225,3 +1225,14 @@ run = ["{python}", "{root}/.toolchain/tests/data/test/built_trees.py", "{root}",
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/fail/failed/.toolchain/project.toml"], "{case}/src" = [".toolchain/tests/data/fail/failed/src/*"], "{case}/tests" = [".toolchain/tests/data/fail/failed/tests/door.c", ".toolchain/tests/data/fail/failed/tests/door.txt", ".toolchain/tests/data/fail/failed/tests/fail.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/picked.toml"] }
 claims = { status = 0, has = ["and the trees fail"], line = ["the fail tree: there"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/test/built_trees.py", "{root}", "{case}", "{case}/out", "--build", "-k", "plain"] }
+
+[[case]]
+name = "the picks of a run"
+run = ["{python}", "{root}/.toolchain/tests/data/test/picks.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0 }
+rows = [
+    { name = "a run with picked cases dumps only the sources that they need, with the parts of each artifact", in = "dumped", claims = { line = ["the dump rule fails: no"], matches = ["the dump rule: [0-9]+ seeds, 0 fail", "the reach of dropped sources: [1-9][0-9]*", "the reach of parts from programs that no case runs: [1-9][0-9]*"] }, false = "whole" },
+    { name = "a run that dumps each artifact breaks the dump rule", in = "whole", claims = { line = ["the dump rule fails: yes"] }, false = "dumped" },
+    { name = "a dump with the parts of the picked artifacts only breaks the dump rule", in = "parts", claims = { line = ["the dump rule fails: yes"] }, false = "dumped" },
+]

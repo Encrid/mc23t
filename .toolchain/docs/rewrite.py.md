@@ -7,6 +7,7 @@ It holds the parts that these runs share.
 ## The steps
 
 1. `dump_jobs` finds each artifact that the build makes for this target.
+   A configuration with the key `dumped` holds a narrower configuration: `dump_jobs` then finds only its artifacts. *A changed run* of `.toolchain/docs/test.py.md` gives it.
 2. It takes each file `.c` of `src` that such an artifact compiles, with its command `dump`: *The syntax tree*.
    A file gets 1 job for each different command, with no regard to the output of the command. Thus a variant with a different `defines` gets a tree of its own.
    It takes no file of an artifact whose kind has no step `each`, since such a kind compiles nothing. Its `flags` can be text that is no flag of the compiler.
@@ -15,6 +16,7 @@ It holds the parts that these runs share.
    The folder of a copy depends only on the path of the input. Thus 2 artifacts with the same `inputs` and flags that compile 1 file give 1 job.
 
    It also keeps the parts of all the artifacts that compile the file. A file of a project with no parts has no part.
+   With `dumped`, the parts still come from each artifact of the whole configuration. Thus a file that the narrower configuration dumps keeps the parts of each artifact that compiles it.
 3. `each` gives the jobs to `dumps`, which makes 1 tree for each key: *The kept trees*.
    It makes `{jobs}` trees at the same time: `.toolchain/docs/toolchain.toml.md`, *The jobs*.
    It gives each tree to the run, and gives the parts of the file with its result.
@@ -242,7 +244,7 @@ Then it writes `the trees: <done> of <trees> made` each 30 seconds, so a long ph
 | `inputs_made(config, values, needing)` | Builds the artifacts of `makers_needed`. |
 | `copied_inputs(values, files)` | Copies each file into a folder of its own, and gives `-I` and `--embed-dir=` for each folder. |
 | `input_files(config, values, artifact)` | Gives the full path of each file of the `inputs` of an artifact. |
-| `dump_jobs(config, values, tests)` | Gives a job for each file `.c` of `src` that an artifact of this target compiles, and for each different command `dump` of the file. A job holds its command and the set of the parts of the file. With `tests`, it gives the test sources too: *The test sources*. |
+| `dump_jobs(config, values, tests)` | Gives a job for each file `.c` of `src` that an artifact of this target compiles, and for each different command `dump` of the file. With the key `dumped`, only its artifacts give jobs: *The steps*. A job holds its command and the set of the parts of the file. With `tests`, it gives the test sources too: *The test sources*. |
 | `full(path)` | Gives the whole path, with no `..`, and with no call of the system. |
 | `split(root, flags)` | Gives the `-I` folders, the flags of the key, and the files of `-include`, from the flags of a dump. |
 | `pastes(text)` | Gives the fixed starts and ends of the names that each `##` of a file can make, or `None` if a `##` joins 2 parameters. |

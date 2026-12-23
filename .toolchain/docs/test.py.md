@@ -89,7 +89,7 @@
 | `stem(text)` | Gives the name of a file with no folder, no `{exe}` and no `.exe`. |
 | `needed_only(config, values, uses, shipped)` | Gives the configuration with only the artifacts that `uses` names, each artifact that is not a program, and what they name. With `shipped`, it keeps each shipped program. |
 | `cases_of(config, values, args)` | Gives each case of the picked groups. |
-| `changed(args, run, write, prepared, phases, uses)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. With `phases`, it says the time of the preparation and of the build of the tree. With `uses`, it builds only what they need. |
+| `changed(args, run, write, prepared, phases, uses)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. With `phases`, it says the time of the preparation and of the build of the tree. With `uses`, it dumps and builds only what they need. |
 | `scoped_exemptions(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
 | `measured(args)` | Runs the command `test --branches`, as *The branches* tells. |
 | `tallied(args)` | Runs the command `test --leaks`, as *The leaks* tells. |
@@ -406,6 +406,7 @@ The path is `<build>/tmp/seeds/<run>/<group>/<number>.txt`. `<run>` is `RUN`: th
 1. It does the steps 1 to 10 of a build with `ready` of `build.py`, or it takes `prepared`.
 2. It sets the output folder of the target to `<build>/<run>/<target>`.
 3. It writes the changed copies of the sources, with the function `write` of the run. With `--part`, `write` gets only the named parts.
+   With `uses`, `write` gets the configuration with the key `dumped`: the configuration of `needed_only` for the uses. Thus the dump phase of the run makes only the trees of the artifacts that the picked cases need.
    `settled` of `rewrite.py` then moves into the tree only the copies that changed.
 4. It builds the artifacts from these copies, with `made` of `build.py`.
 5. It stops if an artifact is not linked, as step 2 of *main* tells.

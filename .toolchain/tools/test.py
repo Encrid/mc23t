@@ -1012,7 +1012,8 @@ def changed(args, run, write, prepared=None, phases=None, uses=None):
     if phases:
         phases.done('the preparation')
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
-    written = write(build.parts_config(config, set(args.part)) if args.part else config, values)
+    scoped = build.parts_config(config, set(args.part)) if args.part else config
+    written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else scoped, values)
     rewrite.settled(values, run)
     made = build.made(needed_only(config, values, uses) if uses else config, values, rewrite.tree(values, run))
     if phases:

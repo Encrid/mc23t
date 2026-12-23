@@ -288,18 +288,22 @@ def copied_inputs(values, files):
 
 
 def dump_jobs(config, values, tests=False):
-    jobs, parts = {}, {}
-    rows = dumped_rows(config, values, tests)
-    inputs_made(config, values, [artifact for artifact, _, _, sources in rows if sources])
+    jobs, parts, narrow = {}, {}, config.get('dumped', config)
+    rows = dumped_rows(narrow, values, tests)
+    inputs_made(narrow, values, [artifact for artifact, _, _, sources in rows if sources])
     for artifact, kind, mine, sources in rows:
         Path(mine['work']).parent.mkdir(parents=True, exist_ok=True)
         if sources:
-            mine['inputs'] = copied_inputs(values, input_files(config, values, artifact))
+            mine['inputs'] = copied_inputs(values, input_files(narrow, values, artifact))
         for source in sources:
             command = expanded(kind.get('dump', config['rewrite']['dump']), dict(mine, source=source))
             at = command.index('-o')
             key = source, tuple(command[:at] + command[at + 2:])
             jobs.setdefault(key, (command, parts.setdefault(source, set())))
+        for source in mine['sources']:
+            if source in parts and 'part' in artifact:
+                parts[source].add(artifact['part'])
+    for artifact, _, mine, _ in dumped_rows(config, values, tests) if 'dumped' in config else []:
         for source in mine['sources']:
             if source in parts and 'part' in artifact:
                 parts[source].add(artifact['part'])
