@@ -83,3 +83,8 @@ With `fallback`, the `commits.py` of the worktree has no `--message`. A mode tha
 With a mode of a conflict, it makes the commits of the 2 sides before `fetch`, so the hook runs only for the commit that the case checks.
 With `good` and `bad`, it makes a worktree in `{case}/other`, and commits there and in the checkout with the verb `make`, or with `let`, which is not in the list. Another mode stops it: `hooked.py: no mode <mode>`.
 For each commit, it writes whether git refused it, and the lines that the hook writes.
+
+The rows of `good`, `bad` and of a conflict can take more than `[test] slow` of 10 seconds, and the run names them as slow cases.
+Each one starts git about 20 times, and the hook starts Python and git again for each commit that it checks.
+On Windows, each of them alone took 6 to 8 seconds, and about 12 seconds when the 20 rows of the hook ran at the same time.
+Their claims need these commits, so the rows keep them.
