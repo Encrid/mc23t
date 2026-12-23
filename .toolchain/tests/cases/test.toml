@@ -1148,6 +1148,11 @@ rows = [
     { name = "a table with no result also tells each row that fails for its own reason", in = "false none", claims = { line = ["the row a, made false: still as written", "table: 2 claims made false: 0 cases failed"] }, false = "false no-other" },
     { name = "a kill after the last row is no result, also when the case claims no status", in = "unclaimed none", claims = { line = ["ended with 1", "the table: has no result: the command ended with 143 (0x0000008F) at row 3 of 3, the row c"] }, false = "unclaimed no-asked" },
     { name = "with no verdict of its own, a kill would make each row differ", in = "shell none", claims = { line = ["ended with 1", "the table: has no result: the command ended with 143 (0x0000008F) at row 2 of 3, the row b"] }, false = "shell no-result" },
+    { name = "with --break, a case whose false variant ends by a kill has no result", in = "case none", claims = { line = ["ended with 1", "the case, made false: has no result: the command ended with 143 (0x0000008F)"] }, false = "case case-kill" },
+    { name = "a case whose command ends by the signal of a kill has no result", in = "case-signal none", claims = { line = ["ended with 1"], matches = ["(?m)^the case, made false: has no result: the command ended with -?[0-9]+ .0xFFFFFFF7.$"] }, false = "case-signal case-minus" },
+    { name = "a case whose command ends by a kill in a shell has no result", in = "case none", claims = { line = ["the case, made false: has no result: the command ended with 143 (0x0000008F)"] }, false = "case case-shell" },
+    { name = "with --break, a false variant that crashes fails, as it must", in = "case-crash none", claims = { line = ["ended with 0", "the case, made false: fails, as it must"] }, false = "case-crash case-any" },
+    { name = "a case that claims the status of the kill is as written", in = "case-claimed none", claims = { line = ["ended with 0", "the case: as written"] }, false = "case-claimed case-claim" },
 ]
 
 [[case]]
