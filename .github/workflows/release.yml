@@ -45,6 +45,11 @@ jobs:
         run: |
           python .toolchain/tools/ci_setup.py --target x86_64-linux-gnu > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: build/archives
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/project.toml', '.toolchain/config/**') }}
+          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-
       - name: Fetch
         if: steps.mode.outputs.mode == 'project'
         run: python project.py fetch
@@ -97,6 +102,11 @@ jobs:
         run: |
           python .toolchain/tools/ci_setup.py --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: build/archives
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/project.toml', '.toolchain/config/**') }}
+          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-
       - name: Fetch
         run: python project.py fetch
       - name: Pack

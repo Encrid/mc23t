@@ -58,8 +58,19 @@ jobs:
         run: |
           python .toolchain/tools/ci_setup.py --target ${{ matrix.platform.target }} > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: archive
+        with:
+          path: build/archives
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/project.toml', '.toolchain/config/**') }}
+          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-
       - name: Fetch
         run: python project.py fetch
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.archive.outputs.cache-hit != 'true'
+        with:
+          path: build/archives
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/project.toml', '.toolchain/config/**') }}
       - name: Check
         if: matrix.gate.name == 'test'
         env:
@@ -102,14 +113,25 @@ jobs:
         with:
           path: build/zig-cache
           key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-sanitize-${{ steps.month.outputs.month }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: archive
+        with:
+          path: build/archives
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/project.toml', '.toolchain/config/**') }}
+          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-
+      - name: Fetch
+        run: python project.py fetch
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.archive.outputs.cache-hit != 'true'
+        with:
+          path: build/archives
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/toolchain.toml') }}-${{ hashFiles('.toolchain/project.toml', '.toolchain/config/**') }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: build/archives/18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
           key: llvm-18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
-      - name: Fetch
-        run: |
-          python project.py fetch
-          python project.py fetch --llvm
+      - name: LLVM
+        run: python project.py fetch --llvm
       - name: Analyze
         run: python .toolchain/tools/analyze.py
       - name: Sanitize
