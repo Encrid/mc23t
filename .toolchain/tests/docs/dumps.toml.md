@@ -1,0 +1,23 @@
+# .toolchain/tests/cases/dumps.toml
+
+The group `dumps` checks the kept trees and the dump phase of `.toolchain/tools/rewrite.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees* and *The dump phase*.
+Its case is a table. It runs `dump_keys.py` of `.toolchain/tests/data/dumps`, and the program answers each row.
+
+For each row, the program makes a project in a folder of the case, with the headers in `inc` and `other`.
+A short Python program stands in for zig. It writes the source of each dump to `count.txt`, and gives an empty tree.
+So the count of the lines tells how many trees the run made. The locks of the row are in a folder of the case.
+Each row names a kind. A second word cuts 1 part of `rewrite.py`, or changes the input, so the claim must fail.
+
+| Row | Claim | False variant |
+| --- | --- | --- |
+| 2 variants with the same flags make 1 tree | 2 jobs that differ only by a `-D` that no file names make 1 tree. | `macro_used` takes each `-D`. |
+| a macro that a paste can make keeps a tree for each value | A `-D` that a `##` can make keeps 2 trees for 2 values. | `pastes` finds no paste. |
+| 2 artifacts that differ by a folder and by flags of the code make 1 tree | A second `-I`, `-fvisibility=` and `-falign-functions=` make no second tree. | `key_counted` takes each flag. |
+| an include of a macro makes its tree again in each run | The key of an `#include` of a macro is in `UNSCANNED`, so a second run dumps it again. | The prefix of `UNSCANNED` is cut from the key. |
+| a change of rewrite.py makes a new tree | A new `OWN` makes the tree again. | `OWN` stays the same. |
+| a changed header behind an -isystem header of its name makes a new tree | `other/a.h` comes first through `-isystem`, and a change of `inc/a.h` makes a new tree. | `located_in` gives only the first match. |
+| a header of 1 name in 2 folders keeps a tree for each order of the folders | 2 jobs with the folders `inc` and `other` in 2 orders make 2 trees. | `FOLDERS` is empty. |
+| a changed header makes a new tree | A change of `inc/a.h` makes a new tree. | `reached` gives only the source. |
+| a second run with no change dumps nothing | A second run reads the kept tree. | `kept_tree` dumps each time. |
+| a second run waits for the trees with a line | A helper holds `dumps.0`. The run writes `the trees: waits for a use dumps`, and waits. | The helper holds `other`. |
+| a run waits for the key that another run dumps | A helper holds `trees.<the last 2 characters of the key>`. The run writes the line of the wait for that use. | The helper holds `trees.zz`. |
