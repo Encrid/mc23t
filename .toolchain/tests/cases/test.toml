@@ -1136,6 +1136,21 @@ claims = { status_not = 0, line = ["the row a: has no answer: the command ended 
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/crash_last.toml"] } }
 
 [[case]]
+name = "for each way that a kill ends the command of a table, test tells 1 run with no result, its status and its last row"
+run = ["{python}", "{root}/.toolchain/tests/data/test/no_result.py", "{root}", "{case}"]
+claims = { status = 0 }
+rows = [
+    { name = "a table whose command ends by a kill, with the status of a shell, has 1 verdict with the status and the last row", in = "shell none", claims = { line = ["ended with 1", "the table: has no result: the command ended with 143 (0x0000008F) at row 2 of 3, the row b", "table: 1 cases: 0 as written"] }, false = "shell no-shell" },
+    { name = "a table whose command ends by a signal has 1 verdict", in = "signal none", claims = { line = ["ended with 1"], matches = ["(?m)^the table: has no result: the command ended with -?[0-9]+ .0xFFFFFFF7. at row 2 of 3, the row b$"] }, false = "signal no-signal" },
+    { name = "the rows of a table with no result are not told one after the other", in = "shell none", claims = { line = ["ended with 1", "the table: has no result: the command ended with 143 (0x0000008F) at row 2 of 3, the row b", "table: 1 cases: 0 as written"] }, false = "shell rows-told" },
+    { name = "a table that claims the status of the kill has a verdict for each row", in = "claimed none", claims = { line = ["the row a: as written", "the row b: has no answer: the command ended at this row"] }, false = "claimed no-claim" },
+    { name = "with --break, a false input that ends the command gives 1 verdict for the table", in = "false none", claims = { line = ["ended with 1", "the table, made false: has no result: the command ended with 143 (0x0000008F) at row 2 of 3, the row b"] }, false = "false no-world" },
+    { name = "a table with no result also tells each row that fails for its own reason", in = "false none", claims = { line = ["the row a, made false: still as written", "table: 2 claims made false: 0 cases failed"] }, false = "false no-other" },
+    { name = "a kill after the last row is no result, also when the case claims no status", in = "unclaimed none", claims = { line = ["ended with 1", "the table: has no result: the command ended with 143 (0x0000008F) at row 3 of 3, the row c"] }, false = "unclaimed no-asked" },
+    { name = "with no verdict of its own, a kill would make each row differ", in = "shell none", claims = { line = ["ended with 1", "the table: has no result: the command ended with 143 (0x0000008F) at row 2 of 3, the row b"] }, false = "shell no-result" },
+]
+
+[[case]]
 name = "an answer with no end line is no answer"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table_unended.toml"] }
