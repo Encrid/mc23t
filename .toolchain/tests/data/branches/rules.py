@@ -63,7 +63,7 @@ CUTS = {
     'one-tree': ('rewrite', '            key = source, tuple(command[:at] + command[at + 2:])',
                  '            key = source'),
     'no-inputs': ('rewrite',
-                  "            mine['inputs'] = copied_inputs(values, input_files(config, values, artifact))",
+                  "            mine['inputs'] = copied_inputs(values, input_files(narrow, values, artifact))",
                   "            mine['inputs'] = []"),
     'stale-system': ('exceptions', "            for entry in kept if not entry['hits'] and is_system(entry, system)]",
                      "            for entry in kept if not entry['hits']]"),
@@ -718,8 +718,8 @@ def dumps_build(one, folder, searched):
     rows = copy.deepcopy(one['rows'])
 
     def planned(config, values, artifact):
-        return {}, {'sources': artifact['sources'], 'flags': artifact['flags'], 'inputs': [], 'name': artifact['name'],
-                    'work': (out / 'obj' / artifact['name']).as_posix()}
+        return {'each': {}}, {'sources': artifact['sources'], 'flags': artifact['flags'], 'inputs': [],
+                              'name': artifact['name'], 'work': (out / 'obj' / artifact['name']).as_posix()}
     return types.SimpleNamespace(
         artifacts=lambda config: rows, planned=planned, searched=searched, graphed=lambda *argv: [],
         read=lambda artifact, mine: [(out / name).as_posix() for name in artifact['inputs']],
