@@ -15,6 +15,15 @@ rows = [
 ]
 
 [[case]]
+name = "a message with a body and a character that is not ASCII, read through git log"
+run = ["{python}", "{root}/.toolchain/tests/data/commits/through.py", "{root}", "{case}"]
+claims = { status = 0 }
+rows = [
+    { name = "git log gives the body, and it gives the fault of lines", in = "kept", claims = { has = ["the message has more than 1 line"] }, false = "no-body" },
+    { name = "git log gives the text as UTF-8, and the character gives its fault", in = "kept", claims = { has = ["the message has a character that is not ASCII: U+2019"] }, false = "no-utf8" },
+]
+
+[[case]]
 name = "a range of commits"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "Correct the sum", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo", "--commits", "HEAD"]
 claims = { status_not = 0, has = ["the line is not type(scope): description"] }

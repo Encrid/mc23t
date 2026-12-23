@@ -21,6 +21,14 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part 
 | `no-ascii` | No check of the characters. |
 | `no-verb` | No check of the first word. |
 
+The second case is a table too: `.toolchain/tests/data/commits/through.py <root> <case>`. It makes a repository with 1 commit, whose message is `fix(sum): correct the sum` with U+2019 and `s part`, then an empty line and `The body.`.
+For each line of its input, it runs `commits.py` on that repository with the mode of the line, and writes its output and `status <n>`. Thus the message goes through `git log`, and not only through `faults`.
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `no-body` | `git log` gives `%s`, the subject, not `%B`, the whole message. |
+| `no-utf8` | `commits.py` reads the output of `git log` as Latin-1, not UTF-8. A plain removal of `encoding` changes nothing on a machine whose locale is UTF-8, so the cut names a wrong encoding. |
+
 The cases of a repository run `.toolchain/tests/data/commits/commit.py`, which makes a git repository with some commits, then runs `commits.py` on it.
 
 ```sh
