@@ -6,7 +6,7 @@ claims = { status = 0 }
 rows = [
     { name = "a function that calls itself gives the fault of C4 at its line", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of self: [1-9][0-9]*"] }, false = "no-self" },
     { name = "functions that call each other each give the fault of C4, through the others", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of mutual: [1-9][0-9]*"] }, false = "no-mutual" },
-    { name = "a static function is known by its file and its name", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of static-twin: [1-9][0-9]*"] }, false = "no-static" },
+    { name = "a static function is known by its file and its name", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of static-twin: [1-9][0-9]*", "the reach of header: [1-9][0-9]*"] }, false = "no-static" },
     { name = "a call of setjmp or longjmp gives the fault of C4 at the line of the call", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of jump: [1-9][0-9]*"] }, false = "no-jumps" },
     { name = "a call of malloc or free outside the files of init gives the fault of A6", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of direct: [1-9][0-9]*"] }, false = "no-direct" },
     { name = "a call of a function of init that takes memory gives the fault of A6", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of indirect: [1-9][0-9]*"] }, false = "no-indirect" },
@@ -20,12 +20,21 @@ rows = [
     { name = "a cycle of made inputs stops the dumps, and names a closed ring of artifacts", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of made-cycle: [1-9][0-9]*"] }, false = "open-cycle" },
     { name = "the dumps build each maker of a made input, also through other made inputs", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of made-deep: [1-9][0-9]*"] }, false = "no-transitive" },
     { name = "a made input that does not build stops the dumps, and names its makers", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of made-stopped: [1-9][0-9]*"] }, false = "no-stopped" },
+    { name = "2 faults with the same text on 1 line give 1 fault", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of same-line: [1-9][0-9]*"] }, false = "no-set" },
+    { name = "the dumps build the makers of their own made inputs", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of made-direct: [1-9][0-9]*"] }, false = "no-direct-makers" },
+    { name = "the dumps build no maker that they do not need", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of made-none: [1-9][0-9]*"] }, false = "all-makers" },
 ]
+
+[[case]]
+name = "the faults of C4 and A6 of a graph that clang reads, at their lines"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/graph", "--out", "{case}/out"]
+claims = { status = 1, line = ["src/walk.c:6: C4 'walk' calls itself", "src/walk.c:13: C4 'is_even' calls itself through is_odd", "src/walk.c:18: C4 'is_odd' calls itself through is_even", "src/walk.c:25: A6 'grow' calls realloc, and its file is not in [check] init", "src/walk.c:30: A6 'refill' calls 'make_pool', which takes memory, and its file is not in [check] init", "src/walk.c:32: A6 'refill' calls free, and its file is not in [check] init", "src/walk.c:42: C4 'jump' calls longjmp", "faults: 8"], has = ["src/walk.c:40: C4 'jump' calls "], lacks = ["src/start.c"] }
+false = { run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/flat", "--out", "{case}/out"] }
 
 [[case]]
 name = "an exception for one function and one for a file"
 run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/excused", "--out", "{case}/out"]
-claims = { status = 1, line = ["faults: 4"], lacks = ["'walk' calls itself", "A6"] }
+claims = { status = 1, line = ["src/walk.c:13: C4 'is_even' calls itself through is_odd", "src/walk.c:18: C4 'is_odd' calls itself through is_even", "src/walk.c:42: C4 'jump' calls longjmp", "faults: 4"], has = ["src/walk.c:40: C4 'jump' calls "], lacks = ["'walk' calls itself", "A6"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{root}/.toolchain/tests/data/calls/graph", "--out", "{case}/out"] }
 
 [[case]]
@@ -34,3 +43,10 @@ run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{case}/p", "--
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
 claims = { status = 0, line = ["no fault in 1 files"] }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_none/.toolchain/project.toml"] } }
+
+[[case]]
+name = "a made input of the dumps that does not compile stops the dumps, and says so"
+run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{case}/p", "--out", "{case}/out"]
+folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_broken/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h", ".toolchain/tests/data/build/graph/cut_broken/data/bad.c"] }
+claims = { status = 1, has = ["the build of a made input of the dumps stopped: cut.h, bad"] }
+false = { folders = { "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h", ".toolchain/tests/data/build/graph/cut_broken/fixed/bad.c"] } }

@@ -35,7 +35,11 @@ CUTS = {'no-self': ('calls.py', 'if len(group) > 1 or any(callee == key for', 'i
         'open-cycle': ('rewrite.py', 'path[path.index(index):] + [index]', 'path[path.index(index):]'),
         'no-transitive': ('rewrite.py', 'stack += [(index, True)] + [(after, False) for after in edges[index]]',
                           'stack += [(index, True)]'),
-        'no-stopped': ('rewrite.py', 'except SystemExit:', 'except ZeroDivisionError:')}
+        'no-stopped': ('rewrite.py', 'except SystemExit:', 'except ZeroDivisionError:'),
+        'no-set': ('calls.py', 'return sorted(set(found))', 'return sorted(found)'),
+        'no-direct-makers': ('rewrite.py', 'for start in {index for artifact in needing for index in edges[',
+                             'for start in {index for artifact in [] for index in edges['),
+        'all-makers': ('rewrite.py', 'return [rows[index] for index in sorted(chosen)]', 'return rows')}
 
 
 def drawn(seed):
@@ -89,6 +93,8 @@ def project(draw):
     known = [name for _, name, _ in functions]
     callees = [[pick(draw, (pick(draw, known),) * 6 + (pick(draw, JUMPS), pick(draw, ALLOCATES), 'printf'))
                 for _ in range(next(draw) % 4)] for _ in functions]
+    for calls in callees:
+        calls += calls[-1:] if next(draw) % 3 == 0 else []
     return files, [row + (calls,) for row, calls in zip(functions, callees)], pick(draw, GLOBS)
 
 
@@ -111,6 +117,11 @@ def written(draw, path, functions, kinds, lines_of):
             head, calls = len(lines), []
             lines += ['%sint %s(int n)' % ('static ' if row[2] else '', row[1]), '{']
             for callee in row[3]:
+                if calls and calls[-1][0] == callee and next(draw) % 2:
+                    kinds |= {'same-line'} if callee in JUMPS + ALLOCATES else set()
+                    calls.append((callee, len(lines) - 1, len(lines[-1]) + 1))
+                    lines[-1] += ' %s(n);' % callee
+                    continue
                 lines += [''] * (next(draw) % 3)
                 calls.append((callee, len(lines), 4 + next(draw) % 3))
                 lines.append(' ' * calls[-1][2] + '%s(n);' % callee)
@@ -176,6 +187,16 @@ def started(path, init):
     return any(fnmatch.fnmatch(path, glob) for glob in init)
 
 
+def reached_of(key, keys, edges):
+    seen, waiting = set(), [key]
+    while waiting:
+        for callee, _ in edges[waiting.pop()]:
+            if callee in keys and callee not in seen:
+                seen.add(callee)
+                waiting.append(callee)
+    return seen
+
+
 def graph_wanted(functions, init, lines_of, kinds):
     statics = {(path, name) for path, name, static, _ in functions if static}
     keys = {(path + ':' + name if static else name): (path, name) for path, name, static, _ in functions}
@@ -183,15 +204,7 @@ def graph_wanted(functions, init, lines_of, kinds):
     for path, name, static, calls in functions:
         edges[path + ':' + name if static else name] = [
             (path + ':' + callee if (path, callee) in statics else callee, callee) for callee in calls]
-    reached = {}
-    for key in keys:
-        seen, waiting = set(), [key]
-        while waiting:
-            for callee, _ in edges[waiting.pop()]:
-                if callee in keys and callee not in seen:
-                    seen.add(callee)
-                    waiting.append(callee)
-        reached[key] = seen
+    reached = {key: reached_of(key, keys, edges) for key in keys}
     direct = {key for key in keys if any(name in ALLOCATES for _, name in edges[key])}
     takes = direct | {key for key in keys if reached[key] & direct}
     found = set()
@@ -226,7 +239,7 @@ def makers_input(draw, chain=False, stopped=False):
         row['inputs'] = [rows[index - 1]['out']][:index] if chain else [
             pick(draw, rows if next(draw) % 6 == 0 else rows[:index] or rows)['out'] for _ in range(next(draw) % 3)]
     needing = [rows[-1]] if chain else [row for row in rows if next(draw) % 2] or [rows[0]]
-    if next(draw) % 4 == 0:
+    if not chain and next(draw) % 4 == 0:
         pick(draw, needing)['inputs'].append(Made('/s/plain.h'))
     stop = stopped or next(draw) % 4 == 0 and not chain
     kinds, want = set(), makers_wanted(rows, needing, stop)
@@ -310,7 +323,8 @@ def makers_fault(spaces, data, want):
     status, _, said = ran(lambda: rewrite['inputs_made']({}, {}, needing))
     kind, text = want
     if kind == 'cycle':
-        named = said.partition('form a cycle: ')[2].strip().split(', ')
+        lead = 'calls.py: the made inputs of the dumps form a cycle: '
+        named = said.strip()[len(lead):].split(', ') if said.startswith(lead) else []
         ring = len(named) > 1 and named[0] == named[-1] and all(
             one in text and after in text[one] for one, after in zip(named, named[1:]))
         held = status == 1 and ring and not asked
