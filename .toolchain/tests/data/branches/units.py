@@ -26,6 +26,8 @@ CUTS = {
                  "    return node.get('kind') == 'BinaryOperator'"),
     'no-unmeasured': ('branches', "        if kind in UNMEASURED or (kind == 'VarDecl' and stored):",
                       '        if False:'),
+    'no-decided': ('branches', "{'IfStmt': 0, 'WhileStmt': 0, 'DoStmt': 1, 'ConditionalOperator': 0,",
+                   "{'DoStmt': 1,"),
     'no-do': ('branches', "'DoStmt': 1", "'DoStmt': 0"),
     'no-for': ('branches', "'ForStmt': 2", "'ForStmt': 1"),
     'no-label': ('branches', "            at, path = byte_of(first.get('range', {}).get('end'), True, self.root)",
@@ -37,7 +39,8 @@ CUTS = {
     'no-partial': ('branches', "        if 'macro' in (begin, end) or self.partial(node):",
                    "        if 'macro' in (begin, end):"),
     'no-arg-edge': ('branches', "        if at == 'macro' and 'offset' in loc['expansionLoc']:", '        if False:'),
-    'no-inward': ('branches', '        if self.inward(begin):\n            return', '        if False:\n            return'),
+    'no-inward': ('branches', '        if self.inward(begin):\n            return',
+                  '        if False:\n            return'),
     'no-macro-function': ('branches', "            self.skip(begin, 'function')", '            pass'),
     'cxx-map': ('branches', '#if !defined(__wasm__) && !defined(__cplusplus)', '#if !defined(__wasm__)'),
 }
@@ -547,6 +550,7 @@ def unit_made(draw):
         top.append(plain_function(unit) if kind == 'plain' else written_function(unit, kind)
                    if kind in ('MAKE', 'HBODY') else other_item(unit, kind))
     tree = {'id': '0x0', 'kind': 'TranslationUnitDecl', 'inner': top}
+    unit.draw = None
     return {'texts': {path: ''.join(parts) for path, parts in unit.texts.items()}, 'tree': tree, 'unit': unit}
 
 

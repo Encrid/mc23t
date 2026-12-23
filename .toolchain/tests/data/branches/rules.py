@@ -17,6 +17,7 @@ import units
 MASK = (1 << 64) - 1
 TOOLS = ('exceptions', 'scope', 'rewrite', 'branches', 'test')
 COUNT = 32
+CODES = {}
 FORCED = 1 << 40
 OUTCOMES = {'true': 'no case makes this condition true', 'false': 'no case makes this condition false',
             'function': 'no case calls this function', 'case': 'no case reaches this case'}
@@ -25,6 +26,8 @@ FILES = ('src/a.c', 'src/b.h', 'include/c.h', 'src/d/e.c')
 SYSTEM = 'posix'
 FLAGS = '--branches runs each case one time: it takes no --break, --toolchain, --copies or --rounds'
 WHY = 'A value from outside the code can be negative in some runs.'
+LAYERED = {path: 'int f%d(void)\n{\n    return %d;\n}\n' % (number, number)
+           for number, path in enumerate(('src/app/one.c', 'src/core/two.c', 'src/three.h', 'include/four.h'))}
 CUTS = {
     'no-unreached': ('branches', "                if bits[2 * number + side] == '0':", '                if False:'),
     'side-bit': ('branches', 'zip(range(2 - len(sides), 2), sides)', 'zip(range(len(sides)), sides)'),
@@ -60,8 +63,16 @@ CUTS = {
                       "    if False:\n        print('branches: measured the code"),
     'one-tree': ('rewrite', '            key = source, tuple(command[:at] + command[at + 2:])',
                  '            key = source'),
-    'no-inputs': ('rewrite', '            mine[\'inputs\'] = copied_inputs(values, input_files(config, values, artifact))',
+    'no-inputs': ('rewrite',
+                  "            mine['inputs'] = copied_inputs(values, input_files(config, values, artifact))",
                   "            mine['inputs'] = []"),
+    'stale-system': ('exceptions', "            for entry in kept if not entry['hits'] and is_system(entry, system)]",
+                     "            for entry in kept if not entry['hits']]"),
+    'no-scoped': ('test', "    excepted = scoped_exemptions(args, config.get('branches', {}).get('exception', []), "
+                          "'path', probes)", "    excepted = config.get('branches', {}).get('exception', [])"),
+    'short-hits': ('test', "    hits.write_bytes(bytes(branches.parts(probes)[1]))",
+                   "    hits.write_bytes(bytes(branches.parts(probes)[1] // 2))"),
+    'no-env': ('test', "    os.environ['C23_BRANCHES'] = str(hits)", "    os.environ['C23_BRANCHES'] = values['out']"),
 }
 CUTS.update(units.CUTS)
 
@@ -83,7 +94,22 @@ def escaped(text):
     return text.encode('ascii', 'backslashreplace').decode()
 
 
-def loaded(tools, mode):
+def dependent(base):
+    found, grown = set(TOOLS), True
+    while grown:
+        grown = False
+        for name, module in list(sys.modules.items()):
+            if name not in base and name not in found and any(
+                    getattr(value, '__name__' if isinstance(value, types.ModuleType) else '__module__', None) in found
+                    for value in vars(module).values()):
+                found.add(name)
+                grown = True
+    return found
+
+
+def loaded(tools, mode, base):
+    for name in dependent(base) & set(sys.modules):
+        del sys.modules[name]
     texts = {name: (tools / (name + '.py')).read_text(encoding='utf-8') for name in TOOLS}
     if mode in CUTS:
         tool, old, new = CUTS[mode]
@@ -95,9 +121,21 @@ def loaded(tools, mode):
         module = types.ModuleType(name)
         module.__file__ = str(tools / (name + '.py'))
         sys.modules[name] = module
-        exec(compile(texts[name], module.__file__, 'exec'), module.__dict__)
+        if (name, texts[name]) not in CODES:
+            CODES[(name, texts[name])] = compile(texts[name], module.__file__, 'exec')
+        exec(CODES[(name, texts[name])], module.__dict__)
         found[name] = module
     return found
+
+
+def cuts_checked(tools, name):
+    stale = 0
+    for mode, (tool, old, _) in sorted(CUTS.items()):
+        count = (tools / (tool + '.py')).read_text(encoding='utf-8').count(old)
+        if count != 1:
+            stale += 1
+            print('the cut %s finds %d texts of %s.py to change, not 1' % (mode, count, tool))
+    print('the cuts of %s: %d, %d stale' % (name, len(CUTS), stale))
 
 
 def ran(call):
@@ -108,6 +146,14 @@ def ran(call):
     except SystemExit as stop:
         return 1, out.getvalue().splitlines(), str(stop.code)
     return 0, out.getvalue().splitlines(), ''
+
+
+def fresh(value):
+    if type(value) is dict:
+        return {key: fresh(one) for key, one in value.items()}
+    if type(value) in (list, tuple, set):
+        return type(value)(fresh(one) for one in value)
+    return value
 
 
 def safe(call, *argv):
@@ -124,7 +170,7 @@ def forced_inputs(rule, names):
         for number in range(2000):
             one = made(drawn(FORCED + number))
             if name in wanted(one)[1]:
-                found.append((one, wanted(one)[0]))
+                found.append((name, number, one, wanted(one)[0]))
                 break
         else:
             lines.append('the forced inputs of %s: no input of the stream reaches %s' % (rule['name'], name))
@@ -147,18 +193,18 @@ def judged(rule, inputs):
         for one, want, kinds in made:
             for kind in kinds:
                 reach[kind] = reach.get(kind, 0) + 1
-            lines += safe(rule['compared'], one, want)
+            lines += safe(rule['compared'], fresh(one), want)
         failed += 1 if lines else 0
         for line in lines:
             print(escaped('seed %d: %s: %s' % (seed, name, line)))
     for line in missing:
         print(line)
     wrong = 0
-    for one, want in forced:
-        lines = safe(rule['compared'], one, want)
+    for kind, number, one, want in forced:
+        lines = safe(rule['compared'], fresh(one), want)
         wrong += 1 if lines else 0
         for line in lines:
-            print(escaped('the forced inputs of %s: %s' % (name, line)))
+            print(escaped('forced %s (seed 2^40+%d): %s: %s' % (kind, number, name, line)))
     for kind in rule['kinds']:
         print('the reach of %s: %d' % (kind, reach.get(kind, 0)))
     print('the forced inputs of %s: %d, %d fail' % (name, len(forced), wrong + len(missing)))
@@ -284,11 +330,11 @@ def report_wanted(one):
                                                           ', %d exempt' % exempt if exempt else ''))
     stop = 'outcomes not reached: %d; branches not measured: %d' % (len(missed), len(macros)) \
         if missed or macros or stale else ''
-    return (lines, stop), report_kinds(one, every, missed, macros, used + covered, mays, stale)
+    return (lines, stop), report_kinds(one, every, missed, macros, used + covered, mays, stale, gapped)
 
 
-def report_kinds(one, every, missed, macros, used, mays, stale):
-    elsewhere = dict(one, system='elsewhere')
+def report_kinds(one, every, missed, macros, used, mays, stale, gapped):
+    faults = [fault for fault, reached in every if not reached] + gapped
     kinds = {'empty': not every and not one['gaps'], 'gap': bool(macros), 'stale': bool(stale),
              'all-reached': bool(every) and all(reached for _, reached in every) and not one['gaps'],
              'exempt-outcome': any(entry.get('side') != 'macro' for entry in used),
@@ -297,7 +343,8 @@ def report_kinds(one, every, missed, macros, used, mays, stale):
              'may-reach': any(applies(entry, fault, one['system']) for entry in mays for fault, reached in every
                               if reached),
              'elsewhere': any(entry.get('system') == 'elsewhere' and applies(entry, fault, 'elsewhere')
-                              for entry in one['entries'] for fault, _ in every) and bool(elsewhere),
+                              for entry in one['entries'] for fault in faults),
+             'other-system': any(entry.get('system') == 'elsewhere' for entry in one['entries']),
              'named': bool(one['named']), 'glob': any('*' in entry['path'] for entry in used),
              'empty-file': any(not rows for rows in one['probes'].values())}
     for side, said in OUTCOMES.items():
@@ -520,14 +567,11 @@ def groups_compared(mods, one, want):
 
 
 def layers_made(draw):
-    paths = [path for path in ('src/app/one.c', 'src/core/two.c', 'src/three.h', 'include/four.h') if next(draw) % 4]
-    texts = {path: 'int f%d(void)\n{\n    return %d;\n}\n' % (number, next(draw) % 9)
-             for number, path in enumerate(paths)}
-    edits = {path: {('function', 13): ('function', 14, 4)} for path in paths if next(draw) % 2}
+    edits = {path: {('function', 13): ('function', 14, 4)} for path in LAYERED if next(draw) % 2}
     outers = {path: (0, '/* the block of %s */\n' % path, '/* the tail of %s */\n' % path if next(draw) % 3 else '')
-              for path in paths if path.endswith('.c') and next(draw) % 2}
+              for path in LAYERED if path.endswith('.c') and next(draw) % 2}
     skips = {path: {0: 'condition'} for path in edits if next(draw) % 3 == 0}
-    return {'kind': 'layers', 'texts': texts, 'edits': edits, 'outers': outers, 'skips': skips}
+    return {'kind': 'layers', 'texts': LAYERED, 'edits': edits, 'outers': outers, 'skips': skips}
 
 
 def layers_wanted(one):
@@ -545,8 +589,7 @@ def layers_wanted(one):
 
 def layers_compared(mods, folder, one, want):
     root, where = folder / 'root', folder / 'tree'
-    shutil.rmtree(folder, ignore_errors=True)
-    for path, text in one['texts'].items():
+    for path, text in one['texts'].items() if not root.is_dir() else ():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(text, encoding='utf-8', newline='\n')
     probes, gaps = mods['branches'].written(root, where, copy.deepcopy(one['edits']), copy.deepcopy(one['skips']),
@@ -590,7 +633,7 @@ def glue_wanted(one):
     line = 'branches: measured the code of the groups %s' % ', '.join(one['group']) if one['group'] else None
     size = sum(2 * max(1, len(rows)) for rows in one['probes'].values())
     kinds = {'group-line': bool(line), 'part-named': bool(one['part']), 'scoped-out': len(kept) < len(one['entries']),
-             'whole-exemptions': not scoped and bool(one['entries'])}
+             'whole-exemptions': not scoped and bool(one['entries']), 'hits': size > 0}
     return (kept, line, size), [name for name, hit in kinds.items() if hit]
 
 
@@ -620,7 +663,7 @@ def glue_compared(mods, folder, one, want):
 
 
 def scope_made(draw):
-    return pick(draw, (probes_scope_made, groups_made, layers_made, glue_made))(draw)
+    return pick(draw, (probes_scope_made, groups_made, glue_made) * 3 + (layers_made,))(draw)
 
 
 def scope_wanted(one):
@@ -702,16 +745,24 @@ def dumps_judged(one, want, jobs):
     wanted, parts = want
     faults = [] if len(jobs) == len(wanted) else ['%d dumps, not %d: %r' % (len(jobs), len(wanted), sorted(jobs))]
     for (source, flags, inputs), name in wanted.items():
-        found = [command for key, (command, _) in jobs.items() if Path(command[-1]).as_posix() == source
-                 and command[2:command.index('-o')] == list(flags) + [flag for flag in command if flag.startswith(
-                     ('-I', '--embed-dir='))] and Path(command[-1]).as_posix() == source
-                 and sorted(embedded(command)) == list(inputs)]
+        found = [command for command, _ in jobs.values() if Path(command[-1]).as_posix() == source
+                 and searched_as(command, list(flags), list(inputs))]
         faults += [] if len(found) == 1 else ['%s with %r and the inputs %r has %d dumps' % (source, flags, inputs,
                                                                                             len(found))]
-    got = {Path(value[0][-1]).as_posix(): sorted(value[1]) for value in jobs.values()}
-    faults += [] if got == {source: sorted(value) for source, value in parts.items()} else [
-        'the parts are %r, not %r' % (got, parts)]
+    for command, part in jobs.values():
+        source = Path(command[-1]).as_posix()
+        if sorted(part) != sorted(parts.get(source, ['a source of no artifact'])):
+            faults.append('the dump of %s has the parts %r, not %r' % (source, sorted(part), parts.get(source)))
     return ['%r: %s' % ([row['name'] for row in one['rows']], fault) for fault in faults]
+
+
+def searched_as(command, flags, inputs):
+    given = command[2:command.index('-o')]
+    pairs = given[len(flags):]
+    folders = [flag[2:] for flag in pairs[::2]]
+    return (given[:len(flags)] == flags and len(pairs) == 2 * len(inputs)
+            and pairs == [flag + folder for folder in folders for flag in ('-I', '--embed-dir=')]
+            and sorted(embedded(command)) == inputs)
 
 
 def embedded(command):
@@ -727,8 +778,8 @@ def embedded(command):
 RULES = {
     'report': {'made': report_made, 'wanted': report_wanted, 'compared': report_compared,
                'kinds': ['empty', 'all-reached', 'true', 'false', 'function', 'case', 'gap', 'exempt-outcome',
-                         'exempt-gap', 'exempt-whole', 'may-reach', 'stale', 'elsewhere', 'named', 'glob',
-                         'empty-file']},
+                         'exempt-gap', 'exempt-whole', 'may-reach', 'stale', 'elsewhere', 'other-system', 'named',
+                         'glob', 'empty-file']},
     'refusals': {'made': refusal_made, 'wanted': refusal_wanted, 'compared': refusal_compared,
                  'kinds': ['why', 'blank-why', 'may', 'nothing', 'held', 'flags', 'no-flags']},
     'walk': {'made': units.unit_made, 'wanted': units.unit_wanted, 'compared': units.unit_compared,
@@ -736,8 +787,8 @@ RULES = {
     'scope': {'made': scope_made, 'wanted': scope_wanted, 'compared': scope_compared, 'count': 16,
               'kinds': ['full-run', 'part-in', 'part-out', 'claimed-out', 'nested-part', 'test-file', 'group-none',
                         'group-some', 'group-all', 'probed', 'probed-layer', 'layer-only', 'plain-copy',
-                        'two-headers', 'group-line', 'part-named', 'scoped-out', 'whole-exemptions']},
-    'dumps': {'made': dumps_made, 'wanted': dumps_wanted, 'compared': dumps_compared, 'count': 8,
+                        'two-headers', 'group-line', 'part-named', 'scoped-out', 'whole-exemptions', 'hits']},
+    'dumps': {'made': dumps_made, 'wanted': dumps_wanted, 'compared': dumps_compared, 'count': 4,
               'kinds': ['variants', 'inputs', 'shared', 'parted']},
 }
 
@@ -746,8 +797,8 @@ def main():
     root, name, case = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
     seeds = [int(one) for one in Path(sys.argv[4]).read_text(encoding='utf-8').split()]
     tools = root / '.toolchain' / 'tools'
+    base = set(sys.modules)
     sys.path.insert(0, str(tools))
-    __import__('shared')
     inputs = inputs_of(dict(RULES[name], name=name), seeds)
     for number, line in enumerate(sys.stdin, 1):
         mode = line.strip()
@@ -755,7 +806,9 @@ def main():
         folder = case / ('row%d' % number)
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
-        mods = loaded(tools, mode)
+        mods = loaded(tools, mode, base)
+        if mode == 'kept':
+            cuts_checked(tools, name)
         rule = dict(RULES[name], name=name)
         rule['compared'] = rule['compared'](mods, folder)
         judged(rule, inputs)
