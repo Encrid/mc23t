@@ -32,6 +32,13 @@ CUTS = {'no-utf8': (SH, 'except UnicodeDecodeError as error:', 'except KeyError 
         'no-empty': (SH, '    if not given.strip():', '    if False:'),
         'no-relative': (SH, '    if not folder.is_absolute():', '    if False:'),
         'no-home': (SH, 'if mine == folded(home) or any(', 'if any('),
+        'no-equal': (SH, 'any(mine == cache or mine.startswith', 'any(mine.startswith'),
+        'no-cache-resolve': (SH, '[folded(cache.resolve()) for cache in', '[folded(cache) for cache in'),
+        'no-home-resolve': (SH, 'home = home_folder().resolve()', 'home = home_folder()'),
+        'localappdata-default': (SH, "Path(env.get('LOCALAPPDATA') or home / 'AppData' / 'Local')",
+                                 "Path(env.get('LOCALAPPDATA', home / 'AppData' / 'Local'))"),
+        'xdg-default': (SH, "Path(env.get('XDG_CACHE_HOME') or home / '.cache')",
+                        "Path(env.get('XDG_CACHE_HOME', home / '.cache'))"),
         'no-caches': (SH, "any(mine == cache or mine.startswith(cache + '/') for cache in kept)", 'False'),
         'parents': (SH, "mine == cache or mine.startswith(cache + '/') for cache",
                     "mine == cache or mine.startswith(cache + '/') or cache.startswith(mine + '/') for cache"),
@@ -52,8 +59,9 @@ CUTS = {'no-utf8': (SH, 'except UnicodeDecodeError as error:', 'except KeyError 
         'no-known': (SH, 'except RuntimeError as error:', 'except KeyError as error:'),
         'no-made': (SH, "    except OSError as error:\n        die('.toolchain/config/%s: zig_global",
                     "    except KeyError as error:\n        die('.toolchain/config/%s: zig_global"),
-        'no-given': ('.toolchain/tools/build.py', 'os.environ.update(caches_of(config, args.root, given))',
-                     'os.environ.update(caches_of(config, args.root))'),
+        'no-exist': (SH, 'folder.mkdir(parents=True, exist_ok=True)', 'folder.mkdir(parents=True)'),
+        'no-given': ('.toolchain/tools/build.py', 'os.environ.update(caches_of(config, given))',
+                     'os.environ.update(caches_of(config))'),
         'no-prepare': ('.toolchain/tools/build.py', '    if given:\n        shared.cache_made(given)\n', ''),
         'no-others': (SH, '        if path != where / LOCAL:\n            die(', '        if False:\n            die('),
         'reads-local': (SH, "for path in sorted(where.rglob('*.toml'))\n                if path != where / LOCAL]",
@@ -61,6 +69,7 @@ CUTS = {'no-utf8': (SH, 'except UnicodeDecodeError as error:', 'except KeyError 
         'walks-local': (SH, "                      if Path(folder) / name != root / '.toolchain' / 'config' / LOCAL]",
                         '                      ]'),
         'walks-build': (SH, " and not (name == 'build' and Path(folder) == root)", ''),
+        'every-targets': (SH, 'if own.is_file() and not every:', 'if own.is_file():'),
         'no-fault': ('.toolchain/tools/layout.py', '        if path.endswith(LOCAL):', '        if False:'),
         'no-ignore': ('.gitignore', '/.toolchain/config/*.local.toml\n', ''),
         'no-collide': (SH, '        elif key in into:', '        elif False:'),
@@ -171,20 +180,22 @@ class Raw:
 
 
 class StandIn:
-    def __init__(self, name, value):
-        self.name, self.value, self.real = name, value, Path.__dict__.get(name)
+    def __init__(self, values):
+        self.values, self.real = values, {name: Path.__dict__.get(name) for name in values}
 
     def __enter__(self):
-        if self.value is not None:
-            setattr(Path, self.name, self.value)
+        for name, value in self.values.items():
+            setattr(Path, name, value)
 
     def __exit__(self, *failed):
-        if self.value is None:
-            return
-        if self.real is None:
-            delattr(Path, self.name)
-        else:
-            setattr(Path, self.name, self.real)
+        for name, real in self.real.items():
+            if real is None:
+                delattr(Path, name)
+            else:
+                setattr(Path, name, real)
+
+
+REAL = {'is_file': Path.is_file, 'read_text': Path.read_text}
 
 
 def home_of(home):
@@ -195,18 +206,32 @@ def no_home(cls):
     raise RuntimeError('Could not determine home directory.')
 
 
-def refused_read(path, *more, **named):
-    if path.name == 'toolchain.local.toml':
-        raise PermissionError(13, 'Permission denied')
-    return Path.read_bytes(path).decode(named.get('encoding', 'utf-8'))
+def no_write(path, *more, **named):
+    raise PermissionError(13, 'a stand-in refuses each write: %s' % path)
+
+
+def served(local, data, refused):
+    def is_file(path):
+        return data is not None if path == local else REAL['is_file'](path)
+
+    def read_text(path, *more, **named):
+        if path != local:
+            return REAL['read_text'](path, *more, **named)
+        if refused:
+            raise PermissionError(13, 'Permission denied')
+        return data.decode(named.get('encoding', 'utf-8'))
+    return {'is_file': is_file, 'read_text': read_text, 'write_text': no_write, 'write_bytes': no_write}
 
 
 CLASSES = {'utf8': ('utf8',), 'read': ('none', 'refused'), 'toml': ('toml',),
            'only': ('other-key', 'other-table', 'not-table', 'extra-key'), 'text': ('number', 'boolean', 'list'),
            'empty': ('empty', 'blank'), 'relative': ('relative',), 'home': ('home', 'home-slash'),
-           'cache': ('cache', 'parent', 'inside', 'outside', 'none', 'nokey', 'under'), 'near': ('near',),
-           'file': ('file',), 'nohome': ('none', 'relative', 'absolute'), 'localappdata': ('in', 'out'),
-           'xdg': ('in', 'out'), 'library': ('library',), 'case': ('fold', 'kept'), 'dots': ('dots-in', 'dots-out')}
+           'cache': ('cache', 'parent', 'inside', 'outside', 'none', 'nokey', 'under', 'exact'), 'near': ('near',),
+           'file': ('file',), 'nohome': ('none', 'relative', 'absolute'),
+           'localappdata': ('in', 'out', 'exact', 'dotted', 'empty-env'),
+           'xdg': ('in', 'out', 'exact', 'dotted', 'empty-env'), 'library': ('library',), 'case': ('fold', 'kept'),
+           'dots': ('dots-in', 'dots-out')}
+DEFAULTS = {'localappdata': 'AppData/Local', 'xdg': '.cache'}
 ENVS = {'localappdata': 'LOCALAPPDATA', 'xdg': 'XDG_CACHE_HOME'}
 CACHES = ('AppData/Local', '.cache', 'Library/Caches')
 
@@ -240,6 +265,8 @@ def setting(draw, base, index, seed, group):
         value = pick(draw, (home, '%s/%s' % (base.as_posix(), tail), '%s/.cache/%s' % (home, tail)))
     elif kind in ('home', 'home-slash'):
         value = home + ('/' if kind == 'home-slash' else '')
+    elif kind == 'exact' and group == 'cache':
+        value = '%s/%s%s' % (home, pick(draw, CACHES), pick(draw, ('', '/')))
     elif kind in ('cache', 'library', 'fold', 'kept'):
         folder = 'Library/Caches' if kind == 'library' else pick(draw, CACHES)
         if kind in ('fold', 'kept'):
@@ -248,9 +275,13 @@ def setting(draw, base, index, seed, group):
         value = '%s/%s/%s' % (home, folder, tail)
     elif kind == 'parent':
         value = '%s/%s' % (home, pick(draw, ('AppData', 'Library')))
-    elif kind in ('in', 'out'):
-        env[ENVS[group]] = sets
-        value = '%s/%s' % (sets if kind == 'in' else (base / 'elsewhere').as_posix(), tail)
+    elif kind in ('in', 'out', 'exact', 'dotted'):
+        env[ENVS[group]] = '%s/x/../set' % base.as_posix() if kind == 'dotted' else sets
+        value = (sets + pick(draw, ('', '/')) if kind == 'exact' else
+                 '%s/%s' % ((base / 'elsewhere').as_posix() if kind == 'out' else sets, tail))
+    elif kind == 'empty-env':
+        env[ENVS[group]] = ''
+        value = '%s/%s/%s' % (home, DEFAULTS[group], tail)
     elif kind == 'inside':
         value = '%s/%s' % (home, pick(draw, ('zig', 'Library/zig', 'AppData/zig')))
     elif kind == 'near':
@@ -314,7 +345,7 @@ def wanted(data, env, patch, home, fold):
 
 
 def settings_made(seeds, work, group):
-    made, base = [], written(work / group, {'user/x': '', 'afile': 'x', 'root/' + LOCAL: ''})
+    made, base = [], written(work / group, {'user/x': '', 'x/x': '', 'cwd/x': '', 'afile': 'x'})
     for seed in seeds:
         draw, inputs = drawn(seed), []
         for index in range(max(2, len(CLASSES[group]))):
@@ -326,25 +357,24 @@ def settings_made(seeds, work, group):
 
 def one_setting(shared, base, item, group):
     kind, data, env, value, here, fold = item
-    home = base / 'user'
     patch = {'read': 'unreadable', 'nohome': 'nohome'}.get(group)
     shared.FOLD = fold
     target = lexical(value) if value else None
     before = target.exists() if target else None
-    if data is None:
-        (here / LOCAL).unlink(missing_ok=True)
-    else:
-        (here / LOCAL).write_bytes(data)
-    with StandIn('home', classmethod(no_home) if patch == 'nohome' else home_of(home)), \
-            StandIn('read_text', refused_read if patch == 'unreadable' else None):
-        got = stopped(shared.local, here, dict(env))
-    want = wanted(data, env, patch, home, fold)
+    stand = served(here / LOCAL, data, patch == 'unreadable')
+    stand['home'] = classmethod(no_home) if patch == 'nohome' else home_of(base / 'x' / '..' / 'user')
+    old = os.getcwd()
+    os.chdir(base / 'cwd')
+    try:
+        with StandIn(stand):
+            got = stopped(shared.local, here, dict(env))
+    finally:
+        os.chdir(old)
+    want = wanted(data, env, patch, base / 'user', fold)
     faults = []
     if got != want:
         faults.append('%s %r with %s and FOLD %s gives %s %r, not %s %r' % (kind, data, env, fold, got[0], got[1],
                                                                           want[0], want[1]))
-    if data is not None and (here / LOCAL).read_bytes() != data:
-        faults.append('%s: the file of the setting changed' % kind)
     if target and target.exists() != before:
         faults.append('%s: the folder %s is made, and local makes no folder' % (kind, target.as_posix()))
     return faults
@@ -353,12 +383,15 @@ def one_setting(shared, base, item, group):
 def settings(mods, group, given, seeds, work, texts):
     base, made = once(given, group, lambda: settings_made(seeds, work, group))
     reach, failed = {}, set()
-    for seed, inputs in made:
-        for item in inputs:
-            for line in one_setting(mods[0], base, item, group):
-                failed.add(seed)
-                print('seed %d: the %s: %s' % (seed, group, line))
-            counted(reach, [item[0]])
+    try:
+        for seed, inputs in made:
+            for item in inputs:
+                for line in one_setting(mods[0], base, item, group):
+                    failed.add(seed)
+                    print('seed %d: the %s: %s' % (seed, group, line))
+                counted(reach, [item[0]])
+    finally:
+        mods[0].FOLD = given['fold']
     return reach, len(failed), None
 
 
@@ -373,12 +406,15 @@ def made_class(mods, group, given, seeds, work, texts):
         got = stopped(shared.cache_made, folder)
         if got != ('gives', None) or not folder.is_dir():
             found.append('cache_made of %s gives %r, and the folder is there: %s' % (folder, got, folder.is_dir()))
+        again = stopped(shared.cache_made, folder)
+        if again != ('gives', None):
+            found.append('cache_made of %s, which is there, gives %r' % (folder, again))
         under = base.joinpath('afile', *['u%d' % one for one in range(1 + next(draw) % 2)])
         got = stopped(shared.cache_made, under)
         head = '%s: zig_global_cache names %s, and the folder cannot be made: ' % (LOCAL, under.as_posix())
         if got[0] != 'stops' or not got[1].startswith(head) or under.exists():
             found.append('cache_made of %s gives %r, not a stop that starts with %r' % (under, got, head))
-        counted(reach, ['depth-%d' % min(deep, 2)])
+        counted(reach, ['depth-%d' % min(deep, 2), 'again'])
         for line in found:
             failed.add(seed)
             print('seed %d: the made: %s' % (seed, line))
@@ -386,8 +422,9 @@ def made_class(mods, group, given, seeds, work, texts):
 
 
 def prepared(mods, group, given, seeds, work, texts):
-    shared, build, number = mods[0], mods[1], given['number']
-    old_argv, old_env, real = sys.argv, dict(os.environ), shared.local
+    shared, build, number = mods[0], __import__('build'), given['number']
+    old_argv, old_env, old_unset = sys.argv, dict(os.environ), dict(shared.UNSET)
+    reals = shared.local, shared.this_target, shared.macos_sdk, build.fetch.zig_found
     target = next(iter(shared.config_of(shared.HERE, False)['targets']))
     shared.this_target = lambda targets: None
     shared.macos_sdk = lambda: (None, 'a stand-in')
@@ -414,7 +451,9 @@ def prepared(mods, group, given, seeds, work, texts):
                                                                                            cache, want))
             counted(reach, ['setting' if given_folder else 'default'])
     finally:
-        sys.argv, shared.local = old_argv, real
+        sys.argv, (shared.local, shared.this_target, shared.macos_sdk, build.fetch.zig_found) = old_argv, reals
+        shared.UNSET.clear()
+        shared.UNSET.update(old_unset)
     return reach, len(failed), None
 
 
@@ -427,14 +466,15 @@ def machine_only(name):
     return name.startswith('.toolchain/config/') and name.endswith('.local.toml')
 
 
-def tree_made(base, chosen):
+def tree_made(base, chosen, names):
     files = {name: '[x]\nkey = 1\n' if name.endswith('.toml') else 'x\n' for name in chosen}
-    files.update({'.toolchain/project.toml': TARGETS}, **({LOCAL: '[build]\nzig_global_cache = "/x"\n'}
-                                                          if LOCAL in chosen else {}))
+    files['.toolchain/project.toml'] = '[project]\ntargets = %s\n' % names
+    if LOCAL in chosen:
+        files[LOCAL] = '[build]\nzig_global_cache = "/x"\n'
     return written(base, files), chosen + ['.toolchain/project.toml']
 
 
-def trees_made(seeds, work):
+def trees_made(seeds, work, every):
     made = []
     for seed in seeds:
         draw = drawn(seed)
@@ -442,7 +482,8 @@ def trees_made(seeds, work):
             chosen = ['kept.txt'] + [name for name in TREE[1:] if next(draw) % 3 == 0]
             if index == 2:
                 chosen = [name for name in chosen if not machine_only(name)] + [LOCAL]
-            made.append((seed,) + tree_made(work / 'trees' / ('s%d' % seed) / str(index), chosen))
+            names = [name for name in every if next(draw) % 2][:len(every) - 1] or every[:1]
+            made.append((seed,) + tree_made(work / 'trees' / ('s%d' % seed) / str(index), chosen, names))
     return made
 
 
@@ -458,7 +499,9 @@ def tree_wanted(chosen):
 
 def walks(mods, group, given, seeds, work, texts):
     shared = mods[0]
-    made = once(given, 'trees', lambda: trees_made(seeds, work))
+    every = once(given, 'every', lambda: sorted(tomllib.loads((shared.HERE / '.toolchain' / 'toolchain.toml').read_text(
+        encoding='utf-8'))['targets']))
+    made = once(given, 'trees', lambda: trees_made(seeds, work, every))
     reach, failed = {}, set()
     for seed, base, chosen in made:
         want, found = tree_wanted(chosen), []
@@ -468,14 +511,14 @@ def walks(mods, group, given, seeds, work, texts):
         if want[0] == 'gives':
             read = config[0] == 'gives' and config[1].get('x', {}).get('key') == 1
             if config[0] != 'gives' or 'zig_global_cache' in config[1].get('build', {}) or (
-                    '.toolchain/config/a.toml' in chosen) != read:
+                    '.toolchain/config/a.toml' in chosen) != read or sorted(config[1].get('targets', {})) != every:
                 found.append('config_of %s gives %r' % (sorted(chosen), config))
         real, shared.repository = shared.repository, lambda folder: False
         got = stopped(lambda: sorted(shared.ours(base)))
         shared.repository = real
         if got != want:
             found.append('ours %s gives %r, not %r' % (sorted(chosen), got, want))
-        kinds = {'other'} if want[0] == 'stops' else {'walk'} | ({'machine'} if LOCAL in chosen else set())
+        kinds = {'other'} if want[0] == 'stops' else {'walk', 'every'} | ({'machine'} if LOCAL in chosen else set())
         counted(reach, kinds | ({'build'} if want[0] == 'gives' and 'build/out.o' in chosen else set()))
         for line in found:
             failed.add(seed)
@@ -495,14 +538,14 @@ def paths_drawn(draw):
 
 
 def repository_made(work):
-    repo = work / 'git'
-    repo.mkdir(parents=True, exist_ok=True)
-    subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+    repo = written(work / 'git', {'.git/HEAD': 'ref: refs/heads/main\n'})
+    for folder in ('objects', 'refs'):
+        (repo / '.git' / folder).mkdir(exist_ok=True)
     return repo
 
 
 def lines_of(mods, group, given, seeds, work, texts, root):
-    shared, layout = mods[0], mods[2]
+    shared = mods[0]
     drawn_paths = once(given, 'paths', lambda: [(seed, paths_drawn(drawn(seed))) for seed in seeds])
     reach, failed = {}, set()
     if group == 'ignore':
@@ -515,6 +558,7 @@ def lines_of(mods, group, given, seeds, work, texts, root):
         ignored = set(done.stdout.decode('utf-8').split())
     else:
         every = sorted({path for _, paths in drawn_paths for path in paths})
+        layout = __import__('layout')
         found = stopped(lambda: [fault for fault in layout.faults(shared.HERE, every) if 'one machine' in fault])
     for seed, paths in drawn_paths:
         for path in paths:
@@ -718,20 +762,18 @@ def folds(mods, group, given, seeds, work, texts):
     shared = mods[0]
     reach, failed, faults = {}, set(), []
     system = os.name == 'nt' or sys.platform == 'darwin'
-    if given['fold'] != system:
-        faults.append('FOLD is %s on this system, not %s' % (given['fold'], system))
     drawn_paths = []
     for seed in seeds:
         draw = drawn(seed)
         for _ in range(48):
             words = [''.join(char.upper() if next(draw) % 2 else char for char in pick(draw, ('ab', 'src', 'x.c')))
                      for _ in range(1 + next(draw) % 3)]
-            drawn_paths.append((seed, '/'.join(words) + pick(draw, ('', '', '/')), next(draw) % 2 == 0))
+            drawn_paths.append((seed, '/'.join(words) + pick(draw, ('', '', '/')), pick(draw, (True, False, None))))
     for seed, text, fold in drawn_paths + [('forced', 'A/B/', True), ('forced', 'A/B/', False)]:
-        shared.FOLD = fold
+        shared.FOLD = given['fold'] if fold is None else fold
         got = stopped(shared.folded, Raw(text))
         bare = text[:-1] if text.endswith('/') else text
-        want = ('gives', bare.casefold() if fold else bare)
+        want = ('gives', bare.casefold() if (system if fold is None else fold) else bare)
         if got != want:
             line = '%r with FOLD %s gives %r, not %r' % (text, fold, got, want)
             if seed == 'forced':
@@ -740,8 +782,9 @@ def folds(mods, group, given, seeds, work, texts):
                 failed.add(seed)
                 print('seed %d: the folds: %s' % (seed, line))
         if seed != 'forced':
-            kinds = {('fold' if bare != bare.lower() else 'lower') if fold else 'kept'}
+            kinds = {'system' if fold is None else ('fold' if bare != bare.lower() else 'lower') if fold else 'kept'}
             counted(reach, kinds | ({'slash'} if text.endswith('/') else set()))
+    shared.FOLD = given['fold']
     return reach, len(failed), faults
 
 
@@ -790,7 +833,7 @@ def main():
                 texts, cut = loaded(root, finder, key[1]), key[1]
                 shared = __import__('shared')
                 given['fold'] = shared.FOLD
-                mods = shared, __import__('build'), __import__('layout')
+                mods = shared,
             given['number'] = number
             reach, failed, faults = answered(root, texts, mods, group, given, seeds, work)
             lines = ['the forced %s: %s' % (group, fault) for fault in faults or []]
