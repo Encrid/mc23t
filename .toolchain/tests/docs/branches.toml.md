@@ -13,6 +13,7 @@ The mode `kept` loads the text as it is. Each other mode is a cut: it replaces 1
 If the tool no longer holds that text, `rules.py` writes `the cut <mode> finds no text of <tool>.py to change`.
 The row `kept` also counts the text of each cut in its tool, and writes `the cuts of <rule>: <n>, <k> stale`. Each row claims 0 stale cuts.
 Each row has a folder `{case}/row<n>` for the files that it writes. Each tool gets a copy of the dicts and lists of each input, so a tool cannot change the input of the next row.
+A mode that comes again, such as `kept` in each row, prints the lines of its first run and runs no more.
 
 For each seed, `rules.py` makes its inputs with xorshift, and checks each input against the rule. It writes `seed <n>: <rule>: <fault>` for each fault. An exception of the code is a fault too.
 Then it takes 1 forced input for each kind of the rule: the first input of a fixed stream, from the seed 2^40, that reaches the kind.
@@ -126,11 +127,11 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 
 ### scope
 
-For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it is 1 input in 7, and each other sort is 2 in 7:
+For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it is 1 input in 10, and each other sort is 3 in 10:
 - `gets_probes`, with generated parts, paths, named parts and a function of the claimed files. The rule: a file gets probes only if it is claimed, and, with named parts, if it is a file of `src` or `include` of a named part.
 - `group_filter` of `scope.py`, with generated groups and their `code`. A stand-in of `groups` gives the groups. The rule: a file is measured only if a group tests it and each group that tests it is named.
 - `written`, on the 4 files of `{case}/row<n>/root`, with generated probes and layers. The row writes these files 1 time. The rule: a probed file holds its probes, its part of the hits and its layer. A file with a layer and no probes holds its layer, and each other file is a copy. 2 probed files never share the names of their probes.
-- `measured` of `test.py`, with stand-ins of `probed_tree`, `test`, `swept` and `report_branches`. The rule: the file of the hits has 2 zero bytes for each probe, and 2 for a probed file with no probe. `C23_BRANCHES` names the file while the cases run. With `--group`, the run writes `branches: measured the code of the groups <groups>`. With `--part` or `--group`, it keeps only the exemptions of the probed files.
+- `measured` of `test.py`, with stand-ins of `probed_tree`, `test`, `swept` and `report_branches`. The rule: the file of the hits has 2 zero bytes for each probe, and 2 for a probed file with no probe. `C23_BRANCHES` names the file while the cases run, and the stand-in of `test` reads both. With `--group`, the run writes `branches: measured the code of the groups <groups>`. With `--part` or `--group`, it keeps only the exemptions of the probed files.
 
 | Kind | Input |
 | --- | --- |
