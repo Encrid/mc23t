@@ -3,6 +3,21 @@
 `workflows.py` checks that each workflow with a matrix builds each target of the toolchain.
 The command `check` runs it.
 
+It also checks that the full gate names each command of a workflow that checks the code: `docs/contributing/tests.md`, *The full gate*.
+Such a command is a run of `project.py check`, `project.py test`, `project.py pack` or `analyze.py`, and each `run` of the gates of a matrix.
+The command ends before the first word that holds `$`, `"`, `<` or a backtick, and the order of its words does not count.
+The section ends at the next heading of level 2. A missing command gives the fault `docs/contributing/tests.md: The full gate does not name python <command>`.
+
+| Function | What it does |
+| --- | --- |
+| `faults(root, paths, targets, every)` | Gives the faults of the matrix of each workflow. |
+| `command_of(text)` | Gives the words of a command before the first word that holds `$`, `"`, `<` or a backtick. |
+| `words_of(command)` | Gives the sorted words of a command. Thus the order of its words does not count. |
+| `commands_of(text)` | Gives each command of a workflow that checks the code. |
+| `section_of(text)` | Gives the text of the section of the full gate, up to the next heading of level 2. |
+| `gate_faults(texts, doc)` | Gives a fault for each command of the workflows that the full gate does not name. |
+| `main()` | Reads the workflows and the document, and writes the faults. |
+
 ## The workflows
 
 | Workflow | When it runs | What it does |

@@ -8,6 +8,11 @@ from shared import arguments, config_of, ours, report
 WORKFLOW = re.compile(r'\.github/workflows/[^/]+\.yml')
 TARGET = re.compile(r'^\s*- target: (\S+)\s*$', re.M)
 TOOLCHAIN = '.github/workflows/toolchain.yml'
+DOC = 'docs/contributing/tests.md'
+SECTION = 'The full gate'
+COMMAND = re.compile(r'python ((?:project\.py (?:check|test|pack)|\.toolchain/tools/analyze\.py)\b[^\n]*)')
+GATE = re.compile(r'"run":"([^"]+)"')
+SPAN = re.compile(r'`python ([^`\n]+)`')
 
 
 def faults(root, paths, targets, every):
@@ -22,11 +27,43 @@ def faults(root, paths, targets, every):
     return found
 
 
+def command_of(text):
+    words = []
+    for word in text.split():
+        if any(char in word for char in '$"<`'):
+            break
+        words.append(word)
+    return ' '.join(words)
+
+
+def words_of(command):
+    return tuple(sorted(command.split()))
+
+
+def commands_of(text):
+    return [command_of(one) for one in COMMAND.findall(text)] + [command_of('project.py ' + one)
+                                                                  for one in GATE.findall(text)]
+
+
+def section_of(text):
+    _, mark, rest = text.partition('\n## %s\n' % SECTION)
+    return rest.split('\n## ')[0] if mark else ''
+
+
+def gate_faults(texts, doc):
+    listed = {words_of(command_of(one)) for one in SPAN.findall(section_of(doc))}
+    wanted = {words_of(one): one for text in texts for one in commands_of(text)}
+    return ['%s: %s does not name python %s' % (DOC, SECTION, one) for one in sorted(set(wanted.values()))
+            if words_of(one) not in listed]
+
+
 def main():
     root = arguments().root
     paths = sorted(path for path in ours(root) if WORKFLOW.fullmatch(path))
-    report(faults(root, paths, set(config_of(root)['targets']), set(config_of(root, True)['targets'])), len(paths),
-           'workflows')
+    doc = (root / DOC).read_text(encoding='utf-8') if (root / DOC).is_file() else ''
+    texts = [(root / path).read_text(encoding='utf-8') for path in paths]
+    report(faults(root, paths, set(config_of(root)['targets']), set(config_of(root, True)['targets']))
+           + gate_faults(texts, doc), len(paths), 'workflows')
 
 
 if __name__ == '__main__':

@@ -78,6 +78,7 @@ When `dev` goes into `main`, it runs the 5 test commands. They run for the group
 - `python project.py test --leaks`: each case gives back what the code takes.
 
 Then it runs `python project.py pack`, which refuses a package that holds a path of the machine that built it.
+The full gate holds these commands and each other command of CI: `docs/contributing/tests.md`, *The full gate*. Run it on the whole project before `dev` goes into `main`.
 
 ## One purpose
 
