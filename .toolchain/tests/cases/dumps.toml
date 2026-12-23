@@ -1,6 +1,7 @@
 [[case]]
 name = "the trees of the rewrite runs"
-run = ["{python}", "{root}/.toolchain/tests/data/dumps/dump_keys.py", "{root}", "{case}"]
+run = ["{python}", "{root}/.toolchain/tests/data/dumps/dump_keys.py", "{root}", "{case}", "{seeds}"]
+seeds = [1, 2, 3, 4]
 claims = { status = 0 }
 rows = [
     { name = "2 variants with the same flags make 1 tree", in = "variants", claims = { line = ["2 variants of 1 source make 1 tree: yes"] }, false = "variants named" },
@@ -16,4 +17,5 @@ rows = [
     { name = "2 folders of locks share the dump slots of the machine", in = "shared", claims = { line = ["a run with another folder of locks waits for the dump slot of the machine: yes"] }, false = "shared apart" },
     { name = "a kind with no step each gives no dump job", in = "eachless", claims = { line = ["a kind with no step each gives no dump job: yes"] }, false = "eachless cut" },
     { name = "a run waits for the key that another run dumps", in = "keyed", claims = { line = ["a run waits for the key that another run dumps: yes"] }, false = "keyed other" },
+    { name = "a run dumps the keys that other build folders and the folders of the locks hold", in = "apart", claims = { line = ["a run dumps the keys that other places hold, with no wait: yes"], matches = ["the reach of keys held in other places: [1-9][0-9]*"] }, false = "apart shared" },
 ]

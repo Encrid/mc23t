@@ -2,13 +2,16 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
+import importlib
 import io
 import os
+import random
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import types
 from pathlib import Path
 
 STUB = '''import os, sys, uuid
@@ -48,15 +51,18 @@ def made(rewrite, home, jobs):
 def variants(rewrite, home, broken):
     if broken:
         rewrite.macro_used = lambda flag, files, memo: True
-    jobs = [('src/a.c', command(home, 'src/a.c', '-DONE_VARIANT')), ('src/a.c', command(home, 'src/a.c', '-DTWO_VARIANT'))]
+    jobs = [('src/a.c', command(home, 'src/a.c', '-DONE_VARIANT')),
+            ('src/a.c', command(home, 'src/a.c', '-DTWO_VARIANT'))]
     return '2 variants of 1 source make 1 tree: %s' % ('yes' if made(rewrite, home, jobs) == 1 else 'no')
 
 
 def pasted(rewrite, home, broken):
     if broken:
         rewrite.pastes = lambda text: (set(), set())
-    jobs = [('src/p.c', command(home, 'src/p.c', '-DX_SUFFIX=1')), ('src/p.c', command(home, 'src/p.c', '-DX_SUFFIX=2'))]
-    return 'a macro that ## can make keeps a tree for each value: %s' % ('yes' if made(rewrite, home, jobs) == 2 else 'no')
+    jobs = [('src/p.c', command(home, 'src/p.c', '-DX_SUFFIX=1')),
+            ('src/p.c', command(home, 'src/p.c', '-DX_SUFFIX=2'))]
+    return 'a macro that ## can make keeps a tree for each value: %s' % (
+        'yes' if made(rewrite, home, jobs) == 2 else 'no')
 
 
 def header(rewrite, home, broken):
@@ -81,7 +87,8 @@ def neutral(rewrite, home, broken):
 def unscanned(rewrite, home, broken):
     if broken:
         kept = rewrite.kept_tree
-        rewrite.kept_tree = lambda root, folder, key, line: kept(root, folder, key.removeprefix(rewrite.UNSCANNED), line)
+        rewrite.kept_tree = lambda root, folder, key, line: kept(root, folder, key.removeprefix(rewrite.UNSCANNED),
+                                                                 line)
     jobs = [('src/m.c', command(home, 'src/m.c', '-DONE'))]
     made(rewrite, home, jobs)
     return 'an include of a macro makes its tree again in each run: %s' % (
@@ -129,7 +136,8 @@ def again(rewrite, home, broken):
 def waits(rewrite, home, broken):
     helper = subprocess.Popen([sys.executable, str(Path(rewrite.__file__).parent / 'locks.py'),
                                str(home / 'tmp' / 'mc23t-locks'), '60',
-                               'other' if broken else 'dumps.0'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+                               'other' if broken else 'dumps.0'],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     helper.stdout.readline()
     said = io.StringIO()
 
@@ -145,15 +153,17 @@ def waits(rewrite, home, broken):
     helper.stdin.close()
     helper.wait()
     thread.join()
-    return 'a second run waits with a line: %s' % ('yes' if 'the trees: waits for a use dumps' in said.getvalue() else 'no')
+    return 'a second run waits with a line: %s' % (
+        'yes' if 'the trees: waits for a use dumps' in said.getvalue() else 'no')
 
 
 def keyed(rewrite, home, broken):
     line = command(home, 'src/a.c', '-DONE')
     key = rewrite.tree_key(home, line, {})
     held = 'trees.' + ('zz' if broken else key[-2:])
-    helper = subprocess.Popen([sys.executable, str(Path(rewrite.__file__).parent / 'locks.py'), str(home / 'locks'), '60',
-                               held], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    helper = subprocess.Popen([sys.executable, str(Path(rewrite.__file__).parent / 'locks.py'),
+                               str(home / 'build' / 'trees' / 'locks'), '60', held],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     helper.stdout.readline()
     said = io.StringIO()
 
@@ -200,7 +210,78 @@ def shared(rewrite, home, broken):
         'yes' if 'the trees: waits for a use dumps' in said.getvalue() else 'no')
 
 
-EACHLESS = '[project]\nname = "eachless"\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]\n\n[[artifact]]\nname = "noted.txt"\nkind = "file"\nsources = ["src/a.c"]\nflags = ["a note that is no flag"]\n'
+# The rule of the place of a key lock: a run dumps each key that it needs, with no wait, while another run holds
+# the lock of each such key in another build folder, in the folder of the locks and in the folder of the machine.
+# Each seed draws 1 to 4 sources of their own text, so each source has a key of its own. The cut puts the lock of a
+# key in the folder of the locks again, as it was: the run then writes the line of a wait.
+PLACE_CUT = ("locks.uses_locked(['trees.' + key[-2:]], 'the trees', folder / 'locks')",
+             "locks.uses_locked(['trees.' + key[-2:]], 'the trees')")
+
+
+def drawn_keys(rewrite, home, seed):
+    draw = random.Random(seed)
+    jobs = []
+    for at in range(draw.randint(1, 4)):
+        name = 'src/k%d_%d.c' % (seed % 1000, at)
+        (home / name).write_text('int k%d(void) { return %d; }\n' % (at, draw.randrange(1 << 30)), encoding='utf-8')
+        jobs.append((name, command(home, name, '-DK%d' % at)))
+    return jobs, sorted({rewrite.tree_key(home, line, {}) for _, line in jobs})
+
+
+def placed(rewrite, broken):
+    if not broken:
+        return rewrite
+    path = Path(rewrite.__file__)
+    text = path.read_text(encoding='utf-8')
+    if PLACE_CUT[0] not in text:
+        print('the cut text is not in rewrite.py: %s' % PLACE_CUT[0], flush=True)
+        return rewrite
+    module = types.ModuleType('rewrite')
+    module.__file__ = str(path)
+    sys.modules['rewrite'] = module
+    exec(compile(text.replace(PLACE_CUT[0], PLACE_CUT[1]), str(path), 'exec'), module.__dict__)
+    return module
+
+
+def apart(rewrite, home, broken, seeds):
+    rewrite = placed(rewrite, broken)
+    tool = str(Path(rewrite.__file__).parent / 'locks.py')
+    reach, wrong = 0, []
+    for seed in seeds:
+        jobs, keys = drawn_keys(rewrite, home, seed)
+        held = sorted({'trees.' + key[-2:] for key in keys})
+        helpers = [subprocess.Popen([sys.executable, tool, str(place), '60'] + held, stdin=subprocess.PIPE,
+                                    stdout=subprocess.PIPE, text=True)
+                   for place in (home / 'another' / 'trees' / 'locks', home / 'locks', home / 'tmp' / 'mc23t-locks')]
+        for helper in helpers:
+            helper.stdout.readline()
+        before, said = len(list(home.glob('count.txt.*'))), io.StringIO()
+
+        def run():
+            with contextlib.redirect_stdout(said):
+                rewrite.dumps(home, jobs, 4, home / 'build' / 'trees', lambda root, path, tree: tree)
+        thread = threading.Thread(target=run)
+        thread.start()
+        start = time.monotonic()
+        while thread.is_alive() and 'waits for' not in said.getvalue() and time.monotonic() - start < 30:
+            time.sleep(0.05)
+        waited = 'waits for' in said.getvalue()
+        for helper in helpers:
+            helper.stdin.close()
+            helper.wait()
+        thread.join()
+        dumped = len(list(home.glob('count.txt.*'))) - before
+        reach += len(keys)
+        if waited or dumped != len(keys):
+            wrong.append(seed)
+            print('seed %d: %d keys, %d dumped, %s' % (seed, len(keys), dumped, 'a wait' if waited else 'no wait'))
+    print('the reach of keys held in other places: %d' % reach)
+    return 'a run dumps the keys that other places hold, with no wait: %s' % ('no' if wrong else 'yes')
+
+
+EACHLESS = ('[project]\nname = "eachless"\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", '
+            '"x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]\n\n[[artifact]]\nname = "noted.txt"\n'
+            'kind = "file"\nsources = ["src/a.c"]\nflags = ["a note that is no flag"]\n')
 
 
 def eachless(rewrite, home, broken):
@@ -209,7 +290,7 @@ def eachless(rewrite, home, broken):
     (project / 'src').mkdir()
     (project / '.toolchain' / 'project.toml').write_text(EACHLESS, encoding='utf-8')
     (project / 'src' / 'a.c').write_text('int one(void) { return 1; }\n', encoding='utf-8')
-    import shared as tools
+    tools = importlib.import_module('shared')
     build = rewrite.build
     planned = build.planned
     if broken:
@@ -229,20 +310,26 @@ def eachless(rewrite, home, broken):
 
 KINDS = {'variants': variants, 'pasted': pasted, 'header': header, 'again': again, 'waits': waits,
          'neutral': neutral, 'unscanned': unscanned, 'code': code,
-         'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed, 'shared': shared, 'eachless': eachless}
+         'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed, 'shared': shared, 'eachless': eachless,
+         'apart': apart}
+SEEDED = {'apart'}
 
 
 def main():
     root, case = Path(sys.argv[1]), Path(sys.argv[2])
+    # The seeds are a file of 1 seed on each line, as {seeds} gives. Only the rows of SEEDED read them.
+    seeds = [int(one) for one in Path(sys.argv[3]).read_text(encoding='utf-8').split()]
     sys.path.insert(0, str(root / '.toolchain' / 'tools'))
     for number, line in enumerate(sys.stdin):
         kind, *rest = line.split()
         home = case / str(number)
         prepared(home)
         sys.modules.pop('rewrite', None)
-        import rewrite
+        rewrite = importlib.import_module('rewrite')
         print('row %d:' % (number + 1), flush=True)
-        print(KINDS[kind](rewrite, home, bool(rest)), flush=True)
+        given = (seeds,) if kind in SEEDED else ()
+        found = KINDS[kind](rewrite, home, bool(rest), *given)
+        print(found, flush=True)
         print('row %d done' % (number + 1), flush=True)
         print('', flush=True)
 
