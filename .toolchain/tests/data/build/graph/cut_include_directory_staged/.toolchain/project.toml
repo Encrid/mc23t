@@ -1,0 +1,24 @@
+[project]
+name = "p"
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+
+[build]
+staged = true
+
+[[artifact]]
+name = "cut.h"
+kind = "file"
+sources = ["data/cut.h"]
+
+[[artifact]]
+name = "show"
+kind = "direct"
+sources = ["src/show.c"]
+flags = ["--include-directory=data"]
+inputs = ["{out}/cut.h"]
+
+[kinds.direct]
+output = "{name}{exe}"
+steps = [
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-Wno-unused-command-line-argument", "{flags}", "{sources}", "-o", "{output}"] },
+]

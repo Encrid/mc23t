@@ -118,6 +118,7 @@ The graph has these steps:
    The files of `{sources}` and of `{runtime}` are inputs of the kind `input`, and no arguments.
    Windows refuses a command of more than 32767 characters.
 3. For each artifact, a step that copies its output to its path in `{out}`.
+   No step of 1 or 2 waits for a step of 3. Thus a step reads a made input only in a folder of `{inputs}`, not at its path in `{out}`.
 
 A file of `link` or of `shipped_archives` that a different artifact of the build makes is the output of the step of that artifact. Thus the step waits for it.
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
