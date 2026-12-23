@@ -55,6 +55,7 @@ jobs:
         with:
           path: |
             build/zig-cache/global
+            build/zig-cache/local
             build/zig
           key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}
       - name: Repository

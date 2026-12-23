@@ -62,6 +62,8 @@ In `mc23t`, `toolchain.yml` runs on each push to `dev`, and saves the cache of e
 Thus each pull request into `dev` starts with that cache. A pull request that changes a file of the key misses it.
 Its cache also keeps `build/zig`, the fetched zig. Thus `fetch --toolchain` does not download zig again.
 
+The cache of `toolchain.yml` also keeps `build/zig-cache/local`, which holds the compiled build runner of `graph.zig`. Without it, the first `zig build` of each run compiles the runner again, and each case that starts at that time waits for it.
+
 A new push to `dev` does not stop a run of `toolchain.yml` on `dev`. Only a new run of a pull request stops the older run of that pull request.
 Thus each run on `dev` that starts ends, and saves the cache of each target. A run that waits is replaced by the run of a newer push.
 The group of the run is the branch, so at most 1 run on `dev` goes on and 1 run waits.
