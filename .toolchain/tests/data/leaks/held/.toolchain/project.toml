@@ -11,11 +11,38 @@ with = ["{counted}"]
 [leaks.kinds.note]
 gives = { note_delete = 1 }
 
+[[leaks.exception]]
+rule = "leaks"
+path = "tests/cases/held.toml"
+case = "stub"
+kind = "ticket"
+why = "The case stub keeps a ticket by design, to show that an exemption excuses it."
+
+[[leaks.exception]]
+rule = "leaks"
+path = "tests/cases/held.toml"
+case = "handled"
+kind = "handle_open"
+system = "elsewhere"
+why = "No machine is elsewhere, so this exemption excuses nothing, and is no fault."
+
 [[artifact]]
 name = "held"
 kind = "program"
 sources = ["src/*.c", "third_party/grab/grab.c"]
 include = ["src"]
+
+[[artifact]]
+name = "pointed"
+kind = "program"
+sources = ["src/pointed/*.c"]
+include = ["src/pointed"]
+
+[[artifact]]
+name = "tested"
+kind = "program"
+sources = ["src/give/*.c", "tests/tested/*.c"]
+include = ["src/give"]
 
 [test]
 timeout = 60

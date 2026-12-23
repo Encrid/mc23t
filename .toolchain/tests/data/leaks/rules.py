@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 MASK = (1 << 64) - 1
-INPUTS = 12
+INPUTS = 8
 TAKES = ('malloc', 'calloc', 'aligned_alloc', 'strdup', 'strndup')
 NAMES = ('f0', 'f1', 'f2', 'f3', 'malloc', 'free')
 KINDS = ('k0', 'k1', 'k2', 'f1')
@@ -20,7 +20,8 @@ QUALIFIERS = ('', ' const', ' restrict', ' __restrict', ' const volatile', ' __r
 PLAIN = ('int', 'struct sheet', 'long long', 'const int', 'unsigned')
 ENTRY_PATHS = ('tests/cases/a.toml', 'tests/cases/*.toml', '*', 'tests/other.toml')
 FLAGS = '--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches'
-STATEMENT = (r'(?:typeof\(.*\) r = |r = )?\((\w+)\)\(([^)]*)\);', r'typeof\(.*\) r;', r'return \(r\);')
+STOP = 'cases that do not give back what they take: %d; exemptions that are faults: %d'
+CALL = r'(typeof\(.*\) r = |r = )?\((\w+)\)\(([^)]*)\);'
 CUTS = {
     'pair-give': ('leaks', [("[('give', take, '1', True)]", "[('give', take, 'result', True)]")]),
     'no-repeat': ('leaks', [('if (act, kind, place, False) not in effects:', 'if True:')]),
@@ -29,7 +30,10 @@ CUTS = {
                               "if False:\n            die('[%s] with")]),
     'take-zero': ('leaks', [(r'\*?[1-9][0-9]*|\*[1-9]', r'\*?[0-9]+|\*[1-9]')]),
     'give-field': ('leaks', [("'give': re.compile(r'result|", "'give': re.compile(r'result(\\.[A-Za-z_]\\w*)?|")]),
+    'give-arg-field': ('leaks', [("'give': re.compile(r'result|\\*?[1-9][0-9]*')",
+                                  "'give': re.compile(r'result|\\*?[1-9][0-9]*(\\.[A-Za-z_]\\w*)?')")]),
     'no-key': ('leaks', [("known(acts, 'kind', '[leaks.kinds.%s]' % kind)", 'pass')]),
+    'verb': ('leaks', [("VERBS = {'take': 'take', 'give': 'give back'}", "VERBS = {'take': 'take', 'give': 'give'}")]),
     'no-qualifier': ('leaks', [("return QUALIFIED.sub('', kind).endswith('*')", "return kind.endswith('*')")]),
     'no-take-pointer': ('leaks', [("if strict and act != 'give' and not pointer(returned):", 'if False:')]),
     'no-give-pointer': ('leaks', [("if strict and act == 'give' and not (parameters and pointer(parameters[0])):",
@@ -48,12 +52,25 @@ CUTS = {
     'no-field': ('leaks', [("('.' + field if field else '')", "''")]),
     'move-zero': ('leaks', [('if (!a1)', 'if (a1)')]),
     'no-variadic': ('rewrite', [('if variadic:', 'if False:')]),
+    'no-fit': ('leaks', [('    fitted(name, effects, returned, parameters)\n', '')]),
+    'no-assign': ('leaks', [("'    typeof(%s) r = %s;\\n\\n' % (call, call)",
+                             "'    typeof(%s) r;\\n    %s;\\n\\n' % (call, call)")]),
+    'no-return': ('leaks', [("+ after + '    return (r);\\n}\\n'", "+ after + '}\\n'")]),
+    'head-args': ('rewrite', [("for n, one in enumerate(parameters)) or 'void'",
+                               "for n, one in enumerate(parameters, 1)) or 'void'")]),
     'no-gives-back': ('leaks', [('elif count < 0:', 'elif False:')]),
     'no-realloc': ('leaks', [('if sums[-1]:', 'if False:')]),
     'other-files': ('leaks', [('if name not in files:', 'if False:')]),
     'no-spoil': ('leaks', [('if len(counts) != slots or not all(COUNT.fullmatch(one) for one in counts):',
                             'if False:')]),
+    'strict-read': ('leaks', [("errors='replace').splitlines()", "errors='strict').splitlines()")]),
     'no-system': ('leaks', [('and exceptions.is_system(entry, system))', ')')]),
+    'system-none': ('leaks', [('excused(listed, system, name, file, kind)',
+                              'excused(listed, None, name, file, kind)')]),
+    'all-hits': ('leaks', [('return any(exceptions.used(entry) for entry in listed',
+                            'return any([exceptions.used(entry) for entry in listed'),
+                           ('exceptions.is_path(entry, file) and exceptions.is_system(entry, system))',
+                            'exceptions.is_path(entry, file) and exceptions.is_system(entry, system)])')]),
     'no-case': ('leaks', [("and fnmatch.fnmatch(case, entry.get('case', '*'))", '')]),
     'no-stale': ('leaks', [('stale = wrong + exceptions.stale(listed, system)', 'stale = wrong')]),
     'no-wrong': ('leaks', [('stale = wrong + exceptions.stale(', 'stale = exceptions.stale(')]),
@@ -69,6 +86,15 @@ class Fault(Exception):
 
 class Reached(Exception):
     pass
+
+
+class Reach(dict):
+    def __missing__(self, key):
+        return 0
+
+    def add(self, key, value):
+        self[key] += 1
+        return value
 
 
 def drawn(seed):
@@ -107,7 +133,15 @@ def tool_of(tools, mode, rule):
     shared = loaded(tools, 'shared', mode, {}) if file == 'shared' else sys.modules['shared']
     rewrite = loaded(tools, 'rewrite', mode, {}) if file == 'rewrite' else sys.modules['rewrite']
     leaks = loaded(tools, 'leaks', mode, {'shared': shared, 'rewrite': rewrite})
-    return loaded(tools, 'test', mode, {'leaks': leaks}) if rule == 'flags' else leaks
+    if rule in ('flags', 'refusals'):
+        test = loaded(tools, 'test', mode, {'leaks': leaks})
+        test.counted_tree = reached
+        return (leaks, test) if rule == 'refusals' else test
+    return leaks
+
+
+def reached(*given, **named):
+    raise Reached()
 
 
 def outcome(call):
@@ -143,17 +177,17 @@ def good_place(draw, act, top):
             return place, take, give
 
 
+def places_of(draw, act):
+    form, place = next(draw) % 4, good_place(draw, act, 9)[0]
+    return place if form else [place, place if next(draw) % 2 else good_place(draw, act, 9)[0]]
+
+
 def kind_drawn(draw):
     acts = {}
     for act in ('take', 'give'):
         if next(draw) % 3:
             acts[act + 's'] = {pick(draw, NAMES): places_of(draw, act) for _ in range(next(draw) % 3)}
     return acts
-
-
-def places_of(draw, act):
-    form, place = next(draw) % 4, good_place(draw, act, 9)[0]
-    return place if form else [place, place if next(draw) % 2 else good_place(draw, act, 9)[0]]
 
 
 def table_drawn(draw):
@@ -183,15 +217,20 @@ def toml_text(table):
     return '\n'.join(lines) + '\n'
 
 
+def effects_made(draw, work):
+    more = [table_drawn(draw) for _ in range(max(0, next(draw) % 8 - 5))]
+    return table_drawn(draw), more, next(draw) % len(more) if more and next(draw) % 5 == 0 else None
+
+
 def effects_wanted(tables, reach):
     names = {name: [('take', 'memory', 'result', True)] for name in TAKES}
     names.update(realloc=[('move', 'memory', None, True)], free=[('give', 'memory', '1', True)])
     for table in tables:
         for name in table.get('memory', []):
-            reach['replaced'] += name in names
+            reach['memory-name'] += 1
             names[name] = [('take', 'memory', 'result', True)]
         for take, give in table.get('pairs', {}).items():
-            reach['replaced'] += take in names or give in names
+            reach['pair'] += 1
             names[take], names[give] = [('take', take, 'result', True)], [('give', take, '1', True)]
     for table in tables:
         for kind, acts in table.get('kinds', {}).items():
@@ -205,58 +244,85 @@ def effects_wanted(tables, reach):
     return names, list(dict.fromkeys(kinds))
 
 
-def effects_checked(leaks, draw, work, reach):
-    own, more, gone = table_drawn(draw), [table_drawn(draw) for _ in range(max(0, next(draw) % 6 - 3))], None
+def effects_judged(leaks, made, work, reach):
+    own, more, gone = made
     files = ['with%d.toml' % index for index in range(len(more))]
     for file, table in zip(files, more):
         (work / file).write_text(toml_text(table), encoding='utf-8')
-    if more and next(draw) % 5 == 0:
-        files[next(draw) % len(files)], gone = 'gone.toml', (work / 'gone.toml').as_posix()
+    if gone is not None:
+        files[gone] = 'gone.toml'
+        (work / 'gone.toml').unlink(missing_ok=True)
     own = dict(own, **({'with': files} if files else {}))
-    reach['with'] += bool(more)
     got = outcome(lambda: leaks.counted_effects({'leaks': own}, {'root': str(work)}))
-    if gone:
-        reach['gone'] += 1
-        want = (None, 'stops: [leaks] with: %s is not there' % gone)
+    if gone is not None:
+        want = (None, reach.add('gone', 'stops: [leaks] with: %s is not there' % (work / 'gone.toml').as_posix()))
         return [] if got[1] == want[1] else ['the tables %r give %r, not %r' % ([own] + more, got[1:], want)]
     want = effects_wanted([own] + more, reach)
     return [] if got[1:] == (None, want) else ['the tables %r give %r, not %r' % ([own] + more, got[1:], want)]
 
 
-def places_wanted(kind, acts, reach):
-    unknown = sorted(set(acts) - {'takes', 'gives'})
-    if unknown:
-        reach['key'] += 1
-        return 'stops: [leaks.kinds.%s]: a kind has no key %s' % (kind, ' '.join(unknown))
-    effects = {}
-    for act, verb in (('take', 'take'), ('give', 'give back')):
-        for name, places in acts.get(act + 's', {}).items():
-            for place, take, give in places:
-                if not (take if act == 'take' else give):
-                    reach[act + '-wrong'] += 1
-                    return 'stops: [leaks.kinds.%s]: %s cannot %s at %s' % (kind, name, verb, place)
-                reach[act + '-right'] += 1
-                effects.setdefault(name, [])
-                effects[name] += [] if (act, kind, str(place), False) in effects[name] else [(act, kind, str(place),
-                                                                                            False)]
-    return effects
+def effects_forced():
+    kinds = {'k0': {'takes': {'f0': ['*1', '*1', 'result']}, 'gives': {'f1': 1}}}
+    return [({'memory': ['f0', 'free']}, [], None), ({'pairs': {'f0': 'f1', 'malloc': 'f2'}}, [], None),
+            ({'kinds': kinds}, [{'kinds': kinds}], None), ({}, [{'memory': ['f2']}, {}], 1)]
 
 
-def places_checked(leaks, draw, work, reach):
+def places_made(draw, work):
     kind, acts = pick(draw, KINDS), {}
     for act in ('takes', 'gives'):
         acts[act] = {pick(draw, NAMES): [place_drawn(draw) if next(draw) % 4 == 0 else good_place(draw, act[:-1], 120)
                                           for _ in range(1 + next(draw) % 2)] for _ in range(2)}
+    if next(draw) % 4 == 0:
+        acts[pick(draw, ('hands', 'take', 'moves'))] = {}
+    return kind, acts
+
+
+def place_kinds(act, place):
+    text = str(place)
+    number = text.lstrip('*').partition('.')[0]
+    zero = number[:1] == '0' or text == '0'
+    field = '.' in text and number != 'result' and act == 'give'
+    return (['take-zero'] if zero and act == 'take' else []) + (['give-field-arg'] if field else []) + (
+        ['give-field-result'] if act == 'give' and text.startswith('result.') else [])
+
+
+def places_wanted(kind, acts, reach):
+    unknown = sorted(set(acts) - {'takes', 'gives'})
+    if unknown:
+        return reach.add('key', 'stops: [leaks.kinds.%s]: a kind has no key %s' % (kind, ' '.join(unknown)))
+    effects = {}
+    for act, verb in (('take', 'take'), ('give', 'give back')):
+        for name, places in acts.get(act + 's', {}).items():
+            for place, take, give in places:
+                for one in place_kinds(act, place):
+                    reach[one] += 1
+                if not (take if act == 'take' else give):
+                    return 'stops: [leaks.kinds.%s]: %s cannot %s at %s' % (kind, name, verb, place)
+                effects.setdefault(name, [])
+                effect = (act, kind, str(place), False)
+                effects[name] += [] if effect in effects[name] else [effect]
+    return effects
+
+
+def places_judged(leaks, made, work, reach):
+    kind, acts = made
     given = {act: {name: [one[0] for one in places] if len(places) > 1 else places[0][0]
                    for name, places in table.items()} for act, table in acts.items()}
-    if next(draw) % 4 == 0:
-        key = pick(draw, ('hands', 'take', 'moves'))
-        acts[key] = given[key] = {}
     names = {}
     _, stop, _ = outcome(lambda: leaks.kinded(names, kind, given))
     want = places_wanted(kind, acts, reach)
     got = stop if stop else names
     return [] if got == want else ['the kind %s of %r gives %r, not %r' % (kind, given, got, want)]
+
+
+def places_forced():
+    good = ('result', True, True)
+    return [('k0', {'takes': {'f0': [good, ('0', False, False)]}}), ('k0', {'takes': {'f0': [('*0', False, False)]}}),
+            ('k1', {'takes': {'f1': [(0, False, False)]}}), ('k1', {'takes': {'f1': [('*07', False, False)]}}),
+            ('k0', {'gives': {'f0': [good, ('result.part', True, False)]}}),
+            ('k0', {'gives': {'f2': [('*2.part', True, False)]}}),
+            ('k2', {'gives': {'f3': [('2.part', False, False)]}}),
+            ('k2', {'takes': {'f0': [good]}, 'hands': {}}), ('f1', {'takes': {}, 'gives': {}, 'moves': {}, 'take': {}})]
 
 
 def type_drawn(draw, pointed):
@@ -275,6 +341,14 @@ def fit_effect(draw):
         return ('move', 'memory', None, True)
     act = pick(draw, ('take', 'give'))
     return (act, 'note', str(good_place(draw, act, 4)[0]), False)
+
+
+def fit_made(draw, work):
+    pointed = next(draw) % 2 == 0
+    returned = ('void', False) if next(draw) % 4 == 0 else (type_drawn(draw, pointed), pointed)
+    parameters = [(type_drawn(draw, pointed), pointed) for pointed in [next(draw) % 2 == 0
+                                                                       for _ in range(next(draw) % 5)]]
+    return [fit_effect(draw) for _ in range(1 + next(draw) % 3)], returned, parameters
 
 
 def fit_wanted(name, effects, returned, parameters, reach):
@@ -297,16 +371,23 @@ def fit_wanted(name, effects, returned, parameters, reach):
     return reach.add('fits', None)
 
 
-def fit_checked(leaks, draw, work, reach):
-    pointed = next(draw) % 2 == 0
-    returned = ('void', False) if next(draw) % 4 == 0 else (type_drawn(draw, pointed), pointed)
-    parameters = [(type_drawn(draw, pointed), pointed) for pointed in [next(draw) % 2 == 0
-                                                                       for _ in range(next(draw) % 5)]]
-    effects = [fit_effect(draw) for _ in range(1 + next(draw) % 3)]
+def fit_judged(leaks, made, work, reach):
+    effects, returned, parameters = made
     _, stop, _ = outcome(lambda: leaks.fitted('f', effects, returned[0], [one[0] for one in parameters]))
     want = fit_wanted('f', effects, returned, parameters, reach)
     want = 'stops: ' + want if want else None
     return [] if stop == want else ['%r with %r and %r gives %r, not %r' % (effects, returned, parameters, stop, want)]
+
+
+def fit_forced():
+    note, pointer, plain = ('take', 'note', 'result', False), ('char *const', True), ('int', False)
+    return [([note], ('void', False), []), ([('take', 'note', 'result.part', False)], ('void', False), [plain]),
+            ([('take', 'note', '*1', False)], plain, [plain]),
+            ([('give', 'note', '*2', False)], plain, [pointer, plain]),
+            ([('give', 'memory', '1', True)], plain, [plain]), ([('give', 'memory', '1', True)], plain, []),
+            ([('take', 'memory', 'result', True)], plain, []),
+            ([('move', 'memory', None, True)], ('struct s', False), []),
+            ([('take', 'note', '*3', False)], plain, [pointer]), ([note], ('void *restrict', True), [pointer])]
 
 
 def counter_effects(draw, count, kinds):
@@ -320,12 +401,7 @@ def counter_effects(draw, count, kinds):
     return effects
 
 
-def counter_drawn(draw):
-    kinds = ['memory'] + ['k%d' % index for index in range(1 + next(draw) % 3)]
-    if next(draw) % 8 == 0:
-        return 'realloc', [('move', 'memory', None, True)], kinds, ('void *', ['void *', 'unsigned long'])
-    count = 1 + next(draw) % 4
-    effects = counter_effects(draw, count, kinds)
+def declared_of(draw, effects, count):
     places = [place for _, _, place, _ in effects]
     fields = any(place.startswith('result.') for place in places)
     results = any(place.startswith('result') for place in places)
@@ -335,7 +411,25 @@ def counter_drawn(draw):
         deref = [place for place in places if place.lstrip('*').partition('.')[0] == number and place[0] == '*']
         parameters.append('struct sheet *' if any('.' in one for one in deref) else 'void *' if deref
                           else pick(draw, ('int', 'void *')))
-    return 'f', effects, kinds, (returned, parameters)
+    if next(draw) % 6 == 0:
+        derefs = [index for index, kind in enumerate(parameters) if kind.endswith('*')]
+        if results or not derefs:
+            returned = 'void'
+        else:
+            parameters[pick(draw, derefs)] = 'int'
+    return returned, parameters
+
+
+def counter_made(draw, work):
+    kinds = ['memory'] + ['k%d' % index for index in range(1 + next(draw) % 3)]
+    if next(draw) % 8 == 0:
+        effects, returned, parameters = [('move', 'memory', None, True)], 'void *', ['void *', 'unsigned long']
+    else:
+        count = 1 + next(draw) % 4
+        effects = counter_effects(draw, count, kinds)
+        returned, parameters = declared_of(draw, effects, count)
+    variadic = next(draw) % 10 == 0
+    return 'f', effects, kinds, returned, parameters, variadic, state_drawn(draw, effects, returned, parameters)
 
 
 def state_drawn(draw, effects, returned, parameters):
@@ -348,9 +442,10 @@ def state_drawn(draw, effects, returned, parameters):
             state['args'].append({'value': value_drawn(draw)})
     for act, _, place, _ in effects:
         number, _, field = (place or 'result').lstrip('*').partition('.')
-        if place and place[0] == '*' and not state['args'][int(number) - 1]['null']:
-            after, written = state['args'][int(number) - 1]['after'], value_drawn(draw)
-            after.update({field: written} if field else dict.fromkeys(FIELDS, written if act == 'take' else 0))
+        one = state['args'][int(number) - 1] if place and place[0] == '*' else {}
+        if one and 'null' in one and not one['null']:
+            written = value_drawn(draw)
+            one['after'].update({field: written} if field else dict.fromkeys(FIELDS, written if act == 'take' else 0))
     return state
 
 
@@ -358,31 +453,49 @@ def read_of(record, field):
     return record[field] if field else any(record.values())
 
 
-def counter_wanted(effects, kinds, state):
+def effect_value(act, place, state):
+    number, _, field = place.lstrip('*').partition('.')
+    if number == 'result':
+        return read_of(state['r'], field)
+    one = state['args'][int(number) - 1]
+    if place[0] == '*':
+        return not one['null'] and read_of(one['before' if act == 'give' else 'after'], field)
+    return one['value'] if 'value' in one else not one['null']
+
+
+def counter_wanted(effects, kinds, state, reach):
     want = [0] * (len(kinds) + 1)
     if effects[0][0] == 'move':
         size, block, r = state['args'][1]['value'], state['args'][0], read_of(state['r'], None)
-        want[-1] += not size
-        want[0] += block['null'] and bool(r)
+        want[-1] += reach.add('realloc-zero', 1) if not size else 0
+        want[0] += reach.add('realloc-take', 1) if block['null'] and r else 0
         return want
     for act, kind, place, _ in effects:
-        number, _, field = place.lstrip('*').partition('.')
-        if number == 'result':
-            value = read_of(state['r'], field)
-        elif place[0] == '*':
-            one = state['args'][int(number) - 1]
-            value = not one['null'] and read_of(one['before' if act == 'give' else 'after'], field)
-        else:
-            one = state['args'][int(number) - 1]
-            value = one['value'] if 'value' in one else not one['null']
+        value = bool(effect_value(act, place, state))
         want[kinds.index(kind)] += (1 if act == 'take' else -1) if value else 0
+        counted_reach(act, kind, place, state, value, reach)
     return want
 
 
-def term_value(term, phase, state):
+def counted_reach(act, kind, place, state, value, reach):
+    number, _, field = place.lstrip('*').partition('.')
+    one = state['args'][int(number) - 1] if number != 'result' else None
+    if one and 'null' in one and place[0] == '*':
+        reach['null'] += one['null']
+        moved = not one['null'] and bool(read_of(one['before'], field)) != bool(read_of(one['after'], field))
+        reach[act + '-through-moved'] += moved
+    if field:
+        record = state['r'] if one is None else one['after']
+        reach['field-differs'] += (one is None or not one['null']) and bool(record[field]) != any(record.values())
+    reach['slot-nonmemory'] += value and kind != 'memory'
+    reach[act + '-counted'] += value
+    reach['result-' + act] += number == 'result'
+
+
+def term_value(term, run, state):
     if term == 'r' or term.startswith('r.'):
-        if phase == 'before' or state['r'] is None:
-            raise Fault('reads r before the call, or with no result')
+        if not run['set']:
+            raise Fault('reads r before the call sets it')
         return read_of(state['r'], term[2:])
     match = re.fullmatch(r'\(\*a([0-9]+)\)(?:\.(\w+))?|a([0-9]+)', term)
     if not match:
@@ -392,240 +505,389 @@ def term_value(term, phase, state):
         return one['value'] if 'value' in one else not one['null']
     if one.get('null', True):
         raise Fault('reads through argument %s when it is null' % match.group(1))
-    return read_of(one[phase], match.group(2))
+    return read_of(one[run['phase']], match.group(2))
 
 
-def held_of(condition, phase, state):
+def held_of(condition, run, state):
     for term in condition.split(' && '):
         negated, term = term.startswith('!'), term.lstrip('!')
         match = re.fullmatch(r'c23b_l_held\(&\((.+)\), sizeof\((.+)\)\)', term)
         if match and match.group(1) != match.group(2):
             raise Fault('reads %s and measures %s' % match.groups())
-        value = bool(term_value(match.group(1) if match else term, phase, state))
-        if value == negated:
+        if bool(term_value(match.group(1) if match else term, run, state)) == negated:
             return False
     return True
 
 
-def counter_run(text, name, count, state, slots):
+def head_checked(lines, name, parameters, returned):
+    wanted = ', '.join('typeof(%s) a%d' % (kind, index) for index, kind in enumerate(parameters)) or 'void'
+    head = re.fullmatch(r'static typeof\(.*\) c23b_l_%s\((.*)\)' % name, lines[0])
+    if not head or head.group(1) != wanted or lines[1] != '{' or lines[-1] != '}':
+        raise Fault('has the head %r, not the head of a counter with (%s)' % (lines[0], wanted))
+    if (lines[-2] == 'return (r);') != (returned != 'void'):
+        raise Fault('ends with %r, and its function gives %s' % (lines[-2], returned))
+
+
+def call_run(call, run, name, parameters, returned):
+    if call.group(2, 3) != (name, ', '.join('a%d' % index for index in range(len(parameters)))):
+        raise Fault('calls %s(%s)' % call.group(2, 3))
+    if bool(call.group(1)) != (returned != 'void') or (call.group(1) == 'r = ' and not run['declared']):
+        raise Fault('calls with %r, and its function gives %s' % (call.group(1), returned))
+    run.update(phase='after', calls=run['calls'] + 1, set=bool(call.group(1)))
+
+
+def counter_run(text, made):
+    name, _, kinds, returned, parameters, _, state = made
     lines = [line.strip() for line in text.split('\n') if line.strip()]
-    kept, phase, held, calls = [0] * slots, 'before', None, 0
-    if not (re.fullmatch(r'static typeof\(.*\) c23b_l_%s\(.*\)' % name, lines[0]) and lines[1] == '{'
-            and lines[-1] == '}'):
-        raise Fault('has no head or end of a counter')
+    head_checked(lines, name, parameters, returned)
+    run, kept, held = {'phase': 'before', 'calls': 0, 'set': False, 'declared': False}, [0] * (len(kinds) + 1), None
     for line in lines[2:-1]:
         test, kept_at = re.fullmatch(r'if \((.+)\)', line), re.fullmatch(r'c23b_l_kept\[([0-9]+)\](\+\+|--);', line)
-        call = re.fullmatch(STATEMENT[0], line)
+        call = re.fullmatch(CALL, line)
         if test:
-            held = held_of(test.group(1), phase, state)
+            held = held_of(test.group(1), run, state)
         elif kept_at:
             kept[int(kept_at.group(1))] += (1 if kept_at.group(2) == '++' else -1) if held is not False else 0
             held = None
         elif call:
-            if call.groups() != (name, ', '.join('a%d' % one for one in range(count))):
-                raise Fault('calls %s(%s)' % call.groups())
-            phase, calls = 'after', calls + 1
-        elif not any(re.fullmatch(form, line) for form in STATEMENT[1:]):
+            call_run(call, run, name, parameters, returned)
+        elif re.fullmatch(r'typeof\(.*\) r;', line) and not run['calls']:
+            run['declared'] = True
+        elif line != 'return (r);' or not run['set']:
             raise Fault('has a line that the rule does not know: %s' % line)
-    if calls != 1:
-        raise Fault('calls the function %d times' % calls)
+    if run['calls'] != 1:
+        raise Fault('calls the function %d times' % run['calls'])
     return kept
 
 
-def where_of(act, place):
-    if place is None:
-        return act
-    number, _, field = place.lstrip('*').partition('.')
-    return act + '-' + ('field' if field else 'through' if place[0] == '*' else number if number == 'result'
-                        else 'argument')
-
-
-def counter_checked(leaks, draw, work, reach):
-    name, effects, kinds, (returned, parameters) = counter_drawn(draw)
-    variadic = next(draw) % 10 == 0
+def counter_judged(leaks, made, work, reach):
+    name, effects, kinds, returned, parameters, variadic, state = made
     _, stop, text = outcome(lambda: leaks.counter_of(name, effects, kinds, (returned, parameters, variadic,
                                                                           parameters)))
-    if variadic:
-        reach['variadic'] += 1
-        want = 'stops: %s takes a list of arguments of no fixed length' % name
-        return [] if stop == want else ['%r with the list ... gives %r, not %r' % (effects, stop, want)]
+    misfit = fit_wanted(name, effects, (returned, returned.endswith('*')), [(one, one.endswith('*'))
+                                                                            for one in parameters], Reach())
+    if variadic or misfit:
+        want = 'stops: ' + reach.add('variadic' if variadic else 'misfit', '%s takes a list of arguments of no fixed '
+                                     'length' % name if variadic else misfit)
+        return [] if stop == want else ['%r with %r and %r gives %r, not %r' % (effects, returned, parameters, stop,
+                                                                             want)]
     if stop:
         return ['%r with %r and %r gives %r' % (effects, returned, parameters, stop)]
-    state = state_drawn(draw, effects, returned, parameters)
-    for act, _, place, _ in effects:
-        reach[where_of(act, place)] += 1
-        reach['null'] += bool(place) and place[0] == '*' and state['args'][int(place[1:].partition('.')[0]) - 1]['null']
+    reach['arguments'] += bool(parameters)
+    reach['result-read'] += returned != 'void'
     try:
-        got = counter_run(text, name, len(parameters), state, len(kinds) + 1)
+        got = counter_run(text, made)
     except Fault as fault:
         return ['the counter of %r %s' % (effects, fault)]
-    want = counter_wanted(effects, kinds, state)
+    want = counter_wanted(effects, kinds, state, reach)
     return [] if got == want else ['the counter of %r in %r gives %r, not %r' % (effects, state, got, want)]
 
 
-class Lines:
-    def __init__(self, name, text):
-        self.name, self.text = name, text
+def pointee(null, before, after=None):
+    return {'null': null, 'before': before, 'after': dict(before, **(after or {}))}
 
-    def is_file(self):
-        return self.text is not None
 
-    def read_text(self, encoding, errors):
-        return self.text
-
-    def as_posix(self):
-        return self.name
+def counter_forced():
+    kinds, two = ['memory', 'k0', 'k1'], {'part': 5, 'pad': 0}
+    return [('f', [('give', 'k1', '*1', False), ('take', 'k1', '*2.part', False)], kinds, 'void',
+             ['void *', 'struct sheet *'], False, {'r': None, 'args': [
+                 pointee(False, two, {'part': 0}), pointee(False, {'part': 0, 'pad': 7})]}),
+            ('f', [('take', 'k0', '*1', False), ('take', 'k0', '*2', False)], kinds, 'int', ['void *', 'void *'],
+             False, {'r': {'part': 1, 'pad': 0}, 'args': [pointee(False, two, {'part': 0}), pointee(True, two)]}),
+            ('f', [('take', 'memory', 'result', False), ('give', 'k1', 'result', False), ('take', 'k0', '1', False)],
+             kinds, 'void *', ['int'], False, {'r': {'part': 3, 'pad': 0}, 'args': [{'value': 4}]}),
+            ('realloc', [('move', 'memory', None, True)], kinds, 'void *', ['void *', 'unsigned long'], False,
+             {'r': {'part': 8, 'pad': 0}, 'args': [pointee(False, two), {'value': 0}]}),
+            ('realloc', [('move', 'memory', None, True)], kinds, 'void *', ['void *', 'unsigned long'], False,
+             {'r': {'part': 8, 'pad': 0}, 'args': [pointee(True, two), {'value': 16}]}),
+            ('f', [('take', 'k0', '*1', False)], kinds, 'void', ['void *'], True, {}),
+            ('f', [('take', 'k0', '*1', False)], kinds, 'void', ['int'], False, {}),
+            ('f', [('take', 'k0', 'result', False)], kinds, 'void', [], False, {})]
 
 
 def line_drawn(draw, files, slots):
     name = pick(draw, files + ['src/none.c'])
-    counts = [str(pick(draw, (0, 0, 0, 0, 0, 1, 2, -1))) for _ in range(slots - 1)] + [str(pick(draw, (0,) * 5 + (1,)))]
-    spoiled = next(draw) % 14 == 0
-    if spoiled:
-        counts = pick(draw, (counts[:-1], counts + ['0'], counts[:-1] + ['x'], counts[:-1] + ['1.5'], ['']))
-    return name, ' '.join([name] + counts), spoiled
+    counts = [pick(draw, (0, 0, 0, 0, 0, 1, 2, -1)) for _ in range(slots - 1)] + [pick(draw, (0,) * 5 + (1,))]
+    if next(draw) % 14:
+        return name, ' '.join(map(str, counts)), counts
+    return name, ' '.join(map(str, pick(draw, (counts[:-1], counts + [0], counts[:-1] + ['x'], counts[:-1] + ['1.5'],
+                                               [''])))), None
 
 
-def report_drawn(draw, work):
-    kinds = ['memory'] + [pick(draw, ('box_open', 'note', 'part')) for _ in range(next(draw) % 3)]
-    kinds, files = list(dict.fromkeys(kinds)), sorted({pick(draw, ('src/a.c', 'src/b.c', 'tests/t.c'))
-                                                       for _ in range(1 + next(draw) % 3)})
+def entry_drawn(draw, kinds):
+    entry = {'rule': 'leaks', 'path': pick(draw, ENTRY_PATHS), 'kind': pick(draw, kinds), 'why': 'by design'}
+    entry.update({'case': pick(draw, ('*', 'kept', 't*'))} if next(draw) % 2 else {})
+    entry.update({'system': pick(draw, ('here', 'elsewhere'))} if next(draw) % 3 == 0 else {})
+    entry.pop('why') if next(draw) % 8 == 0 else None
+    return entry, '.toolchain/project.toml:%d' % (1 + next(draw) % 40)
+
+
+def report_made(draw, work):
+    kinds = list(dict.fromkeys(['memory'] + [pick(draw, ('box_open', 'note', 'part')) for _ in range(next(draw) % 3)]))
+    files = sorted({pick(draw, ('src/a.c', 'src/b.c', 'tests/t.c')) for _ in range(1 + next(draw) % 3)})
     cases = []
-    for index, name in enumerate(sorted({pick(draw, ('whole', 'kept', 'two', 'lone')) for _ in range(4)})):
+    for name in sorted({pick(draw, ('whole', 'kept', 'two', 'lone')) for _ in range(4)}):
         lines = [line_drawn(draw, files, len(kinds) + 1) for _ in range(next(draw) % 4)]
-        there = next(draw) % 6 > 0
-        path = Lines('%s/%d.leaks' % (work.as_posix(), index), ''.join(line + '\n' for _, line, _ in lines)
-                     if there else None)
-        cases.append((name, pick(draw, ('tests/cases/a.toml', 'tests/cases/b.toml')), path, lines if there else []))
-    entries = []
-    for _ in range(next(draw) % 4):
-        entry = {'rule': 'leaks', 'path': pick(draw, ENTRY_PATHS),
-                 'kind': pick(draw, kinds), 'why': 'by design'}
-        entry.update({'case': pick(draw, ('*', 'kept', 't*'))} if next(draw) % 2 else {})
-        entry.update({'system': pick(draw, ('here', 'elsewhere'))} if next(draw) % 3 == 0 else {})
-        entry.pop('why') if next(draw) % 8 == 0 else None
-        entries.append((entry, '.toolchain/project.toml:%d' % (1 + next(draw) % 40)))
-    return kinds, files, cases, entries
+        if next(draw) % 5 == 0:
+            lines.insert(0, ('src/n\xffne.c', '1', [1]))
+        ending = '\r\n' if next(draw) % 4 == 0 else '\n'
+        cases.append((name, pick(draw, ('tests/cases/a.toml', 'tests/cases/b.toml')),
+                      lines if next(draw) % 6 else None, ending))
+    return kinds, files, cases, [entry_drawn(draw, kinds) for _ in range(next(draw) % 4)], next(draw) % 4 == 0
+
+
+class Lines:
+    def __init__(self, path, data):
+        self.path, self.data = path, data
+
+    def is_file(self):
+        return self.data is not None
+
+    def read_text(self, encoding, errors):
+        return self.data.decode(encoding, errors).replace('\r\n', '\n')
+
+    def as_posix(self):
+        return self.path.as_posix()
+
+
+def case_written(work, index, lines, ending, real, reach):
+    path = work / ('%d.leaks' % index)
+    text = None if lines is None else b''.join(('%s %s%s' % (name, counts, ending)).encode('utf-8').replace(
+        b'\xc3\xbf', b'\xff') for name, counts, _ in lines)
+    reach['crlf'] += ending == '\r\n' and bool(lines)
+    reach['bad-byte'] += b'\xff' in (text or b'')
+    if not real:
+        return Lines(path, text)
+    reach['real'] += 1
+    path.unlink(missing_ok=True) if text is None else path.write_bytes(text)
+    return path
+
+
+def matched(kept, name, file, kind):
+    return [one for one in kept if one[0]['kind'] == kind and fnmatch.fnmatch(name, one[0].get('case', '*'))
+            and fnmatch.fnmatch(file, one[0]['path'])]
+
+
+def excuse_reach(kept, name, file, kind, reach):
+    near = [one for one in kept if one[0]['kind'] == kind and fnmatch.fnmatch(file, one[0]['path'])]
+    here = [one for one in matched(kept, name, file, kind) if one[0].get('system', 'here') == 'here']
+    reach['system-other'] += not here and any(one[0].get('system') == 'elsewhere' for one in matched(
+        kept, name, file, kind))
+    reach['case-other'] += not here and any(not fnmatch.fnmatch(name, one[0].get('case', '*')) for one in near)
+    reach['system-here'] += any(one[0].get('system') == 'here' for one in here)
+    reach['double-match'] += len(here) > 1
+    return here[0] if here else None
+
+
+def case_faults(name, file, sums, kinds, kept, reach):
+    own, excuses = [], 0
+    for kind, count in zip(kinds, sums):
+        entry = excuse_reach(kept, name, file, kind, reach) if count > 0 else None
+        if entry:
+            entry[2] += 1
+            excuses += 1
+        own += ['leaks: %s keeps %d %s' % (name, count, kind)] if count > 0 and not entry else []
+        if count < 0:
+            own.append(reach.add('gives-back', 'leaks: %s gives back %d %s that it did not take' % (name, -count,
+                                                                                                    kind)))
+    if sums[-1]:
+        own.append(reach.add('realloc-zero', 'leaks: %s calls realloc with 0 bytes' % name))
+    return own, excuses
 
 
 def sums_of(lines, files, slots, reach):
     sums = [0] * slots
-    for name, line, spoiled in lines:
-        reach['spoiled-foreign'] += spoiled and name not in files
+    for name, _, counts in lines or []:
         if name not in files:
+            reach['foreign-counts'] += counts is None or any(counts)
             continue
-        if spoiled:
+        if counts is None:
             raise Fault('a line of %s does not match its counts' % name)
-        sums = [one + int(two) for one, two in zip(sums, line.split(' ')[1:])]
+        sums = [one + two for one, two in zip(sums, counts)]
     return sums
 
 
-def faults_of(kinds, files, cases, kept, reach):
-    faults, balanced, exempt = [], 0, 0
-    for name, file, path, lines in cases:
+def report_wanted(made, paths, reach):
+    kinds, files, cases, entries, _ = made
+    wrong = ["%s: the exception for '%s' states no why" % (place, entry['path']) for entry, place in entries
+             if 'why' not in entry]
+    kept, faults, balanced, exempt = [[entry, place, 0] for entry, place in entries if 'why' in entry], [], 0, 0
+    for (name, file, lines, _), path in zip(cases, paths):
         try:
             sums = sums_of(lines, files, len(kinds) + 1, reach)
         except Fault as fault:
-            reach['spoiled'] += 1
-            return None, 'stops: %s: %s' % (path.as_posix(), fault)
-        own, excuses = [], 0
-        for kind, count in zip(kinds, sums):
-            entry = next((one for one in kept if one[0]['kind'] == kind and fnmatch.fnmatch(name, one[0].get(
-                'case', '*')) and fnmatch.fnmatch(file, one[0]['path']) and one[0].get('system', 'here') == 'here'),
-                         None) if count > 0 else None
-            if entry:
-                entry[2] += 1
-                excuses += 1
-            own += ['leaks: %s keeps %d %s' % (name, count, kind)] if count > 0 and not entry else []
-            own += ['leaks: %s gives back %d %s that it did not take' % (name, -count, kind)] if count < 0 else []
-        own += ['leaks: %s calls realloc with 0 bytes' % name] if sums[-1] else []
+            return '', reach.add('spoiled', 'stops: %s: %s' % (path.as_posix(), fault))
+        own, excuses = case_faults(name, file, sums, kinds, kept, reach)
         faults += own
         balanced, exempt = balanced + (not own and not excuses), exempt + (not own and bool(excuses))
-    reach['exempt'] += bool(exempt)
-    return faults, (balanced, exempt)
-
-
-def report_wanted(kinds, files, cases, entries, reach):
-    wrong = ["%s: the exception for '%s' states no why" % (place, entry['path']) for entry, place in entries
-             if 'why' not in entry]
-    kept = [[entry, place, 0] for entry, place in entries if 'why' in entry]
-    faults, counted = faults_of(kinds, files, cases, kept, reach)
-    if faults is None:
-        return '', counted
     stale = wrong + ["%s: leaks the exception for '%s' excuses nothing" % (place, entry['path'])
                      for entry, place, hits in kept if not hits and entry.get('system', 'here') == 'here']
-    reach['stale'] += bool(stale)
-    reach['no-why'] += bool(wrong)
-    reach['kept'] += bool(faults)
+    reach['stale'] += len(stale) - len(wrong)
+    reach['no-why'] += len(wrong)
+    reach['exempt'] += exempt
     out = ''.join(line + '\n' for line in faults + stale)
-    out += 'leaks: %d cases, %d give back what they take%s\n' % (
-        len(cases), counted[0], ', %d exempt' % counted[1] if counted[1] else '')
-    if faults or stale:
-        return out, 'stops: cases that do not give back what they take: %d; exemptions that are faults: %d' % (
-            len(cases) - sum(counted), len(stale))
-    return out, None
+    out += 'leaks: %d cases, %d give back what they take%s\n' % (len(cases), balanced, ', %d exempt' % exempt
+                                                                 if exempt else '')
+    return out, 'stops: ' + STOP % (len(cases) - balanced - exempt, len(stale)) if faults or stale else None
 
 
-def report_checked(leaks, draw, work, reach):
-    kinds, files, cases, entries = report_drawn(draw, work)
+def report_judged(leaks, made, work, reach):
+    kinds, files, cases, entries, real = made
+    paths = [case_written(work, index, lines, ending, real, reach) for index, (_, _, lines, ending)
+             in enumerate(cases)]
     origins = sys.modules['shared'].ORIGIN
     for entry, place in entries:
         origins[id(entry)] = place
-    listed = [(name, file, path) for name, file, path, _ in cases]
-    got = outcome(lambda: leaks.report_leaks(files, kinds, listed, [entry for entry, _ in entries], 'here'))[:2]
-    want = report_wanted(kinds, files, cases, entries, reach)
-    for entry, _ in entries:
-        origins.pop(id(entry), None)
+    listed = [(name, file, path) for (name, file, _, _), path in zip(cases, paths)]
+    try:
+        got = outcome(lambda: leaks.report_leaks(files, kinds, listed, [entry for entry, _ in entries], 'here'))[:2]
+    finally:
+        for entry, _ in entries:
+            origins.pop(id(entry), None)
+    want = report_wanted(made, paths, reach)
     return [] if got == want else ['the report of %r with %r gives %r, not %r' % (cases, entries, got, want)]
 
 
-def flags_checked(test, draw, work, reach):
-    args = argparse.Namespace(broken=next(draw) % 4 == 0, toolchain=next(draw) % 4 == 0, branches=next(draw) % 4 == 0,
-                              copies=pick(draw, (None, None, None, 1, 3)), rounds=pick(draw, (None, None, None, 2)),
-                              part=None, group=None, k=None, built=False)
-    refused = any((args.broken, args.toolchain, args.branches, args.copies, args.rounds))
-    reach['refused' if refused else 'passed'] += 1
-    reach['branches-only'] += args.branches and not any((args.broken, args.toolchain, args.copies, args.rounds))
-    test.counted_tree = reached
+def entry_of(kind, place, **more):
+    return dict({'rule': 'leaks', 'path': '*', 'kind': kind, 'why': 'by design'}, **more), place
+
+
+def report_forced():
+    files, kept = ['src/a.c'], [('src/a.c', '1 0', [1, 0])]
+    one = [('kept', 'tests/cases/a.toml', kept, '\n')]
+    bad = [('src/none.c', '3 0', [3, 0]), ('src/n\xffne.c', '1', [1])]
+    made = [(['memory'], files, one, [entry_of('memory', 'p:1', system='elsewhere')]),
+            (['memory'], files, one, [entry_of('memory', 'p:2', case='other')]),
+            (['memory'], files, one, [entry_of('memory', 'p:3', system='here')]),
+            (['memory'], files, one, [entry_of('memory', 'p:4'), entry_of('memory', 'p:5', case='k*')]),
+            (['memory'], files, one, [({'rule': 'leaks', 'path': '*', 'kind': 'memory'}, 'p:6')]),
+            (['memory'], files, [('two', 'a', [('src/a.c', '-1 1', [-1, 1])], '\r\n')], []),
+            (['memory'], files, [('two', 'a', bad, '\n')], []),
+            (['memory'], files, [('two', 'a', [('src/a.c', '1', None)], '\n')], []),
+            (['memory'], files, [('two', 'a', kept + [('src/a.c', '0 0', [0, 0])], '\r\n')], [])]
+    return [one + (True,) for one in made]
+
+
+def flags_made(draw, work):
+    return {'broken': next(draw) % 4 == 0, 'toolchain': next(draw) % 4 == 0, 'branches': next(draw) % 4 == 0,
+            'copies': pick(draw, (None, None, None, 1, 3)), 'rounds': pick(draw, (None, None, None, 2))}
+
+
+def tallied_stop(test, flags):
+    args = argparse.Namespace(part=None, group=None, k=None, built=False, **flags)
     try:
-        _, stop, _ = outcome(lambda: test.tallied(args))
+        return outcome(lambda: test.tallied(args))[1]
     except Reached:
-        stop = None
-    want = 'stops: ' + FLAGS if refused else None
-    return [] if stop == want else ['%r gives %r, not %r' % (vars(args), stop, want)]
+        return None
 
 
-def reached(*given, **named):
-    raise Reached()
+def flags_judged(test, made, work, reach):
+    refused = any(made.values())
+    reach['refused' if refused else 'passed'] += 1
+    reach['branches-only'] += bool(made['branches']) and not any(value for key, value in made.items()
+                                                                 if key != 'branches')
+    stop, want = tallied_stop(test, made), 'stops: ' + FLAGS if refused else None
+    return [] if stop == want else ['%r gives %r, not %r' % (made, stop, want)]
 
 
-class Reach(dict):
-    def __missing__(self, key):
-        return 0
-
-    def add(self, key, value):
-        self[key] += 1
-        return value
+def flags_forced():
+    plain = {'broken': False, 'toolchain': False, 'branches': False, 'copies': None, 'rounds': None}
+    return [plain] + [dict(plain, **{key: value}) for key, value in (('broken', True), ('toolchain', True),
+                                                                      ('branches', True), ('copies', 1), ('rounds', 2))]
 
 
-RULES = {'effects': effects_checked, 'places': places_checked, 'fit': fit_checked, 'counters': counter_checked,
-         'reports': report_checked, 'flags': flags_checked}
+def refusal_cases(work):
+    fit = [('give', 'memory', '1', True)]
+    return [
+        ('kinded', ('k0', {'takes': {'f0': '0'}}), '[leaks.kinds.k0]: f0 cannot take at 0'),
+        ('kinded', ('k0', {'gives': {'f0': 'result.part'}}), '[leaks.kinds.k0]: f0 cannot give back at result.part'),
+        ('kinded', ('k0', {'moves': {}, 'hands': {}}), '[leaks.kinds.k0]: a kind has no key hands moves'),
+        ('fitted', ([('take', 'memory', 'result', True)], 'int', []),
+         'f takes a resource, and does not give a pointer'),
+        ('fitted', (fit, 'int', ['int']), 'f gives back a resource, and does not get a pointer first'),
+        ('fitted', ([('take', 'k0', 'result', False)], 'void', []), 'f gives no result'),
+        ('fitted', ([('take', 'k0', '*2', False)], 'int', ['int *']), 'f has no argument 2'),
+        ('fitted', ([('take', 'k0', '*1', False)], 'int', ['int']), 'f does not get a pointer as argument 1'),
+        ('counter_of', (fit, ['memory'], ('void', ['void *'], True, ['void *'])),
+         'f takes a list of arguments of no fixed length'),
+        ('counted_effects', ({'leaks': {'with': ['gone.toml']}}, {'root': str(work)}),
+         '[leaks] with: %s is not there' % (work / 'gone.toml').as_posix()),
+        ('report_leaks', (['src/a.c'], ['memory'], [('two', 'a', work / 'spoiled.leaks')], [], 'here'),
+         '%s: a line of src/a.c does not match its counts' % (work / 'spoiled.leaks').as_posix()),
+        ('report_leaks', (['src/a.c'], ['memory'], [('two', 'a', work / 'kept.leaks')], [], 'here'), STOP % (1, 0),
+         'leaks: two keeps 1 memory\nleaks: 1 cases, 0 give back what they take\n'),
+        ('tallied', {'broken': True, 'toolchain': False, 'branches': False, 'copies': None, 'rounds': None}, FLAGS)]
+
+
+def refused_of(tools, call, given):
+    leaks, test = tools
+    if call == 'tallied':
+        return '', tallied_stop(test, given)
+    if call == 'kinded':
+        names = {'g': [('take', 'k0', 'result', False)]}
+        out, stop, _ = outcome(lambda: leaks.kinded(names, *given))
+        return out + ('' if names == {'g': [('take', 'k0', 'result', False)]} else 'changed %r' % names), stop
+    if call == 'fitted':
+        return outcome(lambda: leaks.fitted('f', *given))[:2]
+    if call == 'counter_of':
+        return outcome(lambda: leaks.counter_of('f', *given))[:2]
+    return outcome(lambda: getattr(leaks, call)(*given))[:2]
+
+
+def refusals_checked(tools, work):
+    (work / 'gone.toml').unlink(missing_ok=True)
+    (work / 'spoiled.leaks').write_text('src/a.c 1\n', encoding='utf-8')
+    (work / 'kept.leaks').write_text('src/a.c 1 0\n', encoding='utf-8')
+    lines = []
+    for call, given, text, *said in refusal_cases(work):
+        out, stop = refused_of(tools, call, given)
+        if (out, stop) != (''.join(said), 'stops: ' + text):
+            lines.append('%s of %r gives %r and %r, not the text %r and the output %r' % (call, given, out, stop, text,
+                                                                                         ''.join(said)))
+    return len(refusal_cases(work)), lines
+
+
+RULES = {'effects': (effects_made, effects_judged, effects_forced), 'places': (places_made, places_judged,
+                                                                              places_forced),
+         'fit': (fit_made, fit_judged, fit_forced), 'counters': (counter_made, counter_judged, counter_forced),
+         'reports': (report_made, report_judged, report_forced), 'flags': (flags_made, flags_judged, flags_forced)}
+
+
+def judged(judge, tool, made, home, reach):
+    try:
+        return judge(tool, made, home, reach)
+    except Exception as error:
+        return ['the rule stops on %r: %s: %s' % (made, type(error).__name__, error)]
+
+
+def forced_run(rule, tool, work, reach):
+    if rule == 'refusals':
+        return refusals_checked(tool, work)
+    _, judge, forced = RULES[rule]
+    lines = [line for made in forced() for line in judged(judge, tool, made, work, reach)]
+    return len(forced()), lines
 
 
 def checked(tools, words, seeds, work):
-    rule, mode = (words + [''])[:2]
-    if rule not in RULES:
-        return print('no rule %s: the rules are %s' % (rule, ', '.join(RULES)))
-    tool = tool_of(tools, mode, rule)
-    reach, failed = Reach(), 0
-    for seed in seeds:
+    rule, mode = (words + ['', ''])[:2]
+    if rule not in RULES and rule != 'refusals':
+        return print('no rule %r: the rules are %s, refusals' % (rule, ', '.join(RULES)))
+    tool, reach, failed = tool_of(tools, mode, rule), Reach(), 0
+    for seed in seeds if rule in RULES else []:
+        make, judge, _ = RULES[rule]
         draw, home = drawn(seed), work / str(seed)
-        home.mkdir(parents=True, exist_ok=True)
-        lines = [line for _ in range(INPUTS) for line in RULES[rule](tool, draw, home, reach)]
+        home.mkdir(parents=True, exist_ok=True) if rule in ('effects', 'reports') else None
+        lines = [line for _ in range(INPUTS) for line in judged(judge, tool, make(draw, home), home, reach)]
         failed += 1 if lines else 0
         for line in lines:
             print('seed %d: the %s: %s' % (seed, rule, line))
-    print('the %s: %d seeds, %d fail' % (rule, len(seeds), failed))
+    (work / 'forced').mkdir(parents=True, exist_ok=True)
+    count, lines = forced_run(rule, tool, work / 'forced', reach)
+    for line in lines:
+        print('the forced inputs: %s' % line)
+    if rule in RULES:
+        print('the %s: %d seeds, %d fail' % (rule, len(seeds), failed))
+    print('the forced inputs: %d, %d fail' % (count, len(lines)))
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
 
