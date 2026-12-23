@@ -25,10 +25,11 @@ CUTS = {'no-from': ('if isinstance(node, ast.ImportFrom) and node.module]', 'if 
         'no-seen': (' or m.group(1) in seen or', ' or'),
         'walk-out': ('\n              if not Path(module).is_relative_to(out)]', ']'),
         'given-unwalked': ('                found.append(near)\n                continue', '                continue'),
-        'text-read': ('ast.parse(path.read_bytes())', "ast.parse(path.read_text(encoding='utf-8'))")}
+        'text-read': ('ast.parse(path.read_bytes())', "ast.parse(path.read_text(encoding='utf-8'))"),
+        'program-first': ("filled_items(step['run'][1:], values)", "filled_items(step['run'], values)[1:]")}
 STDLIB = ('os', 'sys', 'json', 'pathlib')
 KINDS = ('depth', 'from', 'nested', 'bom', 'tools', 'scripts', 'out', 'script-imports', 'unlinked', 'cwd', 'lists',
-         'unset', 'inner', 'cycle', 'sourced', 'out-imports')
+         'unset', 'inner', 'cycle', 'sourced', 'out-imports', 'program')
 PICKS = 11
 
 
@@ -161,7 +162,11 @@ def scripts(draw, where):
         for _ in range(2 + next(draw) % 5):
             run += drawn_arg(draw, where, next(numbers), cwd, wanted, counts)
         steps.append(dict({'run': run}, **({'cwd': 'sub'} if cwd else {})))
+    wanted.add(touched(where / 'tools' / 'first.py'))
+    steps.append({'run': ['{gone}/prog.py', '{here}/first.py']})
+    counts['program'] = 1
     many = ['{here}/%s' % Path(path).name for path in sorted(wanted) if Path(path).name.startswith('l')]
+
     mine = {'name': 'a', 'root': where.as_posix(), 'sources': [], 'plain': [], 'include': [], 'objects': [], 'link': [],
             'archives': [], 'output': str(where / 'out' / 'a'), 'work': str(where / 'out' / 'a'),
             'here': (where / 'tools').as_posix(), 'gone': None, 'out_dir': (where / 'out').as_posix(), 'many': many,
