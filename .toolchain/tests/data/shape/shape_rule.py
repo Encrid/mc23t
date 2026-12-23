@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import concurrent.futures
+import os
 import random
 import shutil
 import subprocess
@@ -66,13 +68,17 @@ def drawn(seed, home):
     return defines, tree
 
 
-def preprocessed(zig, home, source, include, defines, memo):
-    argv = [zig, 'cc', '-E', '-P'] + include + defines + [source]
-    known = (str(home),) + tuple(argv)
-    if known not in memo:
-        done = subprocess.run(argv, cwd=home, capture_output=True, text=True)
-        memo[known] = done.stdout if done.returncode == 0 else 'error: ' + done.stderr
-    return memo[known]
+def preprocessed(zig, jobs, memo):
+    # Each job is a home and the flags of 1 command. The rule runs the new jobs at the same time, since each zig cc
+    # -E uses most of its time to start.
+    todo = sorted({job for job in jobs} - set(memo))
+
+    def one(job):
+        done = subprocess.run([zig, 'cc', '-E', '-P'] + list(job[1]), cwd=job[0], capture_output=True, text=True)
+        return done.stdout if done.returncode == 0 else 'error: ' + done.stderr
+    with concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+        memo.update(zip(todo, pool.map(one, todo)))
+    return [memo[job] for job in jobs]
 
 
 def checked(build, rewrite, zig, home, seed, memo, counts):
@@ -83,21 +89,27 @@ def checked(build, rewrite, zig, home, seed, memo, counts):
     copied = dict(clean, sources=[(tree / one).as_posix() for one in plain], include=['-I' + (tree / 'include').as_posix()],
                   tree=tree.as_posix())
     shape = {}
-    failed = []
+    found = []
     for mine in (clean, copied):
         for number in range(COUNT):
             source, include, kept = build.shaped(mine, number, shape)
-            whole = preprocessed(zig, home, mine['sources'][number], mine['include'], defines, memo)
-            given = preprocessed(zig, home, source, include, kept, memo)
             counts['drops'] += len(defines) - len(kept)
             counts['moves'] += source != mine['sources'][number]
             reached = build.reach(rewrite.full(home), source, include, shape)
             counts['system'] += sum(1 for one in kept if build.system_read(one) and reached is not None
                                     and not rewrite.macro_used(one, reached, shape))
-            if given.replace(tree.as_posix() + '/', '') != whole.replace(tree.as_posix() + '/', ''):
-                failed.append('seed %d: %s in %s: the command with %s gives another text than the whole command'
-                              % (seed, plain[number], 'the tree' if 'tree' in mine else 'the project',
-                                 ' '.join([source] + include + kept)))
+            found.append((mine, number, source, include, kept))
+    jobs = []
+    for mine, number, source, include, kept in found:
+        jobs += [(str(home), tuple(mine['include'] + defines + [mine['sources'][number]])),
+                 (str(home), tuple(include + kept + [source]))]
+    texts = preprocessed(zig, jobs, memo)
+    failed = []
+    for (mine, number, source, include, kept), whole, given in zip(found, texts[0::2], texts[1::2]):
+        if given.replace(tree.as_posix() + '/', '') != whole.replace(tree.as_posix() + '/', ''):
+            failed.append('seed %d: %s in %s: the command with %s gives another text than the whole command'
+                          % (seed, plain[number], 'the tree' if 'tree' in mine else 'the project',
+                             ' '.join([source] + include + kept)))
     return failed
 
 
