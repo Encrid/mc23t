@@ -167,6 +167,7 @@ It must still name a branch of the code, else it excuses nothing.
 | --- | --- |
 | `byte_of(loc, end, root)` | Gives the byte of a location in its file, and the path. With `end`, the byte after the last character. It gives `macro` for an argument of a macro. |
 | `stripped(node)` | Gives the node in parentheses, a cast and `!`. |
+| `is_reference(kind)` | Tells if a type of a syntax tree is a reference of C++, also behind a name of the type. |
 | `is_logical(node)` | Tells if a node is `&&` or `||`. |
 | `child(raw, index)` | Gives a child of a node, or `None`. |
 | `parents_of(top)` | Gives the parent of each node under `top`. For each call of a macro, it gives the nodes with an end in the call, and the tokens of those ends. |
