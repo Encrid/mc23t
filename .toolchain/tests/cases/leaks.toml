@@ -1,46 +1,55 @@
 [[case]]
-name = "for each generated table, declaration, call and report, leaks.py gives what the rule of its row states"
+name = "for each generated and forced table, declaration, call and report, leaks.py gives what the rule of its row states"
 run = ["{python}", "-I", "{root}/.toolchain/tests/data/leaks/rules.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
 claims = { status = 0 }
 rows = [
-    { name = "each [leaks] memory name, pair and kind gives the effects of its role, after the builtins of memory", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the reach of replaced: [1-9][0-9]*", "the reach of with: [1-9][0-9]*"] }, false = "effects no-memory" },
-    { name = "a pair gives back at its first argument", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the reach of replaced: [1-9][0-9]*"] }, false = "effects pair-give" },
-    { name = "a function gets each place of a kind one time", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the reach of repeat: [1-9][0-9]*"] }, false = "effects no-repeat" },
-    { name = "a file of [leaks] with that is not there stops the run, with its path", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the reach of gone: [1-9][0-9]*"] }, false = "effects with-gone" },
-    { name = "a take at 0 or at *0 stops the run, and each take at a place of the table passes", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of take-wrong: [1-9][0-9]*", "the reach of take-right: [1-9][0-9]*"] }, false = "places take-zero" },
-    { name = "a give at a field stops the run, and each give at a place of the table passes", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of give-wrong: [1-9][0-9]*", "the reach of give-right: [1-9][0-9]*"] }, false = "places give-field" },
-    { name = "a kind with a key other than takes and gives stops the run", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of key: [1-9][0-9]*"] }, false = "places no-key" },
-    { name = "a qualifier after the pointer changes nothing", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of qualified: [1-9][0-9]*", "the reach of fits: [1-9][0-9]*"] }, false = "fit no-qualifier" },
-    { name = "a take of memory or of a pair that gives no pointer stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of take: [1-9][0-9]*"] }, false = "fit no-take-pointer" },
-    { name = "a give of memory or of a pair that does not get a pointer first stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of give: [1-9][0-9]*"] }, false = "fit no-give-pointer" },
-    { name = "a place at the result of a function that gives void stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of void: [1-9][0-9]*"] }, false = "fit no-void" },
-    { name = "a place at an argument that the function does not have stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of index: [1-9][0-9]*"] }, false = "fit no-index" },
-    { name = "a place through an argument that is not a pointer stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the reach of deref: [1-9][0-9]*"] }, false = "fit no-deref" },
-    { name = "the counter reads each give at an argument before the call", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of give-argument: [1-9][0-9]*", "the reach of give-through: [1-9][0-9]*"] }, false = "counters give-after" },
-    { name = "the counter reads each take through an argument after the call", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of take-through: [1-9][0-9]*", "the reach of take-field: [1-9][0-9]*"] }, false = "counters take-before" },
-    { name = "the counter reads through an argument only when the argument is not null", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of null: [1-9][0-9]*"] }, false = "counters no-guard" },
-    { name = "a take adds 1 and a give subtracts 1, when the value is not zero", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of take-result: [1-9][0-9]*", "the reach of give-result: [1-9][0-9]*"] }, false = "counters sign" },
-    { name = "each kind has a count of its own", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of take-argument: [1-9][0-9]*"] }, false = "counters slot" },
-    { name = "a place at a field reads only that field", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of take-field: [1-9][0-9]*"] }, false = "counters no-field" },
-    { name = "realloc counts a call with 0 bytes, and a take when its pointer is null", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of move: [1-9][0-9]*"] }, false = "counters move-zero" },
-    { name = "a counted function with no fixed list of arguments stops the run", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the reach of variadic: [1-9][0-9]*"] }, false = "counters no-variadic" },
-    { name = "a case that gives back what it did not take gets its line", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of kept: [1-9][0-9]*"] }, false = "reports no-gives-back" },
-    { name = "a case that calls realloc with 0 bytes gets its line", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of kept: [1-9][0-9]*"] }, false = "reports no-realloc" },
-    { name = "the lines of a file that is not counted add nothing", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of spoiled-foreign: [1-9][0-9]*"] }, false = "reports other-files" },
-    { name = "a line whose counts do not fit the kinds stops the report", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of spoiled: [1-9][0-9]*"] }, false = "reports no-spoil" },
-    { name = "an exemption for a different system excuses nothing", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of exempt: [1-9][0-9]*"] }, false = "reports no-system" },
-    { name = "an exemption for a different case excuses nothing", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of exempt: [1-9][0-9]*"] }, false = "reports no-case" },
-    { name = "an exemption that excuses nothing is a fault", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of stale: [1-9][0-9]*"] }, false = "reports no-stale" },
-    { name = "an exemption with no why is a fault", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of no-why: [1-9][0-9]*"] }, false = "reports no-wrong" },
-    { name = "a case whose kept resources are all excused counts as exempt", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the reach of exempt: [1-9][0-9]*"] }, false = "reports no-exempt" },
-    { name = "test --leaks refuses --break, --toolchain, --copies, --rounds and --branches", in = "flags", claims = { matches = ["the flags: [0-9]+ seeds, 0 fail", "the reach of refused: [1-9][0-9]*", "the reach of branches-only: [1-9][0-9]*", "the reach of passed: [1-9][0-9]*"] }, false = "flags no-branches" },
+    { name = "each [leaks] memory name takes memory at its result, after the builtins of memory", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of memory-name: [1-9][0-9]*"] }, false = "effects no-memory" },
+    { name = "a pair takes at its result and gives back at its first argument", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of pair: [1-9][0-9]*"] }, false = "effects pair-give" },
+    { name = "a function gets each place of a kind one time", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of repeat: [1-9][0-9]*"] }, false = "effects no-repeat" },
+    { name = "a file of [leaks] with that is not there stops the run, with its path", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of gone: [1-9][0-9]*"] }, false = "effects with-gone" },
+    { name = "a take at 0 or at *0 stops the run, and each take at a place of the table passes", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of take-zero: [1-9][0-9]*"] }, false = "places take-zero" },
+    { name = "a give at a field of the result stops the run", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of give-field-result: [1-9][0-9]*"] }, false = "places give-field" },
+    { name = "a give at a field of an argument stops the run", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of give-field-arg: [1-9][0-9]*"] }, false = "places give-arg-field" },
+    { name = "a kind with a key other than takes and gives stops the run", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of key: [1-9][0-9]*"] }, false = "places no-key" },
+    { name = "a qualifier after the pointer changes nothing", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of qualified: [1-9][0-9]*"] }, false = "fit no-qualifier" },
+    { name = "a take of memory or of a pair that gives no pointer stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of take: [1-9][0-9]*"] }, false = "fit no-take-pointer" },
+    { name = "a give of memory or of a pair that does not get a pointer first stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of give: [1-9][0-9]*"] }, false = "fit no-give-pointer" },
+    { name = "a place at the result of a function that gives void stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of void: [1-9][0-9]*"] }, false = "fit no-void" },
+    { name = "a place at an argument that the function does not have stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of index: [1-9][0-9]*"] }, false = "fit no-index" },
+    { name = "a place through an argument that is not a pointer stops the run", in = "fit", claims = { matches = ["the fit: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of deref: [1-9][0-9]*"] }, false = "fit no-deref" },
+    { name = "the counter reads each give at an argument before the call", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of give-through-moved: [1-9][0-9]*"] }, false = "counters give-after" },
+    { name = "the counter reads each take through an argument after the call", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of take-through-moved: [1-9][0-9]*"] }, false = "counters take-before" },
+    { name = "the counter reads through an argument only when the argument is not null", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of null: [1-9][0-9]*"] }, false = "counters no-guard" },
+    { name = "a take adds 1 and a give subtracts 1, when the value is not zero", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of take-counted: [1-9][0-9]*", "the reach of give-counted: [1-9][0-9]*"] }, false = "counters sign" },
+    { name = "each kind has a count of its own", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of slot-nonmemory: [1-9][0-9]*"] }, false = "counters slot" },
+    { name = "a place at a field reads only that field", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of field-differs: [1-9][0-9]*"] }, false = "counters no-field" },
+    { name = "realloc counts a call with 0 bytes, and a take when its pointer is null", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of realloc-zero: [1-9][0-9]*", "the reach of realloc-take: [1-9][0-9]*"] }, false = "counters move-zero" },
+    { name = "a counted function with no fixed list of arguments stops the run", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of variadic: [1-9][0-9]*"] }, false = "counters no-variadic" },
+    { name = "a counted function that does not fit its kind stops the run before its counter is written", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of misfit: [1-9][0-9]*"] }, false = "counters no-fit" },
+    { name = "the counter of a function with a result sets r with the call", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of result-read: [1-9][0-9]*"] }, false = "counters no-assign" },
+    { name = "the counter of a function with a result gives r back", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of result-read: [1-9][0-9]*"] }, false = "counters no-return" },
+    { name = "the counter takes each argument of the function, in order", in = "counters", claims = { matches = ["the counters: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of arguments: [1-9][0-9]*"] }, false = "counters head-args" },
+    { name = "a case that gives back what it did not take gets its line", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of gives-back: [1-9][0-9]*"] }, false = "reports no-gives-back" },
+    { name = "a case that calls realloc with 0 bytes gets its line", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of realloc-zero: [1-9][0-9]*"] }, false = "reports no-realloc" },
+    { name = "the lines of a file that is not counted add nothing", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of foreign-counts: [1-9][0-9]*"] }, false = "reports other-files" },
+    { name = "a line whose counts do not fit the kinds stops the report", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of spoiled: [1-9][0-9]*"] }, false = "reports no-spoil" },
+    { name = "a byte that is not UTF-8 in a file of lines changes only its line", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of bad-byte: [1-9][0-9]*", "the reach of real: [1-9][0-9]*"] }, false = "reports strict-read" },
+    { name = "an exemption for a different system excuses nothing", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of system-other: [1-9][0-9]*"] }, false = "reports no-system" },
+    { name = "an exemption for this system excuses a kept resource", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of system-here: [1-9][0-9]*"] }, false = "reports system-none" },
+    { name = "only the first exemption that matches a kept resource excuses it", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of double-match: [1-9][0-9]*"] }, false = "reports all-hits" },
+    { name = "an exemption for a different case excuses nothing", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of case-other: [1-9][0-9]*"] }, false = "reports no-case" },
+    { name = "an exemption that excuses nothing is a fault", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of stale: [1-9][0-9]*"] }, false = "reports no-stale" },
+    { name = "an exemption with no why is a fault", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of no-why: [1-9][0-9]*"] }, false = "reports no-wrong" },
+    { name = "a case whose kept resources are all excused counts as exempt", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of exempt: [1-9][0-9]*"] }, false = "reports no-exempt" },
+    { name = "test --leaks refuses --break, --toolchain, --copies, --rounds and --branches", in = "flags", claims = { matches = ["the flags: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of branches-only: [1-9][0-9]*"] }, false = "flags no-branches" },
+    { name = "each refusal of leaks.py and of test --leaks gives its exact text, and changes no state", in = "refusals", claims = { matches = ["the forced inputs: [0-9]+, 0 fail"] }, false = "refusals verb" },
 ]
 
 [[case]]
-name = "each case of held, with its kinds, places and pairs, gives back what it takes or gets the line of its fault"
+name = "each case of held, with its kinds, places, pairs, test sources and exemptions, gives back what it takes or gets the line of its fault"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks"]
-claims = { status = 1, line = ["leaks: kept keeps 1 memory", "leaks: zero calls realloc with 0 bytes", "leaks: foreign gives back 1 memory that it did not take", "leaks: boxed keeps 1 box_open", "leaks: helped keeps 1 memory", "leaks: stub keeps 1 ticket", "leaks: handled keeps 1 handle_open", "leaks: copylost keeps 1 memory", "leaks: sheetlost keeps 1 part", "leaks: 21 cases, 12 give back what they take"] }
+claims = { status = 1, line = ["two: as written", "leaks: kept keeps 1 memory", "leaks: zero calls realloc with 0 bytes", "leaks: foreign gives back 1 memory that it did not take", "leaks: boxed keeps 1 box_open", "leaks: helped keeps 1 memory", "leaks: handled keeps 1 handle_open", "leaks: copylost keeps 1 memory", "leaks: sheetlost keeps 1 part", "leaks: pointerkept keeps 1 open_thing", "leaks: keeps keeps 1 memory", "leaks: 27 cases, 16 give back what they take, 1 exempt"], lacks = ["leaks: stub keeps", "excuses nothing"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "kept"] }
 
 [[case]]
@@ -48,18 +57,6 @@ name = "a closed library gives its counts"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/opened", "--out", "{case}/out", "--leaks"]
 claims = { status = 1, line = ["leaks: kept keeps 1 memory", "leaks: 2 cases, 1 give back what they take"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/opened", "--out", "{case}/out", "--leaks", "-k", "dropped"] }
-
-[[case]]
-name = "a pair through pointer variables counts each call"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/pointed", "--out", "{case}/out", "--leaks"]
-claims = { status = 1, line = ["leaks: kept keeps 1 open_thing", "leaks: 2 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/pointed", "--out", "{case}/out", "--leaks", "-k", "whole"] }
-
-[[case]]
-name = "a test source is counted, and a failed call in it takes nothing"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks"]
-claims = { status = 1, line = ["two: as written", "leaks: keeps keeps 1 memory", "leaks: 4 cases, 3 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/tested", "--out", "{case}/out", "--leaks", "-k", "keeps"] }
 
 [[case]]
 name = "the tree of a source gets the flags of its kind"

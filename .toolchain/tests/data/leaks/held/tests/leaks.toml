@@ -4,6 +4,7 @@ memory = ["grab"]
 [leaks.pairs]
 box_open = "box_close"
 handle_open = "handle_close"
+open_thing = "close_thing"
 
 [leaks.kinds.note]
 takes = { note_new = "result", part_new = "result" }
