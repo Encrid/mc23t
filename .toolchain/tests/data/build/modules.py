@@ -156,7 +156,7 @@ def scripts(draw, where):
             run += drawn_arg(draw, where, next(numbers), cwd, wanted, counts)
         steps.append(dict({'run': run}, **({'cwd': 'sub'} if cwd else {})))
     many = ['{here}/%s' % Path(path).name for path in sorted(wanted) if Path(path).name.startswith('l')]
-    mine = {'name': 'a', 'root': where.as_posix(), 'sources': [], 'include': [], 'objects': [], 'link': [],
+    mine = {'name': 'a', 'root': where.as_posix(), 'sources': [], 'plain': [], 'include': [], 'objects': [], 'link': [],
             'archives': [], 'output': str(where / 'out' / 'a'), 'work': str(where / 'out' / 'a'),
             'here': (where / 'tools').as_posix(), 'gone': None, 'out_dir': (where / 'out').as_posix(), 'many': many,
             'alias': '{here}/alias.py', 'bad': '{gone}/../tools/alias.py', 'loop': '{loop}'}
@@ -203,7 +203,7 @@ def steps_of(build, folder, kind, mine):
         spec.write_text('{}', encoding='utf-8')
     values = {'root': str(folder), 'out': str(folder / 'out')}
     with contextlib.redirect_stdout(io.StringIO()):
-        steps, _ = build.artifact_step(({}, kind, mine, spec), 0, {}, values, False)
+        steps, _ = build.artifact_step(({}, kind, mine, spec), 0, {}, values, False, {})
     return steps[-1]['args']
 
 
