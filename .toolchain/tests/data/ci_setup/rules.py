@@ -17,6 +17,7 @@ CUTS = {'no-sort': ('ci_setup.py', 'named = sorted(value for', 'named = list(val
         'no-shared': ('ci_setup.py', 'if folder not in seen:', 'if True:'),
         'no-strip': ('ci_setup.py', "parts = ['--strip-components=%d' % depths[0]] if members and depths[0] else []",
                      'parts = []'),
+        'no-whole': ('ci_setup.py', 'if members and depths[0] else []', 'if members else []'),
         'plain-windows': ('ci_setup.py', "if system == 'windows':\n        return ['/c/",
                           "if False:\n        return ['/c/"),
         'windows-everywhere': ('ci_setup.py', "if system == 'windows':\n        return ['/c/",
@@ -34,7 +35,7 @@ CUTS = {'no-sort': ('ci_setup.py', 'named = sorted(value for', 'named = list(val
         'no-machine': ('ci_setup.py', "or die('no machine runs the target %s' % target)", "or ['Linux', 'x86_64']"),
         'no-key': ('ci_setup.py', 'if key not in archive:', 'if False:'),
         'no-identifier': ('ci_setup.py', 'if not folder.isidentifier():', 'if False:'),
-        'no-placeholder': ('shared.py', 'if m.group(1) not in values:', 'if False:')}
+        'no-placeholder': ('shared.py', "die('no variable {%s} for %s' % (m.group(1), text))", "return ''")}
 REFUSALS = ('undeclared', 'loose', 'depths', 'machine', 'key', 'identifier', 'placeholder')
 
 
@@ -145,8 +146,8 @@ def wanted(declared, needs, runs_on, kinds):
 
 
 def ran(space, call, settings, target):
-    out, err, old = io.TextIOWrapper(io.BytesIO(), encoding='utf-8'), io.StringIO(), (sys.argv, sys.stdout,
-                                                                                         sys.stderr)
+    out = io.TextIOWrapper(io.BytesIO(), encoding='utf-8') if call == 'main' else io.StringIO()
+    err, old = io.StringIO(), (sys.argv, sys.stdout, sys.stderr)
     space['config_of'] = lambda root, every=False: settings
     sys.argv = ['ci_setup.py', '--target', target]
     sys.stdout, sys.stderr, status, lines = out, err, 0, []
@@ -160,8 +161,8 @@ def ran(space, call, settings, target):
         status = 'a stop by %s: %s' % (type(error).__name__, error)
     finally:
         sys.argv, sys.stdout, sys.stderr = old
-    out.flush()
-    return status, lines or out.buffer.getvalue().decode('utf-8'), err.getvalue()
+    said = out.getvalue() if call != 'main' else out.flush() or out.buffer.getvalue().decode('utf-8')
+    return status, lines or said, err.getvalue()
 
 
 def settings_of(declared, needs, rows, listed):
@@ -301,6 +302,7 @@ def answer(space, made, reach, seeds):
         print('the reach of %s: %d' % (kind, reach[kind]))
     for rule, seeds_failed in failed.items():
         print('%s: %d seeds, %d fail' % (rule, len(seeds), len(seeds_failed)))
+
 
 if __name__ == '__main__':
     main()
