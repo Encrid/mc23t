@@ -445,10 +445,11 @@ def main():
             text = text.replace(old, new)
         if (mode == 'leaky', text) not in memo:
             cut = mode in CUTS[name]
-            key = hashlib.sha256((mode + text + repr(seeds)).encode()).hexdigest()[:16]
+            shared = mode == 'kept' and not memo and any(part.startswith('world_') for part in work.parts)
+            key = hashlib.sha256((text + repr(seeds)).encode()).hexdigest()[:16]
             make = functools.partial(ran, text, tools, name, rule, seeds, work, mode, cut)
-            memo[mode == 'leaky', text] = make() if cut else remembered(
-                seeds_file.parent / ('kept_%s_%s.txt' % (rule, key)), make)
+            memo[mode == 'leaky', text] = remembered(seeds_file.parent / ('kept_%s_%s.txt' % (rule, key)), make) \
+                if shared else make()
         print(memo[mode == 'leaky', text], end='')
         print('row %d done' % number, flush=True)
 
