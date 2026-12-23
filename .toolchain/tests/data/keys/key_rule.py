@@ -516,10 +516,6 @@ def main():
     listed = given.read_text(encoding='utf-8').split() if given.is_file() else sys.argv[3].split(',')
     seeds = [int(one) for one in listed]
     sys.path.insert(0, str(root / '.toolchain' / 'tools'))
-    os.environ['MC23T_LOCKS'] = str(work / 'locks')
-    # The temporary folder is of the case too, so the locks of the machine are in work/tmp/mc23t-locks.
-    (work / 'tmp').mkdir(parents=True, exist_ok=True)
-    tempfile.tempdir = os.environ['MC23T_MACHINE'] = str(work / 'tmp')
     rows = [line.strip() for line in sys.stdin]
     modes, names = {}, None
     for mode in dict.fromkeys(rows):

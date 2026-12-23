@@ -10,7 +10,7 @@ Each seed also has an artifact in the tree whose source `own/given.c` includes `
 For each source, in the project and in the tree, `zig cc -E -P` of the command of `shaped` must give the text of the whole command.
 A source of the tree that compiles from the project names its file in the project, so the rule reads each path of the tree as its path in the project.
 The program keeps each text of zig in `<build>/shape/oracle/<digest>.txt`, with the store `oracle.py` of `.toolchain/tests/data/keys`: `keys.toml.md` gives the digest.
-Thus each world of `--break` and each later run reads the text, and runs zig only for a new job. The command under test is in the digest.
+Thus each world of `--break` and each later run reads the text, and runs zig only for a new job. The command under test is in the digest, and it has the target `x86_64-linux-gnu`, so zig reads only its own headers.
 Each row names a mode. Each mode other than `kept` cuts one part of `shaped`, and each row claims the reach of the rule.
 The program also writes if the mode fails in every seed, and if it fails in at least 1 seed.
 

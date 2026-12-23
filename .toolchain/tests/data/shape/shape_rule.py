@@ -33,6 +33,8 @@ DEFINES = ('SHAPE_A=1', 'SHAPE_B=2', 'SHAPE_C', 'SHAPE_D=4', 'MK_TAIL=1', 'NDEBU
 FED = 'src/fed.c'
 GIVEN = 'own/given.c'
 COUNT = 4
+# With no target, zig can read the headers of the machine, which the digest of the store does not hold.
+TARGET = ['-target', 'x86_64-linux-gnu']
 
 
 def drawn_file(draw, name, others):
@@ -94,7 +96,7 @@ def preprocessed(store, jobs, memo):
     todo = sorted(set(jobs) - set(memo))
 
     def one(job):
-        argv = ['-E', '-P'] + list(job[1])
+        argv = TARGET + ['-E', '-P'] + list(job[1])
         return oracle.stored(store, Path(job[0]), argv, argv)[0]
     with concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
         memo.update(zip(todo, pool.map(one, todo)))
