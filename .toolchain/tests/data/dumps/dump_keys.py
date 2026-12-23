@@ -507,9 +507,14 @@ def precompiled(rewrite, home, broken):
 
 def forced(rewrite, home, broken):
     if broken:
-        rewrite.scan = replaced(rewrite.scan, 'for folder in [root] + dirs]', 'for folder in [root]]')
+        rewrite.scan = replaced(rewrite.scan, *{
+            'near': ('for folder in [root] + dirs)', 'for folder in [root])'),
+            'first': ('[path for path in near if path.is_file()] or', '[path for path in near if path.is_file()][:1] or'),
+        }[broken])
+    (home / 'other' / 'f.h').write_text('#define FORCED 0\n', encoding='utf-8')
     line = command(home, 'src/a.c', '-DONE')
-    jobs = [('src/a.c', line[:3] + ['-include', 'f.h'] + line[3:])]
+    jobs = [('src/a.c', line[:2] + ['-isystem', (home / 'other').as_posix()] + line[2:3]
+             + ['-include', 'f.h'] + line[3:])]
     said = []
     for value in (1, 2):
         (home / 'inc' / 'f.h').write_text('#define FORCED %d\n' % value, encoding='utf-8')
