@@ -78,12 +78,14 @@ def folded(path):
     return text.casefold() if FOLD else text
 
 
-def user_caches(home, env=os.environ):
+def user_caches(home, env=None):
+    if env is None:
+        env = {'LOCALAPPDATA': os.environ.get('LOCALAPPDATA'), 'XDG_CACHE_HOME': os.environ.get('XDG_CACHE_HOME')}
     return [Path(env.get('LOCALAPPDATA') or home / 'AppData' / 'Local'),
             Path(env.get('XDG_CACHE_HOME') or home / '.cache'), home / 'Library' / 'Caches']
 
 
-def local(root=HERE, env=os.environ):
+def local(root=HERE, env=None):
     path, name = root / '.toolchain' / 'config' / LOCAL, '.toolchain/config/' + LOCAL
     if not path.is_file():
         return None
