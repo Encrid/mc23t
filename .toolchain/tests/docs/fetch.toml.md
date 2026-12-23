@@ -1,13 +1,15 @@
 # .toolchain/tests/cases/fetch.toml
 
 The group `fetch` checks `.toolchain/tools/fetch.py`, and the part of `.toolchain/tools/commits.py` that the hook of `fetch` runs.
-It has 2 cases of the whole path, then 10 rule cases. No case uses the network: an address is a `file:` address of the folder of the case.
+It has 4 cases of the whole path, then 10 rule cases. No case uses the network: an address is a `file:` address of the folder of the case.
 
 ## The cases of the whole path
 
 | Case | Claim | False variant |
 | --- | --- | --- |
 | a source, patched | `fetch.py` fetches the project in `.toolchain/tests/data/fetch`, and patches `greeting.txt`, which holds `hello, patched`. | `--set patch=wrong`. |
+| with --target, fetch gets the source of a target that does not run here | The project of `.toolchain/tests/data/fetch/targets` has the target `far`, which runs on no machine, and a source with a folder for each target. `--target far` fills the folder of `far`. | No `--target`: only the folder of this machine. |
+| with a --target that the project does not have, fetch stops | `--target farther` stops: `no target farther; the targets: <the targets>`. | `--target far`. |
 | in a real repository, the hook of fetch refuses what git keeps and a bad verb, in the checkout and in a worktree | `all`: 4 lines. See below. | `none`: no `fetch`, so git makes each commit, and the hook says nothing. |
 
 The project of `a source, patched` has one source, `sample`: the archive `sample.zip` and the patch `third_party/sample/<patch>.patch`.
@@ -83,7 +85,7 @@ The files of the parts before it are patched, and that file and the files after 
 ### sources
 
 `rules.py` makes 6 inputs for each seed. A project has `a.zip`, with the folder `pkg` or `lib-1.2`, or with a folder for each of 3 targets.
-The `top` of the source is that folder, or no `top`, or `{top}`, or `{place}`, which is `{target}`. The address is `a.zip`, or the `file:` address of it.
+The `top` of the source is that folder, or no `top`, or `{top}`, or `{place}`, which is `{target}`, at times with a folder `pkg` in it. The address is `a.zip`, or the `file:` address of it.
 The `sha256` of the source is the digest, or at times `{digest}`. At times the digest is wrong.
 The source has 0 to 2 patches that apply to the files of the archive. At times its `top` is a folder that the archive does not have.
 The folder of the source holds nothing, or a file and `fetched.txt` with the stamp or with a different stamp. At times the run does not fetch.
@@ -95,7 +97,7 @@ Else a run that does not fetch stops: `<name> is not fetched as project.toml sta
 A wrong digest stops: `a.zip is not what the maker publishes: its sha256 is <digest>`. A missing top stops: `<name>: the archive has no folder nowhere`.
 Else the folder holds the files of the archive, with each patch applied, and `fetched.txt` with the stamp.
 A stop before the fetch leaves the folder as it is. In each case, `{<name>}` is the `top` folder.
-With a folder for each target, a run for another target that does not fetch then sets `{<name>}` to the folder of that target.
+With a folder for each target, a run for another target that does not fetch then sets `{<name>}` to the folder of that target. If the source has a patch, that run stops, since the folder of the other target is not patched.
 
 | Mode of the false input | Cut | Kinds |
 | --- | --- | --- |
@@ -103,6 +105,8 @@ With a folder for each target, a run for another target that does not fetch then
 | `no-fetching` | A run that does not fetch fetches. | `unfetched` |
 | `no-top` | No check of the `top` folder. | `top` |
 | `no-patch-stamp` | The stamp holds no digest of a patch. | `stale`, `stale-patched` |
+| `no-top-stamp` | The stamp does not hold the `top` folder of a patched source. | `target-patched` |
+| `last-top-stamp` | The stamp holds only the last part of the `top` folder. | `inner-patched` |
 | `tree-value` | `{<name>}` is the `into` folder. | `target` |
 | `no-patches` | No patch is applied. | `patched` |
 | `no-expand-sha256` | No variable in `sha256` is expanded. | `digest-variable` |
