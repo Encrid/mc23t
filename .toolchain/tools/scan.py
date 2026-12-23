@@ -129,7 +129,7 @@ def macro_files(one, text, match, how, macros, memo):
     if name is None:
         return None
     values = {value for value in values_of(name.group(), one, memo) if LITERAL.fullmatch(value)}
-    macros.setdefault(name.group(), set()).update(values)
+    macros.setdefault(name.group(), set()).update(values or {None})
     return [(value[:1], value[1:-1]) for value in sorted(values)]
 
 
@@ -162,7 +162,8 @@ def unscannable_now(starts, dirs, flags, memo, embeds=()):
     if names.keys() & {one.group() for one in given if one}:
         return True
     files = read_files(starts, dirs, memo, embeds)
-    return any(not set(values_of(name, path, memo)) <= values for name, values in names.items() for path in files)
+    return any(not set(found) <= values or (None in values and found)
+               for name, values in names.items() for path in files for found in [values_of(name, path, memo)])
 
 
 def read_files(starts, dirs, memo, embeds=()):
@@ -219,7 +220,7 @@ def system_names(zig):
 def names_kept(lib):
     kept = lib.parent / ('mc23t-names-%s.txt' % OWN.hex()[:16])
     if kept.is_file():
-        with contextlib.suppress(PermissionError):
+        with contextlib.suppress(OSError):
             return kept.read_bytes()
 
     words = set()

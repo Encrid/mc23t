@@ -49,6 +49,7 @@ A cut of the scan serves a tree of another text. A cut that counts more breaks a
 | a scan that finds no value of a macro serves a tree of another text | `literal` makes `values_of` find no value. The edge `other` of `macro` edits `named.h`, the literal file of `NAMED`. | `kept`. |
 | a comment strip that reads a comment mark in quotes serves a tree of another text | `quoted` reads no text in quotes. The source of the edge `other` of `macro` has `"/*"` before the `#define`, and a comment after it, so the define is in a comment. | `kept`. |
 | a key blind to a define flag of a macro serves a tree of another text | `given` sees no `-D` of a macro of an `#include`. The edge `given` of `macro` has `-DNAMED="given.h"`, then edits `given.h`. | `kept`. |
+| a key blind to an include of a macro that only another file defines serves a tree of another text | `blind` keeps no mark for a file that includes a macro with no value of its own. The edge `blind` of `macro` defines `BLIND` in the source, and `deep/x.h` includes it, so its `"b.h"` is `deep/b.h`. The edge edits `deep/b.h`. | `kept`. |
 | a key blind to a precompiled header serves a tree of another text | `pch` reads no `-include-pch`. With `-E`, clang includes the header that the precompiled header was made from. The kind `pch` edits that header `pre.h`, and keeps `pre.pch`. | `kept`. |
 | a key with no rewrite.py breaks a promise | `own` keeps 1 `OWN` for each `rewrite.py`. | `kept`. |
 | a key that counts each define breaks a promise | `defines` makes `macro_used` take each `-D`. | `kept`. |
