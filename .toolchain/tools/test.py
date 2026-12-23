@@ -209,7 +209,7 @@ def abnormal(code):
 
 
 def killed_by(code):
-    return code in KILLED or (128 - code) & 0xFFFFFFFF in KILLED
+    return code in KILLED or 128 - code in KILLED
 
 
 def end_claimed(claims, code):

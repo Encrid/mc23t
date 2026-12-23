@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -39,14 +40,18 @@ false = { stdin = "end\\n" }
 TABLES = {'claimed': ('status = 143', 'x', 'end', 'x', 'c'), 'false': ('status = 0', 'a', 'b', 'end', 'c'),
           'unclaimed': ('lacks = ["nothing"]', 'x', 'b', 'x', 'c, then end')}
 BROKEN = ('false', 'case', 'case-signal', 'case-crash')
+# On Windows, the status -9 is a number that a program can give, and no signal.
+MINUS = (('code in KILLED or 128 - code in KILLED', 'code in KILLED'),
+         ('128 - code in KILLED', '(128 - code) & 0xFFFFFFFF in KILLED'))
+ENDED = ('has no result: the command ended with -9 (0xFFFFFFF7)', 'fails, as it must')
 CUTS = {'no-result': ('why = why or no_result(claims[0], code, len(numbers), rows, order)', 'why = why or None'),
         'no-shell': ('(abnormal(code) or code in KILLED)', '(abnormal(code))'),
         'no-signal': ('(abnormal(code) or code in KILLED)', '(code in KILLED)'),
         'no-claim': ('in KILLED) or end_claimed(claims, code):', 'in KILLED) or False:'),
         'no-asked': ('return bool(asked) and holds(', 'return holds('),
         'case-kill': ('    if killed_by(code) and', '    if False and'),
-        'case-shell': ('code in KILLED or (128 - code)', '(128 - code)'),
-        'case-minus': ('code in KILLED or (128 - code) & 0xFFFFFFFF in KILLED', 'code in KILLED'),
+        'case-shell': ('code in KILLED or 128 - code', '128 - code'),
+        'case-minus': MINUS[os.name == 'nt'],
         'case-any': ('    if killed_by(code) and', '    if (abnormal(code) or killed_by(code)) and'),
         'case-claim': (' and not end_claimed(claims[0], code):', ':'),
         'rows-told': ('            if killed else named', '            if False else named'),
@@ -84,8 +89,10 @@ def main():
     if sys.argv[1] == 'run':
         return cut_run(Path(sys.argv[2]), sys.argv[3], sys.argv[4:])
     root, case, ran = Path(sys.argv[1]), Path(sys.argv[2]), []
+    mode_of = []
     for number, line in enumerate(sys.stdin, 1):
         mode, cut = line.split()
+        mode_of.append(mode)
         folder = case / ('project_%d' % number)
         project(folder, root, mode)
         ran.append(subprocess.Popen([sys.executable, __file__, 'run', str(root / '.toolchain' / 'tools'), cut, '--root',
@@ -94,6 +101,9 @@ def main():
     for number, one in enumerate(ran, 1):
         lines = [text for text in one.communicate()[0].splitlines()
                  if text.startswith(('the table', 'the case', 'the row', 'table: ', 'the cut')) and ' took ' not in text]
+        if mode_of[number - 1] == 'case-signal':
+            good = 'the case, made false: ' + ENDED[os.name == 'nt'] in lines
+            lines.append('the signal 9 is no result, and the status -9 of Windows is one: %s' % ('yes' if good else 'no'))
         print('row %d:\nended with %d\n%s\nrow %d done' % (number, one.returncode, '\n'.join(lines), number), flush=True)
 
 
