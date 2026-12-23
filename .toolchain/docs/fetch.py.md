@@ -153,8 +153,8 @@ Then the tool stops: `<patch> has a hunk of <file> that ends before its lines`.
 
 `patched` applies the hunks of a part in their order. The shift starts at 0.
 
+1. The tool stops if the old lines are not at the line of the hunk, plus the shift.
    An insert of `git diff -U0` has an old count of 0. Its hunk names the line after which its new lines go.
-   A hunk with an old count of 0, as `git diff -U0` writes an insert, names the line after which its new lines go.
 2. The new lines replace the old lines.
 3. The shift grows by the number of new lines, less the number of old lines.
 
