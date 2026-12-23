@@ -11,8 +11,8 @@ import threading
 import time
 from pathlib import Path
 
-STUB = '''import os, sys
-with open(os.environ['STUB_COUNT'], 'a', encoding='utf-8') as out:
+STUB = '''import os, sys, time
+with open('%s.%d.%d' % (os.environ['STUB_COUNT'], os.getpid(), time.time_ns()), 'w', encoding='utf-8') as out:
     out.write(sys.argv[-1] + '\\n')
 print('{"id": "0x1", "kind": "TranslationUnitDecl", "inner": []}')
 '''
@@ -42,8 +42,7 @@ def command(home, source, define):
 def made(rewrite, home, jobs):
     with contextlib.redirect_stdout(io.StringIO()):
         rewrite.dumps(home, jobs, 2, home / 'build' / 'trees', lambda root, path, tree: tree)
-    count = home / 'count.txt'
-    return len(count.read_text(encoding='utf-8').splitlines()) if count.is_file() else 0
+    return len(list(home.glob('count.txt.*')))
 
 
 def variants(rewrite, home, broken):
