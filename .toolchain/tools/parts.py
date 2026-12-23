@@ -12,7 +12,7 @@ from shared import HERE, arguments, config_of, die, report, this_target
 if os.name == 'nt':
     import _winapi
 
-FOLDER = 'parts'
+FOLDER = 'alone'
 
 
 def link(source, place):
@@ -30,7 +30,7 @@ def unlink(place):
 
 
 def alone(root, build, target, part):
-    out = build / FOLDER / part
+    out = build / FOLDER
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     link(build / 'third_party', out / 'third_party')
