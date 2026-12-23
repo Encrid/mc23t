@@ -17,7 +17,6 @@ import units
 MASK = (1 << 64) - 1
 TOOLS = ('exceptions', 'scope', 'rewrite', 'branches', 'test')
 COUNT = 32
-CODES = {}
 FORCED = 1 << 40
 OUTCOMES = {'true': 'no case makes this condition true', 'false': 'no case makes this condition false',
             'function': 'no case calls this function', 'case': 'no case reaches this case'}
@@ -107,7 +106,7 @@ def dependent(base):
     return found
 
 
-def loaded(tools, mode, base):
+def loaded(tools, mode, base, codes):
     for name in dependent(base) & set(sys.modules):
         del sys.modules[name]
     texts = {name: (tools / (name + '.py')).read_text(encoding='utf-8') for name in TOOLS}
@@ -121,9 +120,9 @@ def loaded(tools, mode, base):
         module = types.ModuleType(name)
         module.__file__ = str(tools / (name + '.py'))
         sys.modules[name] = module
-        if (name, texts[name]) not in CODES:
-            CODES[(name, texts[name])] = compile(texts[name], module.__file__, 'exec')
-        exec(CODES[(name, texts[name])], module.__dict__)
+        if (name, texts[name]) not in codes:
+            codes[(name, texts[name])] = compile(texts[name], module.__file__, 'exec')
+        exec(codes[(name, texts[name])], module.__dict__)
         found[name] = module
     return found
 
@@ -799,6 +798,7 @@ def main():
     tools = root / '.toolchain' / 'tools'
     base = set(sys.modules)
     sys.path.insert(0, str(tools))
+    codes = {}
     inputs = inputs_of(dict(RULES[name], name=name), seeds)
     for number, line in enumerate(sys.stdin, 1):
         mode = line.strip()
@@ -806,7 +806,7 @@ def main():
         folder = case / ('row%d' % number)
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
-        mods = loaded(tools, mode, base)
+        mods = loaded(tools, mode, base, codes)
         if mode == 'kept':
             cuts_checked(tools, name)
         rule = dict(RULES[name], name=name)

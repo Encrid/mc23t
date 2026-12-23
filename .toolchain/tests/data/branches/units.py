@@ -775,7 +775,7 @@ def preprocessed(out, path, prefix):
         faults += [] if got == (include, chunk, array) else ['in %s the probes give %r, not %r' % (
             name, got, (include, chunk, array))]
     if path.endswith('.h'):
-        twice = '\n'.join(active(lines + lines, ()))
-        faults += [] if twice.count('static bool %s(bool c' % prefix) == 1 else ['a header read 2 times '
+        doubled = '\n'.join(active(lines + lines, ()))
+        faults += [] if doubled.count('static bool %s(bool c' % prefix) == 1 else ['a header read 2 times '
                                                                                   'declares its probes 2 times']
     return faults
