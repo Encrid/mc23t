@@ -382,11 +382,24 @@ def missing(rewrite, home, broken):
         'yes' if 'the dump of src/none.c needs' in said else 'no')
 
 
+def modes(rewrite, home, broken):
+    locks, chmod, changed = rewrite.locks, Path.chmod, []
+    if broken:
+        rewrite.locks = replaced(locks, 'shared_place = place in (folder(), machine())', 'shared_place = True')
+    Path.chmod = lambda path, mode, **given: changed.append(Path(path)) or chmod(path, mode, **given)
+    try:
+        made(rewrite, home, [('src/a.c', command(home, 'src/a.c', '-DONE'))])
+    finally:
+        Path.chmod, rewrite.locks, sys.modules['locks'] = chmod, locks, locks
+    inside = [path for path in changed if path.is_relative_to(home / 'build')]
+    return 'a run changes the mode of no file of its build folder: %s' % ('no' if inside else 'yes')
+
+
 KINDS = {'variants': variants, 'pasted': pasted, 'header': header, 'again': again, 'waits': waits,
          'neutral': neutral, 'unscanned': unscanned, 'code': code,
          'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed, 'shared': shared, 'eachless': eachless,
          'apart': apart, 'removed': removed, 'touched': touched, 'ticks': ticks, 'unkept': unkept,
-         'missing': missing}
+         'missing': missing, 'modes': modes}
 SEEDED = {'apart'}
 
 

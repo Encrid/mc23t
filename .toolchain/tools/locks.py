@@ -50,13 +50,16 @@ def gave(handle):
 
 def opened(name, place=None):
     place = place or folder()
+    shared_place = place in (folder(), machine())
     place.mkdir(parents=True, exist_ok=True)
-    with contextlib.suppress(PermissionError):
-        place.chmod(0o1777)
+    if shared_place:
+        with contextlib.suppress(PermissionError):
+            place.chmod(0o1777)
     path = place / (name + '.lock')
     handle = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
-    with contextlib.suppress(PermissionError):
-        path.chmod(0o666)
+    if shared_place:
+        with contextlib.suppress(PermissionError):
+            path.chmod(0o666)
     return handle
 
 
