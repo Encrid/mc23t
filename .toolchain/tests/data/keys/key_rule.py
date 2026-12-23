@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 # The rule of the key of a tree. For drawn pairs of dump commands, the compiler is the oracle: zig cc -E of the
@@ -27,7 +28,10 @@ from pathlib import Path
 # #include of a macro, defines counts each -D, pastes sees no paste, first takes only the first file of a name,
 # reached reads no included file, counted counts each flag, prefix gives no key the mark of UNSCANNED, again lets
 # kept_tree serve a key of UNSCANNED, probed looks for no name of __has_include, next does not follow #include_next,
-# pic never counts a flag of MACROS, and spelled sees no %:include and no #include that a backslash splits.
+# pic never counts a flag of MACROS, spelled sees no %:include and no #include that a backslash splits, system
+# counts no -D for the headers of zig, leading counts only a name with a leading _ and NDEBUG for them, forced finds
+# no forced header, forms finds only -include, after reads no -idirafter folder, embed sees no #embed, and embeddir
+# reads no --embed-dir folder.
 MACRO_NAMES = ('M1', 'M2', 'M3')
 UNUSED = ('U0', 'U1', 'U2')
 CODE = ('-fvisibility=hidden', '-falign-functions=16', '-falign-loops=16')
@@ -35,6 +39,10 @@ PIC = ('-fPIC', '-fpic', '-fPIE', '-fpie')
 TARGET = ['-target', 'x86_64-linux-gnu']
 # This target makes no code that is independent of its place unless a flag asks for it, so __PIC__ comes from -fPIC.
 FREE = ['-target', 'x86_64-freestanding']
+# The headers of this target read NOMINMAX, a name with no leading _ that no file of the project names.
+WINDOWS = ['-target', 'x86_64-windows-gnu']
+# An edit of a file adds a line. The file of -imacros gives only its macros, so its edit adds a macro.
+EDITS = {'macros.h': '#define EDITED 1\n'}
 BUILT_IN = re.compile(r'# [0-9]+ "<(built-in|command line)>"')
 # Each kind with its edges. An edge names the text that it must reach, and the promise that it holds, if any.
 KINDS = {
@@ -50,7 +58,12 @@ KINDS = {
               'nextname': ('other', None)},
     'quote': {'same': ('same', None), 'other': ('other', None)},
     'folder': {'same': ('same', 'share'), 'other': ('other', None)},
-    'forced': {'other': ('other', None)},
+    'forced': {'other': ('other', None), 'edited': ('other', None), 'joined': ('other', None),
+               'long': ('other', None), 'macros': ('other', None)},
+    'after': {'other': ('other', None)},
+    'embed': {'quote': ('other', None), 'dir': ('other', None), 'has': ('other', None)},
+    'assert': {'other': ('other', None)},
+    'winapi': {'other': ('other', None)},
     'macro': {'other': ('other', None)},
     'spelled': {'digraph': ('other', None), 'spliced': ('other', None)},
     'own': {'same': ('same', 'split')},
@@ -93,6 +106,7 @@ def drawn(draw, home, kind, edge):
     write(home / 'sys' / 'orphan.h', 'int orphan;\n')
     write(home / 'sys' / 's0.h', 'int s0_sys;\n')
     write(home / 'forced.h', 'int forced;\n')
+    write(home / 'macros.h', '#define FORCED_M 1\n')
     write(home / 'quo' / 'q.h', 'int q_quo;\n')
     write(home / 'inc' / 'q.h', 'int q_inc;\n')
     if not (kind == 'probe' and edge == 'created'):
@@ -127,13 +141,35 @@ def drawn(draw, home, kind, edge):
     if kind == 'spelled':
         write(home / 'inc' / 'd.h', 'int d_inc;\n')
         source.append('%:include <d.h>' if edge == 'digraph' else '#inc\\\nlude <d.h>')
+    if kind == 'forced' and edge == 'macros':
+        source += ['int forced_m = FORCED_M;', '#ifdef EDITED', 'int was_edited;', '#endif']
+    if kind == 'after':
+        write(home / 'late' / 'late.h', 'int late;\n')
+        source.append('#include <late.h>')
+    if kind == 'embed':
+        write(home / 'src' / 'blob.bin', 'AB')
+        write(home / 'emb' / 'blob.bin', 'CD')
+        source += {'quote': ['const unsigned char e[] = {', '#embed "blob.bin"', '};'],
+                   'dir': ['const unsigned char e[] = {', '#embed <blob.bin>', '};'],
+                   'has': ['#if __has_embed(<new.bin>)', 'int has;', '#endif']}[edge]
+    if kind == 'assert':
+        source += ['#include <assert.h>', 'void checked(int x) { assert(x); }']
+    if kind == 'winapi':
+        source += ['#include <minwindef.h>', 'int larger = max(1, 2);']
     write(home / 'src' / 's.c', '\n'.join(source) + '\n')
 
 
 def command(draw, kind, edge):
-    line = ['cc'] + (FREE if kind == 'pic' else TARGET)
+    line = ['cc'] + (FREE if kind == 'pic' else WINDOWS if kind == 'winapi' else TARGET)
     if kind == 'system':
         line += ['-isystem', 'sys']
+    if kind == 'forced' and edge != 'other':
+        line += {'edited': ['-include', 'forced.h'], 'joined': ['-includeforced.h'], 'long': ['--include=forced.h'],
+                 'macros': ['-imacros', 'macros.h']}[edge]
+    if kind == 'after':
+        line += ['-idirafter', 'late']
+    if kind == 'embed':
+        line += ['-std=c23', '--embed-dir=emb']
     line += ['-Iinc', '-Ialt']
     if kind == 'probe' and edge == 'created':
         line.append('-Iextra')
@@ -188,8 +224,18 @@ def changed(draw, home, kind, edge, line):
     if kind == 'folder':
         at = line.index('-Iinc')
         return line[:at] + ['-Inew'] + line[at:], 'new/other.h' if edge == 'same' else None
-    if kind == 'forced':
+    if kind == 'forced' and edge == 'other':
         return added(line, '-include', 'forced.h'), None
+    if kind == 'forced':
+        return line, 'macros.h' if edge == 'macros' else 'forced.h'
+    if kind == 'after':
+        return line, 'late/late.h'
+    if kind == 'embed':
+        return line, {'quote': 'src/blob.bin', 'dir': 'emb/blob.bin', 'has': 'emb/new.bin'}[edge]
+    if kind == 'assert':
+        return added(line, '-DNDEBUG'), None
+    if kind == 'winapi':
+        return added(line, '-DNOMINMAX'), None
     if kind == 'macro':
         return line, 'inc/named.h'
     if kind == 'spelled':
@@ -244,7 +290,8 @@ def checked(rewrite, zig, seed, work, mode, reach, memo):
         for edge in edges:
             home = work / str(seed) / ('%s-%s' % (kind, edge))
             drawn(draw, home, kind, edge)
-            line = command(draw, kind, edge)
+            # The first word is the zig of the case, as in a dump: key_counted reads the names of its headers.
+            line = [zig] + command(draw, kind, edge)[1:]
             before = keyed(rewrite, home, line, b'rewrite.py', mode)
             pairs.append({'kind': kind, 'edge': edge, 'home': home, 'line': line, 'before': before})
     firsts = texts(zig, [((seed, one['kind'], one['edge'], 0, tuple(one['line'])), one['home'], one['line'])
@@ -262,7 +309,7 @@ def checked(rewrite, zig, seed, work, mode, reach, memo):
             after, path = changed(draw, home, step, 'other' if kind == 'mixed' else edge, after)
             if path:
                 write(home / path, ((home / path).read_text(encoding='utf-8') if (home / path).is_file() else '')
-                      + 'int edited;\n')
+                      + EDITS.get(path, 'int edited;\n'))
         one.update(text=text, after=after, own=own, then=keyed(rewrite, home, after, own, mode))
     seconds = texts(zig, [((seed, one['kind'], one['edge'], 1, tuple(one['after'])), one['home'], one['after'])
                           for one in pairs], memo)
@@ -292,20 +339,20 @@ def checked(rewrite, zig, seed, work, mode, reach, memo):
     return failed
 
 
-def cut(rewrite, mode):
+def cut(rewrite, scan, mode):
     if mode == 'macro':
-        rewrite.INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include(?:_next)?\b[ \t]*([<"])([^>"\n]+)[>"]', re.M)
+        scan.INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include(?:_next)?\b[ \t]*([<"])([^>"\n]+)[>"]', re.M)
     if mode == 'defines':
-        rewrite.macro_used = lambda flag, files, memo: True
+        scan.macro_used = lambda flag, files, memo: True
     if mode == 'pastes':
-        rewrite.pastes = lambda text: (set(), set())
+        scan.pastes = lambda text: (set(), set())
     if mode == 'first':
-        every = rewrite.located_in
-        rewrite.located_in = lambda name, places, memo: every(name, places, memo)[:1]
+        every = scan.located_in
+        scan.located_in = lambda name, places, memo: every(name, places, memo)[:1]
     if mode == 'reached':
-        rewrite.reached = lambda source, dirs, memo: {source}
+        scan.reached = lambda source, dirs, memo, embeds=(): {source}
     if mode == 'counted':
-        rewrite.key_counted = lambda flag, files, memo: True
+        rewrite.key_counted = lambda flag, files, memo, zig=None: True
     if mode == 'prefix':
         tree_key, mark = rewrite.tree_key, rewrite.UNSCANNED
         rewrite.tree_key = lambda root, command, memo: tree_key(root, command, memo).replace(mark, '', 1)
@@ -314,14 +361,29 @@ def cut(rewrite, mode):
         rewrite.kept_tree = lambda root, folder, key, command: kept_tree(root, folder, key.replace(mark, 'x', 1),
                                                                          command)
     if mode == 'probed':
-        rewrite.PROBED = re.compile(rb'(?!)')
+        scan.PROBED = re.compile(rb'(?!)')
     if mode == 'next':
-        rewrite.INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
+        scan.INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
     if mode == 'pic':
         rewrite.MACROS = {flag: () for flag in rewrite.MACROS}
     if mode == 'spelled':
-        rewrite.INCLUDE = re.compile(rb'^[ \t]*#[ \t]*include(?:_next)?\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
-        rewrite.SPLICE = re.compile(rb'(?!)')
+        scan.INCLUDE = re.compile(rb'^[ \t]*#[ \t]*include(?:_next)?\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
+        scan.SPLICE = re.compile(rb'(?!)')
+    if mode == 'system':
+        scan.system_read = lambda flag, zig: False
+    if mode == 'leading':
+        scan.system_read = lambda flag, zig: flag[2:].split('=', 1)[0].startswith('_') or flag[2:] == 'NDEBUG'
+    if mode == 'forced':
+        scan.FORCED, scan.FORCED_LONG = (), ()
+    if mode == 'forms':
+        scan.FORCED, scan.FORCED_LONG = ('-include',), ()
+    if mode == 'after':
+        scan.FOLDERS = ('-isystem', '-iquote')
+    if mode == 'embed':
+        scan.EMBED = re.compile(rb'(?!)')
+    if mode == 'embeddir':
+        split = scan.split
+        scan.split = lambda root, flags: split(root, flags)[:3] + ([],)
 
 
 def main():
@@ -332,15 +394,20 @@ def main():
     seeds = [int(one) for one in listed]
     sys.path.insert(0, str(root / '.toolchain' / 'tools'))
     os.environ['MC23T_LOCKS'] = str(work / 'locks')
+    # The temporary folder is of the case too, so the locks of the machine are in work/tmp/mc23t-locks.
+    (work / 'tmp').mkdir(parents=True, exist_ok=True)
+    tempfile.tempdir = str(work / 'tmp')
     memo = {}
     for number, line in enumerate(sys.stdin):
         mode = line.strip()
         print('row %d:' % (number + 1), flush=True)
-        sys.modules.pop('rewrite', None)
+        for name in ('rewrite', 'build', 'scan'):
+            sys.modules.pop(name, None)
         import rewrite
+        import scan
         # The dump is cut, so kept_tree needs no slot of the dumps of this machine.
         rewrite.SLOTS[0] = 64
-        cut(rewrite, mode)
+        cut(rewrite, scan, mode)
         reach = {kind: {'same': 0, 'other': 0, 'over': 0, 'edges': set()} for kind in KINDS}
         failed, failing = [], 0
         for seed in seeds:

@@ -16,15 +16,12 @@ from pathlib import Path
 
 import dependencies
 import fetch
-import rewrite
+import scan
 import shared
 from shared import die, expand, expanded, files, known, located, run, sha256
 
-FORCED = ('-include', '-imacros')
-FORCED_LONG = ('--include', '--imacros')
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
 INPUT = '\x01input\x01'
-SYSTEM_READ = ('NDEBUG',)
 STAGE = 'stage'
 SANITIZED = 'x86_64-linux-gnu'
 SANITIZERS = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all']
@@ -155,7 +152,8 @@ def shadowed(name, inputs, folders):
 
 
 def forced(flag):
-    return flag.startswith(FORCED) or flag in FORCED_LONG or flag.startswith(tuple(long + '=' for long in FORCED_LONG))
+    return flag.startswith(scan.FORCED) or flag in scan.FORCED_LONG or flag.startswith(
+        tuple(long + '=' for long in scan.FORCED_LONG))
 
 
 def headers_reached(name, kind_name, kind, flag):
@@ -215,29 +213,24 @@ def changed_in(root, tree, memo):
 
 
 def reach(root, source, flags, memo):
-    dirs, _, headers = rewrite.split(root, flags)
+    dirs, _, headers, embeds = scan.split(root, flags)
     if not (root / source).is_file() or not all(path.is_file() for path in headers):
         return None
-    sets = [rewrite.reached(one, dirs, memo) for one in [rewrite.full(root / source)] + headers]
+    sets = [scan.reached(one, dirs, memo, embeds) for one in [scan.full(root / source)] + headers]
     return None if None in sets else tuple(sorted({path for one in sets for path in one}))
 
 
-def system_read(flag):
-    name = flag[2:].split('=', 1)[0]
-    return name.startswith('_') or name in SYSTEM_READ
-
-
 def shaped(mine, number, memo):
-    root, source, plain = rewrite.full(mine['root']), mine['sources'][number], mine['plain'][number]
+    root, source, plain = scan.full(mine['root']), mine['sources'][number], mine['plain'][number]
     include = mine['include']
     reached = None if mine['inputs'] else reach(root, source, include + mine['flags'], memo)
     if (source, include) != (plain, mine['plain_include']) and reached is not None:
-        changed = changed_in(root, rewrite.full(root / mine['tree']), memo)
+        changed = changed_in(root, scan.full(root / mine['tree']), memo)
         if not changed.intersection(reached):
             source, include = plain, mine['plain_include']
             reached = reach(root, source, include + mine['flags'], memo)
     defines = [one for one in mine['defines']
-               if reached is None or system_read(one) or rewrite.macro_used(one, reached, memo)]
+               if reached is None or scan.system_read(one, mine.get('zig')) or scan.macro_used(one, reached, memo)]
     return source, include, defines
 
 
