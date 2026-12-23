@@ -376,16 +376,15 @@ def artifact_step(plan, index, makers, values, staging, memo):
     return steps + [step], (artifact, mine, missing)
 
 
-def run_graph(values, steps, root, out):
+def run_graph(values, steps, out):
     graph = out / 'obj' / 'graph.json'
     graph.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps({'steps': steps}, sort_keys=True)
     if not graph.is_file() or graph.read_text(encoding='utf-8') != text:
         graph.write_text(text, encoding='utf-8')
-    caches = {name: str(root / os.environ[name]) for name in shared.CACHES}
     run([values['zig'], 'build', '-j%d' % values['jobs'], '--build-file',
          (shared.HERE / '.toolchain' / 'graph.zig').as_posix(), '--prefix', out.as_posix(),
-         '-Dgraph=' + graph.as_posix()], values['root'], dict(os.environ, **caches))
+         '-Dgraph=' + graph.as_posix()], values['root'], dict(os.environ))
 
 
 def results_of(done):
@@ -417,7 +416,7 @@ def graphed(config, values, chosen, tree=None):
         more, one_done = artifact_step(plan, index, makers, values, staging, memo)
         steps += more
         done.append(one_done)
-    run_graph(values, steps, root, out)
+    run_graph(values, steps, out)
     if staging:
         staged(out, done)
     return results_of(done)
