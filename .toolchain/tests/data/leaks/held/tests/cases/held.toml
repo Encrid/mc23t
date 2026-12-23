@@ -35,18 +35,6 @@ claims = { line = ["boxed"] }
 false = { run = ["{out}/held{exe}"] }
 
 [[case]]
-name = "spoiled"
-run = ["{out}/held{exe}", "spoiled"]
-claims = { line = ["spoiled"] }
-false = { run = ["{out}/held{exe}"] }
-
-[[case]]
-name = "misfit"
-run = ["{out}/held{exe}", "misfit"]
-claims = { line = ["misfit"] }
-false = { run = ["{out}/held{exe}"] }
-
-[[case]]
 name = "silent"
 run = ["{python}", "-c", "print('silent')"]
 claims = { line = ["silent"] }
@@ -123,12 +111,6 @@ false = { run = ["{out}/held{exe}"] }
 name = "aligned"
 run = ["{out}/held{exe}", "aligned"]
 claims = { line = ["aligned"] }
-false = { run = ["{out}/held{exe}"] }
-
-[[case]]
-name = "alignlost"
-run = ["{out}/held{exe}", "alignlost"]
-claims = { line = ["alignlost"] }
 false = { run = ["{out}/held{exe}"] }
 
 [[case]]

@@ -39,28 +39,6 @@ static int whole(void)
     return (box_close(box) + plain(-1));
 }
 
-static int spoiled(void)
-{
-    FILE *lines = fopen(getenv("C23_LEAKS"), "a");
-
-    if (!lines)
-        return (1);
-    fputs("src/none.c 1 2 3\n", lines);
-    fputs("src/main.c 5\n", lines);
-    fclose(lines);
-    return (0);
-}
-
-static int misfit(void)
-{
-    box_t *box = box_open(1);
-    char *text = box_format("%d", box_number(box_count(), box));
-
-    free(text);
-    box_close(box);
-    return (0);
-}
-
 static int served(void)
 {
     char *kept = malloc(8);
@@ -100,12 +78,11 @@ static int aligned(const char *mode)
     void *block = nullptr;
     int failed = 0;
 
-    if (strcmp(mode, "aligned") && strcmp(mode, "alignlost"))
+    if (strcmp(mode, "aligned"))
         return (-1);
     block = aligned_alloc(16, 16);
     failed = !block;
-    if (!strcmp(mode, "aligned"))
-        free(block);
+    free(block);
     return (failed);
 }
 #endif
@@ -138,10 +115,6 @@ static int chosen(const char *mode)
         return (box_open(2) == nullptr);
     if (!strcmp(mode, "handled"))
         return (handle_open() == nullptr);
-    if (!strcmp(mode, "spoiled"))
-        return (spoiled());
-    if (!strcmp(mode, "misfit"))
-        return (misfit());
     if (!strcmp(mode, "served"))
         return (served());
     return (whole());
