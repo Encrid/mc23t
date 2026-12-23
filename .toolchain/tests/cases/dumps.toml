@@ -13,5 +13,6 @@ rows = [
     { name = "a changed header makes a new tree", in = "header", claims = { line = ["a changed header makes a new tree: yes"] }, false = "header unread" },
     { name = "a second run with no change dumps nothing", in = "again", claims = { line = ["a second run with no change dumps nothing: yes"] }, false = "again unkept" },
     { name = "a second run waits for the trees with a line", in = "waits", claims = { line = ["a second run waits with a line: yes"] }, false = "waits other" },
+    { name = "2 folders of locks share the dump slots of the machine", in = "shared", claims = { line = ["a run with another folder of locks waits for the dump slot of the machine: yes"] }, false = "shared apart" },
     { name = "a run waits for the key that another run dumps", in = "keyed", claims = { line = ["a run waits for the key that another run dumps: yes"] }, false = "keyed other" },
 ]
