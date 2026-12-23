@@ -141,9 +141,10 @@ Each file of `named_files` for the steps that `build_one` does is an input of th
 Thus a step of 2 runs again, also with a kept local cache of zig, when one of these files changes.
 
 A file that a script opens by a path that no argument and no import names is not an input. The program of a step is not an input either.
-`reached_modules` does not follow a package, `import a.b`, a relative import or `python -m`. It does not read the imports of a file that does not parse.
+`reached_modules` does not follow a package, `import a.b`, `from . import <name>` or `python -m`. It does not read the imports of a file that does not parse.
+It parses the bytes of each file, so a byte order mark or a coding line does not stop it.
 
-A step must write only in `{out}`. A file that it writes in a different folder is an input of the next build. Then the step can run again on each build.
+A step must write only in `{out}`. A file that it writes in a different folder, and that an argument or an import names, is an input of the next build. Then the step can run again on each build.
 
 `build.py --one` runs `build_one`. It does the steps of the kind in order with `do`, with `{output}` at the file that zig gives.
 With `[build] staged = true`, each step of 3 installs its output into `{out}/stage` in place of `{out}`.
