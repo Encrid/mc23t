@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tomllib
+import types
 from pathlib import Path
 
 MASK = (1 << 64) - 1
@@ -19,62 +20,71 @@ NOHOME = 'the home folder of the user is not known (Could not determine home dir
          'on Windows'
 TARGETS = '[project]\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", ' \
           '"x86_64-windows-gnu", "aarch64-windows-gnu"]\n'
-TOOLS = '.toolchain/tools/'
-CUTS = {'no-utf8': (TOOLS + 'shared.py', 'except UnicodeDecodeError as error:', 'except KeyError as error:'),
-        'no-read': (TOOLS + 'shared.py', "    except OSError as error:\n        die('%s cannot be read",
+SH = '.toolchain/tools/shared.py'
+CUTS = {'no-utf8': (SH, 'except UnicodeDecodeError as error:', 'except KeyError as error:'),
+        'no-read': (SH, "    except OSError as error:\n        die('%s cannot be read",
                     "    except KeyError as error:\n        die('%s cannot be read"),
-        'no-toml': (TOOLS + 'shared.py', '    except ValueError as error:\n        die("%s is no TOML',
+        'no-toml': (SH, '    except ValueError as error:\n        die("%s is no TOML',
                     '    except KeyError as error:\n        die("%s is no TOML'),
-        'no-only': (TOOLS + 'shared.py', "if set(table) - {'build'} or not isinstance(build, dict) or set(build) - "
+        'no-only': (SH, "if set(table) - {'build'} or not isinstance(build, dict) or set(build) - "
                     "{'zig_global_cache'}:", 'if False:'),
-        'no-text': (TOOLS + 'shared.py', '    if not isinstance(given, str):', '    if False:'),
-        'no-empty': (TOOLS + 'shared.py', '    if not given.strip():', '    if False:'),
-        'no-relative': (TOOLS + 'shared.py', '    if not folder.is_absolute():', '    if False:'),
-        'no-home': (TOOLS + 'shared.py', 'if mine == folded(home) or any(', 'if any('),
-        'no-caches': (TOOLS + 'shared.py', "any(mine == cache or mine.startswith(cache + '/') for cache in kept)",
-                      'False'),
-        'no-nested': (TOOLS + 'shared.py', "mine.startswith(cache + '/')", 'mine.startswith(cache)'),
-        'no-localappdata': (TOOLS + 'shared.py', "os.environ.get('LOCALAPPDATA') or ", ''),
-        'no-xdg': (TOOLS + 'shared.py', "os.environ.get('XDG_CACHE_HOME') or ", ''),
-        'no-library': (TOOLS + 'shared.py', ", home / 'Library' / 'Caches']", ']'),
-        'no-fold': (TOOLS + 'shared.py', 'return text.casefold() if FOLD else text', 'return text'),
-        'always-fold': (TOOLS + 'shared.py', 'return text.casefold() if FOLD else text', 'return text.casefold()'),
-        'fold-system': (TOOLS + 'shared.py', "FOLD = os.name == 'nt' or sys.platform == 'darwin'",
+        'no-text': (SH, '    if not isinstance(given, str):', '    if False:'),
+        'no-empty': (SH, '    if not given.strip():', '    if False:'),
+        'no-relative': (SH, '    if not folder.is_absolute():', '    if False:'),
+        'no-home': (SH, 'if mine == folded(home) or any(', 'if any('),
+        'no-caches': (SH, "any(mine == cache or mine.startswith(cache + '/') for cache in kept)", 'False'),
+        'parents': (SH, "mine == cache or mine.startswith(cache + '/') for cache",
+                    "mine == cache or mine.startswith(cache + '/') or cache.startswith(mine + '/') for cache"),
+        'no-nested': (SH, "mine.startswith(cache + '/')", 'mine.startswith(cache)'),
+        'no-localappdata': (SH, "env.get('LOCALAPPDATA') or ", ''),
+        'no-xdg': (SH, "env.get('XDG_CACHE_HOME') or ", ''),
+        'no-library': (SH, ", home / 'Library' / 'Caches']", ']'),
+        'no-resolve': (SH, 'folder, kept = folder.resolve(), [', 'folder, kept = folder, ['),
+        'home-first': (SH, '    if not path.is_file():\n        return None\n    try:\n        text = path.read_text(',
+                       '    home_folder()\n    if not path.is_file():\n        return None\n    try:\n'
+                       '        text = path.read_text('),
+        'no-fold': (SH, 'return text.casefold() if FOLD else text', 'return text'),
+        'always-fold': (SH, 'return text.casefold() if FOLD else text', 'return text.casefold()'),
+        'no-rstrip': (SH, "text = path.as_posix().rstrip('/')", 'text = path.as_posix()'),
+        'fold-system': (SH, "FOLD = os.name == 'nt' or sys.platform == 'darwin'",
                         "FOLD = not (os.name == 'nt' or sys.platform == 'darwin')"),
-        'no-file': (TOOLS + 'shared.py', '    if folder.exists() and not folder.is_dir():', '    if False:'),
-        'no-known': (TOOLS + 'shared.py', 'except RuntimeError as error:', 'except KeyError as error:'),
-        'no-made': (TOOLS + 'shared.py', "    except OSError as error:\n        die('.toolchain/config/%s: zig_global",
+        'no-file': (SH, '    if folder.exists() and not folder.is_dir():', '    if False:'),
+        'no-known': (SH, 'except RuntimeError as error:', 'except KeyError as error:'),
+        'no-made': (SH, "    except OSError as error:\n        die('.toolchain/config/%s: zig_global",
                     "    except KeyError as error:\n        die('.toolchain/config/%s: zig_global"),
-        'no-given': (TOOLS + 'build.py', 'os.environ.update(caches_of(config, args.root, given))',
+        'no-given': ('.toolchain/tools/build.py', 'os.environ.update(caches_of(config, args.root, given))',
                      'os.environ.update(caches_of(config, args.root))'),
-        'no-prepare': (TOOLS + 'build.py', '    if given:\n        shared.cache_made(given)\n', ''),
-        'no-others': (TOOLS + 'shared.py', '        if path != where / LOCAL:\n            die(',
-                      '        if False:\n            die('),
-        'reads-local': (TOOLS + 'shared.py', "for path in sorted(where.rglob('*.toml'))\n"
-                        "                if path != where / LOCAL]", "for path in sorted(where.rglob('*.toml'))]"),
-        'walks-local': (TOOLS + 'shared.py', "                      if Path(folder) / name != root / '.toolchain' / "
-                        "'config' / LOCAL]", '                      ]'),
-        'walks-build': (TOOLS + 'shared.py', " and not (name == 'build' and Path(folder) == root)", ''),
-        'no-fault': (TOOLS + 'layout.py', '        if path.endswith(LOCAL):', '        if False:'),
+        'no-prepare': ('.toolchain/tools/build.py', '    if given:\n        shared.cache_made(given)\n', ''),
+        'no-others': (SH, '        if path != where / LOCAL:\n            die(', '        if False:\n            die('),
+        'reads-local': (SH, "for path in sorted(where.rglob('*.toml'))\n                if path != where / LOCAL]",
+                        "for path in sorted(where.rglob('*.toml'))]"),
+        'walks-local': (SH, "                      if Path(folder) / name != root / '.toolchain' / 'config' / LOCAL]",
+                        '                      ]'),
+        'walks-build': (SH, " and not (name == 'build' and Path(folder) == root)", ''),
+        'no-fault': ('.toolchain/tools/layout.py', '        if path.endswith(LOCAL):', '        if False:'),
         'no-ignore': ('.gitignore', '/.toolchain/config/*.local.toml\n', ''),
-        'no-collide': (TOOLS + 'shared.py', '        elif key in into:', '        elif False:'),
-        'no-deep': (TOOLS + 'shared.py', '        if isinstance(into.get(key), dict) and isinstance(value, dict):',
-                    '        if False:'),
-        'no-join': (TOOLS + 'shared.py', '        elif isinstance(into.get(key), list) and isinstance(value, list)',
+        'no-collide': (SH, '        elif key in into:', '        elif False:'),
+        'no-deep': (SH, '        if isinstance(into.get(key), dict) and isinstance(value, dict):', '        if False:'),
+        'no-join': (SH, '        elif isinstance(into.get(key), list) and isinstance(value, list)',
                     '        elif False and isinstance(into.get(key), list)'),
-        'first-name': (TOOLS + 'shared.py', 'first = next(whence[at[:n]] for n in range(len(at), 0, -1) if at[:n] '
-                       'in whence)', 'first = name'),
-        'loose-tag': (TOOLS + 'shared.py', 'TAG.fullmatch(args.tag)', 'TAG.match(args.tag)'),
-        'no-part': (TOOLS + 'shared.py', 'args.part = (args.part or []) + [tag.group(1)]', 'pass'),
-        'no-depth': (TOOLS + 'shared.py', "        if c in '([{':\n            depth += 1",
+        'first-name': (SH, 'first = next(whence[at[:n]] for n in range(len(at), 0, -1) if at[:n] in whence)',
+                       'first = name'),
+        'loose-tag': (SH, 'TAG.fullmatch(args.tag)', 'TAG.match(args.tag)'),
+        'no-part': (SH, 'args.part = (args.part or []) + [tag.group(1)]', 'pass'),
+        'drop-part': (SH, 'args.part = (args.part or []) + [tag.group(1)]', 'args.part = [tag.group(1)]'),
+        'no-depth': (SH, "        if c in '([{':\n            depth += 1",
                      "        if c in '([{':\n            depth += 0"),
-        'no-which': (TOOLS + 'shared.py', "    if not shutil.which('git'):\n        return False",
+        'no-which': (SH, "    if not shutil.which('git'):\n        return False",
                      '    if False:\n        return False'),
-        'no-top': (TOOLS + 'shared.py', 'Path(top.stdout.strip()).resolve() == Path(root).resolve()', 'True')}
+        'no-top': (SH, 'Path(top.stdout.strip()).resolve() == Path(root).resolve()', 'True')}
 
 
 def drawn(seed):
     state = seed or 1
+    for _ in range(8):
+        state ^= (state << 13) & MASK
+        state ^= state >> 7
+        state ^= (state << 17) & MASK
     while True:
         state ^= (state << 13) & MASK
         state ^= state >> 7
@@ -127,68 +137,139 @@ def stopped(call, *args):
     try:
         return 'gives', call(*args)
     except SystemExit as stop:
-        text = str(stop.code)
-        return 'stops', text.split(': ', 1)[1] if text.startswith(('rules.py: ', 'build.py: ')) else text
+        text, head = str(stop.code), Path(sys.argv[0]).name + ': '
+        return 'stops', text[len(head):] if text.startswith(head) else text
     except Exception as error:
         return 'crashes', '%s: %s' % (type(error).__name__, error)
 
 
-def fold_of(path, fold):
-    text = path.as_posix().rstrip('/')
-    return text.casefold() if fold else text
+def once(given, key, make):
+    if key not in given:
+        given[key] = make()
+    return given[key]
 
 
-def flipped(draw, text):
-    return ''.join(char.upper() if next(draw) % 2 else char.lower() for char in text)
+def written(base, files):
+    for name, data in files.items():
+        path = base / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data if isinstance(data, bytes) else data.encode('utf-8'))
+    return base
 
 
-CLASSES = {'utf8': ('utf8',), 'toml': ('toml',), 'only': ('only',), 'text': ('text',), 'empty': ('empty',),
-           'relative': ('relative',), 'home': ('home',), 'file': ('file',), 'near': ('near',),
-           'cache': ('cache', 'inside', 'outside', 'none', 'nokey', 'under'), 'library': ('library',),
-           'localappdata': ('env',), 'xdg': ('env',), 'case': ('case',),
-           'read': ('home', 'cache', 'inside', 'outside', 'file'), 'nohome': ('home', 'cache', 'inside', 'outside')}
-PATCHES = {'read': 'unreadable', 'nohome': 'nohome'}
+def counted(reach, kinds):
+    for kind in kinds:
+        reach[kind] = reach.get(kind, 0) + 1
+
+
+class Raw:
+    def __init__(self, text):
+        self.text = text
+
+    def as_posix(self):
+        return self.text
+
+
+class StandIn:
+    def __init__(self, name, value):
+        self.name, self.value, self.real = name, value, Path.__dict__.get(name)
+
+    def __enter__(self):
+        if self.value is not None:
+            setattr(Path, self.name, self.value)
+
+    def __exit__(self, *failed):
+        if self.value is None:
+            return
+        if self.real is None:
+            delattr(Path, self.name)
+        else:
+            setattr(Path, self.name, self.real)
+
+
+def home_of(home):
+    return classmethod(lambda cls: home)
+
+
+def no_home(cls):
+    raise RuntimeError('Could not determine home directory.')
+
+
+def refused_read(path, *more, **named):
+    if path.name == 'toolchain.local.toml':
+        raise PermissionError(13, 'Permission denied')
+    return Path.read_bytes(path).decode(named.get('encoding', 'utf-8'))
+
+
+CLASSES = {'utf8': ('utf8',), 'read': ('none', 'refused'), 'toml': ('toml',),
+           'only': ('other-key', 'other-table', 'not-table', 'extra-key'), 'text': ('number', 'boolean', 'list'),
+           'empty': ('empty', 'blank'), 'relative': ('relative',), 'home': ('home', 'home-slash'),
+           'cache': ('cache', 'parent', 'inside', 'outside', 'none', 'nokey', 'under'), 'near': ('near',),
+           'file': ('file',), 'nohome': ('none', 'relative', 'absolute'), 'localappdata': ('in', 'out'),
+           'xdg': ('in', 'out'), 'library': ('library',), 'case': ('fold', 'kept'), 'dots': ('dots-in', 'dots-out')}
 ENVS = {'localappdata': 'LOCALAPPDATA', 'xdg': 'XDG_CACHE_HOME'}
+CACHES = ('AppData/Local', '.cache', 'Library/Caches')
+
+
+def quoted(draw, value):
+    return "'%s'" % value if next(draw) % 2 else '"%s"' % value
+
+
+def texts_of(draw, line):
+    return {'none': None, 'toml': line % ('"C:\\%s"' % pick(draw, 'zqkjgy')), 'other-key': '[build]\nother = 1\n',
+            'other-table': '[other]\nx = 1\n', 'not-table': 'build = 1\n',
+            'extra-key': line % quoted(draw, '/x') + 'more = 2\n', 'nokey': pick(draw, ('', '[build]\n')),
+            'number': line % (next(draw) % 99), 'boolean': line % pick(draw, ('true', 'false')),
+            'list': line % '["/x"]', 'empty': line % '""', 'blank': line % quoted(draw, ' ' * (1 + next(draw) % 3)),
+            'relative': line % quoted(draw, pick(draw, ('cache', 'a/b', './x', 'x/../y')))}
 
 
 def setting(draw, base, index, seed, group):
-    home, sets, env, patch = base / 'user', (base / 'set').as_posix(), {}, PATCHES.get(group)
+    home, sets, env = (base / 'user').as_posix(), (base / 'set').as_posix(), {}
     kind = CLASSES[group][(seed + index) % len(CLASSES[group])]
     tail = pick(draw, ('zig', 'z/c', 'cache'))
+    line = '[build]\nzig_global_cache = %s\n'
+    texts = texts_of(draw, line)
     if kind == 'utf8':
-        return kind, '[build]\nzig_global_cache = "/caf\u00e9"\n'.encode('latin-1'), env, patch, None
-    texts = {'none': None, 'toml': '[build]\nzig_global_cache = "C:\\%s"\n' % pick(draw, 'zqkjgy'),
-             'only': pick(draw, ('[build]\nother = 1\n', '[other]\nx = 1\n', 'build = 1\n',
-                                 '[build]\nzig_global_cache = "/x"\nmore = 2\n')),
-             'nokey': pick(draw, ('', '[build]\n')), 'text': 'zig_global_cache = %s' % pick(draw, ('5', 'true', '[1]')),
-             'empty': 'zig_global_cache = "%s"' % pick(draw, ('', '  ')),
-             'relative': 'zig_global_cache = "%s"' % pick(draw, ('cache', 'a/b', './x'))}
+        text = (line % quoted(draw, '/%s/%s' % (pick(draw, ('caf', 'x', 'dir')), tail))).encode('ascii')
+        at = next(draw) % len(text)
+        return kind, text[:at] + bytes([0x80 + next(draw) % 0x80]) + text[at:], env, None
     if kind in texts:
-        text = texts[kind]
-        if kind in ('text', 'empty', 'relative'):
-            text = '[build]\n%s\n' % text
-        return kind, None if text is None else text.encode('utf-8'), env, patch, None
-    if kind == 'home':
-        given = home.as_posix() + pick(draw, ('', '/'))
-    elif kind in ('cache', 'case', 'library'):
-        folder = 'Library/Caches' if kind == 'library' else pick(draw, ('AppData/Local', '.cache', 'Library/Caches'))
-        given = '%s/%s/%s' % (home.as_posix(), flipped(draw, folder) if kind == 'case' else folder, tail)
-    elif kind == 'env':
+        return kind, None if texts[kind] is None else texts[kind].encode('utf-8'), env, None
+    if kind in ('refused', 'absolute'):
+        value = pick(draw, (home, '%s/%s' % (base.as_posix(), tail), '%s/.cache/%s' % (home, tail)))
+    elif kind in ('home', 'home-slash'):
+        value = home + ('/' if kind == 'home-slash' else '')
+    elif kind in ('cache', 'library', 'fold', 'kept'):
+        folder = 'Library/Caches' if kind == 'library' else pick(draw, CACHES)
+        if kind in ('fold', 'kept'):
+            other = ''.join(char.upper() if next(draw) % 2 else char.lower() for char in folder)
+            folder = other if other != folder else folder.swapcase()
+        value = '%s/%s/%s' % (home, folder, tail)
+    elif kind == 'parent':
+        value = '%s/%s' % (home, pick(draw, ('AppData', 'Library')))
+    elif kind in ('in', 'out'):
         env[ENVS[group]] = sets
-        given = '%s/%s' % (sets if next(draw) % 4 else (base / 'elsewhere').as_posix(), tail)
+        value = '%s/%s' % (sets if kind == 'in' else (base / 'elsewhere').as_posix(), tail)
     elif kind == 'inside':
-        given = '%s/%s' % (home.as_posix(), pick(draw, ('zig', 'Library/zig', 'AppData/zig')))
+        value = '%s/%s' % (home, pick(draw, ('zig', 'Library/zig', 'AppData/zig')))
     elif kind == 'near':
-        given = '%s/%s/%s' % (home.as_posix(), pick(draw, ('.cachex', 'AppData/Localx', 'Library/Caches2')), tail)
+        value = '%s/%s/%s' % (home, pick(draw, ('.cachex', 'AppData/Localx', 'Library/Caches2')), tail)
     elif kind == 'outside':
-        given = '%s/out%d/%s' % (base.as_posix(), index, tail)
+        value = '%s/out%d/%s' % (base.as_posix(), index, tail)
+    elif kind in ('dots-in', 'dots-out'):
+        value = ('%s/x/../%s/%s' if kind == 'dots-in' else '%s/%s/../%s') % (home, pick(draw, CACHES), tail)
     else:
-        given = (base / 'afile').as_posix() + ('/zig' if kind == 'under' else '')
-    if next(draw) % 2:
-        text = "[build]\nzig_global_cache = '%s'\n" % given
-    else:
-        text = '[build]\nzig_global_cache = "%s"\n' % given
-    return kind, text.encode('utf-8'), env, patch, given
+        value = (base / 'afile').as_posix() + ('/zig' if kind == 'under' else '')
+    return kind, (line % quoted(draw, value)).encode('utf-8'), env, value
+
+
+def lexical(path):
+    return Path(os.path.normpath(path))
+
+
+def folded_parts(path, fold):
+    return [part.casefold() if fold else part for part in path.parts]
 
 
 def wanted(data, env, patch, home, fold):
@@ -205,244 +286,183 @@ def wanted(data, env, patch, home, fold):
     except tomllib.TOMLDecodeError as error:
         return 'stops', '%s is no TOML: %s%s' % (LOCAL, error, WINDOWS)
     build = table.get('build', {})
-    if set(table) - {'build'} or not isinstance(build, dict) or set(build) - {'zig_global_cache'}:
+    if not (table.keys() <= {'build'} and isinstance(build, dict) and build.keys() <= {'zig_global_cache'}):
         return 'stops', LOCAL + ' holds only [build] zig_global_cache'
-    if 'zig_global_cache' not in build:
+    value = build.get('zig_global_cache')
+    if value is None:
         return 'gives', None
-    given = build['zig_global_cache']
-    if not isinstance(given, str):
+    if type(value) is not str:
         return 'stops', LOCAL + ': zig_global_cache is a text, the path of a folder'
-    if not given.strip():
+    if value.isspace() or value == '':
         return 'stops', LOCAL + ': zig_global_cache is empty: write the path of a folder, or remove the key'
-    if not Path(given).is_absolute():
+    if not Path(value).is_absolute():
         return 'stops', '%s: zig_global_cache is %s, a relative path: write the absolute path of a folder' % (LOCAL,
-                                                                                                             given)
+                                                                                                             value)
     if patch == 'nohome':
         return 'stops', NOHOME
-    home, caches = resolved(home, tuple(sorted(env.items())))
-    folder = Path(given).resolve()
-    mine, kept = fold_of(folder, fold), [fold_of(cache, fold) for cache in caches]
-    if mine == fold_of(home, fold) or any(mine == one or mine.startswith(one + '/') for one in kept):
-        return 'stops', '%s: zig_global_cache names %s, %s' % (LOCAL, folder.as_posix(), OUTSIDE)
-    if folder.exists() and not folder.is_dir():
-        return 'stops', '%s: zig_global_cache names %s, which is a file and not a folder' % (LOCAL, folder.as_posix())
-    return 'gives', folder
-
-
-@functools.cache
-def resolved(home, env):
-    home, env = home.resolve(), dict(env)
-    caches = [Path(env.get('LOCALAPPDATA') or home / 'AppData' / 'Local'),
-              Path(env.get('XDG_CACHE_HOME') or home / '.cache'), home / 'Library' / 'Caches']
-    return home, [cache.resolve() for cache in caches]
-
-
-def patched(patch):
-    real_read, real_home = Path.read_text, Path.home
-
-    def refused(path, *more, **named):
-        if path.name == 'toolchain.local.toml':
-            raise PermissionError(13, 'Permission denied')
-        return real_read(path, *more, **named)
-
-    def unknown():
-        raise RuntimeError('Could not determine home directory.')
-
-    if patch == 'unreadable':
-        Path.read_text = refused
-    if patch == 'nohome':
-        Path.home = staticmethod(unknown)
-    return real_read, real_home
-
-
-def homed(base):
-    (base / 'user').mkdir(parents=True, exist_ok=True)
-    (base / 'afile').write_text('x', encoding='utf-8')
-    return base
-
-
-def placed(here, data):
-    (here / '.toolchain' / 'config').mkdir(parents=True, exist_ok=True)
-    if data is not None:
-        (here / LOCAL).write_bytes(data)
-    return here
+    place = lexical(value)
+    roots = [Path(env['LOCALAPPDATA']) if env.get('LOCALAPPDATA') else home.joinpath('AppData', 'Local'),
+             Path(env['XDG_CACHE_HOME']) if env.get('XDG_CACHE_HOME') else home.joinpath('.cache'),
+             home.joinpath('Library', 'Caches')]
+    mine = folded_parts(place, fold)
+    if mine == folded_parts(home, fold) or any(
+            mine[:len(one)] == one for one in (folded_parts(lexical(root), fold) for root in roots)):
+        return 'stops', '%s: zig_global_cache names %s, %s' % (LOCAL, place.as_posix(), OUTSIDE)
+    if place.is_file():
+        return 'stops', '%s: zig_global_cache names %s, which is a file and not a folder' % (LOCAL, place.as_posix())
+    return 'gives', place
 
 
 def settings_made(seeds, work, group):
-    made, base = [], homed((work / group).resolve())
+    made, base = [], written(work / group, {'user/x': '', 'afile': 'x', 'root/' + LOCAL: ''})
     for seed in seeds:
         draw, inputs = drawn(seed), []
-        for index in range(2 if len(CLASSES[group]) > 1 else 1):
-            kind, data, env, patch, given = setting(draw, base, index, seed, group)
-            fold = group == 'case' and next(draw) % 2 == 0 or group != 'case'
-            inputs.append((kind, data, env, patch, given, placed(base / ('s%d_%d' % (seed, index)), data), fold))
-        made.append((seed, base, inputs))
-    return made
+        for index in range(max(2, len(CLASSES[group]))):
+            kind, data, env, value = setting(draw, base, index, seed, group)
+            inputs.append((kind, data, env, value, base / 'root', kind != 'kept'))
+        made.append((seed, inputs))
+    return base, made
 
 
-def forced_settings(work, group):
-    base = homed((work / group / 'forced').resolve())
-    home, sets, out = (base / 'user').as_posix(), (base / 'set').as_posix(), (base / 'out').as_posix()
-    line = '[build]\nzig_global_cache = "%s"\n'
-    rows = {'utf8': [('[build]\nzig_global_cache = "/caf\u00e9"\n'.encode('latin-1'), {})],
-            'read': [(line % out, {})], 'nohome': [(line % out, {})], 'toml': [(line % 'C:\\zig', {})],
-            'only': [('[build]\nother = 1\n', {}), ('build = 1\n', {})],
-            'text': [('[build]\nzig_global_cache = 5\n', {})],
-            'empty': [(line % '', {})], 'relative': [(line % 'cache', {})], 'home': [(line % home, {})],
-            'cache': [(line % (home + '/' + one + '/zig'), {}) for one in ('.cache', 'AppData/Local')]
-            + [(line % (home + '/zig'), {}), (line % out, {})],
-            'library': [(line % (home + '/Library/Caches/zig'), {})],
-            'case': [(line % (home + '/' + one + '/zig'), {}) for one in ('.CACHE', 'library/caches')],
-            'localappdata': [(line % (sets + '/zig'), {'LOCALAPPDATA': sets})],
-            'xdg': [(line % (sets + '/zig'), {'XDG_CACHE_HOME': sets})],
-            'near': [(line % (home + '/.cachex/zig'), {})], 'file': [(line % (base / 'afile').as_posix(), {})]}
-    inputs = []
-    for index, (text, env) in enumerate(rows[group]):
-        data = text if isinstance(text, bytes) else text.encode('utf-8')
-        here = placed(base / ('h%d' % index), data)
-        for fold in (True, False) if group == 'case' else (True,):
-            inputs.append((group, data, env, PATCHES.get(group), None, here, fold))
-    return base, inputs
-
-
-def one_setting(shared, base, item):
-    kind, data, env, patch, given, here, fold = item
+def one_setting(shared, base, item, group):
+    kind, data, env, value, here, fold = item
     home = base / 'user'
-    os.environ['HOME'] = os.environ['USERPROFILE'] = str(home)
-    for name in ('LOCALAPPDATA', 'XDG_CACHE_HOME'):
-        os.environ.pop(name, None)
-    os.environ.update(env)
+    patch = {'read': 'unreadable', 'nohome': 'nohome'}.get(group)
     shared.FOLD = fold
-    target = Path(given).resolve() if given else None
+    target = lexical(value) if value else None
     before = target.exists() if target else None
-    real_read, real_home = patched(patch)
-    try:
-        got = stopped(shared.local, here)
-    finally:
-        Path.read_text, Path.home = real_read, real_home
+    if data is None:
+        (here / LOCAL).unlink(missing_ok=True)
+    else:
+        (here / LOCAL).write_bytes(data)
+    with StandIn('home', classmethod(no_home) if patch == 'nohome' else home_of(home)), \
+            StandIn('read_text', refused_read if patch == 'unreadable' else None):
+        got = stopped(shared.local, here, dict(env))
     want = wanted(data, env, patch, home, fold)
     faults = []
     if got != want:
-        faults.append('%s %r with %s, %s and FOLD %s %s %r, not %s %r' % (kind, data, env, patch, fold, got[0], got[1],
+        faults.append('%s %r with %s and FOLD %s gives %s %r, not %s %r' % (kind, data, env, fold, got[0], got[1],
                                                                           want[0], want[1]))
-    if (here / LOCAL).is_file() and (here / LOCAL).read_bytes() != data:
+    if data is not None and (here / LOCAL).read_bytes() != data:
         faults.append('%s: the file of the setting changed' % kind)
     if target and target.exists() != before:
         faults.append('%s: the folder %s is made, and local makes no folder' % (kind, target.as_posix()))
-    return faults, {kind, 'stop' if want[0] == 'stops' else 'taken', 'fold' if fold else 'kept'}
-
-
-def settings(shared, group, given, seeds, work, number):
-    if group not in given:
-        given[group] = settings_made(seeds, work, group), forced_settings(work, group)
-    bases, (forced_base, forced) = given[group]
-    reach, failed, faults = {}, 0, []
-    old_env = dict(os.environ)
-    try:
-        for seed, base, inputs in bases:
-            lines = []
-            for item in inputs:
-                found, kinds = one_setting(shared, base, item)
-                lines += found
-                for kind in kinds:
-                    reach[kind] = reach.get(kind, 0) + 1
-            failed += 1 if lines else 0
-            for line in lines:
-                print('seed %d: the setting %s: %s' % (seed, group, line))
-        for item in forced:
-            faults += one_setting(shared, forced_base, item)[0]
-    finally:
-        os.environ.clear()
-        os.environ.update(old_env)
-    return reach, failed, faults
-
-
-def cached(shared, base, number):
-    faults, folder = [], (base / ('made%d' % number) / 'zig').resolve()
-    got = stopped(shared.cache_made, folder)
-    if got != ('gives', None) or not folder.is_dir():
-        faults.append('cache_made of %s gives %r, and the folder is there: %s' % (folder, got, folder.is_dir()))
-    under = (base / 'afile' / 'zig').resolve()
-    got = stopped(shared.cache_made, under)
-    head = '.toolchain/config/toolchain.local.toml: zig_global_cache names %s, and the folder cannot be made: ' % (
-        under.as_posix())
-    if got[0] != 'stops' or not got[1].startswith(head) or under.exists():
-        faults.append('cache_made of %s gives %r, not a stop that starts with %r' % (under, got, head))
     return faults
 
 
-def prepared(shared, build, base, number):
-    faults, folder = [], (base / ('prepared%d' % number) / 'zig').resolve()
+def settings(mods, group, given, seeds, work, texts):
+    base, made = once(given, group, lambda: settings_made(seeds, work, group))
+    reach, failed = {}, set()
+    for seed, inputs in made:
+        for item in inputs:
+            for line in one_setting(mods[0], base, item, group):
+                failed.add(seed)
+                print('seed %d: the %s: %s' % (seed, group, line))
+            counted(reach, [item[0]])
+    return reach, len(failed), None
+
+
+def made_class(mods, group, given, seeds, work, texts):
+    shared, number = mods[0], given['number']
+    base = once(given, 'made', lambda: written(work / 'made', {'afile': 'x'}))
+    reach, failed = {}, set()
+    for seed in seeds:
+        draw, found = drawn(seed), []
+        deep = 1 + next(draw) % 3
+        folder = base.joinpath('r%d_%d' % (number, seed), *['d%d' % one for one in range(deep)])
+        got = stopped(shared.cache_made, folder)
+        if got != ('gives', None) or not folder.is_dir():
+            found.append('cache_made of %s gives %r, and the folder is there: %s' % (folder, got, folder.is_dir()))
+        under = base.joinpath('afile', *['u%d' % one for one in range(1 + next(draw) % 2)])
+        got = stopped(shared.cache_made, under)
+        head = '%s: zig_global_cache names %s, and the folder cannot be made: ' % (LOCAL, under.as_posix())
+        if got[0] != 'stops' or not got[1].startswith(head) or under.exists():
+            found.append('cache_made of %s gives %r, not a stop that starts with %r' % (under, got, head))
+        counted(reach, ['depth-%d' % min(deep, 2)])
+        for line in found:
+            failed.add(seed)
+            print('seed %d: the made: %s' % (seed, line))
+    return reach, len(failed), None
+
+
+def prepared(mods, group, given, seeds, work, texts):
+    shared, build, number = mods[0], mods[1], given['number']
     old_argv, old_env, real = sys.argv, dict(os.environ), shared.local
     target = next(iter(shared.config_of(shared.HERE, False)['targets']))
     shared.this_target = lambda targets: None
+    shared.macos_sdk = lambda: (None, 'a stand-in')
     build.fetch.zig_found = lambda zig: 'zig'
+    reach, failed = {}, set()
     try:
-        for given in (folder, None):
-            shared.local = lambda root=None, given=given: given
+        for seed in seeds:
+            draw = drawn(seed)
+            folder = (work / 'prepared' / ('r%d_%d' % (number, seed))).joinpath(
+                *['d%d' % one for one in range(1 + next(draw) % 2)])
+            given_folder = folder if next(draw) % 3 else None
+            shared.local = lambda root=None, env=None, folder=given_folder: folder
             sys.argv = ['build.py', '--root', str(shared.HERE), '--target', target]
-            got = stopped(build.prepared, shared.arguments('--leave', pack='--pack', join='--join'))
-            cache = Path(shared.HERE, os.environ.get('ZIG_GLOBAL_CACHE_DIR', '-')).resolve()
-            want = folder if given else (shared.HERE / 'build' / 'zig-cache' / 'global').resolve()
-            if got[0] != 'gives' or cache != want or (given and not folder.is_dir()):
-                faults.append('prepared with %s gives %s, the global cache %s, not %s' % (given, got[0], cache, want))
-            os.environ.clear()
-            os.environ.update(old_env)
+            try:
+                got = stopped(build.prepared, shared.arguments('--leave', pack='--pack', join='--join'))
+                cache = Path(shared.HERE, os.environ.get('ZIG_GLOBAL_CACHE_DIR', '-')).resolve()
+            finally:
+                os.environ.clear()
+                os.environ.update(old_env)
+            want = given_folder or (shared.HERE / 'build' / 'zig-cache' / 'global').resolve()
+            if got[0] != 'gives' or cache != want or (given_folder and not folder.is_dir()):
+                failed.add(seed)
+                print('seed %d: the prepared: %s gives %s, the global cache %s, not %s' % (seed, given_folder, got[0],
+                                                                                           cache, want))
+            counted(reach, ['setting' if given_folder else 'default'])
     finally:
         sys.argv, shared.local = old_argv, real
-    return faults
+    return reach, len(failed), None
 
 
 TREE = ['kept.txt', 'build/out.o', 'sub/build/x.c', 'tests/t.c', '.toolchain/tests/u.toml', '__pycache__/a.pyc',
         '.toolchain/config/a.toml', LOCAL, '.toolchain/config/other.local.toml',
         '.toolchain/config/sub/toolchain.local.toml', '.toolchain/toolchain.local.toml', 'x.local.toml']
-FORCED_TREES = (['kept.txt', '.toolchain/config/other.local.toml'],
-                ['kept.txt', '.toolchain/config/sub/toolchain.local.toml'],
-                ['kept.txt', LOCAL, '.toolchain/config/a.toml', 'build/out.o', 'tests/t.c',
-                 '.toolchain/toolchain.local.toml'])
+
+
+def machine_only(name):
+    return name.startswith('.toolchain/config/') and name.endswith('.local.toml')
 
 
 def tree_made(base, chosen):
-    for name in chosen:
-        path = base / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text('[x]\nkey = 1\n' if name.endswith('.toml') else 'x\n', encoding='utf-8')
-    (base / '.toolchain').mkdir(parents=True, exist_ok=True)
-    (base / '.toolchain' / 'project.toml').write_text(TARGETS, encoding='utf-8')
-    if LOCAL in chosen:
-        (base / LOCAL).write_text('[build]\nzig_global_cache = "/x"\n', encoding='utf-8')
-    return base, chosen + ['.toolchain/project.toml']
+    files = {name: '[x]\nkey = 1\n' if name.endswith('.toml') else 'x\n' for name in chosen}
+    files.update({'.toolchain/project.toml': TARGETS}, **({LOCAL: '[build]\nzig_global_cache = "/x"\n'}
+                                                          if LOCAL in chosen else {}))
+    return written(base, files), chosen + ['.toolchain/project.toml']
 
 
 def trees_made(seeds, work):
     made = []
     for seed in seeds:
         draw = drawn(seed)
-        for index in range(2):
+        for index in range(3):
             chosen = ['kept.txt'] + [name for name in TREE[1:] if next(draw) % 3 == 0]
-            made.append((seed,) + tree_made((work / 'trees' / ('s%d' % seed) / str(index)).resolve(), chosen))
-    for index, chosen in enumerate(FORCED_TREES):
-        made.append(('forced',) + tree_made((work / 'trees' / 'forced' / str(index)).resolve(), chosen))
+            if index == 2:
+                chosen = [name for name in chosen if not machine_only(name)] + [LOCAL]
+            made.append((seed,) + tree_made(work / 'trees' / ('s%d' % seed) / str(index), chosen))
     return made
 
 
 def tree_wanted(chosen):
-    config = '.toolchain/config/'
-    others = sorted(Path(name[len(config):]) for name in chosen
-                    if name.startswith(config) and name.endswith('.local.toml') and name != LOCAL)
+    others = sorted(Path(name).relative_to('.toolchain/config') for name in chosen
+                    if machine_only(name) and name != LOCAL)
     if others:
         return 'stops', '.toolchain/config/%s: %s' % (others[0].as_posix(), ONLY)
-    walked = sorted(name for name in chosen if not name.startswith(('tests/', '.toolchain/tests/', 'build/'))
-                    and '__pycache__/' not in name and name != LOCAL)
+    walked = sorted(name for name in chosen if Path(name).parts[0] not in ('tests', 'build', '__pycache__')
+                    and Path(name).parts[:2] != ('.toolchain', 'tests') and name != LOCAL)
     return 'gives', walked
 
 
-def walks(shared, made):
-    faults, reach, failed = [], {}, set()
+def walks(mods, group, given, seeds, work, texts):
+    shared = mods[0]
+    made = once(given, 'trees', lambda: trees_made(seeds, work))
+    reach, failed = {}, set()
     for seed, base, chosen in made:
         want, found = tree_wanted(chosen), []
         config = stopped(shared.config_of, base, True)
-        kinds = {'other' if want[0] == 'stops' else 'walk'} | ({'machine'} if LOCAL in chosen else set())
         if want[0] == 'stops' and config != want:
             found.append('config_of %s gives %r, not %r' % (sorted(chosen), config, want))
         if want[0] == 'gives':
@@ -455,63 +475,102 @@ def walks(shared, made):
         shared.repository = real
         if got != want:
             found.append('ours %s gives %r, not %r' % (sorted(chosen), got, want))
-        for kind in kinds:
-            reach[kind] = reach.get(kind, 0) + 1
-        if seed == 'forced':
-            faults += found
-        else:
-            failed |= {seed} if found else set()
-            for line in found:
-                print('seed %d: the walk: %s' % (seed, line))
-    return reach, len(failed), faults
+        kinds = {'other'} if want[0] == 'stops' else {'walk'} | ({'machine'} if LOCAL in chosen else set())
+        counted(reach, kinds | ({'build'} if want[0] == 'gives' and 'build/out.o' in chosen else set()))
+        for line in found:
+            failed.add(seed)
+            print('seed %d: the walk: %s' % (seed, line))
+    return reach, len(failed), None
 
 
-PATHS = [LOCAL, '.toolchain/config/other.local.toml', 'x.local.toml', '.toolchain/config/sub/toolchain.local.toml',
-         '.toolchain/config/machine.toml', 'src/a.local.c']
+def paths_drawn(draw):
+    paths = []
+    for _ in range(12):
+        top = pick(draw, (('.toolchain', 'config'), ('.toolchain', 'config'), ('.toolchain',), ('src',), ()))
+        middle = tuple(pick(draw, ('sub', 'a_b', 'x')) for _ in range(next(draw) % 3 if top else 0))
+        name = pick(draw, ('toolchain', 'other', 'machine', 'a_b')) + pick(draw, ('.local.toml', '.local.toml',
+                                                                                  '.toml', '.local.c'))
+        paths.append('/'.join(top + middle + (name,)))
+    return paths
 
 
-def faulted(shared, layout):
-    got = stopped(lambda: sorted(fault for fault in layout.faults(shared.HERE, PATHS) if 'one machine' in fault))
-    want = sorted('%s: the settings of one machine: git must ignore this file' % path for path in PATHS
-                  if path.endswith('.local.toml'))
-    return [] if got == ('gives', want) else ['the faults of the layout of %s: %r, not %r' % (PATHS, got, want)]
+def repository_made(work):
+    repo = work / 'git'
+    repo.mkdir(parents=True, exist_ok=True)
+    subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+    return repo
 
 
-def ignores(gitignore, repo):
-    (repo / '.gitignore').write_text(gitignore, encoding='utf-8', newline='\n')
-    done = subprocess.run(['git', '-C', str(repo), 'check-ignore', '--stdin'], capture_output=True,
-                          input=('\n'.join(PATHS) + '\n').encode('utf-8'))
-    want = sorted(path for path in PATHS if path.startswith('.toolchain/config/') and path.count('/') == 2
-                  and path.endswith('.local.toml'))
-    ignored = sorted(done.stdout.decode('utf-8').split())
-    return [] if ignored == want else ['git ignores %s, not %s' % (ignored, want)]
+def lines_of(mods, group, given, seeds, work, texts, root):
+    shared, layout = mods[0], mods[2]
+    drawn_paths = once(given, 'paths', lambda: [(seed, paths_drawn(drawn(seed))) for seed in seeds])
+    reach, failed = {}, set()
+    if group == 'ignore':
+        repo = once(given, 'git', lambda: repository_made(work))
+        gitignore = texts.get('.gitignore') or (root / '.gitignore').read_text(encoding='utf-8')
+        (repo / '.gitignore').write_text(gitignore, encoding='utf-8', newline='\n')
+        every = sorted({path for _, paths in drawn_paths for path in paths})
+        done = subprocess.run(['git', '-C', str(repo), 'check-ignore', '--stdin'], capture_output=True,
+                              input=('\n'.join(every) + '\n').encode('utf-8'))
+        ignored = set(done.stdout.decode('utf-8').split())
+    else:
+        every = sorted({path for _, paths in drawn_paths for path in paths})
+        found = stopped(lambda: [fault for fault in layout.faults(shared.HERE, every) if 'one machine' in fault])
+    for seed, paths in drawn_paths:
+        for path in paths:
+            parts = Path(path).parts
+            machine = parts[-1].endswith('.local.toml')
+            if group == 'layout':
+                got = found if found[0] != 'gives' else ('gives', [fault for fault in found[1]
+                                                                   if fault.startswith(path + ': ')])
+                want = ('gives', ['%s: the settings of one machine: git must ignore this file' % path] if machine
+                        else [])
+                kind = 'fault' if machine else 'clean'
+            else:
+                hit = machine and len(parts) == 3 and parts[:2] == ('.toolchain', 'config')
+                got, want = path in ignored, hit
+                kind = 'ignored' if hit else 'deep' if machine and parts[:2] == ('.toolchain', 'config') else 'kept'
+            if got != want:
+                failed.add(seed)
+                print('seed %d: the %s: %s gives %r, not %r' % (seed, group, path, got, want))
+            counted(reach, [kind])
+    return reach, len(failed), None
+
+
+def holder(files, at, before):
+    for size in range(len(at), 0, -1):
+        for name, table in files[:before]:
+            node = table
+            for key in at[:size]:
+                node = node.get(key) if isinstance(node, dict) else None
+            if node is not None:
+                return name
+    return None
 
 
 def merged_wanted(files):
-    whole, whence = {}, {}
+    raw, result = copied(files), {}
 
-    def join(into, more, name, above):
+    def joined(into, more, above, index):
         for key, value in more.items():
-            at = above + (key,)
-            if isinstance(into.get(key), dict) and isinstance(value, dict):
-                stop = join(into[key], value, name, at)
+            at, old = above + (key,), into.get(key)
+            if isinstance(old, dict) and isinstance(value, dict):
+                stop = joined(old, value, at, index)
                 if stop:
                     return stop
-            elif isinstance(into.get(key), list) and isinstance(value, list) and all(
-                    isinstance(item, dict) for item in into[key] + value):
-                into[key] = into[key] + value
+            elif isinstance(old, list) and isinstance(value, list) and all(type(one) is dict for one in old + value):
+                into[key] = old + value
             elif key in into:
-                first = next(whence[at[:n]] for n in range(len(at), 0, -1) if at[:n] in whence)
-                return '%s states %s, and %s states it too' % (name, '.'.join(at), first)
+                return '%s states %s, and %s states it too' % (raw[index][0], '.'.join(at), holder(raw, at, index))
             else:
-                into[key], whence[at] = value, name
+                into[key] = value
         return None
 
-    for name, table in files:
-        stop = join(whole, table, name, ())
+    for index, (name, table) in enumerate(copied(files)):
+        stop = joined(result, table, (), index)
         if stop:
             return 'stops', stop
-    return 'gives', whole
+    return 'gives', result
 
 
 def table_drawn(draw, depth):
@@ -531,34 +590,6 @@ def copied(value):
     return [copied(item) for item in value] if isinstance(value, (list, tuple)) else value
 
 
-def merges(shared, seeds):
-    reach, failed = {}, 0
-    for seed in seeds:
-        draw, lines = drawn(seed), []
-        for _ in range(48):
-            files = [(name, table_drawn(draw, 0)) for name in ('toolchain.toml', 'project.toml', 'config/a.toml')]
-            want = merged_wanted(copied(files))
-            got = stopped(shared_merge, shared, copied(files))
-            if got != want:
-                lines.append('%r gives %r, not %r' % (files, got, want))
-            kind = 'collide' if want[0] == 'stops' else 'join'
-            kind = 'collide-first' if kind == 'collide' and 'toolchain' not in want[1].split(', and ')[1] else kind
-            kinds = {kind} | ({'lists'} if want[0] == 'gives' and lists_in(want[1]) else set())
-            shared_keys = [key for key in 'abcdef' if sum(isinstance(table.get(key), dict) for _, table in files) > 1]
-            kinds |= {'deep'} if want[0] == 'gives' and shared_keys else set()
-            for one in kinds:
-                reach[one] = reach.get(one, 0) + 1
-        failed += 1 if lines else 0
-        for line in lines:
-            print('seed %d: the merge: %s' % (seed, line))
-    return reach, failed
-
-
-def lists_in(table):
-    return any(isinstance(value, list) and len(value) > 1 and isinstance(value[0], dict) or isinstance(value, dict)
-               and lists_in(value) for value in table.values())
-
-
 def shared_merge(shared, files):
     whole, whence = {}, {}
     for name, table in files:
@@ -566,49 +597,94 @@ def shared_merge(shared, files):
     return whole
 
 
-def tag_wanted(tag):
-    if tag.startswith('v'):
-        part, version = None, tag[1:]
-    elif '-v' in tag:
-        part, version = tag.rsplit('-v', 1)
-        if not part or any(not (char.isdigit() or 'a' <= char <= 'z' or char == '_') for char in part):
-            return 'stops', None
-    else:
-        return 'stops', None
+def lists_in(table):
+    return any(isinstance(value, list) and len(value) > 1 and isinstance(value[0], dict) or isinstance(value, dict)
+               and lists_in(value) for value in table.values())
+
+
+NAMES = ('toolchain.toml', 'project.toml', 'config/a.toml')
+MERGES = [list(zip(NAMES, tables)) for tables in (
+    ({'a': [{'n': 1}]}, {'a': [{'n': 2}]}, {}), ({'a': {'b': 1}}, {'a': {'c': 2}}, {'a': {'c': 3}}),
+    ({'a': 1}, {'b': {'c': 1}}, {'b': {'c': 2}}))]
+
+
+def merges(mods, group, given, seeds, work, texts):
+    shared = mods[0]
+    reach, failed, faults = {}, set(), []
+    for seed in seeds:
+        draw = drawn(seed)
+        for _ in range(48):
+            files = [(name, table_drawn(draw, 0)) for name in NAMES]
+            want = merged_wanted(files)
+            got = stopped(shared_merge, shared, copied(files))
+            if got != want:
+                failed.add(seed)
+                print('seed %d: the merge: %r gives %r, not %r' % (seed, files, got, want))
+            kinds = {'collide' if want[0] == 'stops' else 'join'}
+            later = want[0] == 'stops' and 'toolchain' not in want[1].split(', and ')[1]
+            kinds |= {'collide-first'} if later else set()
+            kinds |= {'lists'} if want[0] == 'gives' and lists_in(want[1]) else set()
+            shares = [key for key in 'abcdef' if sum(isinstance(table.get(key), dict) for _, table in files) > 1]
+            counted(reach, kinds | ({'deep'} if want[0] == 'gives' and shares else set()))
+    for files in MERGES:
+        want, got = merged_wanted(files), stopped(shared_merge, shared, copied(files))
+        faults += [] if got == want else ['%r gives %r, not %r' % (files, got, want)]
+    for index, (more, want) in enumerate((('[commits]\nwords = 9\n', ('stops', 'project.toml states commits.words, '
+                                                                       'and toolchain.toml states it too')),
+                                          ('[commits]\nadded_verbs = ["tidy"]\n', ('gives', 20)))):
+        base = written(work / 'config' / ('r%d_%d' % (given['number'], index)),
+                       {'.toolchain/project.toml': TARGETS + '\n' + more})
+        got = stopped(shared.config_of, base)
+        got = (got[0], got[1]['commits']['words']) if got[0] == 'gives' else got
+        faults += [] if got == want else ['config_of with %r gives %r, not %r' % (more, got, want)]
+    return reach, len(failed), faults
+
+
+def tag_wanted(tag, parts):
+    head, mark, version = tag.rpartition('v')
     numbers = version.split('.')
-    if len(numbers) != 3 or not all(one.isdigit() and one.isascii() for one in numbers):
-        return 'stops', None
-    return 'gives', [part] if part else ['none']
+    good = mark and len(numbers) == 3 and all(one.isascii() and one.isdigit() for one in numbers)
+    if head == '' and good:
+        return 'gives', parts or ['none']
+    if head.endswith('-') and len(head) > 1 and good and all(char in 'abcdefghijklmnopqrstuvwxyz0123456789_'
+                                                             for char in head[:-1]):
+        return 'gives', parts + [head[:-1]]
+    return 'stops', 'the tag %s is not v<major>.<minor>.<patch> or <part>-v<major>.<minor>.<patch>' % tag
 
 
 def tag_drawn(draw):
     part = pick(draw, ('', 'alpha-', 'a_b-', 'x9-', 'Alpha-', 'a.b-', '-'))
-    version = pick(draw, ('1.2.3', '10.0.07', '1.2', '1.2.3.4', '1.2.x', '1.2.3-rc'))
-    return part + pick(draw, ('v', 'v', 'v', 'V', '')) + version
+    version = pick(draw, ('1.2.3', '10.0.07', '1.2.3', '1.2', '1.2.3.4', '1.2.x', '1.2.3-rc'))
+    return part + pick(draw, ('v', 'v', 'v', 'v', 'V', '')) + version
 
 
-def tags(shared, seeds):
-    reach, failed = {}, 0
-    old = sys.argv
-    for seed in seeds:
-        draw, lines = drawn(seed), []
-        for _ in range(24):
-            tag = tag_drawn(draw)
-            want = tag_wanted(tag)
-            sys.argv = ['rules.py', '--tag=' + tag]
+TAGS = [('v1.2.3', []), ('alpha-v1.2.3', []), ('v1.2.3.4', []), ('alpha-v1.2.3', ['beta'])]
+
+
+def tags(mods, group, given, seeds, work, texts):
+    shared = mods[0]
+    reach, failed, faults, old = {}, set(), [], sys.argv
+    drawn_tags = [(seed, tag_drawn(draw), ['p%d' % (next(draw) % 3)] if next(draw) % 3 == 0 else [])
+                  for seed in seeds for draw in [drawn(seed)] for _ in range(12)]
+    try:
+        for seed, tag, parts in drawn_tags + [('forced', tag, parts) for tag, parts in TAGS]:
+            sys.argv = ['rules.py'] + [item for part in parts for item in ('--part', part)] + ['--tag=' + tag]
             got = stopped(shared.arguments)
             got = (got[0], got[1].part or ['none']) if got[0] == 'gives' else got
-            text = 'the tag %s is not v<major>.<minor>.<patch> or <part>-v<major>.<minor>.<patch>' % tag
-            want = (want[0], want[1] if want[0] == 'gives' else text)
+            want = tag_wanted(tag, parts)
             if got != want:
-                lines.append('%s gives %r, not %r' % (tag, got, want))
-            kind = 'bad-tag' if want[0] == 'stops' else 'part' if want[1] != ['none'] else 'project'
-            reach[kind] = reach.get(kind, 0) + 1
+                line = '%s with the parts %s gives %r, not %r' % (tag, parts, got, want)
+                if seed == 'forced':
+                    faults.append(line)
+                else:
+                    failed.add(seed)
+                    print('seed %d: the tags: %s' % (seed, line))
+            if seed != 'forced':
+                kind = 'bad-tag' if want[0] == 'stops' else 'project' if want[1] == (parts or ['none']) else 'part'
+                counted(reach, {kind} | ({'with-part'} if parts and kind == 'part' else set()))
+    finally:
         sys.argv = old
-        failed += 1 if lines else 0
-        for line in lines:
-            print('seed %d: the tags: %s' % (seed, line))
-    return reach, failed
+    return reach, len(failed), faults
 
 
 def split_drawn(draw, depth):
@@ -619,144 +695,109 @@ def split_drawn(draw, depth):
             shut = pick(draw, ('()', '[]', '{}'))
             word += shut[0] + split_drawn(draw, depth + 1)[0] + shut[1]
         parts.append(word)
-    return ','.join(parts), len(parts)
+    return ','.join(parts), parts
 
 
-def splits(shared, seeds):
-    reach, failed = {}, 0
+def splits(mods, group, given, seeds, work, texts):
+    shared = mods[0]
+    reach, failed = {}, set()
     for seed in seeds:
-        draw, lines = drawn(seed), []
+        draw = drawn(seed)
         for _ in range(48):
-            text, count = split_drawn(draw, 0)
+            text, parts = split_drawn(draw, 0)
             got = stopped(shared.split_top, text, ',')
-            want, depth, last, inner = ('gives', []), 0, 0, False
-            for index, char in enumerate(text):
-                depth += 1 if char in '([{' else -1 if char in ')]}' else 0
-                inner = inner or char == ',' and depth > 0
-                if char == ',' and not depth:
-                    want[1].append(text[last:index])
-                    last = index + 1
-            want[1].append(text[last:])
-            if got != want or len(want[1]) != count:
-                lines.append('%r gives %r, not %r' % (text, got, want))
-            kind = 'nested' if inner else 'flat'
-            reach[kind] = reach.get(kind, 0) + 1
-        failed += 1 if lines else 0
-        for line in lines:
-            print('seed %d: the splits: %s' % (seed, line))
-    return reach, failed
+            if got != ('gives', parts):
+                failed.add(seed)
+                print('seed %d: the splits: %r gives %r, not %r' % (seed, text, got, parts))
+            counted(reach, ['nested' if any(',' in part for part in parts) else 'flat'])
+    got = stopped(shared.split_top, 'a(b,c),d', ',')
+    return reach, len(failed), [] if got == ('gives', ['a(b,c)', 'd']) else ['a(b,c),d gives %r' % (got,)]
 
 
-def folds(shared, seeds):
-    reach, failed = {}, 0
-    for seed in seeds:
-        draw, lines = drawn(seed), []
-        for _ in range(48):
-            text = '/'.join(flipped(draw, pick(draw, ('ab', 'Src', 'X.c', 'nAme'))) for _ in range(1 + next(draw) % 3))
-            text += pick(draw, ('', '/'))
-            fold = next(draw) % 2 == 0
-            shared.FOLD = fold
-            got = stopped(shared.folded, Path(text))
-            want = ('gives', fold_of(Path(text), fold))
-            if got != want:
-                lines.append('%r with FOLD %s gives %r, not %r' % (text, fold, got, want))
-            kind = 'fold' if fold and text.casefold() != text else 'kept' if not fold else 'lower'
-            reach[kind] = reach.get(kind, 0) + 1
-        failed += 1 if lines else 0
-        for line in lines:
-            print('seed %d: the folds: %s' % (seed, line))
-    return reach, failed
-
-
-def repositories(shared, made):
-    faults, (repo, inner, plain) = [], made
-    for folder, want in ((repo, True), (inner, False)):
-        got = stopped(shared.repository, folder)
-        if got != ('gives', want):
-            faults.append('repository of %s gives %r, not %s' % (folder.name, got, want))
-    old = os.environ.get('PATH', '')
-    os.environ['PATH'] = str(plain)
-    try:
-        got = stopped(shared.repository, repo)
-    finally:
-        os.environ['PATH'] = old
-    if got != ('gives', False):
-        faults.append('repository with no git on the path gives %r, not False' % (got,))
-    return faults
-
-
-def config_forced(shared, work):
-    faults = []
-    for index, (more, want) in enumerate((('[commits]\nwords = 9\n', ('stops', 'project.toml states commits.words, '
-                                                                       'and toolchain.toml states it too')),
-                                          ('[commits]\nadded_verbs = ["tidy"]\n', ('gives', 20)))):
-        base = (work / 'config' / str(index)).resolve()
-        (base / '.toolchain').mkdir(parents=True, exist_ok=True)
-        (base / '.toolchain' / 'project.toml').write_text(TARGETS + '\n' + more, encoding='utf-8')
-        got = stopped(shared.config_of, base)
-        got = (got[0], got[1]['commits']['words']) if got[0] == 'gives' else got
-        if got != want:
-            faults.append('config_of with %r gives %r, not %r' % (more, got, want))
-    return faults
-
-
-def repository_made(work):
-    repo, plain = (work / 'git').resolve(), (work / 'plain').resolve()
-    (repo / 'inner').mkdir(parents=True, exist_ok=True)
-    plain.mkdir(parents=True, exist_ok=True)
-    subprocess.run(['git', 'init', '-q', str(repo)], check=True)
-    return repo, repo / 'inner', plain
-
-
-def folds_forced(shared):
+def folds(mods, group, given, seeds, work, texts):
+    shared = mods[0]
+    reach, failed, faults = {}, set(), []
     system = os.name == 'nt' or sys.platform == 'darwin'
-    return [] if shared.FOLD_FIRST == system else ['FOLD is %s on this system, not %s' % (shared.FOLD_FIRST, system)]
+    if given['fold'] != system:
+        faults.append('FOLD is %s on this system, not %s' % (given['fold'], system))
+    drawn_paths = []
+    for seed in seeds:
+        draw = drawn(seed)
+        for _ in range(48):
+            words = [''.join(char.upper() if next(draw) % 2 else char for char in pick(draw, ('ab', 'src', 'x.c')))
+                     for _ in range(1 + next(draw) % 3)]
+            drawn_paths.append((seed, '/'.join(words) + pick(draw, ('', '', '/')), next(draw) % 2 == 0))
+    for seed, text, fold in drawn_paths + [('forced', 'A/B/', True), ('forced', 'A/B/', False)]:
+        shared.FOLD = fold
+        got = stopped(shared.folded, Raw(text))
+        bare = text[:-1] if text.endswith('/') else text
+        want = ('gives', bare.casefold() if fold else bare)
+        if got != want:
+            line = '%r with FOLD %s gives %r, not %r' % (text, fold, got, want)
+            if seed == 'forced':
+                faults.append(line)
+            else:
+                failed.add(seed)
+                print('seed %d: the folds: %s' % (seed, line))
+        if seed != 'forced':
+            kinds = {('fold' if bare != bare.lower() else 'lower') if fold else 'kept'}
+            counted(reach, kinds | ({'slash'} if text.endswith('/') else set()))
+    return reach, len(failed), faults
 
 
-def answered(root, texts, mods, group, given, seeds, work, number):
-    shared, build, layout = mods
+def repositories(mods, group, given, seeds, work, texts):
+    shared = mods[0]
+    repo = once(given, 'git', lambda: repository_made(work))
+    reach, failed, asked = {}, set(), {}
+    for seed in seeds:
+        deep = next(drawn(seed)) % 2
+        folder = repo.joinpath(*['d%d' % one for one in range(deep)])
+        folder.mkdir(parents=True, exist_ok=True)
+        got = once(asked, deep, lambda: stopped(shared.repository, folder))
+        real, shared.shutil = shared.shutil, types.SimpleNamespace(which=lambda name: None)
+        nogit = stopped(shared.repository, folder)
+        shared.shutil = real
+        if got != ('gives', deep == 0) or nogit != ('gives', False):
+            failed.add(seed)
+            print('seed %d: the repository: %s gives %r, and with no git %r' % (seed, folder, got, nogit))
+        counted(reach, ['root' if deep == 0 else 'inner'])
+    return reach, len(failed), None
+
+
+def answered(root, texts, mods, group, given, seeds, work):
     if group in CLASSES:
-        return settings(shared, group, given, seeds, work, number)
-    if group == 'walk':
-        given.setdefault('trees', trees_made(seeds, work))
-        return walks(shared, given['trees'])
-    if group in ('ignore', 'repository'):
-        repo, inner, plain = given.setdefault('repos', repository_made(work))
-        if group == 'repository':
-            return {}, None, repositories(shared, (repo, inner, plain))
-        return {}, None, ignores(texts.get('.gitignore') or (root / '.gitignore').read_text(encoding='utf-8'), repo)
-    rules = {'merge': merges, 'tags': tags, 'splits': splits, 'folds': folds}
-    if group in rules:
-        reach, failed = rules[group](shared, seeds)
-        more = {'merge': lambda: config_forced(shared, work / ('row%d' % number)), 'folds': lambda: folds_forced(
-            shared)}.get(group, list)()
-        return reach, failed, more
-    base = given.setdefault('made', homed((work / 'made').resolve()))
-    forced = {'layout': lambda: faulted(shared, layout), 'made': lambda: cached(shared, base, number),
-              'prepared': lambda: prepared(shared, build, base, number)}[group]()
-    return {}, None, forced
+        return settings(mods, group, given, seeds, work, texts)
+    if group in ('layout', 'ignore'):
+        return lines_of(mods, group, given, seeds, work, texts, root)
+    return {'made': made_class, 'prepared': prepared, 'walk': walks, 'merge': merges, 'tags': tags,
+            'splits': splits, 'folds': folds, 'repository': repositories}[group](mods, group, given, seeds, work,
+                                                                                  texts)
 
 
 def main():
     root, work = Path(sys.argv[1]).resolve(), Path(sys.argv[3])
+    work.mkdir(parents=True, exist_ok=True)
+    work = work.resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, given = Tools(root / '.toolchain' / 'tools'), {}
+    finder, given, kept, cut = Tools(root / '.toolchain' / 'tools'), {}, {}, None
     sys.meta_path.insert(0, finder)
     for number, line in enumerate(sys.stdin, 1):
         group, _, mode = line.strip().partition(' ')
         print('row %d:' % number)
-        texts = loaded(root, finder, mode)
-        shared = __import__('shared')
-        shared.FOLD_FIRST = shared.FOLD
-        mods = shared, __import__('build'), __import__('layout')
-        reach, failed, faults = answered(root, texts, mods, group, given, seeds, work, number)
-        for fault in faults:
-            print('the forced %s: %s' % (group, fault))
-        for kind in sorted(reach):
-            print('the reach of %s: %d' % (kind, reach[kind]))
-        print('the forced %s: %d faults' % (group, len(faults)))
-        if failed is not None:
-            print('the %s: %d seeds, %d fail' % (group, len(seeds), failed))
+        key = (group, mode if mode in CUTS else '')
+        if key not in kept:
+            if key[1] != cut:
+                texts, cut = loaded(root, finder, key[1]), key[1]
+                shared = __import__('shared')
+                given['fold'] = shared.FOLD
+                mods = shared, __import__('build'), __import__('layout')
+            given['number'] = number
+            reach, failed, faults = answered(root, texts, mods, group, given, seeds, work)
+            lines = ['the forced %s: %s' % (group, fault) for fault in faults or []]
+            lines += ['the reach of %s: %d' % (kind, reach[kind]) for kind in sorted(reach)]
+            lines += [] if faults is None else ['the forced %s: %d faults' % (group, len(faults))]
+            kept[key] = lines + ['the %s: %d seeds, %d fail' % (group, len(seeds), failed)]
+        print('\n'.join(kept[key]))
         print('row %d done' % number, flush=True)
 
 

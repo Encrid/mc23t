@@ -78,12 +78,12 @@ def folded(path):
     return text.casefold() if FOLD else text
 
 
-def user_caches(home):
-    return [Path(os.environ.get('LOCALAPPDATA') or home / 'AppData' / 'Local'),
-            Path(os.environ.get('XDG_CACHE_HOME') or home / '.cache'), home / 'Library' / 'Caches']
+def user_caches(home, env=os.environ):
+    return [Path(env.get('LOCALAPPDATA') or home / 'AppData' / 'Local'),
+            Path(env.get('XDG_CACHE_HOME') or home / '.cache'), home / 'Library' / 'Caches']
 
 
-def local(root=HERE):
+def local(root=HERE, env=os.environ):
     path, name = root / '.toolchain' / 'config' / LOCAL, '.toolchain/config/' + LOCAL
     if not path.is_file():
         return None
@@ -111,7 +111,7 @@ def local(root=HERE):
     if not folder.is_absolute():
         die('%s: zig_global_cache is %s, a relative path: write the absolute path of a folder' % (name, given))
     home = home_folder().resolve()
-    folder, kept = folder.resolve(), [folded(cache.resolve()) for cache in user_caches(home)]
+    folder, kept = folder.resolve(), [folded(cache.resolve()) for cache in user_caches(home, env)]
     mine = folded(folder)
     if mine == folded(home) or any(mine == cache or mine.startswith(cache + '/') for cache in kept):
         die('%s: zig_global_cache names %s, which is the home folder or in a cache folder of the user: '
