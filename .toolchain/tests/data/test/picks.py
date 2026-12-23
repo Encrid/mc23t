@@ -117,7 +117,7 @@ def main():
         test = loaded(tools, mode)
         reach, failed = {'dropped': 0, 'parts': 0}, 0
         for seed in seeds:
-            failed += dump_checked(test, work / mode / str(seed), seed, reach)
+            failed += dump_checked(test, work / str(number) / str(seed), seed, reach)
         print('the dump rule: %d seeds, %d fail' % (len(seeds), failed))
         print('the reach of dropped sources: %d' % reach['dropped'])
         print('the reach of parts from programs that no case runs: %d' % reach['parts'])
