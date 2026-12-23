@@ -11,8 +11,8 @@ import threading
 import time
 from pathlib import Path
 
-STUB = '''import os, sys, time
-with open('%s.%d.%d' % (os.environ['STUB_COUNT'], os.getpid(), time.time_ns()), 'w', encoding='utf-8') as out:
+STUB = '''import os, sys, uuid
+with open('%s.%s' % (os.environ['STUB_COUNT'], uuid.uuid4().hex), 'w', encoding='utf-8') as out:
     out.write(sys.argv[-1] + '\\n')
 print('{"id": "0x1", "kind": "TranslationUnitDecl", "inner": []}')
 '''
@@ -97,7 +97,7 @@ def ordered(rewrite, home, broken):
     jobs = [('src/a.c', one[:2] + ['-isystem', (home / 'other').as_posix()] + one[2:])]
     made(rewrite, home, jobs)
     (home / 'inc' / 'a.h').write_text('#define A_VALUE 2\n', encoding='utf-8')
-    return 'a changed header behind an -isystem header of its name makes a new tree: %s' % (
+    return 'a changed header behind an -isystem header of its name first in the command makes a new tree: %s' % (
         'yes' if made(rewrite, home, jobs) == 2 else 'no')
 
 
