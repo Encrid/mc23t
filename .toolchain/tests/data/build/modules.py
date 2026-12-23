@@ -23,10 +23,11 @@ CUTS = {'no-from': ('if isinstance(node, ast.ImportFrom) and node.module]', 'if 
         'no-unset': ('if value is None or m.group(1) in seen', 'if m.group(1) in seen'),
         'no-recurse': ('        if not all(filled(str(one)', '        if False and all(filled(str(one)'),
         'no-seen': (' or m.group(1) in seen or', ' or'),
+        'walk-out': ('\n              if not Path(module).is_relative_to(out)]', ']'),
         'given-unwalked': ('                found.append(near)\n                continue', '                continue')}
 STDLIB = ('os', 'sys', 'json', 'pathlib')
 KINDS = ('depth', 'from', 'nested', 'tools', 'scripts', 'out', 'script-imports', 'unlinked', 'cwd', 'lists', 'unset',
-         'inner', 'cycle', 'sourced')
+         'inner', 'cycle', 'sourced', 'out-imports')
 PICKS = 11
 
 
@@ -168,8 +169,11 @@ def scripts(draw, where):
     source = touched(where / 'tools' / 'source.py', 'import h1\n')
     sourced = script_reach(counts['edges'], source, 'h1')
     counts['sourced'] = len(sourced)
-    given = ({'steps': [{'run': ['{here}/prog.py', '{sources}']}]}, dict(mine, sources=['tools/source.py']),
-             sourced | {source})
+    made = touched(where / 'out' / 'gen.py', 'import outmod\n')
+    touched(where / 'out' / 'outmod.py')
+    counts['out-imports'] = 1
+    given = ({'steps': [{'run': ['{here}/prog.py', '{sources}']}]},
+             dict(mine, sources=['tools/source.py', 'out/gen.py']), sourced | {source, made})
     return {'steps': (kind, mine, wanted), 'unlinked': (kind, alone, script_reach(counts['edges'], unlinked, 'h0') |
                                                          {unlinked}), 'sourced': given}, counts
 

@@ -195,7 +195,7 @@ For each seed, it makes 2 folders of tools with xorshift: `build.py` and 2 to 6 
 An import is `import <module>` or `from <module> import x`, at the top or inside a function. Each module also imports a module of the library and a module that is not there.
 
 For each seed, it also makes a kind with steps, in 3 forms. In the first, the artifact links nothing, and `build_one` does `steps`. In the second, a link is missing, and `build_one` does `unlinked`.
-In the third, `{sources}` holds a script that imports `h1`, and a step names `{sources}`. Thus the script is an input already, and its imports must be inputs too.
+In the third, `{sources}` holds a script that imports `h1`, and a step names `{sources}`. Thus the script is an input already, and its imports must be inputs too. `{sources}` also holds `out/gen.py`, which imports `outmod` in `{out}`, and `outmod` must not be an input.
 The arguments of `steps` name scripts, files of the tools and files in the folder of `cwd`. They also use lists, a list with a separator, files in `{out}`, files that are not there, and unset variables.
 A variable can hold a path with a variable, an unset variable, or itself.
 The first 2 steps name each form of argument once, without and with `cwd`.
@@ -208,7 +208,7 @@ Each module that a named `.py` file reaches through imports, from the folder of 
 
 It writes `seed <n>: the modules: <fault>` and `seed <n>: the step of an artifact: <fault>` for each fault. Then it writes `the reach of <kind>: <n>` for each kind, and the 2 counts of faults.
 The reach of `from`, `nested` and `depth` is the count of modules that the cut of the row takes away from the model. The reach of `tools` is the count of modules of the tools but `build.py`.
-The reach of `scripts` and `script-imports` is the count of distinct files and modules that the steps must take. The other kinds count the arguments of their form, `unlinked` counts the seeds, and `sourced` counts the modules that the source reaches.
+The reach of `scripts` and `script-imports` is the count of distinct files and modules that the steps must take. The other kinds count the arguments of their form, `unlinked` counts the seeds, `sourced` counts the modules that the source reaches, and `out-imports` counts the seeds.
 The input of each row is `kept`. Its false input cuts 1 part of `build.py`.
 In the row of `kept`, `modules.py` writes `the cut <mode> finds no text of build.py to change` for each cut whose text is gone, and the rows claim that line is not there. The same holds for the cut of a false row.
 The output of a row is the same for the same text of `build.py`, so `modules.py` computes it 1 time for each text.
@@ -229,4 +229,5 @@ The output of a row is the same for the same text of `build.py`, so `modules.py`
 | `no-unset` | `filled` does not check for an unset variable. |
 | `no-recurse` | `filled` does not check the variables in the value of a variable. |
 | `no-seen` | `filled` does not stop at a variable that holds itself. |
+| `walk-out` | The step also takes a module in `{out}` that a named script imports. |
 | `given-unwalked` | `named_files` drops a named file that is an input already, so nobody reads its imports. |
