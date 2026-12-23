@@ -42,4 +42,5 @@ rows = [
     { name = "a gate of a job that no step runs is a fault", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of ghost: [1-9][0-9]*$", "(?m)^the reach of whole: [1-9][0-9]*$"] }, false = "no-step" },
     { name = "a target of the matrix that names no gate is a fault", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of bare: [1-9][0-9]*$"] }, false = "no-bare" },
     { name = "the gates of a target can be in more than 1 job", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of split: [1-9][0-9]*$", "(?m)^the reach of whole: [1-9][0-9]*$"] }, false = "one-job" },
+    { name = "the keys of a job of the matrix can be in each order", in = "kept", claims = { matches = ["(?m)^the jobs: [0-9]+ seeds, 0 fail$", "(?m)^the reach of gates-first: [1-9][0-9]*$"] }, false = "target-first" },
 ]

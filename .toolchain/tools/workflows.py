@@ -6,12 +6,13 @@ import re
 from shared import arguments, config_of, ours, report
 
 WORKFLOW = re.compile(r'\.github/workflows/[^/]+\.yml')
-TARGET = re.compile(r'^\s*- target: (\S+)\s*$', re.M)
+TARGET = re.compile(r'^ *(?:- )?target: (\S+)\s*$', re.M)
 TOOLCHAIN = '.github/workflows/toolchain.yml'
 DOC = 'docs/contributing/tests.md'
 SECTION = 'The full gate'
 COMMAND = re.compile(r'python ((?:project\.py (?:check|test|pack)|\.toolchain/tools/analyze\.py)\b[^\n]*)')
-JOB = re.compile(r'^\s*- target: (\S+)\s*\n(?:(?!\s*- ).*\n)*?\s*gates: (.+)$', re.M)
+ROW = re.compile(r'^( *)- .*(?:\n\1  .*)*', re.M)
+GATES = re.compile(r'^ *(?:- )?gates: (.+)$', re.M)
 STEP = re.compile(r"contains\(steps\.scope\.outputs\.gates, '([^']+)'\)")
 SPAN = re.compile(r'`python ([^`\n]+)`')
 
@@ -30,9 +31,10 @@ def faults(root, paths, targets, every):
 
 def job_faults(path, text):
     steps = list(dict.fromkeys(STEP.findall(text)))
-    jobs = {target: [] for target in TARGET.findall(text)} if steps else {}
-    for target, gates in JOB.findall(text):
-        jobs.setdefault(target, []).extend(gates.split())
+    jobs = {}
+    for row in ROW.finditer(text):
+        for target in TARGET.findall(row.group()):
+            jobs.setdefault(target, []).extend(' '.join(GATES.findall(row.group())).split())
     found = ['%s: no step runs the gate %s of %s' % (path, gate, target) for target, gates in jobs.items()
              for gate in dict.fromkeys(gates) if gate not in steps]
     for target, gates in jobs.items():

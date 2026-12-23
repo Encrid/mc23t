@@ -34,3 +34,4 @@ Each seed makes 64 workflows of 1 to 3 targets, with 1 to 5 gates. The gates of 
 | a gate of a job that no step runs is a fault | `no-step` |
 | a target of the matrix that names no gate is a fault | `no-bare` |
 | the gates of a target can be in more than 1 job | `one-job` |
+| the keys of a job of the matrix can be in each order | `target-first` |

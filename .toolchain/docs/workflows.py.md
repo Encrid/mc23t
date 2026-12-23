@@ -59,6 +59,8 @@ Use that only for a target where 1 job ends later than 2 jobs, with the wait for
 - `<path>: <target> runs the gate <gate> <count> times`;
 - `<path>: no step runs the gate <gate> of <target>`.
 
+The keys of a target in the matrix can be in each order.
+
 A job has a limit of 120 minutes. A project whose gates take longer divides them into 2 jobs.
 Each job prepares its runner with `ci_setup.py`, and runs `fetch`. The job with the gate `test` also runs `check` before its gates, and `pack` after them.
 
