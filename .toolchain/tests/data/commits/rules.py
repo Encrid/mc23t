@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 MASK = (1 << 64) - 1
+NEW = chr(10)
 WORDS = ('sum', 'part', 'list', 'case', 'name', 'file', 'line', 'text')
 CUTS = {'no-lines': ("    found = ['the message has more than 1 line'] if '\\n' in message else []\n", '    found = []\n'),
         'no-type': ("    elif line.group(1) not in rules['types']:", '    elif False:'),
@@ -63,32 +64,75 @@ def wanted(text, rules):
     return found
 
 
-def main():
-    root, mode = Path(sys.argv[1]), sys.argv[2]
-    seeds = [int(one) for one in Path(sys.argv[3]).read_text(encoding='utf-8').split()]
-    tools = root / '.toolchain' / 'tools'
-    sys.path.insert(0, str(tools))
-    shared = __import__('shared')
-    text = (tools / 'commits.py').read_text(encoding='utf-8')
-    if mode in CUTS:
-        old, new = CUTS[mode]
-        if old not in text:
-            sys.exit('the cut %s finds no text of commits.py to change' % mode)
-        text = text.replace(old, new)
-    space = {'__name__': 'commits'}
-    exec(compile(text, str(tools / 'commits.py'), 'exec'), space)
-    rules = shared.config_of(root, True)['commits']
-    failed = 0
+def reached(text, rules):
+    head, found = text.split(NEW)[0], wanted(text, rules)
+    kind, _, rest = head.partition('(')
+    scope, shut, description = rest.partition('): ')
+    count = len(description.split()) if shut else -1
+    kinds = {'valid': not found, 'lines': NEW in text, 'ascii': any(ord(char) > 127 for char in text),
+             'form': any(one.startswith('the line is not') for one in found),
+             'type': any(one.startswith('the type') for one in found),
+             'verb': any(one.startswith('the description starts') for one in found),
+             'words-limit': count == rules['words'], 'words-over-1': count == rules['words'] + 1,
+             'scope-space': ' ' in scope and shut != '', 'scope-paren': '(' in scope and shut != '',
+             'scope-none': re.match(r'\w+: ', head) is not None}
+    return [name for name, hit in kinds.items() if hit]
+
+
+def forced(rules):
+    verb, kind = rules['verbs'][0], rules['types'][0]
+    return ['%s(sum): %s the sum' % (kind, verb), '%s(sum): %s the sum%sThe body.' % (kind, verb, NEW * 2),
+            '%s the sum' % verb.capitalize(), 'feature(sum): %s the sum' % verb, '%s: %s the sum' % (kind, verb),
+            '%s(a b): %s the sum' % (kind, verb), '%s(a(b): %s the sum' % (kind, verb),
+            '%s(sum): %s' % (kind, ' '.join([verb] + ['x'] * (rules['words'] - 1))),
+            '%s(sum): %s' % (kind, ' '.join([verb] + ['x'] * rules['words'])),
+            '%s(sum): %s the sum%ss part' % (kind, verb, chr(0x2019)), '%s(sum): the sum is right' % kind]
+
+
+def checked(faults, rules, seeds):
+    reach, failed = {}, 0
     for seed in seeds:
         draw, lines = drawn(seed), []
         for _ in range(64):
             one = message(draw, rules)
-            got, want = space['faults'](one, rules), wanted(one, rules)
+            for name in reached(one, rules):
+                reach[name] = reach.get(name, 0) + 1
+            got, want = faults(one, rules), wanted(one, rules)
             lines += ['%r gives %s, not %s' % (one, got, want)] if got != want else []
         failed += 1 if lines else 0
         for line in lines:
             print(('seed %d: the messages: %s' % (seed, line)).encode('ascii', 'backslashreplace').decode())
+    lines = ['%r gives %s, not %s' % (one, faults(one, rules), wanted(one, rules)) for one in forced(rules)
+             if faults(one, rules) != wanted(one, rules)]
+    for line in lines:
+        print(('the forced messages: %s' % line).encode('ascii', 'backslashreplace').decode())
+    names = sorted({name for one in forced(rules) for name in reached(one, rules)})
+    for name in names:
+        print('the reach of %s: %d' % (name, reach.get(name, 0)))
+    print('the forced messages: %d, %d fail' % (len(forced(rules)), len(lines)))
     print('the messages: %d seeds, %d fail' % (len(seeds), failed))
+
+
+def main():
+    root = Path(sys.argv[1])
+    seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
+    tools = root / '.toolchain' / 'tools'
+    sys.path.insert(0, str(tools))
+    shared = __import__('shared')
+    rules = shared.config_of(root, True)['commits']
+    source = (tools / 'commits.py').read_text(encoding='utf-8')
+    for number, line in enumerate(sys.stdin, 1):
+        mode, text = line.strip(), source
+        print('row %d:' % number)
+        if mode in CUTS:
+            old, new = CUTS[mode]
+            if old not in text:
+                print('the cut %s finds no text of commits.py to change' % mode)
+            text = text.replace(old, new)
+        space = {'__name__': 'commits'}
+        exec(compile(text, str(tools / 'commits.py'), 'exec'), space)
+        checked(space['faults'], rules, seeds)
+        print('row %d done' % number, flush=True)
 
 
 if __name__ == '__main__':
