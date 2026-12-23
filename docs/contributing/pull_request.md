@@ -56,12 +56,14 @@ The workflow `release` then checks the tag, and makes the release. `.toolchain/d
 1. Make sure that `python project.py check` passes.
 2. Make sure that `python project.py test` passes for the case groups that test the change. `python .toolchain/tools/scope.py --changed <file> --into dev` reads the list of the changed paths in `<file>`, and writes `--group <group>` for each such group. Give these options to the command.
 3. If the change has no file of code, run no case. Each file of code has a group: `docs/contributing/tests.md`.
-4. Read the full change, and remove each part that the change does not need.
-5. Make sure that the documents describe the change, and that a case checks each new behavior.
-6. Make sure that each new behavior has a rule case, unless it is an exact contract: `docs/contributing/tests.md`, *The method*.
-7. Make sure that the false variant of each new rule case is a mutant. It breaks the rule, and fails by its claim.
-8. Run `python project.py test --seeds 1000` for the groups of the change. Write each seed that fails in the `seeds` of its case.
-9. If the change removes an outcome case, name the rule case that fails when its fix is cut out.
+4. In a project, run `python project.py test --target <target> --build` for each target of `[project] targets` that does not run here.
+   It builds each artifact and its trees, so a fault of a different target shows before CI.
+5. Read the full change, and remove each part that the change does not need.
+6. Make sure that the documents describe the change, and that a case checks each new behavior.
+7. Make sure that each new behavior has a rule case, unless it is an exact contract: `docs/contributing/tests.md`, *The method*.
+8. Make sure that the false variant of each new rule case is a mutant. It breaks the rule, and fails by its claim.
+9. Run `python project.py test --seeds 1000` for the groups of the change. Write each seed that fails in the `seeds` of its case.
+10. If the change removes an outcome case, name the rule case that fails when its fix is cut out.
 
 A test belongs to the code that it tests. A change does not run the cases of the code that it uses, or of the code that uses it.
 The workflow `ci` runs `check` and `test` again on a machine of each target of the project: `[project] targets` of `.toolchain/project.toml`.
