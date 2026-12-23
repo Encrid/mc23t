@@ -297,7 +297,7 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | --build with -k builds no fail tree for a case that states fail nowhere | `built_trees.py` on a copy of `fail/failed` with `picked.toml`, and `-k plain`: no tree, and the fail tree is missing. | No `-k`, as if `--build` took no notice of it: the case `failing` gets the fail tree. |
 | --build with -k builds the fail tree for a case that states fail only in its false variant | The same with `-k flipped`: `and the trees fail`, and the fail tree is there. | `-k plain`. |
 
-The table `the picks of a run` runs `picks.py`, a rule case with the seeds 1 to 4. Each row names a mode, and each mode other than `dumped` and `picks` cuts 1 text of a tool.
+The table `the picks of a run` runs `picks.py`, a rule case with the seeds 1 to 4. Each row names a mode, and each mode other than `dumped`, `built` and `picks` cuts 1 text of a tool.
 A cut is a text replace in the source of `test.py` or `rewrite.py`, which the program then runs. If the text is not there, the program writes a line that says so, and the claim fails.
 
 The dump rule: each seed draws a project of 2 parts, with programs that take their sources from 1 pool, and 1 archive.
@@ -305,6 +305,12 @@ It draws the programs that the picked cases run, and forces 2 programs that no c
 `changed` of `test.py` gets the uses of the picked cases, and its `write` gives the jobs of `dump_jobs` of `rewrite.py`. `build.made` and `settled` are stubs, so nothing compiles.
 The jobs must dump each source of the picked programs and of the archive, and no other source. Each source must have the parts of each artifact of the whole project that compiles it.
 The reach is the count of the dropped sources, and of the sources that get a part from a program that no case runs.
+
+The build rule: each seed draws the project of the dump rule. It also forces the picked program `pt` of the kind `tool`, whose file is `t_pt`, and the program `pd` with `test = true`.
+The case of `pt` runs it by the name of the artifact. `build.made` is a stub that keeps the names of the artifacts that it gets.
+`changed` with the uses of the picked cases must build each picked program and the archive, and no other artifact.
+`built_of` with the cases of `-k` must also build each program with no `test = true`.
+The reach is the count of the artifacts that `changed` drops, of the shipped programs that only `built_of` keeps, and of the cases that name the artifact.
 
 The pick rule: each seed draws groups of cases and tables, and 8 runs of options: only `-k`, only `--group`, or both.
 Each `-k` is a word of a name, or the mark `c<n>` of 1 case. With `--group`, each `-k` comes from a name of a named group.
@@ -319,6 +325,11 @@ The reach is the count of the picks that only a later `-k` makes, of the names o
 | a run with picked cases dumps only the sources that they need, with the parts of each artifact | The dump rule holds in each seed, and both reaches are 1 or more. | `whole`. |
 | a run that dumps each artifact breaks the dump rule | `whole`: `changed` gives `write` the whole configuration, as it did. The jobs dump the sources of the programs that no case runs. | `dumped`. |
 | a dump with the parts of the picked artifacts only breaks the dump rule | `parts`: `dump_jobs` takes no part from the artifacts outside `dumped`. A shared source loses a part. | `dumped`. |
+| a run with picked cases builds only the artifacts that they need, and a build of -k also the shipped programs | The build rule holds in each seed, and each of its 3 reaches is 1 or more. | `made`. |
+| a run that builds each artifact breaks the build rule | `made`: `changed` gives `build.made` the whole configuration, as it did. | `built`. |
+| a build of -k that builds each artifact breaks the build rule | `every`: `built_of` builds the whole configuration. | `built`. |
+| a build of -k with no shipped program breaks the build rule | `unshipped`: `built_of` keeps no program that no case runs. | `built`. |
+| a search by the name of the file only breaks the build rule | `stem`: `needed_only` finds an artifact only by the name of its file, so the case of `pt` finds no artifact. | `built`. |
 | a case of the kept groups is picked if one of the -k is in its name | The pick rule holds in each seed, and each of its 3 reaches is 1 or more. | `first`. |
 | a pick by the first -k only breaks the pick rule | `first`: `chosen` reads only the first `-k`. | `picks`. |
 | a -k that keeps only its last value breaks the pick rule | `stored`: `options` reads `-k` with no `append`, as it did. | `picks`. |
