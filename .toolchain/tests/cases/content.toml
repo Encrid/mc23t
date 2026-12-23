@@ -7,168 +7,6 @@ claims = { status = 0, line = ["no fault in 5 files"] }
 false = { files = { "{case}/a.toml" = "name = \"1\" # one\n" } }
 
 [[case]]
-name = "a character that is not ASCII"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/docs/a.md" = "# a\n\nThe caf\u00e9.\n" }
-claims = { status = 1, line = ["docs/a.md:3: a character that is not ASCII"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\nThe cafe.\n" } }
-
-[[case]]
-name = "a folder that [check] ignore names is not read"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nignore = [\"unreal\"]\n", "{case}/unreal/a.md" = "# a\n\nThe caf\u00e9.\n" }
-claims = { status = 0, has = ["no fault in"] }
-false = { files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
-
-[[case]]
-name = "a file that [check] unicode names"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/unicode/project.toml"] }
-files = { "{case}/docs/a.md" = "# a\n\nThe caf\u00e9.\n" }
-claims = { status = 0, line = ["no fault in 2 files"] }
-false = { folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] } }
-
-[[case]]
-name = "a Python file without the legal notice"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/project.py" = "print(1)\n" }
-claims = { status = 1, line = ["project.py:1: the file does not start with the legal notice"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}/fixed"], folders = { "{case}/fixed/.toolchain" = [".toolchain/tests/data/content/project.toml"], "{case}/fixed" = ["project.py"] } }
-
-[[case]]
-name = "a Zig file without the legal notice"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/build.zig" = "const std = @import(\"std\");\n" }
-claims = { status = 1, line = ["build.zig:1: the file does not start with the legal notice"] }
-false = { files = { "{case}/build.zig" = "// SPDX-FileCopyrightText: 2026 Enkrid\n//\n// SPDX-License-Identifier: AGPL-3.0-only\nconst std = @import(\"std\");\n" } }
-
-[[case]]
-name = "a notice with two holders"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/project.py" = "# SPDX-FileCopyrightText: 2026 Enkrid\n# SPDX-FileCopyrightText: 2026 Other\n#\n# SPDX-License-Identifier: AGPL-3.0-only\nprint(1)\n" }
-claims = { status = 0, line = ["no fault in 2 files"] }
-false = { files = { "{case}/project.py" = "# SPDX-FileCopyrightText: 2026 Enkrid\n# Other\n#\n# SPDX-License-Identifier: AGPL-3.0-only\nprint(1)\n" } }
-
-[[case]]
-name = "a notice of a different holder"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/project.py" = "# SPDX-FileCopyrightText: 2026 Someone\n#\n# SPDX-License-Identifier: AGPL-3.0-only\nprint(1)\n" }
-claims = { status = 0, line = ["no fault in 2 files"] }
-false = { files = { "{case}/project.py" = "# SPDX-FileCopyrightText: 2026 Someone\nprint(1)\n" } }
-
-[[case]]
-name = "a notice with the line ends of Windows"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/project.py" = "# SPDX-FileCopyrightText: 2026 Enkrid\r\n#\r\n# SPDX-License-Identifier: AGPL-3.0-only\r\nprint(1)\r\n" }
-claims = { status = 0, line = ["no fault in 2 files"] }
-false = { files = { "{case}/project.py" = "print(1)\r\n" } }
-
-[[case]]
-name = "a comment in a Python file"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/project.py" = "print(1)  # one\n" }
-claims = { status = 1, line = ["project.py:1: a comment"] }
-false = { files = { "{case}/project.py" = "print(1)\n" } }
-
-[[case]]
-name = "a string statement"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/project.py" = "\"\"\"About.\"\"\"\nprint(1)\n" }
-claims = { status = 1, line = ["project.py:1: a string statement"] }
-false = { files = { "{case}/project.py" = "print(1)\n" } }
-
-[[case]]
-name = "a function defined 2 times in 1 file"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/project.py" = "def a():\n    return 1\n\n\ndef a():\n    return 2\n" }
-claims = { status = 1, line = ["project.py:5: the function a is defined again, first at line 1"] }
-false = { files = { "{case}/project.py" = "def a():\n    return 1\n\n\ndef b():\n    return 2\n" } }
-
-[[case]]
-name = "a class defined 2 times in 1 file"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/project.py" = "class A:\n    pass\n\n\nclass A:\n    pass\n" }
-claims = { status = 1, line = ["project.py:5: the class A is defined again, first at line 1"] }
-false = { files = { "{case}/project.py" = "class A:\n    pass\n\n\nclass B:\n    pass\n" } }
-
-[[case]]
-name = "a function defined in each branch of an if"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/project.py" = "if True:\n    def a():\n        return 1\nelse:\n    def a():\n        return 2\n" }
-claims = { lacks = ["defined again"] }
-false = { files = { "{case}/project.py" = "if True:\n    def a():\n        return 1\n\n    def a():\n        return 2\n" } }
-
-[[case]]
-name = "a comment in a TOML file"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/a.toml" = "name = \"1\" # one\n" }
-claims = { status = 1, line = ["a.toml:1: a comment"] }
-false = { files = { "{case}/a.toml" = "name = \"1 # one\"\n" } }
-
-[[case]]
-name = "a comment in a YAML file"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/.github/workflows/ci.yml" = "name: ci # one\n" }
-claims = { status = 1, line = [".github/workflows/ci.yml:1: a comment"] }
-false = { files = { "{case}/.github/workflows/ci.yml" = "name: \"ci # one\"\n" } }
-
-[[case]]
-name = "a comment in a document"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/docs/a.md" = "# a\n\n<!-- hidden -->\n" }
-claims = { status = 1, line = ["docs/a.md:3: a comment"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\nNo comment.\n" } }
-
-[[case]]
-name = "a retired word"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.retired]\nutilise = \"use\"\n", "{case}/docs/a.md" = "# a\n\nWe utilise it.\n" }
-claims = { status = 1, line = ["docs/a.md:3: 'utilise' is retired: write 'use'"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\nWe use it.\n" } }
-
-[[case]]
-name = "a retired word with no new word"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.retired]\nwhilst = \"\"\n", "{case}/docs/a.md" = "# a\n\nWhilst it runs.\n" }
-claims = { status = 1, line = ["docs/a.md:3: 'Whilst' is retired"] }
-false = { files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.retired]\nwhilst = \"while\"\n" } }
-
-[[case]]
-name = "a word that holds a retired word"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.retired]\nutilise = \"use\"\n", "{case}/docs/a.md" = "# a\n\nWe utilised it.\n" }
-claims = { status = 0, line = ["no fault in 2 files"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\nWe utilise it.\n" } }
-
-[[case]]
-name = "a retired word in the tests is not read"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.retired]\nutilise = \"use\"\n", "{case}/tests/a.md" = "We utilise it.\n" }
-claims = { status = 0, line = ["no fault in 1 files"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\nWe utilise it.\n" } }
-
-[[case]]
-name = "a retired word in the toolchain"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-files = { "{case}/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.retired]\nutilise = \"use\"\n", "{case}/.toolchain/docs/a.md" = "# a\n\nWe utilise it.\n" }
-claims = { status = 0, line = ["no fault in 2 files"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\nWe utilise it.\n" } }
-
-[[case]]
 name = "a call that [check] refuse names"
 run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/refuse/project.toml"] }
@@ -177,32 +15,49 @@ claims = { status = 1, matches = ["include/a.h:3: 'wgpuBufferGetMapState' is ref
 false = { files = { "{case}/src/a.c" = "void a(void)\n{\n    wgpuInstanceWaitAnyLater(0);\n}\n", "{case}/include/a.h" = "static inline void b(void)\n{\n    my_wgpuBufferGetMapState (0);\n}\n" } }
 
 [[case]]
-name = "a file of [check] refuse that is not there"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/refuse/project.toml"] }
-files = { "{case}/build/third_party/gaps/fetched.txt" = "0" }
-claims = { status = 1, has = ["[check] refuse: ", "/build/third_party/gaps/gaps.txt is not there"] }
-false = { files = { "{case}/build/third_party/gaps/gaps.txt" = "wgpuInstanceWaitAny\n" } }
+name = "for each generated text, the checks of content.py give the faults of the rule"
+run = ["{python}", "{root}/.toolchain/tests/data/content/rules.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0 }
+rows = [
+    { name = "a line with a character that is not ASCII is a fault", in = "ascii", claims = { matches = ["the ascii: [0-9]+ seeds, 0 fail", "the reach of clean: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "ascii no-ascii" },
+    { name = "a file that [check] unicode names may hold any character", in = "ascii", claims = { matches = ["the ascii: [0-9]+ seeds, 0 fail", "the reach of clean: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "ascii no-unicode-flag" },
+    { name = "a Python file without the legal notice is a fault", in = "notice", claims = { matches = ["the notice: [0-9]+ seeds, 0 fail", "the forced notice: 0 faults", "the reach of blank: [1-9][0-9]*", "the reach of crlf: [1-9][0-9]*", "the reach of end: [1-9][0-9]*", "the reach of good: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of other: [1-9][0-9]*", "the reach of python: [1-9][0-9]*", "the reach of range: [1-9][0-9]*", "the reach of space: [1-9][0-9]*", "the reach of two: [1-9][0-9]*", "the reach of year: [1-9][0-9]*", "the reach of zig: [1-9][0-9]*"] }, false = "notice no-notice" },
+    { name = "a Zig file without the legal notice is a fault", in = "notice", claims = { matches = ["the notice: [0-9]+ seeds, 0 fail", "the forced notice: 0 faults", "the reach of blank: [1-9][0-9]*", "the reach of crlf: [1-9][0-9]*", "the reach of end: [1-9][0-9]*", "the reach of good: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of other: [1-9][0-9]*", "the reach of python: [1-9][0-9]*", "the reach of range: [1-9][0-9]*", "the reach of space: [1-9][0-9]*", "the reach of two: [1-9][0-9]*", "the reach of year: [1-9][0-9]*", "the reach of zig: [1-9][0-9]*"] }, false = "notice no-zig" },
+    { name = "a notice with the line ends of Windows is a notice", in = "notice", claims = { matches = ["the notice: [0-9]+ seeds, 0 fail", "the forced notice: 0 faults", "the reach of blank: [1-9][0-9]*", "the reach of crlf: [1-9][0-9]*", "the reach of end: [1-9][0-9]*", "the reach of good: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of other: [1-9][0-9]*", "the reach of python: [1-9][0-9]*", "the reach of range: [1-9][0-9]*", "the reach of space: [1-9][0-9]*", "the reach of two: [1-9][0-9]*", "the reach of year: [1-9][0-9]*", "the reach of zig: [1-9][0-9]*"] }, false = "notice no-crlf" },
+    { name = "a notice with 2 holders is a notice", in = "notice", claims = { matches = ["the notice: [0-9]+ seeds, 0 fail", "the forced notice: 0 faults", "the reach of blank: [1-9][0-9]*", "the reach of crlf: [1-9][0-9]*", "the reach of end: [1-9][0-9]*", "the reach of good: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of other: [1-9][0-9]*", "the reach of python: [1-9][0-9]*", "the reach of range: [1-9][0-9]*", "the reach of space: [1-9][0-9]*", "the reach of two: [1-9][0-9]*", "the reach of year: [1-9][0-9]*", "the reach of zig: [1-9][0-9]*"] }, false = "notice one-holder" },
+    { name = "a notice of any holder is a notice", in = "notice", claims = { matches = ["the notice: [0-9]+ seeds, 0 fail", "the forced notice: 0 faults", "the reach of blank: [1-9][0-9]*", "the reach of crlf: [1-9][0-9]*", "the reach of end: [1-9][0-9]*", "the reach of good: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of other: [1-9][0-9]*", "the reach of python: [1-9][0-9]*", "the reach of range: [1-9][0-9]*", "the reach of space: [1-9][0-9]*", "the reach of two: [1-9][0-9]*", "the reach of year: [1-9][0-9]*", "the reach of zig: [1-9][0-9]*"] }, false = "notice fixed-holder" },
+    { name = "a comment in a Python file after the notice is a fault", in = "python", claims = { matches = ["the python: [0-9]+ seeds, 0 fail", "the reach of again: [1-9][0-9]*", "the reach of branches: [1-9][0-9]*", "the reach of class: [1-9][0-9]*", "the reach of clean: [1-9][0-9]*", "the reach of comment: [1-9][0-9]*", "the reach of doc: [1-9][0-9]*", "the reach of finally: [1-9][0-9]*", "the reach of function: [1-9][0-9]*", "the reach of hash: [1-9][0-9]*", "the reach of orelse: [1-9][0-9]*", "the reach of string: [1-9][0-9]*"] }, false = "python no-comment" },
+    { name = "a string statement is a fault", in = "python", claims = { matches = ["the python: [0-9]+ seeds, 0 fail", "the reach of again: [1-9][0-9]*", "the reach of branches: [1-9][0-9]*", "the reach of class: [1-9][0-9]*", "the reach of clean: [1-9][0-9]*", "the reach of comment: [1-9][0-9]*", "the reach of doc: [1-9][0-9]*", "the reach of finally: [1-9][0-9]*", "the reach of function: [1-9][0-9]*", "the reach of hash: [1-9][0-9]*", "the reach of orelse: [1-9][0-9]*", "the reach of string: [1-9][0-9]*"] }, false = "python no-string" },
+    { name = "a function or a class defined 2 times in 1 block is a fault", in = "python", claims = { matches = ["the python: [0-9]+ seeds, 0 fail", "the reach of again: [1-9][0-9]*", "the reach of branches: [1-9][0-9]*", "the reach of class: [1-9][0-9]*", "the reach of clean: [1-9][0-9]*", "the reach of comment: [1-9][0-9]*", "the reach of doc: [1-9][0-9]*", "the reach of finally: [1-9][0-9]*", "the reach of function: [1-9][0-9]*", "the reach of hash: [1-9][0-9]*", "the reach of orelse: [1-9][0-9]*", "the reach of string: [1-9][0-9]*"] }, false = "python no-again" },
+    { name = "a function defined 2 times in the else of an if is a fault", in = "python", claims = { matches = ["the python: [0-9]+ seeds, 0 fail", "the reach of again: [1-9][0-9]*", "the reach of branches: [1-9][0-9]*", "the reach of class: [1-9][0-9]*", "the reach of clean: [1-9][0-9]*", "the reach of comment: [1-9][0-9]*", "the reach of doc: [1-9][0-9]*", "the reach of finally: [1-9][0-9]*", "the reach of function: [1-9][0-9]*", "the reach of hash: [1-9][0-9]*", "the reach of orelse: [1-9][0-9]*", "the reach of string: [1-9][0-9]*"] }, false = "python no-orelse" },
+    { name = "a function defined 2 times in the finally of a try is a fault", in = "python", claims = { matches = ["the python: [0-9]+ seeds, 0 fail", "the reach of again: [1-9][0-9]*", "the reach of branches: [1-9][0-9]*", "the reach of class: [1-9][0-9]*", "the reach of clean: [1-9][0-9]*", "the reach of comment: [1-9][0-9]*", "the reach of doc: [1-9][0-9]*", "the reach of finally: [1-9][0-9]*", "the reach of function: [1-9][0-9]*", "the reach of hash: [1-9][0-9]*", "the reach of orelse: [1-9][0-9]*", "the reach of string: [1-9][0-9]*"] }, false = "python no-finally" },
+    { name = "a function defined in each branch of an if is no fault", in = "python", claims = { matches = ["the python: [0-9]+ seeds, 0 fail", "the reach of again: [1-9][0-9]*", "the reach of branches: [1-9][0-9]*", "the reach of class: [1-9][0-9]*", "the reach of clean: [1-9][0-9]*", "the reach of comment: [1-9][0-9]*", "the reach of doc: [1-9][0-9]*", "the reach of finally: [1-9][0-9]*", "the reach of function: [1-9][0-9]*", "the reach of hash: [1-9][0-9]*", "the reach of orelse: [1-9][0-9]*", "the reach of string: [1-9][0-9]*"] }, false = "python shared-first" },
+    { name = "a comment in a TOML or a YAML file is a fault, and a # in a string is not", in = "markup", claims = { matches = ["the markup: [0-9]+ seeds, 0 fail", "the reach of escaped: [1-9][0-9]*", "the reach of md-comment: [1-9][0-9]*", "the reach of toml-clean: [1-9][0-9]*", "the reach of toml-comment: [1-9][0-9]*", "the reach of triple: [1-9][0-9]*", "the reach of txt-clean: [1-9][0-9]*", "the reach of yml-clean: [1-9][0-9]*", "the reach of yml-comment: [1-9][0-9]*"] }, false = "markup no-markup" },
+    { name = "an escaped quote does not end a string of TOML", in = "markup", claims = { matches = ["the markup: [0-9]+ seeds, 0 fail", "the reach of escaped: [1-9][0-9]*", "the reach of md-comment: [1-9][0-9]*", "the reach of toml-clean: [1-9][0-9]*", "the reach of toml-comment: [1-9][0-9]*", "the reach of triple: [1-9][0-9]*", "the reach of txt-clean: [1-9][0-9]*", "the reach of yml-clean: [1-9][0-9]*", "the reach of yml-comment: [1-9][0-9]*"] }, false = "markup loose-quotes" },
+    { name = "a # in a string of 3 quotes is no comment", in = "markup", claims = { matches = ["the markup: [0-9]+ seeds, 0 fail", "the reach of escaped: [1-9][0-9]*", "the reach of md-comment: [1-9][0-9]*", "the reach of toml-clean: [1-9][0-9]*", "the reach of toml-comment: [1-9][0-9]*", "the reach of triple: [1-9][0-9]*", "the reach of txt-clean: [1-9][0-9]*", "the reach of yml-clean: [1-9][0-9]*", "the reach of yml-comment: [1-9][0-9]*"] }, false = "markup no-triple" },
+    { name = "a comment in a document is a fault", in = "markup", claims = { matches = ["the markup: [0-9]+ seeds, 0 fail", "the reach of escaped: [1-9][0-9]*", "the reach of md-comment: [1-9][0-9]*", "the reach of toml-clean: [1-9][0-9]*", "the reach of toml-comment: [1-9][0-9]*", "the reach of triple: [1-9][0-9]*", "the reach of txt-clean: [1-9][0-9]*", "the reach of yml-clean: [1-9][0-9]*", "the reach of yml-comment: [1-9][0-9]*"] }, false = "markup no-md" },
+    { name = "a comment in a YAML file is a fault", in = "markup", claims = { matches = ["the markup: [0-9]+ seeds, 0 fail", "the reach of escaped: [1-9][0-9]*", "the reach of md-comment: [1-9][0-9]*", "the reach of toml-clean: [1-9][0-9]*", "the reach of toml-comment: [1-9][0-9]*", "the reach of triple: [1-9][0-9]*", "the reach of txt-clean: [1-9][0-9]*", "the reach of yml-clean: [1-9][0-9]*", "the reach of yml-comment: [1-9][0-9]*"] }, false = "markup no-yml" },
+    { name = "a word that holds a retired word is no fault", in = "retired", claims = { matches = ["the retired: [0-9]+ seeds, 0 fail", "the reach of bare: [1-9][0-9]*", "the reach of case: [1-9][0-9]*", "the reach of clean: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of new: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*"] }, false = "retired no-bound" },
+    { name = "a retired word in any case is a fault", in = "retired", claims = { matches = ["the retired: [0-9]+ seeds, 0 fail", "the reach of bare: [1-9][0-9]*", "the reach of case: [1-9][0-9]*", "the reach of clean: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of new: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*"] }, false = "retired case-only" },
+    { name = "a retired word with no new word gives its text", in = "retired", claims = { matches = ["the retired: [0-9]+ seeds, 0 fail", "the reach of bare: [1-9][0-9]*", "the reach of case: [1-9][0-9]*", "the reach of clean: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of new: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*"] }, false = "retired no-new-text" },
+    { name = "a refused name in a longer name is no call", in = "calls", claims = { matches = ["the calls: [0-9]+ seeds, 0 fail", "the reach of clean: [1-9][0-9]*", "the reach of prefixed: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of spaced: [1-9][0-9]*"] }, false = "calls no-lookbehind" },
+    { name = "a refused name with spaces before its bracket is a call", in = "calls", claims = { matches = ["the calls: [0-9]+ seeds, 0 fail", "the reach of clean: [1-9][0-9]*", "the reach of prefixed: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of spaced: [1-9][0-9]*"] }, false = "calls no-space" },
+]
 
 [[case]]
-name = "a source of [check] refuse that is not fetched"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/refuse/project.toml"] }
-files = { "{case}/build/third_party/gaps/gaps.txt" = "wgpuInstanceWaitAny\n" }
-claims = { status = 1, has = ["gaps is not fetched as project.toml states: run fetch"] }
-false = { files = { "{case}/build/third_party/gaps/fetched.txt" = "0" } }
-
-[[case]]
-name = "a case file with a key 2 times is not TOML"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"] }
-files = { "{case}/tests/cases/twice.toml" = "[[case]]\nname = \"twice\"\nclaims = { status = 0, line = [\"a\"], line = [\"b\"] }\n" }
-claims = { status = 1, has = ["tests/cases/twice.toml:3: the case file is not TOML: "] }
-false = { files = { "{case}/tests/cases/twice.toml" = "[[case]]\nname = \"twice\"\nclaims = { status = 0, line = [\"a\", \"b\"] }\n" } }
-
-[[case]]
-name = "a folder of [test] cases outside the project stops the check"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}/inner"]
-files = { "{case}/inner/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\ncases = \"../elsewhere\"\n" }
-claims = { status = 1, has = ["[test] cases names ../elsewhere, which is outside the project"] }
-false = { files = { "{case}/inner/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\ncases = \"tests/elsewhere\"\n" } }
+name = "for each generated project, content.py checks the files of the project, its case files and its refused calls"
+run = ["{python}", "{root}/.toolchain/tests/data/content/rules.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0 }
+rows = [
+    { name = "a folder that [check] ignore names is not read", in = "project", claims = { matches = ["the project: [0-9]+ seeds, 0 fail", "the forced project: 0 faults", "the reach of bad-case: [1-9][0-9]*", "the reach of cases-checks: [1-9][0-9]*", "the reach of cases-tests: [1-9][0-9]*", "the reach of ignore: [1-9][0-9]*", "the reach of more: [1-9][0-9]*", "the reach of outside: [1-9][0-9]*", "the reach of refuse-nolist: [1-9][0-9]*", "the reach of refuse-none: [1-9][0-9]*", "the reach of refuse-ok: [1-9][0-9]*", "the reach of refuse-unfetched: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "project no-ignore" },
+    { name = "a file in tests is not read", in = "project", claims = { matches = ["the project: [0-9]+ seeds, 0 fail", "the forced project: 0 faults", "the reach of bad-case: [1-9][0-9]*", "the reach of cases-checks: [1-9][0-9]*", "the reach of cases-tests: [1-9][0-9]*", "the reach of ignore: [1-9][0-9]*", "the reach of more: [1-9][0-9]*", "the reach of outside: [1-9][0-9]*", "the reach of refuse-nolist: [1-9][0-9]*", "the reach of refuse-none: [1-9][0-9]*", "the reach of refuse-ok: [1-9][0-9]*", "the reach of refuse-unfetched: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "project no-tests" },
+    { name = "a retired word in the toolchain is not read", in = "project", claims = { matches = ["the project: [0-9]+ seeds, 0 fail", "the forced project: 0 faults", "the reach of bad-case: [1-9][0-9]*", "the reach of cases-checks: [1-9][0-9]*", "the reach of cases-tests: [1-9][0-9]*", "the reach of ignore: [1-9][0-9]*", "the reach of more: [1-9][0-9]*", "the reach of outside: [1-9][0-9]*", "the reach of refuse-nolist: [1-9][0-9]*", "the reach of refuse-none: [1-9][0-9]*", "the reach of refuse-ok: [1-9][0-9]*", "the reach of refuse-unfetched: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "project no-worded" },
+    { name = "the files that [check] unicode names may hold any character", in = "project", claims = { matches = ["the project: [0-9]+ seeds, 0 fail", "the forced project: 0 faults", "the reach of bad-case: [1-9][0-9]*", "the reach of cases-checks: [1-9][0-9]*", "the reach of cases-tests: [1-9][0-9]*", "the reach of ignore: [1-9][0-9]*", "the reach of more: [1-9][0-9]*", "the reach of outside: [1-9][0-9]*", "the reach of refuse-nolist: [1-9][0-9]*", "the reach of refuse-none: [1-9][0-9]*", "the reach of refuse-ok: [1-9][0-9]*", "the reach of refuse-unfetched: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "project no-unicode" },
+    { name = "a case file that is not TOML is a fault", in = "project", claims = { matches = ["the project: [0-9]+ seeds, 0 fail", "the forced project: 0 faults", "the reach of bad-case: [1-9][0-9]*", "the reach of cases-checks: [1-9][0-9]*", "the reach of cases-tests: [1-9][0-9]*", "the reach of ignore: [1-9][0-9]*", "the reach of more: [1-9][0-9]*", "the reach of outside: [1-9][0-9]*", "the reach of refuse-nolist: [1-9][0-9]*", "the reach of refuse-none: [1-9][0-9]*", "the reach of refuse-ok: [1-9][0-9]*", "the reach of refuse-unfetched: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "project no-cases" },
+    { name = "a folder of [test] cases outside the project stops the check", in = "project", claims = { matches = ["the project: [0-9]+ seeds, 0 fail", "the forced project: 0 faults", "the reach of bad-case: [1-9][0-9]*", "the reach of cases-checks: [1-9][0-9]*", "the reach of cases-tests: [1-9][0-9]*", "the reach of ignore: [1-9][0-9]*", "the reach of more: [1-9][0-9]*", "the reach of outside: [1-9][0-9]*", "the reach of refuse-nolist: [1-9][0-9]*", "the reach of refuse-none: [1-9][0-9]*", "the reach of refuse-ok: [1-9][0-9]*", "the reach of refuse-unfetched: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "project no-outside" },
+    { name = "a file of [check] refuse that is not there stops the check", in = "project", claims = { matches = ["the project: [0-9]+ seeds, 0 fail", "the forced project: 0 faults", "the reach of bad-case: [1-9][0-9]*", "the reach of cases-checks: [1-9][0-9]*", "the reach of cases-tests: [1-9][0-9]*", "the reach of ignore: [1-9][0-9]*", "the reach of more: [1-9][0-9]*", "the reach of outside: [1-9][0-9]*", "the reach of refuse-nolist: [1-9][0-9]*", "the reach of refuse-none: [1-9][0-9]*", "the reach of refuse-ok: [1-9][0-9]*", "the reach of refuse-unfetched: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "project no-list-check" },
+    { name = "an empty line of a file of [check] refuse names no call", in = "project", claims = { matches = ["the project: [0-9]+ seeds, 0 fail", "the forced project: 0 faults", "the reach of bad-case: [1-9][0-9]*", "the reach of cases-checks: [1-9][0-9]*", "the reach of cases-tests: [1-9][0-9]*", "the reach of ignore: [1-9][0-9]*", "the reach of more: [1-9][0-9]*", "the reach of outside: [1-9][0-9]*", "the reach of refuse-nolist: [1-9][0-9]*", "the reach of refuse-none: [1-9][0-9]*", "the reach of refuse-ok: [1-9][0-9]*", "the reach of refuse-unfetched: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "project no-blank" },
+    { name = "a source of [check] refuse that is not fetched stops the check", in = "project", claims = { matches = ["the project: [0-9]+ seeds, 0 fail", "the forced project: 0 faults", "the reach of bad-case: [1-9][0-9]*", "the reach of cases-checks: [1-9][0-9]*", "the reach of cases-tests: [1-9][0-9]*", "the reach of ignore: [1-9][0-9]*", "the reach of more: [1-9][0-9]*", "the reach of outside: [1-9][0-9]*", "the reach of refuse-nolist: [1-9][0-9]*", "the reach of refuse-none: [1-9][0-9]*", "the reach of refuse-ok: [1-9][0-9]*", "the reach of refuse-unfetched: [1-9][0-9]*", "the reach of retired: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "project no-fetched" },
+]
