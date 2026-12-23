@@ -245,16 +245,14 @@ def placed(rewrite, broken):
 
 def apart(rewrite, home, broken, seeds):
     rewrite = placed(rewrite, broken)
-    tool = str(Path(rewrite.__file__).parent / 'locks.py')
-    reach, wrong = 0, []
+    locks, reach, wrong = rewrite.locks, 0, []
     for seed in seeds:
         jobs, keys = drawn_keys(rewrite, home, seed)
-        held = sorted({'trees.' + key[-2:] for key in keys})
-        helpers = [subprocess.Popen([sys.executable, tool, str(place), '60'] + held, stdin=subprocess.PIPE,
-                                    stdout=subprocess.PIPE, text=True)
+        # The holds are handles of their own in this process. A lock of the system refuses a second handle too, so
+        # each hold stands for another run, with no process to start.
+        handles = [locks.opened('trees.' + key[-2:], place) for key in keys
                    for place in (home / 'another' / 'trees' / 'locks', home / 'locks', home / 'tmp' / 'mc23t-locks')]
-        for helper in helpers:
-            helper.stdout.readline()
+        handles = [handle for handle in handles if locks.took(handle) or os.close(handle)]
         before, said = len(list(home.glob('count.txt.*'))), io.StringIO()
 
         def run():
@@ -266,9 +264,8 @@ def apart(rewrite, home, broken, seeds):
         while thread.is_alive() and 'waits for' not in said.getvalue() and time.monotonic() - start < 30:
             time.sleep(0.05)
         waited = 'waits for' in said.getvalue()
-        for helper in helpers:
-            helper.stdin.close()
-            helper.wait()
+        for handle in handles:
+            locks.gave(handle)
         thread.join()
         dumped = len(list(home.glob('count.txt.*'))) - before
         reach += len(keys)
