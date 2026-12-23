@@ -22,6 +22,7 @@ rows = [
     { name = "a call of a name that only ends with a writer is no call of the writer", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of prefixed: [1-9][0-9]*"] }, false = "no-boundary" },
     { name = "a message that no document quotes gives its fault", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of unquoted: [1-9][0-9]*"] }, false = "no-quote-check" },
     { name = "a call of a function that is not a writer gives no message", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of other-call: [1-9][0-9]*"] }, false = "any-name" },
+    { name = "a quote after a backslash in a string does not end the string", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of lone-quote: [1-9][0-9]*"] }, false = "no-backslash-skip" },
     { name = "the line of a message counts from 1", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of unwritten: [1-9][0-9]*", "the reach of unquoted: [1-9][0-9]*"] }, false = "line-from-0" },
 ]
 

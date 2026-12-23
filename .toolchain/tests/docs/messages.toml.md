@@ -5,9 +5,9 @@ The group `messages` checks `.toolchain/tools/messages.py`.
 The first case is a rule case and a table: `.toolchain/tests/data/messages/rules.py <root> <seeds>`. Each line of its input is a mode, and each row runs 1 mode.
 It runs `check_messages` of `messages.py` in its own process, on files in memory: `ours` gives the files of the project, and `config_of` gives `[test] writers` and `[messages] own` of 6.
 For each seed, it makes 24 projects with xorshift. A project has some of the writers `say`, `warn` and `note`, or none, and 1 to 3 files of `src/a.c`, `src/b.c`, `include/g.h`, `tests/t.c` and `src/n.txt`.
-A file holds 1 to 3 calls of a writer, of `puts` or of a name that ends with a writer, at times with no string. A format is words, conversions, `%%`, quotes, a backslash before `t`, `n` or a quote, and parentheses, at times with a new line in it or at its end, in 1 to 3 strings.
+A file holds 1 to 3 calls of a writer, of `puts` or of a name that ends with a writer, at times with no string. A format is words, conversions, `%%`, quotes, a backslash before `t`, `n` or a quote, a quote before a parenthesis, and parentheses, at times with a new line in it or at its end, in 1 to 3 strings.
 The output of the cases and the documents `readme.md`, `docs/extern`, `docs/usage` and `docs/other` hold some of the messages, with texts for the conversions, at times with a changed word. At times the output is not there, and at times `mine` leaves out `src/b.c`.
-The first call of the first 2 projects of each seed has a format of 6 own characters, and of 5.
+The first 2 projects of each seed are forced: the writer `say`, the file `src/a.c`, the output of the cases, and no `mine`. Their first call is `say` with a string, with a format of 6 own characters, and of 5.
 
 The rule: `check_messages` writes the faults of `.toolchain/docs/messages.py.md` in the order of the files and the calls, and the count. It matches each message as *The format* tells, with a matcher of `rules.py` and not a regular expression.
 For each mode, it writes `seed <n>: the messages: <fault>` for each project that breaks the rule. Then it writes `the reach of <kind>: <n>`, the count of the projects of each kind, and `the messages: <n> seeds, <n> fail`.
@@ -20,6 +20,7 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part 
 | `few-own`, `own-limit` | A format of fewer than 6 own characters, or of 6. |
 | `conversion`, `percent` | A format with a conversion, or with `%%`. |
 | `backslash-n`, `backslash-quote` | A format with a backslash before `n`, or before a quote. |
+| `lone-quote` | A format with 1 quote and then a parenthesis. |
 | `extern-doc`, `usage-doc` | A message that only a document of `docs/extern`, or of `docs/usage`, quotes. |
 | `no-writers`, `include`, `mine`, `prefixed` | No writers, a message in `include`, a file that `mine` leaves out, and a call of a name that ends with a writer. |
 | `other-call` | A call of a function that is not a writer, in a file that the check reads. |
@@ -43,6 +44,7 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part 
 | `no-boundary` | A name that ends with a writer is a writer. |
 | `no-quote-check` | No check of the documents. |
 | `any-name` | Each function is a writer. |
+| `no-backslash-skip` | A backslash in a string does not keep the next quote in the string. |
 | `line-from-0` | The line of a message counts from 0. |
 
 The other cases write a small project into `{case}/p` with `files`. In this document, each path of the small project starts with `{case}/p`.
