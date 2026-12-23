@@ -68,6 +68,8 @@ So `system_read` keeps each `-D` and `-U` of a name with a leading `_`, or of a 
 It keeps the names in `mc23t-names-<digest>.txt` beside `lib`, in the folder of zig in the build folder. The digest is of `scan.py`.
 A run writes a temporary file, then renames it. On Windows, the rename fails while another run reads the file. Then the run keeps the names that it made.
 
+A read of the file can fail for the same cause. Then the run scans the headers again.
+
 The threads of 1 run share 1 read under `NAMED`.
 It removes the files of the names of an older `scan.py`.
 
@@ -101,7 +103,7 @@ A header of the system out of zig, for example of a macOS SDK, is not in the nam
 | `macro_named(flag, files, memo)` | Tells if a file names the macro of a `-D` or `-U`, or can make it with `##`. |
 | `read_files(starts, dirs, memo, embeds)` | Gives the files that the scans of the starts read, with no file that they only embed or probe: *The scan*. |
 | `digest(path, memo)` | Gives the SHA-256 of a file, from `facts` if the run read it, else from its bytes only. |
-| `names_kept(lib)` | Gives the names of the headers of zig from the kept file, or scans them and keeps them: *The headers of zig*. |
+| `names_kept(lib)` | Gives the names of the headers of zig from the kept file, or scans them and keeps them. A failed read scans too: *The headers of zig*. |
 
 | `system_names(zig)` | Gives the names of the headers of a zig, 1 on each line, or `None` with no such headers: *The headers of zig*. |
 | `system_read(flag, zig)` | Tells if a header of zig can read the macro of a `-D` or `-U`: *The headers of zig*. |
