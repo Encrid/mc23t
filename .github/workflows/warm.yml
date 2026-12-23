@@ -41,9 +41,11 @@ jobs:
           path: |
             build/zig-cache
             build/trees
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-${{ matrix.target }}-${{ github.sha }}
-          restore-keys: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**', '.toolchain/tools/**') }}-${{ matrix.target }}-
+          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}-${{ hashFiles('.toolchain/tools/**') }}-${{ github.sha }}
+          restore-keys: |
+            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}-${{ hashFiles('.toolchain/tools/**') }}-
+            zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}-
       - name: Fetch
         run: python project.py fetch
       - name: Build
-        run: python project.py build --target ${{ matrix.target }}
+        run: python project.py test --build --target ${{ matrix.target }}
