@@ -70,7 +70,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `filled_items(items, values)` | Replaces the variables of each filled item, as `expanded` does, and drops each other item. |
 | `named_files(steps, mine, root, out, given)` | Gives each file that a filled argument of a step names, after the program, from the folder of `cwd`. A step with `cwd` gets `rooted` values. It gives a file of `given` with no other test, and skips the files in `{out}`. |
 | `artifact_step(plan, index, makers, values, staging, memo)` | Gives the steps of the graph for one artifact: *The graph*. |
-| `run_graph(values, steps, root, out)` | Writes the graph, if it changed, and runs `zig build` on it. |
+| `run_graph(values, steps, out)` | Writes the graph, if it changed, and runs `zig build` on it. |
 | `results_of(done)` | Writes the messages of each step, copies the files of `beside`, and gives the outputs of each artifact. |
 
 ## build
@@ -94,9 +94,7 @@ The command `build` and the command `pack` build only the shippable artifacts. S
 
 The caches of zig are the variables `ZIG_GLOBAL_CACHE_DIR` and `ZIG_LOCAL_CACHE_DIR` of the environment.
 The commands of the steps and of the cases get them too.
-When the cache is in the folder of the project, each variable is a path from that folder, since each step runs there.
-Thus an archive that zig makes names its members with no folder of the machine. Else each variable is a whole path.
-A step with `cwd` gets whole paths: *Steps*.
+Each variable is a whole path, so a zig that runs in another folder, as a step with `cwd` does, writes no cache there.
 
 `tools` stops if a program is not there: `the tool <name> is not at <path>`.
 
@@ -271,7 +269,7 @@ Its value is the output path of the artifact. An artifact's `defines` splices `{
 
 The step `each` of the kind runs once for each source, as its own step of the graph.
 `{object}` is `{work}/<number>.o`, and `{deps}` is the same path with `.d` in place of `.o`. `<number>` is the place of the source, from 0.
-Each of these paths is from the root when `{out}` is in the root, as the caches of zig are. Thus an archive names its members with no folder of the machine.
+Each of these paths is from the root when `{out}` is in the root. Thus an archive names its members with no folder of the machine.
 `{objects}` then gives the objects in the same order.
 
 ## Steps
@@ -281,7 +279,7 @@ A step with a key that `KEYS['step']` does not have stops the tool.
 `copy` and `rename` take their paths from the root.
 
 With `cwd`, `run` runs in that folder, with the whole paths of `.toolchain/docs/project.toml.md`, *[kinds.\<kind\>]*.
-`graphed` gives `zig build` the caches of zig as whole paths, thus each step gets them so. A path from the root names a different folder in `cwd`.
+`graphed` gives `zig build` the caches of zig, which are whole paths, so each step gets them.
 `do` stops if the folder is not there: `<folder> is not there, and a step of <name> runs in it`.
 
 A `section` step adds a custom section of WebAssembly to the end of the output.

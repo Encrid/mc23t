@@ -220,7 +220,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{roo
 [[case]]
 name = "a zig that runs in another folder writes no cache of zig there"
 run = ["{python}", "{root}/.toolchain/tests/data/build/cache_cwd.py", "{root}/.toolchain/tools", "{root}", "{case}", "kept"]
-claims = { status = 0, line = ["the caches are whole paths: yes", "the compile ends with 0", "the caches of zig in the other folder: none"] }
+claims = { status = 0, line = ["the compile ends with 0", "the caches of zig in the other folder: none"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/build/cache_cwd.py", "{root}/.toolchain/tools", "{root}", "{case}", "relative"] }
 
 [[case]]
