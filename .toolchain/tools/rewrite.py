@@ -323,7 +323,7 @@ def tree_key(root, command, memo):
     if missing:
         die('the dump of %s needs %s, and it is not there' % (command[-1], missing[0].as_posix()))
     hits = [scan.reached(one, dirs, memo, embeds) for one in starts]
-    if None in hits:
+    if None in hits or scan.unscannable(starts, dirs, flags, memo, embeds):
         text = scan.facts(starts[0], memo)[1]
         return UNSCANNED + hashlib.sha256(OWN + '\0'.join(command[:at] + command[at + 2:]).encode() + text).hexdigest()
     files = tuple(sorted({path for one in hits for path in one}))

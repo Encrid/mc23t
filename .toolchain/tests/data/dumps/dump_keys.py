@@ -6,6 +6,7 @@ import importlib
 import io
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,9 @@ print('{"id": "0x1", "kind": "TranslationUnitDecl", "inner": []}')
 '''
 SOURCE = '#include "a.h"\nint one(void) { return A_VALUE; }\n'
 PASTED = '#define MADE(x) x##_SUFFIX\nint made(void) { return MADE(X); }\n'
-MACRO = '#define NAME "a.h"\n#include NAME\nint one(void) { return A_VALUE; }\n'
+MACRO = '#define HEADER "a.h"\n#define NAME HEADER\n#include NAME\nint one(void) { return A_VALUE; }\n'
+LITERAL = 'const char *glob = "/*";\n#define NAME "a.h"\n#include NAME\n/* end */\nint one(void) { return A_VALUE; }\n'
+UNSET = '/*\n#define USER_H OTHER_H\n*/\n#ifdef USER_H\n#include USER_H\n#endif\nint one(void) { return 1; }\n'
 
 
 def prepared(home):
@@ -31,6 +34,8 @@ def prepared(home):
     (home / 'src' / 'a.c').write_text(SOURCE, encoding='utf-8')
     (home / 'src' / 'p.c').write_text(PASTED, encoding='utf-8')
     (home / 'src' / 'm.c').write_text(MACRO, encoding='utf-8')
+    (home / 'src' / 'l.c').write_text(LITERAL, encoding='utf-8')
+    (home / 'src' / 'u.c').write_text(UNSET, encoding='utf-8')
     (home / 'other').mkdir()
     (home / 'stub.py').write_text(STUB, encoding='utf-8')
     os.environ.update(STUB_COUNT=str(home / 'count.txt'), MC23T_LOCKS=str(home / 'locks'))
@@ -85,13 +90,83 @@ def neutral(rewrite, home, broken):
 
 
 def unscanned(rewrite, home, broken):
-    if broken:
+    if broken == 'values':
+        rewrite.scan = replaced(rewrite.scan, '    return any(not set(values_of(',
+                                '    return False and any(not set(values_of(')
+    elif broken:
         kept = rewrite.kept_tree
         rewrite.kept_tree = lambda root, folder, key, line: kept(root, folder, key.removeprefix(rewrite.UNSCANNED),
                                                                  line)
     jobs = [('src/m.c', command(home, 'src/m.c', '-DONE'))]
     made(rewrite, home, jobs)
-    return 'an include of a macro makes its tree again in each run: %s' % (
+    return 'an include of a macro of no literal file makes its tree again in each run: %s' % (
+        'yes' if made(rewrite, home, jobs) == 2 else 'no')
+
+
+def literal(rewrite, home, broken):
+    if broken == 'quotes':
+        rewrite.scan.COMMENT = re.compile(rb'((?!))|/\*.*?\*/|//[^\n]*', re.S)
+    elif broken:
+        rewrite.scan.values_of = lambda name, path, memo: []
+    jobs = [('src/l.c', command(home, 'src/l.c', '-DONE'))]
+    made(rewrite, home, jobs)
+    kept = made(rewrite, home, jobs) == 1
+    (home / 'inc' / 'a.h').write_text('#define A_VALUE 2\n', encoding='utf-8')
+    return 'an include of a macro of a literal file keeps its tree until the file changes: %s' % (
+        'yes' if kept and made(rewrite, home, jobs) == 2 else 'no')
+
+
+def unset(rewrite, home, broken):
+    if broken:
+        rewrite.scan.COMMENT = re.compile(rb'((?!))')
+    jobs = [('src/u.c', command(home, 'src/u.c', '-DONE'))]
+    made(rewrite, home, jobs)
+    return 'an include of a macro that no file defines, also in a comment, keeps its tree: %s' % (
+        'yes' if made(rewrite, home, jobs) == 1 else 'no')
+
+
+def given(rewrite, home, broken):
+    if broken:
+        rewrite.scan = replaced(rewrite.scan, '    if names.keys() & {one.group()',
+                                '    if False and names.keys() & {one.group()')
+    return 'an include of a macro that a -D gives makes its tree again in each run: %s' % (
+        'yes' if made_twice(rewrite, home, '-DUSER_H="a.h"') == 2 else 'no')
+
+
+def function(rewrite, home, broken):
+    if broken:
+        rewrite.scan = replaced(rewrite.scan, 'given = [WORD.match(flag[2:].encode())',
+                                "given = [WORD.fullmatch(flag[2:].split('=', 1)[0].encode())")
+    return 'an include of a macro that a -D with parameters gives makes its tree again in each run: %s' % (
+        'yes' if made_twice(rewrite, home, '-DUSER_H(x)=x') == 2 else 'no')
+
+
+def made_twice(rewrite, home, define):
+    jobs = [('src/u.c', command(home, 'src/u.c', define))]
+    made(rewrite, home, jobs)
+    return made(rewrite, home, jobs)
+
+
+def twice(rewrite, home, broken):
+    if broken:
+        every = rewrite.scan.located_in
+        rewrite.scan.located_in = lambda name, places, memo: sorted(every(name, places, memo))
+    (home / 'other' / 'a.h').write_text('#define A_VALUE 3\n', encoding='utf-8')
+    one = command(home, 'src/l.c', '-DONE')
+    two = one[:2] + ['-I' + (home / 'other').as_posix()] + one[2:]
+    three = one[:3] + ['-I' + (home / 'other').as_posix()] + one[3:]
+    return 'an include of a macro of a literal file in 2 folders keeps a tree for each order of the folders: %s' % (
+        'yes' if made(rewrite, home, [('src/l.c', two), ('src/l.c', three)]) == 2 else 'no')
+
+
+def precompiled_again(rewrite, home, broken):
+    if broken:
+        rewrite.scan = replaced(rewrite.scan, '    if any(flag.startswith(PRECOMPILED) for flag in flags):',
+                                '    if False:')
+    line = command(home, 'src/a.c', '-DONE')
+    jobs = [('src/a.c', line[:2] + ['-include-pch', 'a.pch'] + line[2:])]
+    made(rewrite, home, jobs)
+    return 'a flag -include-pch makes its tree again in each run: %s' % (
         'yes' if made(rewrite, home, jobs) == 2 else 'no')
 
 
@@ -426,7 +501,8 @@ def modes(rewrite, home, broken):
 
 
 KINDS = {'variants': variants, 'pasted': pasted, 'header': header, 'again': again, 'waits': waits,
-         'neutral': neutral, 'unscanned': unscanned, 'code': code,
+         'neutral': neutral, 'unscanned': unscanned, 'literal': literal, 'unset': unset, 'given': given,
+         'function': function, 'twice': twice, 'pchagain': precompiled_again, 'code': code,
          'ordered': ordered, 'reversed': reversed_pair, 'keyed': keyed, 'shared': shared, 'eachless': eachless,
          'apart': apart, 'removed': removed, 'touched': touched, 'ticks': ticks, 'unkept': unkept,
          'missing': missing, 'modes': modes, 'precompiled': precompiled}
@@ -447,7 +523,8 @@ def main():
         rewrite = importlib.import_module('rewrite')
         print('row %d:' % (number + 1), flush=True)
         given = (seeds,) if kind in SEEDED else ()
-        found = KINDS[kind](rewrite, home, bool(rest), *given)
+        found = KINDS[kind](rewrite, home, rest[0] if rest else '', *given)
+
         print(found, flush=True)
         print('row %d done' % (number + 1), flush=True)
         print('', flush=True)

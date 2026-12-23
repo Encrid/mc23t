@@ -12,6 +12,8 @@ zig runs with its local cache in `<build>/keys/zig-cache`, so the folder of a jo
 A text writes the place of the job as `<home>`, as `<home/>` with forward slashes, and as `<home\>` with doubled backslashes.
 The digest reads each file with the same marks, so 2 places of 1 job give 1 digest.
 The store keeps no text of a failed run of zig.
+Only the first seed draws the kind `pch`, since each place of a job needs a precompiled header of its own.
+The kind `pch` keeps its precompiled header in `<build>/keys/pch`, by the place and the bytes of `pre.h`. Thus the header has the same bytes in each run, and the store finds its texts.
 
 The safety claim: the tree that `kept_tree` serves for the second job has the text of the second job.
 The promises of `rewrite.py.md`: a change that the key does not count serves the kept tree, and a change of `rewrite.py` dumps again.
@@ -44,8 +46,13 @@ A cut of the scan serves a tree of another text. A cut that counts more breaks a
 | a scan blind to embed serves a tree of another text | `embed` sees no `#embed`, so the edit of an embedded file keeps the key. | `kept`. |
 | a scan blind to an embed folder serves a tree of another text | `embeddir` reads no `--embed-dir` folder, so `#embed <blob.bin>` and `__has_embed` find no file. | `kept`. |
 | a key with no digest of an embed probe serves a tree of another text | `probesize` hashes only the files of `#embed`. The edge `empty` of `embed` tests `__has_embed(<empty.bin>) == __STDC_EMBED_EMPTY__`, then edits `empty.bin`. | `kept`. |
+| a scan that finds no value of a macro serves a tree of another text | `literal` makes `values_of` find no value. The edge `other` of `macro` edits `named.h`, the literal file of `NAMED`. | `kept`. |
+| a comment strip that reads a comment mark in quotes serves a tree of another text | `quoted` reads no text in quotes. The source of the edge `other` of `macro` has `"/*"` before the `#define`, and a comment after it, so the define is in a comment. | `kept`. |
+| a key blind to a define flag of a macro serves a tree of another text | `given` sees no `-D` of a macro of an `#include`. The edge `given` of `macro` has `-DNAMED="given.h"`, then edits `given.h`. | `kept`. |
+| a key blind to a precompiled header serves a tree of another text | `pch` reads no `-include-pch`. With `-E`, clang includes the header that the precompiled header was made from. The kind `pch` edits that header `pre.h`, and keeps `pre.pch`. | `kept`. |
 | a key with no rewrite.py breaks a promise | `own` keeps 1 `OWN` for each `rewrite.py`. | `kept`. |
 | a key that counts each define breaks a promise | `defines` makes `macro_used` take each `-D`. | `kept`. |
 | a key that counts each flag breaks a promise | `counted` makes `key_counted` take each flag. | `kept`. |
+| a scan that finds no comment breaks a promise | `comments` finds no comment. The edge `unset` of `macro` defines `UNSET_H` only in a comment, and edits a file that no job reads. The key is then in `UNSCANNED`. | `kept`. |
 
 Each row of a cut also claims that each kind reaches its edges.

@@ -15,7 +15,16 @@ The case states the seeds 1 to 4. Only the row of the kind `apart` reads them: e
 | 2 variants with the same flags make 1 tree | 2 jobs that differ only by a `-D` that no file names make 1 tree. | `macro_used` takes each `-D`. |
 | a macro that a paste can make keeps a tree for each value | A `-D` that a `##` can make keeps 2 trees for 2 values. | `pastes` finds no paste. |
 | 2 artifacts that differ by a folder and by flags of the code make 1 tree | A second `-I`, `-fvisibility=` and `-falign-functions=` make no second tree. | `key_counted` takes each flag. |
-| an include of a macro makes its tree again in each run | The key of an `#include` of a macro is in `UNSCANNED`, so a second run dumps it again. | The prefix of `UNSCANNED` is cut from the key. |
+| an include of a macro of no literal file makes its tree again in each run | `src/m.c` defines `NAME` as `HEADER`, a value that is no file name. The key is in `UNSCANNED`, so a second run dumps it again. | The prefix of `UNSCANNED` is cut from the key. |
+| an include of a macro with another value in a file makes its tree again in each run | The same claim for `src/m.c`. | A text replace in `scan.py` reads no other value of the macro in the files of the scan. |
+| an include of a macro of a literal file keeps its tree until the file changes | `src/l.c` defines `NAME` as `"a.h"`. A second run reads the kept tree, and a change of `inc/a.h` makes a new tree. | `values_of` finds no value. |
+| a comment mark in quotes hides no define of a macro of a literal file | The same claim. `src/l.c` has the text `"/*"` before the `#define`, and a comment after it. | `COMMENT` reads no text in quotes, so the define is in a comment. |
+| an include of a macro that no file defines keeps its tree | `src/u.c` defines `USER_H` only in a comment. A second run reads the kept tree. | `COMMENT` finds no comment, so the file defines the macro as `OTHER_H`. |
+| an include of a macro that a flag gives makes its tree again in each run | The job of `src/u.c` has `-DUSER_H="a.h"`. The key is in `UNSCANNED`. | A text replace in `scan.py` sees no `-D` of the macro. |
+| an include of a macro that a flag with parameters gives makes its tree again in each run | The job of `src/u.c` has `-DUSER_H(x)=x`. The key is in `UNSCANNED`. | A text replace in `scan.py` takes the name up to the `=`, with the parameters. |
+| an include of a macro of a literal file in 2 folders keeps a tree for each order of the folders | `inc` and `other` both hold `a.h`. 2 jobs of `src/l.c` with the 2 orders of the folders make 2 trees. | `located_in` sorts the files, so the key loses the order. |
+| a flag -include-pch makes its tree again in each run | A job with `-include-pch a.pch` has a key in `UNSCANNED`. | A text replace in `scan.py` reads no precompiled header. |
+
 | a change of rewrite.py makes a new tree | A new `OWN` makes the tree again. | `OWN` stays the same. |
 | a changed header behind an -isystem header of its name first in the command makes a new tree | `-isystem other` comes before `-I inc` in the command, so the scan finds `other/a.h` first. A change of `inc/a.h` makes a new tree. clang reads `-I` before `-isystem`, so the claim holds for the order of the command only. | `located_in` gives only the first match. |
 | a header of 1 name in 2 folders keeps a tree for each order of the folders | 2 jobs with the folders `inc` and `other` in 2 orders make 2 trees. The key holds the files of each name in the order of the folders. | The 2 jobs have 1 order. |
