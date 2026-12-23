@@ -9,6 +9,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+CONFLICTS = ('conflict', 'conflict-whitespace', 'pick-no-edit', 'pick-m', 'merge-no-edit', 'merge-edit')
 SAID = ('the description starts with', 'no fault in', 'not checked', 'is gone', 'may be kept', 'more than 1 line')
 
 
@@ -72,7 +73,7 @@ def editor(case, lines):
     return dict(os.environ, GIT_EDITOR='"%s" "%s"' % (Path(sys.executable).as_posix(), script.as_posix()))
 
 
-def conflicted(repo, mode):
+def sides(repo):
     git(repo, 'branch', 'side')
     (repo / 'x.txt').write_text('one\n', encoding='utf-8')
     git(repo, 'add', '-A')
@@ -82,6 +83,9 @@ def conflicted(repo, mode):
     git(repo, 'add', '-A')
     git(repo, 'commit', '-q', '-m', 'fix(test): make the change 2')
     git(repo, 'checkout', '-q', 'main')
+
+
+def conflicted(repo, mode):
     merged = mode.startswith('merge')
     git(repo, *(['merge', 'side'] if merged else ['cherry-pick', 'side']))
     (repo / 'x.txt').write_text('three\n', encoding='utf-8')
@@ -125,10 +129,15 @@ def main():
         folder = case / 'shared' if mode == 'outside' else repo / '.git' / 'kept_hooks'
         git(repo, 'config', 'core.hooksPath', str(folder))
         hook = folder / 'commit-msg'
-    if mode != 'none':
+    if mode in CONFLICTS:
+        sides(repo)
+    if mode not in ('none', 'good-none', 'bad-none'):
         fetched(root, repo)
     print('the hook after fetch: %s' % ('there' if hook.is_file() else 'missing'))
-    if mode in ('machine', 'machine-leaky'):
+    if mode in ('machine', 'machine-leaky', 'written', 'none', 'outside', 'inside'):
+        return
+    if mode in ('foreign', 'foreign-not'):
+        committed(repo, 'the checkout', 'let', 1)
         return
     if mode in ('again', 'again-edited'):
         before = stamp(hook)
@@ -149,7 +158,7 @@ def main():
     if mode in ('note', 'note-not'):
         committed(repo, 'the checkout', 'make', 1, ['-m', '# a note'] if mode == 'note' else [])
         return
-    if mode in ('conflict', 'conflict-whitespace', 'pick-no-edit', 'pick-m', 'merge-no-edit', 'merge-edit'):
+    if mode in CONFLICTS:
         conflicted(repo, mode)
         return
     if mode in ('strip', 'strip-not'):
@@ -189,9 +198,10 @@ def main():
             (other / '.toolchain' / 'tools' / 'commits.py').write_text('import sys\n', encoding='utf-8')
         committed(other, 'a worktree', 'let', 1)
         return
+    if mode not in ('good', 'good-none', 'bad', 'bad-none'):
+        sys.exit('hooked.py: no mode %s' % mode)
     for place, folder in (('the checkout', repo), ('a worktree', other)):
-        committed(folder, place, 'let', 1)
-        committed(folder, place, 'make', 2)
+        committed(folder, place, 'make' if mode.startswith('good') else 'let', 1)
 
 
 if __name__ == '__main__':
