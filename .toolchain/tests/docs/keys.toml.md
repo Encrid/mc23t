@@ -7,6 +7,7 @@ For each seed, the program draws pairs of dump commands over a small project of 
 Each pair changes 1 thing of 1 kind. A kind with 2 edges draws each edge: a change that the text shows, and a change that it does not.
 `kept_tree` keeps the tree of the first job, and serves the second job. The program cuts only the dump, which gives the text of `zig cc -E`.
 The program keeps each text of zig in `<build>/keys/oracle/<digest>.txt`. The digest is of the zig, its version, the command, and the path and the bytes of each file of the job.
+The store is `oracle.py`, which the shape rule also uses.
 Thus each world of `--break` and each later run reads the text, and runs zig only for a new job. The key under test is not in the digest.
 zig runs with its local cache in `<build>/keys/zig-cache`, so the folder of a job holds only the files of the job.
 A text writes the place of the job as `<home>`, as `<home/>` with forward slashes, and as `<home\>` with doubled backslashes.
@@ -23,6 +24,10 @@ The program counts its reach: for each kind, the pairs with the same text and wi
 Each row names a mode. Each mode other than `kept` cuts 1 part of the key.
 The rows share the drawn pairs and the texts of zig. Each mode keys the pairs with its own import of `rewrite.py` and `scan.py`, in a thread of its own.
 A cut of the scan serves a tree of another text. A cut that counts more breaks a promise, and serves no tree of another text.
+
+A mode that claims a tree of another text stops at the seed that gives it, once each kind reached its edges.
+`kept`, `own`, `defines`, `counted` and `comments` run each seed, since they also claim that no tree has another text.
+The trees of each mode are its own, so the program takes no lock. The group `dumps` checks the locks of `kept_tree`.
 
 | Row | Claim | False variant |
 | --- | --- | --- |
