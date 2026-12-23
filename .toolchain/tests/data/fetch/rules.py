@@ -9,6 +9,8 @@ import os
 import shutil
 import sys
 import tarfile
+import types
+import urllib.error
 import zipfile
 from pathlib import Path
 
@@ -67,7 +69,31 @@ CUTS = {
     'no-maker': ('if found != digest:', 'if False:'),
     'append': ("'ab' if got.getcode() == 206 else 'wb'", "'ab'"),
     'no-stop': ('if now == had:', 'if now < had:'),
-    'keep-part': ('part.unlink()\n                die(', 'die('),
+    'keep-part': ('part.unlink()\n                if kept:', 'if kept:'),
+    'no-mirrors': ('if mirrors and not path.is_file():', 'if False:'),
+    'mirror-only': ('            any(mirrored(address,',
+                    '            return any(mirrored(address,'),
+    'no-shuffle': ('random.sample(lines, len(lines))', 'lines'),
+    'no-source': ("'%s/%s?source=%s' % (line, file, zig['source'])", "'%s/%s' % (line, file)"),
+    'mirror-trusted': ('    if digest_of(part) == digest:', '    if True:'),
+    'mirror-keep-bad': ('    part.unlink()\n    print(', '    print('),
+    'mirror-raises': ('except (urllib.error.HTTPError, ValueError):', 'except ValueError:'),
+    'mirror-restart': ('if not mirror_gives(url, part, had, fetch):', 'if not mirror_gives(url, part, 0, fetch):'),
+    'mirror-odd': ('except (urllib.error.HTTPError, ValueError):', 'except urllib.error.HTTPError:'),
+    'mirror-once': ('return had > 0 and mirrored(', 'return False and mirrored('),
+    'maker-once': ('        kept = size_of(part) > 0\n', '        kept = False\n'),
+    'maker-ever': ('                    kept = False\n', ''),
+    'refuse-whole': ('if error.code != 416 or not had:', 'if error.code != 416:'),
+    'no-rate': ('(spent > grace and size < rate * spent)', 'False'),
+    'no-grace': ('(spent > grace and size < rate * spent)', '(size < rate * spent)'),
+    'no-size': ('(most and size > most)', 'False'),
+    'end-late': ("if getattr(got, 'length', None) == 0:", 'if False:'),
+    'list-crash': ('        except OSError as error:', '        except KeyError as error:'),
+    'list-odd': (' and line.isascii()', ''),
+    'no-length': ("return not getattr(got, 'length', 0)", 'return True'),
+    'no-age': (" or time.time() - kept.stat().st_mtime > fetch['mirrors_age']:", ':'),
+    'always-list': ("if not kept.is_file() or time.time() - kept.stat().st_mtime > fetch['mirrors_age']:", 'if True:'),
+    'empty-list': (" and mirror_lines(part):", ':'),
     'no-mode': ('if member.external_attr >> 16 & 0o111:', 'if False:'),
     'trusted': ("filter='data')", "filter='fully_trusted')"),
     'no-keep': ('if wanted(member.name, keep)', 'if True'),
@@ -467,6 +493,7 @@ def archive_want(state, part, name, data, digest, present):
         return said('%s stops at %d bytes: run fetch again' % (name, len(part))), lines, \
             {name + '.part': part} if part else {}
     if real != digest:
+        lines += ['downloading %s from byte 0' % name] if part else []
         return said('%s is not what the maker publishes: its sha256 is %s' % (name, real)), lines, {}
     return None, lines, {name: data}
 
@@ -498,7 +525,7 @@ def archives(space, draw, where, number):
             raise Loops(len(tries))
         return real_download(*args)
     space['downloaded'] = counted
-    got, stop, _, err = called(space['shared_archive'], source.as_uri(), digest, folder, 5)
+    got, stop, _, err = called(space['shared_archive'], source.as_uri(), digest, folder, {'timeout': 5})
     space['downloaded'] = real_download
     faults = [] if stop == want else ['the stop is %r, not %r' % (stop, want)]
     faults += [] if want or (got and got.name == name) else ['it gives %r, not %s' % (got, name)]
@@ -506,6 +533,170 @@ def archives(space, draw, where, number):
     found = {key: value for key, value in tree_of(folder).items() if key != 'lock'}
     faults += [] if found == files else ['the folder holds %s, not %s' % (sorted(found), sorted(files))]
     return faults, kinds
+
+
+NOW = 2000000000
+LIMITS = {'timeout': 60, 'mirror_timeout': 10, 'mirror_rate': 100, 'mirror_size': 2000, 'mirrors_age': 86400}
+ZIG = {'mirrors': 'https://maker/list.txt', 'source': 'zig-fetch'}
+SENT = {'good': (64, 0), 'range': (64, 0), 'open': (64, 0), 'bad': (64, 0), 'short': (100, 0), 'short-bad': (100, 0),
+        'drop': (64, 0), 'drop-bad': (64, 0), 'slow': (50, 6), 'late': (700, 9), 'crawl': (700, 20), 'endless': (64, 0)}
+DROPS = {'drop': lambda data: data, 'drop-bad': lambda data: b'!' * len(data)}
+RANGES = ('range', *DROPS)
+WAYS = tuple(SENT) + ('error', 'gone', 'refuse', 'odd')
+RAISED = {'error': lambda url: urllib.error.HTTPError(url, 403, 'Forbidden', {}, None),
+          'refuse': lambda url: urllib.error.HTTPError(url, 416, 'Range', {}, None),
+          'gone': lambda url: urllib.error.URLError('timed out'), 'odd': lambda url: ValueError('Invalid IPv6 URL')}
+
+
+class Answer:
+    def __init__(self, clock, code, data, sent, length):
+        self.clock, self.code, self.data, self.sent, self.length = clock, code, data, sent, length
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def getcode(self):
+        return self.code
+
+    def read1(self, _):
+        step, wait = self.sent
+        block, self.data = self.data[:step], self.data[step:]
+        self.clock[0] += wait if block else 0
+        self.length = self.length if self.length is None else self.length - len(block)
+        return block
+
+
+class Net:
+    def __init__(self, sites, data):
+        self.sites, self.data, self.clock, self.asked = sites, data, [0], []
+
+    def urlopen(self, asked, timeout):
+        start, url = int(asked.headers.get('Range', 'bytes=0-')[6:-1]), asked.full_url
+        self.asked.append((url, start, timeout))
+        if len(self.asked) > 60:
+            raise Loops(len(self.asked))
+        way, data = self.sites.get(url, 'gone'), self.data
+        if isinstance(way, bytes):
+            return Answer(self.clock, 200, way, (64, 0), len(way))
+        if way in RANGES and start >= len(data):
+            way = 'refuse'
+        if way in RAISED:
+            raise RAISED[way](url)
+        if way == 'range' and start:
+            return Answer(self.clock, 206, data[start:], SENT[way], len(data) - start)
+        if way in DROPS:
+            whole = DROPS[way](data)[start:]
+            return Answer(self.clock, 206 if start else 200, whole[:250], SENT[way], len(whole))
+        body = {'bad': b'!' * len(data), 'short': data[:100], 'short-bad': b'!' * 100, 'endless': b'?' * 9999}
+        return Answer(self.clock, 200, body.get(way, data), SENT[way],
+                      None if way in ('open', 'endless') else len(data))
+
+
+def site_model(way, part, data):
+    if way == 'refuse' or (way in RANGES and len(part) >= len(data)):
+        return bool(part), part
+    if way in RAISED:
+        return False, part
+    if way in DROPS:
+        got = part + DROPS[way](data)[len(part):][:250]
+        return len(got) == len(data), got
+    ends = {'short': data[:100], 'slow': data[:100], 'short-bad': b'!' * 100, 'endless': b'?' * 2048}
+    if way in ends:
+        return False, ends[way]
+    return True, b'!' * len(data) if way == 'bad' else part + data[len(part):] if way == 'range' else data
+
+
+def mirror_model(ways, part, data, maker, sent):
+    asked = []
+    for url, way in ways:
+        again = True
+        while again:
+            asked.append((url, len(part), LIMITS['mirror_timeout']))
+            done, got = site_model(way, part, data)
+            if done and got == data:
+                return asked, 'mirror', got
+            again, part = done and len(part) > 0, b'' if done else got
+    kept = len(part) > 0
+    while True:
+        asked.append((maker, len(part), LIMITS['timeout']))
+        done, part = site_model(sent, part, data)
+        if done and (part == data or not kept):
+            return asked, 'maker' if part == data else 'wrong', part
+        kept, part = kept and not done, b'' if done else part
+
+
+def mirror_lists(draw, where, number, kinds):
+    names = ['https://m%d/zig' % at for at in range(next(draw) % 5)]
+    state, sent = ('none', 'young', 'old', 'stuck')[number % 4], pick(draw, ('list', 'list', 'error', 'page'))
+    kept = ['https://k%d' % at for at in range(1 + next(draw) % 3)] if state in ('young', 'old') else []
+    if kept:
+        (where / 'zig-mirrors.txt').write_text('\n'.join(kept) + '\n', encoding='ascii')
+        os.utime(where / 'zig-mirrors.txt', (NOW - (100 if state == 'young' else 90000),) * 2)
+    if state == 'stuck':
+        (where / 'zig-mirrors.txt').mkdir()
+        kinds |= {'list-stuck'} if sent == 'list' and names else set()
+    page = ''.join(name + '\n' for name in names) + 'https://m\u00e9\n' if sent == 'list' else '<html> no list </html>'
+    asks = state != 'young'
+    used = names if asks and state != 'stuck' and sent == 'list' and names else kept
+    kinds |= {'list-' + state} if state != 'stuck' else set()
+    kinds |= {'list-bad'} if state == 'old' and used is kept else set()
+    kinds |= {'list-odd'} if used is names else set()
+    return used, asks, 'error' if sent == 'error' else page.encode('utf-8')
+
+
+def net_called(space, net, call):
+    kept = {key: space[key] for key in ('urllib', 'time', 'random')}
+    space['urllib'] = types.SimpleNamespace(error=urllib.error, request=types.SimpleNamespace(
+        Request=kept['urllib'].request.Request, urlopen=net.urlopen))
+    space['time'] = types.SimpleNamespace(monotonic=lambda: net.clock[0], time=lambda: NOW)
+    space['random'] = types.SimpleNamespace(sample=lambda items, count: items[::-1][:count])
+    try:
+        return called(space['shared_archive'], *call)
+    finally:
+        space.update(kept)
+
+
+def mirror_kinds(ways, asked, end, used):
+    urls = [url for url, _, _ in asked]
+    kinds = {'way-' + way for url, way in ways if url in urls} | {{'maker': 'fallback'}.get(end, end)}
+    kinds |= {'order'} if len(used) > 1 else set()
+    kinds |= {'resume'} if any(had for _, had, _ in asked) else set()
+    kinds |= {'again'} if any(urls.count(url) > 1 for url, _ in ways) else set()
+    return kinds | ({'maker-again'} if end == 'maker' and [had for url, had, _ in asked if url == urls[-1]][1:].count(0) else set())
+
+
+def mirrors(space, draw, where, number):
+    fresh(where)
+    kinds, name, maker = set(), 'zig-%d.zip' % (next(draw) % 9), 'https://maker/'
+    data = bytes(next(draw) % 256 for _ in range(300 + next(draw) % 300))
+    digest = hashlib.sha256(data).hexdigest()
+    used, asks, page = mirror_lists(draw, where, number, kinds)
+    ways = [('%s/%s?source=zig-fetch' % (line, name), pick(draw, WAYS)) for line in reversed(used)]
+    part = pick(draw, (b'', b'', data[:150], b'xyz'))
+    sent = pick(draw, ('range', 'range', 'drop', 'drop-bad'))
+    asked, end, whole = mirror_model(ways, part, data, maker + name, sent)
+    kinds |= mirror_kinds(ways, asked, end, used)
+    net = Net(dict(ways, **{maker + name: sent, ZIG['mirrors']: page}), data)
+    folder, fetch = fresh(where / digest), dict(LIMITS, archives=where.as_posix())
+    if part:
+        (folder / (name + '.part')).write_bytes(part)
+    call = (maker + name, digest, folder, fetch)
+    got, stop, _, _ = net_called(space, net, call + (lambda: space['mirrors_of'](ZIG, fetch, name),))
+    want = ([(ZIG['mirrors'], 0, LIMITS['mirror_timeout'])] if asks else []) + asked
+    wrong = said('%s is not what the maker publishes: its sha256 is %s' % (name, hashlib.sha256(whole).hexdigest()))
+    right = (None, wrong) if end == 'wrong' else (folder / name, None)
+    faults = [] if (got, stop) == right else ['it gives %r and the stop %r' % (got, stop)]
+    faults += [] if net.asked == want else ['it asks for %r, not for %r' % (net.asked, want)]
+    files = {key: value for key, value in tree_of(folder).items() if key != 'lock'}
+    faults += [] if files == ({} if end == 'wrong' else {name: data}) else [
+        'the folder holds %s, not only the right archive' % sorted(files)]
+    if end == 'wrong':
+        return faults, kinds
+    again = called(space['shared_archive'], *call, lambda: 1 // 0)[1]
+    return faults + ([] if again is None else ['an archive that is there asks for the mirrors: %s' % again]), kinds
 
 
 class Recorded(type(Path())):
@@ -650,8 +841,8 @@ def found(space, draw, where, number):
     return faults, kinds
 
 
-RULES = {'patches': patches, 'sources': sources, 'archives': archives, 'unpack': unpack, 'found': found}
-SAMPLES = {'patches': 32, 'sources': 6, 'archives': 8, 'unpack': 8, 'found': 8}
+RULES = {'patches': patches, 'sources': sources, 'archives': archives, 'unpack': unpack, 'found': found, 'mirrors': mirrors}
+SAMPLES = {'patches': 32, 'sources': 6, 'archives': 8, 'unpack': 8, 'found': 8, 'mirrors': 12}
 
 
 def checked(space, rule, seeds, work, first=False):
