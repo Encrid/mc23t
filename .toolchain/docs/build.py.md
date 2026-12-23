@@ -59,6 +59,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `makers_of(artifact, mine, makers, index)` | Gives the earlier step that makes each file that an artifact reads. It stops if no earlier step makes one. |
 | `missing_of(kind, mine, makers)` | Gives the files that an artifact links, and the ones that are not there. It stops if the kind has no `unlinked` steps. |
 | `compile_steps(kind, mine, inputs, index, values, root)` | Gives the step of the graph that compiles each source of an artifact, and the objects of the steps. |
+| `own_modules()` | Gives the path of `build.py` and of each module of `.toolchain/tools` that it imports, and that they import in turn. |
 | `artifact_step(plan, index, makers, values, staging)` | Gives the steps of the graph for one artifact: *The graph*. |
 | `run_graph(values, steps, root, out)` | Writes the graph, if it changed, and runs `zig build` on it. |
 | `results_of(done)` | Writes the messages of each step, copies the files of `beside`, and gives the outputs of each artifact. |
@@ -124,6 +125,9 @@ The graph has these steps:
 
 A file of `link` or of `shipped_archives` that a different artifact of the build makes is the output of the step of that artifact. Thus the step waits for it.
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
+
+In each step of 2, `build.py` is an input of the kind `file`. Each other module of `own_modules` is an input of the kind `input`.
+Thus a change of the code of the tools makes each step of 2 run again, also with a kept local cache of zig.
 
 `build.py --one` runs `build_one`. It does the steps of the kind in order with `do`, with `{output}` at the file that zig gives.
 With `[build] staged = true`, each step of 3 installs its output into `{out}/stage` in place of `{out}`.

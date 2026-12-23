@@ -187,3 +187,19 @@ The case `the free memory divides the jobs` needs a machine with 2 processors or
 | 2 artifacts of 1 part that make the same file are refused | `build.py` on `same_file` stops: `the artifacts same.txt of alpha, same.txt of alpha make the same file same.txt`. | `--set second=other.txt`. |
 | 2 test artifacts of 2 parts that make the same file are refused | `test.py --build` on `same_file`, with `second=other.txt` and `probe=probe.txt`, stops: `the artifacts probe.txt of alpha, probe.txt of beta make the same file probe.txt`. | `probe` keeps its default. |
 | 2 shipped artifacts of 2 parts can make the same file | `test.py --build` on `same_file` with `second=other.txt` builds 6 artifacts, `shared.txt` of each part among them. | `second` keeps `same.txt`, so the build stops. |
+
+## The modules of the tools
+
+The last case is a rule case and a table: `.toolchain/tests/data/build/modules.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.
+For each seed, it makes 2 folders of tools with xorshift: `build.py` and 2 to 6 other modules, each with `import <module>` or `from <module> import x` of some others, a module of the library and a module that is not there.
+The rule `the modules`: `own_modules`, run with `__file__` in that folder, gives `build.py` and each module that `build.py` reaches through imports, and no other.
+The rule `the step of an artifact`: the step of `build.py --one` for an artifact takes the real `build.py` as an argument of the kind `file`, and each other module of `own_modules` as an input.
+It writes `seed <n>: the modules: <fault>` and `the step of an artifact: <fault>` for each fault, then `the reach of <kind>: <n>` for `depth`, `from` and `tools`, and the 2 counts of faults.
+The input of each row is `kept`. Its false input cuts 1 part of `build.py`, and `modules.py` writes `the cut <mode> finds no text of build.py to change` if that part is gone.
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `no-from` | `own_modules` does not follow `from <module> import`. |
+| `no-depth` | `own_modules` follows only the imports of `build.py`. |
+| `text-tool` | The step takes `build.py` as text, so zig does not hash its bytes. |
+| `no-inputs` | The step takes no other module as an input. |
