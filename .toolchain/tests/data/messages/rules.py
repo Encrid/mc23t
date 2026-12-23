@@ -10,7 +10,7 @@ from pathlib import Path
 MASK = (1 << 64) - 1
 WRITERS = ('say', 'warn', 'note')
 WORDS = ('the', 'file', 'is', 'gone', 'not', 'there', 'name', 'part', '=', '"q"',
-         'C:\\tmp', 'C:\\new', 'a\\"b', '(x)', ':)')
+         'C:\\tmp', 'C:\\new', 'a\\"b', '(x)', ':)', '")')
 CONVERSIONS = ('%s', '%d', '%5.2f', '%lu', '%-3x', '%zu')
 FORCED = [['%s', 'gone.'], ['%d', 'gone']]
 DOCS = ('readme.md', 'docs/extern/p.md', 'docs/usage/p.md', 'docs/other/p.md')
@@ -34,6 +34,7 @@ CUTS = {'no-concat': ("r'%s(?:\\s*%s)*' % (LITERAL, LITERAL)", 'LITERAL'),
         'no-boundary': ("r'\\b(?:%s)\\s*\\('", "r'(?:%s)\\s*\\('"),
         'no-quote-check': ('if not re.search(wanted, quoted):', 'if False:'),
         'any-name': ("'|'.join(map(re.escape, writers))", "'\\\\w+'"),
+        'no-backslash-skip': ("i += 1 if c == '\\\\' else 0", 'i += 0'),
         'line-from-0': ("text.count('\\n', 0, m.start()) + 1", "text.count('\\n', 0, m.start())")}
 
 
@@ -74,6 +75,7 @@ def message(draw, kinds, forced=None):
     kinds |= {'percent'} if '%%,' in tokens else set()
     kinds |= {'backslash-n'} if 'C:\\new' in tokens else set()
     kinds |= {'backslash-quote'} if 'a\\"b' in tokens else set()
+    kinds |= {'lone-quote'} if '")' in tokens else set()
     text = ' '.join(tokens)
     if next(draw) % 3 == 0:
         middle = next(draw) % (len(tokens) + 1)
@@ -141,17 +143,20 @@ def instance(draw, text, quote):
 def project(draw, forced):
     kinds, files, calls = set(), {}, []
     writers = [name for name in WRITERS if next(draw) % 3] if next(draw) % 8 else []
+    writers = ['say'] if forced else writers
     kinds |= set() if writers else {'no-writers'}
     paths = sorted({pick(draw, ('src/a.c', 'src/b.c', 'include/g.h', 'tests/t.c', 'src/n.txt'))
                     for _ in range(1 + next(draw) % 3)})
+    paths = ['src/a.c'] if forced else paths
     said, docs = [], {doc: ['# p', ''] for doc in DOCS if next(draw) % 2}
     for path in paths:
         lines = ['#include "g.h"', 'void say(const char *format, ...);']
         for number in range(1 + next(draw) % 3):
             writer = pick(draw, writers + ['puts', 'my_' + pick(draw, WRITERS)]) if writers else pick(draw, WRITERS)
+            writer = 'say' if forced and number == 0 else writer
             text, tokens = message(draw, kinds, forced if number == 0 else None)
             lines += [''] * (next(draw) % 2)
-            if next(draw) % 6 == 0:
+            if next(draw) % 6 == 0 and not (forced and number == 0):
                 lines.append('%s(text);' % writer)
             else:
                 calls.append((path, sum(one.count('\n') + 1 for one in lines) + 1, writer, text.strip()))
@@ -162,9 +167,9 @@ def project(draw, forced):
                 docs[pick(draw, sorted(docs))].append(instance(draw, text.strip(), True))
         files['/p/' + path] = '\n'.join(lines) + '\n'
     files.update({'/p/' + doc: '\n'.join(lines) + '\n' for doc, lines in docs.items()})
-    if next(draw) % 12:
+    if next(draw) % 12 or forced:
         files['/o/said.txt'] = '\n'.join(said) + '\n'
-    mine = None if next(draw) % 4 else 'src/b.c'
+    mine = None if next(draw) % 4 or forced else 'src/b.c'
     return {'writers': writers, 'files': files, 'calls': calls, 'mine': mine}, kinds
 
 
