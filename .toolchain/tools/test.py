@@ -938,16 +938,19 @@ def had(config, values, need):
     return bool(found) and (need == 'llvm' or values.get('home') == SANITIZED)
 
 
-def narrowed(case, text):
-    if 'rows' not in case or text in case['name']:
-        return case if text in case['name'] else None
-    rows = [row for row in case['rows'] if text in row['name']]
+def narrowed(case, texts):
+    if any(text in case['name'] for text in texts):
+        return case
+    rows = [row for row in case.get('rows', []) if any(text in row['name'] for text in texts)]
     return dict(case, rows=rows) if rows else None
 
 
-def chosen(groups, text):
-    found = [(group, [one for one in (narrowed(case, text) for case in cases) if one]) for group, cases in groups]
-    return [(group, cases) for group, cases in found if cases] or die('no case has %s in its name' % text)
+def chosen(groups, texts):
+    for text in texts:
+        if not any(narrowed(case, [text]) for _, cases in groups for case in cases):
+            die('no case has %s in its name' % text)
+    found = [(group, [one for one in (narrowed(case, texts) for case in cases) if one]) for group, cases in groups]
+    return [(group, cases) for group, cases in found if cases]
 
 
 def part_of_group(config, group):
@@ -1137,10 +1140,14 @@ def given(args):
     GIVEN.update(masks=args.masks, seeds=args.seeds)
 
 
+def options():
+    return shared.arguments(('-k', str, 'append'), ('--copies', int), ('--rounds', int), ('--workers', int),
+                            ('--masks', str), ('--seeds', int), broken='--break', toolchain='--toolchain',
+                            branches='--branches', leaks='--leaks', built='--build')
+
+
 def main():
-    args = shared.arguments('-k', ('--copies', int), ('--rounds', int), ('--workers', int), ('--masks', str),
-                            ('--seeds', int), broken='--break', toolchain='--toolchain', branches='--branches',
-                            leaks='--leaks', built='--build')
+    args = options()
     given(args)
     if args.leaks and not args.built:
         return tallied(args)

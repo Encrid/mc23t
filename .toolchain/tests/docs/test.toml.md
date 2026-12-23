@@ -297,7 +297,7 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | --build with -k builds no fail tree for a case that states fail nowhere | `built_trees.py` on a copy of `fail/failed` with `picked.toml`, and `-k plain`: no tree, and the fail tree is missing. | No `-k`, as if `--build` took no notice of it: the case `failing` gets the fail tree. |
 | --build with -k builds the fail tree for a case that states fail only in its false variant | The same with `-k flipped`: `and the trees fail`, and the fail tree is there. | `-k plain`. |
 
-The table `the picks of a run` runs `picks.py`, a rule case with the seeds 1 to 4. Each row names a mode, and each mode other than `dumped` cuts 1 text of a tool.
+The table `the picks of a run` runs `picks.py`, a rule case with the seeds 1 to 4. Each row names a mode, and each mode other than `dumped` and `picks` cuts 1 text of a tool.
 A cut is a text replace in the source of `test.py` or `rewrite.py`, which the program then runs. If the text is not there, the program writes a line that says so, and the claim fails.
 
 The dump rule: each seed draws a project of 2 parts, with programs that take their sources from 1 pool, and 1 archive.
@@ -306,8 +306,21 @@ It draws the programs that the picked cases run, and forces 2 programs that no c
 The jobs must dump each source of the picked programs and of the archive, and no other source. Each source must have the parts of each artifact of the whole project that compiles it.
 The reach is the count of the dropped sources, and of the sources that get a part from a program that no case runs.
 
+The pick rule: each seed draws groups of cases and tables, and 8 runs of options: only `-k`, only `--group`, or both.
+Each `-k` is a word of a name, or the mark `c<n>` of 1 case. With `--group`, each `-k` comes from a name of a named group.
+Each seed also forces 1 run with 2 named groups and a `-k` from each, and the same run with the `-k` `none`.
+`options` of `test.py` reads the command line of each run, and `chosen_groups` picks the cases.
+`--group` keeps only the named groups. In the kept groups, a case is picked whole if its name holds a `-k`. Else a table keeps the rows whose name holds a `-k`.
+With no `-k`, each case of the kept groups stays. A `-k` that no name of the kept groups holds stops the run: `no case has <text> in its name`.
+The reach is the count of the picks that only a later `-k` makes, of the names outside the named groups that a `-k` holds, and of the runs with `none`.
+
 | Row | Claim | False variant |
 | --- | --- | --- |
 | a run with picked cases dumps only the sources that they need, with the parts of each artifact | The dump rule holds in each seed, and both reaches are 1 or more. | `whole`. |
 | a run that dumps each artifact breaks the dump rule | `whole`: `changed` gives `write` the whole configuration, as it did. The jobs dump the sources of the programs that no case runs. | `dumped`. |
 | a dump with the parts of the picked artifacts only breaks the dump rule | `parts`: `dump_jobs` takes no part from the artifacts outside `dumped`. A shared source loses a part. | `dumped`. |
+| a case of the kept groups is picked if one of the -k is in its name | The pick rule holds in each seed, and each of its 3 reaches is 1 or more. | `first`. |
+| a pick by the first -k only breaks the pick rule | `first`: `chosen` reads only the first `-k`. | `picks`. |
+| a -k that keeps only its last value breaks the pick rule | `stored`: `options` reads `-k` with no `append`, as it did. | `picks`. |
+| a -k that picks outside the named groups breaks the pick rule | `wide`: with `-k`, `chosen_groups` keeps each group, also with `--group`. | `picks`. |
+| a run that goes on past a -k that no name holds breaks the pick rule | `quiet`: `chosen` does not stop for such a `-k`. | `picks`. |
