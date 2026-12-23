@@ -4,7 +4,7 @@ The group `dumps` checks the kept trees and the dump phase of `.toolchain/tools/
 Its case is a table. It runs `dump_keys.py` of `.toolchain/tests/data/dumps`, and the program answers each row.
 
 For each row, the program makes a project in a folder of the case, with the headers in `inc` and `other`.
-A short Python program stands in for zig. For each dump, it writes a new file `count.txt.<pid>.<time>`, and gives an empty tree.
+A short Python program stands in for zig. For each dump, it writes a new file `count.txt.<uuid>`, and gives an empty tree.
 So the count of these files tells how many trees the run made, also when 2 dumps run at the same time. The locks of the row are in a folder of the case.
 The temporary folder of the row is `tmp` of the case, so the locks of the machine are in `tmp/mc23t-locks`.
 Each row names a kind. A second word cuts 1 part of `rewrite.py`, or changes the input, so the claim must fail.
@@ -16,7 +16,7 @@ Each row names a kind. A second word cuts 1 part of `rewrite.py`, or changes the
 | 2 artifacts that differ by a folder and by flags of the code make 1 tree | A second `-I`, `-fvisibility=` and `-falign-functions=` make no second tree. | `key_counted` takes each flag. |
 | an include of a macro makes its tree again in each run | The key of an `#include` of a macro is in `UNSCANNED`, so a second run dumps it again. | The prefix of `UNSCANNED` is cut from the key. |
 | a change of rewrite.py makes a new tree | A new `OWN` makes the tree again. | `OWN` stays the same. |
-| a changed header behind an -isystem header of its name makes a new tree | `other/a.h` comes first through `-isystem`, and a change of `inc/a.h` makes a new tree. | `located_in` gives only the first match. |
+| a changed header behind an -isystem header of its name first in the command makes a new tree | `-isystem other` comes before `-I inc` in the command, so the scan finds `other/a.h` first. A change of `inc/a.h` makes a new tree. clang reads `-I` before `-isystem`, so the claim holds for the order of the command only. | `located_in` gives only the first match. |
 | a header of 1 name in 2 folders keeps a tree for each order of the folders | 2 jobs with the folders `inc` and `other` in 2 orders make 2 trees. | `FOLDERS` is empty. |
 | a changed header makes a new tree | A change of `inc/a.h` makes a new tree. | `reached` gives only the source. |
 | a second run with no change dumps nothing | A second run reads the kept tree. | `kept_tree` dumps each time. |
