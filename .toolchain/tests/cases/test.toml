@@ -219,11 +219,11 @@ claims = { status_not = 0, has = ["bytes: differs", "a\uFFFDb", "not as written:
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/not_text.toml"] } }
 
 [[case]]
-name = "a case that does not end in time"
+name = "a program that ignores the interrupt of its script fails, at its limit or by its claim"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/late/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/late.toml"] }
-claims = { status_not = 0, has = ["late: did not end in 2 seconds", "not as written: late"] }
-false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/late.toml"] } }
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/late/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/deaf.toml"] }
+claims = { status_not = 0, line = ["deaf: did not end in 2 seconds", "deaf ends: differs", "test.py: not as written: deaf, deaf ends"] }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/deaf.toml"] } }
 
 [[case]]
 name = "a rule of the tests"
@@ -1132,14 +1132,14 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/test/worlds.py", "{ro
 name = "a false row that crashes with no answer fails, and does not pass"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--break"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/crash_row.toml"] }
-claims = { status_not = 0, has = ["the row a, made false: has no answer: the command ended at this row"] }
+claims = { status_not = 0, has = ["the row a, made false: has no answer: crashed: the program python"] }
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/crash_row.toml"] } }
 
 [[case]]
 name = "a row has no answer when the command crashes after it"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/crash_last.toml"] }
-claims = { status_not = 0, line = ["the row a: has no answer: the command ended at this row"] }
+claims = { status_not = 0, has = ["the row a: has no answer: crashed: the program python"] }
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/crash_last.toml"] } }
 
 [[case]]
