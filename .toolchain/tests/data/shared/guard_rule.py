@@ -26,6 +26,7 @@ CUTS = {'no-level': ('    lowered()\n    here = Path(__file__).resolve().parent\
         'through-links': ("change + ['/Q']", "change + ['/T', '/Q']"),
         'no-temp': ('        os.environ.update(TMP=str(kept), TEMP=str(kept), TMPDIR=str(kept))\n', ''),
         'any-link': ('        if linked:', '        if False:'),
+        'any-folder': ('    if Path(__file__).resolve().is_relative_to(Path(folder).resolve()):', '    if False:'),
         'no-proof': (PROOF, '    if False:')}
 STOP = 'Windows does not refuse a write into'
 CHANGES = ('a removed file', 'a removed tree', 'a renamed tree', 'a changed file', 'a new file', 'a new folder',
@@ -57,7 +58,7 @@ def changed(change, at, own):
             raise PermissionError
 
 
-def child(mode, work, opened):
+def child(mode, work, state):
     # The guard of this process can never be taken back, so each mode has a process of its own.
     text = (HERE / 'guard.py').read_text(encoding='utf-8')
     if mode in CUTS:
@@ -65,8 +66,10 @@ def child(mode, work, opened):
     guard = types.ModuleType('guard')
     guard.__file__ = str(HERE / 'guard.py')
     exec(compile(text, guard.__file__, 'exec'), guard.__dict__)
-    if opened:
+    if state == 'opened':
         guard.lowered = lambda: None
+    if state == 'held':
+        guard.__file__ = str(work / 'inside' / 'guard.py')
     guard.guarded(work / 'inside', work / 'store')
     for change, _, _, at in json.loads((work / 'inside' / 'jobs.json').read_text(encoding='utf-8')):
         try:
@@ -110,8 +113,8 @@ def planned(work, seeds, reach):
     return jobs, wants
 
 
-def ran(mode, work, opened=''):
-    return subprocess.run([sys.executable, str(Path(__file__)), 'child', mode, str(work), opened], capture_output=True,
+def ran(mode, work, state=''):
+    return subprocess.run([sys.executable, str(Path(__file__)), 'child', mode, str(work), state], capture_output=True,
                           text=True)
 
 
@@ -145,6 +148,9 @@ def judged(mode, work, seeds, reach):
     if 'is also the file of another folder' not in ran(mode, work).stderr:
         faults.append('a program with a hard link in its folder goes on')
     double.unlink()
+    # A folder that holds the program: the child must stop before the label.
+    if 'holds the program itself' not in ran(mode, work, 'held').stderr:
+        faults.append('a program goes on with a folder that holds it')
     # A guard that does not hold: the child must stop before its first change, and leave no file of the proof.
     stopped = ran(mode, work, 'opened')
     if STOP not in stopped.stderr or 'did' in stopped.stdout or list(HERE.glob('guard-*.txt')):
@@ -190,6 +196,6 @@ def main():
 
 if __name__ == '__main__':
     if sys.argv[1] == 'child':
-        child(sys.argv[2], Path(sys.argv[3]), bool(sys.argv[4]))
+        child(sys.argv[2], Path(sys.argv[3]), sys.argv[4])
     else:
         main()

@@ -52,6 +52,9 @@ def refused(path):
 
 
 def low(folder):
+    # A folder that holds this program is a worktree, and no cut may write there.
+    if Path(__file__).resolve().is_relative_to(Path(folder).resolve()):
+        sys.exit('guard.py: %s holds the program itself, so no cut runs' % folder)
     # The owner of a folder does not always have the right to change its label, so the owner takes that right first.
     # The files in the folder take the 2 changes from it. The option /T must not be here: it goes through a link, and then
     # gives the label to the files outside.
