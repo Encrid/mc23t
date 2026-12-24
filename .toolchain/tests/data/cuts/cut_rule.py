@@ -240,8 +240,9 @@ def main():
     sys.path.insert(0, str(folder))
     import rewrite
     project(home)
-    # The guard refuses a write into the cache of the user, so zig gets one in the folder of the case.
+    # The guard refuses each write out of the folder of the case. zig needs a cache, and clang a folder for its own files.
     os.environ.update(dict.fromkeys(('ZIG_GLOBAL_CACHE_DIR', 'ZIG_LOCAL_CACHE_DIR'), str(home.parent / 'zig-cache')))
+    os.environ.update(dict.fromkeys(('TMP', 'TEMP', 'TMPDIR'), str(home.parent / 'tmp')))
     trees = dumps(rewrite, zig, home)
     for number, line in enumerate(sys.stdin):
         mode = line.strip()
