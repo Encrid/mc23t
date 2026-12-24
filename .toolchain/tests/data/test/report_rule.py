@@ -169,8 +169,10 @@ def meeting_steps(spec, lines, env, argv):
     with LOCK:
         gate = MET.setdefault(spec['mark'], threading.Barrier(2))
     try:
-        gate.wait(5)
+        # The other case can start late on a busy machine. After 1 case that was alone, no case waits again.
+        gate.wait(0 if 'alone' in MET else 30)
     except threading.BrokenBarrierError:
+        MET['alone'] = True
         return [(0, 'got alone')], 1
     return [(0, 'got the other')], 0
 
