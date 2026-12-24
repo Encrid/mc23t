@@ -10,6 +10,8 @@ A project has up to 4 parts. 1 of them has its folder in the folder of another o
 The groups are in the folders of the parts and out of them. A group is a plain one, has a list of patterns or is of the whole.
 The list holds up to 4 changed paths: sources, files of the configuration, case files, files of the toolchain, documents and the project file.
 
+A project for each kind of path has this path as its only change. It has each part, and 1 group is of the whole, so a lost kind changes the answer.
+
 Each third project is a repository, which the program writes with no call of git. Its last commit is the state before the change.
 There, the project file changes in a table of the checks or in a different one, the file of the failed calls changes, and 1 file is removed.
 
@@ -28,6 +30,11 @@ The rule: `scope.py` gives exactly the groups that test 1 of the paths, or it st
 | `no-toolchain` | A file of the toolchain names no group. |
 | `only-folders` | Only the folders of the toolchain count. |
 | `no-whole` | A project with no group of the whole has none. |
+| `no-toolchain-file` | `.toolchain/toolchain.toml` is a file as each other. |
+| `no-runtime` | The folder of the runtime is a folder as each other. |
+| `no-include` | A file in `include` has no part. |
+| `no-prose` | A change of the table `prose` counts. |
+| `no-style` | A change of the table `style` counts. |
 | `no-release` | The branch changes nothing. |
 | `untested` | Such a source names no group. |
 | `no-deleted` | A removed source stops the tool too. |

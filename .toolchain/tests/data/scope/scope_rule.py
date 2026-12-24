@@ -20,6 +20,11 @@ CUTS = {'each-part': (TOOL, "return built and part_of_path(settings, root, path)
         'no-code': (TOOL, "if group['code'] is not None:", 'if False:'),
         'no-toolchain': (TOOL, 'if not mine and (path.startswith(BUILT) or path in FILES):', 'if False:'),
         'only-folders': (TOOL, '(path.startswith(BUILT) or path in FILES)', 'path.startswith(BUILT)'),
+        'no-toolchain-file': (TOOL, "FILES = ('.toolchain/toolchain.toml', ", 'FILES = ('),
+        'no-runtime': (TOOL, "'.toolchain/tools/', '.toolchain/runtime/')", "'.toolchain/tools/')"),
+        'no-include': (TOOL, "TOPS = ('src/', 'include/', ", "TOPS = ('src/', "),
+        'no-prose': (TOOL, "'prose', 'style')", "'style')"),
+        'no-style': (TOOL, "'prose', 'style')", "'prose')"),
         'no-whole': (TOOL, ' or [group[\'name\'] for group in found]\n', '\n'),
         'no-release': (TOOL, "set(wholes) if into == settings['branches']['release'] else set()", 'set()'),
         'untested': (TOOL, 'if not mine and path.startswith(CODE) and not deleted(root, path, into):', 'if False:'),
@@ -41,14 +46,22 @@ CODE = ('src/', 'include/', 'tests/', 'tools/')
 CONFIG, FAIL, PROJECT = '.toolchain/config/', '.toolchain/config/fail.toml', '.toolchain/project.toml'
 TOOLCHAIN = ('.toolchain/tools/build.py', '.toolchain/runtime/start.c', '.toolchain/toolchain.toml', '.toolchain/graph.zig',
              'project.py')
+# The changes of the project file: the first 4 are tables of the checks.
+TABLES = {'check': '[check]\nwithout = ["cla"]\n', 'test': '[test]\ntimeout = 7\n',
+          **{one: '[[%s.exception]]\nrule = "F1"\npath = "a"\nwhy = "b"\n' % one for one in ('repeats', 'prose', 'style')}}
+# Each of these is the only changed path of 1 project.
+ALONE = (*TOOLCHAIN, 'include/a/x.c', 'tests/b/x.c', 'src/a/deep/x.c', 'tools/gen.c', CONFIG + 'two.toml', *TABLES)
 OTHER = ('readme.md', 'docs/src/a/x.c.md', '.github/workflows/ci.yml', '.toolchain/docs/build.py.md', '.toolchain/tests/cases/a.toml')
+# In these projects, the changed call has no caller but a longer name, or it has callers only.
+NAMES = {0: ('close_stores', 'my_free_store'), 9: ('close_stores', 'my_free_store'), 18: ('free_store',)}
 
 
 class Plan:
     # A project with its parts and groups. It knows which group tests which path.
-    def __init__(self, draw, reached):
-        self.draw, self.reached, self.files, self.groups, self.states = draw, reached, {}, [], {}
-        self.parts = [part for part in ('a', 'deep', 'b', 'c') if next(draw) % 3] if next(draw) % 4 else []
+    def __init__(self, draw, reached, alone):
+        # With alone, each part has 2 plain groups, and 1 group is of the whole, so each path names other groups.
+        self.draw, self.reached, self.files, self.groups, self.states, self.alone = draw, reached, {}, [], {}, alone
+        self.parts = [part for part in ('a', 'deep', 'b', 'c') if alone or next(draw) % 3] if alone or next(draw) % 4 else []
         reached += [] if self.parts else ['a project with no part']
         own = ''
         for part in self.parts:
@@ -62,19 +75,19 @@ class Plan:
 
     def two(self, own):
         # A file that states 2 parts belongs to neither.
-        if next(self.draw) % 3 == 0:
+        if self.alone or next(self.draw) % 3 == 0:
             self.files[CONFIG + 'two.toml'] = ''.join('[parts.%s]\nname = "%s"\nfolder = "%s"\n' % (one, one, one) for one in 'xy')
             self.parts += ['x', 'y']
         self.files[PROJECT] = HEAD + own
 
-    def grouped(self, kinds):
-        if next(self.draw) % 9 == 0:
+    def grouped(self, kinds, none):
+        if none:
             self.reached.append('a project with no group')
         else:
             for folder in ['', ''] + [FOLDERS[one] + '/' for one in self.parts]:
                 for name in ('one', 'two'):
-                    if next(self.draw) % 3:
-                        self.group(name=folder + name, kinds=kinds)
+                    if self.alone or next(self.draw) % 3:
+                        self.group(folder + name, ('whole' if folder + name == 'two' else 'plain',) if self.alone else kinds)
         self.files['tests/cases/none.toml'] = 'whole = true\n'
 
     def group(self, name, kinds):
@@ -127,14 +140,14 @@ class Plan:
         return PROJECT if kind == 'project' else rules.pick(self.draw, TOOLCHAIN if kind == 'toolchain' else OTHER)
 
 
-def changed_in(plan, draw, number, reached):
+def changed_in(plan, draw, number, reached, table=None):
     # A repository whose last commit is the state before the change. Gives what the change of the 2 special files means.
     # A project file with no change is a change of the checks too.
     before, meant = dict(plan.files), {'project': True}
-    if next(draw) % 4:
-        table, meant['project'] = rules.pick(draw, (('[[repeats.exception]]\nrule = "repeats"\npath = "a"\nwhy = "b"\n', True), ('[check]\nwithout = ["cla"]\n', True),
-                                                    ('[test]\ntimeout = 7\n', False), ('[test]\ntimeout = 8\n', False)))
-        plan.files[PROJECT] += '\n' + table
+    if table or next(draw) % 4:
+        table = table or rules.pick(draw, tuple(TABLES))
+        meant['project'] = table != 'test'
+        plan.files[PROJECT] += '\n' + TABLES[table]
         reached.append('a change of the project file: %s' % ('the checks' if meant['project'] else 'a different table'))
     calls = {'open_store': '"0"', 'close_store': '"1"'}
     before[FAIL] = '[fail.calls]\n' + ''.join('%s = %s\n' % one for one in calls.items())
@@ -146,7 +159,7 @@ def changed_in(plan, draw, number, reached):
     plan.files[FAIL] += '\n[fail.more]\nclose_store = "3"\n' if kind == 'a different table' else ''
     for name in ('src/a/x.c', 'src/y.c', 'include/b/x.c', 'tools/gen.c'):
         plan.files[name] = before[name] = 'int call(void) { return %s(); }\n' % rules.pick(
-            draw, ('close_stores', 'my_free_store') if number == 9 else ('free_store', 'close_store', 'close_stores', 'my_free_store'))
+            draw, NAMES.get(number, ('free_store', 'close_store', 'close_stores', 'my_free_store')))
     if kind != 'a different table':
         word = {'a new call': 'free_store', 'a changed call': 'close_store'}.get(kind, 'lost_store')
         meant['callers'] = [name for name, text in plan.files.items() if ' %s()' % word in text]
@@ -186,18 +199,22 @@ def wanted(plan, paths, into, meant, reached):
 
 
 def project(draw, number):
-    reached, meant = [], {}
-    plan = Plan(draw, reached)
+    reached, meant, alone = [], {}, ALONE[number] if number < len(ALONE) else None
+    number -= len(ALONE)
+    plan = Plan(draw, reached, alone or number % 9 == 0)
     # Each third project is a repository. In half of these, only a group with patterns or of the whole is there.
     kinds = {0: ('code', 'whole'), 1: ('plain', 'code')}.get(number % 6 if number % 9 else 2, ('plain',) * 3 + ('code', 'whole'))
-    plan.grouped(kinds)
-    if number % 3 == 0:
-        meant = changed_in(plan, draw, number, reached)
+    plan.grouped(kinds, not alone and number % 12 == 5)
+    if number % 3 == 0 and not alone or alone in TABLES:
+        meant = changed_in(plan, draw, number, reached, alone)
         reached.append('a project in a repository')
-    into = rules.pick(draw, ('dev', 'dev', 'main'))
-    paths = [plan.path() for _ in range((next(draw) % 4) if number % 3 else next(draw) % 2)]
+    into = 'dev' if alone else rules.pick(draw, ('dev', 'dev', 'main'))
+    paths = [] if alone else [plan.path() for _ in range((next(draw) % 4) if number % 3 else next(draw) % 2)]
     paths += [FAIL, PROJECT, meant['gone']][number // 3 % 3:][:1] if meant else rules.pick(
         draw, ([*plan.states], [one for one in plan.files if one.endswith('two.toml')], ['src/a/deep/x.c']))[:1]
+    if alone:
+        paths = [PROJECT if alone in TABLES else alone]
+        reached.append('only the change ' + alone)
     names, untested = wanted(plan, paths, into, meant, reached)
     reached += ['a pull request into ' + into] + ['an empty list'] * (not paths)
     lines = [' '.join('--group ' + name for name in names)] * bool(names)
@@ -210,4 +227,4 @@ def project(draw, number):
 
 
 if __name__ == '__main__':
-    checks.main('scope', project, CUTS, 24, False)
+    checks.main('scope', project, CUTS, 24 + len(ALONE), False)

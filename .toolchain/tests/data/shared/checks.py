@@ -29,7 +29,10 @@ def judged(tool, name, root, want, more=(), env=None):
     # A tool can write bytes too, so the output has a buffer.
     out = io.TextIOWrapper(io.BytesIO(), encoding='utf-8', newline='')
     sys.argv = [name + '.py', '--root', str(root), *(one.replace('{root}', str(root)) for one in more)]
-    with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {key: value.replace('{root}', str(root)) for key, value in (env or {}).items()}):
+    # The settings of the user change what git gives, for example the length of a hash.
+    env = {'GIT_CONFIG_GLOBAL': '{root}/none', 'GIT_CONFIG_NOSYSTEM': '1', **(env or {})}
+    env = {key: value.replace('{root}', str(root)) for key, value in env.items()}
+    with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, env):
         verdict, said = rules.stopped(tool.main)
     out.flush()
     text = out.buffer.getvalue().decode('utf-8')
@@ -42,12 +45,12 @@ def judged(tool, name, root, want, more=(), env=None):
     return ['%s %s in %s: more %r, less %r' % (*got[:2], root.name, *more)]
 
 
-def run_mode(name, tool, times, made, work, cut):
+def run_mode(name, tool, faults, made, work, cut):
     # A cut needs 1 project that fails, so its run ends there.
     reach, failed = {}, 0
     for seed, projects in made:
         digests.at(seed)
-        found = ['check runs %s.py %d times' % (name, times)] * (times != 1)
+        found = list(faults)
         for root, one in projects:
             if cut and (found or failed):
                 break
@@ -64,9 +67,9 @@ def run_mode(name, tool, times, made, work, cut):
     print('the rule of %s.py: %d seeds, %d fail' % (name, len(made), failed))
 
 
-def main(name, project, cuts, count=24, checked=True):
+def main(name, project, cuts, count=24, checked=True, unproved=None):
     # The arguments of the program: the root, the file of the seeds and the folder of the case. A tool that no check runs
-    # gives checked=False.
+    # gives checked=False. unproved gets the text of each tool, and gives the faults that no project of the rule has.
     guard.guarded(sys.argv[3])
     root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
@@ -87,6 +90,9 @@ def main(name, project, cuts, count=24, checked=True):
                 print('no cut has the name %s' % mode)
             tool, check = __import__(name), __import__('check')
             with contextlib.redirect_stdout(out):
-                run_mode(name, tool, check.TOOLS.count(name) if checked else 1, made, work, mode != 'kept')
+                times = check.TOOLS.count(name) if checked else 1
+                faults = ['check runs %s.py %d times' % (name, times)] * (times != 1)
+                faults += unproved(finder.text) if unproved else []
+                run_mode(name, tool, faults, made, work, mode != 'kept')
             told[mode] = out.getvalue()
         print('%srow %d done' % (told[mode], number), flush=True)
