@@ -21,6 +21,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `EXCEPTION` | The pattern of the line that opens an exception, for example `[[style.exception]]`. |
 | `TEMPS` | The variables that name the temporary folder. |
 | `OUTSIDE` | The tools that keep the variables of the user. |
+| `INSIDE` | Holds the call of `keep_inside`, so `copied.py` can compare it: `.toolchain/docs/copied.py.md`. No tool reads it. |
 
 ## Functions
 

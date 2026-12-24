@@ -6,7 +6,7 @@ import hashlib
 
 from shared import arguments, config_of, die, report
 
-TOOLS = '.toolchain/tools/'
+TOOLS, START = '.toolchain/tools/', 'project.py'
 WRITE = '[copied] %s: write the hash of the file, or a table with the hash of each name'
 GONE = '%s is not there, and [copied] lists it'
 CHANGED = '%s is not the text that the toolchain tests: take that text back, or bring the change to the toolchain'
@@ -17,6 +17,10 @@ BINDS = (*SHAPES, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)
 
 def sum_of(text):
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def path_of(name):
+    return name if name == START else TOOLS + name
 
 
 def body_of(text):
@@ -65,12 +69,12 @@ def copy_faults(root, name, listed):
     table = listed if isinstance(listed, dict) else {'': listed}
     if not table or not all(isinstance(one, str) for one in table.values()):
         return [WRITE % name]
-    path = root / TOOLS / name
+    path = root / path_of(name)
     if not path.is_file():
-        return [GONE % (TOOLS + name)]
+        return [GONE % path_of(name)]
     text = path.read_text(encoding='utf-8')
     parts = parts_of(text)[0] if isinstance(listed, dict) else {'': body_of(text)}
-    return [(CHANGED if part in parts else GONE) % (TOOLS + name + (': ' + part if part else ''))
+    return [(CHANGED if part in parts else GONE) % (path_of(name) + (': ' + part if part else ''))
             for part, stated in table.items() if part not in parts or sum_of(parts[part]) != stated]
 
 
@@ -89,12 +93,12 @@ def listed_of(root, asked):
         names.setdefault(file, set()).add(part)
     lines = []
     for file, wanted in sorted(names.items(), key=lambda one: ('' not in one[1], one[0])):
-        path = root / TOOLS / file
-        text = path.read_text(encoding='utf-8') if path.is_file() else die('--of: %s is not there' % (TOOLS + file))
+        path = root / path_of(file)
+        text = path.read_text(encoding='utf-8') if path.is_file() else die('--of: %s is not there' % path_of(file))
         parts, reads = parts_of(text)
         lost = sorted(wanted - {''} - set(parts))
         if lost:
-            die('--of: %s has no %s' % (TOOLS + file, ', '.join(lost)))
+            die('--of: %s has no %s' % (path_of(file), ', '.join(lost)))
         lines += ['"%s" = "%s"' % (file, sum_of(body_of(text)))] if '' in wanted else ['', '[copied."%s"]' % file] + [
             '%s = "%s"' % (name, sum_of(parts[name])) for name in sorted(closed(reads, wanted))]
     return ['[copied]'] + lines

@@ -153,8 +153,7 @@ def keep_inside(root=HERE):
     os.environ.update(dict.fromkeys(TEMPS, str(temp)))
 
 
-if Path(sys.argv[0]).name not in OUTSIDE:
-    keep_inside()
+INSIDE = Path(sys.argv[0]).name not in OUTSIDE and keep_inside()
 
 
 def known(table, what, where):

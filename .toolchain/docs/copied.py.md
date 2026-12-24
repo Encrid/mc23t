@@ -5,7 +5,7 @@ A project that takes over the toolchain has copies of its tools. The toolchain t
 
 ## The list
 
-The table `[copied]` of the configuration lists the copies, for example in the file `copied.toml` of `.toolchain/config`. A key is the name of a file of `.toolchain/tools`.
+The table `[copied]` of the configuration lists the copies, for example in the file `copied.toml` of `.toolchain/config`. A key is the name of a file of `.toolchain/tools`, or `project.py` for the file of that name in the root.
 
 - The value is the hash of the file, if the whole file is a copy.
 - Else the value is a table: each key is the name of a part, and its value is the hash of the part.
@@ -48,7 +48,7 @@ Run it in the tree of the toolchain that the project takes the text from.
 With a part, the list also has each part of the same file that this part reads, and each part that those read.
 It does not follow a name into a different file.
 
-`--of` stops on a name that it does not find: `--of: .toolchain/tools/<file> is not there`, or `--of: .toolchain/tools/<file> has no <names>`.
+`--of` stops on a name that it does not find: `--of: <path> is not there`, or `--of: <path> has no <names>`.
 
 ## The faults
 
@@ -65,6 +65,7 @@ It does not follow a name into a different file.
 | Function | Result |
 | --- | --- |
 | `sum_of(text)` | Gives the hash of a text. |
+| `path_of(name)` | Gives the path of the file of a key. |
 | `body_of(text)` | Gives the text of a file from its first line that is no comment. |
 | `own_nodes(node)` | Gives the nodes of a statement, without the inside of a function, a class, a `lambda` or a list. |
 | `places_of(node)` | Gives the targets of an assignment, or else the statement itself. |

@@ -49,7 +49,7 @@ CUTS = {'no-tmp': (SHARED, "TEMPS = ('TMP', 'TEMP', 'TMPDIR')", "TEMPS = ('TEMP'
         'no-folder': (SHARED, '    temp.mkdir(parents=True, exist_ok=True)\n', ''),
         'one-build': (SHARED, "root / build['folder'] / 'tmp'", "root / 'build' / 'tmp'"),
         'one-cache': (SHARED, "caches(root, build['cache'], ", "caches(root, 'build/zig-cache', "),
-        'not-alone': (SHARED, 'if Path(sys.argv[0]).name not in OUTSIDE:\n    keep_inside()', 'if False:\n    keep_inside()'),
+        'not-alone': (SHARED, 'INSIDE = Path(sys.argv[0]).name not in OUTSIDE and', 'INSIDE = False and'),
         'clean-too': (SHARED, "OUTSIDE = ('clean.py',)", 'OUTSIDE = ()'),
         'locks-of-the-run': (LOCKS, "or machine())", "or Path(os.environ.get('TMP', '.')) / 'mc23t-locks')"),
         'temp-of-the-run': (LOCKS, '    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SYSTEM) as key:\n',
