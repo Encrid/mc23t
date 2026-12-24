@@ -1,0 +1,13 @@
+[[case]]
+name = "deaf"
+run = ["{python}", "-c", "import signal, sys, time; signal.signal(signal.SIGINT, signal.SIG_IGN); print('ready', flush=True); time.sleep(9); sys.exit(1)"]
+script = [{ wait = "ready", signal = "interrupt" }]
+claims = { status = 0, line = ["got"] }
+false = { run = ["{python}", "-c", ""], script = [] }
+
+[[case]]
+name = "deaf ends"
+run = ["{python}", "-c", "import signal, sys, time; signal.signal(signal.SIGINT, signal.SIG_IGN); print('ready', flush=True); time.sleep(1); sys.exit(1)"]
+script = [{ wait = "ready", signal = "interrupt" }]
+claims = { status = 0, line = ["got"] }
+false = { run = ["{python}", "-c", ""], script = [] }
