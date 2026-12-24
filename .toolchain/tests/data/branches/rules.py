@@ -16,7 +16,7 @@ from pathlib import Path
 import units
 
 MASK = (1 << 64) - 1
-TOOLS = ('exceptions', 'scope', 'rewrite', 'branches', 'test')
+TOOLS = ('exceptions', 'scope', 'rewrite', 'unprobed', 'branches', 'test')
 COUNT = 32
 FORCED = 1 << 40
 OUTCOMES = {'true': 'no case makes this condition true', 'false': 'no case makes this condition false',
@@ -37,6 +37,8 @@ CUTS = {
     'no-decided-line': ('branches', '    if decided:\n        print(', '    if False:\n        print('),
     'decided-is-gap': ('branches', 'not in (DECIDES, unprobed.ELSEWHERE)]', '!= unprobed.ELSEWHERE]'),
     'elsewhere-is-gap': ('branches', 'not in (DECIDES, unprobed.ELSEWHERE)]', '!= DECIDES]'),
+    'foreign-other-target': ('unprobed', "row['kind'] == UNPROBED and row['foreign']", "row['foreign']"),
+    'each-foreign': ('unprobed', "row['kind'] == UNPROBED and row['foreign']", "row['kind'] == UNPROBED"),
     'no-elsewhere-line': ('branches', '    unprobed.tell(gaps)\n', ''),
     'no-file-fault': ('branches', 'unprobed.SAYS if row', 'MACRO if row'),
     'file-place': ('branches', "'%s: %s' % (fault[0], fault[3]) if fault[3] == unprobed.SAYS else ", ''),
@@ -302,7 +304,8 @@ def report_made(draw):
             gaps[path] = [{'kind': pick(draw, ('condition', 'case', 'function', 'decided')), 'line': line, 'col': col}
                           for line, col in spots(draw, 1 + next(draw) % 2, 50)]
         elif next(draw) % 4 == 0:
-            gaps[path] = [{'kind': pick(draw, ('unprobed', 'unprobed', 'elsewhere')), 'line': 0, 'col': 0}]
+            gaps[path] = [{'kind': pick(draw, ('unprobed', 'unprobed', 'elsewhere')), 'line': 0, 'col': 0,
+                           'foreign': next(draw) % 2 == 0}]
     every = outcomes_of(probes, hits)
     entries = [entry_made(draw, every, gaps) for _ in range(next(draw) % 4)]
     return {'probes': probes, 'hits': hits, 'gaps': gaps, 'entries': entries, 'system': SYSTEM,
@@ -353,6 +356,9 @@ def report_wanted(one):
     if other:
         lines.append('branches: files that only a different target compiles, and this run does not measure: %s'
                      % ', '.join(other))
+    strange = [path for path, (row, *_) in one['gaps'].items() if row['kind'] == 'unprobed' and row['foreign']]
+    if strange:
+        lines.append('branches: files of a different language, whose branches this run does not count: %d' % len(strange))
     lines += ['%s: %s' % (fault[0], FILE) if fault[3] == FILE else '%s:%d:%d: %s' % fault
               for fault in sorted(missed + macros)] + stale
     exempt = len(used) + len(covered)
@@ -372,6 +378,7 @@ def report_kinds(one, every, missed, macros, used, mays, stale, gapped):
              'macro-on-file': any(entry.get('side') == 'macro' and 'line' not in entry and fault[3] == FILE
                                   and fnmatch.fnmatch(fault[0], entry['path'])
                                   for entry in one['entries'] for fault in macros),
+             'language': any(rows[0].get('foreign') and rows[0]['kind'] == 'unprobed' for rows in one['gaps'].values()),
              'other-target': any(rows[0]['kind'] == 'elsewhere' for rows in one['gaps'].values()),
              'decided': any(row['kind'] == 'decided' for rows in one['gaps'].values() for row in rows), 'stale': bool(stale),
              'all-reached': bool(every) and all(reached for _, reached in every) and not one['gaps'],
@@ -833,7 +840,7 @@ def embedded(command):
 RULES = {
     'report': {'made': report_made, 'wanted': report_wanted, 'compared': report_compared,
                'kinds': ['empty', 'all-reached', 'true', 'false', 'function', 'case', 'gap', 'decided', 'exempt-outcome',
-                         'exempt-gap', 'exempt-whole', 'file', 'exempt-file', 'macro-on-file', 'other-target', 'may-reach', 'stale', 'elsewhere', 'other-system', 'named',
+                         'exempt-gap', 'exempt-whole', 'file', 'exempt-file', 'macro-on-file', 'language', 'other-target', 'may-reach', 'stale', 'elsewhere', 'other-system', 'named',
                          'glob', 'empty-file']},
     'refusals': {'made': refusal_made, 'wanted': refusal_wanted, 'compared': refusal_compared,
                  'kinds': ['why', 'blank-why', 'may', 'nothing', 'held', 'flags', 'no-flags']},

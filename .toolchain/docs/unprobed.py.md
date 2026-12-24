@@ -22,6 +22,13 @@ If the scan cannot tell the includes of a source, only the source counts.
 
 `elsewhere` compares the target of the run with the other targets of the project. Its result is each file that one of them compiles and that the target of the run does not compile.
 
+## A file of a different language
+
+`test --branches` writes probes only into C. The report tells in 1 line how many files it did not count.
+A file that ends with neither `.c` nor `.h` is of a different language.
+So is a header with no probe that such a file includes, also through a different header.
+`foreign` compares the name of the include with the end of the path of the header, so it needs no folders.
+
 ## Functions
 
 | Function | Result |
@@ -33,5 +40,6 @@ If the scan cannot tell the includes of a source, only the source counts.
 | `elsewhere(config, values)` | Gives the files that only a different target compiles. |
 | `reads(root, command, headers, memo)` | Tells if the source of a command `dump` reads one of the `headers`, or if the scan cannot tell. |
 | `tests_reading(root, headers)` | Gives the function `picked` of `rewrite.each`: a source of `tests` that `reads` one of the `headers`. |
-| `rows_of(config, values, missing)` | Gives the row of each file with no probe: `UNPROBED`, or `ELSEWHERE` for a file of a different target. |
-| `tell(gaps)` | Writes the line of the report that names the files of a different target, if there is one. |
+| `foreign(root, missing)` | Gives the files of `missing` that are of a different language. |
+| `rows_of(config, values, missing)` | Gives the row of each file with no probe: `UNPROBED`, or `ELSEWHERE` for a file of a different target. The key `foreign` tells if its language is a different one. |
+| `tell(gaps)` | Writes the 2 lines on the files of a different target and of a different language, if there are such files. |

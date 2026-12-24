@@ -41,6 +41,7 @@ The first exemption that matches an unreached outcome or a branch in a macro exc
 | `file`, `exempt-file` | A file with no probe that no exemption excuses, or that one excuses. |
 | `macro-on-file` | An exemption of the side `macro` names a file with no probe, and does not excuse it. |
 | `other-target` | A file that only a different target compiles. |
+| `language` | A file of a different language with no probe. |
 | `may-reach` | An exemption with `may_reach = true` names a reached outcome. |
 | `stale` | An exemption excuses nothing. |
 | `elsewhere` | An exemption for the system `elsewhere` names an unreached outcome or a branch in a macro. |
@@ -55,7 +56,9 @@ The first exemption that matches an unreached outcome or a branch in a macro exc
 | `no-decided-line` | The report does not count the conditions that the build decides. |
 | `decided-is-gap` | A condition that the build decides is a branch that is not measured. |
 | `elsewhere-is-gap` | A file of a different target is a branch that is not measured. |
-| `no-elsewhere-line` | The report does not name the files of a different target. |
+| `no-elsewhere-line` | The report has no line on the files of a different target, or of a different language. |
+| `foreign-other-target` | A file of a different target counts as a file of a different language. |
+| `each-foreign` | Each file with no probe counts as a file of a different language. |
 | `no-file-fault` | A file with no probe is a branch in a macro. |
 | `file-place` | The line of a file with no probe has a line and a column. |
 | `no-file-count` | The last line leaves out the count of the files. |

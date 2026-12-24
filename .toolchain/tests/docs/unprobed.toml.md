@@ -13,7 +13,7 @@ The rule has 4 parts. The generator knows the answer of each one:
 
 1. The files with probes are those that a source of `src` reads, and the headers that only tests read.
 2. The sources that get a tree are the tests that read such a header, or whose includes are not known.
-3. Each other file of `src` or `include` with a condition has a row: `elsewhere` if only a different target compiles it, else `unprobed`.
+3. Each other file of `src` or `include` with a condition has a row: `elsewhere` if only a different target compiles it, else `unprobed`. The row tells if the file is of a different language.
 4. The probes from the tree of a test change no other file.
 
 It writes 1 digest of the projects of each seed, then `the reach of <kind>: <n>`, then `the files with no probe: <n> seeds, <n> fail`.
@@ -32,6 +32,11 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `no-rows` | No file has a row. |
 | `no-include` | The files of `include` are not read. |
 | `no-elsewhere` | Each file with no probe is a fault. |
+| `no-foreign` | A file that is not C is not of a different language. |
+| `no-foreign-header` | A header is never of a different language. |
+| `one-foreign-header` | Only the headers that the file itself includes count. |
+| `part-of-a-name` | The include `"h1.h"` names a header `sh1.h` too. |
+| `every-foreign` | Each file with no probe is of a different language. |
 | `one-target` | The third target is not read. |
 | `no-here` | A file that this target compiles too can be a file of a different target. |
 | `no-each` | A kind with no step `each` compiles its sources. |

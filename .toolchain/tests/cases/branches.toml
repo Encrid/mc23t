@@ -25,6 +25,8 @@ rows = [
     { name = "an exemption of the side macro excuses no file", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of macro-on-file: [1-9][0-9]*"] }, false = "macro-excuses-file" },
     { name = "a file that only a different target compiles gives no fault", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of other-target: [1-9][0-9]*"] }, false = "elsewhere-is-gap" },
     { name = "the report names the files that only a different target compiles", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of other-target: [1-9][0-9]*"] }, false = "no-elsewhere-line" },
+    { name = "the report counts the files of a different language", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of language: [1-9][0-9]*"] }, false = "each-foreign" },
+    { name = "a file of a different target is not counted as a file of a different language", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of language: [1-9][0-9]*"] }, false = "foreign-other-target" },
 ]
 
 [[case]]

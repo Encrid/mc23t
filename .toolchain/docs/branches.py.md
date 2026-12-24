@@ -140,6 +140,7 @@ First it writes `<path>:<line>:<column>: the build decides this condition, so it
 
 Then it writes `branches: conditions with no probe, because the build decides them: <number>`, if there is one. These lines are not faults.
 Then it writes `branches: files that only a different target compiles, and this run does not measure: <path>, <path>`, if there is one.
+It writes `branches: files of a different language, whose branches this run does not count: <number>`, also for a file that an exemption excuses.
 Then it writes `branches: branches left out, because the shipped build turns their cut off: <number>`, if there is one: `.toolchain/docs/cuts.py.md`.
 Such an outcome is not in the count of the outcomes, unless a case reaches it.
 

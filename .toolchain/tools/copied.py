@@ -1,0 +1,94 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+import ast
+import hashlib
+
+from shared import arguments, config_of, die, report
+
+TOOLS = '.toolchain/tools/'
+WRITE = '[copied] %s: write the hash of the file, or a table with the hash of each name'
+GONE = '%s is not there, and [copied] lists it'
+CHANGED = '%s is not the text that the toolchain tests: take that text back, or bring the change to the toolchain'
+SHAPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def sum_of(text):
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def body_of(text):
+    lines = text.split('\n')
+    start = next((at for at, line in enumerate(lines) if not line.startswith('#')), len(lines))
+    return '\n'.join(lines[start:])
+
+
+def names_made(node):
+    if isinstance(node, SHAPES):
+        return [node.name]
+    targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+    return [one.id for target in targets for one in ast.walk(target) if isinstance(one, ast.Name)]
+
+
+def parts_of(text):
+    lines, parts, reads = text.split('\n'), {}, {}
+    for node in ast.parse(text).body:
+        first = min([node.lineno] + [one.lineno for one in getattr(node, 'decorator_list', [])])
+        for name in names_made(node):
+            parts.setdefault(name, []).append('\n'.join(lines[first - 1:node.end_lineno]))
+            reads.setdefault(name, set()).update(one.id for one in ast.walk(node) if isinstance(one, ast.Name))
+    return {name: '\n'.join(text) for name, text in parts.items()}, reads
+
+
+def copy_faults(root, name, listed):
+    table = listed if isinstance(listed, dict) else {'': listed}
+    if not table or not all(isinstance(one, str) for one in table.values()):
+        return [WRITE % name]
+    path = root / TOOLS / name
+    if not path.is_file():
+        return [GONE % (TOOLS + name)]
+    text = path.read_text(encoding='utf-8')
+    parts = parts_of(text)[0] if isinstance(listed, dict) else {'': body_of(text)}
+    return [(CHANGED if part in parts else GONE) % (TOOLS + name + (': ' + part if part else ''))
+            for part, stated in table.items() if part not in parts or sum_of(parts[part]) != stated]
+
+
+def closed(reads, names):
+    found, todo = set(), set(names)
+    while todo:
+        found |= todo
+        todo = set().union(*(reads[name] for name in todo)) & set(reads) - found
+    return found
+
+
+def listed_of(root, asked):
+    names = {}
+    for one in asked:
+        file, _, part = one.partition(':')
+        names.setdefault(file, set()).add(part)
+    lines = []
+    for file, wanted in sorted(names.items(), key=lambda one: ('' not in one[1], one[0])):
+        path = root / TOOLS / file
+        text = path.read_text(encoding='utf-8') if path.is_file() else die('--of: %s is not there' % (TOOLS + file))
+        parts, reads = parts_of(text)
+        lost = sorted(wanted - {''} - set(parts))
+        if lost:
+            die('--of: %s has no %s' % (TOOLS + file, ', '.join(lost)))
+        lines += ['"%s" = "%s"' % (file, sum_of(body_of(text)))] if '' in wanted else ['', '[copied."%s"]' % file] + [
+            '%s = "%s"' % (name, sum_of(parts[name])) for name in sorted(closed(reads, wanted))]
+    return ['[copied]'] + lines
+
+
+def main():
+    args = arguments(('--of', str, 'append'))
+    if args.of:
+        print('\n'.join(listed_of(args.root, args.of)))
+        return
+    table = config_of(args.root).get('copied', {})
+    count = sum(len(listed) if isinstance(listed, dict) else 1 for listed in table.values())
+    report([fault for name, listed in sorted(table.items()) for fault in copy_faults(args.root, name, listed)], count,
+           'copied parts')
+
+
+if __name__ == '__main__':
+    main()

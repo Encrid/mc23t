@@ -18,7 +18,8 @@ The command `check` of `project.py` runs it.
 
 `<tools>` is the names of the tools that failed, in the order of `TOOLS`, then `repository` and `scope`, with a space between two names.
 
-`TOOLS` names the tools in this order: `layout`, `workflows`, `content`, `prose`, `pseudo`, `citations`, `repeats`, `public_names`, `license`, `commits`, `reasons`, `style`, `calls`, `python_style`, `c23`, `parts` and `environment`.
+`TOOLS` names the tools in this order: `layout`, `workflows`, `content`, `prose`, `pseudo`, `citations`, `repeats`, `public_names`, `license`, `commits`, `reasons`, `copied`, `style`.
+Then `calls`, `python_style`, `c23`, `parts` and `environment` follow.
 The document of a tool is `.toolchain/docs/<tool>.py.md`.
 
 `main` runs the tools of the folder `.toolchain/tools` in `HERE`. Thus these tools check the project in the root.
