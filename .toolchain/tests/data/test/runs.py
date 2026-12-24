@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import collections
 import concurrent.futures
+import contextlib
 import hashlib
+import io
 import sys
 import types
 from pathlib import Path
@@ -23,6 +25,12 @@ CUTS = {'serial': ('    if alone or count < 2:\n        return [task(at)', '    
                     '        if True:\n            kept[flipped] = run('),
         'no-lend': ('    if free:\n        free.release()\n', ''),
         'no-slot': ('    with free:\n        return task(at)', '    if free:\n        return task(at)'),
+        'blame-all': ('else {owner} - namers', 'else flipped - namers'),
+        'blame-none': ('flipped - namers if owner is None', 'flipped if owner is None'),
+        'blame-one-line': ('any(one == line for one, _ in result[2])', 'bool(result[2])'),
+        'self-passes': ('return [(False, UNNAMED % line) if ok else (ok, how) for ok, how in found]', 'return found'),
+        'guilty-of-first': ('if guilty in (None, SELF) or not losing(at)(', 'if guilty in (None, SELF) or False and ('),
+        'self-blamed': ('    if losing(at)(world(frozenset())):\n        return world(frozenset())[0][at]\n', ''),
         'ports': ('            port = 0 if port in PORTS else port', '            port = port'),
         'apart': (AGAIN % " or case.get('apart')", AGAIN % ''),
         'kept-once': (AGAIN % " or case.get('apart')",
@@ -31,8 +39,9 @@ CUTS = {'serial': ('    if alone or count < 2:\n        return [task(at)', '    
         'crash-status': ('[unended(claims[0]) if early else claims[0]]', '[claims[0]]'),
         'crash-text': ("(early or 'the command ended at this row')", "'the command ended at this row'"),
         'crash-each': (' and len(blocks) < len(rows) else None', ' else None'),
-        'crash-of-helper': ('crash if crashed(code, said) and', 'crash if')}
-MADE = []
+        'crash-of-helper': ('crash if crash and crashed(code, said) and', 'crash if')}
+MADE, ONLY = [], 'fails only by a refusal, not by its claim: %s'
+UNNAMED = 'refused, and no claim names it: %s'
 ENDS = (('calm', 0), ('calm', 1), ('calm', 3), ('panic', 3), ('crash', 139), ('fault', 0xC0000005), ('kill', 143))
 
 
@@ -128,50 +137,82 @@ def pooled(space, draw):
     return made
 
 
-def model_worlds(space, rows, own, takes, first):
-    def shows(at, flipped):
-        return own[at] or any(at in takes[one] for one in flipped)
+def shows(cause, flipped):
+    kind, by = cause
+    return kind == 'self' or kind == 'any' and bool(by & flipped) or kind == 'both' and by <= flipped
 
-    def search(at, flipped):
-        if own[at]:
-            return space['SELF']
-        while len(flipped) > 1:
-            half = frozenset(sorted(flipped)[:len(flipped) // 2])
-            flipped = half if shows(at, half) else flipped - half
-        return min(flipped)
 
+def model_lost(rows, cause, refuses, guilty, flipped):
+    kind, by = cause
+    if kind == 'self':
+        return UNNAMED % 'a row' if refuses else 'differs'
+    named = [at for at in sorted(flipped) if kind == 'both' or at in by]
+    named = named if kind == 'both' else [guilty] if guilty in by else named[:1]
+    texts = ', '.join('"%s"' % rows[at]['name'] for at in named)
+    return '%s in the world where the row%s' % ('refuses' if refuses else 'loses its true lines', (
+        's %s run their false input' if kind == 'both' else ' %s runs its false input') % texts)
+
+
+def model_tail(found, line, flipped):
+    (kind, by), namers, text = line
+    if kind == 'self':
+        return [(False, UNNAMED % text) if ok else (ok, how) for ok, how in found]
+    blamed = flipped - namers if kind == 'both' else {min(by & flipped)} - namers
+    return [(False, ONLY % text) if ok and at in blamed else (ok, how) for at, (ok, how) in enumerate(found)]
+
+
+def model_worlds(rows, causes, lines, first):
     found, shown = [(True, 'fails, as it must')] * len(rows), None
     for place, flipped in enumerate(first):
-        lost = [at for at in range(len(rows)) if at not in flipped and shows(at, flipped)]
-        guilty = search(lost[0], flipped) if lost else None
+        lost = [at for at in range(len(rows)) if at not in flipped and shows(causes[at][0], flipped)]
+        kind, by = causes[lost[0]][0] if lost else ('self', ())
+        guilty = min(by & flipped) if kind == 'any' else None
         for at in lost:
-            if not found[at][0]:
-                continue
-            shown = place if shown is None else shown
-            one = guilty if guilty != space['SELF'] and at in takes.get(guilty, ()) or own[at] else search(at, flipped)
-            found[at] = (False, 'differs') if one == space['SELF'] else (
-                False, 'loses its true lines in the world where the row "%s" runs its false input' % rows[one]['name'])
+            if found[at][0]:
+                shown = place if shown is None else shown
+                found[at] = (False, model_lost(rows, *causes[at], guilty, flipped))
+        for line in lines:
+            if shows(line[0], flipped):
+                shown = place if shown is None else shown
+                found = model_tail(found, line, flipped)
     return found, [(0, 'g/0/world_%d' % (shown or 0))]
+
+
+def cause_of(draw, count, at):
+    others = [other for other in range(count) if other != at]
+    kinds = ('any', 'any', 'any', 'both', 'self') if at is None else ('none', 'none', 'any', 'any', 'both', 'self')
+    kind = pick(draw, kinds if len(others) > 1 else ('none', 'none', 'self'))
+    if kind == 'any':
+        return kind, frozenset([pick(draw, others)] + [other for other in others if chance(draw, 6)])
+    one = pick(draw, others) if kind == 'both' else 0
+    return kind, frozenset([one, pick(draw, [other for other in others if other != one])] if kind == 'both' else ())
+
+
+def lines_of(draw, count):
+    lines = [(cause_of(draw, count, None), frozenset(at for at in range(count) if chance(draw, 3)), 'line %d' % number)
+             for number in range(pick(draw, (0, 1, 2, 2)))]
+    return [line for line in lines if line[0][0] != 'none']
 
 
 def tried_worlds(space, draw, reach):
     count, masks, cap, alone = 1 + next(draw) % 12, 1 + next(draw) % 16, 1 + next(draw) % 6, chance(draw, 5)
     rows = [{'name': 'row %d' % at} for at in range(count)]
-    own = [chance(draw, 9) for _ in range(count)]
-    takes = {at: {other for other in range(count) if other != at and chance(draw, 6)} for at in range(count)}
+    causes, lines = [(cause_of(draw, count, at), chance(draw, 3)) for at in range(count)], lines_of(draw, count)
     runs, made, slot = [], pooled(space, draw), Slot()
 
     def raced(config, values, outputs, group, where, case, broken, copies, counted, failing, order):
         runs.append((broken, where))
-        return [(True, 'fails, as it must') if at in broken else (False, 'differs')
-                if own[at] or any(at in takes[one] for one in broken) else (True, 'as written') for at in order], \
-            [(0, where)], []
+        return [(True, 'fails, as it must') if at in broken else
+                (False, UNNAMED % 'a row' if causes[at][1] else 'differs') if shows(causes[at][0], broken) else
+                (True, 'as written') for at in order], [(0, where)], [
+                    (text, namers & broken) for cause, namers, text in lines if shows(cause, broken)]
     space['raced'], space['SLOTS'] = raced, {'free': slot, 'count': cap}
     case = {'name': 't', 'rows': rows, 'alone': alone}
-    MADE.append((case, own, takes, masks, cap))
+    MADE.append((case, [(kind, sorted(by), refuses) for (kind, by), refuses in causes],
+                 [(kind, sorted(by), sorted(namers)) for (kind, by), namers, _ in lines], masks, cap))
     got = space['masked']({'test': {'masks': masks}}, {}, {}, 'g', 'g/0', case, 1, False, None)
     first = list(dict.fromkeys(space['worlds_of'](count, masks)))
-    want, faults, many = model_worlds(space, rows, own, takes, first), [], len(first) > 1 and not alone
+    want, faults, many = model_worlds(rows, causes, lines, first), [], len(first) > 1 and not alone
     seen = collections.Counter(broken for broken, _ in runs)
     if got != want:
         faults.append('%d rows with %d masks give %r, not %r' % (count, masks, got, want))
@@ -186,8 +227,8 @@ def tried_worlds(space, draw, reach):
         faults.append('%d worlds leave the slots at %d, at least %d, taken %d times' % (
             len(first), slot.level, slot.low, slot.taken))
     reached(reach, 'alone' if alone else 'capped' if len(first) > cap else 'parallel' if many else 'one-world')
-    if any(not ok and how.startswith('loses') for ok, how in want[0]):
-        reached(reach, 'searched')
+    for _, how in want[0]:
+        reached(reach, 'a row that ' + ' '.join(how.split(',')[0].split()[:3]))
     return faults
 
 
@@ -301,7 +342,7 @@ def tried_ends(space, draw, reach):
 
 
 RULES = {'the worlds': tried_worlds, 'the reverse order': tried_reverse, 'the ports': tried_ports, 'the ends': tried_ends}
-FORCED = [(rule, seed) for rule in RULES for seed in range(301, 311)]
+FORCED = range(301, 311)
 
 
 def safe(tried, space, draw, reach):
@@ -314,47 +355,56 @@ def safe(tried, space, draw, reach):
         space.update(kept)
 
 
-def checked(space, seeds):
-    reach, failed, digests = {}, dict.fromkeys(RULES, 0), []
+def checked(space, seeds, rules):
+    reach, failed, digests = {}, dict.fromkeys(rules, 0), []
     for seed in seeds:
         draw = drawn(seed)
         MADE.clear()
-        for rule, tried in RULES.items():
+        for rule, tried in rules.items():
             lines = [line for _ in range(16) for line in safe(tried, space, draw, reach)]
             failed[rule] += 1 if lines else 0
             for line in lines:
                 print('seed %d: %s: %s' % (seed, rule, line))
         digests.append(hashlib.sha256(repr(MADE).encode()).hexdigest()[:16])
-    lines = [line for rule, seed in FORCED for line in safe(RULES[rule], space, drawn(seed), {})]
+    lines = [line for tried in rules.values() for seed in FORCED for line in safe(tried, space, drawn(seed), {})]
     for line in lines:
         print('the forced tables: %s' % line)
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
     print('inputs: ' + ' '.join(digests))
-    print('the forced tables: %d, %d fail' % (len(FORCED), len(lines)))
+    print('the forced tables: %d, %d fail' % (len(FORCED) * len(rules), len(lines)))
     for rule, count in failed.items():
         print('%s: %d seeds, %d fail' % (rule, len(seeds), count))
 
 
-def main():
+def answer(source, path, cut, seeds, rules):
+    text, said = source, io.StringIO()
+    with contextlib.redirect_stdout(said):
+        if cut:
+            if cut[0] not in text:
+                print('the cut finds no text of test.py to change')
+            text = text.replace(*cut)
+        space = {'__name__': 'test', '__file__': path}
+        exec(compile(text, path, 'exec'), space)
+        checked(space, seeds, rules)
+    return said.getvalue()
+
+
+def main(cuts=CUTS, rules=RULES):
     root = Path(sys.argv[1])
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
     tools = (root / '.toolchain' / 'tools').resolve()
     sys.path.insert(0, str(tools))
     sys.argv[0] = 'test.py'
     __import__('test')
-    source = (tools / 'test.py').read_text(encoding='utf-8')
+    path, kept = str(tools / 'test.py'), {}
+    source = Path(path).read_text(encoding='utf-8')
     for number, line in enumerate(sys.stdin, 1):
-        mode, text = line.strip(), source
+        mode = line.strip()
         print('row %d:' % number)
-        if mode in CUTS:
-            old, new = CUTS[mode]
-            if old not in text:
-                print('the cut %s finds no text of test.py to change' % mode)
-            text = text.replace(old, new)
-        space = {'__name__': 'test', '__file__': str(tools / 'test.py')}
-        exec(compile(text, str(tools / 'test.py'), 'exec'), space)
-        checked(space, seeds)
+        if mode not in kept:
+            kept[mode] = answer(source, path, cuts.get(mode), seeds, rules)
+        print(kept[mode], end='')
         print('row %d done' % number, flush=True)
 
 

@@ -353,7 +353,8 @@ The reach is the count of the picks that only a later `-k` makes, of the names o
 Each row cuts the text of `test.py` in memory, as the other rule programs do, and prints a guard line if the cut text is missing.
 
 The rule `the worlds`: `masked` gives the verdicts and the output that a model of a serial run gives.
-The model judges the worlds in the order of `worlds_of`, and finds each culprit with the same halves.
+The model judges the worlds in the order of `worlds_of`. The generator draws the cause of each lost answer and of each refusal after the last answer.
+A cause is the row itself, any of some false rows, or 2 false rows together. No fault has 2 kinds of causes.
 A stand-in pool runs the tasks in a drawn order, so the worlds end in an order that is not theirs.
 Each world runs 1 time at most, in its own folder. The first pass makes 1 pool of the worlds, with at most the slots of the run.
 A table with `alone` or with 1 world makes no pool. Each world takes a slot, and the count of free slots never goes below 0.
@@ -387,3 +388,54 @@ A helper can crash too. A true run and a run with false inputs are both drawn.
 | the first row with no answer tells the crash | `crash-text` |
 | each answer of a table that crashes after its last row fails with the crash | `crash-each` |
 | a crash of the helper fails each row, also when the command gave fewer answers | `crash-of-helper` |
+| a refusal after the last answer fails only the false row that causes it | `blame-all`: `owned` blames each false row of the world. |
+| a false row that names a refusal after the last answer does not fail by it | `blame-none`: With a refusal that 2 rows cause together, `owned` also blames the rows that name it. |
+| each refusal after the last answer gets a search of its own | `blame-one-line`: The search for a line takes each refusal of the world. |
+| a refusal that comes with no false row fails each row | `self-passes`: Such a refusal fails no row. |
+| a lost row names a false row that takes its own answer | `guilty-of-first`: `lost_of` takes the cause of the first lost row for each lost row. |
+| a row that fails with no false row names no other row | `self-blamed`: `lost_of` does not look at the world with no false row first, as it did. |
+
+## The verdicts of a run
+
+`.toolchain/tests/data/test/verdicts.py <root> <seeds> <folder>` checks 4 rules over generated runs. No rule starts a program. The seeds files go into the folder.
+The generator writes the output of a run, and knows which text names which refusal. The model gives the verdict from that, and reads no output.
+
+- `the verdicts of a table`: `answered`, with `meant_of`. A table has 1 to 4 rows and 0 to 1 answers too many. Refusals come in an answer, outside each answer, in an answer with no end line, or from the helper. A text names a refusal by its whole line, by its part from the match on, or by its reason only.
+- `the verdict of a case`: `judged`, for a case with no rows.
+- `the refused texts`: `refusals_checked`, with a text at each place where a case can hold `refused`.
+- `the seeds`: `seeds_checked`, `seeds_added`, `seeds_file` and `seeded`.
+
+A run ends as it must, too late, with a wrong status, by a crash or by a kill, or it writes into the build output.
+
+| Row | Mode of the false input |
+| --- | --- |
+| a text that starts after the match names no refusal | `near`: `named_by` takes a text at each place of the line. |
+| a text that starts at the end of the match names the refusal | `early-only`: `named_by` refuses a text that starts at the end of the match. |
+| a claim that is not refused names no refusal | `any-claim`: A claim `has` names a refusal too. |
+| the refused text of a row with its true input names nothing by itself | `meant-of-all`: `meant_of` takes the texts of each row. |
+| the refused text of a false row names no refusal in the answer of a different row | `meant-of-others`: Each answer takes the texts of each false row. |
+| a claim refused of a row names a refusal in its answer | `no-row-claim`: An answer does not take the claims of its row. |
+| a refusal outside each answer fails a true run | `no-tail`: `answered` reads no refusal outside the answers. |
+| a refusal of the helper is outside each answer | `no-helper`: `answered` does not read the helper. |
+| a refusal in the answer of a row fails that row | `refused-passes`: A refusal in an answer fails no row. |
+| a false row whose claims hold is still as written, also with a refusal | `held-refused`: The refusal comes before the claims of a false row. |
+| a run that did not end in time has no refusal outside the answers | `late-tail`: Such a run gives its refusals. |
+| answers that are not in order fail each row | `no-order`: `answered` does not compare the numbers. |
+| more answers than rows fail each row | `no-count`: `answered` does not count the answers. |
+| an answer with no end line is no answer | `open-answer`: `answers_of` takes the last answer too. |
+| a refusal outside each answer tells the false rows that name it | `no-namers`: No line has a false row that names it. |
+| a false variant whose claims hold is still as written, also with a refusal | `case-passes`: `judged` tells the refusal first. |
+| the refused text of a false variant names its refusal | `case-meant`: `judged` does not take the texts of the false variant. |
+| a refusal of the helper fails a case with no rows | `case-helper`: `judged` reads only the command. |
+| a refusal of a case that is not false tells that no claim names it | `case-unnamed`: `judged` tells each refusal as one of a false variant. |
+| a blank refused text stops the run | `blank`: A text of spaces passes. |
+| the refused text of a row is checked too | `rows-unread`: The check does not read the rows. |
+| the file of the seeds has the seeds of the case in their order | `file-order`: The file has the seeds in the order of their size. |
+| only a line that starts with the seed names a failed seed | `seed-anywhere`: Each `seed <n>` in the output names a seed. |
+| a failed rule case names each failed seed 1 time | `first-seed`: The verdict names only the first seed. |
+| true is no seed | `seed-bool`: `true` passes as a seed. |
+| 2^63 is no seed | `seed-top`: 2^63 passes as a seed. |
+| the seeds outside the 2 runs of a case stop the run | `seeds-claimed`: Such a case passes the check. |
+| a run that does not take its seeds stops the run | `seeds-unused`: Such a case passes the check. |
+| the added seeds come after the fixed seeds | `more-first`: The added seeds come first. |
+| only a rule case gets added seeds | `more-all`: Each case gets seeds. |

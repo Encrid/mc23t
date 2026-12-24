@@ -536,7 +536,7 @@ def answered(config, group, broken, run, rows, order):
     lacks = lacks_of(config, group)
     why = why or no_result(claims[0], code, len(numbers), rows, order)
     crash = None if why else crash_of(run)
-    early = crash if crashed(code, said) and len(blocks) < len(rows) else None
+    early = crash if crash and crashed(code, said) and len(blocks) < len(rows) else None
     why = why or (None if early else crash)
     of_run = [unended(claims[0]) if early else claims[0]] + claims[1:]
     if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(of_run, ends)):
@@ -693,10 +693,10 @@ def masked(config, values, outputs, group, where, case, copies, counted, failing
 
 def lost_of(rows, row, guilty, flipped, world):
     at, how = row
-    if guilty is None or not losing(at)(world(frozenset() if guilty == SELF else frozenset([guilty]))):
-        guilty = culprit(world, losing(at), flipped)
-    if guilty == SELF:
+    if losing(at)(world(frozenset())):
         return world(frozenset())[0][at]
+    if guilty in (None, SELF) or not losing(at)(world(frozenset([guilty]))):
+        guilty = culprit(world, losing(at), flipped)
     return False, '%s in the world where %s' % ('refuses' if how.startswith(LOST[2]) else 'loses its true lines',
         'the row "%s" runs its false input' % rows[guilty]['name'] if guilty is not None else
         'the rows %s run their false input' % ', '.join('"%s"' % rows[one]['name'] for one in sorted(flipped)))
