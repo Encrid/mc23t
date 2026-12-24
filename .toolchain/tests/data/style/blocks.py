@@ -6,8 +6,18 @@
 # the line of a fault. The kinds: 'body' is the text in a function of a source, 'c' and 'h' are blocks of a source and
 # of a header, and 'top' is a block before each other code of a source.
 
+# The names of the lists of the checks: a function with an implicit order, a builtin and an attribute that the code can use.
+IMPLICIT = ('atomic_store', 'atomic_load', 'atomic_exchange', 'atomic_compare_exchange_strong',
+            'atomic_compare_exchange_weak', 'atomic_fetch_add', 'atomic_fetch_sub', 'atomic_fetch_or',
+            'atomic_fetch_xor', 'atomic_fetch_and', 'atomic_flag_test_and_set', 'atomic_flag_clear')
+BUILTINS = ('__builtin_align_up', '__builtin_align_down', '__builtin_convertvector', '__builtin_add_overflow',
+            '__builtin_sub_overflow', '__builtin_mul_overflow', '__builtin_popcountg', '__builtin_clzg',
+            '__builtin_ctzg')
+ATTRIBUTES = ('gnu::cold', 'gnu::hot', 'gnu::noinline', 'gnu::always_inline', 'gnu::format', 'gnu::nonnull',
+              'gnu::visibility', 'clang::ext_vector_type', 'clang::matrix_type')
 # Each block obeys each rule, and many of them are almost a fault.
-CLEAN = (
+CLEAN = tuple(('body', '    take(%s(a));\n' % name) for name in BUILTINS) + tuple(
+    ('h', '[[%s]] void markedNN(void);\n' % name) for name in ATTRIBUTES) + (
     ('body', '    int32_t b = a;\n\n    assert(b > 0);\n    take(b);\n'),
     ('body', '    while (a > 1)\n        a--;\n'),
     ('body', '    for (int32_t i = 0; i < 2; i++) {\n        int32_t step = i;\n\n        a += step;\n    }\n'),
@@ -20,7 +30,10 @@ CLEAN = (
     ('body', '    a = a > 1 ? take(a) : 0;\n    take(a->b->c);\n'),
     ('body', '#if defined(__x86_64__)\n    a = 1;\n#else\n    a = 2;\n#endif\n'),
     ('body', '    atomic_int heldNN = 0;\n\n    atomic_store_explicit(&heldNN, a, memory_order_relaxed);\n'),
-    ('body', '    take(__builtin_popcountg(a));\n    take(sizeof(int32_t));\n'),
+    ('body', '    take(sizeof(int32_t));\n'),
+    ('body', '    if (a > 2) {\n        take(a);\n    }\n    while (a > 1)\n        a--;\n'),
+    ('body', '    if (a > 4)\n        a--;\n    while (a > 3)\n        a--;\n    while (a > 2)\n        a--;\n    while (a > 1)\n        a--;\n'),
+    ('body', '    {\n        take(a);\n    }\n    take(1);\n'),
     ('body', '    assert(a == 1);\n' + '    take(a);\n' * 19),
     ('body', '    take(a);\n' * 10),
     ('c', 'static const int32_t LIMIT_NN = 4;\n'),
@@ -46,9 +59,10 @@ CLEAN = (
     ('h', 'static constexpr int32_t (*PICK_NN)(int32_t) = pick;\nconstexpr int32_t ONE_NN = 1, SIX_NN = 2;\n'),
     ('h', 'static constexpr struct rowNN { run_t run; } ROWS_NN[] = {{pick}};\n'),
     ('h', '[[nodiscard]] static inline int32_t pickNN(int32_t a)\n{\n    return (a);\n}\n'),
-    ('h', '    #define SET_NN(a, b) ((a) = (b))\n'),
+    ('h', 'int32_t linkNN(char *a) __asm__("Link");\n'),
+    ('h', '    #ifdef __cplusplus\nextern "C" {\n    #endif\nvoid outerNN(void);\n    #ifdef __cplusplus\n}\n    #endif\n'),
     ('h', '    #define FIELDS_NN { \\\n        float x; \\\n        float y; \\\n    }\n'),
-    ('h', '[[gnu::cold]] void coldNN(unsigned char *bytes);\n'))
+    ('h', 'void coldNN(unsigned char *bytes);\n'))
 # A project has 1 main at most.
 MAIN = 'int main(int count, char **words)\n{\n    return (count + words[0][0]);\n}\n'
 
@@ -100,12 +114,20 @@ BODY = (
     ('V1', "'Total' is not in snake_case", '@    int32_t Total = a;\n\n    take(Total);\n'),
     ('L6', 'an empty line inside a function', '    take(a);\n@\n    take(a);\n'),
     ('L6', 'no empty line after the declarations', '    int32_t b = a;\n@    take(b);\n'),
-    ('A3', 'atomic_store: call atomic_store_explicit with the memory order', '@    atomic_store(place, a);\n'),
+    ('L3', 'no space after a keyword', '@    return(a);\n'),
+    ('L3', 'a space between a unary operator and what it is applied to', '@    take(! a);\n'),
+    ('F8', 'an assertion with a side effect', '@    assert((a = 1) > 0);\n'),
+    ('V1', "'manyDays' is not in snake_case", '@    int32_t manyDays = a;\n\n    take(manyDays);\n'),
+    ('A2', "'long' has no fixed width: use a type such as int32_t or size_t", '@    long many = a;\n\n    take(many);\n'),
+    ('A2', "'unsigned' has no fixed width: use a type such as int32_t or size_t",
+     '@    unsigned long many = a;\n\n    take(many);\n'),
     ('A3', "an operator on the atomic value 'heldNN': call a function of <stdatomic.h>",
      '    atomic_int heldNN = 0;\n\n@    heldNN++;\n'),
     ('A4', 'the extension __builtin_expect is not in the list of A4', '@    take(__builtin_expect(a, 0));\n'),
     ('A5', 'asm: the compiler does not examine its instructions', '@    __asm__("pause");\n'),
-    ('A5', 'the #if on a processor has no #else with the portable code', '@#if defined(__x86_64__)\n    a = 1;\n#endif\n'))
+    ('A5', 'the #if on a processor has no #else with the portable code', '@#if defined(__x86_64__)\n    a = 1;\n#endif\n')) + tuple(
+        ('A3', '%s: call %s_explicit with the memory order' % (name, name), '@    %s(place, a);\n' % name)
+        for name in IMPLICIT)
 # The same for the other kinds: the kind, the rule, the text, the block, and the function that the fault names, if any.
 WHOLE = (
     ('c', 'L2', 'a tabulation is used for indentation', 'static const int32_t TAB_NN =\n@\t4;\n', ''),
@@ -118,6 +140,22 @@ WHOLE = (
     ('h', 'A2', "'long' has no fixed width: use a type such as int32_t or size_t", '@void looseNN(long many);\n', ''),
     ('h', 'H4', "the macro 'ITEMS_NN' does not put each item of its text on its own line",
      '@    #define ITEMS_NN { float x; float y; }\n', ''),
+    ('h', 'H4', "the macro 'FIRST_NN' does not put each item of its text on its own line",
+     '@    #define FIRST_NN { float x; \\\n        float y; \\\n    }\n', ''),
+    ('h', 'H4', "the macro 'NONE_NN' does not put each item of its text on its own line",
+     '@    #define NONE_NN { \\\n    }\n', ''),
+    ('h', 'H4', "the macro 'LAST_NN' does not put each item of its text on its own line",
+     '@    #define LAST_NN { \\\n        float x; \\\n        }\n', ''),
+    ('h', 'H4', "the macro 'NEAR_NN' does not put each item of its text on its own line",
+     '@    #define NEAR_NN { \\\n      float x; \\\n    }\n', ''),
+    ('h', 'H4', "the macro 'GROUP_NN' does not put each item of its text on its own line",
+     '@    #define GROUP_NN { \\\n        (x) \\\n    }\n', ''),
+    ('h', 'H4', "the macro 'PAIRS_NN' does not put each item of its text on its own line",
+     '@    #define PAIRS_NN { \\\n        float x; float y; \\\n    }\n', ''),
+    ('c', 'G3', 'the directive is not indented to its level, which is 0', '@# pragma pack()\n', ''),
+    ('h', 'H2', '#pragma once: protect the header with #ifndef and #define', '@    #pragma once\n', ''),
+    ('h', 'F2', "the function 'doItNN' is not in snake_case", '@void doItNN(void);\n', ''),
+    ('c', 'V1', "the global constant 'LIMITaNN' is not in UPPER_CASE", '@static const int32_t LIMITaNN = 4;\n', ''),
     ('c', 'F6', 'a comment that is not the legal notice', '@/* why */\n', ''),
     ('h', 'V1', "the macro 'lowNN' is not in UPPER_CASE", '@    #define lowNN(a) (a)\n', ''),
     ('h', 'H5', "the macro 'NAME_NN' uses # or ##", '@    #define NAME_NN(a) #a\n', ''),

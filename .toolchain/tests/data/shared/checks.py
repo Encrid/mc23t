@@ -45,8 +45,8 @@ def judged(tool, name, root, want, more=(), env=None):
     return ['%s %s in %s: more %r, less %r' % (*got[:2], root.name, *more)]
 
 
-def run_mode(name, tool, faults, made, work, cut):
-    # A cut needs 1 project that fails, so its run ends there.
+def run_mode(name, tool, faults, made, work, cut, unproved):
+    # A cut needs 1 project that fails, so its run ends there. Else each project ran, and unproved tells what none proves.
     reach, failed = {}, 0
     for seed, projects in made:
         digests.at(seed)
@@ -60,6 +60,10 @@ def run_mode(name, tool, faults, made, work, cut):
         failed += bool(found)
         for _, one in projects:
             rules.counted(reach, one[2])
+    lost = [] if failed else unproved()
+    for line in lost[:3]:
+        print('unproved: ' + line)
+    failed += bool(lost)
     print(digests.by_seed([seed for seed, _ in made], [(seed, one) for seed, projects in made for _, one in projects],
                           work))
     for kind in sorted(reach):
@@ -69,7 +73,7 @@ def run_mode(name, tool, faults, made, work, cut):
 
 def main(name, project, cuts, count=24, checked=True, unproved=None, prepared=None):
     # The arguments of the program: the root, the file of the seeds and the folder of the case. A tool that no check runs
-    # gives checked=False. unproved gets the text of each tool, and gives the faults that no project of the rule has.
+    # gives checked=False. unproved gets the text of each tool after the run, and gives the places that no project proves.
     # prepared gets the loaded tool, and puts the stand-ins of the rule into it.
     guard.guarded(sys.argv[3])
     root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
@@ -95,7 +99,7 @@ def main(name, project, cuts, count=24, checked=True, unproved=None, prepared=No
             with contextlib.redirect_stdout(out):
                 times = check.TOOLS.count(name) if checked else 1
                 faults = ['check runs %s.py %d times' % (name, times)] * (times != 1)
-                faults += unproved(finder.text) if unproved else []
-                run_mode(name, tool, faults, made, work, mode != 'kept')
+                run_mode(name, tool, faults, made, work, mode != 'kept',
+                         lambda: unproved(finder.text) if unproved else [])
             told[mode] = out.getvalue()
         print('%srow %d done' % (told[mode], number), flush=True)
