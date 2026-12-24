@@ -23,7 +23,7 @@ build.ready = lambda args, here=False: (config, values)
 build.made = lambda config, values, tree=None, tests=True: []
 leaks.counted_effects = lambda config, values: ({}, [])
 fail.failing_calls = lambda config, values: {}
-rewrite.each = lambda config, values, use, tests=False: []
+rewrite.each = lambda config, values, use, tests=False, mark=None: []
 rewrite.new_tree = lambda values, run: case / 'tree'
 rewrite.copy_area = lambda root, where, more=(): None
 rewrite.settled = lambda values, run: None
