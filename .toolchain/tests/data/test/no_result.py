@@ -11,7 +11,9 @@ ENDS = {'shell': '143', 'signal': '-9', 'claimed': '143', 'false': '143', 'uncla
         'case-claimed': '143'}
 # A crash: an access violation of Windows, or the signal SIGSEGV.
 CRASH = '-1073741819' if os.name == 'nt' else '-11'
-ENDS.update(dict.fromkeys(('case-crash', 'case-stated', 'case-true', 'helper', 'helper-table'), CRASH))
+ENDS.update({'case-status': '139', 'case-calm': '1', 'case-three': '3',
+             'case-panic': "(print('thread 7 panic: division by zero', flush=True), 3)[1]"})
+ENDS.update(dict.fromkeys(('case-crash', 'case-stated', 'case-true', 'case-not', 'helper', 'helper-table', 'helper-stated'), CRASH))
 PROGRAM = """import os, sys
 for at, line in enumerate(sys.stdin, 1):
     print('row %%d:' %% at, flush=True)
@@ -52,7 +54,8 @@ claims = { status = 0 }
 '''
 FALSE = 'false = { run = ["{python}", "-c", "print(1)"] }'
 ROWS = 'rows = [{ name = "the row a", in = "a", claims = { line = ["got"] }, false = "x" }]'
-BROKEN = ('false', 'case', 'case-signal', 'case-crash', 'case-stated')
+BROKEN = ('false', 'case', 'case-signal', 'case-crash', 'case-stated', 'case-status', 'case-calm', 'case-three',
+          'case-panic', 'helper-stated')
 # On Windows, the status -9 is a number that a program can give, and no signal.
 MINUS = (('code in KILLED or 128 - code in KILLED', 'code in KILLED'),
          ('128 - code in KILLED', '(128 - code) & 0xFFFFFFFF in KILLED'))
@@ -65,10 +68,16 @@ CUTS = {'no-result': ('why = why or no_result(claims[0], code, len(numbers), row
         'case-kill': ('    if killed_by(code) and', '    if False and'),
         'case-shell': ('code in KILLED or 128 - code', '128 - code'),
         'case-minus': MINUS[os.name == 'nt'],
-        'no-crash': ('    crash = crash_of(run, broken)\n', '    crash = None\n'),
-        'no-stated': (' and not mine[CRASHES]:', ':'),
-        'main-only': ('zip(mine[RAN], claims, ends):', 'zip(mine[RAN][:1], claims, ends):'),
-        'no-table': (' or crash_of(run, False)', ''),
+        'no-crash': ('    crash = crash_of(run)\n', '    crash = None\n'),
+        'no-stated': ('if at == 0 and mine[CRASHES]:', 'if False:'),
+        'each-stated': ('if at == 0 and mine[CRASHES]:', 'if mine[CRASHES]:'),
+        'no-calm': ('            if not crashed(code, said):', '            if False:'),
+        'main-only': ('zip(mine[RAN], claims, ends)', 'zip(mine[RAN][:1], claims, ends)'),
+        'not-stated': (" and claim.get('status') != code:", ' and not end_claimed(claim, code):'),
+        'no-shells': ('code < 0 or code in SHELL_CRASHES or', 'code < 0 or'),
+        'no-panic': ('or code == PANIC_EXIT and bool(PANIC.search(said))', 'or False'),
+        'each-three': ('PANIC_EXIT and bool(PANIC.search(said))', 'PANIC_EXIT'),
+        'no-table': (' or crash_of(run)', ''),
         'case-claim': (' and not end_claimed(claims[0], code):', ':'),
         'rows-told': ('            if killed else named', '            if False else named'),
         'no-world': ('    if not killed:', '    if True:'),
@@ -98,13 +107,16 @@ def project(folder, root, mode):
     table = TABLE % TABLES.get(mode, ('status = 0', 'x', 'end', 'x', 'c'))
     if mode.startswith('case'):
         table = CASE % (('end', '143') if mode == 'case-claimed' else ('a', '0'))
-    if mode == 'case-stated':
+    if mode in ('case-stated', 'case-calm'):
         table = table.replace('stdin = "end\\n" }', 'stdin = "end\\n", crash = true }')
+    if mode == 'case-not':
+        table = CASE.replace('status = %s', 'status_not = 0, has = ["row 1:"]') % 'end'
     if mode == 'case-true':
         table = CASE.replace('status = %s', 'has = ["row 1:"]') % 'end'
     if mode.startswith('helper'):
         crash = 'os._exit(%s)' % CRASH if os.name == 'nt' else 'os.kill(os.getpid(), 11)'
-        table = HELPED % (crash, ROWS if mode == 'helper-table' else FALSE)
+        stated = 'false = { run = ["{python}", "-c", "import os; %s"], crash = true }' % crash
+        table = HELPED % (crash, {'helper-table': ROWS, 'helper-stated': stated}.get(mode, FALSE))
     (folder / 'tests' / 'cases' / 'table.toml').write_text(table, encoding='utf-8', newline='\n')
 
 
@@ -127,7 +139,7 @@ def main():
         if mode_of[number - 1] == 'case-signal':
             good = 'the case, made false: ' + ENDED[os.name == 'nt'] in lines
             lines.append('the signal 9 is no result, and the status -9 of Windows is one: %s' % ('yes' if good else 'no'))
-        crashes = [text.split(' ended with ')[0].replace('.exe', '') for text in lines if ': crashed: ' in text]
+        crashes = [text.split(' ended with ')[0].replace('.exe', '') for text in lines if re.search(': (crashed|states a crash)', text)]
         lines += [re.sub(r'the program python[0-9.]*', 'the program python', text) for text in crashes]
         print('row %d:\nended with %d\n%s\nrow %d done' % (number, one.returncode, '\n'.join(lines), number), flush=True)
 

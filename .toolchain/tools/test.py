@@ -42,8 +42,10 @@ DONE = re.compile(r'row (\d+) done')
 MARK = re.compile(rb'row \d+:')
 SELF = -1
 KILLED = (128 + 1, 128 + 2, 128 + 9, 128 + 15)
-SHELL_CRASHES = tuple(128 + signal for signal in (4, 5, 6, 7, 8, 10, 11))
+SHELL_CRASHES = tuple(128 + signal for signal in (4, 5, 6, 7, 8, 10, 11, 31))
 FATAL_EXIT = 0x40000015
+PANIC_EXIT = 3
+PANIC = re.compile(r'^thread \d+ panic: ', re.M)
 NONE = 'has no result'
 RUN = time.strftime('%Y%m%d-%H%M%S') + '-%d-%s' % (os.getpid(), os.urandom(4).hex())
 
@@ -214,15 +216,18 @@ def killed_by(code):
     return code in KILLED or 128 - code in KILLED
 
 
-def crashed(code):
-    return code < 0 or code in SHELL_CRASHES or code == FATAL_EXIT or 0x80000000 <= code < 0xF0000000
+def crashed(code, said):
+    return code < 0 or code in SHELL_CRASHES or code == FATAL_EXIT or 0x80000000 <= code < 0xF0000000 \
+        or code == PANIC_EXIT and bool(PANIC.search(said))
 
 
-def crash_of(run, strict):
+def crash_of(run):
     ends, claims, mine = run
-    for name, claim, (code, _) in zip(mine[RAN], claims, ends):
-        stated = claim.get('status') == code if strict else end_claimed(claim, code)
-        if crashed(code) and not stated and not mine[CRASHES]:
+    for at, (name, claim, (code, said)) in enumerate(zip(mine[RAN], claims, ends)):
+        if at == 0 and mine[CRASHES]:
+            if not crashed(code, said):
+                return 'states a crash, and the program %s ended with %s' % (name, status(code))
+        elif crashed(code, said) and claim.get('status') != code:
             return 'crashed: the program %s ended with %s' % (name, status(code))
     return None
 
@@ -490,7 +495,7 @@ def judged(config, group, broken, run):
     code = ends[0][0]
     if killed_by(code) and not end_claimed(claims[0], code):
         return False, '%s: the command ended with %s' % (NONE, status(code)), ends
-    crash = crash_of(run, broken)
+    crash = crash_of(run)
     if crash:
         return False, crash, ends
     lacks = lacks_of(config, group)
@@ -511,7 +516,7 @@ def answered(config, group, broken, run, rows, order):
     if not why and numbers != list(range(1, len(numbers) + 1)):
         why = 'is in a run whose answers are not row 1: to row %d: in order' % len(numbers)
     lacks = lacks_of(config, group)
-    why = why or no_result(claims[0], code, len(numbers), rows, order) or crash_of(run, False)
+    why = why or no_result(claims[0], code, len(numbers), rows, order) or crash_of(run)
     if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(claims, ends)):
         why = 'is in a run that differs'
     outer = named_of(claims, mine)
