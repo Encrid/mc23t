@@ -1,242 +1,39 @@
 [[case]]
-name = "NULL"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "p = NULL;\n" }
-claims = { status = 1, has = ["src/a.c:1: N1 NULL  ->  nullptr"] }
-false = { files = { "{case}/p/src/a.c" = "p = nullptr;\n" } }
-
-[[case]]
-name = "a file of third_party is not read"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/third_party/thing/a.c" = "p = NULL;\n" }
-claims = { status = 0, has = ["no fault in 0 files"] }
-false = { files = { "{case}/p/src/a.c" = "p = NULL;\n" } }
-
-[[case]]
-name = "stdbool.h"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "#include <stdbool.h>\n" }
-claims = { status = 1, has = ["src/a.c:1: N2 #include <stdbool.h>  ->  nothing: bool, true and false are keywords"] }
-false = { files = { "{case}/p/src/a.c" = "#include <stdint.h>\n" } }
-
-[[case]]
-name = "_Bool"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "_Bool b;\n" }
-claims = { status = 1, has = ["src/a.c:1: N3 _Bool  ->  bool"] }
-false = { files = { "{case}/p/src/a.c" = "bool b;\n" } }
-
-[[case]]
-name = "_Alignof"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "n = _Alignof(int);\n" }
-claims = { status = 1, has = ["src/a.c:1: N4 _Alignof  ->  alignof"] }
-false = { files = { "{case}/p/src/a.c" = "n = alignof(int);\n" } }
-
-[[case]]
-name = "_Alignas"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "_Alignas(8) int n;\n" }
-claims = { status = 1, has = ["src/a.c:1: N5 _Alignas  ->  alignas"] }
-false = { files = { "{case}/p/src/a.c" = "alignas(8) int n;\n" } }
-
-[[case]]
-name = "_Static_assert"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "_Static_assert(1, \"one\");\n" }
-claims = { status = 1, has = ["src/a.c:1: N6 _Static_assert  ->  static_assert"] }
-false = { files = { "{case}/p/src/a.c" = "static_assert(1);\n" } }
-
-[[case]]
-name = "_Thread_local"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "_Thread_local int n;\n" }
-claims = { status = 1, has = ["src/a.c:1: N7 _Thread_local  ->  thread_local"] }
-false = { files = { "{case}/p/src/a.c" = "thread_local int n;\n" } }
-
-[[case]]
-name = "_Noreturn"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "_Noreturn void stop(void);\n" }
-claims = { status = 1, has = ["src/a.c:1: N8 _Noreturn  ->  [[noreturn]]"] }
-false = { files = { "{case}/p/src/a.c" = "[[noreturn]] void stop(void);\n" } }
-
-[[case]]
-name = "__attribute__"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "__attribute__((cold)) void stop(void);\n" }
-claims = { status = 1, has = ["src/a.c:1: N9 __attribute__  ->  an attribute in brackets: [[gnu::...]], [[clang::...]]"] }
-false = { files = { "{case}/p/src/a.c" = "[[gnu::cold]] void stop(void);\n" } }
-
-[[case]]
-name = "an enum with no name"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "enum { ONE };\n" }
-claims = { status = 1, has = ["src/a.c:1: N10 enum {  ->  a named enum with its width: enum name : uint32_t {"] }
-false = { files = { "{case}/p/src/a.c" = "enum kind : int { ONE };\n" } }
-
-[[case]]
-name = "an enum with no width"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "enum kind { ONE };\n" }
-claims = { status = 1, has = ["src/a.c:1: N11 enum kind {  ->  the enum with its width stated: enum name : uint32_t {"] }
-false = { files = { "{case}/p/src/a.c" = "enum kind : int { ONE };\n" } }
-
-[[case]]
-name = "a parameter that is not used"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "(void)n;\n" }
-claims = { status = 1, has = ["src/a.c:1: N12 (void)n;  ->  [[maybe_unused]] where the parameter is declared"] }
-false = { files = { "{case}/p/src/a.c" = "[[maybe_unused]] int n\n" } }
-
-[[case]]
-name = "an initializer of zeros"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "int a[2] = {0};\n" }
-claims = { status = 1, has = ["src/a.c:1: N13 = {0};  ->  = {}"] }
-false = { files = { "{case}/p/src/a.c" = "int a[2] = {};\n" } }
-
-[[case]]
-name = "a comment and a string"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/src/a.c" = "/* NULL */ char *s = \"NULL\";\n" }
-claims = { status = 0, line = ["no fault in 1 files"] }
-false = { files = { "{case}/p/src/a.c" = "/* NULL */ char *s = \"NULL\"; p = NULL;\n" } }
-
-[[case]]
-name = "an exception excuses the older spellings of its file"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[c23.exception]]\nrule = \"N1\"\npath = \"src/sdl/*.c\"\nwhy = \"SDL builds it with -std=gnu11.\"\n", "{case}/p/src/sdl/a.c" = "p = NULL;\n" }
-claims = { status = 0, line = ["no fault in 1 files"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[c23.exception]]\nrule = \"N1\"\npath = \"src/other/*.c\"\nwhy = \"SDL builds it with -std=gnu11.\"\n" } }
-
-[[case]]
-name = "an exception with no reason"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[c23.exception]]\nrule = \"N1\"\npath = \"src/sdl/*.c\"\n", "{case}/p/src/sdl/a.c" = "p = NULL;\n" }
-claims = { status = 1, has = [".toolchain/project.toml:4: the exception for 'src/sdl/*.c' states no why"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[c23.exception]]\nrule = \"N1\"\npath = \"src/sdl/*.c\"\nwhy = \"SDL builds it with -std=gnu11.\"\n" } }
-
-[[case]]
-name = "an exception that excuses nothing"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[c23.exception]]\nrule = \"N1\"\npath = \"src/sdl/*.c\"\nwhy = \"SDL builds it with -std=gnu11.\"\n", "{case}/p/src/sdl/a.c" = "p = nullptr;\n" }
-claims = { status = 1, has = [".toolchain/project.toml:4: N1 the exception for 'src/sdl/*.c' excuses nothing"] }
-false = { files = { "{case}/p/src/sdl/a.c" = "p = NULL;\n" } }
-
-[[case]]
-name = "an exception of a file of the configuration is reported at its own line"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-claims = { status = 1, has = [".toolchain/config/checks.toml:6: N1 the exception for 'src/sdl/*.c' excuses nothing"] }
-
-[case.files]
-"{case}/p/.toolchain/project.toml" = '''
-[project]
-targets = ["x86_64-linux-gnu"]
-'''
-"{case}/p/.toolchain/config/checks.toml" = '''
-[[style.exception]]
-rule = "F4"
-path = "src/a.c"
-why = "One long table."
-
-[[c23.exception]]
-rule = "N1"
-path = "src/sdl/*.c"
-why = "SDL builds it with -std=gnu11."
-'''
-"{case}/p/src/sdl/a.c" = "p = nullptr;\n"
-
-[case.false.files]
-"{case}/p/src/sdl/a.c" = "p = NULL;\n"
-
-[[case]]
-name = "an exception that names a rule of a different check"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-claims = { status = 1, has = [".toolchain/project.toml:4: the exception for 'src/sdl/*.c' names the rule F4, and [[c23.exception]] takes"] }
-
-[case.files]
-"{case}/p/.toolchain/project.toml" = '''
-[project]
-targets = ["x86_64-linux-gnu"]
-
-[[c23.exception]]
-rule = "F4"
-path = "src/sdl/*.c"
-why = "SDL builds it with -std=gnu11."
-'''
-"{case}/p/src/sdl/a.c" = "p = NULL;\n"
-
-[case.false.files]
-"{case}/p/.toolchain/project.toml" = '''
-[project]
-targets = ["x86_64-linux-gnu"]
-
-[[c23.exception]]
-rule = "N1"
-path = "src/sdl/*.c"
-why = "SDL builds it with -std=gnu11."
-'''
-
-[[case]]
-name = "a key that no exception has"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-claims = { status = 1, has = [".toolchain/project.toml:4: the exception has no key line"] }
-
-[case.files]
-"{case}/p/.toolchain/project.toml" = '''
-[project]
-targets = ["x86_64-linux-gnu"]
-
-[[c23.exception]]
-rule = "N1"
-path = "src/sdl/*.c"
-why = "SDL builds it with -std=gnu11."
-line = 3
-'''
-"{case}/p/src/sdl/a.c" = "p = NULL;\n"
-
-[case.false.files]
-"{case}/p/.toolchain/project.toml" = '''
-[project]
-targets = ["x86_64-linux-gnu"]
-
-[[c23.exception]]
-rule = "N1"
-path = "src/sdl/*.c"
-why = "SDL builds it with -std=gnu11."
-'''
-
-[[case]]
-name = "an exception excuses only its rule"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-claims = { status = 1, has = ["src/sdl/a.c:2: N3 _Bool  ->  bool", "faults: 1"] }
-
-[case.files]
-"{case}/p/.toolchain/project.toml" = '''
-[project]
-targets = ["x86_64-linux-gnu"]
-
-[[c23.exception]]
-rule = "N1"
-path = "src/sdl/*.c"
-why = "SDL builds it with -std=gnu11."
-'''
-"{case}/p/src/sdl/a.c" = "p = NULL;\n_Bool b;\n"
-
-[case.false.files]
-"{case}/p/src/sdl/a.c" = "p = NULL;\nbool b;\n"
-
-[[case]]
-name = "a nameless enum with a width"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\"]\n", "{case}/p/src/a.c" = "enum : uint32_t { ONE };\n" }
-claims = { status = 1, has = ["src/a.c:1: N10 enum : uint32_t {  ->  a named enum with its width"] }
-false = { files = { "{case}/p/src/a.c" = "enum kind : uint32_t { ONE };\n" } }
-
-[[case]]
-name = "an initializer of zeros in a list"
-run = ["{python}", "{root}/.toolchain/tools/c23.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\"]\n", "{case}/p/src/a.c" = "int a[2] = {0}, b[2] = {};\n" }
-claims = { status = 1, has = ["src/a.c:1: N13 = {0},  ->  = {}"] }
-false = { files = { "{case}/p/src/a.c" = "int a[2] = {}, b[2] = {};\n" } }
+name = "for each generated source, c23.py names each older spelling and the text that takes its place"
+run = ["{python}", "{root}/.toolchain/tests/data/c23/c23_rule.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "NULL is an older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text NULL: [1-9]"] }, false = "no-n1" },
+    { name = "#include <stdbool.h> is an older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text #include <stdbool\\.h>: [1-9]"] }, false = "no-n2" },
+    { name = "_Bool is an older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text _Bool: [1-9]"] }, false = "no-n3" },
+    { name = "_Alignof is an older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text _Alignof: [1-9]"] }, false = "no-n4" },
+    { name = "_Alignas is an older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text _Alignas: [1-9]"] }, false = "no-n5" },
+    { name = "_Static_assert is an older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text _Static_assert: [1-9]"] }, false = "no-n6" },
+    { name = "_Noreturn is an older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text _Noreturn: [1-9]"] }, false = "no-n8" },
+    { name = "enum of an enum with no name is an older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text enum \\{: [1-9]"] }, false = "no-n10" },
+    { name = "enum kind of an enum with no width is an older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text enum kind \\{: [1-9]"] }, false = "no-n11" },
+    { name = "a parameter that a cast to void uses is an older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text \\(void\\)x;: [1-9]"] }, false = "no-n12" },
+    { name = "an initializer of zeros is an older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text = \\{0\\};: [1-9]"] }, false = "no-n13" },
+    { name = "THREAD_LOCAL is an older spelling too", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text THREAD_LOCAL: [1-9]"] }, false = "one-thread" },
+    { name = "__declspec is an older spelling too", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text __declspec: [1-9]"] }, false = "one-attribute" },
+    { name = "an enum with a width needs a name too", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text enum : uint8_t \\{: [1-9]"] }, false = "no-width" },
+    { name = "a cast to void of a call is no fault", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of a line of C23: [1-9]"] }, false = "each-call" },
+    { name = "a longer name is no older spelling", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of a line of C23: [1-9]"] }, false = "part-of-name" },
+    { name = "a comment and a string hold no code", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of a text that is no code: [1-9]"] }, false = "text" },
+    { name = "a directive is read", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of the text #include <stdbool\\.h>: [1-9]"] }, false = "no-directive" },
+    { name = "a fault has 1 line", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of a text on 2 lines: [1-9]"] }, false = "on-2-lines" },
+    { name = "a fault gives the line where its text starts", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of a project with faults: [1-9]"] }, false = "from-0" },
+    { name = "a header is read", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of a project with faults: [1-9]"] }, false = "only-c" },
+    { name = "a file of third_party is not read", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of a file that the tool does not read: [1-9]"] }, false = "each-file" },
+    { name = "an exception excuses the faults of its rule and its files", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of a fault that an exception excuses: [1-9]"] }, false = "no-excuse" },
+    { name = "an exception excuses no fault of a different rule", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of an exception that excuses nothing: [1-9]"] }, false = "any-rule" },
+    { name = "an exception excuses no fault of a different file", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of an exception that excuses nothing: [1-9]"] }, false = "any-path" },
+    { name = "2 exceptions can excuse 1 fault", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of 2 exceptions for 1 fault: [1-9]"] }, false = "first-entry" },
+    { name = "an exception that excuses nothing is a fault", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of an exception that excuses nothing: [1-9]"] }, false = "no-stale" },
+    { name = "an exception needs a reason", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of an exception with no reason: [1-9]"] }, false = "no-why" },
+    { name = "an exception has only its own keys", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of an exception with a key that it must not have: [1-9]"] }, false = "any-key" },
+    { name = "an exception names a rule of its check", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of an exception with a rule that it must not have: [1-9]"] }, false = "other-rule" },
+    { name = "a fault of an exception gives its file and line", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of an exception of a file of the configuration: [1-9]"] }, false = "one-place" },
+    { name = "check runs c23.py 1 time", in = "kept", claims = { line = ["the rule of c23.py: 2 seeds, 0 fail"], matches = ["the reach of a project with no fault: [1-9]"] }, false = "not-in-check" },
+]

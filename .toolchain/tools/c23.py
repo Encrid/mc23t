@@ -31,7 +31,7 @@ def found_in(path, text):
     for rule, (older, newer) in OLDER.items():
         for m in re.finditer(older, code, re.M):
             line = code.count('\n', 0, m.start()) + 1
-            found.append((path, line, rule, m.group(0).strip(), newer))
+            found.append((path, line, rule, ' '.join(m.group(0).split()), newer))
     return found
 
 
