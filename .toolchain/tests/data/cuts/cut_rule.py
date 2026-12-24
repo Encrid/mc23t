@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
 import io
+import os
 import re
 import sys
 import types
@@ -239,6 +240,8 @@ def main():
     sys.path.insert(0, str(folder))
     import rewrite
     project(home)
+    # The guard refuses a write into the cache of the user, so zig gets one in the folder of the case.
+    os.environ.update(dict.fromkeys(('ZIG_GLOBAL_CACHE_DIR', 'ZIG_LOCAL_CACHE_DIR'), str(home.parent / 'zig-cache')))
     trees = dumps(rewrite, zig, home)
     for number, line in enumerate(sys.stdin):
         mode = line.strip()
