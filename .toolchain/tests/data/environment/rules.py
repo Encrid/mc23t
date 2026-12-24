@@ -157,7 +157,7 @@ ENTRIES = ('unused-read', 'unused-file', 'unused-set', 'no-why', 'blank-why', 't
 SCOPED = tuple('%s %s-%s' % (scope, kind, how) for scope in ('own', 'test') for kind in ('read', 'file', 'set')
                for how in ('exempt', 'stray'))
 LISTING = ('tracked', 'untracked', 'local', 'ignored', 'folder', 'main', 'main-clean', 'bad-list')
-KINDS = tuple(C_FORMS) + tuple(PY_FORMS) + SLOTS + ENTRIES + SCOPED + LISTING
+KINDS = tuple(C_FORMS) + tuple(PY_FORMS) + SLOTS + ENTRIES + SCOPED + ('bare', 'bare-idle') + LISTING
 NAMES = ('HOME', 'PATH', 'C23_A', 'C23_B', 'TMP', 'LANG', 'X_Y', 'Q')
 PROJECT = '[project]\nname = "p"\ntargets = ["x86_64-linux-gnu"]\n\n'
 LISTED = {}
