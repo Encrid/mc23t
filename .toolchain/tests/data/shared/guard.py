@@ -54,7 +54,7 @@ def refused(path):
 
 
 def low(folder):
-    # A folder that holds this program is a worktree, and no cut may write there. Nor in another worktree or in a whole disk.
+    # A folder that holds this program is a worktree, and no cut may write there. Nor in a repository or in a whole disk.
     path = Path(folder).resolve()
     if Path(__file__).resolve().is_relative_to(path):
         sys.exit('guard.py: %s holds the program itself, so no cut runs' % folder)
@@ -73,7 +73,11 @@ def second_names(folder):
     found = collections.defaultdict(list)
     for at, _, names in os.walk(folder):
         for path in (os.path.join(at, name) for name in names):
-            state = os.stat(path)
+            # A parallel world can rename or remove its file between the list and this line.
+            try:
+                state = os.lstat(path)
+            except FileNotFoundError:
+                continue
             if state.st_nlink > 1:
                 found[state.st_dev, state.st_ino, state.st_nlink].append(path)
     linked = [paths[0] for (_, _, count), paths in found.items() if len(paths) < count]
