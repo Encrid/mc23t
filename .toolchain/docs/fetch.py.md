@@ -11,6 +11,11 @@ Then it takes the dependencies with `dependencies.py`, and writes the hook `comm
 | `zig_found(zig)` | Gives the path of the pinned zig, or nothing: *zig*. |
 | `archive_folder(fetch)` | Gives the folder of the archives: *The shared archives*. `fetch` is the table `[fetch]` of `toolchain.toml`. |
 | `fetched(url, digest, folder, fetch, keep, mirrors)` | Gets an archive with `shared_archive`, and unpacks it into an empty folder. `fetch` is the table `[fetch]` of `toolchain.toml`. |
+| `one_run(folder)` | Holds the lock of a folder of zig or LLVM while its block runs: *A folder that others use*. |
+| `made_whole(url, digest, folder, fetch, keep, mirrors)` | Keeps the folder of zig or LLVM if it is whole, or puts a new one in its place: *A folder that others use*. |
+| `is_whole(archive, folder, keep)` | Tells if a folder has each file of the archive that `keep` matches, with its size. |
+| `packed_files(archive)` | Gives the path and the size of each file of an archive. |
+| `given_name(folder, new)` | Gives a folder its new name. If the system refuses it, it tries again for 60 seconds, and then stops. |
 | `digest_of(path)` | Gives the sha256 of a file. |
 | `shared_archive(url, digest, folder, fetch, mirrors)` | Gives the path of the archive in the shared folder `folder`. It downloads the archive first if it is not there, as *The shared archives* tells. `mirrors` gives the addresses of the mirrors, and `shared_archive` calls it only before a download. |
 | `mirrors_of(zig, fetch, file)` | Gives the address of the archive `file` on each mirror, in a random order: *The mirrors*. |
@@ -97,6 +102,21 @@ Else it writes `the hook commit-msg checks each commit message`.
 It downloads the archive from a mirror first, and from that address last: *The mirrors*.
 It stops if `[zig.archives]` has no archive for the target of this machine: `zig is fetched on a machine that runs a target`.
 It stops if the archive does not hold the pinned zig: `the archive holds no zig <version>`.
+
+## A folder that others use
+
+Many worktrees can have the same folder of zig: `[zig] folder` can start with `../`. A build of one worktree can use it while `fetch` runs in a different one.
+So `fetch` never removes a folder of zig or LLVM that is whole. These are the steps of `fetch_zig` and `fetch_llvm`:
+
+1. It takes the lock `<folder>.lock` beside the folder. The system frees the lock of a run that dies.
+2. It looks for the pinned program again. If a different run made the folder during the wait, it uses that folder and asks for no archive.
+3. It gets the archive, and compares the folder with it. A folder that has each file with its size is whole. Then it only writes `fetched.txt`, which an older `fetch` did not write.
+4. In each other case it unpacks the archive into `<folder>.new`, with `fetched.txt`.
+5. It gives a folder that is not whole the name `<folder>.old`. Then it gives `<folder>.new` its name in 1 rename, and removes `<folder>.old`.
+
+A run that died can leave `<folder>.new` or `<folder>.old`. The next run that makes this folder removes them.
+Windows refuses to rename a folder while a program uses a file of it. After 60 seconds, `fetch` stops: `<folder> cannot get the name <name>: a program uses a file of it. Stop that program and run fetch again`.
+The comparison reads names and sizes only. It does not see a file with the right size and other bytes.
 
 ## LLVM
 
