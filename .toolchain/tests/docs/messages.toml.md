@@ -19,6 +19,7 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part 
 | `concat`, `escape`, `trailing`, `paren-in-string` | A format in 2 or 3 strings, with a new line in it, with a new line at its end, or with a parenthesis that does not close. |
 | `few-own`, `own-limit` | A format of fewer than 6 own characters, or of 6. |
 | `conversion`, `percent` | A format with a conversion, or with `%%`. |
+| `written-format`, `macro` | A format with `%%s`, or with `%" PRIu32` in place of `%u`. |
 | `backslash-n`, `backslash-quote` | A format with a backslash before `n`, or before a quote. |
 | `lone-quote` | A format with 1 quote and then a parenthesis. |
 | `extern-doc`, `usage-doc` | A message that only a document of `docs/extern`, or of `docs/usage`, quotes. |
@@ -36,6 +37,8 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part 
 | `no-own`, `own-limit` | No limit of own characters, or a format of 6 own characters is no message. |
 | `no-conversion` | A conversion matches no text. |
 | `no-percent` | `%%` matches 2 characters. |
+| `no-written` | `%%s` matches the character `%` and then `s`. |
+| `no-macro` | A macro ends the format. |
 | `no-extern`, `no-usage` | No document of `docs/extern`, or of `docs/usage`, counts. |
 | `no-writers` | A project with no writers checks each call. |
 | `no-include` | No header of `include` counts. |
