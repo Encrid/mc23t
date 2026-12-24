@@ -434,7 +434,7 @@ def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
         print('branches: conditions with no probe, because the build decides them: %d' % len(decided))
     outcomes, every, cut = outcomes_of(probes, hits)
     if cut:
-        print('branches: outcomes left out, because the shipped build turns their cut off: %d' % cut)
+        print('branches: branches left out, because the shipped build turns their cut off: %d' % cut)
     total = len(every)
     gapped = [(name, row['line'], row['col'], 'this %s %s' % (row['kind'], MACRO))
               for name, rows in gaps.items() for row in rows if row['kind'] != DECIDES]
@@ -450,7 +450,7 @@ def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
         print('%s:%d:%d: %s' % fault)
     for fault in stale:
         print(fault)
-    print('branches: %d outcomes, %d reached%s'
+    print('branches: %d branches, %d reached%s'
           % (total, total - len(outcomes), ', %d exempt' % exempt if exempt else ''))
     if missed or macros or stale:
-        die('outcomes not reached: %d; branches not measured: %d' % (len(missed), len(macros)))
+        die('branches not reached: %d; branches not measured: %d' % (len(missed), len(macros)))

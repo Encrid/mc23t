@@ -21,7 +21,7 @@ For each condition of the source and each side, the program writes `<condition> 
 | the code after a return that a cut decides is left out | `!CUT_RETURN true: reported`, `behind true: left out`, `behind false: left out`. | `jumps` finds no code after a jump. |
 | code behind a cut that a label enters is reported | `entered true: reported`, `entered false: reported`. | `labels` sees no label. |
 | code that only 1 build has behind a cut is reported | `shared true: reported`, `shared false: reported`. | `each` leaves out what 1 of the 2 builds cannot reach. |
-| the run gives the number of the outcomes that it leaves out | `branches: outcomes left out, because the shipped build turns their cut off: 27`. | `uncounted` writes no number. |
+| the run gives the number of the outcomes that it leaves out | `branches: branches left out, because the shipped build turns their cut off: 27`. | `uncounted` writes no number. |
 | a named file of cuts that is not there stops the run | `[branches] cuts names no file: src/gone.h`. | `kept`. The row itself runs `missing`. |
 | code after a cut that a case enters is reported | `after true: reported`, `after false: reported`. | `cases` sees no `case`. |
 | the step of a loop whose body a label enters is reported | `step true: reported`, `step false: reported`. | `steps` keeps the step of such a loop apart from its body. |

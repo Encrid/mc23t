@@ -125,7 +125,7 @@ A module holds only the chunks of its own files, so its memory grows only with i
 First it writes `<path>:<line>:<column>: the build decides this condition, so it has no probe` for each such condition.
 
 Then it writes `branches: conditions with no probe, because the build decides them: <number>`, if there is one. These lines are not faults.
-Then it writes `branches: outcomes left out, because the shipped build turns their cut off: <number>`, if there is one: `.toolchain/docs/cuts.py.md`.
+Then it writes `branches: branches left out, because the shipped build turns their cut off: <number>`, if there is one: `.toolchain/docs/cuts.py.md`.
 Such an outcome is not in the count of the outcomes, unless a case reaches it.
 
 Then it writes these lines, in the order of the files, the lines and the columns:
@@ -137,8 +137,8 @@ Then it writes these lines, in the order of the files, the lines and the columns
 - `<path>:<line>:<column>: this condition is in a macro, and is not measured`, or `this case`, or `this function`
 - the faults of the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
 
-Then it writes `branches: <outcomes> outcomes, <reached> reached`, and `, <exempt> exempt` when an exemption excuses an outcome.
-If an outcome is not reached, or a branch is not measured, it stops: `outcomes not reached: <number>; branches not measured: <number>`.
+Then it writes `branches: <outcomes> branches, <reached> reached`, and `, <exempt> exempt` when an exemption excuses an outcome.
+If an outcome is not reached, or a branch is not measured, it stops: `branches not reached: <number>; branches not measured: <number>`.
 
 ## Exemptions
 

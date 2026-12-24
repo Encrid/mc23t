@@ -225,7 +225,7 @@ def answered(lines):
                     spot = ('src/' + name, str(number), str(seen.start() + 1), side)
                     print('%s %s: %s' % (word, side, 'reported' if spot in found else 'left out'))
     for line in lines:
-        if 'outcomes left out' in line:
+        if 'branches left out' in line:
             print(line)
 
 

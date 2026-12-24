@@ -26,7 +26,7 @@ The input of each row is `kept`, and its false input is a cut. Each table below 
 
 For each seed, `report` makes 32 inputs: up to 4 files with up to 4 probes each, the bits of the hits, branches in macros, up to 3 exemptions, and the named parts.
 An exemption names an unreached outcome, a branch in a macro, each branch in a macro of a file, a reached outcome with `may_reach = true`, or no outcome. It can name a pattern of paths, or a system.
-The rule: `report_branches` writes the lines of `.toolchain/docs/branches.py.md`, *The report*, and *Exemptions*, in order, and no other line. It stops with `outcomes not reached: <m>; branches not measured: <g>` only when a line names a fault.
+The rule: `report_branches` writes the lines of `.toolchain/docs/branches.py.md`, *The report*, and *Exemptions*, in order, and no other line. It stops with `branches not reached: <m>; branches not measured: <g>` only when a line names a fault.
 The first exemption that matches an unreached outcome or a branch in a macro excuses it. An exemption that excuses nothing is a fault.
 
 | Kind | Input |
@@ -201,7 +201,7 @@ Each of these folders holds a copy of its input. Each dump has the parts of each
 
 | Case | Claim | False variant |
 | --- | --- | --- |
-| a probed file can have a function with a name of io.h | `test` on `named` builds the C and the C++ program with probes, and writes `branches: 9 outcomes, 9 reached`. With the header of `main` before this fix, the build of `told` stops on `tell` on Windows. | `-k mixed`, thus only the C++ case runs. |
-| branches of a project with no source | `test` writes `branches: 0 outcomes, 0 reached`, and ends with 0. | `--root` of `ended`, which has 11 outcomes. |
-| an outcome stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 11 outcomes, 11 reached, 1 exempt`, and ends with 0. It leaves out the 3 outcomes that need `NO_ABORT` on, which only `rewrite.each` with the real artifacts shows. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
-| a closed library keeps its outcomes | `test` writes `branches: 3 outcomes, 3 reached`, and ends with 0. On macOS this needs the constructor that keeps the library mapped. The dump and the build of `chooser` find `limit.txt`. | `-k one`, thus the condition is never false. |
+| a probed file can have a function with a name of io.h | `test` on `named` builds the C and the C++ program with probes, and writes `branches: 9 branches, 9 reached`. With the header of `main` before this fix, the build of `told` stops on `tell` on Windows. | `-k mixed`, thus only the C++ case runs. |
+| branches of a project with no source | `test` writes `branches: 0 branches, 0 reached`, and ends with 0. | `--root` of `ended`, which has 11 outcomes. |
+| an outcome stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 11 branches, 11 reached, 1 exempt`, and ends with 0. It leaves out the 3 outcomes that need `NO_ABORT` on, which only `rewrite.each` with the real artifacts shows. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
+| a closed library keeps its outcomes | `test` writes `branches: 3 branches, 3 reached`, and ends with 0. On macOS this needs the constructor that keeps the library mapped. The dump and the build of `chooser` find `limit.txt`. | `-k one`, thus the condition is never false. |
