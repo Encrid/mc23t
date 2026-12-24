@@ -65,14 +65,6 @@ false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\
 "{case}/p/docs/contributing/tests.md" = ""
 
 [[case]]
-name = "a name that [check] without does not take"
-run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla.md\"]\n" }
-kind = "message"
-claims = { status = 1, line = ["check.py: [check] without names cla.md, and it takes cla, license, workflows"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla\"]\n" } }
-
-[[case]]
 name = "check on a machine with no git passes the step commits"
 run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
 folders = { "{case}/p/LICENSES" = ["LICENSES/AGPL-3.0-only.txt"], "{case}/p" = ["project.py"], "{case}/p/.toolchain/tools" = [".toolchain/tools/check.py"] }
@@ -100,3 +92,13 @@ false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{cas
 "{case}/p/docs/contributing/needs.md" = ""
 "{case}/p/docs/contributing/pull_request.md" = ""
 "{case}/p/docs/contributing/tests.md" = ""
+
+[[case]]
+name = "check.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "check"]
+claims = { status = 0 }
+rows = [
+    { name = "a name that [check] without does not take", in = "a name that [check] without does not take", claims = { "line" = ["stops: [check] without names cla.md, and it takes cla, license, workflows"] }, false = "a name that [check] without does not take right" },
+    { name = "a list of changes that git cannot make", in = "a list of changes that git cannot make", claims = { has = ["stops: git diff nowhere: fatal: "] }, false = "a list of changes that git cannot make right" },
+]

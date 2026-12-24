@@ -95,3 +95,12 @@ rows = [
     { name = "the check reads .toolchain/project.toml", in = "kept", claims = { matches = ["the scan: [0-9]+ seeds, 0 fail", "the forced inputs: 0 faults", "the reach of main-clean: [1-9][0-9]*"], lacks = ["finds no text", "the rule stops"] }, false = "main-no-project" },
     { name = "the check counts each file that it reads", in = "kept", claims = { matches = ["the scan: [0-9]+ seeds, 0 fail", "the forced inputs: 0 faults", "the reach of main-clean: [1-9][0-9]*"], lacks = ["finds no text", "the rule stops"] }, false = "main-count" },
 ]
+
+[[case]]
+name = "environment.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "environment"]
+claims = { status = 0 }
+rows = [
+    { name = "a repository that git cannot read", in = "a repository that git cannot read", claims = { has = ["stops: git ls-files: fatal: "] }, false = "a repository that git cannot read right" },
+]

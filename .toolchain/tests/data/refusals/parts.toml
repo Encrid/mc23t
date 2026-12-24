@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# No part is built.
+[all]
+stand = { "parts.alone" = [] }
+
+["a project with no part"]
+args = ["--root", "{root}/.toolchain/tests/data/parts/none", "--out", "{case}/out"]
+files = { "{case}/out/third_party/keep.txt" = "" }
+right = { "args" = ["--root", "{root}/.toolchain/tests/data/parts/uses", "--out", "{case}/out"] }
+
+["a build folder with no third_party stops"]
+args = ["--root", "{root}/.toolchain/tests/data/parts/uses", "--out", "{case}/out"]
+right = { "files" = { "{case}/out/third_party/keep.txt" = "" } }
+
+["the parts on a machine of no target"]
+args = ["--root", "{root}/.toolchain/tests/data/parts/uses", "--out", "{case}/out"]
+files = { "{case}/out/third_party/keep.txt" = "" }
+stand = { "parts.this_target" = false, "parts.alone" = [] }
+right = { stand = { "parts.this_target" = "x86_64-linux-gnu" } }

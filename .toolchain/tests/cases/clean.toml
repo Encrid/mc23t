@@ -37,3 +37,12 @@ run = ["{python}", "-c", "import os, stat, subprocess, sys; p = sys.argv[2]; f =
 files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" }
 claims = { status = 0, line = ["gone"] }
 false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[source]]\nname = \"s\"\nurl = \"s.zip\"\nsha256 = \"0\"\ninto = \"build/x\"\n" } }
+
+[[case]]
+name = "clean.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "clean"]
+claims = { status = 0 }
+rows = [
+    { name = "clean on a machine of no target", in = "clean on a machine of no target", claims = { line = ["stops: no target runs here: name one"] }, false = "clean on a machine of no target right" },
+]

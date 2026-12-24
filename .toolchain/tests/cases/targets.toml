@@ -6,27 +6,11 @@ claims = { status = 1, line = ["workflows.py: .toolchain/project.toml: write the
 false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n" } }
 
 [[case]]
-name = "a target that the toolchain does not have"
-run = ["{python}", "{root}/.toolchain/tools/workflows.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"riscv64-linux-gnu\"]\n" }
-kind = "message"
-claims = { status = 1, line = ["workflows.py: [project] targets: riscv64-linux-gnu is not a target of the toolchain"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n" } }
-
-[[case]]
 name = "a target named 2 times"
 run = ["{python}", "{root}/.toolchain/tools/workflows.py", "--root", "{case}/p"]
 files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-linux-gnu\"]\n" }
 claims = { status = 1, line = ["workflows.py: [project] targets: x86_64-linux-gnu comes 2 times"] }
 false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n" } }
-
-[[case]]
-name = "a build for a target outside the list of the project"
-run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "--target", "aarch64-macos"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-windows-gnu\", \"x86_64-linux-gnu\"]\n" }
-kind = "message"
-claims = { status = 1, line = ["build.py: no target aarch64-macos; the targets: x86_64-windows-gnu x86_64-linux-gnu"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-windows-gnu\", \"x86_64-linux-gnu\", \"aarch64-macos\"]\n" } }
 
 [[case]]
 name = "a matrix with a target outside the list of the project"
@@ -41,3 +25,21 @@ run = ["{python}", "{root}/.toolchain/tools/workflows.py", "--root", "{case}/p"]
 files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-windows-gnu\", \"x86_64-linux-gnu\"]\n", "{case}/p/.github/workflows/toolchain.yml" = "jobs:\n  toolchain:\n    strategy:\n      matrix:\n        include:\n          - target: x86_64-linux-gnu\n          - target: aarch64-linux-gnu\n          - target: aarch64-macos\n          - target: x86_64-windows-gnu\n          - target: aarch64-windows-gnu\n" }
 claims = { status = 0, line = ["no fault in 1 workflows"] }
 false = { files = { "{case}/p/.github/workflows/toolchain.yml" = "jobs:\n  toolchain:\n    strategy:\n      matrix:\n        include:\n          - target: x86_64-linux-gnu\n          - target: x86_64-windows-gnu\n" } }
+
+[[case]]
+name = "workflows.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "workflows"]
+claims = { status = 0 }
+rows = [
+    { name = "a target that the toolchain does not have", in = "a target that the toolchain does not have", claims = { "line" = ["stops: [project] targets: riscv64-linux-gnu is not a target of the toolchain"] }, false = "a target that the toolchain does not have right" },
+]
+
+[[case]]
+name = "build.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "build"]
+claims = { status = 0 }
+rows = [
+    { name = "a build for a target outside the list of the project", in = "a build for a target outside the list of the project", claims = { "line" = ["stops: no target aarch64-macos; the targets: x86_64-windows-gnu x86_64-linux-gnu"] }, false = "a build for a target outside the list of the project right" },
+]
