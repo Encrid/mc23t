@@ -1,14 +1,14 @@
 # .toolchain/tests/cases/dumps.toml
 
 The group `dumps` checks the kept trees and the dump phase of `.toolchain/tools/rewrite.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees* and *The dump phase*.
-Its case is a table. It runs `dump_keys.py` of `.toolchain/tests/data/dumps`, and the program answers each row.
+The first case is a table. It runs `dump_keys.py` of `.toolchain/tests/data/dumps`, and the program answers each row.
 
 For each row, the program makes a project in a folder of the case, with the headers in `inc` and `other`.
 A short Python program stands in for zig. For each dump, it writes a new file `count.txt.<uuid>`, and gives an empty tree.
 So the count of these files tells how many trees the run made, also when 2 dumps run at the same time. The locks of the row are in a folder of the case.
 The temporary folder of the row is `tmp` of the case, so the locks of the machine are in `tmp/mc23t-locks`.
 Each row names a kind. A second word cuts 1 part of `rewrite.py`, or changes the input, so the claim must fail.
-The case states the seeds 1 to 4. Only the row of the kind `apart` reads them: each seed draws its sources.
+The second case has the kind `apart` and the seeds 1 to 4. Each seed draws its sources, and the line `inputs:` gives their digests.
 
 | Row | Claim | False variant |
 | --- | --- | --- |

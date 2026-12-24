@@ -5,6 +5,10 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 NEW = chr(10)
 WORDS = ('sum', 'part', 'list', 'case', 'name', 'file', 'line', 'text')
@@ -90,11 +94,12 @@ def forced(rules):
 
 
 def checked(faults, rules, seeds):
-    reach, failed = {}, 0
+    reach, failed, given = {}, 0, []
     for seed in seeds:
         draw, lines = drawn(seed), []
         for _ in range(64):
             one = message(draw, rules)
+            given.append((seed, one))
             for name in reached(one, rules):
                 reach[name] = reach.get(name, 0) + 1
             got, want = faults(one, rules), wanted(one, rules)
@@ -110,6 +115,7 @@ def checked(faults, rules, seeds):
     for name in names:
         print('the reach of %s: %d' % (name, reach.get(name, 0)))
     print('the forced messages: %d, %d fail' % (len(forced(rules)), len(lines)))
+    print(digests.by_seed(seeds, given))
     print('the messages: %d seeds, %d fail' % (len(seeds), failed))
 
 

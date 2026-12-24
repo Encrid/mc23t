@@ -7,6 +7,10 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 PLACES = ('src', 'src/x', 'include', 'include/y')
 
@@ -78,11 +82,13 @@ def faults(rewrite, work, seed, mode):
     draw, root, values = drawn(seed), work / 'root', {'build': str(work / 'build')}
     where, fresh = rewrite.tree(values, 'fail'), rewrite.new_tree(values, 'fail')
     files, folders = first(draw)
+    digests.seen(files, folders)
     written(root, files, folders)
     settle(rewrite, root, values, mode)
     stamps = {name: (os.stat(where / name).st_mtime_ns, os.stat(where / name).st_ino) for name in listed(where)[0]}
     before = listed(where)[0]
     files, folders = second(draw, files, folders, mode)
+    digests.seen(files, folders)
     written(root, files, folders)
     fresh.mkdir(parents=True)
     (fresh / 'stale.c').write_bytes(b'left by a stop')
@@ -115,16 +121,19 @@ def main():
     if mode == 'no-unlink':
         pathlib.Path.unlink = lambda self, missing_ok=False: None
     failed = {'the copies': 0, 'the removed files': 0, 'the stamps': 0}
+    given = []
     for seed in seeds:
         shutil.rmtree(work / 'settled', ignore_errors=True)
         try:
             found = faults(rewrite, work / 'settled', seed, mode)
         except OSError as error:
             found = {rule: ['settled stops: %s' % error.strerror] for rule in failed}
+        given.append(digests.taken())
         for rule, lines in found.items():
             failed[rule] += 1 if lines else 0
             for line in lines:
                 print('seed %d: %s: %s' % (seed, rule, line))
+    print(digests.line_of(given))
     for rule, count in failed.items():
         print('%s: %d seeds, %d fail' % (rule, len(seeds), count))
 

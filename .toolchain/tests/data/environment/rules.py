@@ -9,6 +9,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 OWN = '.toolchain/env_exempt.toml'
 WHERE = 'tests/shared/env_exempt.toml'
@@ -450,18 +454,21 @@ def listing_faults(module, tree, plain):
 
 
 def scanned(module, seeds, reach, stop):
-    failed = 0
+    failed, given = 0, []
     for seed in seeds:
         draw, lines = drawn(seed), []
         for number in range(12):
             project = Project(draw).made()
+            digests.seen(project.groups, project.lists)
             reach.update(project.reach)
             lines += compared(module, project, 'project %d' % number)
+        given.append(digests.taken())
         failed += 1 if lines else 0
         for line in lines:
             print('seed %d: the scan: %s' % (seed, line))
         if lines and stop:
             break
+    print(digests.line_of(given))
     return failed
 
 

@@ -42,7 +42,7 @@ Another mode stops it: `hooked.py: no mode <mode>`. The case starts git about 30
 Each rule case is a table: `<program> <root> <seeds> <case> <rule>`. The program is `.toolchain/tests/data/fetch/rules.py`, `hooks.py` or `placed.py`, which has no `<rule>`.
 For each seed, it makes the inputs of the rule with xorshift, and runs the code of the tool on each input in the process of the program.
 It writes `seed <n>: the <rule>: sample <n>: <fault>` for each input that breaks the rule.
-Then it writes `the reach of <kind>: <n>`, the count of the inputs of each kind, and `the <rule>: <n> seeds, <n> fail`.
+Then it writes `the reach of <kind>: <n>`, the count of the inputs of each kind, and `the <rule>: <n> seeds, <n> fail`. It also writes the line `inputs:`.
 The input of each row is `kept`, and its false input is a mode that cuts 1 part of the tool in memory.
 A run with a cut stops at the first input that breaks the rule, so each false row runs only the inputs that it needs.
 In a world of `test --break`, the program writes the answer of `kept` into a file beside the file of the seeds, with a key of the tool text and the seeds. The other worlds of the same run read that file, and do not run `kept` again. This is so only when `kept` is the first answer of the world. Thus the run as written in each round, its copies, the reverse order, and a `kept` after a cut still run `kept`. If a world cannot read or write that file while a different world writes it, the world uses its own answer.
@@ -287,7 +287,7 @@ A hook that has that text keeps its bytes and its time. On Linux and on macOS, i
 
 `hooks.py` makes 1 repository with no commit. For each input, it writes the hook of `fetch` into it, with the text of `HOOK` of the code of the row.
 It makes 5 inputs for each seed, 1 for each state of the `commits.py` of the worktree, from a place that the seed gives.
-The gate has 1 seed, as each input starts the shell, git and Python. The states:
+The gate has 2 seeds, as each input starts the shell, git and Python. The states:
 
 - `missing`: no `commits.py`;
 - `hook`: a `commits.py` with `'--hook'` and `--message`;

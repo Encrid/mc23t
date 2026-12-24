@@ -20,6 +20,8 @@ from pathlib import Path
 import rule_base
 from rule_base import FREE, ZIG, Zig, drawn, pick, report, stopped
 
+import digests
+
 PARSED = {}
 ORDER = ('x86_64-windows-gnu', 'x86_64-linux-gnu', 'aarch64-macos', 'aarch64-linux-gnu', 'aarch64-windows-gnu')
 FIXTURE = {'src/a.c': 'int a;\n', 'src/b.c': 'int b = W;\n', 'data/a.c': 'int c;\n', 'src/shadow.h': '\n',
@@ -596,6 +598,7 @@ def refusal_case(shared, build, draw, root, folder, fault):
     target, sub = sub_of(args)
     out = folder / sub / 'scratch'
     want = mutated(draw, fault, config, args, out)
+    digests.seen(fault, config, args)
     try:
         stop, said, calls, _ = ran(shared, build, config, args, entry, root, folder)
     finally:
@@ -678,6 +681,7 @@ def join_case(shared, build, draw, root, folder):
     kind = pick(draw, ['join-all', 'join-all', 'join-missing', 'join-none'])
     lost = pick(draw, targets) if kind == 'join-missing' else None
     members = [('alpha.txt', 0o644), ('bin/run', 0o755)][:1 + next(draw) % 2]
+    digests.seen(targets, kind, lost, members)
     folder.mkdir(parents=True, exist_ok=True)
     for target in targets:
         if target != lost:
@@ -711,6 +715,8 @@ def leak_case(build, draw, folder):
         kit.append('f%d.bin' % number)
         (folder / 'dist' / kit[-1]).write_bytes(b'head ' + pick(draw, forms[kind]).encode('utf-8') + b' tail')
         kinds.add(kind)
+    digests.seen([(name, (folder / 'dist' / name).read_bytes().replace(str(folder).encode(), b'')
+           .replace(folder.as_posix().encode(), b'')) for name in kit])
     stop, _, _ = stopped(build.leaked, values, kit)
     every = sorted({form for kind in ('leak-root', 'leak-build') for form in forms[kind]})
     want = next(('build.py: %s holds %s, a path of the machine that built it' % (name, form) for name in kit

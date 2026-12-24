@@ -2,7 +2,7 @@
 name = "for each generated set of needs and target, ci_setup.py gives the commands of the stated steps, and each refusal gives its text and no command"
 run = ["{python}", "{root}/.toolchain/tests/data/ci_setup/rules.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "the packages of every need go sorted into 1 install of apt or of brew", in = "kept", claims = { matches = ["the commands: [0-9]+ seeds, 0 fail", "the refusals: [0-9]+ seeds, 0 fail", "the reach of apt: [1-9][0-9]*", "the reach of brew: [1-9][0-9]*"] }, false = "no-sort" },
     { name = "apt-get update comes before the install of apt", in = "kept", claims = { matches = ["the commands: [0-9]+ seeds, 0 fail", "the refusals: [0-9]+ seeds, 0 fail", "the reach of apt: [1-9][0-9]*"] }, false = "no-update" },

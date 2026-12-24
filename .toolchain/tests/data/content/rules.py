@@ -2,12 +2,15 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import functools
-import hashlib
 import importlib.abc
 import importlib.util
 import sys
 import tomllib
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
 
 MASK = (1 << 64) - 1
 CO = '.toolchain/tools/content.py'
@@ -174,6 +177,7 @@ def asciis(mods, given, seeds):
         draw = drawn(seed)
         for _ in range(8):
             data, unicode, kinds = ascii_drawn(draw)
+            given['drawn'].append((seed, data, unicode))
             got = stopped(content.faults, 'docs/a.txt', data, content.notice(), unicode)
             want = ('gives', ascii_wanted(data, unicode))
             judged(found, seed, 'the ascii: %r with unicode %s gives %r, not %r' % (data, unicode, got, want)
@@ -233,6 +237,7 @@ def notices_drawn(seed):
 def notices(mods, given, seeds):
     content, found = mods[0], ({}, set(), [])
     items = [(seed, one) for seed in seeds for one in notices_drawn(seed)]
+    given['drawn'] = items
     for seed, (text, kind, mark) in items + [('forced', (text, kind, mark)) for text, mark, kind in FORCED_NOTICES]:
         path = 'a.py' if mark == '#' else 'build.zig'
         got = stopped(lambda: [fault for fault in content.faults(path, text.encode('utf-8'), content.notice(), True)
@@ -281,6 +286,7 @@ def pythons(mods, given, seeds):
         draw = drawn(seed)
         for _ in range(8):
             text, want, kinds = python_drawn(draw)
+            given['drawn'].append((seed, text))
             got = stopped(lambda: sorted(content.python(text, content.notice())))
             judged(found, seed, 'the python: %r gives %r, not %r' % (text, got, want) if got != ('gives', want)
                    else '', kinds)
@@ -343,6 +349,7 @@ def markups(mods, given, seeds):
         draw = drawn(seed)
         for _ in range(12):
             path, text, want, kinds = markup_drawn(draw)
+            given['drawn'].append((seed, path, text))
             got = stopped(lambda: [one for one in content.faults(path, text.encode('utf-8'), content.notice(), True)
                                    if one[1] == 'a comment'])
             judged(found, seed, 'the markup: %s %r gives %r, not %r' % (path, text, got, want)
@@ -374,6 +381,7 @@ def retireds(mods, given, seeds):
         draw = drawn(seed)
         for _ in range(8):
             text = ''.join(pick(draw, TOKENS) + pick(draw, (' ', ' ', '\n')) for _ in range(1 + bit(draw, 8)))
+            given['drawn'].append((seed, text))
             want = retired_wanted(text)
             got = stopped(lambda: sorted(content.retired(text, WORDS)))
             kinds = {'retired' if want else 'clean'} | {'new' for _, what in want if 'write' in what}
@@ -410,6 +418,7 @@ def calls(mods, given, seeds):
         draw = drawn(seed)
         for _ in range(8):
             text = '\n'.join(pick(draw, CALLS) for _ in range(1 + bit(draw, 5))) + '\n'
+            given['drawn'].append((seed, text))
             want = calls_wanted(text)
             got = stopped(lambda: sorted(content.refused_calls(text, list(NAMED))))
             kinds = {'refused' if want else 'clean'} | ({'spaced'} if ' (' in text and want else set())
@@ -524,6 +533,7 @@ def projects(mods, given, seeds):
     made = once(given, 'projects', lambda: [(seed, index, project_drawn(draw)) for seed in seeds
                                             for draw in [drawn(seed)] for index in range(4)]
                 + [('forced', index, spec) for index, spec in enumerate(FORCED_PROJECTS)])
+    given['drawn'] = made
     for seed, index, spec in made:
         base = once(given, ('project', seed, index), lambda: project_made(work / ('p%s_%d' % (seed, index)), spec))
         got, want = project_run(mods, base, once(given, 'configs', dict)), project_wanted(base, spec)
@@ -549,13 +559,12 @@ def main():
             if key[1] != cut:
                 content, cut = loaded(root, finder, key[1]), key[1]
                 mods = content, sys.modules['shared'], sys.modules['fetch']
+            given['drawn'] = []
             reach, failed, faults = rules[group](mods, given, seeds)
             lines = ['the forced %s: %s' % (group, fault) for fault in faults or []]
             lines += ['the reach of %s: %d' % (kind, reach[kind]) for kind in sorted(reach)]
             lines += [] if faults is None else ['the forced %s: %d faults' % (group, len(faults))]
-            if group == 'project':
-                lines.append('inputs: ' + ' '.join(hashlib.sha256(repr(
-                    [spec for mine, _, spec in given['projects'] if mine == seed]).encode()).hexdigest()[:16] for seed in seeds))
+            lines.append(digests.by_seed(seeds, given['drawn'], work))
             kept[key] = lines + ['the %s: %d seeds, %d fail' % (group, len(seeds), failed)]
         print('\n'.join(kept[key]))
         print('row %d done' % number, flush=True)

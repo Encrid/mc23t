@@ -2,7 +2,7 @@
 name = "for each generated project and run, the values, the jobs, the config, the tags and the paths of the macros are those of the model"
 run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "values", "{case}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a variable that has no value stops the build", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of no-variable: [1-9][0-9]*"] }, false = "no-variable-check" },
     { name = "the files of .toolchain/config merge into the config", in = "kept", claims = { matches = ["the values: [0-9]+ seeds, 0 fail", "the forced inputs of the values: [0-9]+, 0 fail", "the reach of config-list: [1-9][0-9]*", "the reach of config-valid: [1-9][0-9]*"] }, false = "no-config" },
@@ -42,7 +42,7 @@ rows = [
 name = "for each generated kind of steps, build.py --one does each step as the model does, and each leb128 count reads back"
 run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "steps", "{case}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a step with contains stops the build when the output does not hold the text", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of contains-pass: [1-9][0-9]*", "the reach of contains-fail: [1-9][0-9]*"] }, false = "no-contains" },
     { name = "a step with section adds the section with its name and its leb128 size", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced inputs of the steps: [0-9]+, 0 fail", "the reach of section: [1-9][0-9]*", "the reach of section-long: [1-9][0-9]*"] }, false = "no-section" },
@@ -60,7 +60,7 @@ rows = [
 name = "for each generated fault of a project or a run, build.py stops with its text, and writes nothing after its stage"
 run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "refusals", "{case}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a target that the toolchain does not have is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of target: [1-9][0-9]*"] }, false = "no-target-check" },
     { name = "a zig that is not fetched is refused", in = "kept", claims = { matches = ["the refusals: [0-9]+ seeds, 0 fail", "the forced inputs of the refusals: [0-9]+, 0 fail", "the reach of nozig: [1-9][0-9]*"] }, false = "no-zig-check" },
@@ -97,7 +97,7 @@ rows = [
 name = "for each generated project and its tests, build.py gives zig the graph of the model"
 run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "graph", "{case}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a build skips the test artifacts", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of test-skipped: [1-9][0-9]*"] }, false = "tests-built" },
     { name = "a build makes each part after the parts that it uses", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of parts-order: [1-9][0-9]*"] }, false = "no-rank" },
@@ -131,7 +131,7 @@ rows = [
 name = "for each generated project built 3 times, build.py keeps each spec and the graph that did not change"
 run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "again", "{case}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a second build keeps an input that is in the folder of a made source", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of self-input: [1-9][0-9]*"] }, false = "no-self" },
     { name = "an unchanged spec keeps its file and its time", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the forced inputs of the graph: [0-9]+, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "spec-always" },
@@ -144,7 +144,7 @@ rows = [
 name = "for each generated project, the deliverables, the zips, the joins and the check of the paths are those of the model"
 run = ["{python}", "{root}/.toolchain/tests/data/build/rules.py", "{root}", "{seeds}", "deliver", "{case}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a file that --leave names is not in the deliverable", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of leave: [1-9][0-9]*"] }, false = "no-leave" },
     { name = "the proof links the files of [package] link", in = "kept", claims = { matches = ["the deliverable: [0-9]+ seeds, 0 fail", "the forced inputs of the deliverable: [0-9]+, 0 fail", "the reach of proof: [1-9][0-9]*"] }, false = "no-proof-link" },
@@ -225,18 +225,21 @@ false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{roo
 [[case]]
 name = "a library of x86_64-windows-gnu links no compiler_rt, and takes its moves and its fills from Windows"
 run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/inspect.py", "{root}", "{case}/out", "small", "{root}/.toolchain/tests/data/build/runtime"]
+kind = "code"
 claims = { status = 0, line = ["small.dll: under 16 KB", "KERNEL32.dll: RtlMoveMemory", "KERNEL32.dll: RtlFillMemory"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/inspect.py", "{root}", "{case}/out", "bare", "{root}/.toolchain/tests/data/build/runtime"] }
 
 [[case]]
 name = "a library moves, fills, compares and counts each byte, and touches no byte outside its buffers"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/runtime", "--out", "{case}/out"]
+kind = "code"
 claims = { status = 0, line = ["checker: 1 cases: 1 as written"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/runtime", "--out", "{case}/out", "--break"] }
 
 [[case]]
 name = "a program or a library that writes past a local buffer stops before it returns"
 run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "stack", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "64"]
+kind = "code"
 claims = { status = 0, line = ["the program stops before it returns", "the library stops before it returns"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "stack", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "8"] }
 
@@ -244,6 +247,7 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/s
 name = "each run of a program of Windows fills its guard of the stack from the system"
 systems = ["windows"]
 run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "guard", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "guarded"]
+kind = "code"
 claims = { status = 0, line = ["2 runs of guarded have 2 guards"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/build/runtime/tools/smash.py", "guard", "{root}", "{case}/out", "{target}", "{root}/.toolchain/tests/data/build/runtime", "bare_guarded"] }
 
@@ -281,12 +285,14 @@ false = { run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{cas
 [[case]]
 name = "the default of float joins no product and no sum"
 run = ["{python}", "-c", "import subprocess, sys; subprocess.run([sys.executable, sys.argv[1], '--root', sys.argv[2], '--out', sys.argv[3]] + sys.argv[5:], check=True); sys.exit(subprocess.run([sys.argv[4], '0x1.00000004p+0', '0x1.fffffff8p-1', '-1']).returncode)", "{root}/.toolchain/tools/build.py", "{root}/.toolchain/tests/data/build/contract", "{case}/out", "{case}/out/{target}/mad{exe}"]
+kind = "code"
 claims = { status = 0, line = ["separate"] }
 false = { run = ["{python}", "-c", "import subprocess, sys; subprocess.run([sys.executable, sys.argv[1], '--root', sys.argv[2], '--out', sys.argv[3]] + sys.argv[5:], check=True); sys.exit(subprocess.run([sys.argv[4], '0x1.00000004p+0', '0x1.fffffff8p-1', '-1']).returncode)", "{root}/.toolchain/tools/build.py", "{root}/.toolchain/tests/data/build/contract", "{case}/out", "{case}/out/{target}/mad{exe}", "--set", "override=-ffp-contract=on"] }
 
 [[case]]
 name = "the flags of an artifact override float"
 run = ["{python}", "-c", "import subprocess, sys; subprocess.run([sys.executable, sys.argv[1], '--root', sys.argv[2], '--out', sys.argv[3]] + sys.argv[5:], check=True); sys.exit(subprocess.run([sys.argv[4], '0x1.00000004p+0', '0x1.fffffff8p-1', '-1']).returncode)", "{root}/.toolchain/tools/build.py", "{root}/.toolchain/tests/data/build/contract", "{case}/out", "{case}/out/{target}/mad{exe}", "--set", "override=-ffp-contract=on"]
+kind = "code"
 claims = { status = 0, line = ["fused"] }
 false = { run = ["{python}", "-c", "import subprocess, sys; subprocess.run([sys.executable, sys.argv[1], '--root', sys.argv[2], '--out', sys.argv[3]] + sys.argv[5:], check=True); sys.exit(subprocess.run([sys.argv[4], '0x1.00000004p+0', '0x1.fffffff8p-1', '-1']).returncode)", "{root}/.toolchain/tools/build.py", "{root}/.toolchain/tests/data/build/contract", "{case}/out", "{case}/out/{target}/mad{exe}"] }
 
@@ -294,7 +300,7 @@ false = { run = ["{python}", "-c", "import subprocess, sys; subprocess.run([sys.
 name = "for each generated folder of tools and kind, the step of an artifact takes build.py, each module that it imports, each file that a step of the kind names, and the imports of each named script as inputs"
 run = ["{python}", "{root}/.toolchain/tests/data/build/modules.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "own_modules follows each from-import", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of from: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-from" },
     { name = "own_modules follows the imports of each module it finds", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of depth: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "no-depth" },

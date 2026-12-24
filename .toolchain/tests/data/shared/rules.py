@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import functools
-import hashlib
 import importlib.abc
 import importlib.util
 import os
@@ -12,6 +11,8 @@ import sys
 import tomllib
 import types
 from pathlib import Path
+
+import digests
 
 MASK = (1 << 64) - 1
 LOCAL = '.toolchain/config/toolchain.local.toml'
@@ -386,6 +387,7 @@ def one_setting(shared, base, item, group):
 
 def settings(mods, group, given, seeds, work, texts):
     base, made = once(given, group, lambda: settings_made(seeds, work, group))
+    given['drawn'] = [(seed,) + item[:4] for seed, inputs in made for item in inputs]
     reach, failed = {}, set()
     try:
         for seed, inputs in made:
@@ -402,7 +404,7 @@ def settings(mods, group, given, seeds, work, texts):
 def made_class(mods, group, given, seeds, work, texts):
     shared, number = mods[0], given['number']
     base = once(given, 'made', lambda: written(work / 'made', {'afile': 'x'}))
-    reach, failed = {}, set()
+    reach, failed, given['drawn'] = {}, set(), []
     for seed in seeds:
         draw, found = drawn(seed), []
         deep = 1 + next(draw) % 3
@@ -414,6 +416,7 @@ def made_class(mods, group, given, seeds, work, texts):
         if again != ('gives', None):
             found.append('cache_made of %s, which is there, gives %r' % (folder, again))
         under = base.joinpath('afile', *['u%d' % one for one in range(1 + next(draw) % 2)])
+        given['drawn'].append((seed, deep, under.as_posix()))
         got = stopped(shared.cache_made, under)
         head = '%s: zig_global_cache names %s, and the folder cannot be made: ' % (LOCAL, under.as_posix())
         if got[0] != 'stops' or not got[1].startswith(head) or under.exists():
@@ -443,7 +446,7 @@ def prepared(mods, group, given, seeds, work, texts):
     shared.this_target = lambda targets: None
     shared.macos_sdk = lambda: (None, 'a stand-in')
     build.fetch.zig_found = lambda zig: 'zig'
-    reach, failed = {}, set()
+    reach, failed, given['drawn'] = {}, set(), []
     try:
         for seed in seeds:
             draw = drawn(seed)
@@ -451,7 +454,7 @@ def prepared(mods, group, given, seeds, work, texts):
             folder = (work / 'prepared' / ('r%d_%d' % (number, seed))).joinpath(*names)
             given_folder = folder if next(draw) % 3 else None
             place = pick(draw, ('build/zig-cache', 'build/c', '../c/d', 'c'))
-            given.setdefault('chosen', {})[seed] = names, bool(given_folder), place
+            given['drawn'].append((seed, names, bool(given_folder), place))
             shared.local = lambda root=None, env=None, folder=given_folder: folder
             sys.argv = ['build.py', '--root', str(shared.HERE), '--target', target]
             try:
@@ -525,6 +528,7 @@ def walks(mods, group, given, seeds, work, texts):
     every = once(given, 'every', lambda: sorted(tomllib.loads((shared.HERE / '.toolchain' / 'toolchain.toml').read_text(
         encoding='utf-8'))['targets']))
     made = once(given, 'trees', lambda: trees_made(seeds, work, every))
+    given['drawn'] = [(seed, chosen) for seed, _, chosen in made]
     reach, failed = {}, set()
     for seed, base, chosen in made:
         want, found = tree_wanted(chosen), []
@@ -578,6 +582,7 @@ def repository_made(work):
 def lines_of(mods, group, given, seeds, work, texts, root):
     shared = mods[0]
     drawn_paths = once(given, 'paths', lambda: [(seed, paths_drawn(drawn(seed))) for seed in seeds])
+    given['drawn'] = drawn_paths
     reach, failed = {}, set()
     if group == 'ignore':
         repo = once(given, 'git', lambda: repository_made(work / 'git'))
@@ -684,12 +689,13 @@ MERGES = [list(zip(NAMES, tables)) for tables in (
 
 
 def merges(mods, group, given, seeds, work, texts):
-    shared = mods[0]
+    shared, given['drawn'] = mods[0], []
     reach, failed, faults = {}, set(), []
     for seed in seeds:
         draw = drawn(seed)
         for _ in range(48):
             files = [(name, table_drawn(draw, 0)) for name in NAMES]
+            given['drawn'].append((seed, copied(files)))
             want = merged_wanted(files)
             got = stopped(shared_merge, shared, copied(files))
             if got != want:
@@ -741,6 +747,7 @@ def tags(mods, group, given, seeds, work, texts):
     reach, failed, faults, old = {}, set(), [], sys.argv
     drawn_tags = [(seed, tag_drawn(draw), ['p%d' % (next(draw) % 3)] if next(draw) % 3 == 0 else [])
                   for seed in seeds for draw in [drawn(seed)] for _ in range(12)]
+    given['drawn'] = drawn_tags
     try:
         for seed, tag, parts in drawn_tags + [('forced', tag, parts) for tag, parts in TAGS]:
             sys.argv = ['rules.py'] + [item for part in parts for item in ('--part', part)] + ['--tag=' + tag]
@@ -774,12 +781,13 @@ def split_drawn(draw, depth):
 
 
 def splits(mods, group, given, seeds, work, texts):
-    shared = mods[0]
+    shared, given['drawn'] = mods[0], []
     reach, failed = {}, set()
     for seed in seeds:
         draw = drawn(seed)
         for _ in range(48):
             text, parts = split_drawn(draw, 0)
+            given['drawn'].append((seed, text))
             got = stopped(shared.split_top, text, ',')
             if got != ('gives', parts):
                 failed.add(seed)
@@ -800,6 +808,7 @@ def folds(mods, group, given, seeds, work, texts):
             words = [''.join(char.upper() if next(draw) % 2 else char for char in pick(draw, ('ab', 'src', 'x.c')))
                      for _ in range(1 + next(draw) % 3)]
             drawn_paths.append((seed, '/'.join(words) + pick(draw, ('', '', '/')), pick(draw, (True, False, None))))
+    given['drawn'] = drawn_paths
     for seed, text, fold in drawn_paths + [('forced', 'A/B/', True), ('forced', 'A/B/', False)]:
         shared.FOLD = given['fold'] if fold is None else fold
         got = stopped(shared.folded, Raw(text))
@@ -822,9 +831,10 @@ def folds(mods, group, given, seeds, work, texts):
 def repositories(mods, group, given, seeds, work, texts):
     shared = mods[0]
     repo = once(given, 'git', lambda: repository_made(work / 'git'))
-    reach, failed, asked = {}, set(), {}
+    reach, failed, asked, given['drawn'] = {}, set(), {}, []
     for seed in seeds:
         deep = next(drawn(seed)) % 2
+        given['drawn'].append((seed, deep))
         folder = repo.joinpath(*['d%d' % one for one in range(deep)])
         folder.mkdir(parents=True, exist_ok=True)
         got = once(asked, deep, lambda: stopped(shared.repository, folder))
@@ -870,11 +880,7 @@ def main():
             lines = ['the forced %s: %s' % (group, fault) for fault in faults or []]
             lines += ['the reach of %s: %d' % (kind, reach[kind]) for kind in sorted(reach)]
             lines += [] if faults is None else ['the forced %s: %d faults' % (group, len(faults))]
-            drawn_of = {'walk': lambda seed: [chosen for mine, _, chosen in given['trees'] if mine == seed],
-                        'prepared': lambda seed: given['chosen'][seed]}.get(group)
-            if drawn_of:
-                lines.append('inputs: ' + ' '.join(
-                    hashlib.sha256(repr(drawn_of(seed)).encode()).hexdigest()[:16] for seed in seeds))
+            lines.append(digests.by_seed(seeds, given['drawn'], work))
             kept[key] = lines + ['the %s: %d seeds, %d fail' % (group, len(seeds), failed)]
         print('\n'.join(kept[key]))
         print('row %d done' % number, flush=True)

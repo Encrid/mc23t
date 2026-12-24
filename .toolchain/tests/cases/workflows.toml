@@ -29,7 +29,7 @@ false = { files = { "{case}/p/.github/workflows/cla.yml" = "name: cla\njobs:\n  
 name = "for each generated set of workflows and document, the full gate names each command that checks the code, and each target runs each gate 1 time"
 run = ["{python}", "{root}/.toolchain/tests/data/workflows/rules.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "the order of the words of a command does not count", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of order: [1-9][0-9]*$"] }, false = "no-order" },
     { name = "a command ends before its first word with a variable or a placeholder", in = "kept", claims = { matches = ["(?m)^the full gate: [0-9]+ seeds, 0 fail$", "(?m)^the reach of stop: [1-9][0-9]*$", "(?m)^the reach of placeholder: [1-9][0-9]*$"] }, false = "no-stop" },

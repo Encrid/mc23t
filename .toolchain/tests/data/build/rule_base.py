@@ -8,6 +8,10 @@ import sys
 import types
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 ZIG = 'Z:/zig/zig'
 FREE = 6 << 30
@@ -101,8 +105,8 @@ def ran_main(build, argv):
         sys.argv = old
 
 
-def report(rule, seeds, faults, forced, reach, kinds, count):
-    lines = []
+def report(rule, seeds, faults, forced, reach, kinds, count, given=()):
+    lines = [digests.line_of(given)] if given else []
     for seed in seeds:
         lines += ['seed %d: %s: %s' % (seed, rule, fault) for fault in faults.get(seed, [])]
     lines += ['the forced inputs of %s: %s' % (rule, fault) for fault in forced]

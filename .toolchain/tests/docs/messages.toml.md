@@ -10,7 +10,7 @@ The output of the cases and the documents `readme.md`, `docs/extern`, `docs/usag
 The first 2 projects of each seed are forced: the writer `say`, the file `src/a.c`, the output of the cases, and no `mine`. Their first call is `say` with a string, with a format of 6 own characters, and of 5.
 
 The rule: `check_messages` writes the faults of `.toolchain/docs/messages.py.md` in the order of the files and the calls, and the count. It matches each message as *The format* tells, with a matcher of `rules.py` and not a regular expression.
-For each mode, it writes `seed <n>: the messages: <fault>` for each project that breaks the rule. Then it writes `the reach of <kind>: <n>`, the count of the projects of each kind, and `the messages: <n> seeds, <n> fail`.
+For each mode, it writes `seed <n>: the messages: <fault>` for each project that breaks the rule. Then it writes `the reach of <kind>: <n>`, the count of the projects of each kind, and `the messages: <n> seeds, <n> fail`. It also writes the line `inputs:`.
 A row claims 0 faults, and a reach of 1 or more for the kind of its part. Thus a cut that the seeds do not reach fails its row too.
 The input of each row is `kept`, and its false input is a mode that cuts 1 part of `messages.py`. The rule writes `the cut <mode> finds no text of messages.py to change` if the file no longer holds that part.
 

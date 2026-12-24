@@ -16,7 +16,7 @@ The rule of the made inputs: for each seed, it makes 16 sets of 2 to 6 artifacts
 Some artifacts need the dumps, at times with an input that no artifact makes, and at times the build of the makers stops.
 `inputs_made` must stop with the text of an input that no step makes, or name a closed ring of the graph for a cycle, or build each maker of a needed input, also through other inputs, in the order of the artifacts. When that build stops, it names the makers.
 
-For each mode, it writes `seed <n>: <rule>: <fault>` for each input that breaks a rule. Then it writes `the reach of <kind>: <n>`, the count of the inputs of each kind, and `<rule>: <n> seeds, <n> fail`.
+For each mode, it writes `seed <n>: <rule>: <fault>` for each input that breaks a rule. Then it writes `the reach of <kind>: <n>`, the count of the inputs of each kind, and `<rule>: <n> seeds, <n> fail`. It also writes the line `inputs:`.
 A row claims 0 faults for the 2 rules, and a reach of 1 or more for each kind of its part. Thus a cut that the seeds do not reach fails its row too.
 The input of each row is `kept`, and its false input is a mode that cuts 1 part of `calls.py` or of `rewrite.py`. The rule writes `the cut <mode> finds no text of <file> to change` if the file no longer holds that part.
 

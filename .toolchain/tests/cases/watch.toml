@@ -34,7 +34,7 @@ rows = [
 name = "for each generated set of time limits, the watcher calls each limit that is past 1 time, and no other"
 run = ["{python}", "{root}/.toolchain/tests/data/watch/limits.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a new limit that ends before the others is called in its time", in = "kept", claims = { matches = ["(?m)^the limits: [0-9]+ seeds, 0 fail$", "(?m)^the reach of waiting: [1-9][0-9]*$"] }, false = "no-notify" },
     { name = "a limit that is taken back is not called", in = "kept", claims = { matches = ["(?m)^the limits: [0-9]+ seeds, 0 fail$", "(?m)^the reach of cancelled: [1-9][0-9]*$"] }, false = "no-cancel" },

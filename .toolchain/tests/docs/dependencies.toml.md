@@ -11,7 +11,7 @@ The forced project has 2 dependencies, with the packages `alpha` and `alphabet`,
 
 The rule: `take` writes the lines of `.toolchain/docs/dependencies.py.md`, *take*, and sets the variable of each dependency that it reads to its `into` folder.
 When it stops, it gives the text of the first fault, in the order of the steps, and writes no copy. Else it writes each copy that is not there with its digest, and no other copy. Each copy holds the data of its file in the folder of the dependency, also for a made dependency.
-For each mode, it writes `seed <n>: the dependencies: <fault>` for each project that breaks the rule. Then it writes `the reach of <kind>: <n>`, the count of the projects of each kind, and `the dependencies: <n> seeds, <n> fail`.
+For each mode, it writes `seed <n>: the dependencies: <fault>` for each project that breaks the rule. Then it writes `the reach of <kind>: <n>`, the count of the projects of each kind, and `the dependencies: <n> seeds, <n> fail`. It also writes the line `inputs:`.
 A row claims 0 faults, and a reach of 1 or more for the kind of its part. Thus a cut that the seeds do not reach fails its row too.
 The input of each row is `kept`, and its false input is a mode that cuts 1 part of `dependencies.py`. The rule writes `the cut <mode> finds no text of dependencies.py to change` if the file no longer holds that part.
 

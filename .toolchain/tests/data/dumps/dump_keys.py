@@ -15,6 +15,10 @@ import time
 import types
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 STUB = '''import os, sys, uuid
 with open('%s.%s' % (os.environ['STUB_COUNT'], uuid.uuid4().hex), 'w', encoding='utf-8') as out:
     out.write(sys.argv[-1] + '\\n')
@@ -374,7 +378,9 @@ def drawn_keys(rewrite, home, seed):
     jobs = []
     for at in range(draw.randint(1, 4)):
         name = 'src/k%d_%d.c' % (seed % 1000, at)
-        (home / name).write_text('int k%d(void) { return %d; }\n' % (at, draw.randrange(1 << 30)), encoding='utf-8')
+        text = 'int k%d(void) { return %d; }\n' % (at, draw.randrange(1 << 30))
+        digests.seen(name, text)
+        (home / name).write_text(text, encoding='utf-8')
         jobs.append((name, command(home, name, '-DK%d' % at)))
     return jobs, sorted({rewrite.tree_key(home, line, {}) for _, line in jobs})
 
@@ -399,9 +405,10 @@ def placed(rewrite, broken):
 
 def apart(rewrite, home, broken, seeds):
     rewrite = placed(rewrite, broken)
-    locks, reach, wrong = rewrite.locks, 0, []
+    locks, reach, wrong, given = rewrite.locks, 0, [], []
     for seed in seeds:
         jobs, keys = drawn_keys(rewrite, home, seed)
+        given.append(digests.taken())
         # The holds are handles of their own in this process. A lock of the system refuses a second handle too, so
         # each hold stands for another run, with no process to start.
         handles = [locks.opened('trees.' + key[-2:], place) for key in keys
@@ -426,6 +433,7 @@ def apart(rewrite, home, broken, seeds):
         if waited or dumped != len(keys):
             wrong.append(seed)
             print('seed %d: %d keys, %d dumped, %s' % (seed, len(keys), dumped, 'a wait' if waited else 'no wait'))
+    print(digests.line_of(given))
     print('the reach of keys held in other places: %d' % reach)
     return 'a run dumps the keys that other places hold, with no wait: %s' % ('no' if wrong else 'yes')
 
@@ -610,7 +618,7 @@ SEEDED = {'apart'}
 def main():
     root, case = Path(sys.argv[1]), Path(sys.argv[2])
     # The seeds are a file of 1 seed on each line, as {seeds} gives. Only the rows of SEEDED read them.
-    seeds = [int(one) for one in Path(sys.argv[3]).read_text(encoding='utf-8').split()]
+    seeds = [int(one) for one in Path(sys.argv[3]).read_text(encoding='utf-8').split()] if sys.argv[3:] else []
     sys.path.insert(0, str(root / '.toolchain' / 'tools'))
     for number, line in enumerate(sys.stdin):
         kind, *rest = line.split()

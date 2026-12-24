@@ -4,6 +4,8 @@
 import rule_front
 from rule_base import drawn, early, report, tried
 
+import digests
+
 RULE = 'the refusals'
 B = 'build'
 S = 'shared'
@@ -78,6 +80,8 @@ def checked(shared, build, seeds, work, mode):
     stop = early(RULE, mode, lines, chosen, len(chosen))
     if stop:
         return stop
+    given = []
+    digests.SEEN.clear()
     for seed in seeds:
         draw = drawn(seed)
         for step in range(4 if mode == 'kept' else 2):
@@ -86,4 +90,5 @@ def checked(shared, build, seeds, work, mode):
             faults.setdefault(seed, []).extend(found)
             for kind in kinds:
                 reach[kind] = reach.get(kind, 0) + 1
-    return report(RULE, seeds, faults, lines, reach, chosen, len(chosen))
+        given.append(digests.taken())
+    return report(RULE, seeds, faults, lines, reach, chosen, len(chosen), given)

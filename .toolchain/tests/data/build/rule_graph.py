@@ -4,6 +4,8 @@
 import rule_front
 from rule_base import drawn, early, forced_lines, report, tried
 
+import digests
+
 RULE = 'the graph'
 B = 'build'
 CUTS = {'tests-built': (B, 'config, values, built = build(args, tests=False)',
@@ -59,6 +61,7 @@ KINDS = ('built-main', 'built-tests', 'again', 'staged-move', 'made-source', 'li
 def one_case(shared, build, root, work, entry):
     def case(draw, name):
         config, args = rule_front.project_of(draw, entry == 'tests')
+        digests.seen(entry, config, args)
         folder = (work / name).resolve()
         if entry == 'again':
             for one in config['artifact']:
@@ -86,6 +89,8 @@ def checked(shared, build, seeds, work, mode):
     stop = early(RULE, mode, lines, chosen, len(forced))
     if stop:
         return stop
+    given = []
+    digests.SEEN.clear()
     for seed in seeds:
         draw = drawn(seed)
         for entry in entries if mode == 'kept' else [entries[seed % len(entries)]]:
@@ -94,7 +99,8 @@ def checked(shared, build, seeds, work, mode):
             faults.setdefault(seed, []).extend(found)
             for kind in kinds:
                 reach[kind] = reach.get(kind, 0) + 1
-    return report(RULE, seeds, faults, lines, reach, chosen, len(forced))
+        given.append(digests.taken())
+    return report(RULE, seeds, faults, lines, reach, chosen, len(forced), given)
 
 
 TABLE = 'graph'

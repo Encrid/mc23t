@@ -110,6 +110,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root
 [[case]]
 name = "branches of a project with no source"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/empty", "--out", "{case}/out", "--branches"]
+kind = "message"
 claims = { status = 0, line = ["branches: 0 branches, 0 reached"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/ended", "--out", "{case}/out", "--branches"] }
 

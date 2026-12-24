@@ -2,7 +2,7 @@
 name = "for each generated commit message, faults of commits.py names each fault of the stated form, in order, and only those"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/rules.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a second line gives its fault", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the forced messages: [0-9]+, 0 fail", "the reach of lines: [1-9][0-9]*"] }, false = "no-lines" },
     { name = "a line that is not type(scope): description gives its fault, and a message of the form passes", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the forced messages: [0-9]+, 0 fail", "the reach of form: [1-9][0-9]*", "the reach of valid: [1-9][0-9]*", "the reach of scope-paren: [1-9][0-9]*"] }, false = "no-form" },
@@ -32,6 +32,7 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "
 [[case]]
 name = "a range that git does not know"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo", "--commits", "nowhere"]
+kind = "message"
 claims = { status_not = 0, has = ["git log nowhere:"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo", "--commits", "HEAD"] }
 
@@ -39,6 +40,7 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "
 name = "a folder with no repository"
 run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/plain"]
 files = { "{case}/plain/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" }
+kind = "message"
 claims = { status = 0, line = ["no fault in 0 commits"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/commit.py", "{case}/repo", "fix(sum): correct the sum", "--", "{python}", "{root}/.toolchain/tools/commits.py", "--root", "{case}/repo"] }
 
@@ -153,30 +155,35 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "
 [[case]]
 name = "a setting attribution as [commits] an empty list"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = []"]
+kind = "message"
 claims = { status = 1, has = ["[commits] attribution is an empty list: name at least 1 text"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = [\"Generated with [\"]"] }
 
 [[case]]
 name = "a setting attribution as [commits] a text"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = \"Co-Authored-By\""]
+kind = "message"
 claims = { status = 1, has = ["[commits] attribution is not a list of texts"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = [\"Generated with [\"]"] }
 
 [[case]]
 name = "a setting attribution as [commits] a list with an empty text"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = [\"\"]"]
+kind = "message"
 claims = { status = 1, has = ["[commits] attribution has a value that is not a text, or a text that is empty"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = [\"Generated with [\"]"] }
 
 [[case]]
 name = "a setting attribution as [commits] a number"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = 5"]
+kind = "message"
 claims = { status = 1, has = ["[commits] attribution is not a list of texts"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution = [\"Generated with [\"]"] }
 
 [[case]]
 name = "a setting attribution_anywhere as [commits] a list with a text of only a hyphen"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution_anywhere = [\"-\"]"]
+kind = "message"
 claims = { status = 1, has = ["[commits] attribution_anywhere has a value that is not a text, or a text that is empty"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "{root}", "{case}", "x", "attribution_anywhere = [\"noreply@anthropic.com\"]"] }
 
@@ -250,6 +257,7 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/bodied.py", "
 name = "commits.py --hook with --message is refused"
 run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{case}/none", "--message", "{case}/none"]
 env = { GIT_CONFIG_GLOBAL = "{case}/none", GIT_CONFIG_NOSYSTEM = "1" }
+kind = "message"
 claims = { status = 1, line = ["commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{root}/.toolchain/tests/data/commits/good.json"] }
 
@@ -257,6 +265,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{r
 name = "commits.py --hook with an empty file is refused"
 run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", ""]
 env = { GIT_CONFIG_GLOBAL = "{case}/none", GIT_CONFIG_NOSYSTEM = "1" }
+kind = "message"
 claims = { status = 1, line = ["commits.py: --hook names no file of a commit message: ''"], lacks = ["Traceback"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{root}/.toolchain/tests/data/commits/good.json"] }
 
@@ -264,6 +273,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{r
 name = "commits.py --hook with no file is refused"
 run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{case}/none"]
 env = { GIT_CONFIG_GLOBAL = "{case}/none", GIT_CONFIG_NOSYSTEM = "1" }
+kind = "message"
 claims = { status = 1, line = ["commits.py: --hook names no file of a commit message: '{case}/none'"], lacks = ["Traceback"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--hook", "{root}/.toolchain/tests/data/commits/good.json"] }
 
@@ -271,6 +281,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{r
 name = "commits.py --message with no file is refused"
 run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--message", "{case}/none"]
 env = { GIT_CONFIG_GLOBAL = "{case}/none", GIT_CONFIG_NOSYSTEM = "1" }
+kind = "message"
 claims = { status = 1, line = ["commits.py: --message names no file of a commit message: '{case}/none'"], lacks = ["Traceback"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--message", "{root}/.toolchain/tests/data/commits/good.json"] }
 
@@ -278,12 +289,14 @@ false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{r
 name = "commits.py --message with no file shows the path as given"
 run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--message", "{case}\\x'y"]
 env = { GIT_CONFIG_GLOBAL = "{case}/none", GIT_CONFIG_NOSYSTEM = "1" }
+kind = "message"
 claims = { status = 1, line = ["commits.py: --message names no file of a commit message: '{case}\\x'y'"], lacks = ["Traceback"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/commits.py", "--root", "{root}", "--message", "{root}/.toolchain/tests/data/commits/good.json"] }
 
 [[case]]
 name = "commits.py --commits on a machine with no git stops before it runs git"
 run = ["{python}", "{root}/.toolchain/tests/data/commits/gitless.py", "{root}", "{case}", "nogit", "--commits", "HEAD"]
+kind = "message"
 claims = { status = 1, line = ["commits.py: no program git"], lacks = ["Traceback"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/commits/gitless.py", "{root}", "{case}", "git", "--commits", "HEAD"] }
 

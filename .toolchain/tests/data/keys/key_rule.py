@@ -16,6 +16,10 @@ from pathlib import Path
 
 import oracle
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 # The rule of the key of a tree. For drawn pairs of dump commands, the compiler is the oracle: zig cc -E of the
 # 2 commands, with the line markers that the tree reads. kept_tree of rewrite.py keeps the tree of the first job, and
 # serves the second job: the rule cuts only the dump, which gives the oracle text. The safety claim: the tree that
@@ -379,19 +383,26 @@ def judged(seed, one, text, tree, dumps, found):
     return []
 
 
-def checked(modes, store, seed, work, reach, memo, pool):
-    draw = random.Random(seed)
+def pairs_of(store, seed, work, draw):
     pairs = []
     for kind, edges in KINDS.items():
         # The precompiled header holds the place of its job, so each place needs a build of zig: 1 seed has it.
         for edge in edges if kind != 'pch' or seed == store['first'] else ():
             home = work / str(seed) / ('%s-%s' % (kind, edge))
             drawn(draw, home, kind, edge)
+            files = digests.files_of(home)
             if kind == 'pch':
                 precompiled(store, home)
             # The first word is the zig of the case, as in a dump: key_counted reads the names of its headers.
             line = [store['zig']] + command(draw, kind, edge)[1:]
+            digests.seen(kind, edge, files, line[1:])
             pairs.append({'kind': kind, 'edge': edge, 'home': home, 'line': line})
+    return pairs
+
+
+def checked(modes, store, seed, work, reach, memo, pool):
+    draw = random.Random(seed)
+    pairs = pairs_of(store, seed, work, draw)
     befores = each_mode(pool, modes, lambda mode, rewrite: [keyed(rewrite, one['home'], one['line'], b'rewrite.py',
                                                                     mode) for one in pairs])
     firsts = texts(store, [((seed, one['kind'], one['edge'], 0, tuple(one['line'])), one['home'], one['line'])
@@ -535,7 +546,7 @@ def main():
         modes[mode] = rewrite
     reach = {mode: {kind: {'same': 0, 'other': 0, 'over': 0, 'edges': set()} for kind in KINDS} for mode in modes}
     failed = {mode: [] for mode in modes}
-    failing, ran = dict.fromkeys(modes, 0), dict.fromkeys(modes, 0)
+    failing, ran, given = dict.fromkeys(modes, 0), dict.fromkeys(modes, 0), []
     memo = {}
     store = oracle.opened(zig, Path(sys.argv[5]) / 'keys' / 'oracle', unmarked)
     store['first'] = seeds[0]
@@ -543,13 +554,17 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(len(modes)) as pool:
         for seed in seeds:
             live = {mode: modes[mode] for mode in modes if not proven(mode, failed[mode], reach[mode])}
+            if not live:
+                pairs_of(store, seed, work / 'keys', random.Random(seed))
             for mode, found in checked(live, store, seed, work / 'keys', reach, memo, pool).items() if live else ():
                 failed[mode] += found
                 failing[mode] += bool(found)
                 ran[mode] += 1
+            given.append(digests.taken())
     for number, mode in enumerate(rows):
         print('row %d:' % (number + 1), flush=True)
         print('the texts of zig: %d run, %d read from the store' % (store['ran'], store['read']))
+        print(digests.line_of(given))
         told(mode, ran[mode], failed[mode], failing[mode], reach[mode])
         print('row %d done' % (number + 1))
         print('', flush=True)

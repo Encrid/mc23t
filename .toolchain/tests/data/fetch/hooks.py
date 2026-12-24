@@ -12,6 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 GIT = ['git', '-c', 'user.name=case', '-c', 'user.email=case@example.invalid', '-c', 'commit.gpgsign=false']
 OLD = 10 ** 18
@@ -142,6 +146,7 @@ def folder(space, draw, work, number):
     name = 'tree' if number == 0 else pick(draw, inner) if number == 1 else pick(draw, sorted(places))
     place, base = places[name]
     setting = pick(draw, ('build/archives', 'cache', 'a/b/c'))
+    digests.seen(name, setting)
     sys.modules['shared'].HERE = place
     got, stop, _ = called(space['archive_folder'], {'archives': setting})
     want = (base / setting).resolve()
@@ -204,6 +209,7 @@ def hooked(space, draw, work, number):
     hook = folder_of / 'commit-msg'
     text = space['HOOK'] % (space['MARK'], shlex.quote(Path(sys.executable).as_posix()))
     state = hook_state(draw, hook, text, set())
+    digests.seen(name, where, state)
     before = stamp_of(hook)
     _, stop, out = called(space['hooked'], root if where == 'top' else root / 'sub')
     want, kind, written = hooked_want(name, where, state, text)
@@ -254,6 +260,7 @@ def script_want(state, status):
 def script(space, draw, work, number):
     top, kinds = hook_repo(work / 'hook'), set()
     state, status = script_state(draw, top, kinds, number)
+    digests.seen(state, status)
     if state not in WANTED:
         return [], set()
     python = work / 'nowhere' / 'python' if state == 'gone' else Path(sys.executable)
@@ -340,6 +347,7 @@ def messages(space, draw, work, number):
                 'core.commentChar': char if char != '#' else None}
     old = os.environ.get('GIT_EDITOR')
     gitdir = message_env(work, scenario, draw)
+    digests.seen(scenario, lines, settings, os.environ.get('GIT_EDITOR'))
     space['git_setting'] = lambda root, name, default: settings.get(name) or default
     space['subprocess'] = type('Fake', (), {'run': staticmethod(lambda *a, **k: subprocess.CompletedProcess(
         a, 0, str(gitdir) + '\n', ''))})
@@ -360,7 +368,7 @@ RULES = {'folder': folder, 'hooked': hooked, 'script': script, 'messages': messa
 
 
 def checked(space, rule, seeds, work, tools, first=False):
-    shared, reach, failed, ran = sys.modules['shared'], {}, 0, 0
+    shared, reach, failed, ran, given = sys.modules['shared'], {}, 0, 0, []
     here = shared.HERE
     if rule in ('folder', 'hooked'):
         space['subprocess'] = shared.subprocess = Remembered
@@ -376,6 +384,7 @@ def checked(space, rule, seeds, work, tools, first=False):
             lines += ['sample %d: %s' % (number, fault) for fault in faults]
             if first and faults:
                 break
+        given.append(digests.taken())
         failed += 1 if lines else 0
         for line in lines:
             print(('seed %d: the %s: %s' % (seed, rule, line)).encode('ascii', 'backslashreplace').decode())
@@ -383,6 +392,7 @@ def checked(space, rule, seeds, work, tools, first=False):
     if rule == 'script':
         for line in shipped(space, tools):
             print('the shipped commits.py: %s' % line)
+    print(digests.line_of(given))
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
     print('the %s: %d seeds, %d fail' % (rule, ran, failed))

@@ -7,6 +7,10 @@ import io
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 POOL = ('alpha', 'beta', 'gamma', 'delta', 'echo')
 CPUS = {'linux': ('x86_64', 'aarch64'), 'darwin': ('arm64', 'x86_64'), 'windows': ('AMD64', 'ARM64')}
@@ -300,6 +304,7 @@ def answer(space, made, reach, seeds):
     sys.modules['shared'] = kept
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
+    print(digests.by_seed(seeds, [(one[0], one[1], one[3]) for one in made]))
     for rule, seeds_failed in failed.items():
         print('%s: %d seeds, %d fail' % (rule, len(seeds), len(seeds_failed)))
 

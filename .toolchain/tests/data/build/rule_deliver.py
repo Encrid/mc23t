@@ -4,6 +4,8 @@
 import rule_front
 from rule_base import drawn, early, forced_lines, report, tried
 
+import digests
+
 RULE = 'the deliverable'
 B = 'build'
 CUTS = {'no-leave': (B, '        del kit[leave]', '        pass'),
@@ -45,6 +47,7 @@ def views_case(shared, build, root, work):
         config, args = rule_front.project_of(draw)
         args += ['--leave', 'LICENSES/AGPL-3.0-only.txt'] if next(draw) % 3 == 0 else []
         args += ['--pack'] if '--pack' not in args and next(draw) % 2 else []
+        digests.seen(config, args)
         found = rule_front.built_faults(shared, build, config, args, 'main', root, (work / name).resolve())
         return found, rule_front.deliver_kinds(config, args)
     return case
@@ -65,6 +68,8 @@ def checked(shared, build, seeds, work, mode):
     stop = early(RULE, mode, lines, kinds_of, len(forced))
     if stop:
         return stop
+    given = []
+    digests.SEEN.clear()
     for seed in seeds:
         draw = drawn(seed)
         for name in ('views', 'views', 'join', 'leak'):
@@ -74,7 +79,8 @@ def checked(shared, build, seeds, work, mode):
                 faults.setdefault(seed, []).extend(found)
                 for kind in kinds:
                     reach[kind] = reach.get(kind, 0) + 1
-    return report(RULE, seeds, faults, lines, reach, kinds_of, len(forced))
+        given.append(digests.taken())
+    return report(RULE, seeds, faults, lines, reach, kinds_of, len(forced), given)
 
 
 FORCED = {'views': ('views', 1000), 'pack': ('views', 1000), 'proof': ('views', 1003), 'leave': ('views', 1000),

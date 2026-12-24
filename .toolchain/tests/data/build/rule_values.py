@@ -11,6 +11,8 @@ from pathlib import Path
 from rule_base import FREE, ZIG, drawn, early, forced_lines, pick, report, stopped, tried
 from rule_front import toolchain_of
 
+import digests
+
 RULE = 'the values'
 S = 'shared'
 B = 'build'
@@ -92,6 +94,7 @@ def values_case(shared, draw, here):
     debug, sanitize = next(draw) % 2 == 0, next(draw) % 4 == 0
     out = pick(draw, [None, here / 'build' / 'elsewhere'])
     sets = pick(draw, [[], ['word=set']])
+    digests.seen(target, debug, sanitize, str(out), sets)
     args = argparse.Namespace(root=here / 'p', out=out, debug=debug, sanitize=sanitize, set=sets)
     stop, got, _ = stopped(shared.variables, config, args, target, ZIG)
     folder = (out or here / 'p' / 'build').resolve()
@@ -118,6 +121,7 @@ def job_memory_of(here):
 def jobs_case(shared, draw):
     most, free = 1 + next(draw) % 16, pick(draw, [None, 0, 1 << 30, 3 << 30, 3 << 30, 64 << 30])
     memory = pick(draw, [None, None, 1 << 30, 0, -1, 'x', True])
+    digests.seen(most, free, memory)
     config = {'build': {} if memory is None else {'job_memory': memory}}
     shared.free_memory = lambda: free
     stop, got, _ = stopped(shared.jobs_of, config, most)
@@ -134,6 +138,7 @@ def jobs_case(shared, draw):
 def cache_case(build, draw, here):
     cache = pick(draw, ['build/zig-cache', 'build/c%d' % (next(draw) % 9), 'build/x/../c%d' % (next(draw) % 9)])
     given = pick(draw, [None, None, here / 'g', here / 'g' / '..' / 'h'])
+    digests.seen(cache, str(given))
     real, asked = os.path.realpath, []
 
     def realpath(path, **more):
@@ -157,6 +162,7 @@ def cache_case(build, draw, here):
 
 def sdk_case(shared, draw, here):
     host, how = pick(draw, ['Linux', 'Darwin', 'Darwin']), pick(draw, ['path', 'empty', 'failed', 'gone'])
+    digests.seen(host, how)
 
     def xcrun(argv, **_):
         if how == 'gone':
@@ -208,6 +214,7 @@ def model_expand(text):
 def expand_case(shared, draw):
     items = [pick(draw, ['{a}', 'pre{b}', '{l}', '{l:,}', 'x{l}', '{zz}', '{n}', 'plain', '{b}{a}'])
              for _ in range(1 + next(draw) % 3)]
+    digests.seen(items)
     shared.UNSET['n'] = 'the unset n'
     stop, got, _ = stopped(shared.expanded, items, VALUES)
     want, kinds = [], set()
@@ -275,6 +282,7 @@ def config_model(targets, files, local, toolchain):
 
 def config_case(shared, draw, here, folder, toolchain):
     targets, files, local = config_files(draw)
+    digests.seen(targets, files, local)
     for name, (keys, names) in files.items():
         path = folder / '.toolchain' / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -295,6 +303,7 @@ def tag_case(shared, draw):
     tag = pick(draw, ['v1.2.3', 'alpha-v0.1.0', 'a_b-v10.0.7', 'alpha-0.1.0', 'v1.2', 'Alpha-v1.0.0', 'v1.2.3x',
                       'x-v1.2.3.4'])
     parts = pick(draw, [[], ['beta']])
+    digests.seen(tag, parts)
     head, _, tail = tag.rpartition('-')
     numbers = tail[1:].split('.')
     good = tail.startswith('v') and len(numbers) == 3 and all(n.isascii() and n.isdigit() for n in numbers) and all(
@@ -322,6 +331,7 @@ def path_case(build, draw):
     variants = [{'name': 'v%d' % n} for n in range(next(draw) % 2)]
     defaults = {'kind': 'library', 'path': True, 'folder': 'mods'}
     config = {'module': defaults, 'modules': [{'name': 'm-one', 'variants': variants}], 'artifact': rows}
+    digests.seen(config)
     stop, got, _ = stopped(build.path_defines, config)
     whole = [dict(defaults, name='m-one', variants=variants)] + [dict(defaults, **one) for one in variants] + rows
     want = ['BUILT_DIR="{out}/built"', 'BUILT_SUFFIX="{library}"']
@@ -353,6 +363,8 @@ def checked(shared, build, seeds, work, mode):
     stop = early(RULE, mode, lines, kinds_of, len(forced))
     if stop:
         return stop
+    given = []
+    digests.SEEN.clear()
     for seed in seeds:
         draw = drawn(seed)
         for _ in range(6):
@@ -362,4 +374,5 @@ def checked(shared, build, seeds, work, mode):
                 faults.setdefault(seed, []).extend(found)
                 for kind in kinds:
                     reach[kind] = reach.get(kind, 0) + 1
-    return report(RULE, seeds, faults, lines, reach, kinds_of, len(forced))
+        given.append(digests.taken())
+    return report(RULE, seeds, faults, lines, reach, kinds_of, len(forced), given)
