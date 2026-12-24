@@ -10,9 +10,18 @@ kind = "code"
 run = ["{python}", "{root}/.toolchain/tests/data/refusals/each.py", "{root}"]
 claims = { status = 0 }
 rows = [
-    { name = "the tools as they are", in = "kept", claims = { line = ["0 with no test"] }, false = "new" },
-    { name = "a new die with no test is found", in = "new", claims = { has = ["no test has the refusal: <value> is a refusal with no test"], line = ["1 with no test"] }, false = "kept" },
-    { name = "a new sys.exit with no test is found", in = "new exit", claims = { has = ["no test has the refusal: <value> is a refusal with no test"], line = ["1 with no test"] }, false = "kept" },
-    { name = "a new text in 2 parts with no test is found", in = "joined", claims = { has = ["no test has the refusal: <value> is a refusal with no test"], line = ["1 with no test"] }, false = "kept" },
-    { name = "a new text that has a name and no test is found", in = "named", claims = { has = ["no test has the refusal: a refusal by its name"], line = ["1 with no test"] }, false = "kept" },
+    { name = "the tools as they are", in = "kept", claims = { line = ["0 faults"] }, false = "new" },
+    { name = "a new die with no test is found", in = "new", claims = { matches = ["shared.py:[0-9]+: 0 tests have the refusal of 1 places: <value> is a refusal with no test"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new sys.exit with no test is found", in = "new exit", claims = { matches = ["shared.py:[0-9]+: 0 tests have the refusal of 1 places: <value> is a refusal with no test"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new SystemExit with no test is found", in = "raised", claims = { matches = ["shared.py:[0-9]+: 0 tests have the refusal of 1 places: is a refusal with no test"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new text in 2 parts with no test is found", in = "joined", claims = { matches = ["shared.py:[0-9]+: 0 tests have the refusal of 1 places: <value> is a refusal with no test"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new f-string with no test is found", in = "f-string", claims = { matches = ["shared.py:[0-9]+: 0 tests have the refusal of 1 places: <value> is a refusal with no test"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new text after a value with no test is found", in = "either", claims = { matches = ["shared.py:[0-9]+: 0 tests have the refusal of 1 places: it is a refusal with no test"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new text that has a name and no test is found", in = "named", claims = { matches = ["shared.py:[0-9]+: 0 tests have the refusal of 1 places: a refusal by its name"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new short text with no test is found", in = "short", claims = { matches = ["shared.py:[0-9]+: 0 tests have the refusal of 1 places: <value> is empty"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new place with the text of others needs a test of its own", in = "again", claims = { matches = ["shared.py:[0-9]+: 3 tests have the refusal of 4 places: no target runs here: name one"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new die of a variable is found", in = "variable", claims = { matches = ["shared.py:[0-9]+: the text of a refusal cannot be read"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new die of a formatted text is found", in = "formatted", claims = { matches = ["shared.py:[0-9]+: the text of a refusal cannot be read"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new die with a named argument is found", in = "no text", claims = { matches = ["shared.py:[0-9]+: the text of a refusal cannot be read"], line = ["1 faults"] }, false = "kept" },
+    { name = "a new name of die is found", in = "other name", claims = { matches = ["shared.py:[0-9]+: the text of a refusal cannot be read"], line = ["1 faults"] }, false = "kept" },
 ]

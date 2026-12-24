@@ -8,3 +8,8 @@ args = ["{case}"]
 files = { "{case}/.git" = "gitdir: none\n", "{case}/right/.git/HEAD" = "ref: refs/heads/side\n", "{case}/right/.git/objects/none" = "", "{case}/right/.git/refs/none" = "" }
 stand = { "environment.repository" = true }
 right = { args = ["{case}/right"] }
+
+["a case file that is no TOML"]
+call = "case_sets"
+args = [[["tests/cases/a.toml", "[test"]]]
+right = { args = [[["tests/cases/a.toml", "[test]"]]] }

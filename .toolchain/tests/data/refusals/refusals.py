@@ -96,7 +96,7 @@ def failing(entry):
 def given(value, values):
     # An argument of a function. A text that starts with the folder of the case is a path.
     if isinstance(value, list):
-        return [filled(one, values) for one in value]
+        return [given(one, values) if isinstance(one, list) else filled(one, values) for one in value]
     if not isinstance(value, str):
         return value
     return Path(filled(value, values)) if value.startswith('{case}') else filled(value, values)
@@ -124,6 +124,7 @@ def ran(root, finder, tool, entry, values):
 
 
 def main():
+    # A run that crashes is no answer of the tool, so it ends the program with status 1.
     root, case, tool = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), sys.argv[3]
     table = tomllib.loads((HERE / (tool + '.toml')).read_text(encoding='utf-8'))
     finder = rules.Tools(root / '.toolchain' / 'tools')
@@ -138,7 +139,8 @@ def main():
             placed(entry, values)
             told[key] = ran(root, finder, tool, entry, values)
         print('row %d:\n%s\nrow %d done' % (number, told[key], number), flush=True)
+    return int(any(re.search(r'^crashes: ', one, re.M) for one in told.values()))
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
