@@ -6,11 +6,13 @@ claims = { status = 0, inputs = true }
 rows = [
     { name = "a path at a drive of a small letter is a fault", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of a low drive: [1-9]"] }, false = "no-lower" },
     { name = "a drive after -I or -L is a fault", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of a drive after a flag: [1-9]"] }, false = "no-flag" },
+    { name = "a drive after -isystem, -iquote or -idirafter is a fault", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of a drive after a long flag: [1-9]"] }, false = "short-flags" },
     { name = "a percent sign before a letter makes no path", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of no path %d:@n: [1-9]"] }, false = "any-before" },
     { name = "a drive and a slash with no name is no path", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of no path D:#: [1-9]"] }, false = "no-name" },
     { name = "a drive and 2 or 4 backslashes is a fault", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of a drive and 4 of backslash: [1-9]"] }, false = "one-escape" },
     { name = "the folder of the temporary files of macOS is a fault", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of the root var/folders: [1-9]"] }, false = "no-var" },
     { name = "a root in a web address is no path", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of no path http:##\\[::1\\]/home#y: [1-9]"] }, false = "any-home" },
+    { name = "a root after a variable in braces is no path", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of no path \\$\\{H\\}#home#x: [1-9]"] }, false = "any-variable" },
     { name = "a drive of Git Bash is a fault", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of the Git Bash folder Work: [1-9]"] }, false = "no-bash" },
     { name = "a share of WSL is a fault", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of a share of wsl\\$: [1-9]"] }, false = "no-wsl" },
     { name = "a share of the network is a fault", in = "kept", claims = { line = ["the paths of a machine: 2 seeds, 0 fail"], matches = ["the reach of a share after 4: [1-9]"] }, false = "no-share" },

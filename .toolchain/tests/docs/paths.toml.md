@@ -20,11 +20,13 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | --- | --- |
 | `no-lower` | A drive is a capital letter. |
 | `no-flag` | A drive after a flag is no path. |
+| `short-flags` | A drive after `-isystem`, `-iquote` or `-idirafter` is no path. |
 | `any-before` | A percent sign before the drive counts for nothing. |
 | `no-name` | A drive and a slash are a path with no name. |
 | `one-escape` | A drive takes 1 backslash. |
 | `no-var` | `/var/folders` is no root. |
 | `any-home` | A root counts after each character. |
+| `any-variable` | A root counts after a variable in braces. |
 | `no-bash` | A drive of Git Bash is no path. |
 | `no-wsl` | A share of WSL is no path. |
 | `no-share` | A share is no path. |

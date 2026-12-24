@@ -8,8 +8,9 @@ from exceptions import TOOLCHAIN, place_of
 from shared import arguments, config_of, die, ours, report
 
 NAME = r'[A-Za-z0-9._~-]'
-DRIVE = r'(?:(?<=-[IL])|(?<![A-Za-z0-9_%]))[A-Za-z]:(?:/(?=' + NAME + r')|(?:\\{4}|\\{2}|\\)(?=' + NAME + '{2}))'
-ROOTS = r'(?<![A-Za-z0-9_.~#\]:])/(?:home|Users|root|var/folders|mnt/[a-z])/(?=' + NAME + ')'
+FLAGS = '(?<=-[IL])|(?<=-isystem)|(?<=-iquote)|(?<=-idirafter)|'
+DRIVE = r'(?:' + FLAGS + r'(?<![A-Za-z0-9_%]))[A-Za-z]:(?:/(?=' + NAME + r')|(?:\\{4}|\\{2}|\\)(?=' + NAME + '{2}))'
+ROOTS = r'(?<![A-Za-z0-9_.~#\]:}])/(?:home|Users|root|var/folders|mnt/[a-z])/(?=' + NAME + ')'
 BASH = r'(?<![A-Za-z0-9_.~#\]:/-])/[a-z]/(?:Users|Windows|Program Files|Work|Projects)/'
 HOST = r'wsl\$|wsl\.localhost|[A-Za-z][A-Za-z0-9-]+(?:\\{2}|\\)(?=' + NAME + '{2})'
 SHARE = r'(?<![\\A-Za-z0-9])(?:\\{4}|\\{2})(?:' + HOST + ')'
