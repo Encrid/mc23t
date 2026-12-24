@@ -49,6 +49,8 @@ The rule: `commits.py --event` writes exactly these faults, in the order title, 
 | `longer-word` | A word can go on after the mark. |
 | `each-place` | A mark counts anywhere. |
 | `only-start` | An address counts only at the start. |
+| `no-bar` | The sign of a table is a character of the line. |
+| `no-hash` | The sign of a heading is a character of the line. |
 | `no-signs` | Only spaces can come before a mark. |
 | `no-box` | No box can come before a mark. |
 | `no-tag` | No tag can come before a mark. |
