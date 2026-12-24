@@ -32,7 +32,8 @@ A block counts as 1 statement. The third kind also holds a statement that only r
 
 - a change from a different file, from `import *` or from `exec`;
 - a call that changes a part and does not start with its name: `random.shuffle(NAMES)`, or `LAST = NAMES.pop()`;
-- a change through a second name of the same list, or in a decorator, a default value or the body of a class.
+- a change through a second name of the same list, or in a decorator, a default value or the body of a class;
+- a new statement of a file that changes a name of a library, such as `sys.argv[0] = 'x'` or `os.environ['TMP'] = 'x'`.
 
 A hash is the SHA-256 digest of the text in UTF-8, with `\n` at the end of each line.
 The hash of a file leaves out the lines of comments at its start, because a project can state its own license there.
