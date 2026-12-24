@@ -91,7 +91,9 @@ def own(repo, head, reached):
 def project(draw, number):
     files, reached = {'.toolchain/project.toml': SETTINGS}, []
     kind = KINDS.get(number, 'commits')
-    repo, more, env, checked = objects.Repository(), [], {}, []
+    # The settings of the user change what git gives, for example the length of a hash.
+    env = {'GIT_CONFIG_GLOBAL': '{root}/none', 'GIT_CONFIG_NOSYSTEM': '1'}
+    repo, more, checked = objects.Repository(), [], []
     if kind != 'no commit':
         head, last, old = history(draw, repo, number, reached)
         placed(draw, repo, last, old, PLACES.get(number), reached)
@@ -104,7 +106,7 @@ def project(draw, number):
             more = ['--commits', 'start..HEAD']
             reached.append('a stated range')
     if kind == 'no git':
-        env, checked = {'PATH': ''}, []
+        env, checked = {**env, 'PATH': ''}, []
     if kind == 'an outer repository':
         files, more, checked = {'inner/.toolchain/project.toml': SETTINGS}, ['--root', '{root}/inner'], []
     reached += ['a project with %s' % kind] * (kind != 'commits')
