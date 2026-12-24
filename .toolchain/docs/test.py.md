@@ -369,7 +369,8 @@ A true row with a refusal in its answer gets the same search. Its verdict starts
 
 The folder of a world is `<number>/world_<n>`. A run of `culprit` is a world too.
 `masked` keeps the verdicts of each world by its set of rows, so no world runs 2 times.
-`masked` calls `culprit` once for the first lost row of a world. `lost_of` takes that row for each other lost row whose answer it also takes.
+`masked` calls `culprit` once for the first lost row of a world. `lost_of` first looks at the world with no false row, for each lost row.
+Then it takes the row of `culprit` for each other lost row whose answer it also takes.
 
 The first pass runs the worlds of `worlds_of` at the same time, with `spread`. The number `<n>` of such a world is its place in that list.
 `spread` runs at most `workers` worlds at the same time, in threads, and gives the results in the order of the list.
