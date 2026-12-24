@@ -62,3 +62,26 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `new-goes` | The new file goes away too. |
 | `old-stops` | An error of the removal goes on. |
 | `no-libc` | Only the folder `include` is read. |
+
+### kept_use
+
+`kept_use.py` makes 12 inputs for each seed: a source of 0 to 6 lines, names, callbacks, and a row of 3 to 7 changes. `dumps` runs once at the start and once after each change.
+A change gives new names, new callbacks, a new source or a new `rewrite.py`, or removes the kept trees. Or a different run uses the result, or the disk is full, or nothing changes.
+1 source in 5 includes a file by a macro that `scan.py` cannot read. The rule starts no zig: a stub of `dumped` makes the tree from the lines of the source.
+
+The rule: after each change, the result is that of `found` for the tree of the present source, names and callbacks.
+A run reads a tree only if no run before it kept a result for the same source, names, callbacks and `rewrite.py`, or if it cannot read that result.
+No part of a file stays.
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `any-mark` | The file of a result has the same mark for all names. |
+| `any-key` | The file of a result has no key. |
+| `no-names` | The mark holds no names. |
+| `no-callbacks` | The mark holds no callbacks. |
+| `no-keep` | No result is kept. |
+| `keeps-unscanned` | A source with a key of `UNSCANNED` keeps its result. |
+| `read-stops` | A result in use stops the run. |
+| `write-stops` | A result that cannot be written stops the run. |
+| `part-stays` | The part of a file stays after an error of the rename. |
+| `raw` | The first run gives the result with the types of Python, and a later run gives the types of JSON. |

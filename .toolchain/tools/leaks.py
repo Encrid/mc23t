@@ -140,7 +140,7 @@ def counted(config, values, phases=None):
                         for act, _, place, _ in effects)}
     root, where = Path(values['root']), rewrite.new_tree(values, 'leaks')
     files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(
-        top, path, tree, {**calls, **names}, callbacks), True))
+        top, path, tree, {**calls, **names}, callbacks), True, mark=rewrite.mark_of({**calls, **names}, callbacks)))
     if phases:
         phases.done('the trees')
     rewrite.copy_area(root, where, [path for (path, _, _, _), _ in files])

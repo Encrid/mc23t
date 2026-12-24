@@ -395,11 +395,37 @@ def kept_tree(root, folder, key, command):
             return stored
         with locks.one_of('dumps', SLOTS[0], 'the trees'):
             hits = dumped(command, root)
-        folder.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=folder, suffix='.part', delete=False) as out:
-            json.dump(hits, out)
-        os.replace(out.name, path)
+        stored_at(path, hits)
     return hits
+
+
+def stored_at(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent, suffix='.part', delete=False) as out:
+        json.dump(value, out)
+    try:
+        os.replace(out.name, path)
+    except OSError:
+        os.unlink(out.name)
+        raise
+
+
+def mark_of(names, callbacks=()):
+    return hashlib.sha256(json.dumps([sorted(names), sorted(callbacks)]).encode()).hexdigest()[:16]
+
+
+def kept_use(root, folder, key, job, use, mark):
+    if mark is None:
+        return use(root, job[0], kept_tree(root, folder, key, job[1]))
+    path, stored = folder / ('%s.%s.json' % (key, mark)), None
+    with contextlib.suppress(OSError):
+        stored = read_tree(path, key)
+    if stored is None:
+        stored = json.loads(json.dumps(use(root, job[0], kept_tree(root, folder, key, job[1]))))
+        if not key.startswith(UNSCANNED):
+            with contextlib.suppress(OSError):
+                stored_at(path, stored)
+    return stored
 
 
 @contextlib.contextmanager
@@ -417,14 +443,14 @@ def dumping(jobs, told, kept, width):
     print('the trees: waited %.1f s for other runs' % (locks.WAITED[0] - before), flush=True)
 
 
-def dumps(root, jobs, width, folder, use):
+def dumps(root, jobs, width, folder, use, mark=None):
     memo = {}
     keys = [tree_key(root, command, memo) for _, command in jobs]
     first = dict(reversed(list(zip(keys, jobs))))
     told = Told(len(first))
 
     def made(key):
-        hits = use(root, first[key][0], kept_tree(root, folder, key, first[key][1]))
+        hits = kept_use(root, folder, key, first[key], use, mark)
         told.one()
         return key, hits
     kept = sum((folder / (key + '.json')).is_file() for key in first if not key.startswith(UNSCANNED))
@@ -438,14 +464,14 @@ def dumps(root, jobs, width, folder, use):
     return keys, results
 
 
-def each(config, values, use, tests=False, ships=None, picked=None):
+def each(config, values, use, tests=False, ships=None, picked=None, mark=None):
     root, shipped = Path(values['root']), set()
     jobs = [job for job in dump_jobs(config, values, tests, shipped).items()
             if picked is None or picked(job[0][0], job[1][0])]
     if ships is not None:
         ships += [job in shipped for job, _ in jobs]
     keys, trees = dumps(root, [(source, command) for (source, _), (command, _) in jobs], values['jobs'],
-                        Path(values['build']) / 'trees', use)
+                        Path(values['build']) / 'trees', use, mark)
     return [(trees[key], sorted(parts)) for key, (_, (_, parts)) in zip(keys, jobs)]
 
 

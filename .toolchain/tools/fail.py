@@ -232,7 +232,8 @@ def layered(text, outer):
 def failed(config, values):
     calls = failing_calls(config, values)
     root, where = Path(values['root']), rewrite.new_tree(values, 'fail')
-    files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(top, path, tree, calls)))
+    files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(top, path, tree, calls),
+                                        mark=rewrite.mark_of(calls)))
     rewrite.copy_area(root, where)
     for (path, used, declared, _), parts in files:
         if not used:
