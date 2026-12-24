@@ -200,6 +200,7 @@ A kind gives the steps that make an artifact.
 | `output` | The name of the file of an artifact. |
 | `steps` | The steps that make an artifact. |
 | `each` | Optional. One step that runs once for each source, before `steps`: *Each source*. |
+| `always` | Optional. `true` if `steps`, but not `each`, run on each build: `.toolchain/docs/build.py.md`, *The graph*. |
 | `unlinked` | Optional. The steps when one of the files of `link` is missing. |
 | `flags` | Optional. The flags of the compiler that the kind adds to each of its artifacts. They can contain variables, also the variables of the artifact, for example `{manifest}`. |
 

@@ -262,6 +262,16 @@ claims = { status = 0, line = ["kept is kept", "2 two"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/build/again.py", "same", "{case}/p", "{case}/out/{target}/scratch/kept{exe}", "--", "{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/p", "--out", "{case}/out", "++", "{case}/out/{target}/scratch/show{exe}"] }
 
 [[case]]
+name = "a kind with always = true runs on each build"
+run = ["{python}", "{root}/.toolchain/tests/data/build/outside.py", "{root}", "{case}", "{target}"]
+claims = { status = 0 }
+rows = [
+    { name = "a kind with always = true writes its shared result again after a build with a different output folder", in = "always", claims = { order = ["build one: -O2", "build two: -O0", "build one: -O2"] }, false = "plain" },
+    { name = "a step that reads the output of a kind with always = true through inputs gets the new output", in = "read", claims = { order = ["the reader got a", "the reader got b"] }, false = "still" },
+    { name = "a kind whose always is not true or false", in = "wrong", claims = { has = ["the kind shared states always = 'false', and it must be true or false"] }, false = "always" },
+]
+
+[[case]]
 name = "an archive built outside the root holds no path of its machine"
 run = ["{python}", "{root}/.toolchain/tools/build.py", "--root", "{case}/proj", "--out", "{case}/out", "--pack", "--target", "x86_64-windows-gnu"]
 folders = { "{case}/proj/.toolchain" = [".toolchain/tests/data/build/archived/.toolchain/project.toml"], "{case}/proj/src" = [".toolchain/tests/data/build/archived/src/one.c"] }

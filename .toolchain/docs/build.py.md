@@ -69,6 +69,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `filled(text, values)` | Tells if each variable of a text, and of its values in turn, has a value that is not unset. It is false for a list in a text with no separator, and for a variable that holds itself. |
 | `filled_items(items, values)` | Replaces the variables of each filled item, as `expanded` does, and drops each other item. |
 | `named_files(steps, mine, root, out, given)` | Gives each file that a filled argument of a step names, from the folder of `cwd`. It drops the first filled item of the program, so an unset variable in the program drops no argument. The other items of a list variable in the program stay. A step with `cwd` gets `rooted` values. It gives a file of `given` with no other test, and skips the files in `{out}`. |
+| `always_of(artifact, kind)` | Tells if the steps of a kind run on each build. It stops if `always` is not true or false: `the kind <kind> states always = <value>, and it must be true or false`. |
 | `artifact_step(plan, index, makers, values, staging, memo)` | Gives the steps of the graph for one artifact: *The graph*. |
 | `run_graph(values, steps, out)` | Writes the graph, if it changed, and runs `zig build` on it. |
 | `results_of(done)` | Writes the messages of each step, copies the files of `beside`, and gives the outputs of each artifact. |
@@ -146,6 +147,12 @@ A file that a script opens by a path that no argument and no import names is not
 It parses the bytes of each file, so a byte order mark or a coding line does not stop it.
 
 A step must write only in `{out}`. A file that it writes in a different folder, and that an argument or an import names, is an input of the next build. Then the step can run again on each build.
+
+zig does not know a result that a step writes in a different folder. Thus 2 folders `{out}` can share such a result.
+After a build with the first folder, then 1 with the second and other options, zig finds that no input of the first changed. It does not run the step, and the shared result stays the one of the second.
+
+A kind whose steps write such a result, for example through a different build tool, states `always = true`. Its `steps` then run on each build, but not its `each`.
+A changed input that gets its old content back is no such fault: zig runs the step again, since the file has a new time.
 
 `build.py --one` runs `build_one`. It does the steps of the kind in order with `do`, with `{output}` at the file that zig gives.
 With `[build] staged = true`, each step of 3 installs its output into `{out}/stage` in place of `{out}`.
