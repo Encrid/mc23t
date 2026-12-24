@@ -142,17 +142,19 @@ seeds = [1, 2, 3, 4]
 claims = { status = 0, inputs = true }
 rows = [
     { name = "a run never removes a whole folder of the pinned version, with 1 to 3 runs at the same time", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder whole: [1-9]"] }, false = "no-look" },
-    { name = "the first fetch of a folder that an older fetch made keeps it", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder whole: [1-9]"] }, false = "as-before" },
+    { name = "a run does not remove a folder first and then unpack in its place, as fetch did", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder whole: [1-9]"] }, false = "as-before" },
     { name = "2 runs at the same time make 1 folder", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of 3 runs: [1-9]"] }, false = "no-lock" },
     { name = "a new folder gets its name only when it is whole", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder none: [1-9]"] }, false = "in-place" },
     { name = "a run that dies leaves work that the next run can do", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of a dead run: [1-9]"] }, false = "left-stays" },
-    { name = "a folder that a dead run left half is made again", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder half: [1-9]"] }, false = "in-place" },
+    { name = "a folder that a dead run left half is made again", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder half: [1-9]"] }, false = "any-folder" },
     { name = "a folder with a file that is too short is made again", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder short: [1-9]"] }, false = "no-size" },
     { name = "a file that [llvm] keep does not name is not missed in the folder", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the tool llvm: [1-9]"] }, false = "every-file" },
     { name = "a run that waited for a different run asks for no archive", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of 2 runs: [1-9]"] }, false = "asks-again" },
     { name = "the folder of a different version goes away when the new one has its name", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder other: [1-9]"] }, false = "old-stays" },
     { name = "a rename that the system refuses is done again", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of a name that comes late: [1-9]"] }, false = "one-try" },
     { name = "a folder in use for too long stops the run with its text", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of a folder in use: [1-9]"] }, false = "goes-on" },
+    { name = "a folder with no link of the archive is made again", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the tool llvm: [1-9]"] }, false = "no-links" },
+    { name = "a folder of the right sizes with no pinned program is made again", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder broken: [1-9]"] }, false = "stamp-only" },
 ]
 
 [[case]]

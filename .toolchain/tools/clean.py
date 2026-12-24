@@ -44,7 +44,8 @@ def main():
     if args.everything:
         scrub(build)
     else:
-        kept = {shared.zig_folder(config['zig']).resolve()}
+        zig = shared.zig_folder(config['zig']).resolve()
+        kept = {zig, zig.with_name(zig.name + '.lock')}
         kept |= {located(source['into'], values).resolve() for source in config.get('source', [])}
         removed(build, kept)
     print('cleaned %s' % build.as_posix())

@@ -16,7 +16,7 @@ If the output folder is not there, `clean.py` writes `nothing to clean: <folder>
 
 Without `--all`, `clean.py` removes each file and each folder of the output folder, but not these folders:
 
-- the folder of zig, `[zig] folder` in the folder of `project.py`,
+- the folder of zig, `[zig] folder` in the folder of `project.py`, and its lock, which a `fetch` can hold,
 - the folder `into` of each source of `[[source]]`.
 
 Thus the next build does not download zig and the sources again.

@@ -66,7 +66,7 @@ def fetch_llvm(config, home):
     folder = llvm_folder(llvm)
     with one_run(folder):
         if not llvm_found(llvm):
-            made_whole(url, archive['sha256'], folder, config['fetch'], llvm['keep'])
+            made_whole(url, archive['sha256'], folder, config['fetch'], lambda: llvm_found(llvm), llvm['keep'])
     return llvm_found(llvm) or die('the archive holds no clang %s' % llvm['version'])
 
 
@@ -94,7 +94,7 @@ def one_run(folder):
         yield
 
 
-def made_whole(url, digest, folder, fetch, keep=None, mirrors=None):
+def made_whole(url, digest, folder, fetch, found, keep=None, mirrors=None):
     archive = shared_archive(url, digest, archive_folder(fetch) / digest, fetch, mirrors)
     fresh, old = (folder.with_name(folder.name + end) for end in ('.new', '.old'))
     for left in (fresh, old):
@@ -103,7 +103,9 @@ def made_whole(url, digest, folder, fetch, keep=None, mirrors=None):
     if is_whole(archive, folder, keep):
         part = folder / (STAMP + '.part')
         part.write_text(digest, encoding='utf-8')
-        return part.replace(folder / STAMP)
+        part.replace(folder / STAMP)
+        if found():
+            return
     fresh.mkdir()
     unpacked(archive, fresh, keep)
     (fresh / STAMP).write_text(digest, encoding='utf-8')
@@ -114,14 +116,18 @@ def made_whole(url, digest, folder, fetch, keep=None, mirrors=None):
 
 
 def is_whole(archive, folder, keep):
-    return folder.is_dir() and all((folder / name).is_file() and (folder / name).stat().st_size == size
-                                   for name, size in packed_files(archive) if wanted(name, keep))
+    return folder.is_dir() and all(has_size(folder / name, size) for name, size in packed_files(archive)
+                                   if wanted(name, keep))
+
+
+def has_size(path, size):
+    return os.path.lexists(path) if size is None else path.is_file() and path.stat().st_size == size
 
 
 def packed_files(archive):
     if archive.suffix != '.zip':
         with tarfile.open(archive) as packed:
-            return [(member.name, member.size) for member in packed if member.isreg()]
+            return [(member.name, member.size if member.isreg() else None) for member in packed if not member.isdir()]
     with zipfile.ZipFile(archive) as zipped:
         return [(member.filename, member.file_size) for member in zipped.infolist() if not member.is_dir()]
 
@@ -133,7 +139,8 @@ def given_name(folder, new):
             return folder.rename(new)
         except PermissionError:
             if time.monotonic() > end:
-                die('%s cannot get the name %s: a program uses a file of it. Stop that program and run fetch again'
+                die('%s cannot get the name %s: a program uses a file of it, or you cannot '
+                    'write there. Stop that program or change the rights, and run fetch again'
                     % (folder.as_posix(), new.name))
         time.sleep(0.2)
 
@@ -288,7 +295,7 @@ def fetch_zig(config, home):
     folder = shared.zig_folder(zig)
     with one_run(folder):
         if not zig_found(zig):
-            made_whole(url, archive['sha256'], folder, config['fetch'],
+            made_whole(url, archive['sha256'], folder, config['fetch'], lambda: zig_found(zig),
                        mirrors=lambda: mirrors_of(zig, config['fetch'], url.rsplit('/', 1)[1]))
     return zig_found(zig) or die('the archive holds no zig %s' % zig['version'])
 
