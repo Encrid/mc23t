@@ -477,6 +477,10 @@ An example is a check of a result that the system can give, but that no case can
 A condition in an argument or in the body of a macro cannot get a probe. The run writes it, and stops.
 Thus write such a condition outside the macro.
 
+A header that only tests include gets its probes there. A file of `src` or `include` with a condition and no probe is a fault: `<path>: this file has a condition and no probe`.
+Write a test that includes the header, or remove the file that nothing compiles.
+For a file of a different language, write an exception with the side `file`. Its reason tells what tests the file instead.
+
 The probes change the program, thus the run does not judge the claims. It writes the verdicts only for information.
 A branch counts as soon as a case reaches it, also if the program then ends with `_Exit` or `abort`.
 In a wasm module, a branch counts when the host of the module destroys the instance: `.toolchain/docs/branches.py.md`, *A wasm module*.

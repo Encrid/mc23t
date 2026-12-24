@@ -18,15 +18,16 @@ A mode that comes again, such as `kept` in each row, prints the lines of its fir
 For each seed, `rules.py` makes its inputs with xorshift, and checks each input against the rule. It writes `seed <n>: <rule>: <fault>` for each fault. An exception of the code is a fault too.
 Then it takes 1 forced input for each kind of the rule: the first input of a fixed stream, from the seed 2^40, that reaches the kind.
 For each fault of a forced input, it writes `forced <kind> (seed 2^40+<n>): <rule>: <fault>`, with the number of the input in the stream.
-Then it writes `the reach of <kind>: <n>`, the count of the generated inputs of each kind. Then it writes `the forced inputs of <rule>: <n>, <k> fail` and `<rule>: <n> seeds, <k> fail`.
+Then it writes 1 digest of the inputs of each seed. Then it writes `the reach of <kind>: <n>`, the count of the generated inputs of each kind. Then it writes `the forced inputs of <rule>: <n>, <k> fail` and `<rule>: <n> seeds, <k> fail`.
 A row claims 0 faults and a reach of 1 or more for each kind that its cut changes. Thus the kept row fails when the seeds no longer reach a kind that it claims.
 The input of each row is `kept`, and its false input is a cut. Each table below gives the cut of each row.
 
 ### report
 
 For each seed, `report` makes 32 inputs: up to 4 files with up to 4 probes each, the bits of the hits, branches in macros, up to 3 exemptions, and the named parts.
-An exemption names an unreached outcome, a branch in a macro, each branch in a macro of a file, a reached outcome with `may_reach = true`, or no outcome. It can name a pattern of paths, or a system.
-The rule: `report_branches` writes the lines of `.toolchain/docs/branches.py.md`, *The report*, and *Exemptions*, in order, and no other line. It stops with `branches not reached: <m>; branches not measured: <g>` only when a line names a fault.
+A file can have no probe, or belong to a different target.
+An exemption names an unreached outcome, a file with no probe, a branch in a macro, each branch in a macro of a file, a reached outcome with `may_reach = true`, or no outcome. It can name a pattern of paths, or a system.
+The rule: `report_branches` writes the lines of `.toolchain/docs/branches.py.md`, *The report*, and *Exemptions*, in order, and no other line. It stops with `branches not reached: <m>; branches not measured: <g>`, and with the count of the files with no probe, only when a line names a fault.
 The first exemption that matches an unreached outcome or a branch in a macro excuses it. An exemption that excuses nothing is a fault.
 
 | Kind | Input |
@@ -37,6 +38,9 @@ The first exemption that matches an unreached outcome or a branch in a macro exc
 | `gap` | A branch in a macro that no exemption excuses. |
 | `decided` | A condition that the build decides. |
 | `exempt-outcome`, `exempt-gap`, `exempt-whole` | An exemption excuses an outcome, a branch in a macro, or each branch in a macro of its file. |
+| `file`, `exempt-file` | A file with no probe that no exemption excuses, or that one excuses. |
+| `macro-on-file` | An exemption of the side `macro` names a file with no probe, and does not excuse it. |
+| `other-target` | A file that only a different target compiles. |
 | `may-reach` | An exemption with `may_reach = true` names a reached outcome. |
 | `stale` | An exemption excuses nothing. |
 | `elsewhere` | An exemption for the system `elsewhere` names an unreached outcome or a branch in a macro. |
@@ -50,6 +54,14 @@ The first exemption that matches an unreached outcome or a branch in a macro exc
 | `no-gaps` | No branch in a macro gives a line. |
 | `no-decided-line` | The report does not count the conditions that the build decides. |
 | `decided-is-gap` | A condition that the build decides is a branch that is not measured. |
+| `elsewhere-is-gap` | A file of a different target is a branch that is not measured. |
+| `no-elsewhere-line` | The report does not name the files of a different target. |
+| `no-file-fault` | A file with no probe is a branch in a macro. |
+| `file-place` | The line of a file with no probe has a line and a column. |
+| `no-file-count` | The last line leaves out the count of the files. |
+| `file-is-branch` | The count of the branches holds the files. |
+| `no-file-excuse` | No exemption excuses a file. |
+| `macro-excuses-file` | An exemption of the side `macro` excuses a file. |
 | `no-excuse` | No exemption excuses an outcome. |
 | `no-macro-excuse` | No exemption excuses a branch in a macro. |
 | `no-whole` | An exemption of the side `macro` with no line excuses nothing. |
@@ -144,7 +156,7 @@ For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it
 - `gets_probes`, with generated parts, paths, named parts and a function of the claimed files. The rule: a file gets probes only if it is claimed, and, with named parts, if it is a file of `src` or `include` of a named part.
 - `group_filter` of `scope.py`, with generated groups and their `code`. A stand-in of `groups` gives the groups. The rule: a file is measured only if a group tests it and each group that tests it is named.
 - `written`, on the 4 files of `{case}/row<n>/root`, with generated probes and layers. The row writes these files 1 time. The rule: a probed file holds its probes, its part of the hits and its layer. A file with a layer and no probes holds its layer, and each other file is a copy. 2 probed files never share the names of their probes. A condition that has a probe is not in the list of the conditions that the build decides.
-- `measured` of `test.py`, with stand-ins of `probed_tree`, `test`, `swept` and `report_branches`. The rule: the file of the hits has 2 zero bytes for each probe, and 2 for a probed file with no probe. `C23_BRANCHES` names the file while the cases run, and the stand-in of `test` reads both. With `--group`, the run writes `branches: measured the code of the groups <groups>`. With `--part` or `--group`, it keeps only the exemptions of the probed files.
+- `measured` of `test.py`, with stand-ins of `probed_tree`, `test`, `swept` and `report_branches`. The rule: the file of the hits has 2 zero bytes for each probe, and 2 for a probed file with no probe. `C23_BRANCHES` names the file while the cases run, and the stand-in of `test` reads both. With `--group`, the run writes `branches: measured the code of the groups <groups>`. With `--part` or `--group`, it keeps only the exemptions of the probed files and of the files with no probe.
 
 | Kind | Input |
 | --- | --- |
@@ -153,7 +165,7 @@ For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it
 | `group-none`, `group-some`, `group-all` | A file whose groups are named: none, some, or each one. |
 | `decided-once`, `decided-each` | A condition that some builds decide, and one that each build decides. |
 | `probed`, `probed-layer`, `layer-only`, `plain-copy`, `two-headers` | The files of `written`. |
-| `group-line`, `part-named`, `scoped-out`, `whole-exemptions`, `hits` | The runs of `measured`: a run of groups, of parts, a run that drops an exemption, a full run with exemptions, and a run with probes. |
+| `group-line`, `part-named`, `scoped-out`, `gap-named`, `whole-exemptions`, `hits` | The runs of `measured`: a run of groups, of parts, a run that drops an exemption, one that keeps that of a file with no probe, a full run with exemptions, and a run with probes. |
 
 | Mode of the false input | Cut |
 | --- | --- |
@@ -166,6 +178,7 @@ For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it
 | `one-prefix` | Each header gets the names of the probes of a source. |
 | `no-group-line` | The run does not name the measured groups. |
 | `no-scoped` | A run of parts or groups keeps each exemption. |
+| `no-gap-names` | A run of parts or groups drops the exemption of a file with no probe. |
 | `short-hits` | The file of the hits has half of its bytes. |
 | `no-env` | `C23_BRANCHES` names the output folder. |
 

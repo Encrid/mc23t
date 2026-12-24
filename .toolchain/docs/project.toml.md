@@ -457,7 +457,7 @@ Each exception has the 3 keys `rule`, `path` and `why`. A table can take more ke
 | `[[style.exception]]` | A rule of `docs/contributing/coding_style.md`, for example `F4`. | A file of C. It can end with `:` and the name of a function. | None. |
 | `[[c23.exception]]` | A rule of `docs/contributing/coding_style.md`, *C23*, for example `N1`. | A file of C. | None. |
 | `[[repeats.exception]]` | `repeats`: `docs/contributing/documentation_style.md`, *Each fact in one place*. | The documents that can share passages. | None. |
-| `[[branches.exception]]` | `branches`: `docs/contributing/tests.md`, *The branches*. | A file of C. | `line`, `col` and `side` name the branch. With the side `macro` and no `line` or `col`, it names each branch of the file in a macro. `system` and `may_reach` are optional. |
+| `[[branches.exception]]` | `branches`: `docs/contributing/tests.md`, *The branches*. | A file of `src` or `include`. | `line`, `col` and `side` name the branch. With the side `macro` and no `line` or `col`, it names each branch of the file in a macro. With the side `file`, it names the file itself. `system` and `may_reach` are optional. |
 | `[[leaks.exception]]` | `leaks`: `docs/contributing/tests.md`, *The leaks*. | A file of cases. | `kind` names the kind of the resource. `case` and `system` are optional. |
 
 | Key | Value |
@@ -467,7 +467,7 @@ Each exception has the 3 keys `rule`, `path` and `why`. A table can take more ke
 | `why` | The reason for the exception. |
 | `line` | A whole number: the line of the branch. |
 | `col` | A whole number: the column of the branch. |
-| `side` | `true`, `false`, `function`, `case` or `macro`: `.toolchain/docs/branches.py.md`, *Exemptions*. |
+| `side` | `true`, `false`, `function`, `case`, `macro` or `file`: `.toolchain/docs/branches.py.md`, *Exemptions*. |
 | `system` | The system that the exception applies on, for a branch or a resource that only one platform has. With no `system`, the exception applies on each system. |
 | `may_reach` | `true` or `false`. `true` for a branch that some runs reach, by an order outside the code: `.toolchain/docs/branches.py.md`, *Exemptions*. |
 | `kind` | The kind of the resource: `memory`, the function that takes the resource of a pair, or a kind of `kinds`. |
