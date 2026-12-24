@@ -123,10 +123,12 @@ class Tools(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         return None
 
     def exec_module(self, module):
-        file = self.folder / (module.__name__ + '.py')
-        module.__file__ = str(file)
-        text = self.texts.get(file.name) or file.read_text(encoding='utf-8')
-        exec(compiled(text, str(file)), module.__dict__)
+        module.__file__ = str(self.folder / (module.__name__ + '.py'))
+        exec(compiled(self.text(module.__name__ + '.py'), module.__file__), module.__dict__)
+
+    def text(self, name):
+        # The text of a tool, with the cut of this mode.
+        return self.texts.get(name) or (self.folder / name).read_text(encoding='utf-8')
 
 
 @functools.cache
