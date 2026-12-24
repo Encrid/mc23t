@@ -21,3 +21,26 @@ name = "a wait after the output is closed"
 run = ["{python}", "{root}/.toolchain/tests/data/signals/drive.py", "closed.toml"]
 claims = { status = 1, has = ["closed.toml: the case closed waits for a line after it closes the output"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/signals/drive.py", "good.toml"] }
+
+[[case]]
+name = "for each generated list of programs, a program hears each interrupt 1 time"
+run = ["{python}", "{root}/.toolchain/tests/data/signals/heard.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, line = ["the interrupts that the rule itself hears: 0"], inputs = true }
+rows = [
+    { name = "each interrupt reaches the program", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "dropped" },
+    { name = "the tool sends an interrupt again to no program", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "repeated" },
+    { name = "an interrupt reaches no other program", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "spread" },
+]
+
+
+[[case]]
+name = "for each generated list of programs, a console that loses its input loses no interrupt"
+systems = ["windows"]
+run = ["{python}", "{root}/.toolchain/tests/data/signals/heard.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, line = ["the interrupts that the rule itself hears: 0"], inputs = true }
+rows = [
+    { name = "an interrupt does not go through the input of the console", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "by-character" },
+    { name = "an interrupt to a program that ended does nothing", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "ended-stops" },
+]
