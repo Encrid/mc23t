@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
 import io
+import re
 import sys
 import types
 from pathlib import Path
@@ -17,8 +18,17 @@ from pathlib import Path
 CUT = '#ifdef TEST_BUILD\nextern bool %s;\n#else\nconstexpr bool %s = %s;\n#endif\n'
 NAMED = '#pragma once\n' + ''.join(CUT % (name, name, value) for name, value in (
     ('CUT_ALONE', 'false'), ('CUT_BESIDE', 'false'), ('CUT_BODY', 'false'), ('CUT_FIRST', 'false'),
-    ('CUT_ENTERED', 'false'), ('CUT_RETURN', 'false'), ('CUT_ON', 'true'))) + \
-    'extern bool CUT_LIKE;\nconstexpr bool FIXED = false;\n'
+    ('CUT_ENTERED', 'false'), ('CUT_RETURN', 'false'), ('CUT_ON', 'true'), ('CUT_MORE', 'false'))) + \
+    'extern bool CUT_LIKE;\nconstexpr bool FIXED = false;\n' + '''
+static inline int inner(bool given)
+{
+    bool CUT_LOCAL = given;
+
+    if (CUT_LOCAL)
+        return 1;
+    return 0;
+}
+''' + CUT % ('CUT_LOCAL', 'CUT_LOCAL', 'false')
 OTHER = '#pragma once\n' + CUT % ('CUT_ELSEWHERE', 'CUT_ELSEWHERE', 'false')
 SOURCE = '''#include "named.h"
 #include "other.h"
@@ -81,7 +91,53 @@ int three(bool before, bool behind)
         return 3;
     return 4;
 }
+
+int four(int at, bool after, bool step, bool looped, bool either, bool arm);
+int four(int at, bool after, bool step, bool looped, bool either, bool arm)
+{
+    switch (at) {
+    case 0:
+        at = 1;
+        if (CUT_MORE) {
+    case 1:
+            at = 2;
+        } else {
+            break;
+        }
+        if (after)
+            return 3;
+    }
+    if (at)
+        goto body;
+    for (; CUT_MORE; at += step ? 1 : 2) {
+body:
+        if (at > 3)
+            break;
+    }
+    while (CUT_MORE) {
+        if (looped)
+            at++;
+    }
+    if (!CUT_MORE || either)
+        at++;
+    at += CUT_MORE ? (arm ? 1 : 2) : 3;
+    return at;
+}
+
+int five(int at, bool twice);
+int five(int at, bool twice)
+{
+#include "again.inc"
+    if (CUT_MORE) {
+#include "again.inc"
+    }
+    return at + inner(twice);
+}
 '''
+AGAIN = 'if (twice)\n    at++;\n'
+WORDS = ('beside', 'body', 'other', 'first', 'entered', 'fixed', 'shared', 'behind', 'after', 'step', 'looped', 'either',
+         'arm', 'twice', 'CUT_LOCAL', 'CUT_ALONE', '!CUT_BESIDE', 'CUT_LIKE', 'CUT_ELSEWHERE', 'CUT_BODY', 'CUT_FIRST',
+         '!CUT_ON', '!CUT_RETURN')
 CUTS = {
     'both': ('cuts', '[(sense, bool(side))]', '[(sense, True)]'),
     'whole': ('cuts', "at, arms = 0, {1: node['opcode'] == '&&'}", "at, arms = 1, {0: node['opcode'] != '&&'}"),
@@ -93,6 +149,13 @@ CUTS = {
     'flipped': ('cuts', '{name: next(iter(values)) for', '{name: not next(iter(values)) for'),
     'arms': ('cuts', 'if not self.names or not raw:', 'if True:'),
     'labels': ('cuts', "if kind == 'LabelStmt' or (", 'if ('),
+    'cases': ('cuts', " or (not inside and kind in ('CaseStmt', 'DefaultStmt'))", ''),
+    'loops': ('cuts', "'WhileStmt': (0, {1: True}), ", ''),
+    'steps': ('cuts', "if kind == 'ForStmt' and jumped:", 'if False:'),
+    'last': ('cuts', '.setdefault(key, []).append(sides)', '[key] = [sides]'),
+    'locals': ('branches', 'self.cuts.headers and not inside:', 'self.cuts.headers:'),
+    'ors': ('cuts', "opcode') in ('&&', '||'):\n            at, arms", "opcode') == '&&':\n            at, arms"),
+    'ternaries': ('cuts', "'ConditionalOperator': (0, {1: True, 2: False})", "'ConditionalOperator': (0, {})"),
     'jumps': ('cuts', 'return self.after(raw)', 'return {}'),
     'each': ('cuts', 'kept[key] & gone', 'kept[key] | gone'),
     'uncounted': ('branches', '    if cut:\n', '    if False:\n'),
@@ -117,7 +180,7 @@ def tools(folder, mode):
 
 def project(home):
     (home / 'src').mkdir(parents=True, exist_ok=True)
-    for name, text in (('named.h', NAMED), ('other.h', OTHER), ('one.c', SOURCE)):
+    for name, text in (('named.h', NAMED), ('other.h', OTHER), ('one.c', SOURCE), ('again.inc', AGAIN)):
         (home / 'src' / name).write_text(text, encoding='utf-8', newline='\n')
 
 
@@ -146,17 +209,17 @@ def report(branches, home, trees, files):
 
 
 def answered(lines):
-    text = SOURCE.splitlines()
-    found = {tuple(line.split(':', 3)[1:3]) + (line.rsplit(' ', 1)[1],) for line in lines
-             if line.startswith('src/one.c:') and line.endswith((' true', ' false'))}
-    for number, row in enumerate(text, 1):
-        for word in ('beside', 'body', 'other', 'first', 'entered', 'fixed', 'shared', 'behind', 'CUT_ALONE',
-                     '!CUT_BESIDE', 'CUT_LIKE', 'CUT_ELSEWHERE', 'CUT_BODY', 'CUT_FIRST', '!CUT_ON', '!CUT_RETURN'):
-            at = row.find('(' + word) + 1 or row.find('&& ' + word) + 3
-            if not row.lstrip().startswith(('if', '}')) or row[at:at + len(word)] != word:
+    found = {tuple(line.split(':', 3)[:3]) + (line.rsplit(' ', 1)[1],) for line in lines
+             if line.endswith((' true', ' false'))}
+    for name, text in (('one.c', SOURCE), ('named.h', NAMED), ('again.inc', AGAIN)):
+        for number, row in enumerate(text.splitlines(), 1):
+            if not row.lstrip().startswith(('if', '} else if', 'for', 'while', 'at += CUT')):
                 continue
-            for side in ('true', 'false'):
-                print('%s %s: %s' % (word, side, 'reported' if (str(number), str(at + 1), side) in found else 'left out'))
+            for word in WORDS:
+                seen = re.search(r'(?<![!\w])' + re.escape(word) + r'(?!\w)', row)
+                for side in ('true', 'false') if seen else ():
+                    spot = ('src/' + name, str(number), str(seen.start() + 1), side)
+                    print('%s %s: %s' % (word, side, 'reported' if spot in found else 'left out'))
     for line in lines:
         if 'outcomes left out' in line:
             print(line)

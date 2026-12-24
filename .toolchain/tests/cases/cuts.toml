@@ -3,6 +3,12 @@ name = "the outcomes that --branches leaves out because of a cut"
 run = ["{python}", "{root}/.toolchain/tests/data/cuts/cut_rule.py", "{root}", "{zig}", "{case}"]
 claims = { status = 0 }
 rows = [
+    { name = "the step of a loop whose body a label enters is reported", in = "kept", claims = { line = ["step true: reported", "step false: reported"] }, false = "steps" },
+    { name = "the body of a while of a cut is left out", in = "kept", claims = { line = ["looped true: left out", "looped false: left out"] }, false = "loops" },
+    { name = "a condition after the || of a cut is left out", in = "kept", claims = { line = ["either true: left out", "either false: left out"] }, false = "ors" },
+    { name = "a condition in the arm of a ternary of a cut is left out", in = "kept", claims = { line = ["arm true: left out", "arm false: left out"] }, false = "ternaries" },
+    { name = "code that 1 build includes 2 times is reported if 1 place can reach it", in = "kept", claims = { line = ["twice true: reported", "twice false: reported"] }, false = "last" },
+    { name = "a local variable with the name of a cut is reported", in = "kept", claims = { line = ["CUT_LOCAL true: reported", "CUT_LOCAL false: reported"] }, false = "locals" },
     { name = "a cut alone leaves out only the side that needs the cut on", in = "kept", claims = { line = ["CUT_ALONE true: left out", "CUT_ALONE false: reported", "!CUT_ON true: left out", "!CUT_ON false: reported"] }, false = "both" },
     { name = "a cut counts with the value of the shipped build", in = "kept", claims = { line = ["CUT_ALONE true: left out", "!CUT_BESIDE false: left out"] }, false = "flipped" },
     { name = "a project that names no file of cuts leaves out no outcome", in = "none", claims = { line = ["CUT_ALONE true: reported", "!CUT_BESIDE false: reported", "body true: reported", "body false: reported"] }, false = "kept" },
@@ -14,6 +20,7 @@ rows = [
     { name = "the code after a return that a cut decides is left out", in = "kept", claims = { line = ["!CUT_RETURN true: reported", "behind true: left out", "behind false: left out"] }, false = "jumps" },
     { name = "code behind a cut that a label enters is reported", in = "kept", claims = { line = ["entered true: reported", "entered false: reported"] }, false = "labels" },
     { name = "code that only 1 build has behind a cut is reported", in = "kept", claims = { line = ["shared true: reported", "shared false: reported"] }, false = "each" },
-    { name = "the run gives the number of the outcomes that it leaves out", in = "kept", claims = { line = ["branches: outcomes left out, because the shipped build turns their cut off: 14"] }, false = "uncounted" },
+    { name = "the run gives the number of the outcomes that it leaves out", in = "kept", claims = { line = ["branches: outcomes left out, because the shipped build turns their cut off: 26"] }, false = "uncounted" },
     { name = "a named file of cuts that is not there stops the run", in = "missing", claims = { has = ["[branches] cuts names no file: src/gone.h"] }, false = "kept" },
+    { name = "code after a cut that a case enters is reported", in = "kept", claims = { line = ["after true: reported", "after false: reported"] }, false = "cases" },
 ]

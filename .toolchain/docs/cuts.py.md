@@ -18,7 +18,7 @@ constexpr bool NO_LIMIT = false;
 ## The cuts of a project
 
 `[branches] cuts` of `.toolchain/project.toml` names the files that declare the cuts: `.toolchain/docs/project.toml.md`.
-A variable of such a file is a cut if both of these are true:
+A variable of such a file, outside each function, is a cut if both of these are true:
 
 - each shipped build that declares it gives it the same `constexpr` value, `true` or `false`. An artifact with no `test = true` is a shipped build;
 - a test build declares it as a variable that is not `constexpr`.
@@ -37,10 +37,15 @@ Each cut has the value of the shipped build. An outcome is left out only if this
 | `if (CUT) { ... } else { ... }` | Each outcome of the first block. The `else` stays. |
 | `if (!CUT) return 1; ...` | Each outcome after the `return`, in the same block. |
 
-The same is true for `?:`, `while` and `for`. Code that a label or a `case` can enter from outside stays in the report.
+The same is true for `?:`, `while` and `for`. Code that a label or a `case` can enter from outside stays in the report, and so does the code that follows it.
 A function that only such code calls stays in the report too.
-If 2 builds compile the same code, the outcome is left out only if each of them cannot reach it.
+A jump into the body of a `for` also reaches its step.
+
+Two builds can compile the same code, and one build can include it two times. The outcome is left out only if no place can reach it.
 A condition that combines a cut with a value of the run in one leaf, such as `left < need + CUT`, stays in the report.
+
+A test build can also have a cut as `constexpr ... = true`. The report does not read that value, since only a false variant runs such a build.
+If a case as written runs one, an outcome that only that build reaches is left out until the case reaches it.
 
 The probes do not change. If a case as written reaches such an outcome, it counts as an outcome that is reached.
 

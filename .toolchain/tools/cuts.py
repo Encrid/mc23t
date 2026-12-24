@@ -92,16 +92,20 @@ class Marks:
         else:
             return {}
         sense = self.sense(raw[at]) if len(raw) > at else None
-        return {arm: [(sense, want)] for arm, want in arms.items()
-                if sense and len(raw) > arm and not entered(raw[arm])}
+        inner = {arm: want for arm, want in arms.items() if sense and len(raw) > arm and raw[arm]}
+        jumped = {arm for arm in inner if entered(raw[arm])}
+        if kind == 'ForStmt' and jumped:
+            return {}
+        return {arm: [(sense, want)] for arm, want in inner.items() if arm not in jumped}
 
     def after(self, raw):
         found, held = {}, []
         for at, one in enumerate(raw):
-            held = [] if held and entered(one) else held
+            jumped = entered(one)
+            held = [] if jumped else held
             found[at] = held
             inner = one.get('inner', [])
-            if one.get('kind') != 'IfStmt' or one.get('hasInit') or one.get('hasVar') or len(inner) < 2:
+            if jumped or one.get('kind') != 'IfStmt' or one.get('hasInit') or one.get('hasVar') or len(inner) < 2:
                 continue
             sense = self.sense(inner[0])
             if sense:
@@ -115,7 +119,7 @@ class Marks:
             sides = {side: self.held + [(sense, bool(side))] for side in (0, 1)}
         else:
             sides = {1: list(self.held)}
-        self.needs.setdefault(path, {})[key] = sides
+        self.needs.setdefault(path, {}).setdefault(key, []).append(sides)
 
 
 def cut_values(trees):
@@ -134,9 +138,10 @@ def left_out(trees):
     values, found = cut_values(trees), {}
     for marks, _ in trees:
         for path, table in marks.needs.items():
-            for key, sides in table.items():
-                gone = {side for side, needs in sides.items()
-                        if any(truth(sense, values) is (not want) for sense, want in needs)}
+            for key, places in table.items():
+                gone = {side for side in places[0]
+                        if all(any(truth(sense, values) is (not want) for sense, want in sides[side])
+                               for sides in places)}
                 kept = found.setdefault(path, {})
                 kept[key] = kept[key] & gone if key in kept else gone
     return values, {path: {key: sides for key, sides in table.items() if sides} for path, table in found.items()}

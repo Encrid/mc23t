@@ -137,7 +137,7 @@ class Probing:
         kind = node.get('kind')
         if kind == 'VarDecl' and node.get('constexpr') and not is_reference(node['type']):
             self.constants.add(node.get('id'))
-        if kind == 'VarDecl' and self.cuts.headers:
+        if kind == 'VarDecl' and self.cuts.headers and not inside:
             self.cuts.declared(node, byte_of(node.get('loc'), False, self.root)[1])
         stored = node.get('storageClass') == 'static' or node.get('constexpr')
         if kind in UNMEASURED or (kind == 'VarDecl' and stored):

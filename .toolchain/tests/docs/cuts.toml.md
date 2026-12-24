@@ -21,5 +21,12 @@ For each condition of the source and each side, the program writes `<condition> 
 | the code after a return that a cut decides is left out | `!CUT_RETURN true: reported`, `behind true: left out`, `behind false: left out`. | `jumps` finds no code after a jump. |
 | code behind a cut that a label enters is reported | `entered true: reported`, `entered false: reported`. | `labels` sees no label. |
 | code that only 1 build has behind a cut is reported | `shared true: reported`, `shared false: reported`. | `each` leaves out what 1 of the 2 builds cannot reach. |
-| the run gives the number of the outcomes that it leaves out | `branches: outcomes left out, because the shipped build turns their cut off: 14`. | `uncounted` writes no number. |
+| the run gives the number of the outcomes that it leaves out | `branches: outcomes left out, because the shipped build turns their cut off: 26`. | `uncounted` writes no number. |
 | a named file of cuts that is not there stops the run | `[branches] cuts names no file: src/gone.h`. | `kept`. The row itself runs `missing`. |
+| code after a cut that a case enters is reported | `after true: reported`, `after false: reported`. | `cases` sees no `case`. |
+| the step of a loop whose body a label enters is reported | `step true: reported`, `step false: reported`. | `steps` keeps the step of such a loop apart from its body. |
+| the body of a while of a cut is left out | `looped true: left out`, `looped false: left out`. | `loops` finds no code in a `while`. |
+| a condition after the `\|\|` of a cut is left out | `either true: left out`, `either false: left out`. | `ors` finds no code after `\|\|`. |
+| a condition in the arm of a ternary of a cut is left out | `arm true: left out`, `arm false: left out`. | `ternaries` finds no code in an arm of `?:`. |
+| code that 1 build includes 2 times is reported if 1 place can reach it | `twice true: reported`, `twice false: reported`. | `last` keeps only the last place. |
+| a local variable with the name of a cut is reported | `CUT_LOCAL true: reported`, `CUT_LOCAL false: reported`. | `locals` reads the variables in a function too. |
