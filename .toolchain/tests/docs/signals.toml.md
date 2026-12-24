@@ -53,3 +53,4 @@ The modes from `by-character` on change only the code of Windows.
 | a wait after the output is closed | `closed.toml` waits after it closes the output, and stops. | `good.toml`. |
 | for each generated list of programs, a program hears each interrupt 1 time | `kept`: each interrupt heard 1 time. | `dropped`, `repeated`, `spread`. |
 | for each generated list of programs, a console that loses its input loses no interrupt | On Windows, `kept`: each interrupt heard 1 time. | `by-character` and each mode after it. |
+| a program that Windows cannot start | On Windows, a console for a file that is not there: `CreateProcessW failed: error 2`. | A program that Windows starts. |

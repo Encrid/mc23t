@@ -103,4 +103,5 @@ run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}"
 claims = { status = 0 }
 rows = [
     { name = "a repository that git cannot read", in = "a repository that git cannot read", claims = { has = ["stops: git ls-files: fatal: "] }, false = "a repository that git cannot read right" },
+    { name = "a case file that is no TOML", in = "a case file that is no TOML", claims = { has = ["stops: tests/cases/a.toml: Expected ']' at the end of a table declaration (at end of document)"] }, false = "a case file that is no TOML right" },
 ]

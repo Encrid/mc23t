@@ -40,7 +40,7 @@ claims = { status = 0 }
 rows = [
     { name = "a code that is no list of patterns", in = "a code that is no list of patterns", claims = { "line" = ["stops: tests/cases/x.toml: code is a list of patterns"] }, false = "a code that is no list of patterns right" },
     { name = "a whole that is not true or false", in = "a whole that is not true or false", claims = { "line" = ["stops: tests/cases/x.toml: whole is true or false"] }, false = "a whole that is not true or false right" },
-    { name = "a list that is not there stops the tool", in = "a list that is not there stops the tool", claims = { "has" = ["cannot read the list"] }, false = "a list that is not there stops the tool right" },
+    { name = "a list that is not there stops the tool", in = "a list that is not there stops the tool", claims = { "has" = ["stops: cannot read the list"] }, false = "a list that is not there stops the tool right" },
     { name = "a folder in which git grep fails", in = "a folder in which git grep fails", claims = { has = ["stops: git grep fails in ", ": fatal: "] }, false = "a folder in which git grep fails right" },
     { name = "scope.py with no list of the changed paths", in = "scope.py with no list of the changed paths", claims = { line = ["stops: name the list of the changed paths with --changed"] }, false = "scope.py with no list of the changed paths right" },
 ]

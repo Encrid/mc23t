@@ -224,5 +224,5 @@ rows = [
     { name = "zig on a machine for which it has no archive", in = "zig on a machine for which it has no archive", claims = { line = ["stops: zig is fetched on a machine that runs a target"] }, false = "zig on a machine for which it has no archive right" },
     { name = "an archive of zig with no zig", in = "an archive of zig with no zig", claims = { line = ["stops: the archive holds no zig 1.2.3"] }, false = "an archive of zig with no zig right" },
     { name = "fetch on a machine of no target", in = "fetch on a machine of no target", claims = { line = ["stops: fetch runs on a machine of a target"] }, false = "fetch on a machine of no target right" },
-    { name = "a folder that cannot get its name", in = "a folder that cannot get its name", claims = { has = ["/old cannot get the name new: a program uses a file of it, or you cannot write there. Stop that program or change the rights, and run fetch again"] }, false = "a folder that cannot get its name right" },
+    { name = "a folder that cannot get its name", in = "a folder that cannot get its name", claims = { has = ["stops: ", "/old cannot get the name new: a program uses a file of it, or you cannot write there. Stop that program or change the rights, and run fetch again"] }, false = "a folder that cannot get its name right" },
 ]
