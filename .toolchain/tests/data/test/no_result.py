@@ -73,7 +73,7 @@ CUTS = {'no-result': ('why = why or no_result(claims[0], code, len(numbers), row
         'each-stated': ('if at == 0 and mine[CRASHES]:', 'if mine[CRASHES]:'),
         'no-calm': ('            if not crashed(code, said):', '            if False:'),
         'main-only': ('zip(mine[RAN], claims, ends)', 'zip(mine[RAN][:1], claims, ends)'),
-        'not-stated': (" and claim.get('status') != code:", ' and not end_claimed(claim, code):'),
+        'not-stated': (" and claim.get('status') != code\n", ' and not end_claimed(claim, code)\n'),
         'no-shells': ('code < 0 or code in SHELL_CRASHES or', 'code < 0 or'),
         'no-panic': ('or code == PANIC_EXIT and bool(PANIC.search(said))', 'or False'),
         'each-three': ('PANIC_EXIT and bool(PANIC.search(said))', 'PANIC_EXIT'),
