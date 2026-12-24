@@ -38,6 +38,7 @@ CUTS = {
     'give-arg-field': ('leaks', [("'give': re.compile(r'result|\\*?[1-9][0-9]*')",
                                   "'give': re.compile(r'result|\\*?[1-9][0-9]*(\\.[A-Za-z_]\\w*)?')")]),
     'no-key': ('leaks', [("known(acts, 'kind', '[leaks.kinds.%s]' % kind)", 'pass')]),
+    'no-empty': ('leaks', [('    if empty:', '    if False:')]),
     'verb': ('leaks', [("VERBS = {'take': 'take', 'give': 'give back'}", "VERBS = {'take': 'take', 'give': 'give'}")]),
     'no-qualifier': ('leaks', [("return QUALIFIED.sub('', kind).endswith('*')", "return kind.endswith('*')")]),
     'no-take-pointer': ('leaks', [("if strict and act != 'give' and not pointer(returned):", 'if False:')]),
@@ -718,6 +719,7 @@ def report_wanted(made, paths, reach):
     wrong = ["%s: the exception for '%s' states no why" % (place, entry['path']) for entry, place in entries
              if 'why' not in entry]
     kept, faults, balanced, exempt = [[entry, place, 0] for entry, place in entries if 'why' in entry], [], 0, 0
+    empty = sum(not any(name in files for name, _, _ in lines or []) for _, _, lines, _ in cases)
     for (name, file, lines, _), path in zip(cases, paths):
         try:
             sums = sums_of(lines, files, len(kinds) + 1, reach)
@@ -734,6 +736,7 @@ def report_wanted(made, paths, reach):
     out = ''.join(line + '\n' for line in faults + stale)
     out += 'leaks: %d cases, %d give back what they take%s\n' % (len(cases), balanced, ', %d exempt' % exempt
                                                                  if exempt else '')
+    out += reach.add('ran-none', 'leaks: %d of the cases ran no counted file\n' % empty) if empty else ''
     return out, 'stops: ' + STOP % (len(cases) - balanced - exempt, len(stale)) if faults or stale else None
 
 

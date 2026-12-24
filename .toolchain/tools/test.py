@@ -1230,7 +1230,7 @@ def measured(args):
     if args.broken or args.toolchain or args.copies or args.rounds:
         die('--branches runs each case one time: it takes no --break, --toolchain, --copies or --rounds')
     named = args.part or []
-    config, values, (probes, gaps), outputs, groups = probed_tree(args)
+    config, values, (probes, gaps, left), outputs, groups = probed_tree(args)
     hits = Path(values['out']) / 'hits.bin'
     hits.write_bytes(bytes(branches.parts(probes)[1]))
     os.environ['C23_BRANCHES'] = str(hits)
@@ -1238,13 +1238,20 @@ def measured(args):
     excepted = scoped_exemptions(args, config.get('branches', {}).get('exception', []), 'path',
                                  [*probes, *gaps])
     if args.group:
-        print('branches: measured the code of the groups %s' % ', '.join(args.group))
+        branches.said_groups(args.group, [*probes, *gaps], left)
     branches.report_branches(probes, gaps, hits, excepted, values['system'], named)
 
 
 def probed_tree(args):
-    return changed(args, 'branches', lambda config, values: branches.probed(
-        config, values, args.part or [], args.group and scope.group_filter(config, Path(values['root']), args.group)))
+    return changed(args, 'branches', lambda config, values: probed_of(args, config, values))
+
+
+def probed_of(args, config, values):
+    left = {}
+    probes, gaps = branches.probed(config, values, args.part or [], args.group and scope.group_filter(
+        config, Path(values['root']), args.group, left))
+    branches.measured_some(args.group or [], [*probes, *gaps], left)
+    return probes, gaps, left
 
 
 def counted_tree(args, phases=None):
@@ -1370,7 +1377,8 @@ def main():
     swept(values, [])
     if own:
         root = Path(values['root'])
-        mine = scope.group_filter(config, root, [group for group, _ in groups]) if args.part or args.group else None
+        mine = scope.group_filter(config, root, [group for group, _ in groups], {}) if (
+            args.part or args.group) else None
         check_messages(root, Path(values['out']), mine)
 
 
