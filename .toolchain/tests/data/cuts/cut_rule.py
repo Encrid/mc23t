@@ -92,8 +92,8 @@ int three(bool before, bool behind)
     return 4;
 }
 
-int four(int at, bool after, bool step, bool looped, bool either, bool arm);
-int four(int at, bool after, bool step, bool looped, bool either, bool arm)
+int four(int at, bool after, bool step, bool looped, bool either, bool beyond, bool arm);
+int four(int at, bool after, bool step, bool looped, bool either, bool beyond, bool arm)
 {
     switch (at) {
     case 0:
@@ -120,6 +120,8 @@ body:
     }
     if (!CUT_MORE || either)
         at++;
+    if (CUT_MORE || beyond)
+        at++;
     at += CUT_MORE ? (arm ? 1 : 2) : 3;
     return at;
 }
@@ -136,7 +138,7 @@ int five(int at, bool twice)
 '''
 AGAIN = 'if (twice)\n    at++;\n'
 WORDS = ('beside', 'body', 'other', 'first', 'entered', 'fixed', 'shared', 'behind', 'after', 'step', 'looped', 'either',
-         'arm', 'twice', 'CUT_LOCAL', 'CUT_ALONE', '!CUT_BESIDE', 'CUT_LIKE', 'CUT_ELSEWHERE', 'CUT_BODY', 'CUT_FIRST',
+         'beyond', 'arm', 'twice', 'CUT_LOCAL', 'CUT_ALONE', '!CUT_BESIDE', 'CUT_LIKE', 'CUT_ELSEWHERE', 'CUT_BODY', 'CUT_FIRST',
          '!CUT_ON', '!CUT_RETURN')
 CUTS = {
     'both': ('cuts', '[(sense, bool(side))]', '[(sense, True)]'),
@@ -155,6 +157,8 @@ CUTS = {
     'last': ('cuts', '.setdefault(key, []).append(sides)', '[key] = [sides]'),
     'locals': ('branches', 'self.cuts.headers and not inside:', 'self.cuts.headers:'),
     'ors': ('cuts', "opcode') in ('&&', '||'):\n            at, arms", "opcode') == '&&':\n            at, arms"),
+    'ands': ('cuts', "opcode') in ('&&', '||'):\n            at, arms", "opcode') == '||':\n            at, arms"),
+    'swapped': ('cuts', "arms = 0, {1: node['opcode'] == '&&'}", 'arms = 0, {1: True}'),
     'ternaries': ('cuts', "'ConditionalOperator': (0, {1: True, 2: False})", "'ConditionalOperator': (0, {})"),
     'jumps': ('cuts', 'return self.after(raw)', 'return {}'),
     'each': ('cuts', 'kept[key] & gone', 'kept[key] | gone'),
