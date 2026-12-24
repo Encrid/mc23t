@@ -1,12 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import ast
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import types
 from pathlib import Path
 
@@ -25,8 +27,12 @@ CUTS = {'no-level': ('    lowered()\n    here = Path(__file__).resolve().parent\
         'no-store': ('            low(store)\n', ''),
         'through-links': ("change + ['/Q']", "change + ['/T', '/Q']"),
         'no-temp': ('        os.environ.update(TMP=str(kept), TEMP=str(kept), TMPDIR=str(kept))\n', ''),
-        'any-link': ('        if linked:', '        if False:'),
-        'any-folder': ('    if Path(__file__).resolve().is_relative_to(Path(folder).resolve()):', '    if False:'),
+        'lost-temp': ('        tempfile.tempdir = str(kept)\n', '        tempfile.tempdir = None\n'),
+        'any-link': ('        second_names(kept.parent)\n', ''),
+        'any-store-link': ('        second_names(store)\n', ''),
+        'each-link': ('if len(paths) < count]', ']'),
+        'any-folder': ('    if Path(__file__).resolve().is_relative_to(path):', '    if False:'),
+        'any-repository': ("    if path == Path(path.anchor) or (path / '.git').exists():", '    if path == Path(path.anchor):'),
         'no-proof': (PROOF, '    if False:')}
 STOP = 'Windows does not refuse a write into'
 CHANGES = ('a removed file', 'a removed tree', 'a renamed tree', 'a changed file', 'a new file', 'a new folder',
@@ -77,7 +83,9 @@ def child(mode, work, state):
             print('did')
         except PermissionError:
             print('refused')
-    import tempfile
+    print('the folder of TMP: %s' % Path(os.environ['TMP']).parent.name)
+    # A tool sets the name again when it loads.
+    os.environ.update(TMP=str(work / 'outside'), TEMP=str(work / 'outside'), TMPDIR=str(work / 'outside'))
     with tempfile.NamedTemporaryFile() as file:
         print('a temporary file in %s' % Path(file.name).parent.parent.name)
 
@@ -109,6 +117,9 @@ def planned(work, seeds, reach):
             wants.append((name, at, 'did' if free else 'refused'))
     (work / 'inside').mkdir(exist_ok=True)
     (work / 'kept.txt').write_text('kept', encoding='utf-8')
+    # A file with 2 names in the folder is safe.
+    (work / 'inside' / 'one.txt').write_text('one', encoding='utf-8')
+    os.link(work / 'inside' / 'one.txt', work / 'inside' / 'two.txt')
     (work / 'inside' / 'jobs.json').write_text(json.dumps(jobs), encoding='utf-8')
     return jobs, wants
 
@@ -127,14 +138,13 @@ def judged(mode, work, seeds, reach):
     jobs, wants = planned(work, seeds, reach)
     done = ran(mode, work)
     lines = done.stdout.splitlines()
-    if len(lines) != len(jobs) + 2:
+    if len(lines) != len(jobs) + 3:
         return ['the child stops: %s' % (done.stderr.strip().splitlines() or lines)[-1:]], []
     faults, given = [], []
     for job, (name, at, want), got in zip(jobs, wants, lines[1:]):
         if got != want or whole(at) != (want == 'refused'):
             faults.append('%s in %s by %s: %s, not %s' % (*job[:1], job[2], job[1], got, want))
-    if lines[-1] != 'a temporary file in inside':
-        faults.append(lines[-1])
+    faults += [line for line in lines[-2:] if not line.endswith(' inside')]
     for seed in seeds:
         digests.fresh()
         for job, (name, _, _), got in zip(jobs, wants, lines[1:]):
@@ -143,11 +153,17 @@ def judged(mode, work, seeds, reach):
                 digests.gave(got)
         given.append(digests.taken())
     # A file with a second name outside: the child must stop before the label.
-    double = work / 'inside' / 'double.txt'
-    os.link(work / 'kept.txt', double)
-    if 'is also the file of another folder' not in ran(mode, work).stderr:
-        faults.append('a program with a hard link in its folder goes on')
-    double.unlink()
+    for place in ('inside', 'store'):
+        double = work / place / 'double.txt'
+        os.link(work / 'kept.txt', double)
+        if 'is also the file of another folder' not in ran(mode, work).stderr:
+            faults.append('a program with a hard link in %s goes on' % place)
+        double.unlink()
+    # A repository: the child must stop before the label.
+    (work / 'inside' / '.git').mkdir()
+    if 'is a disk or a repository' not in ran(mode, work).stderr:
+        faults.append('a program goes on with a repository as its folder')
+    (work / 'inside' / '.git').rmdir()
     # A folder that holds the program: the child must stop before the label.
     if 'holds the program itself' not in ran(mode, work, 'held').stderr:
         faults.append('a program goes on with a folder that holds it')
@@ -158,6 +174,21 @@ def judged(mode, work, seeds, reach):
     return faults, given
 
 
+def runs_alone(text):
+    return any(isinstance(one, ast.Expr) and isinstance(one.value, ast.Call) and not ast.unparse(one).startswith('sys.path.')
+               for one in ast.parse(text).body)
+
+
+def first(text, main):
+    # The guard is the first statement of the block, or of its main. A child of the program has the guard already: 'run'.
+    main = re.sub(r'\A(?:    #.*\n)+', '', main)
+    if main.startswith(('    checks.main(', '    guard.guarded(')):
+        return True
+    body = text.partition('\ndef main():\n')[2]
+    body = re.sub(r"\A    if sys\.argv\[1\] == 'run':\n        return .*\n", '', body)
+    return main.startswith(('    main()', '    sys.exit(main())')) and body.startswith('    guard.guarded(')
+
+
 def unguarded(root, blind):
     # Each program with cuts must take the guard before its main.
     found, count = [], 0
@@ -166,11 +197,15 @@ def unguarded(root, blind):
             text = path.read_text(encoding='utf-8')
             if path.name == Path(__file__).name or not re.search(r'(?m)^CUTS = |\bexec\(compile\(', text):
                 continue
-            main = text.partition("\nif __name__ == '__main__':\n")[2]
             text = text.replace('guard.guarded(', '') if blind and not count else text
+            main = text.partition("\nif __name__ == '__main__':\n")[2]
             count += bool(main)
-            if main and 'checks.main(' not in main and 'guard.guarded(' not in text:
-                found.append('%s has cuts and takes no guard' % path.relative_to(root).as_posix())
+            name = path.relative_to(root).as_posix()
+            if not main:
+                # Such a file is a part of a program, so a load of it runs nothing.
+                found += ['%s has cuts and runs with no main block' % name] * runs_alone(text)
+            elif not first(text, main):
+                found.append('%s has cuts and takes no guard first' % name)
     return found, count
 
 

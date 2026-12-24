@@ -477,7 +477,7 @@ def main():
             shared = mode == 'kept' and not memo and any(part.startswith('world_') for part in work.parts[-3:])
             key = hashlib.sha256((text + repr(seeds)).encode()).hexdigest()[:16]
             make = functools.partial(ran, text, tools, name, rule, seeds, work, mode, cut)
-            memo[mode == 'leaky', text] = remembered(seeds_file.parent / ('kept_%s_%s.txt' % (rule, key)), make) \
+            memo[mode == 'leaky', text] = remembered(seeds_file.parent / 'store' / ('kept_%s_%s.txt' % (rule, key)), make) \
                 if shared else make()
         print(memo[mode == 'leaky', text], end='')
         print('row %d done' % number, flush=True)
@@ -485,5 +485,5 @@ def main():
 
 if __name__ == '__main__':
     # The worlds of 1 case share a result in the folder of the seeds.
-    guard.guarded(sys.argv[3], Path(sys.argv[2]).parent)
+    guard.guarded(sys.argv[3], Path(sys.argv[2]).parent / 'store')
     main()
