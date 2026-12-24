@@ -23,6 +23,7 @@ A condition with one other leaf, such as a parameter, a member, a call or a `siz
 A `constexpr` reference of C++ is not such a leaf, because the value behind it can change.
 A condition that starts or ends in the body of a macro stays in the report as not measured, also if the build decides it.
 If 2 builds compile the same condition and only one of them decides it, it keeps its probe.
+A cut that is a constant in the shipped build and a variable in a test build is such a condition: `.toolchain/docs/cuts.py.md` gives the outcomes that the report leaves out.
 The report names each condition that it leaves out, and their count: *The report*.
 
 ## The steps
@@ -122,6 +123,8 @@ A module holds only the chunks of its own files, so its memory grows only with i
 `report_branches` reads the file of the hits. An outcome is reached if its byte is 1.
 First it writes `<path>:<line>:<column>: the build decides this condition, so it has no probe` for each such condition.
 Then it writes `branches: conditions with no probe, because the build decides them: <number>`, if there is one. These lines are not faults.
+Then it writes `branches: outcomes left out, because the shipped build turns their cut off: <number>`, if there is one: `.toolchain/docs/cuts.py.md`.
+Such an outcome is not in the count of the outcomes, unless a case reaches it.
 Then it writes these lines, in the order of the files, the lines and the columns:
 
 - `<path>:<line>:<column>: no case makes this condition true`
@@ -183,7 +186,9 @@ It must still name a branch of the code, else it excuses nothing.
 | `Probing.called(path, at)` | Gives the end of the call of a macro whose name ends at `at`, or `at` if no parenthesis follows. |
 | `Probing.add(path, key, edit)` | Keeps one probe of a file. |
 | `Probing.skip(loc, kind)` | Keeps a branch that cannot get a probe. |
-| `walked(root, path, tree)` | Gives the probes of the syntax tree of one file and of its headers. |
+| `cut_files_of(config, root)` | Gives the files of `[branches] cuts`, and stops if one is not there. |
+| `mark_cuts(rows, edits, left)` | Adds to each row of `probed_text` its sides that `left_out` of `cuts.py` gives. |
+| `walked(root, path, tree, cut_files)` | Gives the probes of the syntax tree of one file and of its headers. |
 | `probed_text(text, path, edits, prefix, part, outer)` | Gives a file with its probes and its layer `outer`, and the line and column of each probe. `part` gives the first byte and the number of bytes of the file in the file of the hits. The chunk of a wasm module holds them too. |
 | `gets_probes(config, path, named, claimed)` | Tells if a file gets probes: each file with no `named`, else only a file of a part of `named`. With `claimed`, the file must also pass that function. |
 | `probed(config, values, named)` | Writes the copies with the probes and the layers, as *The steps* tells. It gives the probes and the branches that are not measured. `named` holds the parts of `--part`, and `claimed` is the function of `--group`. |

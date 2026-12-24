@@ -283,7 +283,7 @@ def copied_inputs(values, files):
     return build.searched(dict.fromkeys(folders))
 
 
-def dump_jobs(config, values, tests=False):
+def dump_jobs(config, values, tests=False, shipped=None):
     jobs, parts, narrow = {}, {}, config.get('dumped', config)
     rows = dumped_rows(narrow, values, tests)
     inputs_made(narrow, values, [artifact for artifact, _, _, sources in rows if sources])
@@ -296,6 +296,8 @@ def dump_jobs(config, values, tests=False):
             at = command.index('-o')
             key = source, tuple(command[:at] + command[at + 2:])
             jobs.setdefault(key, (command, parts.setdefault(source, set())))
+            if shipped is not None and not artifact.get('test'):
+                shipped.add(key)
         for source in mine['sources']:
             if source in parts and 'part' in artifact:
                 parts[source].add(artifact['part'])
@@ -432,9 +434,11 @@ def dumps(root, jobs, width, folder, use):
     return keys, results
 
 
-def each(config, values, use, tests=False):
-    root = Path(values['root'])
-    jobs = list(dump_jobs(config, values, tests).items())
+def each(config, values, use, tests=False, ships=None):
+    root, shipped = Path(values['root']), set()
+    jobs = list(dump_jobs(config, values, tests, shipped).items())
+    if ships is not None:
+        ships += [job in shipped for job, _ in jobs]
     keys, trees = dumps(root, [(source, command) for (source, _), (command, _) in jobs], values['jobs'],
                         Path(values['build']) / 'trees', use)
     return [(trees[key], sorted(parts)) for key, (_, (_, parts)) in zip(keys, jobs)]
