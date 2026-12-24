@@ -50,6 +50,7 @@ The step `check` of the gate reads the documents of this project itself.
 | `no-part` | The readme of a part is a plain document. |
 | `no-readme` | `readme.md` is a plain document. |
 | `any-template` | A template can name a project. |
+| `each-template` | Each template with a readme is a fault. |
 | `no-name` | A project needs no name. |
 | `one-folder` | Only `docs` holds documents. |
 | `no-order` | The faults have the order in which the tool finds them. |

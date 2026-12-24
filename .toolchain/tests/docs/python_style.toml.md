@@ -25,6 +25,8 @@ The step `check` of the gate reads the Python files of this project itself.
 | `after-code` | An import can come after the code. |
 | `inner-import` | The fault has a different text. |
 | `system-code` | A test of the system is code. |
+| `no-else` | Only the first arm of a test of the system can hold imports. |
+| `one-system` | Only `os.name` is a test of the system. |
 | `each-if` | Each `if` can hold imports. |
 | `star` | An import of `*` is accepted. |
 | `any-order` | Each order is accepted. |
