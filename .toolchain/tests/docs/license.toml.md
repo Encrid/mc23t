@@ -23,6 +23,7 @@ The rule: `license.py` writes exactly these faults, in this order: the licence, 
 | `no-reserved` | No file is read for a claim of all rights. |
 | `one-case` | Only the small letters are a claim. |
 | `one-line` | A claim must be on 1 line. |
+| `one-space` | 1 space is between the first 2 words of a claim. |
 | `last-line` | The fault gives the last line of the claim. |
 | `reads-licences` | The files of `LICENSES` are read. |
 | `reads-sources` | The files of `third_party` are read. |

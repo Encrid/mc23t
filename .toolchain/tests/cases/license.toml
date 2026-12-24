@@ -9,6 +9,7 @@ rows = [
     { name = "a file that claims all rights is a fault", in = "kept", claims = { line = ["the rule of license.py: 2 seeds, 0 fail"], matches = ["the reach of a claim of the project: [1-9]"] }, false = "no-reserved" },
     { name = "a claim is found in each case of its letters", in = "kept", claims = { line = ["the rule of license.py: 2 seeds, 0 fail"], matches = ["the reach of a claim on 1 lines: [1-9]"] }, false = "one-case" },
     { name = "a claim can go over the end of a line", in = "kept", claims = { line = ["the rule of license.py: 2 seeds, 0 fail"], matches = ["the reach of a claim on 2 lines: [1-9]"] }, false = "one-line" },
+    { name = "a claim can have more space after its first word", in = "kept", claims = { line = ["the rule of license.py: 2 seeds, 0 fail"], matches = ["the reach of a claim with more space between its words: [1-9]"] }, false = "one-space" },
     { name = "the fault of a claim gives its first line", in = "kept", claims = { line = ["the rule of license.py: 2 seeds, 0 fail"], matches = ["the reach of a claim on 3 lines: [1-9]"] }, false = "last-line" },
     { name = "a file of the licences can hold a claim", in = "kept", claims = { line = ["the rule of license.py: 2 seeds, 0 fail"], matches = ["the reach of a claim of LICENSES: [1-9]"] }, false = "reads-licences" },
     { name = "a file of third_party can hold a claim", in = "kept", claims = { line = ["the rule of license.py: 2 seeds, 0 fail"], matches = ["the reach of a claim of third_party: [1-9]"] }, false = "reads-sources" },
