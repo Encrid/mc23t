@@ -84,6 +84,8 @@ No known home folder uses a stand-in of `Path.home` that raises `RuntimeError`, 
 `prepared` puts back the variables of the environment that `build.py` sets, after each input. At its end, it puts back each stand-in and `UNSET` of `shared.py`.
 A written repository is a folder with `.git/HEAD`, `.git/objects` and `.git/refs`, as `git init` is slow.
 `ours` runs with a stand-in of `repository` that gives false, so it walks the folder as with no git.
+The first tree of each seed also has a file whose name is not ASCII. `ours` then runs again on a written repository there, and gives each file but the tests.
+The mode `git-names` reads the names of git as Latin-1. The class `walk` is a table of its own, which also claims 1 digest of the trees of each seed.
 
 ## The configuration and the other functions
 

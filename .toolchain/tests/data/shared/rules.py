@@ -2,9 +2,11 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import functools
+import hashlib
 import importlib.abc
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -68,6 +70,7 @@ CUTS = {'no-utf8': (SH, 'except UnicodeDecodeError as error:', 'except KeyError 
                         "for path in sorted(where.rglob('*.toml'))]"),
         'walks-local': (SH, "                      if Path(folder) / name != root / '.toolchain' / 'config' / LOCAL]",
                         '                      ]'),
+        'git-names': (SH, "encoding='utf-8').stdout.split('\\0')", "encoding='latin-1').stdout.split('\\0')"),
         'walks-build': (SH, " and not (name == 'build' and Path(folder) == root)", ''),
         'every-targets': (SH, 'if own.is_file() and not every:', 'if own.is_file():'),
         'no-fault': ('.toolchain/tools/layout.py', '        if path.endswith(LOCAL):', '        if False:'),
@@ -462,6 +465,9 @@ TREE = ['kept.txt', 'build/out.o', 'sub/build/x.c', 'tests/t.c', '.toolchain/tes
         '.toolchain/config/sub/toolchain.local.toml', '.toolchain/toolchain.local.toml', 'x.local.toml']
 
 
+NAMED = 'src/\xe9 \u4e2d.txt'
+
+
 def machine_only(name):
     return name.startswith('.toolchain/config/') and name.endswith('.local.toml')
 
@@ -483,6 +489,7 @@ def trees_made(seeds, work, every):
             if index == 2:
                 chosen = [name for name in chosen if not machine_only(name)] + [LOCAL]
             names = [name for name in every if next(draw) % 2][:len(every) - 1] or every[:1]
+            chosen += [NAMED] * (index == 0)
             made.append((seed,) + tree_made(work / 'trees' / ('s%d' % seed) / str(index), chosen, names))
     return made
 
@@ -518,6 +525,14 @@ def walks(mods, group, given, seeds, work, texts):
         shared.repository = real
         if got != want:
             found.append('ours %s gives %r, not %r' % (sorted(chosen), got, want))
+        if want[0] == 'gives' and NAMED in chosen:
+            listed = sorted(name for name in chosen if not name.startswith(('tests/', '.toolchain/tests/')))
+            repository_made(base)
+            got = stopped(lambda: sorted(shared.ours(base)))
+            shutil.rmtree(base / '.git')
+            counted(reach, {'git'})
+            if got != ('gives', listed):
+                found.append('ours of git %s gives %r, not %r' % (sorted(chosen), got, listed))
         kinds = {'other'} if want[0] == 'stops' else {'walk', 'every'} | ({'machine'} if LOCAL in chosen else set())
         counted(reach, kinds | ({'build'} if want[0] == 'gives' and 'build/out.o' in chosen else set()))
         for line in found:
@@ -538,7 +553,7 @@ def paths_drawn(draw):
 
 
 def repository_made(work):
-    repo = written(work / 'git', {'.git/HEAD': 'ref: refs/heads/main\n'})
+    repo = written(work, {'.git/HEAD': 'ref: refs/heads/main\n'})
     for folder in ('objects', 'refs'):
         (repo / '.git' / folder).mkdir(exist_ok=True)
     return repo
@@ -549,7 +564,7 @@ def lines_of(mods, group, given, seeds, work, texts, root):
     drawn_paths = once(given, 'paths', lambda: [(seed, paths_drawn(drawn(seed))) for seed in seeds])
     reach, failed = {}, set()
     if group == 'ignore':
-        repo = once(given, 'git', lambda: repository_made(work))
+        repo = once(given, 'git', lambda: repository_made(work / 'git'))
         gitignore = texts.get('.gitignore') or (root / '.gitignore').read_text(encoding='utf-8')
         (repo / '.gitignore').write_text(gitignore, encoding='utf-8', newline='\n')
         every = sorted({path for _, paths in drawn_paths for path in paths})
@@ -790,7 +805,7 @@ def folds(mods, group, given, seeds, work, texts):
 
 def repositories(mods, group, given, seeds, work, texts):
     shared = mods[0]
-    repo = once(given, 'git', lambda: repository_made(work))
+    repo = once(given, 'git', lambda: repository_made(work / 'git'))
     reach, failed, asked = {}, set(), {}
     for seed in seeds:
         deep = next(drawn(seed)) % 2
@@ -839,6 +854,10 @@ def main():
             lines = ['the forced %s: %s' % (group, fault) for fault in faults or []]
             lines += ['the reach of %s: %d' % (kind, reach[kind]) for kind in sorted(reach)]
             lines += [] if faults is None else ['the forced %s: %d faults' % (group, len(faults))]
+            if group == 'walk':
+                lines.append('inputs: ' + ' '.join(hashlib.sha256(repr(
+                    [chosen for mine, _, chosen in given['trees'] if mine == seed]).encode()).hexdigest()[:16]
+                    for seed in seeds))
             kept[key] = lines + ['the %s: %d seeds, %d fail' % (group, len(seeds), failed)]
         print('\n'.join(kept[key]))
         print('row %d done' % number, flush=True)

@@ -181,7 +181,7 @@ The check of the layout and the check of the cover use `document`.
 ## The files of the project
 
 If `repository` tells that the root is the top folder of a git repository, `ours` asks git for its files.
-These are the files that git tracks, and the files that git does not ignore.
+These are the files that git tracks, and the files that git does not ignore. A name can hold each character of Unicode.
 
 Else, `ours` walks the folders of the root, as `.gitignore` tells: it skips `build` at the root, and each `__pycache__`.
 `ours` gives only the files that exist, as paths from the root.
