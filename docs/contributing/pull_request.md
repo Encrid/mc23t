@@ -63,7 +63,7 @@ The workflow `release` then checks the tag, and makes the release. `.toolchain/d
 7. Make sure that each new behavior has a rule case, unless it is an exact contract: `docs/contributing/tests.md`, *The method*.
 8. Make sure that the false variant of each new rule case is a mutant. It breaks the rule, and fails by its claim.
 9. Run `python project.py test --seeds 1000` for the groups of the change. Write each seed that fails in the `seeds` of its case.
-10. If the change removes an outcome case, name the rule case that fails when its fix is cut out.
+10. If the change removes an outcome, name the rule that fails on the same mutants: `docs/contributing/tests.md`, *Remove an outcome*.
 
 A test belongs to the code that it tests. A change does not run the cases of the code that it uses, or of the code that uses it.
 The workflow `ci` runs `check` and `test` again on a machine of each target of the project: `[project] targets` of `.toolchain/project.toml`.

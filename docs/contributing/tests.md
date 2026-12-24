@@ -8,22 +8,54 @@ A case runs a command, and makes claims about its exit status, its output and it
 `test` stops on a case that breaks a rule of this guide that a program decides. The review covers the rest.
 Each file of `src`, `include`, `tests` and `tools` has a group that tests it: `.toolchain/docs/scope.py.md`.
 
+## The words
+
+| Word | Meaning |
+| --- | --- |
+| Rule | A property that holds for each input of a class. A program makes the inputs from seeds, and checks the property on each one. |
+| Outcome | A result that a person wrote by hand for 1 input. |
+| Branch | 1 of the 2 ways of a condition: true or false. A `case`, a `default` and a function that a run can reach count too. |
+| Row | 1 behavior with its claims. A case with no table counts as 1 row. |
+| False variant | The command or the input of a row with 1 change, so its claims are false. The false variant of a rule is a mutant. |
+| Mutant | The code with 1 cut or 1 change that breaks a rule on purpose. |
+| Matrix | The table of the mutants of a file against the rows of its tests. It tells which rows fail on each mutant: *The matrix*. |
+
+A branch is not an outcome. `--branches` tells that a run reached a branch, and not that a claim checks it.
+
 ## The method
 
-A test checks a rule, not an outcome. A rule is a property that holds for each input of a class.
+A test checks a rule, not an outcome.
 For example: a sort gives a list in order that holds the same items, for each list.
 
-1. Most cases are rule cases: *Rule cases*. A rule case makes its inputs from seeds, and checks the rule on each input.
-2. Only an exact contract keeps a written outcome: a message, a format or the bytes of a wire. A few cases of the whole keep one too.
-3. Each rule has a false variant that breaks the rule on purpose: a mutant. The rule case must fail on it.
-4. A false variant fails by its claim, never by the end of its time: *The break run*.
-5. A refusal that no claim names fails the case: *Refusals*.
-6. The false input of 1 row must not change the answer of another row: *The masks of a table*.
-7. Each need of `docs/contributing/needs.md` gets a rule case: *The rules of the needs*.
-8. A test takes no input from a variable of the environment: *The environment*.
+1. Each row is a rule, or it states why it is written by hand: *The reason of a row*. `check` refuses each other row.
+2. A rule case makes its inputs from seeds, and claims that they differ: *The inputs of a rule*.
+3. Only an exact contract keeps an outcome: a message, a format, the bytes of a wire or a code. A few cases of the whole keep one too.
+4. Each rule has a mutant for each thing that it protects. The rule case must fail on it.
+5. A false variant fails by its claim, never by the end of its time: *The break run*.
+6. A refusal that no claim names fails the case: *Refusals*.
+7. The false input of 1 row must not change the answer of another row: *The masks of a table*.
+8. Each need of `docs/contributing/needs.md` gets a rule case: *The rules of the needs*.
+9. A test takes no input from a variable of the environment: *The environment*.
+10. A seed that failed 1 time stays in the case.
 
-A rule case finds the inputs that a person does not think of. A written outcome checks only the inputs that a person wrote.
-Thus a rule case of 100 seeds does the work of 100 written outcomes, and it stays the same size.
+A rule case finds the inputs that a person does not think of. An outcome checks only the input that a person wrote.
+Thus a rule case of 100 seeds does the work of 100 outcomes, and it stays the same size.
+
+### Start a project
+
+1. List the parts of the code, and the documents that tell what each part must do.
+2. For each part, write its rules in 1 sentence each: what holds for each input. Use *The kinds of rule cases*.
+3. Write 1 test program for each part. It holds a generator, the rules and the mutants of the rules: *Rule cases*.
+4. Write 1 table for the part: *Tables*. Each mutant of a rule has a row, which claims `inputs = true`.
+5. Write a row by hand only for a kind of *The reason of a row*.
+6. Run `test`, then `test --break`. Each row must pass, and each mutant must fail.
+7. Run `test --branches`. For each branch that no row reaches, make a generator reach it: *The branches*.
+8. Run `test --leaks`, and a sweep for each call that can fail: *A sweep*.
+9. Make the matrix of the part. For each mutant that no rule catches, repair a rule: *The matrix*.
+
+A new project has no row without a reason. Thus it states no `no_reason` and no `no_inputs`, and `check` accepts none of these rows from the first day.
+
+Do not state a number of tests before this work. The rules of a part give the number, and the matrix shows if a rule is missing.
 
 ### The kinds of rule cases
 
@@ -34,15 +66,36 @@ Thus a rule case of 100 seeds does the work of 100 written outcomes, and it stay
 | Fuzzing | No input makes the code crash, hang or break a check of the code. | Each sequence of bytes gives a result or a stated error. |
 | Simulation | A seeded run of the whole system, with faults that the seed chooses, keeps each invariant. | After each step, each item is in 1 list only. |
 
-### Remove an outcome case
+### The matrix
 
-Remove an outcome case only after a rule case covers it:
+A row that reaches a line does not always check it. The matrix shows which row checks what:
 
-1. Cut out the fix that the outcome case checks.
-2. Run the rule cases. If a rule case fails, it covers the outcome case.
-3. Put the fix back, and remove the outcome case.
+1. Make mutants of a file, each with 1 change, such as a line that is gone.
+2. Run the rows with no mutant first. Each row must pass, else stop.
+3. Remove the build folder before a full run, because a stale object gives a false result.
+4. Run the rows on each mutant, and write down the rows that fail.
 
-If no rule case fails, keep the outcome case, or write the rule that it lacks.
+| What fails on the mutant | What to do |
+| --- | --- |
+| A rule | Nothing. The rule checks this line. |
+| Only a row that is written by hand | Repair the rule, or keep the row with its `kind`. |
+| Nothing | Repair the rule, or remove the line if the code needs it for nothing. If the mutant does the same as the code, write that down. |
+
+No command of the toolchain makes the matrix. A project makes it with a script of its own, outside of the gate.
+The mutants that a rule needs then stay in its table, as the false inputs of its rows.
+
+### Remove an outcome
+
+A project that has rows with no reason replaces them by rules. Do these steps for 1 part at a time:
+
+1. Read each row of the part, and write down the rule that it is an example of. Remove nothing before this list is complete.
+2. Write the rules that the list lacks.
+3. Make the matrix of the part, with the old rows and the rules.
+4. Remove an old row only if a rule fails on each mutant that the row fails on.
+5. Give each row that stays its `kind`.
+6. Write the smaller `no_reason` and `no_inputs` in the same commit.
+
+The 2 numbers can only fall: *The reason of a row*.
 
 ### The sources
 
@@ -74,7 +127,7 @@ false = { run = ["{out}/greet-rules{exe}", "round-mutant", "{seeds}"] }
 - For each seed that breaks the rule, the command writes a line `seed <n>: <fault>`. Thus each failed line names its seed.
 - The command writes the line `inputs: `, with a digest of the inputs of each seed: *The inputs of a rule*.
 - The false variant runs the mutant: the code with the rule broken on purpose. It must fail on the fixed seeds.
-- A rule case can also be a table, with 1 row for each rule. Then the false input of a row selects its mutant.
+- A rule case can also be a table, with 1 row for each rule and mutant. Then the false input of a row selects its mutant.
 
 The gate runs the fixed seeds only. Thus its verdict is the same on each run.
 `python project.py test --seeds <count>` adds that count of random seeds to each rule case, for a longer search.
