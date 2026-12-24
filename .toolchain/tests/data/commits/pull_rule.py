@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import itertools
 import json
 import sys
 import tomllib
@@ -29,12 +30,15 @@ CUTS = {'any-title': (TOOL, "found = ['the title: %s' % fault for fault in fault
         'each-place': (TOOL, 'mark_pattern(mark).match(start)]', 'mark_pattern(mark).search(line)]'),
         'only-start': (TOOL, 'mark_pattern(mark).search(line)])', 'mark_pattern(mark).match(start)])'),
         'no-signs': (TOOL, r'(?:[\s>*_#+|-]|', r'(?:[\s]|'),
+        'no-bar': (TOOL, r'(?:[\s>*_#+|-]|', r'(?:[\s>*_#+-]|'),
+        'no-hash': (TOOL, r'(?:[\s>*_#+|-]|', r'(?:[\s>*_+|-]|'),
         'no-box': (TOOL, r'|\[[ xX]\]|', '|'),
         'no-tag': (TOOL, r"""|<(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>)*'""", ")*'"),
         'plain-tag': (TOOL, r"""<(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>""", '<[^<>]*>'),
         'no-number': (TOOL, "(?:[0-9]+[.)]' + marks + r')?'", "'")}
 STATED = tomllib.loads((Path(sys.argv[1]) / '.toolchain/toolchain.toml').read_text(encoding='utf-8'))['commits']
-LEADS = {'no lead': ('',), 'a sign of markdown': ('> ', '* ', '**', '_', '### ', '+ ', '| ', '- ', '> - ', '   '),
+LEADS = {'no lead': ('',), 'the sign >': ('> ', '> - '), 'the sign *': ('* ', '**'), 'the sign _': ('_',),
+         'the sign #': ('### ',), 'the sign +': ('+ ',), 'the sign |': ('| ',), 'the sign -': ('- ',), 'spaces': ('   ',),
          'a box': ('- [ ] ', '* [x] ', '[X] '), 'a tag': ('<sub>', '<p><b class="x">'),
          'a tag with < and > in a quote': ('<span data-x="a<b" title=\'x>y\'>', '<a title="a > b">'),
          'a number': ('1. ', '2) ', '> 12. **')}
@@ -49,8 +53,8 @@ def spelled(draw, mark):
     return ''.join(rules.pick(draw, (' ', '-', '', ' - ')) if one in ' -' else one for one in text), 'a mark with a different form'
 
 
-def line(draw, wrong):
-    # A line of the description, the fault that it has, and its kind.
+def line(draw, wrong, turn):
+    # A line of the description, the fault that it has, and its kind. turn gives each lead in its turn.
     starts, anywhere = STATED['attribution'], STATED['attribution_anywhere']
     kind = next(draw) % (7 if wrong else 4)
     if kind == 0:
@@ -62,11 +66,11 @@ def line(draw, wrong):
         return mark[:-1] + 'x of it', None, 'a text that is not the whole mark'
     if kind == 3:
         mark = rules.pick(draw, [one for one in starts + anywhere if one[-1].isalnum()])
-        return mark + rules.pick(draw, ('s', '2')) + ' end.', None, 'a longer word'
+        return spelled(draw, mark)[0] + rules.pick(draw, ('s', '2')) + ' end.', None, 'a longer word'
     if kind == 4:
         mark = rules.pick(draw, anywhere)
         return 'See %s for it.' % mark, mark, 'a mark for each place'
-    lead = rules.pick(draw, tuple(LEADS))
+    lead = next(turn)
     mark = rules.pick(draw, starts)
     text, form = spelled(draw, mark)
     more = rules.pick(draw, ('', ': A', ' ' + rules.pick(draw, anywhere)))
@@ -91,7 +95,9 @@ def headings(draw, wrong, reached):
 
 
 def project(draw, number):
-    wrong, reached = number % 4 != 0, []
+    wrong, reached, turn = number % 4 != 0, [], itertools.cycle(LEADS)
+    for _ in range(number):
+        next(turn)
     title = line_rule.message(draw, STATED) if wrong and next(draw) % 3 == 0 else 'fix(sum): correct the sum'
     found = ['the title: ' + one for one in line_rule.wanted(title.strip(), STATED)]
     reached += ['a wrong title'] * bool(found)
@@ -104,7 +110,7 @@ def project(draw, number):
     for head in held:
         lines += ['## ' + head, '']
         for _ in range(next(draw) % 4):
-            text, mark, kinds = line(draw, wrong)
+            text, mark, kinds = line(draw, wrong, turn)
             reached += kinds if isinstance(kinds, tuple) else [kinds]
             if wrong and next(draw) % 5 == 0:
                 text += ' ’' + rules.pick(draw, ('', 'é'))

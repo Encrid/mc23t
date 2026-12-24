@@ -13,7 +13,8 @@ import guard
 import rules
 
 # The frame of a rule on 1 tool of check: each generated project states its files, the whole report of the tool and the
-# kinds that it reached. It can also state more arguments, where {root} is its folder, and an environment. A mode of the standard input names a cut of the tool. main runs each mode 1 time.
+# kinds that it reached. It can also state more arguments, where {root} is its folder, and an environment.
+# A mode of the standard input names a cut of the tool. main runs each mode 1 time.
 
 
 def reported(faults, count, items='files'):
@@ -28,7 +29,7 @@ def judged(tool, name, root, want, more=(), env=None):
     # A tool can write bytes too, so the output has a buffer.
     out = io.TextIOWrapper(io.BytesIO(), encoding='utf-8', newline='')
     sys.argv = [name + '.py', '--root', str(root), *(one.replace('{root}', str(root)) for one in more)]
-    with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, env or {}):
+    with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {key: value.replace('{root}', str(root)) for key, value in (env or {}).items()}):
         verdict, said = rules.stopped(tool.main)
     out.flush()
     text = out.buffer.getvalue().decode('utf-8')

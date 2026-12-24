@@ -83,6 +83,8 @@ class Text:
             if count > most:
                 self.fault(first + len(texts), '%d words in a sentence, and %d is the most' % (count, most),
                            'a long sentence of a ' + kind)
+            # A paragraph that starts with this sign is an item.
+            words[0] = '&' if words[0] == '-' and not lead and not at else words[0]
             for number, word in enumerate(words):
                 if number and kind != 'cell' and word != '-' and next(self.draw) % 9 == 0:
                     texts.append(line)
@@ -144,7 +146,7 @@ class Text:
             lost = self.pick(needed)
             wanted.remove(lost)
             self.fault(1, 'no section ' + lost, 'a section that is not there')
-        if self.wrong and next(self.draw) % 3 == 0:
+        if self.wrong and next(self.draw) % 3 == 0 and len(wanted) > 1:
             at = next(self.draw) % (len(wanted) - 1)
             wanted[at], wanted[at + 1] = wanted[at + 1], wanted[at]
         rank = (-1, '')
@@ -174,7 +176,7 @@ def project(draw, number):
         if path == 'readme.md':
             plain = template and next(draw) % 2 == 0
             text.head('Project Name' if plain else name, NEEDED, named=not plain)
-            reached += ['a readme'] + ['a template with no name'] * plain
+            reached += ['a readme'] + ['a template with no name'] * (plain and not name)
             if plain and name:
                 text.fault(1, 'the title is not # ' + name, 'a title with a different name')
             if template and not plain:
