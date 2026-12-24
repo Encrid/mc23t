@@ -33,6 +33,7 @@ rows = [
     { name = "the readme of a part has the name of the part", in = "kept", claims = { line = ["the rule of prose.py: 2 seeds, 0 fail"], matches = ["the reach of a readme of a part: [1-9]"] }, false = "no-part" },
     { name = "the readme of the project has the form of a readme", in = "kept", claims = { line = ["the rule of prose.py: 2 seeds, 0 fail"], matches = ["the reach of a readme: [1-9]"] }, false = "no-readme" },
     { name = "a template that names a project is a fault", in = "kept", claims = { line = ["the rule of prose.py: 2 seeds, 0 fail"], matches = ["the reach of a template that names a project: [1-9]"] }, false = "any-template" },
+    { name = "a template with no name passes", in = "kept", claims = { line = ["the rule of prose.py: 2 seeds, 0 fail"], matches = ["the reach of a template with no name: [1-9]"] }, false = "each-template" },
     { name = "a project with no name is a fault", in = "kept", claims = { line = ["the rule of prose.py: 2 seeds, 0 fail"], matches = ["the reach of a project with no name: [1-9]"] }, false = "no-name" },
     { name = "the documents of .toolchain/docs are read", in = "kept", claims = { line = ["the rule of prose.py: 2 seeds, 0 fail"], matches = ["the reach of a project with faults: [1-9]"] }, false = "one-folder" },
     { name = "the faults are in the order of the documents and lines", in = "kept", claims = { line = ["the rule of prose.py: 2 seeds, 0 fail"], matches = ["the reach of a project with faults: [1-9]"] }, false = "no-order" },

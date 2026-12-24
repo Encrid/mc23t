@@ -39,6 +39,7 @@ CUTS = {'any-sentence': (TOOL, 'if words > most:', 'if words > most and kind == 
         'no-part': (TOOL, 'if path in parts:', 'if False:'),
         'no-readme': (TOOL, "if path == 'readme.md':\n            found += [(path, n, what) for n", "if False:\n            found += [(path, n, what) for n"),
         'any-template': (TOOL, 'if template and lines[:1] != [PLACEHOLDER] else []', 'if False else []'),
+        'each-template': (TOOL, 'if template and lines[:1] != [PLACEHOLDER] else []', 'if template else []'),
         'no-name': (TOOL, "unnamed = [] if name or template or 'readme.md' not in dict(read) else [", 'unnamed = [] if True else ['),
         'one-folder': (TOOL, r'(?:docs|\.toolchain/docs)/.+\.md', r'docs/.+\.md'),
         'no-order': (TOOL, 'in sorted(found)]', 'in found]'),
@@ -120,11 +121,11 @@ class Text:
                 self.lines += self.unit('prose', '', '')
         self.lines.append('')
 
-    def head(self, name, needed, most=119):
+    def head(self, name, needed, most=119, named=True):
         # The title, the description and the sections of a readme.
-        title = name if name and not (self.wrong and next(self.draw) % 4 == 0) else 'other'
+        title = name if name and not (named and self.wrong and next(self.draw) % 4 == 0) else 'other'
         self.lines.append('# ' + title)
-        if name and title != name:
+        if named and name and title != name:
             self.fault(1, 'the title is not # ' + name, 'a title with a different name')
         state = self.pick(('gone', 'long', 'good', 'good')) if self.wrong else 'good'
         if state == 'gone':
@@ -171,9 +172,12 @@ def project(draw, number):
             continue
         text = Text(draw, reached, wrong)
         if path == 'readme.md':
-            text.head(name, NEEDED)
-            reached.append('a readme')
-            if template:
+            plain = template and next(draw) % 2 == 0
+            text.head('Project Name' if plain else name, NEEDED, named=not plain)
+            reached += ['a readme'] + ['a template with no name'] * plain
+            if plain and name:
+                text.fault(1, 'the title is not # ' + name, 'a title with a different name')
+            if template and not plain:
                 text.fault(1, 'the readme names a project: remove [project] template, and write the name in '
                            '[project] name', 'a template that names a project')
         elif path == 'docs/usage/a.md':

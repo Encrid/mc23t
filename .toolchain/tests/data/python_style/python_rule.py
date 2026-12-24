@@ -16,6 +16,8 @@ CUTS = {'longer': (TOOL, "if len(line) > limits['columns']]", "if len(line) > li
         'after-code': (TOOL, "[(node.lineno, 'P4', 'an import after the code')] if code else []", '[]'),
         'inner-import': (TOOL, "'P4', 'an import that is not at the top of the file'))", "'P4', 'an import'))"),
         'system-code': (TOOL, 'top.update(node.body + node.orelse)', 'code = True'),
+        'no-else': (TOOL, 'top.update(node.body + node.orelse)', 'top.update(node.body)'),
+        'one-system': (TOOL, "isinstance(node, ast.If) and 'sys.platform' in ast.unparse(node.test)", 'False'),
         'each-if': (TOOL, 'elif is_system_test(node) and all(', 'elif isinstance(node, ast.If) and all('),
         'star': (TOOL, "any(alias.name == '*' for alias in node.names)", 'False'),
         'any-order': (TOOL, 'zip(names[1:], keys[1:], keys) if key < last]', 'zip(names[1:], keys[1:], keys) if False]'),
@@ -82,7 +84,10 @@ class File:
         for item in items:
             self.imported(item)
         if next(self.draw) % 3 == 0:
-            self.lines += ["if os.name == 'nt':", '    import winreg']
+            self.lines += [self.pick(("if os.name == 'nt':", "if sys.platform == 'win32':")), '    import winreg']
+            if next(self.draw) % 2:
+                self.lines += ['else:', '    import fcntl']
+                self.reached.append('an import in the else of a test of the system')
             self.reached.append('an import in a test of the system')
         elif self.bad(3):
             self.lines += ['if READY:', '    import later']
