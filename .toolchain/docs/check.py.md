@@ -31,14 +31,14 @@ The document of a tool is `.toolchain/docs/<tool>.py.md`. It gives each message 
 | Tool of `TOOLS` | What it refuses |
 | --- | --- |
 | `layout` | A wrong place or name of a file, or a file that is needed and is not there. |
-| `workflows` | A workflow that leaves out a target or a gate. |
-| `content` | A character, a word or a call that the project refuses, and a comment in the wrong form. |
+| `workflows` | A workflow that leaves out a target or a gate, and a command that the section of the full gate does not name. |
+| `content` | A character, a word or a call that the project refuses. A comment in the wrong form, and a file with no notice. A name that a body defines 2 times, and a case file that is no TOML. |
 | `prose` | A sentence that breaks a counted rule of STE, and a wrong readme. |
 | `pseudo` | A block of pseudo code in the wrong form. |
 | `citations` | A path or a section that a document names and that is not there. |
 | `repeats` | 1 passage in 2 documents. |
 | `public_names` | A public name that no document of `docs/extern` tells. |
-| `license` | A changed or missing text of the licence, and code of another holder with no notice. |
+| `license` | A changed or missing text of the licence, a file that keeps all rights, and code of another holder with no notice. A missing `cla.md`, and a readme that does not name it or a notice. |
 | `commits` | A wrong message of a commit. |
 | `reasons` | A hand-written row with no reason, a rule whose inputs no claim names, and a commit that raises 1 of the 2 numbers. |
 | `copied` | A changed copy of a tool of the toolchain. |
