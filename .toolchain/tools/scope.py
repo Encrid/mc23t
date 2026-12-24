@@ -6,10 +6,11 @@ import subprocess
 import sys
 import tomllib
 
-from shared import arguments, base, config_of, die, part_of, repository
+from shared import arguments, base, config_of, die, files, part_of, repository
 
 TOPS = ('src/', 'include/', 'tests/')
 CONFIG = '.toolchain/config/'
+MEASURED = ['src/**/*', 'include/**/*']
 CODE = TOPS + ('tools/',)
 BUILT = (CONFIG, '.toolchain/tools/', '.toolchain/runtime/')
 PROJECT = '.toolchain/project.toml'
@@ -110,13 +111,26 @@ def tests(settings, root, found, group, path):
     return built and part_of_path(settings, root, path) == group['part']
 
 
-def group_filter(settings, root, names):
+def testers_of(settings, root, found, path):
+    return [group['name'] for group in found if tests(settings, root, found, group, path)]
+
+
+def group_filter(settings, root, names, left):
     found = groups(settings, root)
 
     def measured(path):
-        testers = [group['name'] for group in found if tests(settings, root, found, group, path)]
-        return bool(testers) and all(name in names for name in testers)
+        testers = testers_of(settings, root, found, path)
+        absent = [name for name in testers if name not in names]
+        if absent and len(absent) < len(testers):
+            left[path] = absent
+        return bool(testers) and not absent
     return measured
+
+
+def beside(settings, root, found, changed):
+    names = {group['name'] for group in found if group['file'] in changed and not group['whole']}
+    sides = [testers_of(settings, root, found, path) for path in files(root, MEASURED)] if names else []
+    return {name for testers in sides if names & set(testers) for name in testers}
 
 
 def scope_groups(settings, root, paths, into):
@@ -124,11 +138,12 @@ def scope_groups(settings, root, paths, into):
     wholes = [group['name'] for group in found if group['whole']] or [group['name'] for group in found]
     if not found:
         return wholes
-    picked = set(wholes) if into == settings['branches']['release'] else set()
+    release = into == settings['branches']['release']
+    picked = set(wholes) | beside(settings, root, found, paths) if release else set()
     for path in paths:
         if path == PROJECT and checked_only(root, into):
             continue
-        mine = [group['name'] for group in found if tests(settings, root, found, group, path)]
+        mine = testers_of(settings, root, found, path)
         if not mine and path.startswith(CODE) and not deleted(root, path, into):
             die('%s: no case group tests this file' % path)
         if not mine and (path.startswith(BUILT) or path in FILES):

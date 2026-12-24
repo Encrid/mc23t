@@ -32,6 +32,9 @@ A group tests the project as a whole if its file states `whole = true`. Such a g
 A pull request into `[branches] release`, which is `main`, runs the groups of each changed path, and the groups of the whole. A pull request into `dev` runs only `test` of its groups, so the other test commands of a changed piece run there.
 `check` and the package proof of `pack` still run.
 
+A changed case file can lose a branch that its group reached. `test --branches` measures a file only when each group that tests it runs.
+So into `main`, a changed case file also names other groups. These are the groups that test the same files of `src` or `include`.
+
 ## The scope
 
 For each pull request, each changed path gives the groups that test it.
@@ -83,7 +86,9 @@ A project with no case group gives nothing.
 | `scope_groups(settings, root, paths, into)` | Gives the sorted names of the groups of the scope. |
 | `groups(settings, root)` | Gives each group of `[test] cases` that has a case: its name, its file, its `code`, its `whole` and its part. |
 | `tests(settings, root, found, group, path)` | Tells if a group tests a path. `found` holds each group of the project. |
-| `group_filter(settings, root, names)` | Gives the function that tells if the named groups hold each group that tests a file: `.toolchain/docs/branches.py.md`, *The files of the named groups*. |
+| `testers_of(settings, root, found, path)` | Gives the names of the groups that test a path. |
+| `group_filter(settings, root, names, left)` | Gives the function that tells if the named groups hold each group that tests a file: `.toolchain/docs/branches.py.md`, *The files of the named groups*. The function writes into `left` each file that only some of its groups are named for, with the other groups. |
+| `beside(settings, root, found, changed)` | Gives the groups that test the code of a changed case file: *The groups of the whole*. |
 | `versions(root, path, into)` | Gives the tables of a file at the base and now. It gives `None` out of a repository of its own, with no file at the base, or with a form that is no TOML. |
 | `deleted(root, path, into)` | Tells if a path is not there, and git gives it at the base: the branch deletes it. |
 | `checked_only(root, into)` | Tells if `.toolchain/project.toml` differs from its form at the base only in the tables `[check]`, `[repeats]`, `[prose]` and `[style]`. |

@@ -309,9 +309,26 @@ def probed_text(text, path, edits, prefix, part, outer=(0, '', '')):
 
 def gets_probes(config, path, named, claimed=None):
     top, _, inner = path.partition('/')
-    if claimed and not claimed(path):
+    if named and not (top in ('src', 'include') and part_of(config, inner) in named):
         return False
-    return not named or (top in ('src', 'include') and part_of(config, inner) in named)
+    return not claimed or claimed(path)
+
+
+def measured_some(groups, files, left):
+    if left and not files:
+        die('the groups %s measure no file, because other groups test each of their files too: add the groups %s' % (
+            ' '.join(groups), absent_of(left)))
+
+
+def absent_of(left):
+    return ' '.join(sorted({name for names in left.values() for name in names}))
+
+
+def said_groups(groups, files, left):
+    print('branches: the groups %s measure %d files' % (' '.join(groups), len(files)))
+    if left:
+        print('branches: %d files of these groups are not measured: the run has not the groups %s, which test them too'
+              % (len(left), absent_of(left)))
 
 
 def cut_files_of(config, root):

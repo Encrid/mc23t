@@ -26,7 +26,12 @@ CUTS = {'each-part': (TOOL, "return built and part_of_path(settings, root, path)
         'no-prose': (TOOL, "'prose', 'style')", "'style')"),
         'no-style': (TOOL, "'prose', 'style')", "'prose')"),
         'no-whole': (TOOL, ' or [group[\'name\'] for group in found]\n', '\n'),
-        'no-release': (TOOL, "set(wholes) if into == settings['branches']['release'] else set()", 'set()'),
+        'no-release': (TOOL, "release = into == settings['branches']['release']", 'release = False'),
+        'no-beside': (TOOL, 'set(wholes) | beside(settings, root, found, paths) if release', 'set(wholes) if release'),
+        'beside-dev': (TOOL, 'beside(settings, root, found, paths) if release else set()',
+                       'beside(settings, root, found, paths) if release else beside(settings, root, found, paths)'),
+        'beside-each': (TOOL, 'for testers in sides if names & set(testers) for', 'for testers in sides for'),
+        'beside-source': (TOOL, "MEASURED = ['src/**/*', 'include/**/*']", "MEASURED = ['src/**/*']"),
         'untested': (TOOL, 'if not mine and path.startswith(CODE) and not deleted(root, path, into):', 'if False:'),
         'no-deleted': (TOOL, ' and not deleted(root, path, into):', ':'),
         'each-project': (TOOL, 'if path == PROJECT and checked_only(root, into):', 'if False:'),
@@ -51,6 +56,7 @@ TABLES = {'check': '[check]\nwithout = ["cla"]\n', 'test': '[test]\ntimeout = 7\
           **{one: '[[%s.exception]]\nrule = "F1"\npath = "a"\nwhy = "b"\n' % one for one in ('repeats', 'prose', 'style')}}
 # Each of these is the only changed path of 1 project.
 ALONE = (*TOOLCHAIN, 'include/a/x.c', 'tests/b/x.c', 'src/a/deep/x.c', 'tools/gen.c', CONFIG + 'two.toml', *TABLES)
+COUNT = 24 + len(ALONE)
 OTHER = ('readme.md', 'docs/src/a/x.c.md', '.github/workflows/ci.yml', '.toolchain/docs/build.py.md', '.toolchain/tests/cases/a.toml')
 # In these projects, the changed call has no caller but a longer name, or it has callers only.
 NAMES = {0: ('close_stores', 'my_free_store'), 9: ('close_stores', 'my_free_store'), 18: ('free_store',)}
@@ -175,11 +181,23 @@ def changed_in(plan, draw, number, reached, table=None):
     return meant
 
 
+def beside(plan, paths, reached):
+    # The groups that test a file of the code together with a group whose case file changed: only a run of all of them
+    # measures the branches of that file.
+    changed = {one['name'] for one in plan.groups if one['file'] in paths and not one['whole']}
+    names = set()
+    for path in plan.files:
+        mine = {one['name'] for one in plan.testers(path)} if path.startswith(('src/', 'include/')) else set()
+        names |= mine if mine & changed else set()
+    reached += ['a changed case file whose code has more groups'] * bool(names - changed)
+    return names
+
+
 def wanted(plan, paths, into, meant, reached):
     # The names of the groups, or the path that stops the tool.
     if not plan.groups:
         return [], None
-    names = {one['name'] for one in plan.wholes()} if into == 'main' else set()
+    names = {one['name'] for one in plan.wholes()} | beside(plan, paths, reached) if into == 'main' else set()
     for path in paths:
         if path == PROJECT and meant.get('project'):
             continue
@@ -198,7 +216,21 @@ def wanted(plan, paths, into, meant, reached):
     return sorted(names), None
 
 
+def case_changed(draw, number):
+    # A pull request that changes only the case file of a group. The code of b is only a header, and a has a source.
+    reached = []
+    plan, into = Plan(draw, reached, True), 'dev' if number == 2 else 'main'
+    plan.grouped(('plain',), False)
+    plan.files.update({'src/a/x.c': 'int x;\n', 'include/b/x.c': 'int x;\n'})
+    file = 'tests/cases/%s/one.toml' % ('b', 'a', 'a', rules.pick(draw, ('a', 'b', 'c/d')))[number]
+    names, _ = wanted(plan, [file], into, {}, reached)
+    return ({**plan.files, 'changed.txt': file + '\n'}, ('gives', 'None', [' '.join('--group ' + name for name in names)]),
+            reached, ['--changed', '{root}/changed.txt', '--into', into])
+
+
 def project(draw, number):
+    if number >= COUNT:
+        return case_changed(draw, number - COUNT)
     reached, meant, alone = [], {}, ALONE[number] if number < len(ALONE) else None
     number -= len(ALONE)
     plan = Plan(draw, reached, alone or number % 9 == 0)
@@ -227,4 +259,4 @@ def project(draw, number):
 
 
 if __name__ == '__main__':
-    checks.main('scope', project, CUTS, 24 + len(ALONE), False)
+    checks.main('scope', project, CUTS, COUNT + 4, False)

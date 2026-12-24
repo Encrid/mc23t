@@ -12,6 +12,8 @@ The list holds up to 4 changed paths: sources, files of the configuration, case 
 
 A project for each kind of path has this path as its only change. It has each part, and 1 group is of the whole, so a lost kind changes the answer.
 
+4 more projects have only a changed case file. The code of a part is only a header there, or only a source.
+
 Each third project is a repository, which the program writes with no call of git. Its last commit is the state before the change.
 There, the project file changes in a table of the checks or in a different one, the file of the failed calls changes, and 1 file is removed.
 
@@ -36,6 +38,10 @@ The rule: `scope.py` gives exactly the groups that test 1 of the paths, or it st
 | `no-prose` | A change of the table `prose` counts. |
 | `no-style` | A change of the table `style` counts. |
 | `no-release` | The branch changes nothing. |
+| `no-beside` | A changed case file names only its own group into `main`. |
+| `beside-dev` | It names the groups of the same code into `dev` too. |
+| `beside-each` | It names the groups of all code. |
+| `beside-source` | Only the code of `src` counts. |
 | `untested` | Such a source names no group. |
 | `no-deleted` | A removed source stops the tool too. |
 | `each-project` | Each change of the project file counts. |

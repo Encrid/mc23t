@@ -122,6 +122,7 @@ The file has no writer. The host of the module writes the line of each chunk at 
 - the lines of the exceptions that have a fault, as *Exemptions* tells.
 
 Then it writes `leaks: <cases> cases, <balanced> give back what they take`, and `, <exempt> exempt` when an exemption excuses a case.
+If some cases have no line of a counted file, it writes `leaks: <number> of the cases ran no counted file`. Such a case proves nothing about the code.
 If a case does not give back what it takes, or an exemption is a fault, it stops.
 The message is `cases that do not give back what they take: <number>; exemptions that are faults: <number>`.
 A line whose counts do not fit the kinds stops the report: `<file>: a line of <path> does not match its counts`.
@@ -164,7 +165,7 @@ An exemption that excuses no kept resource is a fault, so a case that gives the 
 | `counter_of(name, effects, kinds, declaration)` | Gives the `static` function that counts the calls of a function. |
 | `counted_text(text, path, used, ends, declared, names, kinds, outer)` | Gives a file with its count, inside `outer`, the layer of `fail.py`. |
 | `counted(config, values, phases)` | Writes the copies with the counts and the layers, as *The steps* tells. It gives the files that count, and the kinds. With `phases`, the trees and the rewrite each say how long they took. |
-| `added(path, files, slots)` | Gives the counts of one case, added kind by kind from the lines of its file. |
+| `added(path, files, slots)` | Gives the counts of one case, added kind by kind from the lines of its file, and the number of these lines. |
 | `excused(listed, system, case, file, kind)` | Tells if `counted_effects` holds an exemption for this kept resource of the case `case` of the file `file` on this system, and counts the match. |
 | `report_leaks(files, kinds, cases, excepted, system)` | Writes the report, as *The report* tells. `cases` gives the name, the file of the case and the file of the lines of each case. |
 | `pointer(kind)` | Tells if a type is a pointer, without its qualifiers. |
