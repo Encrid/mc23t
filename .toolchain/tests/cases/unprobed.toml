@@ -1,7 +1,7 @@
 [[case]]
 name = "for each generated project, test --branches names each file with a condition and no probe, and probes each header where the tests read it"
 run = ["{python}", "{root}/.toolchain/tests/data/unprobed/unprobed_rule.py", "{root}", "{seeds}", "{case}"]
-seeds = [1, 2]
+seeds = [5, 6]
 claims = { status = 0, inputs = true }
 rows = [
     { name = "a header that only a test reads gets its probes there", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of a header that only a test reads: [1-9]"] }, false = "no-headers" },
