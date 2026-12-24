@@ -77,7 +77,7 @@ CUTS = {'no-result': ('why = why or no_result(claims[0], code, len(numbers), row
         'no-shells': ('code < 0 or code in SHELL_CRASHES or', 'code < 0 or'),
         'no-panic': ('or code == PANIC_EXIT and bool(PANIC.search(said))', 'or False'),
         'each-three': ('PANIC_EXIT and bool(PANIC.search(said))', 'PANIC_EXIT'),
-        'no-table': (' or crash_of(run)', ''),
+        'no-table': ('len(blocks) == len(rows):', 'False:'),
         'case-claim': (' and not end_claimed(claims[0], code):', ':'),
         'rows-told': ('            if killed else named', '            if False else named'),
         'no-world': ('    if not killed:', '    if True:'),

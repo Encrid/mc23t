@@ -516,7 +516,9 @@ def answered(config, group, broken, run, rows, order):
     if not why and numbers != list(range(1, len(numbers) + 1)):
         why = 'is in a run whose answers are not row 1: to row %d: in order' % len(numbers)
     lacks = lacks_of(config, group)
-    why = why or no_result(claims[0], code, len(numbers), rows, order) or crash_of(run)
+    why = why or no_result(claims[0], code, len(numbers), rows, order)
+    if not why and len(blocks) == len(rows):
+        why = crash_of(run)
     if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(claims, ends)):
         why = 'is in a run that differs'
     outer = named_of(claims, mine)
