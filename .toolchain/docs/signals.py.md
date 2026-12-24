@@ -39,7 +39,9 @@ A process passes to its commands a flag that ignores ctrl-c. Thus `Console` sets
 The program that sends ctrl-c ignores it, because it is on the same console.
 `Console` does not write the character 3 to the console. A console under load can lose that character, and gives no error.
 
-A signal to a command that ended does nothing, as on Linux. A command that ends at that time has 5 seconds to end.
+If the program that sends the event fails, `Console` tries again for at most 5 seconds.
+If the command ends in this time, `test` writes `the command ended before its <signal>: error <number>`, and goes on. Else it ends the command and stops.
+On Linux and on macOS, a signal to a command that ended does nothing, and no line tells it.
 
 `Console` closes the console one time, also when the command ends.
 If a call of Windows fails, `test` stops: `<call> failed: error <number>`.
