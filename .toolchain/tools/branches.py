@@ -324,7 +324,9 @@ def absent_of(left):
     return ' '.join(sorted({name for names in left.values() for name in names}))
 
 
-def said_groups(groups, files, left):
+def said_groups(groups, files, left, unmeasured):
+    if unmeasured:
+        print('branches: the pull request changes only documents, so this run needs no measured file')
     print('branches: the groups %s measure %d files' % (' '.join(groups), len(files)))
     if left:
         print('branches: %d files of these groups are not measured: the run has not the groups %s, which test them too'
