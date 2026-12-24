@@ -3,15 +3,17 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
 import io
+import os
 import sys
 from pathlib import Path
+from unittest import mock
 
 import digests
 import guard
 import rules
 
 # The frame of a rule on 1 tool of check: each generated project states its files, the whole report of the tool and the
-# kinds that it reached. A mode of the standard input names a cut of the tool. main runs each mode 1 time.
+# kinds that it reached. It can also state more arguments, where {root} is its folder, and an environment. A mode of the standard input names a cut of the tool. main runs each mode 1 time.
 
 
 def reported(faults, count, items='files'):
@@ -21,10 +23,10 @@ def reported(faults, count, items='files'):
     return 'gives', 'None', ['no fault in %d %s' % (count, items)]
 
 
-def judged(tool, name, root, want):
+def judged(tool, name, root, want, more=(), env=None):
     sys.modules['shared'].repository = lambda root: False
-    out, sys.argv = io.StringIO(), [name + '.py', '--root', str(root)]
-    with contextlib.redirect_stdout(out):
+    out, sys.argv = io.StringIO(), [name + '.py', '--root', str(root), *(one.replace('{root}', str(root)) for one in more)]
+    with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, env or {}):
         verdict, said = rules.stopped(tool.main)
     if verdict != 'crashes':
         digests.gave(out.getvalue())
@@ -44,7 +46,7 @@ def run_mode(name, tool, check, made, work, cut):
         for root, one in projects:
             if cut and (found or failed):
                 break
-            found += judged(tool, name, root, one[1])
+            found += judged(tool, name, root, one[1], *one[3:])
         for line in found[:3]:
             print(('seed %d: %s' % (seed, line)).encode('ascii', 'backslashreplace').decode())
         failed += bool(found)
