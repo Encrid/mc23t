@@ -17,3 +17,4 @@ In `uses`, `b` uses `a`. In `alone`, `b` uses no part. The project `none` has no
 | each pack uses the same folder | 3 packs have 1 `--out`. | Each part has a folder of its own. |
 | a pack finds no file that a run before it left | The folder of each pack holds only `third_party` when the pack starts. | The folder is not emptied. |
 | a build folder with no third_party stops | The build folder has no `third_party`: `third_party is not there: run fetch first`. | The folder is there. |
+| the parts on a machine of no target | `this machine runs no target of the project`. | The machine runs a target. |

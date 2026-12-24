@@ -87,3 +87,11 @@ A row claims 0 faults, and a reach of 1 or more for each kind of its class.
 | `no-tests` | The files in `tests` are read for each rule. |
 | `unworded-tests` | The files in `tests` are not read for the retired words. |
 | `no-fetched` | `sources` of `fetch.py` does not stop for a source that is not fetched. |
+
+## The refusals
+
+`refusals.toml.md` describes the program of this table.
+
+| Case | Claim | False variant |
+| --- | --- | --- |
+| a list of refused names on a machine of no target | `[check] refuse` names a file, and its path can hold the target. The tool asks for `--target`. | The machine runs a target. |

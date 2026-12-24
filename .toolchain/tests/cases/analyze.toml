@@ -26,3 +26,14 @@ run = ["{python}", "{root}/.toolchain/tools/analyze.py", "--root", "{case}/p", "
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h"] }
 claims = { status = 0, line = ["no fault in 1 files"] }
 false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_none/.toolchain/project.toml"] } }
+
+[[case]]
+name = "analyze.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "analyze", "{zig}"]
+claims = { status = 0 }
+rows = [
+    { name = "a target for which zig gives no command", in = "a target for which zig gives no command", claims = { has = ["stops: zig cc gives no command for nothing:\n"] }, false = "a target for which zig gives no command right" },
+    { name = "a run of clang-tidy that fails and names no fault", in = "a run of clang-tidy that fails and names no fault", claims = { has = ["stops: clang-tidy fails on a.py:\nbroken"] }, false = "a run of clang-tidy that fails and names no fault right" },
+    { name = "analyze with no fetched LLVM", in = "analyze with no fetched LLVM", claims = { has = ["stops: LLVM ", " is not fetched: run fetch --llvm"] }, false = "analyze with no fetched LLVM right" },
+]

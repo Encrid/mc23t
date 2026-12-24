@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+["a code that is no list of patterns"]
+args = ["--root", "{root}/.toolchain/tests/data/scope/miscoded", "--changed", "{case}/changed.txt", "--into", "dev"]
+files = { "{case}/changed.txt" = "src/x/a.c\n" }
+right = { "args" = ["--root", "{root}/.toolchain/tests/data/scope/owned", "--changed", "{case}/changed.txt", "--into", "dev"] }
+
+["a whole that is not true or false"]
+args = ["--root", "{root}/.toolchain/tests/data/scope/miswhole", "--changed", "{case}/changed.txt", "--into", "dev"]
+files = { "{case}/changed.txt" = "src/x/a.c\n" }
+right = { "args" = ["--root", "{root}/.toolchain/tests/data/scope/mono", "--changed", "{case}/changed.txt", "--into", "dev"] }
+
+["a list that is not there stops the tool"]
+args = ["--root", "{root}/.toolchain/tests/data/scope/parted", "--changed", "{case}/gone.txt", "--into", "dev"]
+files = { "{case}/changed.txt" = "src/b/y.c\n" }
+right = { "args" = ["--root", "{root}/.toolchain/tests/data/scope/parted", "--changed", "{case}/changed.txt", "--into", "dev"] }
+
+["a folder in which git grep fails"]
+call = "calling"
+args = ["{case}", ["name"]]
+files = { "{case}/.git" = "gitdir: none\n", "{case}/right/.git/HEAD" = "ref: refs/heads/side\n", "{case}/right/.git/objects/none" = "", "{case}/right/.git/refs/none" = "" }
+right = { args = ["{case}/right", ["name"]] }
+
+["scope.py with no list of the changed paths"]
+args = ["--root", "{case}"]
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-macos\"]\n", "{case}/changed.txt" = "" }
+right = { args = ["--root", "{case}", "--changed", "{case}/changed.txt"] }

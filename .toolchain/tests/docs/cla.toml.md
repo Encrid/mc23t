@@ -49,3 +49,12 @@ The pull request is number 7 of `ann`, and its head is the commit `abc`.
 | a run with no open pull request | `run_none.json`: `no open pull request has this commit`, and no status. | `run_one.json`, with the pull request of the commit. |
 
 `.toolchain/docs/cla.py.md` gives the limits of these cases.
+
+## The refusals
+
+`refusals.toml.md` describes the program of this table.
+
+| Case | Claim | False variant |
+| --- | --- | --- |
+| a server that refuses a request | The server answers 500: `GET /a answered 500: broken`. | It answers 404, which means that nothing is there. |
+| a record that changes at each try | The server answers 409 to each write: `signatures.json changed <n> times during the record: run the workflow cla again`. | The first write is good. |

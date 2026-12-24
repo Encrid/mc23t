@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+["a file of cuts that is not there"]
+call = "cut_files_of"
+args = [{ branches = { cuts = ["cuts/none.toml"] } }, "{case}"]
+right = { files = { "{case}/cuts/none.toml" = "" } }

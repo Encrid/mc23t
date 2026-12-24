@@ -322,3 +322,15 @@ rows = [
     { name = "an unset variable of the program of a step drops no argument after it", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of program: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "program-first" },
     { name = "a list variable as the program of a step keeps its other items as arguments", in = "kept", claims = { matches = ["the modules: [0-9]+ seeds, 0 fail", "the step of an artifact: 0 faults", "the reach of listed: [1-9][0-9]*"], lacks = ["finds no text"] }, false = "program-dropped" },
 ]
+
+[[case]]
+name = "build.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "build"]
+claims = { status = 0 }
+rows = [
+    { name = "a join on a machine of no target", in = "a join on a machine of no target", claims = { line = ["stops: no target runs here: name one"] }, false = "a join on a machine of no target right" },
+    { name = "a build on a machine of no target", in = "a build on a machine of no target", claims = { matches = ["stops: no target runs on .+ .+: name one"] }, false = "a build on a machine of no target right" },
+    { name = "a sanitizer for another target", in = "a sanitizer for another target", claims = { line = ["stops: --sanitize builds for x86_64-linux-gnu on a machine of x86_64-linux-gnu only"] }, false = "a sanitizer for another target right" },
+    { name = "a sanitizer with no fetched LLVM", in = "a sanitizer with no fetched LLVM", claims = { line = ["stops: LLVM 1.2.3 is not fetched: run fetch --llvm"] }, false = "a sanitizer with no fetched LLVM right" },
+]

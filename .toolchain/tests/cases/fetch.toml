@@ -11,13 +11,6 @@ claims = { status = 0, files = { "{case}/out/sample/far/sample/greeting.txt" = "
 false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out"] }
 
 [[case]]
-name = "with a --target that the project does not have, fetch stops"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out", "--target", "farther"]
-kind = "message"
-claims = { status = 1, refused = ["fetch.py: no target farther; the targets: "] }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out", "--target", "far"] }
-
-[[case]]
 name = "in a real repository, the hook of fetch refuses what git keeps and a bad verb, in the checkout and in a worktree"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{root}", "{case}", "all"]
 claims = { status = 0, line = ["commit --no-edit after a merge: refused, and the hook said: a line that starts with # may be kept by git: remove it", "cherry-pick --continue --no-edit: made, and the hook said: no fault in 1 commit message; the message has 0 comment lines", "the checkout: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs", "a worktree: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs"] }
@@ -217,4 +210,19 @@ rows = [
     { name = "the hook cuts the message at the line of the scissors", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of scissors: [1-9][0-9]*"] }, false = "no-scissors" },
     { name = "a run by hand takes the comment lines only with a line of the comment character alone", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of by-hand: [1-9][0-9]*"] }, false = "no-hooked" },
     { name = "a comment line with a word that git keeps, as with commit -m or merge --no-edit, is a fault", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of note: [1-9][0-9]*", "the reach of -m: [1-9][0-9]*", "the reach of merge-no-edit: [1-9][0-9]*"] }, false = "no-note" },
+]
+
+[[case]]
+name = "fetch.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "fetch"]
+claims = { status = 0 }
+rows = [
+    { name = "with a --target that the project does not have, fetch stops", in = "with a --target that the project does not have, fetch stops", claims = { has = ["stops: no target farther; the targets: "] }, false = "with a --target that the project does not have, fetch stops right" },
+    { name = "LLVM on a machine for which it has no archive", in = "LLVM on a machine for which it has no archive", claims = { line = ["stops: LLVM is pinned for x86_64-linux-gnu only"] }, false = "LLVM on a machine for which it has no archive right" },
+    { name = "an archive of LLVM with no clang", in = "an archive of LLVM with no clang", claims = { line = ["stops: the archive holds no clang 1.2.3"] }, false = "an archive of LLVM with no clang right" },
+    { name = "zig on a machine for which it has no archive", in = "zig on a machine for which it has no archive", claims = { line = ["stops: zig is fetched on a machine that runs a target"] }, false = "zig on a machine for which it has no archive right" },
+    { name = "an archive of zig with no zig", in = "an archive of zig with no zig", claims = { line = ["stops: the archive holds no zig 1.2.3"] }, false = "an archive of zig with no zig right" },
+    { name = "fetch on a machine of no target", in = "fetch on a machine of no target", claims = { line = ["stops: fetch runs on a machine of a target"] }, false = "fetch on a machine of no target right" },
+    { name = "a folder that cannot get its name", in = "a folder that cannot get its name", claims = { has = ["/old cannot get the name new: a program uses a file of it, or you cannot write there. Stop that program or change the rights, and run fetch again"] }, false = "a folder that cannot get its name right" },
 ]

@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+["a target for which zig gives no command"]
+call = "system_of"
+args = ["{python}", { triple = "nothing" }]
+right = { args = ["{zig}", { triple = "x86_64-linux-gnu" }] }
+
+["a run of clang-tidy that fails and names no fault"]
+call = "faults_of"
+args = ["{python}", "{case}", "a.py", []]
+files = { "{case}/a.py" = "import sys\nsys.exit('broken')\n" }
+right = { files = { "{case}/a.py" = "" } }
+
+["analyze with no fetched LLVM"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-macos\"]\n" }
+stand = { "fetch.zig_found" = "zig", "fetch.llvm_found" = false, "analyze.tidy_jobs" = [] }
+right = { stand = { "fetch.llvm_found" = "llvm" } }

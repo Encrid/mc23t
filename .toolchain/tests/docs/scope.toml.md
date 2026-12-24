@@ -65,3 +65,5 @@ The paths of the lists need not be there, since `scope.py` reads only their text
 | a code that is no list of patterns | In `miscoded`, the tool stops: `tests/cases/x.toml: code is a list of patterns`. | The project `owned`. |
 | a whole that is not true or false | In `miswhole`, the tool stops: `tests/cases/x.toml: whole is true or false`. | The project `mono`. |
 | a list that is not there stops the tool | `cannot read the list <path>`. | The list is there. |
+| a folder in which git grep fails | `git grep fails in <folder>:` and the text of git. | A repository that git reads. |
+| scope.py with no list of the changed paths | `name the list of the changed paths with --changed`. | The list is empty. |

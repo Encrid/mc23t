@@ -86,47 +86,20 @@ The rule: `commits.py` checks the commits that neither stated branch has, or the
 
 ## The refusals
 
-2 of the cases of a refusal run `.toolchain/tests/data/commits/commit.py`, which makes a git repository with some commits, then runs `commits.py` on it.
-
-```sh
-python .toolchain/tests/data/commits/commit.py <folder> <message> ... -- <command> ...
-```
-
-`commit.py` makes a git repository in `<folder>`, with one empty commit for each message, in the order of the messages.
-With no message, the repository has no commit.
-Then it runs the command, and ends with its exit status.
-
-The cases of a pull request run `commits.py --event` on a file of `.toolchain/tests/data/commits`:
-
-| File | Pull request |
-| --- | --- |
-| `good.json` | The title `fix(sum): correct the sum`, and the 3 headings in order, with the line ends of Windows. |
-
-The cases of the lines of attribution run `.toolchain/tests/data/commits/bodied.py <root> <case> <more> [<setting>]`.
-It writes an event with the body of `good.json` and the text `<more>` from line 12, where `<CR>` is a lone CR. Then it runs `commits.py --event` on it.
-With `<setting>`, it copies the tools and `toolchain.toml` into `<case>/tools`, and the setting replaces the line of its key. Then the copy runs.
-
-The cases of a machine with no git run `.toolchain/tests/data/commits/gitless.py <root> <case> <mode> [<argument> ...]`.
-It makes a repository with 1 good commit in the folder of the case, and runs `commits.py` on it with the arguments.
-With the mode `nogit`, `PATH` is the folder of the case, which holds no `git`. With the mode `git`, `PATH` stays.
-If the folder `repo` of the case exists, it stops: `gitless.py: <case>/repo exists: give an empty folder`.
-
-The commits do not use the configuration of git of the machine: `GIT_CONFIG_GLOBAL` names a file that is not there, and `GIT_CONFIG_NOSYSTEM` is set.
-The cases of `--hook` and `--message` set the same 2 variables in `env`. Their true runs stop before any call of git.
-Their false variants read a message, so `commits.py` reads `core.commentChar` and `commit.cleanup` there.
-The author of the commits is `c23`, with the address `c23@example.com`.
+`refusals.toml.md` describes the program of this table. The cases of git use an empty repository that the program writes, and `PATH` is empty for the machine with no git.
+`.toolchain/tests/data/commits/good.json` is the event of a pull request with no fault. The cases of a setting write such an event themselves.
 
 | Case | Claim | False variant |
 | --- | --- | --- |
-| a range that git does not know | With `--commits nowhere`, `commits.py` stops: `git log nowhere:`. | `--commits HEAD`. |
+| a range that git does not know | With `--commits nowhere`, `commits.py` stops: `git log nowhere:`. | No `--commits`. |
 | a setting attribution as [commits] an empty list | `attribution = []`: `[commits] attribution is an empty list: name at least 1 text`. | `attribution = ["Generated with ["]`. |
 | a setting attribution as [commits] a text | `attribution = "Co-Authored-By"`, a text that is not empty: `[commits] attribution is not a list of texts`. | `attribution = ["Generated with ["]`. |
 | a setting attribution as [commits] a list with an empty text | `attribution = [""]`: `[commits] attribution has a value that is not a text, or a text that is empty`. | `attribution = ["Generated with ["]`. |
 | a setting attribution as [commits] a number | `attribution = 5`: `[commits] attribution is not a list of texts`. | `attribution = ["Generated with ["]`. |
-| a setting attribution_anywhere as [commits] a list with a text of only a hyphen | `attribution_anywhere = ["-"]`: the text has no character after `flat`, so `commits.py` stops. | `attribution_anywhere = ["noreply@anthropic.com"]`. |
-| commits.py --hook with --message is refused | `--hook {case}/none --message {case}/none`: `commits.py` stops before it reads a file: `commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message`. | `--hook` alone on `good.json`: `commits.py` reads it as a message, and finds faults of the message. |
-| commits.py --hook with an empty file is refused | `--hook ""`: `commits.py: --hook names no file of a commit message: ''`, and no line `Traceback`. | `--hook` on `good.json`: faults of the message, not the refusal. |
-| commits.py --hook with no file is refused | `--hook {case}/none`: the same refusal with the path. | `--hook` on `good.json`. |
-| commits.py --message with no file is refused | `--message {case}/none`: the same refusal for `--message`. | `--message` on `good.json`. |
-| commits.py --message with no file shows the path as given | `--message {case}\x'y`: the path in the line has 1 backslash and the quote, as given. | `--message` on `good.json`. |
-| commits.py --commits on a machine with no git stops before it runs git | `gitless.py nogit --commits HEAD`: a repository of the case with 1 good commit, and `PATH` set to the folder of the case, which holds no `git`: `commits.py: no program git`, and no line `Traceback`. | `gitless.py git`: git is on the path, and `commits.py` checks `HEAD` of that repository. |
+| a setting attribution_anywhere as [commits] a list with a text of only a hyphen | `attribution_anywhere = ["-"]`: the text has no character after `flat`, so `commits.py` stops. | `attribution_anywhere = ["Generated with ["]`. |
+| commits.py --hook with --message is refused | `--hook gone/none --message gone/none`: `commits.py` stops before it reads a file: `commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message`. | `--hook` alone on `good.json`: `commits.py` reads it as a message, and finds faults of the message. |
+| commits.py --hook with an empty file is refused | `--hook ""`: `commits.py: --hook names no file of a commit message: ''`. | `--hook` on `good.json`: faults of the message, not the refusal. |
+| commits.py --hook with no file is refused | `--hook gone/none`: the same refusal with the path. | `--hook` on `good.json`. |
+| commits.py --message with no file is refused | `--message gone/none`: the same refusal for `--message`. | `--message` on `good.json`. |
+| commits.py --message with no file shows the path as given | `--message gone\x'y`: the path in the line has 1 backslash and the quote, as given. | `--message` on `good.json`. |
+| commits.py --commits on a machine with no git stops before it runs git | `--commits HEAD`, and `PATH` is empty: `commits.py: no program git`. | No `--commits`: git is not needed. |

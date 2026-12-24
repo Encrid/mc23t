@@ -63,14 +63,6 @@ name = "PATH"
 why = "a case of a machine with no git gives a PATH with no git; a program finds git only by PATH"
 
 [[set]]
-name = "GIT_CONFIG_GLOBAL"
-why = "a case of git keeps the settings of the user from its run, so the run does not depend on the machine"
-
-[[set]]
-name = "GIT_CONFIG_NOSYSTEM"
-why = "a case of git keeps the settings of the system from its run, so the run does not depend on the machine"
-
-[[set]]
 name = "MC23T_LOCKS"
 why = "a case of the locks keeps its locks in its own folder, apart from the locks of the machine"
 

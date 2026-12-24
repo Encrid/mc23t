@@ -128,3 +128,11 @@ The input of each row is `kept`. Each row claims 0 faults and a reach of 1 or mo
 | `main-no-own-cases` | `main` does not read `.toolchain/tests/cases`. |
 | `main-no-project` | `main` does not read `.toolchain/project.toml`. |
 | `main-count` | `main` counts the groups, not the files. |
+
+## The refusals
+
+`refusals.toml.md` describes the program of this table.
+
+| Case | Claim | False variant |
+| --- | --- | --- |
+| a repository that git cannot read | `git ls-files:` and the text of git. | A repository that git reads. |

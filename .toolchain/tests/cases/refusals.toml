@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+whole = true
+
+[[case]]
+name = "each refusal in the code of the tools has a test that states its text"
+kind = "code"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/each.py", "{root}"]
+claims = { status = 0 }
+rows = [
+    { name = "the tools as they are", in = "kept", claims = { line = ["0 with no test"] }, false = "new" },
+    { name = "a new die with no test is found", in = "new", claims = { has = ["no test has the refusal: <value> is a refusal with no test"], line = ["1 with no test"] }, false = "kept" },
+    { name = "a new sys.exit with no test is found", in = "new exit", claims = { has = ["no test has the refusal: <value> is a refusal with no test"], line = ["1 with no test"] }, false = "kept" },
+    { name = "a new text in 2 parts with no test is found", in = "joined", claims = { has = ["no test has the refusal: <value> is a refusal with no test"], line = ["1 with no test"] }, false = "kept" },
+    { name = "a new text that has a name and no test is found", in = "named", claims = { has = ["no test has the refusal: a refusal by its name"], line = ["1 with no test"] }, false = "kept" },
+]
