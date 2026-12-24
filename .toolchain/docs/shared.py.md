@@ -19,6 +19,8 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `IGNORED` | The folders of `[check] ignore` of each root, after `ignored` reads them one time. |
 | `ORIGIN` | The place of each exception of the configuration: its file and its line, for example `.toolchain/config/checks.toml:6`. |
 | `EXCEPTION` | The pattern of the line that opens an exception, for example `[[style.exception]]`. |
+| `TEMPS` | The variables that name the temporary folder. |
+| `OUTSIDE` | The tools that keep the variables of the user. |
 
 ## Functions
 
@@ -31,6 +33,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `local(root, env)` | Gives the folder of `zig_global_cache` in the file `toolchain.local.toml` of the folder `.toolchain/config` of `root`, a whole path. The path is not the home folder, and not in a cache folder of `user_caches` with `env`. With no `env`, `user_caches` reads the environment. It does not make it. Gives none with no file or no key. It stops with a message of `.toolchain/docs/project.py.md`, *The settings of one machine*. |
 | `cache_made(folder)` | Makes the folder of the global cache. An error of the system stops the run with the path: `.toolchain/docs/project.py.md`, *The settings of one machine*. |
 | `caches(root, cache, given)` | Gives the folder of each variable of `CACHES`: `global` and `local` in `cache` of `root`. The folder `given`, from `local`, replaces the global folder. |
+| `keep_inside(root)` | Sets the variables of *The environment of a run* for the tree `root`. With no `.toolchain/toolchain.toml`, it does nothing. |
 | `die(why)` | Stops the tool with the message `<tool>: <why>`, where `<tool>` is the file name of the tool. |
 | `known(table, what, where)` | Gives `table`. It stops if `table` has a key that `KEYS[what]` does not have. |
 | `merged(into, more, name, whence, above)` | Adds the keys of `more`, the file `name`, to `into`, as the section *The configuration* tells. `whence` gives the file of each key. |
@@ -65,6 +68,16 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `ignored(root)` | Gives the folders of `[check] ignore` of the root, each with a `/` at its end. |
 | `report(faults, count, items)` | Writes the faults of a check, and ends the check, as the section *The report of a check* tells. |
 | `zig_folder(zig)` | Gives the folder of the pinned zig, from `[zig] folder` and `[zig] version`. |
+
+## The environment of a run
+
+`shared.py` calls `keep_inside` when a tool loads it. Thus each tool, and each child of a tool, has these variables, also when no `project.py` started the tool:
+
+- `TMP`, `TEMP` and `TMPDIR`: the folder `tmp` in `[build] folder`. `keep_inside` makes that folder.
+- The variables of `CACHES`: the folders of `caches`, with the global folder of the settings of one machine.
+
+So a run writes no temporary file and no cache outside its tree, and 2 worktrees do not share them.
+The tools of `OUTSIDE` keep the variables of the user. `clean.py` is one, as it removes the build folder.
 
 ## The configuration
 

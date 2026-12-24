@@ -2,16 +2,15 @@
 
 `locks.py` holds the locks of the uses of the machine: `.toolchain/docs/test.py.md`, *The uses*.
 
-A lock is the file `<use>.lock` in the folder of the locks. The variable `MC23T_LOCKS` names that folder. With no such variable, it is `mc23t-locks` in the temporary folder of the system.
+A lock is the file `<use>.lock` in the folder of the locks. The variable `MC23T_LOCKS` names that folder. With no such variable, it is the folder of `machine()`: `mc23t-locks` in the temporary folder that the system states.
+The tools give each worktree a temporary folder of its own: `.toolchain/docs/shared.py.md`, *The environment of a run*. Thus the folder of the locks does not read `TMP` or `TMPDIR`, and 2 worktrees share the locks.
 
 On Linux and macOS, that folder is the same for each user. `locks.py` makes it writable by each user, and each file of a lock readable and writable by each user. Thus the runs of each user of the machine share the locks.
 On Windows, the temporary folder is of 1 user. Thus only the runs of that user share the locks, unless `MC23T_LOCKS` names a folder of each user.
 
 The lock of a thing of 1 build folder is in that build folder. For example, the lock of a kept tree is in `<build>/trees/locks`: `.toolchain/docs/rewrite.py.md`, *The dump phase*.
 Thus 2 worktrees of 1 repository never wait for the things of each other.
-Only the dump slots `dumps.<n>` are of the whole machine: `machine()`. They cap the `zig cc` dump processes of the machine, which share its processors and its memory.
-
-A run can have a temporary folder of its own, by `TMP` or `TMPDIR`. So `machine()` does not read these variables: 2 runs with 2 temporary folders share the slots.
+The uses, and the dump slots `dumps.<n>`, are of the whole machine: `machine()`. The slots cap the `zig cc` dump processes of the machine, which share its processors and its memory.
 
 `opened` changes the modes only in the folder of the locks and in the folder of the machine. A lock in a build folder keeps the modes of that folder, as its user made it.
 
