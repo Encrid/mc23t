@@ -2,7 +2,7 @@
 name = "for each generated project and history, reasons.py names each row with no reason, each wrong kind and each raised number, and only those"
 run = ["{python}", "{root}/.toolchain/tests/data/reasons/reasons_rule.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a case with seeds makes each of its rows a rule", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of seeds: [1-9]"] }, false = "no-seeds" },
     { name = "a row with --seeds and a count is a rule if a claim names the seeds", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of flag: [1-9]"] }, false = "no-flag" },
@@ -21,12 +21,12 @@ rows = [
     { name = "a text catches of spaces is no text", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of whole with the text '  ': [1-9]"] }, false = "blank" },
     { name = "a catches that is a number is no text", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of whole with the text 3: [1-9]"] }, false = "no-text" },
     { name = "a row takes the text catches of its table", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of whole with the text of its table: [1-9]"] }, false = "no-table-catches" },
-    { name = "with no number, each row with no reason is a fault", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number none: [1-9]"] }, false = "no-reason" },
-    { name = "more rows than the number are a fault", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number more: [1-9]"] }, false = "no-more" },
-    { name = "fewer rows than the number are a fault", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number fewer: [1-9]"] }, false = "no-fewer" },
-    { name = "a number of 0 is a fault, and the key goes", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number zero: [1-9]"] }, false = "no-zero" },
-    { name = "a number that is no whole number is a fault", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number true: [1-9]"] }, false = "no-type" },
-    { name = "the fault names the 5 largest files, the largest first", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number fewer: [1-9]"] }, false = "no-largest" },
+    { name = "with no number, each row with no reason is a fault", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number none of no_reason: [1-9]"] }, false = "no-reason" },
+    { name = "more rows than the number are a fault", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number fewer of no_reason: [1-9]"] }, false = "no-more" },
+    { name = "fewer rows than the number are a fault", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number more of no_reason: [1-9]"] }, false = "no-fewer" },
+    { name = "a number of 0 is a fault, and the key goes", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number zero of no_reason: [1-9]"] }, false = "no-zero" },
+    { name = "a number that is no whole number is a fault", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number true of no_reason: [1-9]"] }, false = "no-type" },
+    { name = "the fault names the 5 largest files, the largest first", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the number fewer of no_reason: [1-9]"] }, false = "no-largest" },
     { name = "test takes the kind of a case", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of a kind of a table: [1-9]"] }, false = "no-key" },
     { name = "test takes the text catches of a row", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of whole with a text: [1-9]"] }, false = "no-row-key" },
     { name = "a commit that raises the number by 1 is a fault", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of raised by 1: [1-9]"] }, false = "no-raise" },
@@ -37,4 +37,22 @@ rows = [
     { name = "with no program git, no commit is read", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of raised: [1-9]"] }, false = "no-git" },
     { name = "check.py gives the range of the commits to reasons.py", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of raised: [1-9]"] }, false = "no-span" },
     { name = "check.py runs reasons.py", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of table: [1-9]"] }, false = "no-tool" },
+    { name = "a rule that does not claim its inputs is counted apart", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of a rule with no inputs: [1-9]"] }, false = "no-inputs" },
+    { name = "a row takes the claim inputs of its table", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of a rule with inputs of the case: [1-9]"] }, false = "no-case-inputs" },
+    { name = "inputs = false is no claim of the inputs", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of a rule with no inputs: [1-9]"] }, false = "false-inputs" },
+    { name = "a sweep that claims its inputs and one end is a rule", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of a sweep with inputs: [1-9]"] }, false = "no-sweep" },
+    { name = "a sweep that does not claim its inputs is written by hand", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of a sweep with no inputs: [1-9]"] }, false = "bare-sweep" },
+    { name = "a sweep that claims its steps one by one is written by hand", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of a sweep with inputs and with steps: [1-9]"] }, false = "step-sweep" },
+    { name = "a sweep whose table claims its steps is written by hand", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of a sweep with the steps of its table: [1-9]"] }, false = "step-table" },
+    { name = "the cases of the toolchain are checked", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of the cases of the toolchain: [1-9]"] }, false = "no-own" },
+    { name = "with no settings of the toolchain, each of its rows needs a reason", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of no settings of the toolchain: [1-9]"] }, false = "no-own-file" },
+    { name = "the commit that brings the number of the toolchain can state any number", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of raised, with no tool before: [1-9]"] }, false = "no-own-start" },
+    { name = "test takes the claim inputs of a row", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of a rule with inputs of the row: [1-9]"] }, false = "no-inputs-key" },
+    { name = "a run that gives 1 digest for all of its seeds fails", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of seeds: [1-9]"] }, false = "same-inputs" },
+    { name = "each line of digests holds 2 that differ", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of seeds: [1-9]"] }, false = "one-line" },
+    { name = "a run with no line of digests fails its claim inputs", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of seeds: [1-9]"] }, false = "no-line" },
+    { name = "a false input needs no digest", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of seeds: [1-9]"] }, false = "false-row" },
+    { name = "the claim inputs of a table binds each answer", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of seeds: [1-9]"] }, false = "no-table-claim" },
+    { name = "the claim inputs of a row binds its answer", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of seeds: [1-9]"] }, false = "no-row-claim" },
+    { name = "the claim inputs of a case with no rows binds its output", in = "kept", claims = { line = ["the reasons: 2 seeds, 0 fail"], matches = ["the reach of seeds: [1-9]"] }, false = "no-alone" },
 ]

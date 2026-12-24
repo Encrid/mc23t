@@ -1,18 +1,23 @@
 # .toolchain/tests/cases/reasons.toml
 
-The group `reasons` checks `.toolchain/tools/reasons.py`, the keys `kind` and `catches` of `.toolchain/tools/shared.py`, and the place of `reasons.py` in `.toolchain/tools/check.py`.
+The group `reasons` checks `.toolchain/tools/reasons.py`, the keys of `.toolchain/tools/shared.py` that it reads, and its place in `.toolchain/tools/check.py`.
+It also checks the claim `inputs` in `.toolchain/tools/test.py`.
 
 The case is a rule case and a table: `.toolchain/tests/data/reasons/reasons_rule.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.
-For each seed, it makes 10 projects in the folder of the case. Each one has `[test] no_reason` of 1 form: none, the count, fewer, more, 0, -1, a text or `true`.
-The cases of a project draw each form of a rule, of a near miss and of a `kind`. A row of the kind `whole` gets a `catches` of 1 form: none, empty, spaces, a number or a text.
-The generator knows the reason of each row, since it chose it. From these, it makes the lines of `.toolchain/docs/reasons.py.md`, *The output*. The rule: `reasons.py` writes these lines, in this order, and no other line. `known` of `shared.py` takes each case and each row.
+For each seed, it makes 10 projects in the folder of the case. Each one has `[test] no_reason` and `no_inputs` of 1 form each: none, the count, fewer, more, 0, -1, a text or `true`.
+Each second project also has the cases of a toolchain, with numbers of their own in `.toolchain/tests/settings.toml`. One of them has no such file.
+The cases of a project draw each form of a rule, of a near miss and of a `kind`. A case or a row can claim `inputs`, and a case can state `sweep`. A row of the kind `whole` gets a `catches` of 1 form: none, empty, spaces, a number or a text.
+The generator knows the reason of each row, since it chose it. From these, it makes the lines of `.toolchain/docs/reasons.py.md`, *The output*. The rule: `reasons.py` writes these lines, in this order, and no other line. `known` of `shared.py` takes each case, each row and their claims.
 
-For each seed, it also makes a repository with 9 commits. Each one can change the number, its file, and a comment with a number. `reasons.py` comes into the project with the second commit.
-The numbers of the first 5 commits are fixed: 2, 9, 10, none and 1. Thus each seed holds each form of a raised number.
-The rule: with `--commits`, `reasons.py` names each commit that raises the number after it came, the newest first, and no other commit. With no program `git`, it names none.
+For each seed, it also makes a repository with 9 commits. Each one can change the 4 numbers, their file, and a comment with a number. `reasons.py` comes into the project with the second commit, and reads the first number only. The third commit brings the other 3.
+Each number of the first 5 commits is fixed: 2, 9, 10, none and 1. Thus each seed holds each form of a raised number.
+The rule: with `--commits`, `reasons.py` names each commit that raises a number that its parent checks, the newest first, and no other commit. With no program `git`, it names none.
 For each seed, it runs `check.py` with stand-ins of the tools: only `commits.py` and `reasons.py` get the range.
 
-It writes `the reach of <kind>: <n>` for each kind of input, then `the reasons: <n> seeds, <n> fail`. A row claims 0 faults and a reach of its kind. Thus a cut that the seeds do not reach fails its row too.
+For each seed, it also makes 24 tables of 4 answers and gives them to `answered` and `judged` of `test.py`. An answer has 0 to 2 lines of digests, and a claim can state `inputs`.
+The rule: an answer that must hold and claims `inputs` fails, unless it has such a line and each one holds 2 digests that differ.
+
+It writes 1 digest of the projects and the history of each seed, as `docs/contributing/tests.md`, *The inputs of a rule* tells. Then it writes `the reach of <kind>: <n>` for each kind of input, then `the reasons: <n> seeds, <n> fail`. A row claims 0 faults and a reach of its kind. Thus a cut that the seeds do not reach fails its row too.
 The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 
 | Mode of the false input | Cut |
@@ -26,6 +31,13 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `zero-count` | The count can be 0. |
 | `no-twin` | Only the claims of the row itself count. |
 | `no-run` | `run` is not read. |
+| `no-inputs` | A rule needs no claim `inputs`. |
+| `no-case-inputs` | The claim `inputs` of the table is not read. |
+| `false-inputs` | `inputs = false` is a claim of the inputs. |
+| `no-sweep` | `sweep` makes no rule. |
+| `bare-sweep` | `sweep` makes a rule with no claim `inputs`. |
+| `step-sweep` | A sweep with `order` or `output` is a rule. |
+| `step-table` | A sweep is a rule, also if its table claims `order` or `output`. |
 | `no-table-kind` | The `kind` of the table is not read. |
 | `no-row-kind` | The `kind` of the row is not read. |
 | `no-wrong` | Each `kind` passes. |
@@ -40,13 +52,24 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `no-zero` | The number 0 is a number of rows. |
 | `no-type` | `true` is a number of rows. |
 | `no-largest` | The files are in the order of their paths. |
+| `no-own` | The cases of the toolchain are not read. |
+| `no-own-file` | The cases of the toolchain are read only with their settings. |
 | `no-key` | `shared.py` does not know the key `kind` of a case. |
 | `no-row-key` | `shared.py` does not know the key `catches` of a row. |
-| `no-raise` | A commit can raise the number by 1. |
+| `no-inputs-key` | `shared.py` does not know the claim `inputs` of a row. |
+| `no-raise` | A commit can raise a number by 1. |
 | `no-start` | The commit that brings `reasons.py` cannot state a number. |
+| `no-own-start` | The commit that brings the settings of the toolchain cannot state a number. |
 | `no-absent` | A commit with no key has no number. |
 | `no-config` | Only `.toolchain/project.toml` is read. |
 | `comments` | A comment can state the number. |
 | `no-git` | `reasons.py` runs git on a machine with no git. |
 | `no-span` | `check.py` gives the range only to `commits.py`. |
 | `no-tool` | `check.py` does not run `reasons.py`. |
+| `same-inputs` | 2 digests pass, also if they are equal. |
+| `one-line` | 1 good line of digests is sufficient. |
+| `no-line` | An answer with no line of digests passes. |
+| `false-row` | A false input needs the digests too. |
+| `no-table-claim` | The claim `inputs` of a table binds no answer. |
+| `no-row-claim` | The claim `inputs` of a row binds no answer. |
+| `no-alone` | The claim `inputs` of a case with no rows binds nothing. |

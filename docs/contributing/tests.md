@@ -65,13 +65,14 @@ A file has no limit of size, so a run with many seeds does not reach the limit o
 name = "a text that greet encodes and then decodes is the same text"
 run = ["{out}/greet-rules{exe}", "round", "{seeds}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 false = { run = ["{out}/greet-rules{exe}", "round-mutant", "{seeds}"] }
 ```
 
 - The command reads the seeds from the file. For each seed, it makes its inputs with a generator of its own, and checks the rule on each input.
 - The generator is a part of the test, for example xorshift. Do not use a generator of a library that can change, so a seed gives the same inputs on each machine.
 - For each seed that breaks the rule, the command writes a line `seed <n>: <fault>`. Thus each failed line names its seed.
+- The command writes the line `inputs: `, with a digest of the inputs of each seed: *The inputs of a rule*.
 - The false variant runs the mutant: the code with the rule broken on purpose. It must fail on the fixed seeds.
 - A rule case can also be a table, with 1 row for each rule. Then the false input of a row selects its mutant.
 
@@ -119,18 +120,33 @@ Each case, and each row of a table, is a rule or states its `kind`. `check` refu
 A row of the kind `whole` also states `catches`: the fault that it catches, and that no rule of a part can see.
 A row takes the `kind` and the `catches` of its table, unless it states its own.
 
-A case that states `seeds` is a rule. A program can also make its seeds from a count, for example `rules{exe} delta --seeds 8`. Such a row is a rule in these conditions:
+A case that states `seeds` holds seeds. A program can also make its seeds from a count, for example `rules{exe} delta --seeds 8`. Such a row holds seeds in these conditions:
 
 1. The `run` of the case or the `in` of the row holds `--seeds <count>`, with a count of 1 or more.
 2. A text of `line` or `matches` holds the word `seeds` or `seed`, and this count.
 
 This text is a claim of the case, of the row, or of a row of the table with the same `in`. An example is `delta: seeds 1 to 8: 8 passed`.
 
-`--seeds` alone does not make a row a rule: `test` checks the claim that the program ran the seeds. The review checks that the program makes its inputs from them.
+A row that holds seeds is a rule when it also claims `inputs`: *The inputs of a rule*.
 
-`[test] no_reason` states how many rows with no reason a project still has. `check` fails if the count is different.
-The number can only fall: `check --commits <range>` fails on a commit that raises it. At 0, remove the key. Then each row with no reason is a fault.
+A row of a case with `sweep` is a rule too, if it claims `inputs` and the same end for each refused call. Thus it does not claim `order` or `output`, which write the steps one by one.
+A row of the same table that refuses no call is written by hand.
+
+`[test] no_reason` states how many rows with no reason a project still has. `[test] no_inputs` states how many rows hold seeds and do not claim `inputs`. `check` fails if a count is different.
+
+A number can only fall: `check --commits <range>` fails on a commit that raises it. At 0, remove the key. Then each such row is a fault.
 `.toolchain/docs/reasons.py.md` gives the messages.
+
+## The inputs of a rule
+
+A program can take seeds, print them, and still test the same input each time. The claim `inputs = true` refuses such a program.
+
+The program writes a line `inputs: ` with 1 digest for each seed, for example `inputs: 5f0c91aa 11d27be3`. A digest is a hash of the bytes that the generator made, and not of the seed.
+A sweep writes 1 digest for each turn: a hash of the name and the number of the call that it refused.
+
+`test` reads the line in the output of the case, or in the answer of the row. The case fails if the line is not there, or if all of its digests are equal.
+Thus a rule case needs 2 seeds or more. A false variant needs no such line. `test` runs no program a second time for this claim.
+The review checks that the digest comes from the inputs.
 
 ## Test a part
 
@@ -329,6 +345,7 @@ Each entry names a variable with its reason. An entry that nothing in its scope 
 | `order` | The output has each text of the list as a line, in this order. The spaces at the start and at the end of a line do not count. |
 | `output` | The output is the same as the text of this file of the project. |
 | `files` | After the command ends, each file contains its text. The key is the path, and the value is the text. |
+| `inputs` | `true`: the output has a line `inputs: ` with 2 digests that differ. *The inputs of a rule* tells more. |
 | `refused` | The output contains each text of the list, and each text names a refusal that the case expects: *Refusals*. |
 
 The output is the text that the command writes to its output and to its errors.
@@ -638,6 +655,7 @@ A machine of a different system than `x86_64-linux-gnu` cannot run `test --sanit
 | `masks` | Optional. The count of bits of the worlds of a table with `--break`, from 1 to 16, or `all`. The default is 1. `--masks` replaces it: *The masks of a table*. |
 | `tables` | Optional. `true` makes `test` refuse a case that breaks a rule of *Its own process*. The default is `false`. |
 | `no_reason` | Optional. The number of rows with no reason that are left: *The reason of a row*. With no key, the number is 0. |
+| `no_inputs` | Optional. The number of rows that hold seeds and do not claim `inputs`: *The reason of a row*. With no key, the number is 0. |
 | `uses` | Optional. The resources of the machine that 2 runs must not share, such as the GPU. The key is the name of a use, and the value is a list of patterns of the code. A group that tests a matched file waits for the other runs that hold the use: `.toolchain/docs/test.py.md`, *The uses*. |
 
 A rule adds a claim to each case: the output does not contain the text `lacks`.
