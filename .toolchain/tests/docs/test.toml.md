@@ -389,6 +389,7 @@ A helper can crash too. A true run and a run with false inputs are both drawn.
 | the first row with no answer tells the crash | `crash-text` |
 | each answer of a table that crashes after its last row fails with the crash | `crash-each` |
 | a crash of the helper fails each row, also when the command gave fewer answers | `crash-of-helper` |
+| a crash of the helper fails each row, also when the case claims the crash of the command | `crash-claimed` |
 | a refusal after the last answer fails only the false row that causes it | `blame-all`: `owned` blames each false row of the world. |
 | a false row that names a refusal after the last answer does not fail by it | `blame-none`: With a refusal that 2 rows cause together, `owned` also blames the rows that name it. |
 | each refusal after the last answer gets a search of its own | `blame-one-line`: The search for a line takes each refusal of the world. |
