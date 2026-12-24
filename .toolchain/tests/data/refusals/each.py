@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import ast
+import collections
 import functools
 import re
 import sys
@@ -19,10 +20,13 @@ MODES = {'kept': '', 'new': NEW % ("die('%%s %s' %% what)" % SAID), 'new exit': 
          'named': "\n\nLOST = {'a': 'a refusal by its name'}" + NEW % "die(LOST['a'])",
          'again': NEW % "die('no target runs here: name one')", 'short': NEW % "die('%s is empty' % what)",
          'variable': NEW % 'die(what)', 'formatted': NEW % "die('{} is new'.format(what))",
+         'import': NEW % "from shared import die as stop\n    stop('a new text')",
+         'other exit': NEW % "leave = sys.exit\n    leave('a new text')",
+         'second': NEW % 'pass' + "\n\ndef one(settings):\n    die(settings)\n",
          'no text': NEW % "die(text='a')", 'other name': NEW % "stop = die\n    stop('a new text')"}
-# The refusals whose text comes from their caller or from an error, and the function that each one is in.
-UNREAD = {('environment.py', 'case_sets'), ('environment.py', 'list_of'), ('fetch.py', 'unpacked'), ('shared.py', 'die'),
-          ('shared.py', 'one'), ('shared.py', 'report'), ('test.py', 'script_stop')}
+# The refusals whose text comes from their caller or from an error: the function that each one is in, and its places.
+UNREAD = {('environment.py', 'case_sets'): 1, ('environment.py', 'list_of'): 1, ('fetch.py', 'unpacked'): 1,
+          ('shared.py', 'die'): 1, ('shared.py', 'one'): 1, ('shared.py', 'report'): 1, ('test.py', 'script_stop'): 1}
 
 
 def formats(node, names):
@@ -64,6 +68,7 @@ def called(tree):
         waiting += [(inner, one) for one in ast.iter_child_nodes(node)]
 
 
+@functools.cache
 def refusals(name, text):
     # The refusals of a tool, each with its line and its text, and the places whose text nobody can read here.
     tree, found, unread = ast.parse(text), [], []
@@ -75,7 +80,8 @@ def refusals(name, text):
             texts = [one for one in (formats(node.args[0], names) if node.args else []) if re.search(r'[a-z]{2}', one)]
             found += [(place, one) for one in texts]
             unread += [] if texts else [((name, where), place)]
-        if isinstance(node, (ast.Name, ast.Attribute)) and name_of(node) == 'die' and id(node) not in calls:
+        renamed = isinstance(node, ast.alias) and node.name in STOPS and node.asname
+        if renamed or isinstance(node, (ast.Name, ast.Attribute)) and name_of(node) in STOPS[:2] and id(node) not in calls:
             unread.append(((name, where), place))
     return found, unread
 
@@ -90,7 +96,7 @@ def claimed(value):
         return joined + [text for one in value for text in claimed(one)]
     if not isinstance(value, str):
         return []
-    return [value, re.sub(r'\\(.)|\[(\W)\]', r'\1\2', re.sub(r'(?<!\\)\.[+*]\??', HOLE, value))]
+    return [value, re.sub(r'\\(.)|\[(\W)\]', r'\1\2', re.sub(r'(?<!\\)(?:\.|\[\^\\n\])[+*]\??', HOLE, value))]
 
 
 def stated(root):
@@ -133,13 +139,19 @@ def matcher(refusal):
     return form, max(parts, key=len).strip(EDGE)
 
 
-def counts(texts, tests):
+@functools.cache
+def fits(texts, one):
+    return {text: found for text in texts if (found := matched(text, one))}
+
+
+def counts(texts, kept, tests):
     # The count of the tests of each refusal. A text that states 2 refusals is a test of the one with the most words.
-    found = dict.fromkeys(texts, 0)
+    # The texts in kept are the same for each mode.
+    found, new = dict.fromkeys(texts, 0), tuple(text for text in texts if text not in kept)
     for stated_texts in tests:
         mine = set()
         for one in set(stated_texts):
-            fit = {text: matched(text, one) for text in texts}
+            fit = {**fits(kept, one), **fits(new, one)}
             most = max(fit.values(), default=())
             mine |= {text for text in fit if most and fit[text] == most}
         for text in mine:
@@ -149,17 +161,19 @@ def counts(texts, tests):
 
 def told(tools, tests, change):
     # Each place that refuses with 1 text needs a test of its own.
-    found, lines, seen = [], [], set()
+    found, lines, seen = [], [], collections.Counter()
     for name, text in tools.items():
-        mine, unread = refusals(name, text + change * (name == 'shared.py'))
+        mine, unread = refusals(name, text + change if name == 'shared.py' else text)
         found += mine
-        seen |= {key for key, _ in unread}
-        lines += ['%s: the text of a refusal cannot be read' % place for key, place in unread if key not in UNREAD]
-    lines += ['%s: %s has no refusal whose text cannot be read' % key for key in sorted(UNREAD - seen)]
+        for key, place in unread:
+            seen[key] += 1
+            lines += ['%s: the text of a refusal cannot be read' % place] * (seen[key] > UNREAD.get(key, 0))
+    lines += ['%s: %s has no refusal whose text cannot be read' % key for key in sorted(UNREAD) if seen[key] < UNREAD[key]]
     places = {}
+    kept = tuple(sorted({one for name, text in tools.items() if name != 'shared.py' for _, one in refusals(name, text)[0]}))
     for place, text in found:
         places.setdefault(text, []).append(place)
-    for text, count in counts(list(places), tests).items():
+    for text, count in counts(list(places), kept, tests).items():
         mine = places[text]
         lines += ['%s: %d tests have the refusal of %d places: %s' % (
             ', '.join(mine), count, len(mine), text.replace(HOLE, '<value>').replace('\n', ' '))] * (count < len(mine))
