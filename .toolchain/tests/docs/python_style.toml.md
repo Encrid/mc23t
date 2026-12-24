@@ -1,21 +1,55 @@
 # .toolchain/tests/cases/python_style.toml
 
 The group `python_style` checks `.toolchain/tools/python_style.py`.
-Each case runs it on a project of `.toolchain/tests/data/python_style`, with the limits of `.toolchain/toolchain.toml`.
 
-| Project | Content |
+The case is a rule case and a table: `.toolchain/tests/data/python_style/python_rule.py <root> <seeds> <case>`. *The frame* of `.toolchain/tests/docs/citations.toml.md` gives what each run does.
+
+## The files
+
+A project has up to 4 Python files: 2 in `tools`, 1 in `.toolchain/tools` and 1 in `src`. The program does not claim a fault for the one in `src`.
+It writes each file line by line: imports, names of the module, classes and functions. In 3 of 4 projects, it breaks rules, and it notes the line and the text of each fault while it writes.
+It knows the place of each import in the order, the count of the lines of each function and the names that the module has.
+
+The document of the tool can leave out some of its functions, or it is not there. 2 files can have the function `reader`, and each can have `main`.
+The settings have up to 2 exceptions, each with a rule and a pattern.
+
+The rule: `python_style.py` writes exactly the faults that no exception excuses, in the order of the files and lines. Then it writes the exceptions that excuse nothing.
+The step `check` of the gate reads the Python files of this project itself.
+
+## The cuts
+
+| Mode of the false input | Cut |
 | --- | --- |
-| `bad` | `tools/bad.py` breaks each rule from P2 to P7. `tools/other.py` defines `reader` too. `.toolchain/tools/thing.py` has a function `go` that its document does not name. |
-| `good` | `tools/good.py` obeys each rule, with an import of the system in an `if`. |
-| `excused` | `tools/one.py` has a long line. An exception of P2 excuses it, and an exception of P3 excuses nothing. |
-
-| Case | Claim | False variant |
-| --- | --- | --- |
-| the size of a line and of a function | A line of 126 columns, and a function of 42 lines. | The project `good`. |
-| the imports | An import out of order, an import after the code and an import in a function. | The project `good`. |
-| the forms of the names | A name of the module, an argument and a function with a wrong form. | The project `good`. |
-| a name of a function in two files, and an argument that takes it | A fault of P6 in each of the 2 files, and 1 for the argument `reader`. | The project `good`. |
-| the calls to the system | `except:`, `open` with no `encoding`, and `shell`. | The project `good`. |
-| a function of a tool with no row in its document | A fault of P8 for `go`, and 15 faults in all. | The project `good`. |
-| an exception excuses a long line, and an exception that excuses nothing | Only the exception of P3 is a fault. | The project `bad`. |
-| the tools of the template | No fault in the Python files of the template. | The project `bad`. |
+| `longer` | 121 columns are accepted. |
+| `more-lines` | 41 lines are accepted. |
+| `after-code` | An import can come after the code. |
+| `inner-import` | The fault has a different text. |
+| `system-code` | A test of the system is code. |
+| `each-if` | Each `if` can hold imports. |
+| `star` | An import of `*` is accepted. |
+| `any-order` | Each order is accepted. |
+| `one-library` | All modules are 1 group. |
+| `function-name` | Each name of a function is accepted. |
+| `special-name` | `__init__` is a fault. |
+| `class-name` | Each name of a class is accepted. |
+| `argument-name` | Each name of an argument is accepted. |
+| `module-name` | Each name of a module is accepted. |
+| `no-shadow` | A variable can take each name. |
+| `import-shadow` | Only the names of functions and classes count. |
+| `argument-shadow` | An argument can take each name. |
+| `bare-except` | `except:` is accepted. |
+| `shell` | `shell` is accepted. |
+| `encoding` | A call needs no encoding. |
+| `binary` | A mode with `b` needs an encoding. |
+| `own-open` | `path.open()` is read as `open`. |
+| `no-twin` | 2 files can have the same function. |
+| `each-role` | `main` of 2 files is a fault. |
+| `no-row` | A function needs no row. |
+| `no-document` | A tool with no document has a fault for each function. |
+| `no-excuse` | No exception is read. |
+| `any-rule` | An exception excuses each rule. |
+| `no-stale` | An exception can excuse nothing. |
+| `one-place` | Only `tools` is read. |
+| `each-place` | Each Python file is read. |
+| `turned` | The faults are in the opposite order. |
+| `not-in-check` | `check` does not run `python_style.py`. |
