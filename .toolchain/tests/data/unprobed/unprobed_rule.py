@@ -13,6 +13,7 @@ sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
 import digests
+import guard
 
 TOOL, BRANCHES, SCAN = ('.toolchain/tools/%s.py' % name for name in ('unprobed', 'branches', 'scan'))
 IF, BRANCH = 'int f%d(int x) { if (x) { return 1; } return 0; }\n', '(func (block local.get 0 %s))\n'
@@ -294,4 +295,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()

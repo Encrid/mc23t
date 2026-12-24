@@ -20,6 +20,7 @@ sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
 import digests
+import guard
 
 DIGEST, OTHER, HOME = 'd' * 64, 'e' * 64, 'home'
 STATES = ('none', 'whole', 'whole', 'stamped', 'half', 'short', 'other', 'broken')
@@ -221,7 +222,7 @@ class Run:
 
     def ends(self):
         self.thread.join(20)
-        return [self.end] + (self.child.ends() if self.child else [])
+        return [self.end or ('is not at its end after', '20 s')] + (self.child.ends() if self.child else [])
 
 
 LOCAL = threading.local()
@@ -283,7 +284,9 @@ def judged(world, ends, one):
             faults.append('the run %d %s' % (number, ' '.join(map(str, end))))
     stuck = one['held'] == 1000 and any(end[0] == 'stops' for end in ends)
     left = sorted(path.name for path in world.folder.parent.iterdir() if path.name not in ('one', 'one.lock'))
-    whole = digests.gave(world.whole())
+    whole = world.whole()
+    if any(end[0] == 'gives' for end in ends):
+        digests.gave(whole)
     if not stuck and not whole:
         faults.append('the last folder is not whole')
     if not stuck and not dead and left:
@@ -370,4 +373,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()

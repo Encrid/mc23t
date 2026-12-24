@@ -13,6 +13,7 @@ sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
 import digests
+import guard
 
 TOOL, CHECK = '.toolchain/tools/copied.py', '.toolchain/tools/check.py'
 HEAD = '# The header of a copy, year %d\n#\n# Its license.\n'
@@ -279,4 +280,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()

@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
+import guard
 
 MASK = (1 << 64) - 1
 NAMES = ('ann', 'bob', 'cy', 'dee')
@@ -157,4 +158,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded()
     main()

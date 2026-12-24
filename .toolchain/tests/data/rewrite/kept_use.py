@@ -14,6 +14,7 @@ sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
 import digests
+import guard
 
 REWRITE = '.toolchain/tools/rewrite.py'
 NAMES = ('open_it', 'close_it', 'read_it', 'write_it', 'told')
@@ -212,4 +213,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()

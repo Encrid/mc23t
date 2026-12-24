@@ -4,6 +4,8 @@
 import runs
 from runs import chance, pick, reached
 
+import guard
+
 # The rule of the needed artifacts. Each seed draws a graph: programs, tests, libraries and headers, of which each can
 # name others, with variants. It also draws the uses of the picked cases, which name an artifact by its file or by its
 # name, as an argument or inside a text. The rule: needed_only keeps each artifact that is not a program, each program
@@ -78,4 +80,5 @@ def tried(space, draw, reach):
 
 
 if __name__ == '__main__':
+    guard.guarded()
     runs.main(CUTS, {'the needed artifacts': tried})

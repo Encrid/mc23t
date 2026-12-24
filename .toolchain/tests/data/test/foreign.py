@@ -5,6 +5,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import guard
+
 CUTS = {'refused': ('build.ready(args, not args.built)', 'build.ready(args, True)'),
         'no-trees': ('build.made(needed_only(config, values, uses) if uses else config, values, rewrite.tree(values, run))',
                      '[(\'failed\', [Path(\'failed\')])]'),
@@ -47,6 +51,7 @@ def cut_run(tools, mode, argv):
 def main():
     if sys.argv[1] == 'run':
         return cut_run(Path(sys.argv[2]), sys.argv[3], sys.argv[4:])
+    guard.guarded(sys.argv[3])
     root, project, out, picked = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), sys.argv[4:]
     tools = root / '.toolchain' / 'tools'
     sys.path.insert(0, str(tools))

@@ -6,6 +6,10 @@ import sys
 import types
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import guard
+
 CUTS = {'kept': ('', ''), 'own-folder': ('    out = build / FOLDER\n', '    out = build / FOLDER / part\n'),
         'left-files': ('    shutil.rmtree(out, ignore_errors=True)\n    out.mkdir(parents=True)\n',
                        '    out.mkdir(parents=True, exist_ok=True)\n')}
@@ -34,6 +38,8 @@ def main():
             seen.append((out, sorted(one.name for one in out.iterdir())))
             (out / 'made.a').write_text('', encoding='utf-8')
             return subprocess.CompletedProcess(command, 0, '', '')
+        # Windows makes no junction for a program with the guard, and the rule needs only the name.
+        parts.link, parts.unlink = lambda source, place: place.mkdir(), Path.rmdir
         parts.subprocess = types.SimpleNamespace(run=packed)
         for part in ('a', 'b', 'c'):
             parts.alone(project, build, 'x86_64-linux-gnu', part)
@@ -45,4 +51,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()

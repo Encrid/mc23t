@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import digests
+import guard
 import rules
 
 # The frame of a rule on 1 tool of check: each generated project states its files, the whole report of the tool and the
@@ -58,6 +59,7 @@ def run_mode(name, tool, check, made, work, cut):
 
 def main(name, project, cuts, count=24):
     # The arguments of the program: the root, the file of the seeds and the folder of the case.
+    guard.guarded(sys.argv[3])
     root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
     finder, told, made, rules.CUTS = rules.Tools(root / '.toolchain' / 'tools'), {}, [], cuts

@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
 import digests
+import guard
 
 SHARED, LOCKS = '.toolchain/tools/shared.py', '.toolchain/tools/locks.py'
 NAMES = ('TMP', 'TEMP', 'TMPDIR', 'ZIG_GLOBAL_CACHE_DIR', 'ZIG_LOCAL_CACHE_DIR')
@@ -108,7 +109,8 @@ def environment_of(one, item):
 
 
 def installed(root, item, texts):
-    for name in ('user', 'home'):
+    # Python takes the last folder when no variable names a folder that is there. Without it, it writes into Windows.
+    for name in ('user', 'home', 'home/AppData/Local/Temp'):
         (item['base'] / name).mkdir(parents=True, exist_ok=True)
     for one in item['trees']:
         files = {name: texts.get(name) or (root / name).read_text(encoding='utf-8')
@@ -213,4 +215,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()

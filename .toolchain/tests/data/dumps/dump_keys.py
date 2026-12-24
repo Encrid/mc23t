@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
+import guard
 
 STUB = '''import os, sys, uuid
 with open('%s.%s' % (os.environ['STUB_COUNT'], uuid.uuid4().hex), 'w', encoding='utf-8') as out:
@@ -638,4 +639,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[2])
     main()

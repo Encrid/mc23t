@@ -12,6 +12,8 @@ from pathlib import Path
 import runs
 from runs import chance, pick, reached
 
+import guard
+
 TARGETS = {'x86_64-windows-gnu': ('.exe', '.dll'), 'x86_64-linux-gnu': ('', '.so'), 'aarch64-macos': ('', '.dylib')}
 FOLDERS, NAMES = ('', '', 'mods', 'pkg/x', '../beyond'), ('a', 'b', 'c', 'd', 'e', 'f')
 PLACES = itertools.count()
@@ -150,4 +152,5 @@ def tried_stale(space, draw, reach):
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     runs.main(CUTS, {'the old outputs': tried_stale})

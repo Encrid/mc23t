@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
+import guard
 
 MASK = (1 << 64) - 1
 NEW = chr(10)
@@ -250,4 +251,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded()
     main()

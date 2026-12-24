@@ -7,6 +7,8 @@ from pathlib import Path
 import runs
 from runs import chance, pick, reached
 
+import guard
+
 WORDS, FAULTS, STYLES = ('Ada', 'Bob', 'Eve'), ('disk', 'heap', 'link'), ('whole', 'part', 'late', 'long')
 ENDS = ('calm',) * 20 + ('late', 'wrote', 'bad', 'crash', 'kill')
 CODES = {'calm': 0, 'late': None, 'wrote': 0, 'bad': 1, 'crash': 139, 'kill': 143}
@@ -377,4 +379,5 @@ RULES = {'the verdicts of a table': often(tried_table), 'the verdict of a case':
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     runs.main(CUTS, RULES)

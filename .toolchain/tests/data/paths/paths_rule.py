@@ -11,6 +11,7 @@ sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
 import digests
+import guard
 
 TOOL, CHECK = '.toolchain/tools/paths.py', '.toolchain/tools/check.py'
 TAR = '.toolchain/tools/ci_setup.py'
@@ -325,4 +326,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()

@@ -77,6 +77,15 @@ A row that reaches a line does not always check it. The matrix shows which row c
 3. Run `python project.py clean` before a full run, because a stale object gives a false result.
 4. Run the rows on each mutant, and write down the rows that fail.
 
+Run a program with a fault only where the system refuses its writes outside of its own folder. This holds for each mutant, and for each false input that cuts the text of a tool.
+The reason: a mutant can do what the code never does. A mutant gave a wrong path to a call that removes a file, and `.git` of the worktree was gone.
+A check in the code does not help, because the mutant can be that check.
+
+- On Windows, give the program the low integrity level: `icacls <program> /setintegritylevel Low`. Give the same level to its folder, which is new, empty and outside of each worktree.
+- In a rule program in Python, call `guarded` of `.toolchain/tests/data/shared/guard.py` first: `.toolchain/tests/docs/guard.toml.md`.
+- Before the first mutant, prove it: a write beside the folder must fail, and a write in it must work.
+- On a different system, run it only on a machine that is thrown away after the job, such as a runner of the CI.
+
 | What fails on the mutant | What to do |
 | --- | --- |
 | A rule | Nothing. The rule checks this line. |
@@ -169,7 +178,7 @@ Each case, and each row of a table, is a rule or states its `kind`. `check` refu
 | `message` | The exact text of a message. |
 | `format` | The format of a file. |
 | `wire` | The bytes of a wire. |
-| `code` | The code of a result. |
+| `code` | What compiled code does, such as its result, its stop or its loads. |
 | `whole` | A case of the whole, from end to end. |
 
 A row of the kind `whole` also states `catches`: the fault that it catches, and that no rule of a part can see.
@@ -200,11 +209,12 @@ The program writes a line `inputs: ` with 1 digest for each seed, for example `i
 The program makes it where the tested code takes the input or gives its answer, and never in the generator.
 If the code gives no answer for a seed, for example because its module does not load, the digest of that seed is 0.
 
-`test` refuses a digest of 0, and the digest of no bytes. Thus 0 can mean only that the seed made nothing.
+`test` refuses a digest of 0, and the digest that SHA-256, MD5 and FNV-1a give for no bytes. Thus 0 can mean only that the seed made nothing.
 A hash that starts at 0 can give 0 for real values too, so the hash must start at a number that is not 0.
 
 A digest must not hold the seed, the folder of the case, a time or the address of an object. Else 2 seeds with the same input get different digests.
 To prove it, change a copy so that the generator draws the same for each seed. Then all digests of a line must be equal, and the case must fail.
+Only an input whose kind comes from the number of the seed differs then. Its row must also claim the reach of each kind.
 
 A sweep writes 1 digest for each turn: a hash of the name and the number of the call that it refused.
 

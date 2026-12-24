@@ -13,6 +13,7 @@ import types
 from pathlib import Path
 
 import digests
+import guard
 
 MASK = (1 << 64) - 1
 LOCAL = '.toolchain/config/toolchain.local.toml'
@@ -595,7 +596,7 @@ def lines_of(mods, group, given, seeds, work, texts, root):
         every = sorted({path for _, paths in drawn_paths for path in paths})
         done = subprocess.run(['git', '-C', str(repo), 'check-ignore', '--stdin'], capture_output=True,
                               input=('\n'.join(every) + '\n').encode('utf-8'))
-        ignored = set(done.stdout.decode('utf-8').split())
+        ignored = set(done.stdout.decode('utf-8').split()) if done.returncode < 2 else None
     else:
         every = sorted({path for _, paths in drawn_paths for path in paths})
         layout = __import__('layout')
@@ -613,9 +614,10 @@ def lines_of(mods, group, given, seeds, work, texts, root):
                 kind = 'fault' if machine else 'clean'
             else:
                 hit = machine and len(parts) == 3 and parts[:2] == ('.toolchain', 'config')
-                got, want = path in ignored, hit
+                got, want = None if ignored is None else path in ignored, hit
                 kind = 'ignored' if hit else 'deep' if machine and parts[:2] == ('.toolchain', 'config') else 'kept'
-            digests.gave(got)
+            if got is not None and (group == 'ignore' or got[0] != 'crashes'):
+                digests.gave(got)
             if got != want:
                 failed.add(seed)
                 print('seed %d: the %s: %s gives %r, not %r' % (seed, group, path, got, want))
@@ -853,7 +855,8 @@ def repositories(mods, group, given, seeds, work, texts):
         folder.mkdir(parents=True, exist_ok=True)
         got = once(asked, deep, lambda: stopped(shared.repository, folder))
         digests.at(seed)
-        digests.gave(got)
+        if got[0] != 'crashes':
+            digests.gave(got)
         real, shared.shutil = shared.shutil, types.SimpleNamespace(which=lambda name: None)
         nogit = stopped(shared.repository, folder)
         shared.shutil = real
@@ -903,4 +906,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()

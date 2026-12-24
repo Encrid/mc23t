@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
+import guard
 
 MASK = (1 << 64) - 1
 PLACES = ('src', 'src/x', 'include', 'include/y')
@@ -139,4 +140,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[4])
     main()

@@ -14,6 +14,7 @@ import oracle
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
+import guard
 
 # The rule of the key of a compile: for a drawn project of sources, headers, macros and -D flags, and a drawn copy
 # of it in a tree with a changed source, and in half of the seeds a changed header too, the command that shaped of
@@ -194,4 +195,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[4], Path(sys.argv[5]) / 'shape')
     main()

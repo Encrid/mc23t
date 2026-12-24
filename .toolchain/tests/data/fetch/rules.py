@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
+import guard
 
 MASK = (1 << 64) - 1
 WORDS = ('alpha', 'beta', 'gamma', 'delta', '', 'zeta')
@@ -466,7 +467,7 @@ def source_kinds(sample, state, fetching, made):
 def sources(space, draw, where, number):
     fresh(where)
     forced = {1: 'top', 2: 'maker'}.get(number)
-    config, values, sample, kinds = source_sample(draw, where, where.parent.parent / 'archives', forced)
+    config, values, sample, kinds = source_sample(draw, where, where.parent / 'archives', forced)
     state = prior(draw, sample, kinds, forced)
     fetching = forced is not None or next(draw) % 4 != 0
     kinds |= source_kinds(sample, state, fetching, config['source'][0]['patches'])
@@ -994,4 +995,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()

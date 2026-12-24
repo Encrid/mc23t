@@ -19,6 +19,7 @@ import oracle
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
+import guard
 
 # The rule of the key of a tree. For drawn pairs of dump commands, the compiler is the oracle: zig cc -E of the
 # 2 commands, with the line markers that the tree reads. kept_tree of rewrite.py keeps the tree of the first job, and
@@ -595,4 +596,5 @@ def told(mode, seeds, failed, failing, reach):
     print('the key rule, %s: breaks a promise: %s' % (mode, 'yes' if counts['promise'] else 'no'))
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[4], Path(sys.argv[5]) / 'keys')
     main()

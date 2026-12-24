@@ -16,6 +16,7 @@ sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
 import digests
+import guard
 
 REWRITE, SCAN = '.toolchain/tools/rewrite.py', '.toolchain/tools/scan.py'
 SAID = ('src/a.c:3:1: error: no type', 'error: FileNotFound', 'lib/a.h:9:2: error: FileNotFound', 'src/a.c:4:2: note: here',
@@ -230,4 +231,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()
