@@ -345,10 +345,10 @@ def precompiled(store, home):
     if kept.is_file():
         shutil.copyfile(kept, home / 'pre.pch')
         return
-    subprocess.run([store['zig'], 'cc'] + TARGET + ['-x', 'c-header', 'pre.h', '-o', 'pre.pch'], cwd=home,
-                   capture_output=True, env=dict(os.environ, ZIG_LOCAL_CACHE_DIR=str(kept.parent.parent / 'zig-cache')))
+    done = subprocess.run([store['zig'], 'cc'] + TARGET + ['-x', 'c-header', 'pre.h', '-o', 'pre.pch'], cwd=home,
+                          capture_output=True, text=True, env=oracle.with_caches(store))
     if not (home / 'pre.pch').is_file():
-        return
+        sys.exit('key_rule.py: zig cc made no pre.pch: %s' % done.stderr.strip())
     kept.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile('wb', dir=kept.parent, suffix='.part', delete=False) as out:
         out.write((home / 'pre.pch').read_bytes())

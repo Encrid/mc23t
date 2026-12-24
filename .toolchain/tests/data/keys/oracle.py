@@ -47,6 +47,13 @@ def read_text(path):
         return None
 
 
+def with_caches(store):
+    # The caches of zig are outside the home, so the files of the home are only the files of the job. They are in the
+    # folder of the store, because the guard refuses each write into the cache of the user and of the build.
+    return dict(os.environ, **{'ZIG_%s_CACHE_DIR' % kind: str(store['folder'].parent / 'zig-cache' / kind)
+                               for kind in ('LOCAL', 'GLOBAL')})
+
+
 def stored(store, home, words, argv):
     # words is the command of the digest, and argv is the command of zig. A text holds the place of the job as a
     # mark, so 2 places of 1 job give 1 text.
@@ -56,9 +63,8 @@ def stored(store, home, words, argv):
         for form, mark in reversed(home_forms(home)):
             text = text.replace(mark, form)
         return store['clean'](text), 'read'
-    # The local cache of zig is outside the home, so the files of the home are only the files of the job.
     done = subprocess.run([store['zig'], 'cc'] + argv, cwd=home, capture_output=True, text=True,
-                          env=dict(os.environ, ZIG_LOCAL_CACHE_DIR=str(store['folder'].parent / 'zig-cache')))
+                          env=with_caches(store))
     # A failed run of zig is a fault of the row, and the store keeps no text of it.
     if done.returncode != 0:
         return 'error: ' + done.stderr, 'ran'
