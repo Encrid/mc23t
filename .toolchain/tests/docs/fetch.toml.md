@@ -56,6 +56,7 @@ Some inputs come from the number of the input, not from the seed, so a rare kind
 
 `rules.py` makes 32 inputs for each seed: 1 to 3 files, each of 3 to 12 lines, with or without a new line at its end.
 Each file gets 1 to 3 hunks in the form of `git diff`. A hunk has up to 2 lines of context before and after, up to 3 old lines and up to 3 new lines.
+At times a hunk has its new lines before its old lines, as a different tool can write it.
 At times a hunk has no old line, as `git diff -U0` writes an insert. The count of a header is left out for 1 line, as git does.
 At times the patch adds the new line at the end of a file, or removes it. Then a hunk changes the last line.
 A side of a hunk that ends at the last line of a file with no new line gets the line `\ No newline at end of file`.
@@ -79,6 +80,7 @@ The files of the parts before it are patched, and that file and the files after 
 | `insert-start` | A hunk with an old count of 0 starts 1 line too early. | `insert` |
 | `no-end` | The markers of no new line change no file. | `newline-add`, `newline-drop` |
 | `no-marker-skip` | A marker is read as a line of another form. | `marker-mid` |
+| `one-end` | A marker of the new lines counts only if no marker comes after it. | `plus-first` |
 | `no-blank` | An empty line is not a line of the hunk. | `blank` |
 | `no-whole` | No check that a hunk has all its lines. | `truncated` |
 
@@ -88,6 +90,7 @@ The files of the parts before it are patched, and that file and the files after 
 The `top` of the source is that folder, or no `top`, or `{top}`, or `{place}`, which is `{target}`, at times with a folder `pkg` in it. The address is `a.zip`, or the `file:` address of it.
 The `sha256` of the source is the digest, or at times `{digest}`. At times the digest is wrong.
 The source has 0 to 2 patches that apply to the files of the archive. At times its `top` is a folder that the archive does not have.
+A patch can take the last line end of a file away, and the next patch then starts from that text. At times the source has a key that is not known.
 The folder of the source holds nothing, or a file and `fetched.txt` with the stamp or with a different stamp. At times the run does not fetch.
 Input 1 has a `top` that the archive does not have, and input 2 has a wrong digest. Both fetch into an empty folder.
 `archive_folder` gives the folder `archives` of the case. Its own rule checks it.
@@ -108,7 +111,8 @@ With a folder for each target, a run for another target that does not fetch then
 | `no-top-stamp` | The stamp does not hold the `top` folder of a patched source. | `target-patched` |
 | `last-top-stamp` | The stamp holds only the last part of the `top` folder. | `inner-patched` |
 | `tree-value` | `{<name>}` is the `into` folder. | `target` |
-| `no-patches` | No patch is applied. | `patched` |
+| `no-patches` | No patch is applied. | `patched`, `patched-with-no-line-end` |
+| `no-known` | No check of the keys of a source. | `unknown-key` |
 | `no-expand-sha256` | No variable in `sha256` is expanded. | `digest-variable` |
 | `no-expand-top` | No variable in `top` is expanded for the folder. | `top-variable` |
 | `no-maker` | No check of the digest of a download. | `maker` |
@@ -198,6 +202,9 @@ Input 1 has a good zig that writes a different version. The rule starts no zig: 
 The rule, as *zig* and *LLVM* tell: `zig_found` gives zig only with a pinned digest, the program in a folder of the folder, and the pinned version.
 `llvm_found` gives the folder of `clang` only with the pinned digest.
 
+Then the rule starts `main` with a stand-in for each step, with or without `--llvm`, and with a program that is there or not.
+The rule: `--llvm` gets LLVM and does no more. Else `main` gets zig, and then the sources, the dependencies and the hook. A target that is not there stops it after zig.
+
 | Mode of the false input | Cut | Kinds |
 | --- | --- | --- |
 | `zig-no-stamp` | `zig_found` takes a folder with no `fetched.txt`. | `zig-none` |
@@ -208,14 +215,18 @@ The rule, as *zig* and *LLVM* tell: `zig_found` gives zig only with a pinned dig
 | `llvm-no-stamp` | `llvm_found` takes a folder with no `fetched.txt`. | `llvm-none` |
 | `llvm-other-digest` | `llvm_found` takes any digest in `fetched.txt`. | `llvm-other` |
 | `llvm-never` | `llvm_found` gives nothing. | `llvm-found` |
+| `no-llvm` | `fetch --llvm` does the work of `fetch`. | `start-llvm` |
+| `no-zig-fetch` | `fetch` gets no zig. | `start-zig` |
 | `llvm-missing` | `llvm_found` gives the folder also with no `clang`. | `llvm-missing` |
 
 ### placed
 
 The program is `placed.py`. It makes 24 inputs for each seed: zig in a zip or LLVM in a tar archive, the state of its folder, and 1 to 3 runs of `fetch`.
 The folder is not there, whole with or without `fetched.txt`, without 1 file, with 1 file that is too short, or of a different version. Or it is broken: `zig` has other bytes, or the link `clang` is not there.
+The archive also has an entry for each of 3 folders, and 1 of them is empty. No state of the folder has that empty folder.
 Each line of `fetch.py` that a run starts is 1 step. A run starts the next run at a drawn step, and 1 run in 3 dies at a drawn step.
 A run that waits for the lock gives the turn back. The rule starts 1 more run at the end, which does not die.
+After a step, the rule reads the folder file by file. A lock of the rule stops each new name of a folder during such a read.
 The system refuses the first 0, 1, 3 or 1000 renames of a folder. A run dies only between 2 lines of `fetch.py`, so the rule makes no archive that is half unpacked.
 The rule uses no network, no zig and no real time: stubs give the archive, the version and the clock.
 
@@ -240,6 +251,8 @@ These must be true at the end:
 | `no-size` | `is_whole` compares no size. | `the folder short` |
 | `any-folder` | `is_whole` asks only if the folder is there. | `the folder half` |
 | `no-links` | `packed_files` leaves out the links. | `the tool llvm` |
+| `zip-folders` | `is_whole` looks for a file for each folder of a zip. | `the tool zig` |
+| `tar-folders` | `is_whole` also wants the empty folder of a tar. | `the tool llvm` |
 | `stamp-only` | A folder with the right sizes stays, also with no pinned program. | `the folder broken` |
 | `every-file` | `is_whole` also wants the files that `keep` does not match. | `the tool llvm` |
 | `asks-again` | A run that waited does not look for the program again. | `2 runs` |
