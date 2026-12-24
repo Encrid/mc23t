@@ -151,12 +151,12 @@ def block_faults(lines, first):
         try:
             if top[0] == 'TYPE' and head not in ('DECLARE', 'ENDTYPE'):
                 found.append((n, 'a TYPE holds only DECLARE lines'))
-            elif top[0] in ('CASE', 'OTHERWISE') and head != 'ENDCASE':
-                if top[0] == 'OTHERWISE':
+            elif top[0] == 'CASE' and head != 'ENDCASE':
+                if 'OTHERWISE' in top[1]:
                     found.append((n, 'a clause after OTHERWISE'))
                 need(clause(t) == len(t), 0)
                 if head == 'OTHERWISE':
-                    top[0] = 'OTHERWISE'
+                    top[1] = {'ENDCASE', 'OTHERWISE'}
             else:
                 need(statement(t) == len(t), 0)
         except ValueError:
