@@ -203,7 +203,7 @@ def tried_reverse(space, draw, reach):
 
     def run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order):
         starts.append(list(order))
-        mine = {'root': '.', space['MEANT']: {}, space['WROTE']: []}
+        mine = {'root': '.', space['MEANT']: {}, space['WROTE']: [], space['RAN']: ['program'], space['CRASHES']: False}
         return [([(0, program(kind, [case['rows'][at]['in'] for at in order]))], [case['claims']], mine)] * count
     space['run_copies'] = run_copies
     back = program(kind, ins[::-1]).split('\n')[1::3][::-1]
