@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import functools
+import hashlib
 import importlib.abc
 import importlib.util
 import sys
@@ -43,8 +44,8 @@ CUTS = {'no-ascii': (CO, "    found = [] if unicode else [(n, 'a character that 
         'no-new-text': (CO, '% (m.group(), new) if new else', '% (m.group(), new) if True else'),
         'no-lookbehind': (CO, r"r'(?<!\w)%s *\('", r"r'%s *\('"),
         'no-space': (CO, r"r'(?<!\w)%s *\('", r"r'(?<!\w)%s\('"),
-        'no-worded': (CO, "    worded = [path for path in paths if not path.startswith('.toolchain/')]",
-                      '    worded = paths'),
+        'no-worded': (CO, "    worded = ours(root, ('.toolchain/',))", '    worded = ours(root, ())'),
+        'unworded-tests': (CO, "    worded = ours(root, ('.toolchain/',))", "    worded = ours(root, ('tests/', '.toolchain/'))"),
         'no-unicode': (CO, "    unicode = set(files(root, settings.get('check', {}).get('unicode', [])))",
                        '    unicode = set()'),
         'no-cases': (CO, '    cases = case_files(root, settings)\n', '    cases = []\n'),
@@ -472,7 +473,8 @@ def project_wanted(base, spec):
         return 'stops', '[check] refuse: %s/build/third_party/gaps/gaps.txt is not there' % base.as_posix()
     if cases == '../elsewhere':
         return 'stops', '[test] cases names ../elsewhere, which is outside the project'
-    found = ["docs/a.md:3: 'utilise' is retired: write 'use'"] if retired else []
+    found = ["tests/c.md:3: 'utilise' is retired: write 'use'"]
+    found += ["docs/a.md:3: 'utilise' is retired: write 'use'"] if retired else []
     found += ['docs/a.md:3: a character that is not ASCII'] if wide and not unicode else []
     found += ["vendor/d.md:3: 'utilise' is retired: write 'use'", 'vendor/d.md:3: a character that is not ASCII'] \
         if not ignore else []
@@ -551,6 +553,9 @@ def main():
             lines = ['the forced %s: %s' % (group, fault) for fault in faults or []]
             lines += ['the reach of %s: %d' % (kind, reach[kind]) for kind in sorted(reach)]
             lines += [] if faults is None else ['the forced %s: %d faults' % (group, len(faults))]
+            if group == 'project':
+                lines.append('inputs: ' + ' '.join(hashlib.sha256(repr(
+                    [spec for mine, _, spec in given['projects'] if mine == seed]).encode()).hexdigest()[:16] for seed in seeds))
             kept[key] = lines + ['the %s: %d seeds, %d fail' % (group, len(seeds), failed)]
         print('\n'.join(kept[key]))
         print('row %d done' % number, flush=True)
