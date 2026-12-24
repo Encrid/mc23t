@@ -4,6 +4,7 @@
 import contextlib
 import hashlib
 import io
+import subprocess
 import sys
 import types
 from pathlib import Path
@@ -13,13 +14,14 @@ sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
 
-TOOL, BRANCHES, REWRITE = ('.toolchain/tools/%s.py' % name for name in ('unprobed', 'branches', 'rewrite'))
+TOOL, BRANCHES, SCAN = ('.toolchain/tools/%s.py' % name for name in ('unprobed', 'branches', 'scan'))
 IF, BRANCH = 'int f%d(int x) { if (x) { return 1; } return 0; }\n', '(func (block local.get 0 %s))\n'
 CONDITIONS = {'if': IF, 'while': 'int f%d(int x) { while (x) { x--; } return 0; }\n',
               'for': 'int f%d(int x) { for (;x;) { x--; } return 0; }\n',
               'switch': 'int f%d(int x) { switch (x) { default: return 0; } }\n',
               'and': 'int f%d(int x) { return x && g(); }\n', 'or': 'int f%d(int x) { return x || g(); }\n',
               'ternary': 'int f%d(int x) { return x ? 2 : 3; }\n',
+              'between separators': 'int f%d(int x) { return x > 1\'000 && x < 2\'000; }\n',
               'after a splice': '#define N%d 1 \\\n + 1\nint h(int x) { if (x) { return 1; } return 0; }\n'}
 PLAIN = {'nothing': 'int v%d;\n', 'a comment': '// if (x) or y ? 1 : 2\n/* while (x) */ int v%d;\n',
          'a string': 'const char *t%d = "if (x) && y ?";\n', 'a directive': '#if defined(A) && B > %d\n#endif\nint v;\n',
@@ -39,6 +41,9 @@ CUTS = {'no-headers': (BRANCHES, '    if headers:\n', '    if False:\n'),
         'no-elsewhere': (TOOL, 'missing and missing & elsewhere(config, values)', 'set()'),
         'one-target': (TOOL, 'for name, row in config[\'targets\'].items()\n             if name != here]',
                        'for name, row in list(config[\'targets\'].items())[:2]\n             if name != here]'),
+        'no-ignore': (TOOL, 'if path not in left_out]', 'if path]'),
+        'foreign-ignore': (TOOL, '    every = kept_files(root)', "    every = files(root, [top + '/**/*' for top in KEPT])"),
+        'no-separator': (SCAN, r"|\b[0-9](?:\'?[\w.])*", ''),
         'no-foreign': (TOOL, 'found = set(todo)', 'found = set()'),
         'no-foreign-header': (TOOL, 'found | more, left - more', 'found, left - more'),
         'one-foreign-header': (TOOL, 'todo + sorted(more)', 'todo'),
@@ -89,8 +94,8 @@ def made_file(draw, one, path, headers):
         one['conditions'].add(path)
 
 
-def project(draw):
-    one = {'files': {}, 'includes': {}, 'conditions': set(), 'unknown': set(), 'reached': []}
+def project(draw, place):
+    one = {'left_out': {}, 'files': {}, 'includes': {}, 'conditions': set(), 'unknown': set(), 'reached': []}
     headers = []
     for number in range(2 + next(draw) % 5):
         path = 'include/%s%s%d.h' % (rules.pick(draw, ('', '', 'x/')), ('h', 'sh')[number % 2], number // 2)
@@ -102,10 +107,29 @@ def project(draw):
     for path in names:
         if next(draw) % 5:
             made_file(draw, one, path, headers)
+    if place < 2:
+        stored(draw, one, headers)
     one['here'] = rules.pick(draw, sorted(TARGETS))
     rows = [artifact_of(draw, number) for number in range(2 + next(draw) % 5)]
     one['artifacts'] = [row for row in rows if matched(one, row, row.get('target', one['here']))]
     return one
+
+
+def stored(draw, one, headers):
+    one['conditions'].add('src/two/kept.obj')
+    one['files']['src/two/kept.obj'], one['includes']['src/two/kept.obj'] = 'if (x)', []
+    text = ''.join('#include "%s"\n' % name[8:] for name in headers) + IF % (next(draw) % 90)
+    one['left_out'] = {'src/built/a.cpp': text, 'src/one/b.obj': text, 'include/made.h': text}
+    one['reached'].append('files that git ignores')
+
+
+def written(base, one):
+    rules.written(base, {**one['files'], **one['left_out']})
+    if one['left_out']:
+        (base / '.gitignore').write_text('/src/built/\n*.obj\n/include/made.h\n', encoding='utf-8')
+        for words in (['init', '-q'], ['add', '-f', 'src/two/kept.obj']):
+            subprocess.run(['git', '-C', str(base), *words], check=True)
+    return base
 
 
 def artifact_of(draw, number):
@@ -226,8 +250,8 @@ def main():
     for seed in seeds:
         draw, projects = rules.drawn(seed), []
         for number in range(24):
-            one = project(draw)
-            projects.append((rules.written(work / ('%d-%d' % (seed, number)), one['files']), one))
+            one = project(draw, number)
+            projects.append((written(work / ('%d-%d' % (seed, number)), one), one))
         made.append((seed, projects))
     for number, line in enumerate(sys.stdin, 1):
         mode, out = line.strip(), io.StringIO()

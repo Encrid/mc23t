@@ -39,6 +39,7 @@ NEEDS = ('llvm', 'sanitize')
 SANITIZED = 'x86_64-linux-gnu'
 ANSWER = re.compile(r'row (\d+):')
 DONE = re.compile(r'row (\d+) done')
+DIGEST = re.compile(r'[0-9a-f]{8,}')
 MARK = re.compile(rb'row \d+:')
 SELF = -1
 KILLED = (128 + 1, 128 + 2, 128 + 9, 128 + 15)
@@ -487,13 +488,15 @@ def graded(held, broken):
     return held, 'as written' if held else 'differs'
 
 
-def digests_differ(said):
+def digests_differ(said, seeds=None):
+    count = len(Path(seeds).read_text(encoding='utf-8').split()) if seeds else None
     lines = [line.split()[1:] for line in said.split('\n') if line.startswith('inputs: ')]
-    return bool(lines) and all(len(set(line)) > 1 for line in lines)
+    return bool(lines) and all(len(set(line)) > 1 and count in (None, len(line)) and all(map(DIGEST.fullmatch, line))
+                               for line in lines)
 
 
-def varied(held, broken, claims, said):
-    if held and not broken and any(claim.get('inputs') for claim in claims) and not digests_differ(said):
+def varied(held, broken, claims, said, seeds=None):
+    if held and not broken and any(claim.get('inputs') for claim in claims) and not digests_differ(said, seeds):
         return False, 'differs: its line inputs: must give a digest of the inputs of each seed, and 2 must differ'
     return graded(held, broken)
 
@@ -514,7 +517,7 @@ def judged(config, group, broken, run):
     refused = unclaimed(config, '\n'.join(said for _, said in ends), named_of(claims, mine) + mine[MEANT])
     if refused and not (broken and held):
         return False, (ONLY if broken else UNNAMED) % refused[0], ends
-    return varied(held, broken, claims[:1], ends[0][1]) + (ends,)
+    return varied(held, broken, claims[:1], ends[0][1], mine.get('seeds')) + (ends,)
 
 
 def answered(config, group, broken, run, rows, order):
@@ -553,7 +556,7 @@ def answered(config, group, broken, run, rows, order):
         held = claims_hold(rows[at]['claims'], lacks, code, blocks[place], mine)
         found[at] = (False, (ONLY if flipped_of(broken, at) else UNNAMED) % own[at][0]) \
             if own[at] and not (flipped_of(broken, at) and held) \
-            else varied(held, flipped_of(broken, at), [claims[0], rows[at]['claims']], blocks[place])
+            else varied(held, flipped_of(broken, at), [claims[0], rows[at]['claims']], blocks[place], mine.get('seeds'))
     return found, tail
 
 
@@ -982,6 +985,8 @@ def case_checked(case, path, config):
     known(case, 'case', path)
     known(case.get('false', {}), 'false', path)
     known(case.get('helper', {}), 'helper', path)
+    for use in (case, case.get('false', {})):
+        known(use.get('helper', {}).get('claims', {}), 'claim of a helper', path)
     signals.allowed(case, path)
     signals.allowed(made_false(case), path)
     if not case.get('claims'):

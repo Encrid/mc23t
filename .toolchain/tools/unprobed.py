@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import build
@@ -24,8 +26,18 @@ def has_condition(text):
     return bool(CONDITION.search(STATIC.sub(b' ', LINES.sub(b'', bare))))
 
 
+def kept_files(root):
+    found = files(root, [top + '/**/*' for top in KEPT])
+    if not found or not (root / '.git').exists() or not shutil.which('git'):
+        return found
+    done = subprocess.run(['git', '-C', str(root), 'check-ignore', '-z', '--stdin'], capture_output=True,
+                          input='\0'.join(found).encode())
+    left_out = set(done.stdout.decode().split('\0'))
+    return [path for path in found if path not in left_out]
+
+
 def conditioned(root):
-    return {path for path in files(root, [top + '/**/*' for top in KEPT]) if has_condition((root / path).read_bytes())}
+    return {path for path in kept_files(root) if has_condition((root / path).read_bytes())}
 
 
 def read_by(root, start, folders, memo):
@@ -66,7 +78,7 @@ def tests_reading(root, headers):
 
 
 def foreign(root, missing):
-    every = files(root, [top + '/**/*' for top in KEPT])
+    every = kept_files(root)
     todo, left = [path for path in every if not path.endswith(C)], {path for path in every if path.endswith('.h')}
     found = set(todo)
     while todo:

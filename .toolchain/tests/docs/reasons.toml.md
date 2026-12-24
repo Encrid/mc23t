@@ -9,13 +9,17 @@ Each second project also has the cases of a toolchain, with numbers of their own
 The cases of a project draw each form of a rule, of a near miss and of a `kind`. A case or a row can claim `inputs`, and a case can state `sweep`. A row of the kind `whole` gets a `catches` of 1 form: none, empty, spaces, a number or a text.
 The generator knows the reason of each row, since it chose it. From these, it makes the lines of `.toolchain/docs/reasons.py.md`, *The output*. The rule: `reasons.py` writes these lines, in this order, and no other line. `known` of `shared.py` takes each case, each row and their claims.
 
-For each seed, it also makes a repository with 9 commits. Each one can change the 4 numbers, their file, and a comment with a number. `reasons.py` comes into the project with the second commit, and reads the first number only. The third commit brings the other 3.
+For each seed, it also makes a repository with a line of 9 commits. Each one can change the 4 numbers and their file. `reasons.py` comes into the project with the second commit, and reads the first number only. The third commit brings the other 3.
+A number has 1 of the forms of TOML: `+9`, `0x9`, `1_0`, a quoted key, a dotted key or an inline table. Some files also hold a number in a comment, or in a text of a different table.
+Then come 3 merges. A side branch raises the numbers, and the line lowers them. A merge takes the text of its first parent, that of its second, or numbers of its own. The parents come in a drawn order.
 Each number of the first 5 commits is fixed: 2, 9, 10, none and 1. Thus each seed holds each form of a raised number.
-The rule: with `--commits`, `reasons.py` names each commit that raises a number that its parent checks, the newest first, and no other commit. With no program `git`, it names none.
+The rule: with `--commits`, `reasons.py` names each commit that raises a number above 1 of its parents that checks it, the newest first, and no other commit. With no program `git`, it names none.
 For each seed, it runs `check.py` with stand-ins of the tools: only `commits.py` and `reasons.py` get the range.
 
 For each seed, it also makes 24 tables of 4 answers and gives them to `answered` and `judged` of `test.py`. An answer has 0 to 2 lines of digests, and a claim can state `inputs`.
-The rule: an answer that must hold and claims `inputs` fails, unless it has such a line and each one holds 2 digests that differ.
+A line can hold equal digests, words, digests of 2 digits, a word in place of 1 digest, or 1 digest fewer than the seeds. Half of the tables have the file of their seeds.
+The rule: an answer that must hold and claims `inputs` fails, unless it has such a line. Each line must hold only digests, 2 that differ, and 1 for each seed of the file.
+It also gives `case_checked` cases with a helper. The rule: a helper that claims `inputs` stops the run.
 
 It writes 1 digest of the projects and the history of each seed, as `docs/contributing/tests.md`, *The inputs of a rule* tells. Then it writes `the reach of <kind>: <n>` for each kind of input, then `the reasons: <n> seeds, <n> fail`. A row claims 0 faults and a reach of its kind. Thus a cut that the seeds do not reach fails its row too.
 The input of each row is `kept`, and its false input is a mode that cuts 1 part:
@@ -62,7 +66,6 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `no-own-start` | The commit that brings the settings of the toolchain cannot state a number. |
 | `no-absent` | A commit with no key has no number. |
 | `no-config` | Only `.toolchain/project.toml` is read. |
-| `comments` | A comment can state the number. |
 | `no-git` | `reasons.py` runs git on a machine with no git. |
 | `no-span` | `check.py` gives the range only to `commits.py`. |
 | `no-tool` | `check.py` does not run `reasons.py`. |
@@ -73,3 +76,14 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `no-table-claim` | The claim `inputs` of a table binds no answer. |
 | `no-row-claim` | The claim `inputs` of a row binds no answer. |
 | `no-alone` | The claim `inputs` of a case with no rows binds nothing. |
+| `no-merge` | A merge that changes no file of the numbers by itself is not read. |
+| `no-full` | `git log` leaves out the commits of a side that the merge does not keep. |
+| `first-parent` | Only the first parent counts. |
+| `last-parent` | The largest number of the parents counts. |
+| `every-table` | A number anywhere in the file counts. |
+| `every-word` | Each word is a digest. |
+| `short-digest` | A digest can have 1 digit. |
+| `no-seeds-count` | A line can hold fewer digests than the seeds. |
+| `no-helper` | No key of the claims of a helper is checked. |
+| `no-false-helper` | Only the helper of the true run is checked. |
+| `late-kind` | A wrong `kind` on a case with `seeds` passes. |

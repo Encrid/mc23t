@@ -18,8 +18,12 @@ The table `[copied]` of the configuration lists the copies, for example in the f
 KEPT = "c48b1f8b51f291d726faa51ba2199d0fe751aee5cfa438b8670253b9b39a883b"
 ```
 
-A part is a function, a class or a constant at the top of the file. Its text goes from its first decorator to its last line.
-A name that the file assigns 2 times has both texts, one after the other.
+A part is a function, a class or a constant at the top of the file, also in a block such as `if` or `try`. Its text goes from its first decorator to its last line.
+
+The text of a part has each statement at the top that can change its name, one after the other.
+Such a statement is a second assignment, `+=`, `del`, an import, or a call on the part.
+A block counts as 1 statement. A block that only reads a part still counts for it if it takes an attribute or an item of that part.
+`copied.py` does not see a change from a different file, from `import *` or from `exec`.
 
 A hash is the SHA-256 digest of the text in UTF-8, with `\n` at the end of each line.
 The hash of a file leaves out the lines of comments at its start, because a project can state its own license there.
@@ -53,7 +57,9 @@ It does not follow a name into a different file.
 | --- | --- |
 | `sum_of(text)` | Gives the hash of a text. |
 | `body_of(text)` | Gives the text of a file from its first line that is no comment. |
-| `names_made(node)` | Gives the names that a statement at the top of a file defines. |
+| `places_of(node)` | Gives the targets of an assignment, or else the statement itself. |
+| `names_bound(node)` | Gives the names that a statement at the top of a file binds or deletes. |
+| `names_touched(node)` | Gives the names that a statement at the top of a file can change. The names of an import count, and the base of an attribute or an item. |
 | `parts_of(text)` | Gives the text of each part of a file, and the names that each part reads. |
 | `copy_faults(root, name, listed)` | Gives the faults of 1 entry of the list. |
 | `closed(reads, names)` | Gives the parts `names`, and each part of the file that they read, also through other parts. |

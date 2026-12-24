@@ -182,6 +182,7 @@ It must still name a branch of the code, else it excuses nothing.
 ## Limits
 
 - A probe that runs before the constructor of its file keeps its outcome only if the constructor runs later.
+- A header can have a part that only the macros of a test turn on. If a source of `src` reads the header too, the header gets its probes there. That part then has no probe and no line in the report.
 - The measure uses only the target of this machine and wasm. The files of a different system, for example `src/posix` on Windows, are measured on a machine of that system.
 - A wasm module gives its outcomes only through a host that reads its area. If the process of the host ends before the end of an instance, the outcomes of that instance are lost.
 - A header that two artifacts compile with different macros gets the probes of both.
