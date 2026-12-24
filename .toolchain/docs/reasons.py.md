@@ -54,6 +54,7 @@ These files are `.toolchain/project.toml`, the files of `.toolchain/config`, and
 
 It reads each text as TOML, so each form of a number counts, and a comment or a text does not.
 A commit with a file that is no TOML counts with the numbers of its parents, because `check` cannot read such a file.
+If the range starts directly after such a commit, a number that the first commit of the range raises can give no fault.
 It compares each number in the commit with the smallest number in the parents of that commit. No key counts as 0. Thus a merge cannot bring a larger number back.
 
 A commit can state any number that the `reasons.py` of each of its parents does not know. Thus the commit that brings `reasons.py` into a project also states the first numbers.
