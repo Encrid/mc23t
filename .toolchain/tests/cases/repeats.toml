@@ -1,117 +1,27 @@
 [[case]]
-name = "a passage of 8 shared words"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/docs/a.md" = "# a\n\nOne two three four five six seven eight.\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n" }
-claims = { status = 1, has = ["docs/a.md:3, docs/b.md:3: one two three four five six seven eight"] }
-false = { files = { "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven nine.\n" } }
-
-[[case]]
-name = "a passage of 7 shared words"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/docs/a.md" = "# a\n\nOne two three four five six seven.\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven.\n" }
-claims = { status = 0, line = ["no fault in 2 documents"] }
-false = { files = { "{case}/p/docs/a.md" = "# a\n\nOne two three four five six seven eight.\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n" } }
-
-[[case]]
-name = "a passage in 2 sentences of one document"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/docs/a.md" = "# a\n\nOne two three four five six seven eight nine.\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n\nTwo three four five six seven eight nine.\n" }
-claims = { status = 1, has = ["docs/a.md:3, docs/b.md:3, docs/b.md:5: one two three four five six seven eight nine"] }
-false = { files = { "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven ten.\n\nTwo three four five six seven eight ten.\n" } }
-
-[[case]]
-name = "a passage that a third document holds in part"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/docs/a.md" = "# a\n\nOne two three four five six seven eight nine.\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight nine.\n", "{case}/p/docs/c.md" = "# c\n\nTwo three four five six seven eight nine.\n" }
-claims = { status = 1, has = ["docs/a.md:3, docs/b.md:3, docs/c.md:3: one two three four five six seven eight nine"] }
-false = { files = { "{case}/p/docs/c.md" = "# c\n\nTwo three four five six seven eight ten.\n" } }
-
-[[case]]
-name = "a passage across 2 sentences"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/docs/a.md" = "# a\n\nOne two three four. Five six seven eight.\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n" }
-claims = { status = 0, line = ["no fault in 2 documents"] }
-false = { files = { "{case}/p/docs/a.md" = "# a\n\nOne two three four five six seven eight.\n" } }
-
-[[case]]
-name = "a passage across 2 cells"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/docs/a.md" = "# a\n\n| One two three four | five six seven eight |\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n" }
-claims = { status = 0, line = ["no fault in 2 documents"] }
-false = { files = { "{case}/p/docs/a.md" = "# a\n\n| One two three four five six seven eight |\n" } }
-
-[[case]]
-name = "a passage in a fenced block"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/docs/a.md" = "# a\n\n```text\none two three four five six seven eight\n```\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n" }
-claims = { status = 0, line = ["no fault in 2 documents"] }
-false = { files = { "{case}/p/docs/a.md" = "# a\n\none two three four five six seven eight\n" } }
-
-[[case]]
-name = "2 quotes that share 8 words"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/docs/a.md" = "# a\n\n- `one two three four five six seven eight nine`\n", "{case}/p/docs/b.md" = "# b\n\n- `one two three four five six seven eight ten`\n" }
-claims = { status = 0, line = ["no fault in 2 documents"] }
-false = { files = { "{case}/p/docs/b.md" = "# b\n\n- `one two three four five six seven eight nine`\n" } }
-
-[[case]]
-name = "a sentence that repeats a quote"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/docs/a.md" = "# a\n\n- `one two three four five six seven eight nine`\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n" }
-claims = { status = 1, has = ["docs/a.md:3, docs/b.md:3: one two three four five six seven eight"] }
-false = { files = { "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven nine.\n" } }
-
-[[case]]
-name = "a citation in 2 documents"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/docs/a.md" = "# a\n\nRead `docs/c.md`, *The use of the tool in each case*.\n", "{case}/p/docs/b.md" = "# b\n\nRead `docs/c.md`, *The use of the tool in each case*.\n" }
-claims = { status = 0, line = ["no fault in 2 documents"] }
-false = { files = { "{case}/p/docs/a.md" = "# a\n\nRead docs/c.md, the use of the tool in each case.\n", "{case}/p/docs/b.md" = "# b\n\nRead docs/c.md, the use of the tool in each case.\n" } }
-
-[[case]]
-name = "a passage of 2 scopes"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/docs/a.md" = "# a\n\nOne two three four five six seven eight.\n", "{case}/p/.toolchain/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n" }
-claims = { status = 0, line = ["no fault in 2 documents"] }
-false = { files = { "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n" } }
-
-[[case]]
-name = "a passage that an exception excuses"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/.toolchain/config/checks.toml" = "[[repeats.exception]]\nrule = \"repeats\"\npath = \"docs/[ab].md\"\nwhy = \"A reason.\"\n", "{case}/p/docs/a.md" = "# a\n\nOne two three four five six seven eight.\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n" }
-claims = { status = 0, line = ["no fault in 2 documents"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/.toolchain/config/checks.toml" = "", "{case}/p/docs/c.md" = "# c\n\nOne two three four five six seven eight.\n" } }
-
-[[case]]
-name = "a passage of an exception and a third document"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/.toolchain/config/checks.toml" = "[[repeats.exception]]\nrule = \"repeats\"\npath = \"docs/[ab].md\"\nwhy = \"A reason.\"\n", "{case}/p/docs/a.md" = "# a\n\nOne two three four five six seven eight.\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n", "{case}/p/docs/c.md" = "# c\n\nOne two three four five six seven eight.\n" }
-claims = { status = 1, has = ["docs/a.md:3, docs/b.md:3, docs/c.md:3: one two three four five six seven eight"] }
-false = { files = { "{case}/p/docs/c.md" = "# c\n\nOne two three four five six seven nine.\n" } }
-
-[[case]]
-name = "an exception that excuses nothing"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/.toolchain/config/checks.toml" = "[[repeats.exception]]\nrule = \"repeats\"\npath = \"docs/[ab].md\"\nwhy = \"A reason.\"\n", "{case}/p/docs/a.md" = "# a\n\nOne two three four five six seven eight.\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven nine.\n" }
-claims = { status = 1, has = ["repeats the exception for 'docs/[ab].md' excuses nothing"] }
-false = { files = { "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n" } }
-
-[[case]]
-name = "an exception that states no reason"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/.toolchain/config/checks.toml" = "[[repeats.exception]]\nrule = \"repeats\"\npath = \"docs/[ab].md\"\n", "{case}/p/docs/a.md" = "# a\n\nOne two three four five six seven eight.\n", "{case}/p/docs/b.md" = "# b\n\nOne two three four five six seven eight.\n" }
-claims = { status = 1, has = ["the exception for 'docs/[ab].md' states no why"] }
-false = { files = { "{case}/p/.toolchain/config/checks.toml" = "[[repeats.exception]]\nrule = \"repeats\"\npath = \"docs/[ab].md\"\nwhy = \"A reason.\"\n" } }
-
-[[case]]
-name = "the documents of this project"
-run = ["{python}", "{root}/.toolchain/tools/repeats.py", "--root", "{case}"]
-claims = { status = 0, matches = ["no fault in [1-9][0-9]* documents"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\nThe false variant changes the command or its input.\n" } }
-
-[case.folders]
-"{case}" = ["readme.md"]
-"{case}/.toolchain" = [".toolchain/project.toml"]
-"{case}/.toolchain/config" = [".toolchain/config/checks.toml"]
-"{case}/docs/contributing" = ["docs/contributing/*.md"]
-"{case}/.toolchain/docs" = [".toolchain/docs/*.md"]
+name = "for each generated set of documents, repeats.py names each passage of 8 words that 2 documents share"
+run = ["{python}", "{root}/.toolchain/tests/data/repeats/repeats_rule.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "7 shared words are no fault", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage: short: [1-9]"] }, false = "one-fewer" },
+    { name = "8 shared words are a fault", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage: shared: [1-9]"] }, false = "one-more" },
+    { name = "a passage 2 times in 1 document is no fault", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage: 1 document: [1-9]"] }, false = "one-document" },
+    { name = "a document with a part of the passage gives no fault of its own", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage: in part: [1-9]"] }, false = "each-part" },
+    { name = "a fault gives all shared words", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage: shared: [1-9]"] }, false = "first-words" },
+    { name = "a passage ends with its sentence", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage in 2 sentences: [1-9]"] }, false = "whole-unit" },
+    { name = "a fenced block holds no passage", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage in a fenced block: [1-9]"] }, false = "fences" },
+    { name = "2 different quotes can share words", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage: quotes: [1-9]"] }, false = "no-quotes" },
+    { name = "a sentence that repeats a quote is a fault", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage: a quote: [1-9]"] }, false = "any-quote" },
+    { name = "the same quote in 2 documents is a fault", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage: equal quotes: [1-9]"] }, false = "same-quote" },
+    { name = "a citation is no passage", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage in a citation: [1-9]"] }, false = "citations" },
+    { name = "a capital letter makes no other word", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage as a line with other signs: [1-9]"] }, false = "letters" },
+    { name = "a sign makes no other word", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage as a line with other signs: [1-9]"] }, false = "signs" },
+    { name = "the documents of the toolchain are a scope of their own", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage of 2 scopes: [1-9]"] }, false = "one-scope" },
+    { name = "an exception excuses a passage", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a passage that an exception excuses: [1-9]"] }, false = "no-excuse" },
+    { name = "an exception must name each document of the passage", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of an exception for a part of the documents: [1-9]"] }, false = "one-name" },
+    { name = "an exception that excuses nothing is a fault", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of an exception that excuses nothing: [1-9]"] }, false = "no-stale" },
+    { name = "an exception needs a reason", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of an exception with no reason: [1-9]"] }, false = "no-why" },
+    { name = "the faults are in the order of the documents and lines", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a project with faults: [1-9]"] }, false = "turned" },
+    { name = "check runs repeats.py 1 time", in = "kept", claims = { line = ["the rule of repeats.py: 2 seeds, 0 fail"], matches = ["the reach of a project with no fault: [1-9]"] }, false = "not-in-check" },
+]
