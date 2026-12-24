@@ -27,9 +27,9 @@ CUTS = {'serial': ('    if alone or count < 2:\n        return [task(at)', '    
         'apart': (AGAIN % " or case.get('apart')", AGAIN % ''),
         'kept-once': (AGAIN % " or case.get('apart')",
                       AGAIN[:-1] % " or case.get('apart')" + " or len({row['in'] for row in case['rows']}) == 1:"),
-        'no-crash': ('why = why or (None if stopped else crash)', 'why = why or None'),
-        'crash-status': ('[unended(claims[0]) if stopped else claims[0]]', '[claims[0]]'),
-        'crash-text': ("(stopped or 'the command ended at this row')", "'the command ended at this row'"),
+        'no-crash': ('why = why or (None if early else crash)', 'why = why or None'),
+        'crash-status': ('[unended(claims[0]) if early else claims[0]]', '[claims[0]]'),
+        'crash-text': ("(early or 'the command ended at this row')", "'the command ended at this row'"),
         'crash-each': (' and len(blocks) < len(rows) else None', ' else None'),
         'crash-of-helper': ('crash if crashed(code, said) and', 'crash if')}
 MADE = []

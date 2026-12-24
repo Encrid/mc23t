@@ -34,7 +34,6 @@ A block counts as 1 statement. The third kind also holds a statement that only r
 - a call that changes a part and does not start with its name: `random.shuffle(NAMES)`, or `LAST = NAMES.pop()`;
 - a change through a second name of the same list, or in a decorator, a default value or the body of a class.
 
-
 A hash is the SHA-256 digest of the text in UTF-8, with `\n` at the end of each line.
 The hash of a file leaves out the lines of comments at its start, because a project can state its own license there.
 

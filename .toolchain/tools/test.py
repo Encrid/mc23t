@@ -536,9 +536,9 @@ def answered(config, group, broken, run, rows, order):
     lacks = lacks_of(config, group)
     why = why or no_result(claims[0], code, len(numbers), rows, order)
     crash = None if why else crash_of(run)
-    stopped = crash if crashed(code, said) and len(blocks) < len(rows) else None
-    why = why or (None if stopped else crash)
-    of_run = [unended(claims[0]) if stopped else claims[0]] + claims[1:]
+    early = crash if crashed(code, said) and len(blocks) < len(rows) else None
+    why = why or (None if early else crash)
+    of_run = [unended(claims[0]) if early else claims[0]] + claims[1:]
     if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(of_run, ends)):
         why = 'is in a run that differs'
     outer = named_of(claims, mine)
@@ -557,7 +557,7 @@ def answered(config, group, broken, run, rows, order):
     found = [(False, 'has no answer')] * len(rows)
     for place, at in enumerate(order[:len(blocks) + 1]):
         if place == len(blocks):
-            found[at] = (False, 'has no answer: ' + (stopped or 'the command ended at this row'))
+            found[at] = (False, 'has no answer: ' + (early or 'the command ended at this row'))
             continue
         held = claims_hold(rows[at]['claims'], lacks, code, blocks[place], mine)
         found[at] = (False, (ONLY if flipped_of(broken, at) else UNNAMED) % own[at][0]) \
