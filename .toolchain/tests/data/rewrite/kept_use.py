@@ -16,14 +16,18 @@ import rules
 
 REWRITE = '.toolchain/tools/rewrite.py'
 NAMES = ('open_it', 'close_it', 'read_it', 'write_it', 'told')
-MOVES = ('nothing', 'nothing', 'the names', 'the callbacks', 'the source', 'the tool', 'a result in use', 'a full disk',
+MOVES = ('nothing', 'nothing', 'the names', 'the callbacks', 'the source', 'the tool', 'the shared tool', 'a cut result', 'a result in use', 'a full disk',
          'no trees')
 UNSCANNED = '#define H "b.h"\n#define N H\n#include N'
 KEY = "folder / ('%s.%s.json' % (key, mark))"
 CUTS = {'any-mark': (REWRITE, KEY, "folder / ('%s.%s.json' % (key, 'one'))"),
         'any-key': (REWRITE, KEY, "folder / ('one.%s.json' % mark)"),
-        'no-callbacks': (REWRITE, '[sorted(names), sorted(callbacks)]', '[sorted(names)]'),
-        'no-names': (REWRITE, '[sorted(names), sorted(callbacks)]', '[sorted(callbacks)]'),
+        'no-callbacks': (REWRITE, '[SHARED, sorted(names), sorted(callbacks)]', '[SHARED, sorted(names)]'),
+        'no-names': (REWRITE, '[SHARED, sorted(names), sorted(callbacks)]', '[SHARED, sorted(callbacks)]'),
+        'no-shared': (REWRITE, '[SHARED, sorted(names), sorted(callbacks)]', '[sorted(names), sorted(callbacks)]'),
+        'cut-stops': (REWRITE, 'except (FileNotFoundError, ValueError):', 'except FileNotFoundError:'),
+        'write-outside': (REWRITE, '    try:\n        with out:\n            json.dump(value, out)\n',
+                          '    with out:\n        json.dump(value, out)\n    try:\n'),
         'no-keep': (REWRITE, '                stored_at(path, stored)', '                pass'),
         'keeps-unscanned': (REWRITE, "    path, stored = folder / ('%s.%s.json' % (key, mark)), None\n",
                             "    key = key.removeprefix(UNSCANNED)\n"
@@ -53,7 +57,7 @@ def scene(draw):
     steps = []
     for _ in range(3 + next(draw) % 5):
         move = rules.pick(draw, MOVES)
-        value = {'the names': some(draw, NAMES), 'the callbacks': some(draw, NAMES),
+        value = {'the names': some(draw, NAMES), 'a full disk': some(draw, NAMES), 'the callbacks': some(draw, NAMES),
                  'the source': source_of(draw)}.get(move)
         steps.append([move, value])
     return {'first': first, 'steps': steps}
@@ -78,15 +82,15 @@ def tree_of(text):
 class Disk:
     # The files of the kept results: a result can be in use by a different run, or the disk can be full.
     def __init__(self):
-        self.held, self.full, self.read, self.replace = False, False, Path.read_text, os.replace
+        self.held, self.full, self.read, self.replace, self.dump = False, False, Path.read_text, os.replace, json.dump
 
     def __enter__(self):
         Path.read_text = lambda path, **more: self.reads(path, **more)
-        os.replace = self.replaces
+        os.replace, json.dump = self.replaces, self.dumps
         return self
 
     def __exit__(self, *failed):
-        Path.read_text, os.replace = self.read, self.replace
+        Path.read_text, os.replace, json.dump = self.read, self.replace, self.dump
 
     def is_result(self, path):
         return Path(path).name.count('.') == 2 and Path(path).suffix == '.json'
@@ -97,17 +101,28 @@ class Disk:
         return self.read(path, **more)
 
     def replaces(self, old, new):
-        if (self.held or self.full) and self.is_result(new):
+        if self.held and self.is_result(new):
             raise PermissionError(13, 'Permission denied', str(new))
         return self.replace(old, new)
+
+    def dumps(self, value, out):
+        if self.full and not isinstance(value, dict):
+            out.write('[')
+            raise OSError(28, 'No space left on device')
+        return self.dump(value, out)
 
 
 def moved(rewrite, now, disk, trees, move, value):
     disk.held, disk.full = move == 'a result in use', move == 'a full disk'
-    if move in ('the names', 'the callbacks', 'the source'):
-        now[move.split()[1]] = value
+    if value is not None:
+        now['names' if move == 'a full disk' else move.split()[1]] = value
     if move == 'the tool':
         rewrite.OWN = hashlib.sha256(rewrite.OWN).digest()
+    if move == 'the shared tool':
+        rewrite.SHARED = hashlib.sha256(rewrite.SHARED.encode()).hexdigest()
+    if move == 'a cut result':
+        for path in trees.glob('*.json'):
+            path.write_text('[', encoding='utf-8')
     if move == 'no trees':
         for path in trees.glob('*.json'):
             if path.name.count('.') == 1:
@@ -135,7 +150,9 @@ def tried(rewrite, base, one):
             tree = tree_of(now['source'])
             want = json.loads(json.dumps(rewrite.found(base, 'src/a.c', tree, names, callbacks)))
             got = list(said[1][1].values())[0] if said[0] == 'gives' else said
-            case = (now['source'], rewrite.OWN, tuple(names), tuple(callbacks))
+            if move == 'a cut result':
+                known.clear()
+            case = (now['source'], rewrite.OWN, rewrite.SHARED, tuple(names), tuple(callbacks))
             asks = case not in known or unscanned or disk.held
             if got != want:
                 faults.append('after %s, the result is %s, not %s' % (move, got, want))
@@ -148,19 +165,23 @@ def tried(rewrite, base, one):
     return kinds, faults
 
 
-def run_mode(rewrite, made, work):
-    reach, failed, own = {}, 0, rewrite.OWN
+def run_mode(rewrite, made, work, mode):
+    reach, failed, own = {}, 0, (rewrite.OWN, rewrite.SHARED)
     for seed, scenes in made:
         found = []
         for number, one in enumerate(scenes):
-            rewrite.OWN = own
+            rewrite.OWN, rewrite.SHARED = own
             with contextlib.redirect_stdout(io.StringIO()):
                 kinds, faults = tried(rewrite, work / ('%d-%d' % (seed, number)), one)
             rules.counted(reach, kinds)
             found += faults
+            if found and mode in CUTS:
+                break
         for line in found[:3]:
             print('seed %d: %s' % (seed, line))
         failed += bool(found)
+        if found and mode in CUTS:
+            break
     print('inputs: ' + ' '.join(hashlib.sha256(json.dumps(scenes).encode()).hexdigest()[:16] for _, scenes in made))
     for name in sorted(reach):
         print('the reach of %s: %d' % (name, reach[name]))
@@ -183,7 +204,7 @@ def main():
             rules.loaded(root, finder, mode)
             rewrite = __import__('rewrite')
             with contextlib.redirect_stdout(out):
-                run_mode(rewrite, made, work / mode)
+                run_mode(rewrite, made, work / mode, mode)
             told[mode] = out.getvalue()
         print('%srow %d done' % (told[mode], number), flush=True)
 

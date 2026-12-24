@@ -18,6 +18,7 @@ from pathlib import Path
 import build
 import locks
 import scan
+import shared
 import watch
 from shared import HERE, die, expanded, split_top, status
 
@@ -34,6 +35,7 @@ CODE_ONLY = ('-fvisibility=', '-falign-functions', '-falign-loops')
 MACROS = {'-fPIC': ('__PIC__', '__pic__'), '-fpic': ('__PIC__', '__pic__'),
           '-fPIE': ('__PIE__', '__pie__', '__PIC__', '__pic__'), '-fpie': ('__PIE__', '__pie__', '__PIC__', '__pic__')}
 OWN = hashlib.sha256(Path(__file__).read_bytes() + scan.OWN).digest()
+SHARED = hashlib.sha256(Path(shared.__file__).read_bytes()).hexdigest()
 PROBES = ('__has_include', '__has_include_next', 'include_next', '__has_embed')
 UNSCANNED = 'unscanned-'
 UNREAD_DAYS = 14
@@ -367,7 +369,7 @@ def read_tree(path, key):
     try:
         stored = json.loads(path.read_text(encoding='utf-8'))
         os.utime(path)
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):
         return None
     return stored
 
@@ -401,9 +403,10 @@ def kept_tree(root, folder, key, command):
 
 def stored_at(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent, suffix='.part', delete=False) as out:
-        json.dump(value, out)
+    out = tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent, suffix='.part', delete=False)
     try:
+        with out:
+            json.dump(value, out)
         os.replace(out.name, path)
     except OSError:
         os.unlink(out.name)
@@ -411,7 +414,7 @@ def stored_at(path, value):
 
 
 def mark_of(names, callbacks=()):
-    return hashlib.sha256(json.dumps([sorted(names), sorted(callbacks)]).encode()).hexdigest()[:16]
+    return hashlib.sha256(json.dumps([SHARED, sorted(names), sorted(callbacks)]).encode()).hexdigest()[:16]
 
 
 def kept_use(root, folder, key, job, use, mark):
