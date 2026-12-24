@@ -213,10 +213,11 @@ The rule, as *zig* and *LLVM* tell: `zig_found` gives zig only with a pinned dig
 ### placed
 
 The program is `placed.py`. It makes 24 inputs for each seed: zig in a zip or LLVM in a tar archive, the state of its folder, and 1 to 3 runs of `fetch`.
-The folder is not there, whole with or without `fetched.txt`, without 1 file, with 1 file that is too short, or of a different version.
+The folder is not there, whole with or without `fetched.txt`, without 1 file, with 1 file that is too short, or of a different version. Or it is broken: `zig` has other bytes, or the link `clang` is not there.
 Each line of `fetch.py` that a run starts is 1 step. A run starts the next run at a drawn step, and 1 run in 3 dies at a drawn step.
 A run that waits for the lock gives the turn back. The rule starts 1 more run at the end, which does not die.
-The system refuses the first 0, 1, 3 or 1000 renames of a folder. The rule uses no network, no zig and no real time: stubs give the archive, the version and the clock.
+The system refuses the first 0, 1, 3 or 1000 renames of a folder. A run dies only between 2 lines of `fetch.py`, so the rule makes no archive that is half unpacked.
+The rule uses no network, no zig and no real time: stubs give the archive, the version and the clock.
 
 These must be true at each step:
 
@@ -237,6 +238,9 @@ These must be true at the end:
 | `in-place` | The archive unpacks into the folder, not beside it. | `the folder none`, `the folder half` |
 | `left-stays` | The work of a dead run stays. | `a dead run` |
 | `no-size` | `is_whole` compares no size. | `the folder short` |
+| `any-folder` | `is_whole` asks only if the folder is there. | `the folder half` |
+| `no-links` | `packed_files` leaves out the links. | `the tool llvm` |
+| `stamp-only` | A folder with the right sizes stays, also with no pinned program. | `the folder broken` |
 | `every-file` | `is_whole` also wants the files that `keep` does not match. | `the tool llvm` |
 | `asks-again` | A run that waited does not look for the program again. | `2 runs` |
 | `old-stays` | `<folder>.old` stays. | `the folder other` |

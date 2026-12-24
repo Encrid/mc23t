@@ -22,9 +22,11 @@ sys.path.insert(0, str(HERE.parent / 'shared'))
 import rules
 
 DIGEST, OTHER, HOME = 'd' * 64, 'e' * 64, 'home'
-STATES = ('none', 'whole', 'whole', 'stamped', 'half', 'short', 'other')
+STATES = ('none', 'whole', 'whole', 'stamped', 'half', 'short', 'other', 'broken')
 ZIG = {'zig-1/zig.exe': '1.0', 'zig-1/LICENSE': 'free', 'zig-1/lib/std.zig': 'const a = 1;', 'zig-1/lib/a/b.h': 'b;'}
-LLVM = {'llvm-1/bin/clang': 'clang', 'llvm-1/bin/clang-tidy': 'tidy', 'llvm-1/lib/x.h': 'x;', 'llvm-1/doc/a.txt': 'a'}
+LLVM = {'llvm-1/bin/clang-1': 'clang', 'llvm-1/bin/clang': 'clang', 'llvm-1/bin/clang++': 'clang', 'llvm-1/lib/x.h': 'x;',
+        'llvm-1/doc/a.txt': 'a'}
+LINKS = ('llvm-1/bin/clang', 'llvm-1/bin/clang++')
 KEEP = ['bin/*', 'lib/*']
 MAKE = """    fresh.mkdir()
     unpacked(archive, fresh, keep)
@@ -45,8 +47,11 @@ CUTS = {'as-before': ((LOCK, '        yield'), (LOOK, '    if False:'), (MAKE, P
         'no-lock': ((LOCK, '        yield'),),
         'no-look': ((LOOK, '    if False:'),),
         'in-place': ((MAKE, PLACE),),
-        'no-size': ((' and (folder / name).stat().st_size == size', ''),),
-        'every-file': ((' in packed_files(archive) if wanted(name, keep))', ' in packed_files(archive))'),),
+        'no-size': ((' and path.stat().st_size == size', ''),),
+        'any-folder': (('folder.is_dir() and all(', 'folder.is_dir() or all('),),
+        'no-links': (('for member in packed if not member.isdir()]', 'for member in packed if member.isreg()]'),),
+        'stamp-only': (('        if found():\n            return\n', '        return\n'),),
+        'every-file': ((' in packed_files(archive)\n                                   if wanted(name, keep))', ' in packed_files(archive))'),),
         'asks-again': (('        if not zig_found(zig):', '        if True:'),
                        ('        if not llvm_found(llvm):', '        if True:')),
         'left-stays': (('    for left in (fresh, old):', '    for left in ():'),),
@@ -56,7 +61,7 @@ CUTS = {'as-before': ((LOCK, '        yield'), (LOOK, '    if False:'), (MAKE, P
 
 
 # The functions of fetch.py that only read. A look at each line of them sees no more than the next line of the caller.
-READS = {'is_whole', 'packed_files', 'wanted', 'zig_found', 'llvm_found', '<genexpr>', '<listcomp>'}
+READS = {'is_whole', 'has_size', '<lambda>', 'packed_files', 'wanted', 'zig_found', 'llvm_found', '<genexpr>', '<listcomp>'}
 
 
 class Dead(BaseException):
@@ -67,7 +72,7 @@ def scene(draw):
     count = 1 + next(draw) % 3
     runs = [{'dies': next(draw) % 90 if next(draw) % 3 == 0 else None, 'next': next(draw) % 90} for _ in range(count)]
     return {'tool': rules.pick(draw, ('zig', 'llvm')), 'state': rules.pick(draw, STATES), 'runs': runs,
-            'gone': next(draw) % 3, 'held': rules.pick(draw, (0, 0, 0, 1, 3, 1000))}
+            'gone': next(draw) % 20, 'held': rules.pick(draw, (0, 0, 0, 1, 3, 1000))}
 
 
 def packed(path, files):
@@ -79,14 +84,18 @@ def packed(path, files):
     with tarfile.open(path, 'w:gz') as out:
         for name, text in files.items():
             member = tarfile.TarInfo(name)
-            member.size = len(text)
-            out.addfile(member, io.BytesIO(text.encode()))
+            member.size, member.mtime = len(text), 100000
+            if name in LINKS:
+                member.size, member.type, member.linkname = 0, tarfile.SYMTYPE, 'clang-1'
+            out.addfile(member, io.BytesIO(text.encode() if member.size else b''))
     return path
 
 
 def size_of(path):
+    # A file with the time 1 has the right size and other bytes. Its size counts as less than 0.
     try:
-        return os.stat(path).st_size
+        told = os.stat(path)
+        return -told.st_size if told.st_mtime == 1 else told.st_size
     except OSError:
         return None
 
@@ -109,9 +118,12 @@ class World:
             return
         texts = {name: files[name] for name in names}
         if state == 'half':
-            del texts[names[self.one['gone']]]
+            del texts[names[self.one['gone'] % len(names)]]
         if state == 'short':
-            texts[names[self.one['gone']]] = texts[names[self.one['gone']]][:-1]
+            name = [name for name in names if name not in LINKS][self.one['gone'] % (len(names) - 2 * (LINKS[0] in names))]
+            texts[name] = texts[name][:-1]
+        if state == 'broken':
+            texts.pop(LINKS[0], None)
         if state == 'other':
             texts = {'zig-0/zig.exe': '0.9', 'fetched.txt': OTHER}
         if state == 'stamped':
@@ -119,6 +131,9 @@ class World:
         for name, text in texts.items():
             (self.folder / name).parent.mkdir(parents=True, exist_ok=True)
             (self.folder / name).write_text(text, encoding='utf-8')
+        if state == 'broken' and 'zig-1/zig.exe' in texts:
+            (self.folder / 'zig-1/zig.exe').write_text('9.9', encoding='utf-8')
+            os.utime(self.folder / 'zig-1/zig.exe', (1, 1))
 
     def seen(self):
         if size_of(self.folder) is None:
@@ -248,7 +263,7 @@ RENAME = Path.rename
 
 def judged(world, ends, one):
     faults, dead = list(world.faults), sum(end[0] == 'dies' for end in ends)
-    held = 'a program uses a file of it. Stop that program and run fetch again'
+    held = 'or change the rights, and run fetch again'
     for number, end in enumerate(ends):
         good = end[0] in ('gives', 'dies') or (one['held'] == 1000 and end[0] == 'stops' and end[1].endswith(held))
         if not good or (end[0] == 'gives' and not end[1]):
@@ -261,7 +276,7 @@ def judged(world, ends, one):
         faults.append('the runs leave %s' % left)
     if not stuck and world.asked > dead + (one['state'] != 'stamped'):
         faults.append('the runs ask %d times for the archive, and %d of them die' % (world.asked, dead))
-    if one['held'] == 1000 and not dead and one['state'] in ('half', 'short', 'other', 'none') and not stuck:
+    if one['held'] == 1000 and not dead and one['state'] in ('half', 'short', 'other', 'none', 'broken') and not stuck:
         faults.append('no run stops, and no folder can get a new name')
     return faults, stuck
 
