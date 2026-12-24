@@ -120,6 +120,7 @@
 | `built_of(args)` | Gives the configuration, the variables and the built artifacts, as steps 1 to 4 of *main* tell. |
 | `failing_of(args, config, values, groups, both)` | Builds the layer of `fail.py` if a case of the groups states `fail`, `sweep` or `hold`, and gives its outputs. With `both`, it reads each case and its false variant. |
 | `probed_tree(args)` | Builds the tree of `--branches` with `changed`. |
+| `probed_of(args, config, values)` | Writes the sources of that tree. It gives the probes, the gaps, and the files that need more groups. |
 | `counted_tree(args, phases)` | Builds the tree of `--leaks` with `changed`, and gives `phases` to `changed` and to `counted`. |
 | `trees_built(args, config, values)` | For `--build`: builds the tree of `fail` if a case of the groups of the run, or its false variant, needs it. With `--branches` and `--leaks`, it builds their trees too. It gives the text `, and the trees <names>`, or nothing. |
 
@@ -504,7 +505,7 @@ The run `fail` gives `prepared`: the configuration and the variables of step 1 o
 With `--part`, step 2 gives the named parts to `probed`, so only their files get probes: `.toolchain/docs/branches.py.md`, *The files of the named parts*.
 
 With `--group`, step 2 gives `group_filter` of `scope.py` to `probed`: `.toolchain/docs/branches.py.md`, *The files of the named groups*.
-Step 5 then first writes `branches: measured the code of the groups <groups>`.
+Step 2 stops if these groups measure no file and need others. Step 5 first writes how many files the groups measure, and how many need more groups.
 
 Step 5 then reads only the exemptions whose `path` matches a file with probes, with `scoped_exemptions`. Thus an exemption of a different part is no fault.
 The message of step 1 is `--branches runs each case one time: it takes no --break, --toolchain, --copies or --rounds`.

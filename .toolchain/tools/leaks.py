@@ -160,7 +160,7 @@ def counted(config, values, phases=None):
 
 
 def added(path, files, slots):
-    sums = [0] * slots
+    sums, found = [0] * slots, 0
     lines = path.read_text(encoding='utf-8', errors='replace').splitlines() if path.is_file() else []
     for line in lines:
         name, _, rest = line.partition(' ')
@@ -169,8 +169,8 @@ def added(path, files, slots):
         counts = rest.split(' ')
         if len(counts) != slots or not all(COUNT.fullmatch(one) for one in counts):
             die('%s: a line of %s does not match its counts' % (path.as_posix(), name))
-        sums = [one + int(two) for one, two in zip(sums, counts)]
-    return sums
+        sums, found = [one + int(two) for one, two in zip(sums, counts)], found + 1
+    return sums, found
 
 
 def excused(listed, system, case, file, kind):
@@ -181,8 +181,10 @@ def excused(listed, system, case, file, kind):
 
 def report_leaks(files, kinds, cases, excepted=(), system=None):
     (listed, wrong), faults, exempt, balanced = exceptions.listed(excepted, 'leaks', ('leaks',)), [], 0, 0
+    empty = 0
     for name, file, path in cases:
-        sums, own, excuses = added(path, files, len(kinds) + 1), [], 0
+        (sums, lines), own, excuses = added(path, files, len(kinds) + 1), [], 0
+        empty += not lines
         for kind, count in zip(kinds, sums):
             if count > 0 and excused(listed, system, name, file, kind):
                 excuses += 1
@@ -200,6 +202,8 @@ def report_leaks(files, kinds, cases, excepted=(), system=None):
         print(line)
     print('leaks: %d cases, %d give back what they take%s'
           % (len(cases), balanced, ', %d exempt' % exempt if exempt else ''))
+    if empty:
+        print('leaks: %d of the cases ran no counted file' % empty)
     if faults or stale:
         die('cases that do not give back what they take: %d; exemptions that are faults: %d'
             % (len(cases) - balanced - exempt, len(stale)))

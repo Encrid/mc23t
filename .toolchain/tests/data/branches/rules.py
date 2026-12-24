@@ -69,16 +69,18 @@ CUTS = {
     'no-stale': ('branches', '    stale = wrong + exceptions.stale(listed, system)', '    stale = wrong'),
     'no-flags': ('test', '    if args.broken or args.toolchain or args.copies or args.rounds:\n        die(',
                  '    if False:\n        die('),
-    'no-claimed': ('branches', '    if claimed and not claimed(path):', '    if False:'),
+    'no-claimed': ('branches', '    return not claimed or claimed(path)', '    return True'),
     'no-named-part': ('branches', " and part_of(config, inner) in named)", ')'),
-    'no-full': ('branches', '    return not named or (top in', '    return (top in'),
-    'any-group': ('scope', '        return bool(testers) and all(name in names for name in testers)',
-                  '        return any(name in names for name in testers)'),
+    'no-full': ('branches', '    if named and not (top in', '    if not (top in'),
+    'any-group': ('scope', '        return bool(testers) and not absent', '        return len(absent) < len(testers)'),
     'no-layer': ('branches', '        if path not in edits and outer[2]:', '        if False:'),
     'one-prefix': ('branches', "        prefix = 'c23b_h%d_' % headers.index(path) if path in headers else 'c23b_'",
                    "        prefix = 'c23b_'"),
-    'no-group-line': ('test', "    if args.group:\n        print('branches: measured the code",
-                      "    if False:\n        print('branches: measured the code"),
+    'no-group-line': ('test', '    if args.group:\n        branches.said_groups', '    if False:\n        branches.said_groups'),
+    'no-left-line': ('branches', '    if left:\n        print(', '    if False:\n        print('),
+    'no-nothing': ('branches', '    if left and not files:', '    if False:'),
+    'gap-nothing': ('test', "args.group or [], [*probes, *gaps], left)", 'args.group or [], [*probes], left)'),
+    'any-left': ('scope', 'if absent and len(absent) < len(testers):', 'if absent:'),
     'one-tree': ('rewrite', '            key = source, tuple(command[:at] + command[at + 2:])',
                  '            key = source'),
     'no-inputs': ('rewrite',
@@ -584,11 +586,12 @@ def groups_made(draw):
         found.append({'name': name, 'file': 'tests/cases/%s.toml' % name, 'code': code,
                       'whole': code is None and next(draw) % 4 == 0, 'part': None})
     paths = ['src/one.c', 'src/two.c', 'include/three.h', 'tests/cases/g0.toml']
-    return {'kind': 'groups', 'found': found, 'paths': paths, 'names': [name for name in names if next(draw) % 2]}
+    return {'kind': 'groups', 'found': found, 'paths': paths, 'names': [name for name in names if next(draw) % 2],
+            'gaps': paths if next(draw) % 3 == 0 else [path for path in paths if next(draw) % 4 == 0]}
 
 
 def groups_wanted(one):
-    found, kinds = {}, set()
+    found, kinds, left, names = [], set(), {}, one['names']
     for path in one['paths']:
         testers = []
         for group in one['found']:
@@ -599,21 +602,35 @@ def groups_wanted(one):
             else:
                 hit = not group['whole']
             testers += [group['name']] if hit else []
-        found[path] = bool(testers) and all(name in one['names'] for name in testers)
-        named = [name for name in testers if name in one['names']]
+        named = [name for name in testers if name in names]
+        found += [path] if not names or named and len(named) == len(testers) else []
+        left.update({path: [name for name in testers if name not in names]} if names and named else {})
         kinds.add('group-none' if not named else 'group-all' if len(named) == len(testers) else 'group-some')
-    return found, sorted(kinds)
+    left = {path: absent for path, absent in left.items() if absent}
+    if not left or found:
+        return (sorted(path for path in found if path not in one['gaps']),
+                sorted(path for path in found if path in one['gaps']), left), sorted(kinds)
+    return 'the groups %s measure no file, because other groups test each of their files too: add the groups %s' % (
+        ' '.join(names), ' '.join(
+            sorted(set(sum(left.values(), []))))), sorted(kinds | {'group-nothing'})
 
 
 def groups_compared(mods, one, want):
-    scope = mods['scope']
-    kept = scope.groups
+    # A stand-in of probed asks for each path, as the real one does, and gives it as a file with probes or with a gap.
+    scope, branches, got = mods['scope'], mods['branches'], []
+    kept = scope.groups, branches.probed
     scope.groups = lambda settings, root: copy.deepcopy(one['found'])
+
+    def probed(config, values, named, claimed):
+        files = [path for path in one['paths'] if branches.gets_probes(config, path, named, claimed)]
+        return [{path: [] for path in files if (path in one['gaps']) == gap} for gap in (False, True)]
+    branches.probed = probed
+    args = types.SimpleNamespace(part=None, group=one['names'])
     try:
-        measured = scope.group_filter({}, Path('.'), one['names'])
-        got = {path: measured(path) for path in one['paths']}
+        _, _, stop = ran(lambda: got.extend(mods['test'].probed_of(args, {}, {'root': '.'})))
     finally:
-        scope.groups = kept
+        scope.groups, branches.probed = kept
+    got = stop.partition('.py: ')[2] or (sorted(got[0]), sorted(got[1]), got[2])
     return [] if got == want else ['%r gives %r, not %r' % (one, got, want)]
 
 
@@ -686,19 +703,24 @@ def glue_made(draw):
                for _ in range(next(draw) % 3)]
     gaps = {'src/gap.wat': [{'kind': 'unprobed', 'line': 0, 'col': 0}]} if next(draw) % 2 else {}
     return {'kind': 'glue', 'probes': probes, 'gaps': gaps, 'entries': entries,
-            'part': pick(draw, (None, ['app'], ['app', 'core'])), 'group': pick(draw, (None, ['app/app'], ['a', 'b']))}
+            'part': pick(draw, (None, ['app'], ['app', 'core'])), 'group': pick(draw, (None, ['app/app'], ['a', 'b'])),
+            'left': {path: ['z', 'c'][next(draw) % 2:] for path in ('src/x.c', 'src/y.c') if next(draw) % 2}}
 
 
 def glue_wanted(one):
     scoped = one['part'] or one['group']
     kept = [entry for entry in one['entries'] if not scoped or any(fnmatch.fnmatch(path, entry['path'])
                                                                     for path in [*one['probes'], *one['gaps']])]
-    line = 'branches: measured the code of the groups %s' % ', '.join(one['group']) if one['group'] else None
+    lines, left = [], one['left']
+    if one['group']:
+        lines += ['branches: the groups %s measure %d files' % (' '.join(one['group']), len(one['probes']) + len(one['gaps']))]
+        lines += ['branches: %d files of these groups are not measured: the run has not the groups %s, which test them too' % (
+            len(left), 'c z' if ['z', 'c'] in left.values() else 'c')] if left else []
     size = sum(2 * max(1, len(rows)) for rows in one['probes'].values())
-    kinds = {'group-line': bool(line), 'part-named': bool(one['part']), 'scoped-out': len(kept) < len(one['entries']),
+    kinds = {'group-line': bool(lines), 'left-line': len(lines) > 1, 'part-named': bool(one['part']), 'scoped-out': len(kept) < len(one['entries']),
              'gap-named': scoped and any(entry['path'] == 'src/gap.wat' for entry in kept),
              'whole-exemptions': not scoped and bool(one['entries']), 'hits': size > 0}
-    return (kept, line, size), [name for name, hit in kinds.items() if hit]
+    return (kept, lines, size), [name for name, hit in kinds.items() if hit]
 
 
 def glue_compared(mods, folder, one, want):
@@ -706,11 +728,11 @@ def glue_compared(mods, folder, one, want):
     folder.mkdir(parents=True, exist_ok=True)
     values = {'out': folder.as_posix(), 'system': SYSTEM}
     config = {'branches': {'exception': copy.deepcopy(one['entries'])}}
-    stubs = {'probed_tree': lambda args: (config, values, (one['probes'], one['gaps']), {}, []),
+    stubs = {'probed_tree': lambda args: (config, values, (one['probes'], one['gaps'], one['left']), {}, []),
              'test': lambda *argv, **words: runs.append((os.environ.get('C23_BRANCHES'),
                                                          (folder / 'hits.bin').read_bytes())) or [],
              'swept': lambda *argv: None,
-             'branches': types.SimpleNamespace(parts=mods['branches'].parts,
+             'branches': types.SimpleNamespace(parts=mods['branches'].parts, said_groups=mods['branches'].said_groups,
                                                report_branches=lambda *argv: calls.append(argv))}
     kept = {name: getattr(test, name) for name in stubs}
     vars(test).update(stubs)
@@ -721,11 +743,11 @@ def glue_compared(mods, folder, one, want):
     finally:
         vars(test).update(kept)
         os.environ.pop('C23_BRANCHES', None) if was is None else os.environ.update(C23_BRANCHES=was)
-    entries, line, size = want
+    entries, wanted_lines, size = want
     hits = (folder / 'hits.bin').as_posix()
     good = [(argv[3], argv[5]) for argv in calls] == [(entries, one['part'] or [])] and [
         (seen and Path(seen).as_posix(), data) for seen, data in runs] == [(hits, bytes(size))] \
-        and lines == ([line] if line else []) and status == 0
+        and lines == wanted_lines and status == 0
     return [] if good else ['%r gives %s, %r, the runs %r and the calls %r' % (one, status, lines + [stop], runs,
                                                                                calls)]
 
@@ -854,7 +876,7 @@ RULES = {
              'kinds': units.KINDS, 'count': 12},
     'scope': {'made': scope_made, 'wanted': scope_wanted, 'compared': scope_compared, 'count': 16,
               'kinds': ['full-run', 'part-in', 'part-out', 'claimed-out', 'nested-part', 'test-file', 'group-none',
-                        'group-some', 'group-all', 'probed', 'probed-layer', 'layer-only', 'plain-copy',
+                        'group-some', 'group-all', 'group-nothing', 'left-line', 'probed', 'probed-layer', 'layer-only', 'plain-copy',
                         'two-headers', 'decided-once', 'decided-each', 'group-line', 'part-named', 'scoped-out',
                         'gap-named', 'whole-exemptions', 'hits']},
     'dumps': {'made': dumps_made, 'wanted': dumps_wanted, 'compared': dumps_compared, 'count': 4,

@@ -60,6 +60,7 @@ The lines of counts of `reports` are files of the folder of the case for about 1
 | the counter of a function with a result gives r back | `counters` | `no-return` | The counter has no `return (r);`. | `result-read` |
 | the counter takes each argument of the function, in order | `counters` | `head-args` | `signed` of `rewrite.py` counts the arguments from 1. | `arguments` |
 | a case that gives back what it did not take gets its line | `reports` | `no-gives-back` | No line for a count below 0. | `gives-back` |
+| the report counts the cases that ran no counted file | `reports` | `no-empty` | No line for these cases. | `ran-none` |
 | a case that calls realloc with 0 bytes gets its line | `reports` | `no-realloc` | No line for the count of `realloc`. | `realloc-zero` |
 | the lines of a file that is not counted add nothing | `reports` | `other-files` | `added` reads each line. | `foreign-counts` |
 | a line whose counts do not fit the kinds stops the report | `reports` | `no-spoil` | `added` does not check the counts. | `spoiled` |

@@ -74,6 +74,12 @@ Some groups test a file together, for example each group of a part with no `code
 Thus the cases of a group must reach each branch of the code that the group tests. A group does not get the branches of the code of a different group.
 A source with no probes still gets its layer of fail.
 
+A run of groups that measures no file proves nothing. If the named groups test a file and other groups test each such file too, the run stops before its build:
+`the groups <groups> measure no file, because other groups test each of their files too: add the groups <groups>`.
+Else the report starts with `branches: the groups <groups> measure <number> files`.
+If a part of the files is missing, the next line tells it: `branches: <number> files of these groups are not measured: the run has not the groups <groups>, which test them too`.
+Groups that test no code measure 0 files, and the run passes: they have nothing to prove.
+
 ## The probes
 
 - A condition `c` becomes `c23b_((c), <number>)`. `c23b_` records if `c` was true or false, and gives `c`.
@@ -221,6 +227,9 @@ It must still name a branch of the code, else it excuses nothing.
 | `gathered(found, probings, only)` | Adds the probes, the gaps and the decided conditions of syntax trees to `found`. With `only`, it adds those of these files. |
 | `headers_probed(config, values, found, cut_files)` | Adds the probes of the headers that only test sources read. It gives the rows of the files that have none: *A file with no probe*. |
 | `gets_probes(config, path, named, claimed)` | Tells if a file gets probes: each file with no `named`, else only a file of a part of `named`. With `claimed`, the file must also pass that function. |
+| `measured_some(groups, files, left)` | Stops a run of groups that measures no file. `left` holds the files that need more groups. |
+| `absent_of(left)` | Gives the names of these groups, as 1 text. |
+| `said_groups(groups, files, left)` | Writes the count of the measured files, and of the files that need more groups. |
 | `probed(config, values, named)` | Writes the copies with the probes and the layers, as *The steps* tells. It gives the probes and the branches that are not measured. `named` holds the parts of `--part`, and `claimed` is the function of `--group`. |
 | `written(root, where, edits, skips, outers, decided)` | Copies `src` and `include` with `rewrite.copy_area`, and writes the probes and the layer of each file. `outers` gives the layer of each file. `decided` gives the conditions that a build decides, and those with no probe go to the report. A source with a layer and no probes gets its layer with `layered` of `fail.py`. |
 | `parts(rows)` | Gives the first byte and the number of bytes of each file in the file of the hits, and the size of that file. `rows` gives the probes of each file. |
