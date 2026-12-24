@@ -295,8 +295,10 @@ def end_of(draw, count):
 
 
 def written_by(kind, inputs, given, begun):
-    lines = [line for at in range(given) for line in ('row %d:' % (at + 1), 'got ' + inputs[at], 'row %d done' % (at + 1))]
-    return '\n'.join(lines + ['row %d:' % (given + 1)] * begun + ['thread 7 panic: division by zero'] * (kind == 'panic'))
+    lines = [line for at in range(given)
+             for line in ('row %d:' % (at + 1), 'got ' + inputs[at], 'row %d done' % (at + 1))]
+    panic = ['thread 7 panic: division by zero'] * (kind == 'panic')
+    return '\n'.join(lines + ['row %d:' % (given + 1)] * begun + panic)
 
 
 def model_ends(space, end, good, broken):
@@ -341,7 +343,8 @@ def tried_ends(space, draw, reach):
     return [line for _ in range(4) for line in tried_end(space, draw, reach)]
 
 
-RULES = {'the worlds': tried_worlds, 'the reverse order': tried_reverse, 'the ports': tried_ports, 'the ends': tried_ends}
+RULES = {'the worlds': tried_worlds, 'the reverse order': tried_reverse, 'the ports': tried_ports,
+         'the ends': tried_ends}
 FORCED = range(301, 311)
 
 

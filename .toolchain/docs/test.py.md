@@ -98,8 +98,12 @@
 | `had(config, values, need)` | Tells if the machine has a need of a case: `llvm`, or `sanitize` on `x86_64-linux-gnu`. |
 | `strings(item)` | Gives each text in a value of a case: a text, a list or a table. |
 | `stem(text)` | Gives the name of a file with no folder, no `{exe}` and no `.exe`. |
+| `stems(text)` | Gives the `stem` of a text, and of each part of a text that contains `{out}/`. Spaces, quotes, commas and square brackets separate the parts. Thus 1 text can name 2 outputs. |
 | `needed_only(config, values, uses, shipped)` | Gives the configuration with only the artifacts that `uses` names, each artifact that is not a program, and what they name. A use names an artifact by the name of its file or by the name of the artifact. Each artifact that is not a program stays, and it keeps no other artifact of its name. With `shipped`, it keeps each shipped program. |
 | `cases_of(config, values, args)` | Gives each case of the picked groups. |
+| `cased(path)` | Gives the full path with the case of the letters that the system compares. |
+| `outputs_of(config, values)` | Gives the output of each artifact and each file of its `beside`, and the pattern of the name of each output, such as `*.dll`. A kind with no extension has no pattern. |
+| `stale_removed(values, needed)` | Removes each old output that no artifact of the project makes, or that no artifact of the configuration `needed` makes: *Old outputs*. It gives their paths. |
 | `changed(args, run, write, prepared, phases, uses)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. With `phases`, it says the time of the preparation and of the build of the tree. With `uses`, it dumps and builds only what they need. |
 | `scoped_exemptions(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
 | `measured(args)` | Runs the command `test --branches`, as *The branches* tells. |
@@ -131,6 +135,7 @@ Else `main` does these steps:
 2. It stops if an artifact is not linked: `the cases need what is linked: <names>`.
    With `--build`, it then builds the trees of `trees_built`, writes `built <count> artifacts`, and ends.
    The line ends with `, and the trees <names>`, for example `, and the trees fail, branches`, when it built a tree. Thus a project can prove that each artifact builds, the test ones too, with no case.
+   Then `stale_removed` removes the old outputs: *Old outputs*.
    `--build` stops with `--toolchain` or `--break`: `--build builds each artifact and runs no case: it takes no --toolchain or --break`.
 3. It reads the groups of `[test] cases` (the default is `tests/cases`). With `--toolchain`, it reads `.toolchain/tests/cases` of the repository `mc23t`.
 4. If there is no case, it writes `no case: <folder> holds no case`, and ends.
@@ -449,6 +454,19 @@ Then it ends with `; the seeds of the run are in <path>`, and the file stays.
 
 The path is `<build>/tmp/seeds/<run>/<group>/<number>.txt`. `<run>` is `RUN`: the date, the time, the process of the run and 8 random hex digits. `swept` removes the folder of the run only when each case passes.
 
+## Old outputs
+
+An old output is a file that an artifact made before, and that no artifact makes now. With it, a case that names a removed program still passes.
+`stale_removed` finds the old outputs in 2 ways:
+
+- by the name: each file with the extension of a kind, in the folder of an artifact of that kind,
+- by the list `<out>/outputs.txt` of the run before. Thus it also finds a program with no extension, on Linux and macOS.
+
+It removes each of these files that no artifact makes, with the line `removed <n> old outputs that no artifact makes: <names>`. It never removes a file outside `<out>`.
+Then it writes the outputs that stay into `outputs.txt`, with each file of `beside`.
+
+The names come from the whole project, also with `--part`. A step of a project that writes a `.dll` into the folder of a library must thus state it in `beside`.
+
 ## A changed run
 
 `test --branches`, `test --leaks` and the run `fail` of `test` run cases on a changed copy of the code. `changed` does their shared steps:
@@ -460,6 +478,7 @@ The path is `<build>/tmp/seeds/<run>/<group>/<number>.txt`. `<run>` is `RUN`: th
    `settled` of `rewrite.py` then moves into the tree only the copies that changed.
 4. It builds the artifacts from these copies, with `made` of `build.py`.
 5. It stops if an artifact is not linked, as step 2 of *main* tells.
+   Then `stale_removed` removes the old outputs: *Old outputs*. With `uses`, it keeps only the outputs that they need.
 6. It reads the groups of `tests/cases`, and keeps the groups and the cases that `chosen_groups` gives.
 
 At step 3, `parts_config` of `build.py` gives `write` the artifacts of the named parts only. Thus the probes, the counts and the layers are only in their sources.

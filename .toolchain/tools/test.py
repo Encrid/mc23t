@@ -729,6 +729,7 @@ def verdict(config, values, outputs, group, index, case, broken, copies, counted
 
 
 WROTE = 'the outputs that a case wrote'
+OUTPUTS, PARTED = 'outputs.txt', re.compile(r'''[\s'",\[\]]+''')
 MEANT = 'the refusals that the false inputs of a run cause'
 RAN = 'the programs of a run'
 CRASHES = 'if the false variant of a run states a crash'
@@ -1120,6 +1121,11 @@ def stem(text):
     return name[:-4] if name.endswith('.exe') else name
 
 
+def stems(text):
+    parts = [part for part in PARTED.split(text) if part] if '{out}/' in text else []
+    return list(dict.fromkeys([stem(text)] + [stem(part) for part in parts]))
+
+
 def needed_only(config, values, uses, shipped=False):
     named, order = {}, []
     for artifact in build.artifacts(config):
@@ -1128,7 +1134,7 @@ def needed_only(config, values, uses, shipped=False):
             named.setdefault(name, []).append(artifact)
         program = config['kinds'][artifact['kind']].get('output', '').endswith('{exe}')
         order.append((artifact, program and (artifact.get('test') or not shipped)))
-    kept, seen, waiting = set(), set(), [stem(text) for text in strings(uses)]
+    kept, seen, waiting = set(), set(), [name for text in strings(uses) for name in stems(text)]
     todo = [artifact for artifact, droppable in order if not droppable]
     while todo or waiting:
         if waiting:
@@ -1139,8 +1145,8 @@ def needed_only(config, values, uses, shipped=False):
         artifact = todo.pop()
         if id(artifact) not in kept:
             kept.add(id(artifact))
-            waiting += [stem(text) for text in strings({key: value for key, value in artifact.items()
-                                                        if key != 'name'})]
+            waiting += [name for text in strings({key: value for key, value in artifact.items() if key != 'name'})
+                        for name in stems(text)]
     return dict(config, module={}, modules=[],
                 artifact=[dict(artifact, variants=[]) for artifact, _ in order if id(artifact) in kept])
 
@@ -1148,6 +1154,38 @@ def needed_only(config, values, uses, shipped=False):
 def cases_of(config, values, args):
     groups = groups_of(config, values, config.get('test', {}).get('cases', 'tests/cases'))
     return [case for _, cases in (chosen_groups(config, groups, args) if groups else []) for case in cases]
+
+
+def cased(path):
+    return os.path.normcase(os.path.abspath(path))
+
+
+def outputs_of(config, values):
+    made, patterns = set(), set()
+    for artifact in build.artifacts(config):
+        mine, output = build.output_of(config, values, artifact)
+        made |= {cased(output)} | {cased(output.parent / Path(file).name)
+                                   for file in expanded(artifact.get('beside', []), mine)}
+        patterns.add(build.output_of(config, values, dict(artifact, name='*'))[1])
+    return made, {pattern for pattern in patterns if pattern.name != '*'}
+
+
+def stale_removed(values, needed=None):
+    whole = shared.config_of(Path(values['root']))
+    out, (every, patterns) = Path(values['out']), outputs_of(whole, values)
+    made = every if needed is None else outputs_of(needed, values)[0]
+    listed, inside = out / OUTPUTS, cased(out) + os.sep
+    before = listed.read_text(encoding='utf-8').splitlines() if listed.is_file() else []
+    found = {cased(path) for pattern in patterns for path in pattern.parent.glob(pattern.name)} | set(before)
+    removed = sorted(path for path in found - made if path.startswith(inside) and Path(path).is_file())
+    for path in removed:
+        os.unlink(path)
+    out.mkdir(parents=True, exist_ok=True)
+    listed.write_text(''.join(path + '\n' for path in sorted(made)), encoding='utf-8', newline='\n')
+    if removed:
+        print('removed %d old outputs that no artifact makes: %s' % (len(removed), ' '.join(
+            path[len(inside):].replace(os.sep, '/') for path in removed)))
+    return removed
 
 
 def changed(args, run, write, prepared=None, phases=None, uses=None):
@@ -1164,6 +1202,7 @@ def changed(args, run, write, prepared=None, phases=None, uses=None):
     unlinked = [name for name, paths in made if not paths]
     if unlinked:
         die('the cases need what is linked: ' + ' '.join(unlinked))
+    stale_removed(values, needed_only(config, values, uses) if uses else None)
     groups = groups_of(config, values, config.get('test', {}).get('cases', 'tests/cases'))
     groups = chosen_groups(config, groups, args) if groups else groups
     return config, values, written, {name: paths[0] for name, paths in made}, groups
@@ -1253,6 +1292,7 @@ def built_of(args):
     unlinked = [name for name, paths in made if not paths]
     if unlinked:
         die('the cases need what is linked: ' + ' '.join(unlinked))
+    stale_removed(values)
     return config, values, made
 
 

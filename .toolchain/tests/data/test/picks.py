@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
+import hashlib
 import importlib
 import io
 import random
@@ -41,6 +42,8 @@ from pathlib import Path
 # artifact, as it did. every makes built_of build each artifact. unshipped makes built_of drop the shipped programs.
 # stem finds an artifact only by the name of its file. twin keeps each artifact with the file name of an artifact
 # that is not a program, as it did, so it also keeps the dropped program pd.
+# Each seed also forces the picked program pu. Its case names 2 outputs in 1 text, and pu is the first one.
+# last-output reads only the last name in a text, as it did, so it drops pu.
 TARGETS = '["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", ' \
           '"aarch64-windows-gnu"]'
 PARTS = '[parts.a]\nname = "A"\nfolder = "a"\nuses = []\nthird_party = []\n\n' \
@@ -69,9 +72,11 @@ CUTS = {
     'twin': ('test.py', '    todo = [artifact for artifact, droppable in order if not droppable]\n',
              '    todo = [one for artifact, droppable in order if not droppable\n'
              '            for one in named[stem(build.output_of(config, values, artifact)[1].name)]]\n'),
+    'last-output': ('test.py', 'return list(dict.fromkeys([stem(text)] + [stem(part) for part in parts]))',
+                    'return [stem(text)]'),
 }
 PICKS = {'picks', 'first', 'stored', 'wide', 'quiet'}
-BUILT = {'built', 'made', 'every', 'unshipped', 'stem', 'twin'}
+BUILT = {'built', 'made', 'every', 'unshipped', 'stem', 'twin', 'last-output'}
 WORDS = ('red', 'blue', 'green', 'tall', 'wide', 'flat')
 
 
@@ -98,11 +103,12 @@ def drawn_project(draw, home):
     for at in range(draw.randint(2, 5)):
         programs.append(('p%d' % at, draw.choice('ab'), sorted(draw.sample(pool, draw.randint(1, min(3, len(pool))))),
                          'program'))
-    picked = sorted(draw.sample([one[0] for one in programs], draw.randint(1, len(programs)))) + ['pt']
+    picked = sorted(draw.sample([one[0] for one in programs], draw.randint(1, len(programs)))) + ['pt', 'pu']
     lead = next(one for one in programs if one[0] == picked[0])
     programs.append(('pd', draw.choice('ab'), ['src/d.c'], 'program'))
     programs.append(('ps', 'b' if lead[1] == 'a' else 'a', [lead[2][0]], 'program'))
     programs.append(('pt', draw.choice('ab'), [draw.choice(pool)], 'tool'))
+    programs.append(('pu', draw.choice('ab'), [draw.choice(pool)], 'program'))
     archives = [('lib', 'a', [draw.choice(pool)], 'archive'), ('pd', draw.choice('ab'), ['src/e.c'], 'file')]
     text = '[project]\nname = "picks"\ntargets = %s\n\n%s%s' % (TARGETS, PARTS, TOOL)
     for name, part, sources, kind in programs + archives:
@@ -138,7 +144,14 @@ def dumped_of(test, home, picked):
 
 
 def cases_of(picked):
-    return [{'name': name, 'run': [name if name == 'pt' else '{out}/%s{exe}' % name]} for name in picked]
+    both = "import run; run.each(['{out}/pu{exe}', '{out}/%s{exe}'])" % picked[0]
+    return [{'name': 'two' if name == 'pu' else name,
+             'run': [{'pt': name, 'pu': both}.get(name, '{out}/%s{exe}' % name)]} for name in picked]
+
+
+def told(reach, drawn):
+    reach['inputs'].append(hashlib.sha256(repr(drawn).encode()).hexdigest()[:16])
+    return drawn
 
 
 def built_of(test, home, picked):
@@ -163,7 +176,7 @@ def built_of(test, home, picked):
 
 
 def build_checked(test, home, seed, reach):
-    artifacts, picked = drawn_project(random.Random(seed), home)
+    artifacts, picked = told(reach, drawn_project(random.Random(seed), home))
     fail = sorted((name, kind) for name, _, _, kind in artifacts if name in picked or kind in ('archive', 'file'))
     shipped = sorted(set(fail) | {(name, kind) for name, _, _, kind in artifacts if (name, kind) != ('pd', 'program')})
     reach['dropped'] += len(artifacts) - len(fail)
@@ -179,7 +192,7 @@ def build_checked(test, home, seed, reach):
 
 
 def dump_checked(test, home, seed, reach):
-    artifacts, picked = drawn_project(random.Random(seed), home)
+    artifacts, picked = told(reach, drawn_project(random.Random(seed), home))
     kept = [one for one in artifacts if one[0] in picked or one[3] == 'archive']
     sources = {source for _, _, mine, _ in kept for source in mine}
     parts = {source: {part for _, part, mine, _ in artifacts if source in mine} for source in sources}
@@ -283,7 +296,8 @@ def pick_checked(test, seed, reach):
     draw, wrong = random.Random(seed), 0
     groups = drawn_groups(draw)
     forced = forced_options(groups)
-    for named, texts in [drawn_options(draw, groups) for _ in range(8)] + [forced, (forced[0], forced[1] + ['none'])]:
+    runs = [drawn_options(draw, groups) for _ in range(8)] + [forced, (forced[0], forced[1] + ['none'])]
+    for named, texts in told(reach, (groups, runs))[1]:
         reached(groups, named, texts, reach)
         found, rule = picked_of(test, named, texts, groups), oracle(groups, named, texts)
         if found != rule:
@@ -294,9 +308,10 @@ def pick_checked(test, seed, reach):
 
 
 def picks_row(test, seeds):
-    reach, failed = {'later': 0, 'outside': 0, 'lost': 0}, 0
+    reach, failed = {'inputs': [], 'later': 0, 'outside': 0, 'lost': 0}, 0
     for seed in seeds:
         failed += bool(pick_checked(test, seed, reach))
+    print('inputs: ' + ' '.join(reach['inputs']))
     print('the pick rule: %d seeds, %d fail' % (len(seeds), failed))
     print('the reach of picks that only a later -k makes: %d' % reach['later'])
     print('the reach of names outside the named groups that a -k holds: %d' % reach['outside'])
@@ -305,9 +320,10 @@ def picks_row(test, seeds):
 
 
 def dump_row(test, seeds, work):
-    reach, failed = {'dropped': 0, 'parts': 0}, 0
+    reach, failed = {'inputs': [], 'dropped': 0, 'parts': 0}, 0
     for seed in seeds:
         failed += dump_checked(test, work / str(seed), seed, reach)
+    print('inputs: ' + ' '.join(reach['inputs']))
     print('the dump rule: %d seeds, %d fail' % (len(seeds), failed))
     print('the reach of dropped sources: %d' % reach['dropped'])
     print('the reach of parts from programs that no case runs: %d' % reach['parts'])
@@ -315,9 +331,10 @@ def dump_row(test, seeds, work):
 
 
 def build_row(test, seeds, work):
-    reach, failed = {'dropped': 0, 'shipped': 0, 'named': 0, 'twin': 0}, 0
+    reach, failed = {'inputs': [], 'dropped': 0, 'shipped': 0, 'named': 0, 'twin': 0}, 0
     for seed in seeds:
         failed += build_checked(test, work / str(seed), seed, reach)
+    print('inputs: ' + ' '.join(reach['inputs']))
     print('the build rule: %d seeds, %d fail' % (len(seeds), failed))
     print('the reach of artifacts that changed drops: %d' % reach['dropped'])
     print('the reach of shipped programs that only built_of keeps: %d' % reach['shipped'])

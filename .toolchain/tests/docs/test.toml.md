@@ -341,6 +341,7 @@ The reach is the count of the picks that only a later `-k` makes, of the names o
 | a build of -k with no shipped program breaks the build rule | `unshipped`: `built_of` keeps no program that no case runs. | `built`. |
 | a search by the name of the file only breaks the build rule | `stem`: `needed_only` finds an artifact only by the name of its file, so the case of `pt` finds no artifact. | `built`. |
 | a keep by the file name of an artifact that is not a program breaks the build rule | `twin`: `needed_only` keeps each artifact whose name is the file name of an artifact that is not a program, as it did. It keeps the dropped program `pd` with the file `pd`. | `built`. |
+| a search by the last output in a text only breaks the build rule | `last-output`: `stems` gives only the last name in a text, as it did. The case of `pu` names 2 outputs in 1 text, and `pu` is the first. | `built`. |
 | a case of the kept groups is picked if one of the -k is in its name | The pick rule holds in each seed, and each of its 3 reaches is 1 or more. | `first`. |
 | a pick by the first -k only breaks the pick rule | `first`: `chosen` reads only the first `-k`. | `picks`. |
 | a -k that keeps only its last value breaks the pick rule | `stored`: `options` reads `-k` with no `append`, as it did. | `picks`. |
@@ -439,3 +440,26 @@ A run ends as it must, too late, with a wrong status, by a crash or by a kill, o
 | a run that does not take its seeds stops the run | `seeds-unused`: Such a case passes the check. |
 | the added seeds come after the fixed seeds | `more-first`: The added seeds come first. |
 | only a rule case gets added seeds | `more-all`: Each case gets seeds. |
+
+## The old outputs
+
+`.toolchain/tests/data/test/stale.py <root> <seeds> <folder>` checks 1 rule on generated projects, with real files and no build.
+Each project has 2 to 6 artifacts of the 4 kinds, in the top folder, in 2 other folders, or outside the folder of the outputs. Some have variants, a file of `beside`, or a target of their own.
+The folder holds most of their outputs, old outputs with names of these kinds, and files that are no output.
+
+`stale_removed` runs 2 times. The second run has fewer artifacts in the project, or it needs only some of them.
+The model makes the list of the old outputs from the drawn artifacts. It calls no function of the tools.
+
+| Row | Mode of the false input |
+| --- | --- |
+| an old output is found by the name of its kind, with no list of the run before | `by-pattern`: `stale_removed` reads only the list. |
+| an old output with no extension is found by the list of the run before | `by-list`: `stale_removed` reads no list. |
+| an output of an artifact stays | `remove-made`: It removes each file that it finds. |
+| a file outside the folder of the outputs stays | `remove-outside`: It takes files outside the folder too. |
+| the folders of the artifacts are searched too | `top-only`: It looks only in the top folder. |
+| a file beside an output stays | `no-beside`: `outputs_of` leaves out the files of `beside`. |
+| a file with no name of an output stays, also when a kind has no extension | `every-name`: A kind with no extension finds each file of the folder. |
+| a run that needs some artifacts keeps only their outputs | `no-scope`: It keeps the outputs of each artifact. |
+| a run that needs some artifacts finds the outputs of each kind of the project | `scope-patterns`: It takes the names only from the needed artifacts. |
+| the outputs of each part stay | `one-part`: It reads only the first artifact. |
+| the list holds each output that the run made | `no-list`: The list stays empty. |

@@ -1293,7 +1293,7 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/test/built_trees.py",
 name = "the picks of a run"
 run = ["{python}", "{root}/.toolchain/tests/data/test/picks.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a run with picked cases dumps only the sources that they need, with the parts of each artifact", in = "dumped", claims = { line = ["the dump rule fails: no"], matches = ["the dump rule: [0-9]+ seeds, 0 fail", "the reach of dropped sources: [1-9][0-9]*", "the reach of parts from programs that no case runs: [1-9][0-9]*"] }, false = "whole" },
     { name = "a run that dumps each artifact breaks the dump rule", in = "whole", claims = { line = ["the dump rule fails: yes"] }, false = "dumped" },
@@ -1304,6 +1304,7 @@ rows = [
     { name = "a build of -k with no shipped program breaks the build rule", in = "unshipped", claims = { line = ["the build rule fails: yes"] }, false = "built" },
     { name = "a search by the name of the file only breaks the build rule", in = "stem", claims = { line = ["the build rule fails: yes"] }, false = "built" },
     { name = "a keep by the file name of an artifact that is not a program breaks the build rule", in = "twin", claims = { line = ["the build rule fails: yes"] }, false = "built" },
+    { name = "a search by the last output in a text only breaks the build rule", in = "last-output", claims = { line = ["the build rule fails: yes"] }, false = "built" },
     { name = "a case of the kept groups is picked if one of the -k is in its name", in = "picks", claims = { line = ["the pick rule fails: no"], matches = ["the pick rule: [0-9]+ seeds, 0 fail", "the reach of picks that only a later -k makes: [1-9][0-9]*", "the reach of names outside the named groups that a -k holds: [1-9][0-9]*", "the reach of -k that no name holds: [1-9][0-9]*"] }, false = "first" },
     { name = "a pick by the first -k only breaks the pick rule", in = "first", claims = { line = ["the pick rule fails: yes"] }, false = "picks" },
     { name = "a -k that keeps only its last value breaks the pick rule", in = "stored", claims = { line = ["the pick rule fails: yes"] }, false = "picks" },
@@ -1377,4 +1378,23 @@ rows = [
     { name = "a run that does not take its seeds stops the run", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of wrong seeds: [1-9][0-9]*"] }, false = "seeds-unused" },
     { name = "the added seeds come after the fixed seeds", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of added seeds: [1-9][0-9]*"] }, false = "more-first" },
     { name = "only a rule case gets added seeds", in = "kept", claims = { matches = ["the verdicts of a table: [0-9]+ seeds, 0 fail", "the verdict of a case: [0-9]+ seeds, 0 fail", "the refused texts: [0-9]+ seeds, 0 fail", "the seeds: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of added seeds: [1-9][0-9]*"] }, false = "more-all" },
+]
+
+[[case]]
+name = "for each generated project, a run removes each old output that no artifact makes, and no other file"
+run = ["{python}", "{root}/.toolchain/tests/data/test/stale.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "an old output is found by the name of its kind, with no list of the run before", in = "kept", claims = { matches = ["the old outputs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an old output found by its name: [1-9][0-9]*"] }, false = "by-pattern" },
+    { name = "an old output with no extension is found by the list of the run before", in = "kept", claims = { matches = ["the old outputs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an old output found by the list: [1-9][0-9]*"] }, false = "by-list" },
+    { name = "an output of an artifact stays", in = "kept", claims = { matches = ["the old outputs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an old output found by its name: [1-9][0-9]*"] }, false = "remove-made" },
+    { name = "a file outside the folder of the outputs stays", in = "kept", claims = { matches = ["the old outputs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an output outside the folder: [1-9][0-9]*"] }, false = "remove-outside" },
+    { name = "the folders of the artifacts are searched too", in = "kept", claims = { matches = ["the old outputs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an old output found by its name: [1-9][0-9]*"] }, false = "top-only" },
+    { name = "a file beside an output stays", in = "kept", claims = { matches = ["the old outputs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a file beside an output: [1-9][0-9]*"] }, false = "no-beside" },
+    { name = "a file with no name of an output stays, also when a kind has no extension", in = "kept", claims = { matches = ["the old outputs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an old output found by its name: [1-9][0-9]*"] }, false = "every-name" },
+    { name = "a run that needs some artifacts keeps only their outputs", in = "kept", claims = { matches = ["the old outputs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an output of a needed run: [1-9][0-9]*"] }, false = "no-scope" },
+    { name = "a run that needs some artifacts finds the outputs of each kind of the project", in = "kept", claims = { matches = ["the old outputs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an output of a needed run: [1-9][0-9]*"] }, false = "scope-patterns" },
+    { name = "the outputs of each part stay", in = "kept", claims = { matches = ["the old outputs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an old output found by its name: [1-9][0-9]*"] }, false = "one-part" },
+    { name = "the list holds each output that the run made", in = "kept", claims = { matches = ["the old outputs: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of an old output found by the list: [1-9][0-9]*"] }, false = "no-list" },
 ]
