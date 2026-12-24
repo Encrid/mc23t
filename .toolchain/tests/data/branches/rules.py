@@ -19,7 +19,7 @@ MASK = (1 << 64) - 1
 TOOLS = ('exceptions', 'scope', 'rewrite', 'unprobed', 'branches', 'test')
 COUNT = 32
 FORCED = 1 << 40
-OUTCOMES = {'true': 'no case makes this condition true', 'false': 'no case makes this condition false',
+UNREACHED = {'true': 'no case makes this condition true', 'false': 'no case makes this condition false',
             'function': 'no case calls this function', 'case': 'no case reaches this case'}
 MACRO = 'is in a macro, and is not measured'
 FILE = 'this file has a condition and no probe'
@@ -47,8 +47,8 @@ CUTS = {
     'no-file-excuse': ('branches', "side == 'file' and said", 'False and said'),
     'macro-excuses-file': ('branches', "side == 'file' and said", "side in ('file', 'macro') and said"),
     'decided-hides': ('branches', " if ('condition', at, end) not in edits.get(path, {})]", ']'),
-    'no-excuse': ('branches', '    missed = [fault for fault in outcomes if not excused(listed, system, *fault)]',
-                  '    missed = list(outcomes)'),
+    'no-excuse': ('branches', '    missed = [fault for fault in unreached if not excused(listed, system, *fault)]',
+                  '    missed = list(unreached)'),
     'no-macro-excuse': ('branches', '    macros = [fault for fault in gapped if not excused(listed, system, *fault)]',
                         '    macros = list(gapped)'),
     'no-whole': ('branches', "    whole = entry.get('side') in ('macro', 'file') and 'line' not in entry and 'col' not in entry",
@@ -236,7 +236,7 @@ def spots(draw, count, low):
     return found
 
 
-def outcomes_of(probes, hits):
+def branches_of(probes, hits):
     start, at, every = {}, 0, []
     for path in sorted(probes):
         start[path] = at
@@ -246,12 +246,12 @@ def outcomes_of(probes, hits):
             sides = ('false', 'true') if row['kind'] == 'condition' else (row['kind'],)
             for side in sides:
                 bit = start[path] + 2 * number + (0 if side == 'false' else 1)
-                every.append(((path, row['line'], row['col'], OUTCOMES[side]), bool(hits) and hits[bit] != 0, bit))
+                every.append(((path, row['line'], row['col'], UNREACHED[side]), bool(hits) and hits[bit] != 0, bit))
     return [(fault, reached) for fault, reached, _ in every] if hits is not None else every
 
 
 def side_of(said):
-    return next(side for side, text in OUTCOMES.items() if text == said)
+    return next(side for side, text in UNREACHED.items() if text == said)
 
 
 def place_of(number):
@@ -271,12 +271,12 @@ def probes_made(draw):
 
 
 def entry_made(draw, every, gaps):
-    kind = pick(draw, ('outcome', 'outcome', 'gap', 'whole', 'may', 'stale'))
+    kind = pick(draw, ('branch', 'branch', 'gap', 'whole', 'may', 'stale'))
     missed = [fault for fault, reached in every if not reached]
     entry = {'rule': 'branches', 'why': WHY}
     shown = [(path, row) for path, rows in gaps.items() for row in rows]
     whole = [path for path, row in shown if row['kind'] == 'unprobed']
-    if kind == 'outcome' and every:
+    if kind == 'branch' and every:
         path, line, col, said = pick(draw, missed or [fault for fault, _ in every])
         entry.update(path=path, line=line, col=col, side=side_of(said))
     elif kind == 'gap' and shown:
@@ -306,7 +306,7 @@ def report_made(draw):
         elif next(draw) % 4 == 0:
             gaps[path] = [{'kind': pick(draw, ('unprobed', 'unprobed', 'elsewhere')), 'line': 0, 'col': 0,
                            'foreign': next(draw) % 2 == 0}]
-    every = outcomes_of(probes, hits)
+    every = branches_of(probes, hits)
     entries = [entry_made(draw, every, gaps) for _ in range(next(draw) % 4)]
     return {'probes': probes, 'hits': hits, 'gaps': gaps, 'entries': entries, 'system': SYSTEM,
             'named': pick(draw, ((), ('app',), ('app', 'core')))}
@@ -316,7 +316,7 @@ def applies(entry, fault, system):
     path, line, col, said = fault
     whole = entry.get('side') in ('macro', 'file') and 'line' not in entry and 'col' not in entry
     side = said == FILE if entry.get('side') == 'file' else said.endswith(MACRO) if entry.get('side') == 'macro' \
-        else OUTCOMES.get(entry.get('side')) == said
+        else UNREACHED.get(entry.get('side')) == said
     return ((whole or (entry.get('line'), entry.get('col')) == (line, col)) and side
             and fnmatch.fnmatch(path, entry['path']) and entry.get('system') in (None, system))
 
@@ -334,7 +334,7 @@ def excusing(entries, faults, system):
 
 
 def report_wanted(one):
-    every, system = outcomes_of(one['probes'], one['hits']), one['system']
+    every, system = branches_of(one['probes'], one['hits']), one['system']
     gapped = [(path, row['line'], row['col'], FILE if row['kind'] == 'unprobed' else 'this %s %s' % (row['kind'], MACRO))
               for path, rows in one['gaps'].items() for row in rows if row['kind'] not in ('decided', 'elsewhere')]
     other = sorted(path for path, rows in one['gaps'].items() if rows[0]['kind'] == 'elsewhere')
@@ -382,7 +382,7 @@ def report_kinds(one, every, missed, macros, used, mays, stale, gapped):
              'other-target': any(rows[0]['kind'] == 'elsewhere' for rows in one['gaps'].values()),
              'decided': any(row['kind'] == 'decided' for rows in one['gaps'].values() for row in rows), 'stale': bool(stale),
              'all-reached': bool(every) and all(reached for _, reached in every) and not one['gaps'],
-             'exempt-outcome': any(entry.get('side') not in ('macro', 'file') for entry in used),
+             'exempt-branch': any(entry.get('side') not in ('macro', 'file') for entry in used),
              'exempt-gap': any(entry.get('side') == 'macro' and 'line' in entry for entry in used),
              'exempt-whole': any(entry.get('side') == 'macro' and 'line' not in entry for entry in used),
              'may-reach': any(applies(entry, fault, one['system']) for entry in mays for fault, reached in every
@@ -392,7 +392,7 @@ def report_kinds(one, every, missed, macros, used, mays, stale, gapped):
              'other-system': any(entry.get('system') == 'elsewhere' for entry in one['entries']),
              'named': bool(one['named']), 'glob': any('*' in entry['path'] for entry in used),
              'empty-file': any(not rows for rows in one['probes'].values())}
-    for side, said in OUTCOMES.items():
+    for side, said in UNREACHED.items():
         kinds[side] = any(fault[3] == said for fault in missed)
     return [name for name, hit in kinds.items() if hit]
 
@@ -433,7 +433,7 @@ def refusal_made(draw):
     trigger = pick(draw, ('why', 'blank-why', 'may', 'nothing', 'flags', 'flags', 'no-flags'))
     probes, _ = probes_made(draw)
     hits = [1] * sum(2 * max(1, len(rows)) for rows in probes.values())
-    every = outcomes_of(probes, None)
+    every = branches_of(probes, None)
     entry = {'rule': 'branches', 'path': pick(draw, FILES), 'line': 99, 'col': 9, 'side': 'true', 'why': WHY}
     if every and trigger != 'nothing' and next(draw) % 2:
         (path, line, col, said), _, bit = pick(draw, every)
@@ -512,13 +512,13 @@ def refusal_compared(mods, folder):
             one['entry'], status, lines, text)]
         held = one['entry'].get('held')
         if held and not any(line.endswith(': ' + side_texts(one['entry'])) for line in lines):
-            faults.append('%r excuses its outcome: %r' % (one['entry'], lines))
+            faults.append('%r excuses its branch: %r' % (one['entry'], lines))
         return faults + changed
     return compared
 
 
 def side_texts(entry):
-    return OUTCOMES[entry['side']]
+    return UNREACHED[entry['side']]
 
 
 def part_config(draw):
@@ -839,7 +839,7 @@ def embedded(command):
 
 RULES = {
     'report': {'made': report_made, 'wanted': report_wanted, 'compared': report_compared,
-               'kinds': ['empty', 'all-reached', 'true', 'false', 'function', 'case', 'gap', 'decided', 'exempt-outcome',
+               'kinds': ['empty', 'all-reached', 'true', 'false', 'function', 'case', 'gap', 'decided', 'exempt-branch',
                          'exempt-gap', 'exempt-whole', 'file', 'exempt-file', 'macro-on-file', 'language', 'other-target', 'may-reach', 'stale', 'elsewhere', 'other-system', 'named',
                          'glob', 'empty-file']},
     'refusals': {'made': refusal_made, 'wanted': refusal_wanted, 'compared': refusal_compared,

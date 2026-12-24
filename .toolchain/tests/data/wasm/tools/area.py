@@ -118,7 +118,7 @@ def chunks(image, at, end, counts):
             print('counts: %s with %d slots' % (path, first))
             at += (8 + 8 * first + second + 1 + 7) // 8 * 8
         else:
-            print('outcomes: %d bytes at %d' % (first, second))
+            print('branches: %d bytes at %d' % (first, second))
             at += (8 + first + 3) // 4 * 4
 
 
@@ -126,14 +126,14 @@ def shown(data):
     found = sections(data)
     named = exports(found.get(7, [b'\0'])[0])
     print('exports: ' + ' '.join(sorted(named)))
-    if 'c23b_outcomes' not in named:
+    if 'c23b_branches' not in named:
         return
     values = globals(found[6][0], imported_globals(found[2][0]) if 2 in found else 0)
     image = memory(found.get(11, [b'\0'])[0])
-    area = values[named['c23b_outcomes'][1]]
-    version, outcomes, outcomes_end, counts, counts_end, _, room = (word(image, area + 4 * n) for n in range(7))
+    area = values[named['c23b_branches'][1]]
+    version, branches, branches_end, counts, counts_end, _, room = (word(image, area + 4 * n) for n in range(7))
     print('area: version %d, room %d' % (version, room))
-    chunks(image, outcomes, outcomes_end, False)
+    chunks(image, branches, branches_end, False)
     chunks(image, counts, counts_end, True)
 
 

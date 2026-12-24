@@ -88,13 +88,13 @@ AREA = r"""[[gnu::weak]] extern unsigned char __start_c23b[];
 char c23b_plan[256];
 struct {
     unsigned version;
-    unsigned char *outcomes;
-    unsigned char *outcomes_end;
+    unsigned char *branches;
+    unsigned char *branches_end;
     unsigned char *counts;
     unsigned char *counts_end;
     char *plan;
     unsigned room;
-} c23b_outcomes = { 1u, __start_c23b, __stop_c23b, __start_c23l, __stop_c23l, c23b_plan, sizeof(c23b_plan) };
+} c23b_branches = { 1u, __start_c23b, __stop_c23b, __start_c23l, __stop_c23l, c23b_plan, sizeof(c23b_plan) };
 """
 
 

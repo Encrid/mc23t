@@ -12,7 +12,7 @@ why = "test.py tells a leaks copy the file for its counts; no case sets it"
 
 [[read]]
 name = "C23_BRANCHES"
-why = "test.py tells a branches copy the file for its outcomes; no case sets it"
+why = "test.py tells a branches copy the file for its branches; no case sets it"
 
 [[read]]
 name = "MC23T_LOCKS"

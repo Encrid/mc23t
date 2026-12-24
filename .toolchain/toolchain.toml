@@ -238,7 +238,7 @@ why = "The counts are long long, the type of the arrays that leaks.py and rewrit
 
 [[style.exception]]
 rule = "A2"
-path = ".toolchain/runtime/outcomes.h"
+path = ".toolchain/runtime/branches.h"
 why = "The calls of Windows and of POSIX, and their constants, keep the types that the system gives them."
 
 [[style.exception]]

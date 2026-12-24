@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "outcomes.h"
+#include "branches.h"
 
 int main(int argc, char **argv)
 {
@@ -17,6 +17,6 @@ int main(int argc, char **argv)
     if (count > sizeof(ones))
         return (2);
     memset(ones, 1, sizeof(ones));
-    printf("%s\n", c23_outcomes_keep(ones, start, count) ? "kept" : "refused");
+    printf("%s\n", c23_branches_keep(ones, start, count) ? "kept" : "refused");
     return (0);
 }

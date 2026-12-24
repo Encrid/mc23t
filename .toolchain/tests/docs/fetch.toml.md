@@ -333,7 +333,7 @@ Each input is a way to commit, and `GIT_EDITOR` and the folder of git are as git
 `merge-no-edit` is `git merge`, then `git commit --no-edit`. `pick-no-edit` is `git cherry-pick --continue --no-edit`.
 `pick-commit` is `git commit -m` or `git commit --no-edit` while a cherry-pick waits.
 The hook sees the same as for `pick-no-edit`, so it cannot tell them apart. It takes the comment lines, and git keeps them.
-The rule writes this miss as the outcome that it expects, and counts it as `gap`.
+The rule writes this miss as the result that it expects, and counts it as `gap`.
 
 A message is a good first line, then up to 3 lines: empty, `# a note`, `#`, `#` with spaces, `more`, or `# Conflicts:`.
 A way that edits the message has at times the line of the scissors, as with `-v`, and lines after it.

@@ -58,7 +58,7 @@ def memory(lib, named):
 
 def area(lib, named, bytes_):
     value = Value()
-    lib.wasm_global_get(ctypes.c_void_p(lib.wasm_extern_as_global(named['c23b_outcomes'])), ctypes.byref(value))
+    lib.wasm_global_get(ctypes.c_void_p(lib.wasm_extern_as_global(named['c23b_branches'])), ctypes.byref(value))
     at = value.of & 0xffffffff
     return struct.unpack_from('<7I', bytes(bytes_[at:at + 28]))
 
