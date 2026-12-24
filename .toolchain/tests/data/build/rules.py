@@ -58,7 +58,7 @@ def main():
         print('row %d:' % number)
         if mode not in found:
             place = work / str(len(found) + 1)
-            found[mode] = remembered(Path(sys.argv[2]).parent / ('kept_%s_%s.txt' % (rule, key_of(tools, seeds, rule))),
+            found[mode] = remembered(Path(sys.argv[2]).parent / 'store' / ('kept_%s_%s.txt' % (rule, key_of(tools, seeds, rule))),
                                      lambda: answer(family, tools, seeds, place, mode)) \
                 if mode == 'kept' and world and not found else answer(family, tools, seeds, place, mode)
         print('\n'.join(found[mode]))
@@ -67,5 +67,5 @@ def main():
 
 if __name__ == '__main__':
     # The worlds of 1 case share a result in the folder of the seeds.
-    guard.guarded(sys.argv[4], Path(sys.argv[2]).parent)
+    guard.guarded(sys.argv[4], Path(sys.argv[2]).parent / 'store')
     main()

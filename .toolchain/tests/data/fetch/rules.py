@@ -988,7 +988,7 @@ def main():
         if text not in memo:
             shared = mode not in CUTS and not memo and any(part.startswith('world_') for part in work.parts[-2:])
             key = hashlib.sha256((text + repr(seeds)).encode()).hexdigest()[:16]
-            memo[text] = remembered(seeds_file.parent / ('kept_%s_%s.txt' % (rule, key)), lambda: ran(
+            memo[text] = remembered(seeds_file.parent / 'store' / ('kept_%s_%s.txt' % (rule, key)), lambda: ran(
                 text, tools, rule, seeds, work, False)) if shared else ran(text, tools, rule, seeds, work, mode in CUTS)
         print(memo[text], end='')
         print('row %d done' % number, flush=True)
@@ -996,5 +996,5 @@ def main():
 
 if __name__ == '__main__':
     # The worlds of 1 case share a result in the folder of the seeds.
-    guard.guarded(sys.argv[3], Path(sys.argv[2]).parent)
+    guard.guarded(sys.argv[3], Path(sys.argv[2]).parent / 'store')
     main()

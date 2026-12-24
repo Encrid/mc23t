@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import collections
 import ctypes
 import os
 import platform
@@ -11,7 +12,8 @@ from pathlib import Path
 
 # The guard of a rule program. A cut can give a remove of a tool a wrong path, so the system must refuse it, and not the
 # text that the cut changes. On Windows, the program takes the low integrity level. Each child has it too. Windows then
-# refuses each change of a file that has no low label, and only the folder of the case has that label.
+# refuses each change of a file that has no low label. The folder of a case keeps its label after the run, so a cut can
+# still change the folder of another case or a store. It cannot change a worktree, a folder of the user or a tool.
 
 LOW, LEVEL, INTEGRITY, ADJUST = 'S-1-16-4096', 25, 0x20, 0x88
 
@@ -52,9 +54,12 @@ def refused(path):
 
 
 def low(folder):
-    # A folder that holds this program is a worktree, and no cut may write there.
-    if Path(__file__).resolve().is_relative_to(Path(folder).resolve()):
+    # A folder that holds this program is a worktree, and no cut may write there. Nor in another worktree or in a whole disk.
+    path = Path(folder).resolve()
+    if Path(__file__).resolve().is_relative_to(path):
         sys.exit('guard.py: %s holds the program itself, so no cut runs' % folder)
+    if path == Path(path.anchor) or (path / '.git').exists():
+        sys.exit('guard.py: %s is a disk or a repository, so no cut runs' % folder)
     # The owner of a folder does not always have the right to change its label, so the owner takes that right first.
     # The files in the folder take the 2 changes from it. The option /T must not be here: it goes through a link, and then
     # gives the label to the files outside.
@@ -63,9 +68,17 @@ def low(folder):
 
 
 def second_names(folder):
-    # A label belongs to the file and not to its name, so a hard link in the case would open the file of another folder.
-    return [path for at, _, names in os.walk(folder) for path in (os.path.join(at, name) for name in names)
-            if os.stat(path).st_nlink > 1]
+    # A label belongs to the file and not to its name, so a hard link in the folder would open the file of another folder.
+    # A file whose names are all in the folder is safe.
+    found = collections.defaultdict(list)
+    for at, _, names in os.walk(folder):
+        for path in (os.path.join(at, name) for name in names):
+            state = os.stat(path)
+            if state.st_nlink > 1:
+                found[state.st_dev, state.st_ino, state.st_nlink].append(path)
+    linked = [paths[0] for (_, _, count), paths in found.items() if len(paths) < count]
+    if linked:
+        sys.exit('guard.py: %s is also the file of another folder, so no cut runs' % linked[0])
 
 
 def guarded(case=None, *stores):
@@ -76,20 +89,20 @@ def guarded(case=None, *stores):
         return
     for store in map(Path, stores):
         store.mkdir(parents=True, exist_ok=True)
+        second_names(store)
         if not (store / 'guard.txt').is_file():
             low(store)
             (store / 'guard.txt').write_text('A rule program with a guard can write into this folder.\n', encoding='utf-8')
     if case is not None:
         kept = Path(case).resolve() / 'tmp'
         kept.mkdir(parents=True, exist_ok=True)
-        linked = second_names(kept.parent)
-        if linked:
-            sys.exit('guard.py: %s is also the file of another folder, so no cut runs' % linked[0])
+        second_names(kept.parent)
         low(kept.parent)
         os.environ.update(TMP=str(kept), TEMP=str(kept), TMPDIR=str(kept))
-        tempfile.tempdir = None
+        # The tools set the 3 names again when they load, so tempfile gets the folder itself.
+        tempfile.tempdir = str(kept)
     lowered()
     here = Path(__file__).resolve().parent
     if not refused(here / ('guard-%d.txt' % os.getpid())):
         sys.exit('guard.py: Windows does not refuse a write into %s, so no cut runs' % here)
-    print('the guard: Windows refuses each write outside of the folder of the case')
+    print('the guard: Windows refuses each write outside of the folders of the cases and the stores')

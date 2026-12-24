@@ -84,7 +84,7 @@ A check in the code does not help, because the mutant can be that check.
 - On Windows, give the program the low integrity level: `icacls <program> /setintegritylevel Low`. Give the same level to its folder, which is new, empty and outside of each worktree.
 - In a rule program in Python, call `guarded` of `.toolchain/tests/data/shared/guard.py` first: `.toolchain/tests/docs/guard.toml.md`.
 - Before the first mutant, prove it: a write beside the folder must fail, and a write in it must work.
-- On a different system, run it only on a machine that is thrown away after the job, such as a runner of the CI.
+- On a different system, run it only on a machine that is thrown away after the job, such as a runner of the CI. A person does not run the false inputs there.
 
 | What fails on the mutant | What to do |
 | --- | --- |
