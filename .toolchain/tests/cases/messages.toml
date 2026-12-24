@@ -12,6 +12,8 @@ rows = [
     { name = "a format with fewer own characters than the most gives no message", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of few-own: [1-9][0-9]*"] }, false = "no-own" },
     { name = "a format with exactly the own characters of the limit is a message", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of own-limit: [1-9][0-9]*"] }, false = "own-limit" },
     { name = "a conversion matches any text on its line", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of conversion: [1-9][0-9]*"] }, false = "no-conversion" },
+    { name = "%% directly before the letter of a conversion matches any text, since the format writes a format", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of written-format: [1-9][0-9]*"] }, false = "no-written" },
+    { name = "a macro of inttypes.h between or after the strings of a format is its conversion", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of macro: [1-9][0-9]*"] }, false = "no-macro" },
     { name = "%% matches the character %", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of percent: [1-9][0-9]*"] }, false = "no-percent" },
     { name = "a document of docs/extern quotes a message", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of extern-doc: [1-9][0-9]*"] }, false = "no-extern" },
     { name = "a document of docs/usage quotes a message", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of usage-doc: [1-9][0-9]*"] }, false = "no-usage" },

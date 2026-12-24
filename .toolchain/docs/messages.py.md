@@ -29,11 +29,14 @@ A call with no string gives no message, for example the definition of the writer
 
 A conversion of the format, for example `%s` or `%d`, matches any text on the line.
 Thus a document can write `<name>` in place of a conversion. `%%` matches the character `%`.
+A format can write a format for a later call. Thus `%%` directly before the letter of a conversion, for example `%%s`, matches any text too.
 For example, this line of a document matches the format `"no file %s\n"`:
 
 ```text
 `no file <path>`
 ```
+
+A macro `PRI<letter><bits>` of `inttypes.h` between or after the strings, for example `PRIu32`, is the letter of its conversion.
 
 The own characters of a format are the characters that are not in a conversion.
 `messages.py` does not check a format with fewer own characters than `[messages] own` of `.toolchain/toolchain.toml`, for example `"%s\n"`. Such a format has no words to find.

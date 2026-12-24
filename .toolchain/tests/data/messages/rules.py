@@ -11,10 +11,12 @@ MASK = (1 << 64) - 1
 WRITERS = ('say', 'warn', 'note')
 WORDS = ('the', 'file', 'is', 'gone', 'not', 'there', 'name', 'part', '=', '"q"',
          'C:\\tmp', 'C:\\new', 'a\\"b', '(x)', ':)', '")')
-CONVERSIONS = ('%s', '%d', '%5.2f', '%lu', '%-3x', '%zu')
-FORCED = [['%s', 'gone.'], ['%d', 'gone']]
+CONVERSIONS = ('%s', '%d', '%5.2f', '%lu', '%-3x', '%zu', '%%s', '%u')
+FORCED = [['%s', 'gone.'], ['%d', 'gone'], ['the', '%%s', 'gone'], ['the', '%u', 'gone'], ['the', 'file', '%u']]
 DOCS = ('readme.md', 'docs/extern/p.md', 'docs/usage/p.md', 'docs/other/p.md')
-CUTS = {'no-concat': ("r'%s(?:\\s*%s)*' % (LITERAL, LITERAL)", 'LITERAL'),
+CUTS = {'no-concat': ("r'%s(?:\\s*(?:%s|%s))*' % (LITERAL, LITERAL, MACRO)", 'LITERAL'),
+        'no-macro': ("(?:%s|%s))*' % (LITERAL, LITERAL, MACRO)", "%s)*' % (LITERAL, LITERAL)"),
+        'no-written': ("'%%(?:hh|h|ll|l|z|j|t)?[diouxXcsfgeEp]|%%|'", "'%%|'"),
         'no-unescape': ("'n': '\\n', ", ''),
         'old-order': ('said = ESCAPE.sub(lambda m: ESCAPES.get(m.group(1), m.group(0)), said)',
                       "said = said.replace('\\\\\"', '\"').replace('\\\\n', '\\n')"
@@ -72,6 +74,7 @@ def message(draw, kinds, forced=None):
     tokens = forced or [pick(draw, (pick(draw, WORDS), pick(draw, WORDS), pick(draw, CONVERSIONS), '%%,'))
                         for _ in range(1 + next(draw) % 5)]
     kinds |= {'conversion'} if set(tokens) & set(CONVERSIONS) else set()
+    kinds |= {'written-format'} if '%%s' in tokens else set()
     kinds |= {'percent'} if '%%,' in tokens else set()
     kinds |= {'backslash-n'} if 'C:\\new' in tokens else set()
     kinds |= {'backslash-quote'} if 'a\\"b' in tokens else set()
@@ -96,6 +99,10 @@ def call(draw, writer, text, kinds):
         kinds.add('concat')
     literals = [''.join(pieces[start:end]) for start, end in zip([0] + cuts, cuts + [len(pieces)])]
     joined = pick(draw, (' ', '\n    ', '')).join('"%s"' % literal for literal in literals)
+    if '%u' in joined:
+        joined = joined.replace('%u', '%" PRIu32 "')
+        joined = joined.removesuffix(' ""')
+        kinds.add('macro')
     rest = pick(draw, ('', ', path', ', name(path)', ', f(")", x)'))
     kinds |= {'paren-in-string'} if ':)' in text else set()
     return '%s%s(%s%s);' % (writer, pick(draw, ('', ' ')), joined, rest)
@@ -192,7 +199,7 @@ def wanted(case, kinds):
             continue
         kinds |= {'include'} if short.startswith('include/') else set()
         parts = segments(text)
-        own = len(text) - sum(len(conversion) * text.count(conversion) for conversion in CONVERSIONS)
+        own = sum(map(len, parts)) + text.count('%%,')
         kinds |= {'few-own'} if own < 6 else {'own-limit'} if own == 6 else set()
         if own < 6:
             continue
@@ -265,7 +272,7 @@ def main():
     for seed in seeds:
         draw = drawn(seed)
         for index in range(24):
-            case, kinds = project(draw, (FORCED + [None] * 22)[index])
+            case, kinds = project(draw, (FORCED + [None] * 19)[index])
             made.append((seed, case, wanted(case, kinds)))
             for kind in kinds:
                 reach[kind] = reach.get(kind, 0) + 1
