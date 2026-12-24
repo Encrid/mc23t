@@ -1238,7 +1238,7 @@ def measured(args):
     excepted = scoped_exemptions(args, config.get('branches', {}).get('exception', []), 'path',
                                  [*probes, *gaps])
     if args.group:
-        branches.said_groups(args.group, [*probes, *gaps], left)
+        branches.said_groups(args.group, [*probes, *gaps], left, args.unmeasured)
     branches.report_branches(probes, gaps, hits, excepted, values['system'], named)
 
 
@@ -1250,7 +1250,8 @@ def probed_of(args, config, values):
     left = {}
     probes, gaps = branches.probed(config, values, args.part or [], args.group and scope.group_filter(
         config, Path(values['root']), args.group, left))
-    branches.measured_some(args.group or [], [*probes, *gaps], left)
+    if not args.unmeasured:
+        branches.measured_some(args.group or [], [*probes, *gaps], left)
     return probes, gaps, left
 
 
@@ -1343,7 +1344,7 @@ def given(args):
 def options():
     return shared.arguments(('-k', str, 'append'), ('--copies', int), ('--rounds', int), ('--workers', int),
                             ('--masks', str), ('--seeds', int), broken='--break', toolchain='--toolchain',
-                            branches='--branches', leaks='--leaks', built='--build')
+                            branches='--branches', leaks='--leaks', built='--build', unmeasured='--unmeasured')
 
 
 def main():

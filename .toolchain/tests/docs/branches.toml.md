@@ -157,7 +157,7 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 
 For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it is 1 input in 10, and each other sort is 3 in 10:
 - `gets_probes`, with generated parts, paths, named parts and a function of the claimed files. The rule: a file gets probes only if it is claimed, and, with named parts, if it is a file of `src` or `include` of a named part.
-- `probed_of` of `test.py` with `group_filter` of `scope.py`, for generated groups, their `code` and the named ones. Stand-ins give the groups and the files. The rule: a file is measured only if a group tests it and each group that tests it is named. The run stops with the names of the missing groups if it measures no file and needs other groups.
+- `probed_of` of `test.py` with `group_filter` of `scope.py`, for generated groups, their `code` and the named ones. Stand-ins give the groups and the files. The rule: a file is measured only if a group tests it and each group that tests it is named. The run stops with the names of the missing groups if it measures no file and needs other groups. With `--unmeasured` it goes on.
 - `written`, on the 4 files of `{case}/row<n>/root`, with generated probes and layers. The row writes these files 1 time. The rule: a probed file holds its probes, its part of the hits and its layer. A file with a layer and no probes holds its layer, and each other file is a copy. 2 probed files never share the names of their probes. A condition that has a probe is not in the list of the conditions that the build decides.
 - `measured` of `test.py`, with stand-ins of `probed_tree`, `test`, `swept` and `report_branches`. The rule: the file of the hits has 2 zero bytes for each probe, and 2 for a probed file with no probe. `C23_BRANCHES` names the file while the cases run, and the stand-in of `test` reads both. With `--group`, the run writes the count of the measured files, and of the files that need more groups. With `--part` or `--group`, it keeps only the exemptions of the probed files and of the files with no probe.
 
@@ -166,9 +166,10 @@ For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it
 | `full-run`, `part-in`, `part-out`, `claimed-out` | A run with no part, a file of a named part or of no named part, and a file that is not claimed. |
 | `nested-part`, `test-file` | A file of the part `app/ui` in the part `app`, and a file of `tests`. |
 | `group-none`, `group-some`, `group-all` | A file whose groups are named: none, some, or each one. |
-| `group-nothing`, `left-line` | A run whose groups measure no file, and a run with files that need more groups. |
+| `group-nothing`, `group-bare`, `left-line` | A run whose groups measure no file, with no `--unmeasured` and with it, and a run with files that need more groups. |
 | `decided-once`, `decided-each` | A condition that some builds decide, and one that each build decides. |
 | `probed`, `probed-layer`, `layer-only`, `plain-copy`, `two-headers` | The files of `written`. |
+| `document-line` | A run of groups with `--unmeasured`. |
 | `group-line`, `part-named`, `scoped-out`, `gap-named`, `whole-exemptions`, `hits` | The runs of `measured`: a run of groups, of parts, a run that drops an exemption, one that keeps that of a file with no probe, a full run with exemptions, and a run with probes. |
 
 | Mode of the false input | Cut |
@@ -183,6 +184,8 @@ For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it
 | `no-group-line` | The run does not write what the groups measure. |
 | `no-left-line` | The run does not tell the files that need more groups. |
 | `no-nothing` | A run of groups that measures no file goes on. |
+| `no-unmeasured` | The run stops with `--unmeasured` too. |
+| `no-document-line` | The run does not write why it needs no measured file. |
 | `gap-nothing` | A file with a gap and no probe is no measured file. |
 | `any-left` | A file that no named group tests counts as a file that needs more groups. |
 | `no-scoped` | A run of parts or groups keeps each exemption. |

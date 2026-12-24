@@ -505,7 +505,7 @@ The run `fail` gives `prepared`: the configuration and the variables of step 1 o
 With `--part`, step 2 gives the named parts to `probed`, so only their files get probes: `.toolchain/docs/branches.py.md`, *The files of the named parts*.
 
 With `--group`, step 2 gives `group_filter` of `scope.py` to `probed`: `.toolchain/docs/branches.py.md`, *The files of the named groups*.
-Step 2 stops if these groups measure no file and need others. Step 5 first writes how many files the groups measure, and how many need more groups.
+Step 2 stops if these groups measure no file and need others, but not with `--unmeasured`. Each other run takes this option and does nothing with it, because `ci.yml` gives each gate the same line. Step 5 first writes how many files the groups measure, and how many need more groups.
 
 Step 5 then reads only the exemptions whose `path` matches a file with probes, with `scoped_exemptions`. Thus an exemption of a different part is no fault.
 The message of step 1 is `--branches runs each case one time: it takes no --break, --toolchain, --copies or --rounds`.

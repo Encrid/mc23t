@@ -60,6 +60,7 @@ If the command is not in the table, `project.py` stops with the message
 | `--rounds <number>` | Runs all the cases this number of times. It is an option of `test` only. |
 | `--toolchain` | Runs the cases of the toolchain, in place of the cases of the project. Only the repository `mc23t` has them. It is an option of `test` only. |
 | `--branches` | Builds the project with probes, runs each case one time, and writes each branch that no case reaches. It is an option of `test` only. |
+| `--unmeasured` | Lets a run of `--branches` measure no file: `.toolchain/docs/branches.py.md`, *The files of the named groups*. It is an option of `test` only. |
 | `--leaks` | Builds the project with counts, runs each case one time, and writes each case that keeps a resource. It is an option of `test` only. |
 | `--all` | Removes all of the output folder. The command `distclean` gives this option to `.toolchain/tools/clean.py`. |
 | `--commits <range>` | Checks the messages of the commits of this range of git. It is an option of `check` only. |
