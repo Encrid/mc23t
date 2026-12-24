@@ -18,13 +18,50 @@ The command `check` of `project.py` runs it.
 
 `<tools>` is the names of the tools that failed, in the order of `TOOLS`, then `repository` and `scope`, with a space between two names.
 
-`TOOLS` names the tools in this order: `layout`, `workflows`, `content`, `prose`, `pseudo`, `citations`, `repeats`, `public_names`, `license`, `commits`, `reasons`, `copied`, `paths`, `style`.
-Then `calls`, `python_style`, `c23`, `parts` and `environment` follow.
-The document of a tool is `.toolchain/docs/<tool>.py.md`.
+`TOOLS` names the tools in the order of the first table of *The tools*.
 
 `main` runs the tools of the folder `.toolchain/tools` in `HERE`. Thus these tools check the project in the root.
 A tool that is not there fails, because Python cannot run it.
 A failure does not stop the other checks. Thus the output shows the faults of every check.
+
+## The tools
+
+The document of a tool is `.toolchain/docs/<tool>.py.md`. It gives each message and each exception.
+
+| Tool of `TOOLS` | What it refuses |
+| --- | --- |
+| `layout` | A wrong place or name of a file, or a file that is needed and is not there. |
+| `workflows` | A workflow that leaves out a target or a gate. |
+| `content` | A character, a word or a call that the project refuses, and a comment in the wrong form. |
+| `prose` | A sentence that breaks a counted rule of STE, and a wrong readme. |
+| `pseudo` | A block of pseudo code in the wrong form. |
+| `citations` | A path or a section that a document names and that is not there. |
+| `repeats` | 1 passage in 2 documents. |
+| `public_names` | A public name that no document of `docs/extern` tells. |
+| `license` | A changed or missing text of the licence, and code of another holder with no notice. |
+| `commits` | A wrong message of a commit. |
+| `reasons` | A hand-written row with no reason, a rule whose inputs no claim names, and a commit that raises 1 of the 2 numbers. |
+| `copied` | A changed copy of a tool of the toolchain. |
+| `paths` | A path of 1 machine in a file. |
+| `style` | C code that breaks a counted rule of the style. |
+| `calls` | A cycle in the graph of the calls, a call of `setjmp`, and memory that is taken or freed outside of the start. |
+| `python_style` | Python code that breaks a counted rule of the style. |
+| `c23` | An older spelling of C. |
+| `parts` | A part that does not pack alone. |
+| `environment` | A test that takes an input from the environment. |
+
+These tools also find faults, and other commands run them:
+
+| Tool | Who runs it | What it does |
+| --- | --- | --- |
+| `scope` | `check`, CI | Gives the groups that test a changed file. |
+| `repository` | `check --remote` | Compares the settings of GitHub with the rules. |
+| `messages` | `test` | Finds a message of the code that no case writes or that no document quotes. |
+| `branches` | `test --branches` | Finds a branch that no case runs. |
+| `cuts` | `test --branches` | Finds the branches that a cut leaves out. |
+| `unprobed` | `test --branches` | Finds a file with a condition and no probe. |
+| `leaks` | `test --leaks` | Finds a resource that a case does not give back. |
+| `analyze` | CI | Runs `clang-tidy` on the C code. |
 
 ## Without
 
