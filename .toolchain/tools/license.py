@@ -6,7 +6,7 @@ import re
 from shared import LICENSE, arguments, ours, report, sha256
 
 PUBLISHED = '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0'
-RESERVED = re.compile('All rights' + r'\s+reserved', re.I)
+RESERVED = re.compile(r'All\s+rights\s+reserved', re.I)
 
 
 def faults(root, files):

@@ -14,7 +14,8 @@ CUTS = {'no-license': (TOOL, "found.append('%s is not there' % LICENSE)", 'pass'
         'any-text': (TOOL, '!= PUBLISHED', 'is None'),
         'no-reserved': (TOOL, '        if reserved:', '        if False:'),
         'one-case': (TOOL, ', re.I)', ')'),
-        'one-line': (TOOL, r"r'\s+reserved'", "' reserved'"),
+        'one-line': (TOOL, r'rights\s+reserved', 'rights +reserved'),
+        'one-space': (TOOL, r'All\s+rights', 'All rights'),
         'last-line': (TOOL, 'reserved.start()', 'reserved.end()'),
         'reads-licences': (TOOL, "path.startswith(('LICENSES/', 'third_party/'))", "path.startswith('third_party/')"),
         'reads-sources': (TOOL, "path.startswith(('LICENSES/', 'third_party/'))", "path.startswith('LICENSES/')"),
@@ -31,7 +32,7 @@ CUTS = {'no-license': (TOOL, "found.append('%s is not there' % LICENSE)", 'pass'
         'not-in-check': (CHECK, "'public_names', 'license',", "'public_names',")}
 SOURCES = ('zlib', 'sqlite', 'wamr')
 PLACES = ('src/a.c', 'docs/a.md', 'include/a.h', '.toolchain/b.txt', 'LICENSES/other.txt', 'tests/a.c')
-SAID = ('All rights %s', 'all rights %s', 'ALL  RIGHTS %s', 'All rights\n%s', 'All rights \t\n\n%s')
+SAID = ('All rights %s', 'all rights %s', 'ALL  RIGHTS %s', 'All\nrights %s', 'All rights\n%s', 'All rights \t\n\n%s')
 UNSAID = ('All right %s', 'Allrights %s', 'All rights are %s', 'the rights %s')
 TEXT = (Path(sys.argv[1]) / LICENSE).read_bytes()
 
@@ -42,9 +43,10 @@ def file_of(draw, path, reached):
     word = rules.pick(draw, ('reserved', 'Reserved', 'reserved.'))
     if next(draw) % 2:
         said = rules.pick(draw, SAID)
-        first = len(lines) + 1 if '  ' not in said else 0
-        reached += ['a claim on %d lines' % (said.count('\n') + 1)] * bool(first)
-        lines += [said % word + '\n'] + ['All rights %s\n' % word] * bool(first and next(draw) % 2)
+        first = len(lines) + 1
+        reached += ['a claim on %d lines' % (said.count('\n') + 1)] 
+        reached += ['a claim with more space between its words'] * (said[3:4] != ' ' or said[3:5] == '  ')
+        lines += [said % word + '\n'] + ['All rights %s\n' % word] * (next(draw) % 2)
     else:
         lines.append(rules.pick(draw, UNSAID) % word + '\n')
         reached.append('a text that is no claim')
