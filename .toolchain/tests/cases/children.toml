@@ -17,3 +17,13 @@ rows = [
     { name = "2 worktrees with no stated folder share the folder of the locks", in = "kept", claims = { line = ["the environment of the children: 2 seeds, 0 fail"], matches = ["the reach of the places none: [1-9]"] }, false = "locks-of-the-run" },
     { name = "MC23T_LOCKS names the folder of the locks of 2 worktrees", in = "kept", claims = { line = ["the environment of the children: 2 seeds, 0 fail"], matches = ["the reach of the places both: [1-9]"] }, false = "no-stated-place" },
 ]
+
+[[case]]
+name = "for each generated pair of worktrees of a user with no stated folder, both share the locks"
+systems = ["windows"]
+run = ["{python}", "{root}/.toolchain/tests/data/children/children_rule.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "2 worktrees share the locks when the registry states no TEMP", in = "kept", claims = { line = ["the environment of the children: 2 seeds, 0 fail"], matches = ["the reach of no TEMP of the user: [1-9]"] }, false = "temp-of-the-run" },
+]

@@ -324,7 +324,7 @@ def order(rewrite, home, broken):
 def slots(rewrite, home, broken):
     locks = rewrite.locks
     if broken:
-        locks = replaced(locks, "os.environ.get('MC23T_MACHINE') or stated_temp()", 'tempfile.gettempdir()')
+        locks = replaced(locks, "os.environ.get('MC23T_MACHINE') or stated_temp()", "os.environ['TMP']")
     os.environ.pop('MC23T_MACHINE')
     kept, found = {name: os.environ.get(name) for name in ('TMP', 'TEMP', 'TMPDIR')}, set()
     for name in ('one', 'two'):

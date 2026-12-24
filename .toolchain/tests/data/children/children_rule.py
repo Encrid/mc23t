@@ -30,6 +30,8 @@ import locks
 import shared
 
 given = json.loads(sys.argv[1])
+if given['unstated'] and locks.os.name == 'nt':
+    locks.winreg.HKEY_CURRENT_USER = -1
 subprocess.run([sys.executable, '-c', given['child']])
 print('LOCKS ' + json.dumps(locks.folder().as_posix()), flush=True)
 if given['take']:
@@ -49,7 +51,9 @@ CUTS = {'no-tmp': (SHARED, "TEMPS = ('TMP', 'TEMP', 'TMPDIR')", "TEMPS = ('TEMP'
         'one-cache': (SHARED, "caches(root, build['cache'], ", "caches(root, 'build/zig-cache', "),
         'not-alone': (SHARED, 'if Path(sys.argv[0]).name not in OUTSIDE:\n    keep_inside()', 'if False:\n    keep_inside()'),
         'clean-too': (SHARED, "OUTSIDE = ('clean.py',)", 'OUTSIDE = ()'),
-        'locks-of-the-run': (LOCKS, "or machine())", "or Path(tempfile.gettempdir()) / 'mc23t-locks')"),
+        'locks-of-the-run': (LOCKS, "or machine())", "or Path(os.environ.get('TMP', '.')) / 'mc23t-locks')"),
+        'temp-of-the-run': (LOCKS, '    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SYSTEM) as key:\n',
+                            "    return os.environ['TMP']\n    with winreg.OpenKey(0, '') as key:\n"),
         'no-stated-place': (LOCKS, "os.environ.get('MC23T_LOCKS') or machine()", 'machine()')}
 rules.CUTS = CUTS
 
@@ -83,9 +87,12 @@ def world(draw, base):
     place = rules.pick(draw, ('none', 'MC23T_LOCKS', 'MC23T_MACHINE', 'both'))
     reached.append('the places %s' % place)
     places = {one: str(base / one) for one in PLACES if place in (one, 'both')}
+    unstated = next(draw) % 2 == 0
+    if unstated and place == 'none':
+        reached.append('no TEMP of the user')
     folder = base / 'MC23T_LOCKS' if 'MC23T_LOCKS' in places else base / 'MC23T_MACHINE' / 'mc23t-locks'
     return {'base': base, 'user': user, 'trees': trees, 'places': places, 'folder': folder.as_posix() if places else None,
-            'reached': reached}
+            'reached': reached, 'unstated': unstated}
 
 
 def command(one, given):
@@ -113,7 +120,7 @@ def installed(root, item, texts):
 def answers(item):
     one, two = item['trees']
     take = bool(item['places'])
-    given = {'child': CHILD, 'take': take, 'next': None, 'env': None}
+    given = {'child': CHILD, 'take': take, 'unstated': item['unstated'], 'next': None, 'env': None}
     more = dict(given, next=command(two, given), env=environment_of(two, item))
     done = subprocess.run(command(one, more), env=environment_of(one, item), capture_output=True, text=True)
     found = {'CHILD': [], 'LOCKS': [], 'TOOK': []}
