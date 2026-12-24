@@ -47,6 +47,7 @@
 | `hold_text(hold, values)` | Gives the text of a hold in `C23_FAIL`, or the empty text with no hold: *The hold*. |
 | `hold_checked(hold, name, path, calls, values)` | Stops if the hold of the case `name` of the file `path` has a fault: *The hold*. |
 | `made_false(case)` | Gives the false variant of a case. |
+| `run_of(case, broken)` | Gives what a run needs of a case: its false variant with `--break`, or the case without `false`. So a true run builds no program that only a false variant names. |
 | `flipped_of(broken, at)` | Tells if the row `at` gets its false input. `broken` is a set of rows in a world of `masked`, else true or false for each row. |
 | `typed_rows(use, broken, order, values)` | Gives the text that `test` writes to the command of a table. It is the input of each row of `order`, each on one line. A row that `flipped_of` names gets its false input. |
 | `meant_of(use, broken, order, values)` | Gives the texts of `refused` of the false variant of a case, or of each row with its false input, with the variables replaced: *Refusals*. |
@@ -101,7 +102,7 @@
 | `stem(text)` | Gives the name of a file with no folder, no `{exe}` and no `.exe`. |
 | `stems(text)` | Gives the `stem` of a text, and of each part of a text that contains `{out}/`. Spaces, quotes, commas and square brackets separate the parts. Thus 1 text can name 2 outputs. |
 | `needed_only(config, values, uses, shipped)` | Gives the configuration with only the artifacts that `uses` names, each artifact that is not a program, and what they name. A use names an artifact by the name of its file or by the name of the artifact. Each artifact that is not a program stays, and it keeps no other artifact of its name. With `shipped`, it keeps each shipped program. |
-| `cases_of(config, values, args)` | Gives each case of the picked groups. |
+| `cases_of(config, values, args)` | Gives `run_of` of each case of the picked groups. |
 | `cased(path)` | Gives the full path with the case of the letters that the system compares. |
 | `outputs_of(config, values)` | Gives the output of each artifact and each file of its `beside`, and the pattern of the name of each output, such as `*.dll`. A kind with no extension has no pattern. |
 | `stale_removed(values, needed)` | Removes each old output that no artifact of the project makes, or that no artifact of the configuration `needed` makes: *Old outputs*. It gives their paths. |

@@ -44,6 +44,8 @@ from pathlib import Path
 # that is not a program, as it did, so it also keeps the dropped program pd.
 # Each seed also forces the picked program pu. Its case names 2 outputs in 1 text, and pu is the first one.
 # last-output reads only the last name in a text, as it did, so it drops pu.
+# Each seed also forces the program pf with test = true, which only the false variant of the first case runs. The rule:
+# built_of builds pf with --break only. false-named makes run_of give the false variant to a true run too, as it did.
 TARGETS = '["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", ' \
           '"aarch64-windows-gnu"]'
 PARTS = '[parts.a]\nname = "A"\nfolder = "a"\nuses = []\nthird_party = []\n\n' \
@@ -74,9 +76,11 @@ CUTS = {
              '            for one in named[stem(build.output_of(config, values, artifact)[1].name)]]\n'),
     'last-output': ('test.py', 'return list(dict.fromkeys([stem(text)] + [stem(part) for part in parts]))',
                     'return [stem(text)]'),
+    'false-named': ('test.py', "else {key: value for key, value in case.items() if key != 'false'}", 'else case'),
 }
 PICKS = {'picks', 'first', 'stored', 'wide', 'quiet'}
-BUILT = {'built', 'made', 'every', 'unshipped', 'stem', 'twin', 'last-output'}
+BUILT = {'built', 'made', 'every', 'unshipped', 'stem', 'twin', 'last-output', 'false-named'}
+UNRUN = ('pd', 'pf')
 WORDS = ('red', 'blue', 'green', 'tall', 'wide', 'flat')
 
 
@@ -105,7 +109,7 @@ def drawn_project(draw, home):
                          'program'))
     picked = sorted(draw.sample([one[0] for one in programs], draw.randint(1, len(programs)))) + ['pt', 'pu']
     lead = next(one for one in programs if one[0] == picked[0])
-    programs.append(('pd', draw.choice('ab'), ['src/d.c'], 'program'))
+    programs += [(name, draw.choice('ab'), ['src/d.c'], 'program') for name in UNRUN]
     programs.append(('ps', 'b' if lead[1] == 'a' else 'a', [lead[2][0]], 'program'))
     programs.append(('pt', draw.choice('ab'), [draw.choice(pool)], 'tool'))
     programs.append(('pu', draw.choice('ab'), [draw.choice(pool)], 'program'))
@@ -114,7 +118,7 @@ def drawn_project(draw, home):
     for name, part, sources, kind in programs + archives:
         text += '\n[[artifact]]\nname = "%s"\nkind = "%s"\npart = "%s"\nsources = [%s]\n%s' % (
             name, kind, part, ', '.join('"%s"' % one for one in sources),
-            'test = true\n' if (name, kind) == ('pd', 'program') else '')
+            'test = true\n' if name in UNRUN and kind == 'program' else '')
     (home / '.toolchain').mkdir(parents=True)
     (home / 'src').mkdir()
     (home / 'tests' / 'cases').mkdir(parents=True)
@@ -134,7 +138,7 @@ def dumped_of(test, home, picked):
             test.rewrite.settled = lambda values, run: None
             args = types.SimpleNamespace(part=None, group=None, k=None)
             jobs = test.changed(args, 'fail', lambda config, values: test.rewrite.dump_jobs(config, values),
-                                (config, values), uses=cases_of(picked))[2]
+                                (config, values), uses=[test.run_of(case, False) for case in cases_of(picked)])[2]
     finally:
         sys.argv = saved
     found = {}
@@ -146,7 +150,8 @@ def dumped_of(test, home, picked):
 def cases_of(picked):
     both = "import run; run.each(['{out}/pu{exe}', '{out}/%s{exe}'])" % picked[0]
     return [{'name': 'two' if name == 'pu' else name,
-             'run': [{'pt': name, 'pu': both}.get(name, '{out}/%s{exe}' % name)]} for name in picked]
+             'run': [{'pt': name, 'pu': both}.get(name, '{out}/%s{exe}' % name)],
+             'false': {'run': ['{out}/pf{exe}']} if name == picked[0] else {}} for name in picked]
 
 
 def told(reach, drawn):
@@ -164,11 +169,13 @@ def built_of(test, home, picked):
         return [(artifact['name'], ['x']) for artifact in config['artifact']]
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            test.build.made, test.cases_of = made, lambda config, values, args: cases_of(picked)
+            test.build.made, test.groups_of = made, lambda config, values, folder: [('g', cases_of(picked))]
             test.rewrite.settled = lambda values, run: None
             prepared = test.build.ready(test.shared.arguments(), True)
             test.changed(types.SimpleNamespace(part=None, group=None, k=None), 'fail', lambda config, values: {},
-                         prepared, uses=cases_of(picked))
+                         prepared, uses=[test.run_of(case, False) for case in cases_of(picked)])
+            test.built_of(test.options())
+            sys.argv.append('--break')
             test.built_of(test.options())
     finally:
         sys.argv = saved
@@ -178,16 +185,18 @@ def built_of(test, home, picked):
 def build_checked(test, home, seed, reach):
     artifacts, picked = told(reach, drawn_project(random.Random(seed), home))
     fail = sorted((name, kind) for name, _, _, kind in artifacts if name in picked or kind in ('archive', 'file'))
-    shipped = sorted(set(fail) | {(name, kind) for name, _, _, kind in artifacts if (name, kind) != ('pd', 'program')})
+    shipped = sorted(set(fail) | {(name, kind) for name, _, _, kind in artifacts
+                                  if name not in UNRUN or kind != 'program'})
+    broken = sorted(shipped + [('pf', 'program')])
     reach['dropped'] += len(artifacts) - len(fail)
     reach['shipped'] += len(shipped) - len(fail)
     reach['named'] += 'pt' in picked
     reach['twin'] += ('pd', 'file') in fail and 'pd' not in picked
     found = built_of(test, home, picked)
-    if found == [fail, shipped]:
+    if found == [fail, shipped, broken]:
         return False
-    print('seed %d: the picks %s build %s, and the rule gives %s' % (seed, ' '.join(picked), found, [fail, shipped]),
-          flush=True)
+    print('seed %d: the picks %s build %s, and the rule gives %s' % (
+        seed, ' '.join(picked), found, [fail, shipped, broken]), flush=True)
     return True
 
 
