@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+["a repository that git cannot read"]
+call = "tracked_names"
+args = ["{case}"]
+files = { "{case}/.git" = "gitdir: none\n", "{case}/right/.git/HEAD" = "ref: refs/heads/side\n", "{case}/right/.git/objects/none" = "", "{case}/right/.git/refs/none" = "" }
+stand = { "environment.repository" = true }
+right = { args = ["{case}/right"] }

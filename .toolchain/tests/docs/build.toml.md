@@ -311,3 +311,14 @@ The output of a row is the same for the same text of `build.py`, so `modules.py`
 | `given-unwalked` | `named_files` drops a named file that is an input already, so nobody reads its imports. |
 | `program-first` | `named_files` fills the items, then drops the first one. An unset variable of the program drops the script after it. |
 | `program-dropped` | `named_files` drops the whole first item before it fills it. A list variable of the program loses its script. |
+
+## The refusals
+
+`refusals.toml.md` describes the program of this table.
+
+| Case | Claim | False variant |
+| --- | --- | --- |
+| a join on a machine of no target | `build --join` stops: `no target runs here: name one`. | The machine runs a target. |
+| a build on a machine of no target | The text names the system and the processor. | The machine runs a target. |
+| a sanitizer for another target | `--sanitize builds for x86_64-linux-gnu on a machine of x86_64-linux-gnu only`. | The target is the one of the sanitizer. |
+| a sanitizer with no fetched LLVM | `LLVM 1.2.3 is not fetched: run fetch --llvm`. | LLVM is there. |

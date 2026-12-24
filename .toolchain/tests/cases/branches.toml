@@ -125,3 +125,12 @@ name = "a closed library keeps its branches"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/loaded", "--out", "{case}/out", "--branches"]
 claims = { status = 0, line = ["branches: 3 branches, 3 reached"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/loaded", "--out", "{case}/out", "--branches", "-k", "one"] }
+
+[[case]]
+name = "branches.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "branches"]
+claims = { status = 0 }
+rows = [
+    { name = "a file of cuts that is not there", in = "a file of cuts that is not there", claims = { line = ["stops: .toolchain/project.toml: [branches] cuts names no file: cuts/none.toml"] }, false = "a file of cuts that is not there right" },
+]

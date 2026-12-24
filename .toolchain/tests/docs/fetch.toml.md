@@ -370,3 +370,16 @@ The kept message has no comment line. A way counts as a kind only when the messa
 | `no-note` | A comment line is never a fault. | `note`, `-m`, `merge-no-edit` |
 
 `.toolchain/docs/fetch.py.md` gives the limits of these cases.
+
+## The refusals
+
+`refusals.toml.md` describes the program of this table.
+
+| Case | Claim | False variant |
+| --- | --- | --- |
+| LLVM on a machine for which it has no archive | `LLVM is pinned for x86_64-linux-gnu only`. | That machine. |
+| an archive of LLVM with no clang | `the archive holds no clang 1.2.3`. | The folder has clang. |
+| zig on a machine for which it has no archive | `zig is fetched on a machine that runs a target`. | A machine with an archive. |
+| an archive of zig with no zig | `the archive holds no zig 1.2.3`. | The folder has zig. |
+| fetch on a machine of no target | `fetch runs on a machine of a target`. | The machine runs a target. |
+| a folder that cannot get its name | Windows refuses to give a folder its name while a program uses a file of it. The text tells which program to stop. | The name is given. |

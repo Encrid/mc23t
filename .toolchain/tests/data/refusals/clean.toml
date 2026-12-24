@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+["clean on a machine of no target"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-macos\"]\n" }
+stand = { "shared.this_target" = false }
+right = { stand = { "shared.this_target" = "x86_64-linux-gnu" } }

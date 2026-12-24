@@ -39,3 +39,13 @@ name = "a run with no open pull request"
 run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "run_none.json", "run.json", "{root}/.toolchain/tools/cla.py"]
 claims = { status = 0, line = ["no open pull request has this commit"], lacks = ["asked: POST /statuses/abc"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/cla/api.py", "run_one.json", "run.json", "{root}/.toolchain/tools/cla.py"] }
+
+[[case]]
+name = "cla.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "cla"]
+claims = { status = 0 }
+rows = [
+    { name = "a server that refuses a request", in = "a server that refuses a request", claims = { line = ["stops: GET /a answered 500: broken"] }, false = "a server that refuses a request right" },
+    { name = "a record that changes at each try", in = "a record that changes at each try", claims = { has = [" times during the record: run the workflow cla again"] }, false = "a record that changes at each try right" },
+]

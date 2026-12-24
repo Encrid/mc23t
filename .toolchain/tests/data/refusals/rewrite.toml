@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+["a dump of a file that is not there"]
+call = "tree_key"
+args = ["{case}", ["zig", "cc", "-c", "-o", "a.o", "a.c"], {}]
+right = { files = { "{case}/a.c" = "int a;\n" } }

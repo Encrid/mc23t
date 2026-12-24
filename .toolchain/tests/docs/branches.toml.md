@@ -221,3 +221,11 @@ Each of these folders holds a copy of its input. Each dump has the parts of each
 | branches of a project with no source | `test` writes `branches: 0 branches, 0 reached`, and ends with 0. | `--root` of `ended`, which has 11 branches. |
 | a branch stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 11 branches, 11 reached, 1 exempt`, and ends with 0. It leaves out the 3 branches that need `NO_ABORT` on, which only `rewrite.each` with the real artifacts shows. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
 | a closed library keeps its branches | `test` writes `branches: 3 branches, 3 reached`, and ends with 0. On macOS this needs the constructor that keeps the library mapped. The dump and the build of `chooser` find `limit.txt`. | `-k one`, thus the condition is never false. |
+
+## The refusals
+
+`refusals.toml.md` describes the program of this table.
+
+| Case | Claim | False variant |
+| --- | --- | --- |
+| a file of cuts that is not there | `[branches] cuts` names `cuts/none.toml`: `.toolchain/project.toml: [branches] cuts names no file: cuts/none.toml`. | The file is there. |

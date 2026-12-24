@@ -88,3 +88,11 @@ No part of a file stays.
 | `cut-stops` | A file that is no JSON stops the run. |
 | `write-outside` | The part of a file stays after an error of the write. |
 | `raw` | The first run gives the result with the types of Python, and a later run gives the types of JSON. |
+
+## The refusals
+
+`refusals.toml.md` describes the program of this table.
+
+| Case | Claim | False variant |
+| --- | --- | --- |
+| a dump of a file that is not there | `the dump of a.c needs <path>/a.c, and it is not there`. | The file is there. |

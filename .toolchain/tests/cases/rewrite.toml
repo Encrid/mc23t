@@ -121,3 +121,12 @@ rows = [
     { name = "a kept file that is cut is made again", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a cut result: [1-9]"] }, false = "cut-stops" },
     { name = "a disk that is full during the write gets no part of a file", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a full disk: [1-9]"] }, false = "write-outside" },
 ]
+
+[[case]]
+name = "rewrite.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "rewrite"]
+claims = { status = 0 }
+rows = [
+    { name = "a dump of a file that is not there", in = "a dump of a file that is not there", claims = { has = ["stops: the dump of a.c needs ", "/a.c, and it is not there"] }, false = "a dump of a file that is not there right" },
+]

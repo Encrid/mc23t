@@ -483,3 +483,14 @@ The model walks the drawn numbers of the artifacts, not their names. It checks e
 | a program that a use names inside a text is built | `whole`: The text counts as 1 name. |
 | a use names a program by its file with no folder | `path`: The name keeps its folder. |
 | a use names a program by its name with no extension | `by-file`: Only the file name finds a program. |
+
+## The refusals
+
+`refusals.toml.md` describes the program of this table.
+
+| Case | Claim | False variant |
+| --- | --- | --- |
+| uses that are no table stop the run | `uses = 5`: `[test] uses: write a table of the uses`. | `gpu = ["src/gpu/**"]`. |
+| a use whose name holds a space stops the run | The name is `g u`: `[test] uses: g u is not a name of letters, digits, _ and -`. | The name is `gpu`. |
+| a use that is no list of patterns stops the run | `gpu` is a text: `[test] uses: gpu is a list of patterns`. | It is a list. |
+| a case with a need that no machine states | `needs = ["sound"]`: `the case passes states needs ['sound'], and each need is llvm, sanitize`. | The case states no need. |

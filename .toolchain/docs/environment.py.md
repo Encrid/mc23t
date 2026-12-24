@@ -74,8 +74,8 @@ name = "LOCALAPPDATA"
 why = "shared.py refuses a zig_global_cache in the cache folder of the user on Windows; the machine sets it"
 
 [[set]]
-name = "GIT_CONFIG_GLOBAL"
-why = "a case of git keeps the settings of the user from its run"
+name = "MC23T_TOOLS"
+why = "a case of the locks tells its probe where the tools are"
 ```
 
 Each entry has `why`, a text that is not only spaces. A `[[read]]` names 1 variable with `name` or 1 file with `file`, not both. A `[[set]]` names 1 variable with `name`.

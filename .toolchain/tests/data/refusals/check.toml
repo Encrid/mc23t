@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+["a name that [check] without does not take"]
+stand = { "check.TOOLS" = [], "check.scope" = true }
+args = ["--root", "{case}"]
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n\n[check]\nwithout = [\"cla.md\"]\n" }
+right = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n\n[check]\nwithout = [\"cla\"]\n" } }
+
+["a list of changes that git cannot make"]
+call = "scope"
+args = ["{case}", "dev"]
+files = { "{case}/.git/HEAD" = "ref: refs/heads/side\n", "{case}/.git/objects/none" = "", "{case}/.git/refs/none" = "" }
+stand = { "check.base" = "nowhere" }
+right = { stand = { "check.base" = false } }
