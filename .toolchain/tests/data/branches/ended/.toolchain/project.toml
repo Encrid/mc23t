@@ -13,6 +13,17 @@ kind = "program"
 sources = ["src/*.c"]
 defines = ["STEADY"]
 
+[[artifact]]
+name = "cut"
+kind = "program"
+test = true
+sources = ["src/*.c", "tests/cut.c"]
+include = ["src"]
+defines = ["TEST_BUILD"]
+
+[branches]
+cuts = ["src/cuts.h"]
+
 [test]
 timeout = 60
 copies = 1
@@ -20,7 +31,7 @@ copies = 1
 [[branches.exception]]
 rule = "branches"
 path = "src/ender.c"
-line = 36
+line = 38
 col = 13
 side = "macro"
 why = "The macro PICK holds the whole ternary, so its test has no place for a probe."

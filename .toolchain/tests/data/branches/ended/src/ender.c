@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cuts.h"
+
 #define WRAP(c) (c)
 #define PICK(c) c ? 0 : 1
 #define MAKE(name, word) static void name(void) { puts(word); }
@@ -31,7 +33,7 @@ int main(int count, char **words)
         puts("more");
     if (WRAP(count > 1) && !strcmp(words[1], "exit"))
         _Exit(1);
-    if (WRAP(count > 1))
+    if (WRAP(count > 1) && !(NO_ABORT && count > 2))
         abort();
     return (PICK(count));
 }
