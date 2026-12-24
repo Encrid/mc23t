@@ -22,6 +22,9 @@ CUTS = {'by-list': (' | set(before)', ''),
         'top-only': ('patterns.add(build.output_of(config, values, dict(artifact, name=\'*\'))[1])',
                      "patterns.add(Path(values['out']) / build.output_of(config, values, dict(\n"
                      "            artifact, name='*'))[1].name)"),
+        'no-variants': ('    for artifact in build.artifacts(config):\n        mine, output = build.output_of(config, '
+                        'values, artifact)\n        made |=', "    for artifact in config.get('artifact', []):\n"
+                        '        mine, output = build.output_of(config, values, artifact)\n        made |='),
         'no-beside': ("for file in expanded(artifact.get('beside', []), mine)}", 'for file in ()}'),
         'every-name': ("if pattern.name != '*'}", '}'),
         'no-scope': ('every if needed is None else outputs_of(needed, values)[0]', 'every'),
@@ -139,6 +142,7 @@ def tried_stale(space, draw, reach):
                         ('an old output found by the list', second[0] & unnamed),
                         ('an output of a needed run', second[0] if scoped else ()),
                         ('an output outside the folder', {place for place in built if place[0] == '../beyond'}),
+                        ('an output of a variant', {place for place in built if '-v' in place[1]}),
                         ('a file beside an output', {place for place in built if '-side' in place[1]})):
         if there:
             reached(reach, kind)
