@@ -105,7 +105,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root
 [[case]]
 name = "an outcome stays when the program ends with _Exit or abort"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/ended", "--out", "{case}/out", "--branches"]
-claims = { status = 0, line = ["branches: conditions with no probe, because the build decides them: 2", "branches: 10 outcomes, 10 reached, 1 exempt"] }
+claims = { status = 0, line = ["branches: conditions with no probe, because the build decides them: 2", "branches: outcomes left out, because the shipped build turns their cut off: 3", "branches: 11 outcomes, 11 reached, 1 exempt"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/ended", "--out", "{case}/out", "--branches", "-k", "plain"] }
 
 [[case]]

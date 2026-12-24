@@ -191,7 +191,7 @@ Each of these folders holds a copy of its input. Each dump has the parts of each
 | --- | --- |
 | `empty` | A project with no source and no case. |
 | `loaded` | The library `chooser`, with one condition, and the test program `loader` that opens it, calls it and closes it. The case `both` calls it with 1 and with 0. The case `one` calls it with 1. `chooser` embeds `data/limit.txt` with `#embed`, through the file artifact `limit.txt`. Thus its dump needs `--embed-dir`. |
-| `ended` | The program `ender`. With the argument `exit` it ends with `_Exit(1)`, with a different argument it calls `abort`, and with no argument it ends with 0. Its three cases run the three paths. `steady` is the same source with `STEADY`, which makes `level` a `constexpr` variable. |
+| `ended` | The program `ender`. With the argument `exit` it ends with `_Exit(1)`, with a different argument it calls `abort`, and with no argument it ends with 0. Its three cases run the three paths. `steady` is the same source with `STEADY`, which makes `level` a `constexpr` variable. `cut` is a test build of it, which has the cut `NO_ABORT` of `src/cuts.h` as a variable. |
 | `named` | The C program `told`, with its own `static void tell`, a name of `io.h`. The C++ program `mixed`, which includes the probed header `sign.h` of `told`. Its kind `cxx_program` compiles with `-std=c++17 -Wall -Wextra -Werror`, and links with `-nostdlib++`. Thus zig does not build libc++, which can take more than 5 minutes on a runner with an empty cache. 3 cases of `told` and 1 case of `mixed` reach each outcome. |
 
 `ender` also holds 3 forms of a macro that the rule `walk` writes by hand. Thus a real dump of clang and a real build check them.
@@ -202,6 +202,6 @@ Each of these folders holds a copy of its input. Each dump has the parts of each
 | Case | Claim | False variant |
 | --- | --- | --- |
 | a probed file can have a function with a name of io.h | `test` on `named` builds the C and the C++ program with probes, and writes `branches: 9 outcomes, 9 reached`. With the header of `main` before this fix, the build of `told` stops on `tell` on Windows. | `-k mixed`, thus only the C++ case runs. |
-| branches of a project with no source | `test` writes `branches: 0 outcomes, 0 reached`, and ends with 0. | `--root` of `ended`, which has 10 outcomes. |
-| an outcome stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 10 outcomes, 10 reached, 1 exempt`, and ends with 0. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
+| branches of a project with no source | `test` writes `branches: 0 outcomes, 0 reached`, and ends with 0. | `--root` of `ended`, which has 11 outcomes. |
+| an outcome stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 11 outcomes, 11 reached, 1 exempt`, and ends with 0. It leaves out the 3 outcomes that need `NO_ABORT` on, which only `rewrite.each` with the real artifacts shows. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
 | a closed library keeps its outcomes | `test` writes `branches: 3 outcomes, 3 reached`, and ends with 0. On macOS this needs the constructor that keeps the library mapped. The dump and the build of `chooser` find `limit.txt`. | `-k one`, thus the condition is never false. |
