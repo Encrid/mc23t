@@ -8,6 +8,7 @@ import tomllib
 from shared import arguments, config_of, die, files, ignored, repository, report
 
 OWN = '.toolchain/env_exempt.toml'
+OWN_TESTS = '.toolchain/tests/'
 EXEMPT = 'tests/shared/env_exempt.toml'
 C_NAMES = r'secure_getenv|_?w?getenv_s|_?w?getenv|_w?dupenv_s|GetEnvironment(?:Variable|Strings)[AW]?'
 C_READS = re.compile(r'\b(?:(?:%s)\b(?:\s*\(\s*L?"([^"]*)"(?=\s*[,)]))?'
@@ -112,7 +113,7 @@ def list_entries(exempt, where):
     return found, kept
 
 
-def scope_faults(reads, sets, exempt, where, what):
+def scope_faults(reads, sets, exempt, where, what, whole=True):
     found, kept = list_entries(exempt, where)
     found += ['%s: %s reads %s, and %s does not exempt it' % (at, what, name or 'a computed name', where)
               for at, name in reads if name not in kept['name'] and (name or at.rsplit(':', 1)[0] not in kept['file'])]
@@ -122,7 +123,7 @@ def scope_faults(reads, sets, exempt, where, what):
     found += ['%s: nothing uses the exempt %s' % (where, name) for name in list(kept['name']) + list(kept['file'])
               if name not in used]
     found += ['%s: nothing sets the exempt %s' % (where, name) for name in kept['set']
-              if name not in {one for _, one in sets}]
+              if whole and name not in {one for _, one in sets}]
     return found, kept
 
 
@@ -131,7 +132,8 @@ def faults(groups, lists):
     found = ['%s: a test source reads the environment: %s' % (at, name or 'a computed name')
              for at, name in c_reads(groups['sources'])]
     more, own_kept = scope_faults(c_reads(groups['runtime']) + py_reads(groups['tools']),
-                                  case_sets(groups['own_cases']), own, own_where, 'the toolchain')
+                                  case_sets(groups['own_cases']), own, own_where, 'the toolchain',
+                                  any(name.startswith(OWN_TESTS) for name, _ in groups['own_cases']))
     found += more
     more, kept = scope_faults(py_reads(groups['drivers']), case_sets(groups['cases']), exempt, where, 'a test')
     found += more

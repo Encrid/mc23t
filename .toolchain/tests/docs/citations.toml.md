@@ -1,20 +1,58 @@
 # .toolchain/tests/cases/citations.toml
 
 The group `citations` checks `.toolchain/tools/citations.py`.
-Each case writes a small project into `{case}/p` with `files`, and runs `citations.py --root {case}/p`.
 
-The text of `{case}/p/readme.md` starts with `# p` and an empty line. Thus its third line holds the fault.
-In this document, each path of the small project starts with `{case}/p`.
+The case is a rule case and a table: `.toolchain/tests/data/citations/citations_rule.py <root> <seeds> <case>`. Its frame is `.toolchain/tests/data/shared/checks.py`: *The frame*.
 
-| Case | Claim | False variant |
-| --- | --- | --- |
-| a path that is not in the project | The readme names a file of `src` that is not there. `citations.py` writes `readme.md:3: src/gone.c is not a file of the project`. | `{case}/p/src/gone.c` is there. |
-| a path into include | The readme names `include/gone.h`. `citations.py` writes `readme.md:3: include/gone.h is not a file of the project`. | `{case}/p/include/gone.h` is there. |
-| a citation of a document that is not there | The readme cites the heading `Usage` of `notes.md`. `citations.py` writes `readme.md:3: notes.md is not a file of the project`. | `{case}/p/notes.md` is there, with the heading `Usage`. |
-| a citation of a heading that is not there | The readme cites the heading `Usage` of `{case}/p/docs/a.md`, which has the heading `Use`. `citations.py` writes `readme.md:3: docs/a.md has no heading Usage`. | `{case}/p/docs/a.md` has the heading `Usage`. |
-| a citation on two lines | The same citation continues on the fourth line. `citations.py` writes `readme.md:3: docs/a.md has no heading Usage`. | `{case}/p/docs/a.md` has the heading `Usage`. |
-| a reference to a heading that is not there | The readme refers to its heading `Usage`. `citations.py` writes `readme.md:3: this document has no heading Usage`. | The readme has the heading `Usage`. |
-| a path in a fenced block | The readme names a file of `src` that is not there, in a fenced block. `citations.py` ends with 0. | The path is out of the block. |
-| a path out of the folders of the layout | The readme names `build/gone.c`. `citations.py` ends with 0. | The path starts with `tools` in place of `build`. |
-| a folder | The readme names `src/gone`, a folder that is not there. `citations.py` ends with 0. | The path has the extension `.c`. |
-| a document of tests | `{case}/p/tests/a.md` names a file of `src` that is not there. `citations.py` ends with 0. | `{case}/p/docs/a.md` has the same text. |
+## The projects
+
+For each seed, the program makes 24 projects. A project has up to 5 documents, and files in each folder of the layout. Each second project has the folder `.toolchain/tests`.
+The program draws the headings of each document first. Then it writes the text of a document from pieces: a path, a citation, a reference, or a text that is none of them.
+A piece can continue on the next line, and more than 1 piece can be on a line. Between the pieces, some documents have a fenced block with a heading, a path and a reference.
+
+The generator knows the line and the fault of each piece, so it needs no expression of `citations.py`.
+The rule: `citations.py` writes exactly these faults, in the order of the documents and of their lines. With no fault, it writes the count of the documents.
+
+## The frame
+
+`checks.py` is the frame of a rule on 1 tool of `check`. A program gives it a function that makes 1 project: its files, the whole report that the tool must write, and the kinds that it holds.
+
+1. It writes the projects of each seed into the folder of the case 1 time, for all modes.
+2. For each mode, it loads the tool with the cut of the mode, and runs `main` of the tool on each project.
+3. It compares the end and the whole output with the report of the project.
+4. It counts that `check` runs the tool 1 time.
+5. It writes the line `inputs: `, then `the reach of <kind>: <n>`, then `the rule of <tool>: <n> seeds, <n> fail`.
+
+The input of each row is `kept`, and its false input is a mode that cuts 1 part. A stand-in tells the tool that no project is a repository, so no project runs `git`.
+
+## The cuts
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `one-folder` | Only a path into `docs` or `src` is checked. |
+| `any-folder` | A path into a folder out of the layout is checked. |
+| `no-extension` | A folder is checked as a file. |
+| `part-of-path` | A code span that starts with a path is checked. |
+| `own-tests` | A project with no `.toolchain/tests` needs its files. |
+| `no-own-tests` | No path into `.toolchain/tests` is checked. |
+| `any-document` | A citation of a document that is gone names its heading. |
+| `any-heading` | A citation can name each heading. |
+| `read-twice` | The path of a citation is checked again as a path. |
+| `one-line` | A citation and a reference end with their line. |
+| `any-reference` | A reference can name each heading. |
+| `code-reference` | A star in a code span starts a reference. |
+| `all-lines` | A reference goes over an empty line. |
+| `bold` | A star after a word starts a reference. |
+| `open-star` | A star before a space starts a reference. |
+| `close-space` | A star after a space ends a reference. |
+| `close-word` | A star before a word ends a reference. |
+| `fence-paths` | A fenced block is read as text. |
+| `fence-headings` | A fenced block holds headings. |
+| `seven` | A heading can have 7 marks. |
+| `one-level` | A heading has at most 2 marks. |
+| `end-space` | The spaces at the end of a heading are a part of it. |
+| `line-before` | A fault gives the line before its own. |
+| `no-order` | The faults of a document are in the order of the checks. |
+| `turned` | The documents are in the opposite order. |
+| `tests-too` | The documents of `tests` are read. |
+| `not-in-check` | `check` does not run `citations.py`. |
