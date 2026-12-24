@@ -50,15 +50,15 @@ The document of a tool is `.toolchain/docs/<tool>.py.md`. It gives each message 
 | `parts` | A part that does not pack alone. |
 | `environment` | A test that takes an input from the environment. |
 
-These tools also find faults, and other commands run them:
+These tools also find faults, or help a command that does:
 
 | Tool | Who runs it | What it does |
 | --- | --- | --- |
-| `scope` | `check`, CI | Gives the groups that test a changed file. |
+| `scope` | `check`, CI | Gives the groups that test a changed file, and refuses a changed file of code that no group tests. |
 | `repository` | `check --remote` | Compares the settings of GitHub with the rules. |
-| `messages` | `test` | Finds a message of the code that no case writes or that no document quotes. |
+| `messages` | `test` | Finds a message of the code that no case writes or that no document quotes. It runs only if `[test] writers` names functions. |
 | `branches` | `test --branches` | Finds a branch that no case runs. |
-| `cuts` | `test --branches` | Finds the branches that a cut leaves out. |
+| `cuts` | `test --branches` | Gives the branches that a cut leaves out. It finds no fault. |
 | `unprobed` | `test --branches` | Finds a file with a condition and no probe. |
 | `leaks` | `test --leaks` | Finds a resource that a case does not give back. |
 | `analyze` | CI | Runs `clang-tidy` on the C code. |

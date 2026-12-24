@@ -11,7 +11,8 @@ In each function of `src` and of `include`, in the files `.c` and `.h`, it finds
 - each `case` and `default` of a `switch` that no case reaches;
 - each function that no case calls.
 
-A branch is one of these: 1 of the 2 ways of a condition, a `case`, or a function. The word outcome is only for the result of a case.
+A branch is one of these: 1 of the 2 ways of a condition, a `case`, a `default`, or a function.
+An outcome is a different thing: `docs/contributing/tests.md`, *The words*.
 
 A condition is the test of an `if`, a `while`, a `do`, a `for` or a `?:`, or an operand of `&&` or `||`.
 A test that holds `&&` or `||` counts by its parts: `a && b` holds the two conditions `a` and `b`.

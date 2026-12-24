@@ -197,7 +197,7 @@ def dumps(rewrite, zig, home):
 
 def report(branches, home, trees, files):
     # probed joins the trees, writes the probes and marks the rows. The stand-ins give it the 2 trees and no layer.
-    def each(config, values, use, tests=False, ships=None):
+    def each(config, values, use, tests=False, ships=None, picked=None, mark=None):
         ships += [True, False]
         return [(use(home, 'src/one.c', tree), []) for tree in trees]
     branches.rewrite = types.SimpleNamespace(**dict(vars(branches.rewrite), each=each, found=lambda *given: None,

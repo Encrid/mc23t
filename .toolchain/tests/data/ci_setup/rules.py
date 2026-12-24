@@ -13,7 +13,7 @@ import digests
 
 MASK = (1 << 64) - 1
 POOL = ('alpha', 'beta', 'gamma', 'delta', 'echo')
-CPUS = {'linux': ('x86_64', 'aarch64'), 'darwin': ('arm64', 'x86_64'), 'windows': ('AMD64', 'ARM64')}
+CPUS = {'linux': ('x86_64', 'aarch64'), 'darwin': ('arm64',), 'windows': ('AMD64', 'ARM64')}
 WORDS = ('zulu', 'alfa', 'mike', 'kilo', 'tango', 'bravo')
 CUTS = {'no-sort': ('ci_setup.py', 'named = sorted(value for', 'named = list(value for'),
         'no-update': ('ci_setup.py', "return ['sudo apt-get update', ", 'return ['),
