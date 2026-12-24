@@ -119,9 +119,10 @@ A kind can state its own command `dump`: `.toolchain/docs/toolchain.toml.md`, *[
 `dump` runs `zig cc` with `-fsyntax-only`, and with the other flags of the artifact.
 zig then writes an error ending with `FileNotFound`, because no object is made. `dumped` ignores only such an error.
 If clang writes a different error, `dumped` stops: `the tree of <path> cannot be read:`, and the errors.
-If the output is not JSON, it stops: `the tree of <path> is not JSON`.
+If the output is not JSON, it stops: `the tree of <path> is not JSON: zig ended with <status> and wrote <count> bytes, kept in <path>. Its last lines:`, and the last 5 lines of the errors of zig.
+The file of the output then stays in the folder, with the suffix `.bad`.
 
-`dumped` gives the output of the command to a file of its own in the folder of `<work>`. It reads the tree from that file, and removes it. Thus no pipe holds a tree.
+`dumped` gives the output of the command to a file of its own in the folder of `<work>`. It reads the tree from that file, and removes it, also when it stops for a different cause. Thus no pipe holds a tree.
 
 The tree holds each header that the file includes, for example `windows.h`. Thus the tree of 1 file can be much larger than the file.
 `parsed` reads that text in parts of 16 MiB, and reads 1 node of the top of the tree at a time. It keeps only these nodes:

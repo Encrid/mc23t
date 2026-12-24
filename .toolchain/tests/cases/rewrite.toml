@@ -65,3 +65,38 @@ run = ["{python}", "{root}/.toolchain/tests/data/rewrite/settled.py", "{root}", 
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
 claims = { status = 0, matches = ["the stamps: [0-9]+ seeds, 0 fail"] }
 false = { run = ["{python}", "{root}/.toolchain/tests/data/rewrite/settled.py", "{root}", "no-compare", "{seeds}", "{case}"] }
+
+[[case]]
+name = "for each generated output of the dump, dumped gives the tree, or stops with its cause and keeps only an output that is not JSON"
+run = ["{python}", "{root}/.toolchain/tests/data/rewrite/kept_files.py", "{root}", "{seeds}", "{case}", "trees"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "an output that is not JSON stays in a file with the suffix .bad", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of no JSON: [1-9]"] }, false = "no-bad" },
+    { name = "the stop on an output that is not JSON tells the status of zig", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of no JSON: [1-9]"] }, false = "no-status" },
+    { name = "the stop on an output that is not JSON tells its size", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of no JSON: [1-9]"] }, false = "no-size" },
+    { name = "the stop on an output that is not JSON tells the last 5 lines of zig", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of no JSON: [1-9]"] }, false = "every-line" },
+    { name = "an output that is not JSON stops the dump with its text", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of the output empty: [1-9]"] }, false = "no-json" },
+    { name = "the file of each other output goes away", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of a tree: [1-9]"] }, false = "no-unlink" },
+    { name = "an error FileNotFound of zig does not stop the dump", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of a tree: [1-9]"] }, false = "every-error" },
+    { name = "each other error of zig stops the dump", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of an error: [1-9]"] }, false = "no-error" },
+    { name = "a tree with no memory for it stops the dump with its text", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of no memory: [1-9]"] }, false = "no-memory" },
+]
+
+[[case]]
+name = "for each generated folder of zig, names_kept gives the names of its headers and leaves no part of a file"
+run = ["{python}", "{root}/.toolchain/tests/data/rewrite/kept_files.py", "{root}", "{seeds}", "{case}", "names"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a folder that refuses the file gives the names", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of the folder refuses: [1-9]"] }, false = "no-guard" },
+    { name = "a full disk gives the names", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of the disk is full: [1-9]"] }, false = "rename-only" },
+    { name = "a failed write or rename leaves no temporary file", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of the rename fails: [1-9]"] }, false = "part-stays" },
+    { name = "a run keeps the names in their file", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of no failure: [1-9]"] }, false = "no-rename" },
+    { name = "kept names are read and not scanned", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of names that are read: [1-9]"] }, false = "no-read" },
+    { name = "kept names that cannot be read are scanned", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of names that are held: [1-9]"] }, false = "read-stops" },
+    { name = "the names of an older scan go away", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of old names: [1-9]"] }, false = "old-stays" },
+    { name = "the new names stay when the older ones go away", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of no failure: [1-9]"] }, false = "new-goes" },
+    { name = "an older file that is in use does not stop the run", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of old names in use: [1-9]"] }, false = "old-stops" },
+    { name = "the headers of libc give names too", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of no failure: [1-9]"] }, false = "no-libc" },
+]

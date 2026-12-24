@@ -1,7 +1,7 @@
 # .toolchain/tests/cases/rewrite.toml
 
 The group `rewrite` checks how `parsed` of `.toolchain/tools/rewrite.py` reads a syntax tree: `.toolchain/docs/rewrite.py.md`, *The syntax tree*.
-Each case writes a small tree into `{case}/tree.json` with `files`. The root of the project is `/r`.
+Each case of `parsed` writes a small tree into `{case}/tree.json` with `files`. The root of the project is `/r`.
 Each case sets the size of a part to 100 characters. Thus a node continues into the next part, and `parsed` also drops the text that it read.
 The cases of the groups `branches`, `leaks` and `fail` run `parsed` on the trees of real files, in parts of 16 MiB.
 
@@ -26,3 +26,39 @@ With `no-unlink`, no file becomes a folder, because `settled` cannot make a fold
 | settled leaves each copy of a run in the tree, with its exact name, its bytes and its folders | `the copies: <count> seeds, 0 fail`. | `no-replace`. |
 | settled removes each file and folder that a run no longer writes, and copy_area clears a left-over tree.new | `the removed files: <count> seeds, 0 fail`. | `no-unlink`: a removed file and the stray file stay. |
 | settled keeps the stamp of each copy whose bytes did not change | `the stamps: <count> seeds, 0 fail`. | `no-compare`. |
+
+## The files that a run keeps
+
+The 2 last cases are tables. Both run `.toolchain/tests/data/rewrite/kept_files.py <root> <seeds> <case> <rule>`, where the rule is `trees` or `names`. Each line of the input is a mode, and each row runs 1 mode.
+For each seed, the program makes 40 inputs, and it writes 1 digest of them. It writes `the reach of <kind>: <n>`, then `the kept <rule>: <n> seeds, <n> fail`.
+
+An input of `trees` is what zig gives: a whole tree, a tree that is cut, no byte or a different text, with 0 to 8 lines of errors and a status. Some inputs have no memory for the tree.
+The program puts a stand-in in the place of the run of zig. It compares the result of `dumped` with the cause that the input has, and it compares the files that stay in the folder.
+
+An input of `names` is a folder of zig: headers with known names, a kept file that is there, held or gone, and files of an older scan.
+In some inputs the folder refuses the new file, the disk is full, the rename fails, or an older file is in use.
+The program compares the result of `names_kept` with the names that it wrote into the headers, and it compares each file beside `lib`.
+
+The input of each row is `kept`, and its false input is a mode that cuts 1 part:
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `no-bad` | No file `.bad` stays. |
+| `no-status` | The status is always 0. |
+| `no-size` | The size is always 0. |
+| `every-line` | The stop tells each line of zig. |
+| `no-json` | The error of the read of the tree goes on. |
+| `no-unlink` | No file goes away. |
+| `every-error` | Each error stops the dump. |
+| `no-error` | No error stops the dump. |
+| `no-memory` | The error of the memory goes on. |
+| `no-guard` | No failed write is caught. |
+| `rename-only` | Only a refusal of the rights is caught. |
+| `part-stays` | The temporary file stays. |
+| `no-rename` | The names go away with the temporary file. |
+| `no-read` | The kept names are not read. |
+| `read-stops` | An error of the read goes on. |
+| `old-stays` | No older file goes away. |
+| `new-goes` | The new file goes away too. |
+| `old-stops` | An error of the removal goes on. |
+| `no-libc` | Only the folder `include` is read. |

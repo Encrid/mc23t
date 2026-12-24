@@ -234,12 +234,17 @@ def names_kept(lib):
             if path.is_file():
                 words.update(WORD.findall(path.read_bytes()))
     names = b'\n' + b'\n'.join(sorted(words)) + b'\n'
-    with tempfile.NamedTemporaryFile('wb', dir=lib.parent, suffix='.part', delete=False) as out:
-        out.write(names)
+    part = None
     try:
-        os.replace(out.name, kept)
-    except PermissionError:
-        os.unlink(out.name)
+        with tempfile.NamedTemporaryFile('wb', dir=lib.parent, suffix='.part', delete=False) as out:
+            part = out.name
+            out.write(names)
+        os.replace(part, kept)
+    except OSError:
+        if part:
+            with contextlib.suppress(OSError):
+                os.unlink(part)
+        return names
     for old in lib.parent.glob('mc23t-names-*.txt'):
         if old != kept:
             with contextlib.suppress(OSError):

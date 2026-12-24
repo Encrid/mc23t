@@ -19,7 +19,7 @@ import build
 import locks
 import scan
 import watch
-from shared import HERE, die, expanded, split_top
+from shared import HERE, die, expanded, split_top, status
 
 TOPS = ('src/', 'include/')
 RUNTIME = (HERE / '.toolchain' / 'runtime').as_posix()
@@ -199,15 +199,17 @@ def dumped(command, root):
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=folder, suffix='.tree', delete=False) as out:
         done = subprocess.run(command, cwd=root, stdout=out, stderr=subprocess.PIPE)
-    top = Path(out.name)
-    errors = [line for line in done.stderr.decode('utf-8', 'replace').splitlines()
-              if ' error: ' in line and not line.endswith('FileNotFound')]
+    top, said = Path(out.name), done.stderr.decode('utf-8', 'replace').splitlines()
+    errors = [line for line in said if ' error: ' in line and not line.endswith('FileNotFound')]
     try:
         if errors:
             die('the tree of %s cannot be read:\n%s' % (command[-1], '\n'.join(errors)))
         hits = parsed(top, Path(root))
     except ValueError:
-        die('the tree of %s is not JSON' % command[-1])
+        bad, size = top.with_suffix('.bad'), top.stat().st_size
+        top.replace(bad)
+        die('the tree of %s is not JSON: zig ended with %s and wrote %d bytes, kept in %s. Its last lines:\n%s'
+            % (command[-1], status(done.returncode), size, bad.as_posix(), '\n'.join(said[-5:])))
     except MemoryError:
         die('the tree of %s needs more memory than this machine has free' % command[-1])
     finally:
