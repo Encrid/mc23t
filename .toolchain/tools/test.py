@@ -520,6 +520,10 @@ def judged(config, group, broken, run):
     return varied(held, broken, claims[:1], ends[0][1], mine.get('seeds')) + (ends,)
 
 
+def unended(claims):
+    return {key: claim for key, claim in claims.items() if key not in ('status', 'status_not')}
+
+
 def answered(config, group, broken, run, rows, order):
     ends, claims, mine = run
     code, said = ends[0]
@@ -531,9 +535,11 @@ def answered(config, group, broken, run, rows, order):
         why = 'is in a run whose answers are not row 1: to row %d: in order' % len(numbers)
     lacks = lacks_of(config, group)
     why = why or no_result(claims[0], code, len(numbers), rows, order)
-    if not why and len(blocks) == len(rows):
-        why = crash_of(run)
-    if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(claims, ends)):
+    crash = None if why else crash_of(run)
+    stopped = crash if crashed(code, said) and len(blocks) < len(rows) else None
+    why = why or (None if stopped else crash)
+    of_run = [unended(claims[0]) if stopped else claims[0]] + claims[1:]
+    if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(of_run, ends)):
         why = 'is in a run that differs'
     outer = named_of(claims, mine)
     tail = unclaimed(config, '\n'.join([head] + [text for _, text in ends[1:]]), outer)
@@ -551,7 +557,7 @@ def answered(config, group, broken, run, rows, order):
     found = [(False, 'has no answer')] * len(rows)
     for place, at in enumerate(order[:len(blocks) + 1]):
         if place == len(blocks):
-            found[at] = (False, 'has no answer: the command ended at this row')
+            found[at] = (False, 'has no answer: ' + (stopped or 'the command ended at this row'))
             continue
         held = claims_hold(rows[at]['claims'], lacks, code, blocks[place], mine)
         found[at] = (False, (ONLY if flipped_of(broken, at) else UNNAMED) % own[at][0]) \
