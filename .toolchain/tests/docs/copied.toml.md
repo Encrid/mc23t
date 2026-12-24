@@ -7,7 +7,7 @@ For each seed, it makes 24 projects in the folder of the case. A project has 1 t
 
 The list of a project names the whole file or up to 3 of its parts, with the hashes of the first text. The generator then makes 1 change to each tool:
 nothing, the header, a comment between 2 parts, the order of the parts, the ends of the lines, a listed part, its first line, a different part, or a part or a file that goes away.
-It can also add a statement at the end of the file. The statement changes a listed part in 1 of 12 ways, such as `+=`, `del`, an import or a call on it, or only reads it.
+It can also add a statement at the end of the file. The statement changes a listed part in 1 of 14 ways, such as `+=`, `del`, an import or a call on it, or does not change it.
 Some lists also have an entry of a wrong shape.
 
 The rule has 3 parts. The generator knows each text, so it computes each hash itself:
@@ -42,6 +42,9 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `no-base` | An attribute or an item of a part is no change of it. |
 | `no-bound` | A name that only a block binds is no part. |
 | `no-handler` | The name of an `except` or of a `match` is not read. |
+| `no-global` | A function that sets a part by `global` changes no part. |
+| `no-walrus` | A `:=` in a value makes no part. |
+| `every-scope` | The names of the inside of a function count. |
 | `every-read` | A statement that reads a part counts for it. |
 | `no-closure` | `--of` lists only the named parts. |
 | `one-step` | `--of` lists only the parts that the named parts read. |

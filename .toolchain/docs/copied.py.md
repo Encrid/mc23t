@@ -20,10 +20,20 @@ KEPT = "c48b1f8b51f291d726faa51ba2199d0fe751aee5cfa438b8670253b9b39a883b"
 
 A part is a function, a class or a constant at the top of the file, also in a block such as `if` or `try`. Its text goes from its first decorator to its last line.
 
-The text of a part has each statement at the top that can change its name, one after the other.
-Such a statement is a second assignment, `+=`, `del`, an import, or a call on the part.
-A block counts as 1 statement. A block that only reads a part still counts for it if it takes an attribute or an item of that part.
-`copied.py` does not see a change from a different file, from `import *` or from `exec`.
+The text of a part has each of these statements at the top of the file, one after the other:
+
+- a statement that binds or deletes its name: an assignment, `+=`, `:=`, `del`, an import, a loop, an `except` or a `match`;
+- a function or a class that names it in a `global`;
+- a block or an expression that takes an attribute or an item of it, such as `NAMES.append(3)`.
+
+A block counts as 1 statement. The third kind also holds a statement that only reads the part, such as `assert NAMES[0]`.
+
+`copied.py` runs nothing, so it does not see each change. It does not see one of these:
+
+- a change from a different file, from `import *` or from `exec`;
+- a call that changes a part and does not start with its name: `random.shuffle(NAMES)`, or `LAST = NAMES.pop()`;
+- a change through a second name of the same list, or in a decorator, a default value or the body of a class.
+
 
 A hash is the SHA-256 digest of the text in UTF-8, with `\n` at the end of each line.
 The hash of a file leaves out the lines of comments at its start, because a project can state its own license there.
@@ -57,9 +67,10 @@ It does not follow a name into a different file.
 | --- | --- |
 | `sum_of(text)` | Gives the hash of a text. |
 | `body_of(text)` | Gives the text of a file from its first line that is no comment. |
+| `own_nodes(node)` | Gives the nodes of a statement, without the inside of a function, a class, a `lambda` or a list. |
 | `places_of(node)` | Gives the targets of an assignment, or else the statement itself. |
 | `names_bound(node)` | Gives the names that a statement at the top of a file binds or deletes. |
-| `names_touched(node)` | Gives the names that a statement at the top of a file can change. The names of an import count, and the base of an attribute or an item. |
+| `names_touched(node)` | Gives the names that a statement at the top of a file can change. The names of an import and of a `global` count, and the base of an attribute or an item. |
 | `parts_of(text)` | Gives the text of each part of a file, and the names that each part reads. |
 | `copy_faults(root, name, listed)` | Gives the faults of 1 entry of the list. |
 | `closed(reads, names)` | Gives the parts `names`, and each part of the file that they read, also through other parts. |

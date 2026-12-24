@@ -23,6 +23,7 @@ CONDITIONS = {'if': IF, 'while': 'int f%d(int x) { while (x) { x--; } return 0; 
               'ternary': 'int f%d(int x) { return x ? 2 : 3; }\n',
               'between separators': 'int f%d(int x) { return x > 1\'000 && x < 2\'000; }\n',
               'after a splice': '#define N%d 1 \\\n + 1\nint h(int x) { if (x) { return 1; } return 0; }\n'}
+STOP = 'git did not tell the files that it ignores: '
 PLAIN = {'nothing': 'int v%d;\n', 'a comment': '// if (x) or y ? 1 : 2\n/* while (x) */ int v%d;\n',
          'a string': 'const char *t%d = "if (x) && y ?";\n', 'a directive': '#if defined(A) && B > %d\n#endif\nint v;\n',
          'a macro': '#define M%d(x) \\\n    ((x) ? 1 : 2)\nint v;\n',
@@ -41,8 +42,12 @@ CUTS = {'no-headers': (BRANCHES, '    if headers:\n', '    if False:\n'),
         'no-elsewhere': (TOOL, 'missing and missing & elsewhere(config, values)', 'set()'),
         'one-target': (TOOL, 'for name, row in config[\'targets\'].items()\n             if name != here]',
                        'for name, row in list(config[\'targets\'].items())[:2]\n             if name != here]'),
-        'no-ignore': (TOOL, 'if path not in left_out]', 'if path]'),
-        'foreign-ignore': (TOOL, '    every = kept_files(root)', "    every = files(root, [top + '/**/*' for top in KEPT])"),
+        'no-part': (TOOL, "'.inc', ", ''),
+        'any-file': (TOOL, ' if path.endswith(KNOWN)]', ']'),
+        'no-ignore': (TOOL, 'if path not in left_out and', 'if'),
+        'reads-git': (TOOL, " and '.git' not in path.split('/')]", ']'),
+        'no-status': (TOOL, '    if done.returncode:', '    if False:'),
+        'foreign-ignore': (TOOL, '    every = kept_files(root)', "    every = [path for path in files(root, [top + '/**/*' for top in KEPT]) if path.endswith(KNOWN)]"),
         'no-separator': (SCAN, r"|\b[0-9](?:\'?[\w.])*", ''),
         'no-foreign': (TOOL, 'found = set(todo)', 'found = set()'),
         'no-foreign-header': (TOOL, 'found | more, left - more', 'found, left - more'),
@@ -95,7 +100,7 @@ def made_file(draw, one, path, headers):
 
 
 def project(draw, place):
-    one = {'left_out': {}, 'files': {}, 'includes': {}, 'conditions': set(), 'unknown': set(), 'reached': []}
+    one = {'left_out': {}, 'notes': {}, 'files': {}, 'includes': {}, 'conditions': set(), 'unknown': set(), 'reached': []}
     headers = []
     for number in range(2 + next(draw) % 5):
         path = 'include/%s%s%d.h' % (rules.pick(draw, ('', '', 'x/')), ('h', 'sh')[number % 2], number // 2)
@@ -103,32 +108,51 @@ def project(draw, place):
         headers.append(path)
     names = ['src/a.c', 'src/b.c', 'src/one/s.c', 'src/two/s.c', 'src/two/t.c', 'src/w.wat', 'src/two/v.wat', 'src/c.cpp', 'src/two/d.cpp', 'src/alone.c',
              'src/three/s.c', 'src/three/u.c']
-    names += ['tests/%s.c' % name for name in ('p', 'q', 'r', 's')]
+    ends = ('.inc', '.cc', '.cxx', '.hh', '.hpp', '.hxx', '.inl', '.ipp', '.tpp')
+    names += ['src/two/part' + ends[place % len(ends)]] + ['tests/%s.c' % name for name in ('p', 'q', 'r', 's')]
     for path in names:
         if next(draw) % 5:
             made_file(draw, one, path, headers)
+    # A file of no language that the build knows can hold the words of a condition and of an include.
+    if next(draw) % 2:
+        path = rules.pick(draw, ('src/notes.md', 'src/one/table.toml', 'include/list.txt'))
+        one['notes'][path] = '#include "%s"\n%s' % (rules.pick(draw, headers)[8:], IF % 1)
+        one['reached'].append('a file of no known language')
     if place < 2:
-        stored(draw, one, headers)
+        stored(draw, one, headers, place)
+    one['stops'] = place == 2
     one['here'] = rules.pick(draw, sorted(TARGETS))
     rows = [artifact_of(draw, number) for number in range(2 + next(draw) % 5)]
     one['artifacts'] = [row for row in rows if matched(one, row, row.get('target', one['here']))]
     return one
 
 
-def stored(draw, one, headers):
-    one['conditions'].add('src/two/kept.obj')
-    one['files']['src/two/kept.obj'], one['includes']['src/two/kept.obj'] = 'if (x)', []
+def stored(draw, one, headers, place):
+    if place:
+        one['conditions'].add('src/dep/d.c')
+        one['files']['src/dep/d.c'], one['includes']['src/dep/d.c'] = IF % 1, []
+        one['reached'].append('a repository in the repository')
+    one['conditions'].add('src/two/kept_made.cpp')
+    one['files']['src/two/kept_made.cpp'], one['includes']['src/two/kept_made.cpp'] = 'if (x)', []
     text = ''.join('#include "%s"\n' % name[8:] for name in headers) + IF % (next(draw) % 90)
-    one['left_out'] = {'src/built/a.cpp': text, 'src/one/b.obj': text, 'include/made.h': text}
+    one['left_out'] = {'src/built/a.cpp': text, 'src/one/b_made.cpp': text, 'include/made.h': text}
     one['reached'].append('files that git ignores')
 
 
 def written(base, one):
-    rules.written(base, {**one['files'], **one['left_out']})
+    rules.written(base, {**one['files'], **one['left_out'], **one['notes']})
     if one['left_out']:
-        (base / '.gitignore').write_text('/src/built/\n*.obj\n/include/made.h\n', encoding='utf-8')
-        for words in (['init', '-q'], ['add', '-f', 'src/two/kept.obj']):
-            subprocess.run(['git', '-C', str(base), *words], check=True)
+        (base / '.gitignore').write_text('/src/built/\n*_made.cpp\n/include/made.h\n', encoding='utf-8')
+        # Git writes the message of a commit into a file with the name of the branch, here .git/logs/refs/heads/topic.c.
+        inner = [('src/dep', 'init', '-q', '-b', 'topic.c'), ('src/dep', 'add', 'd.c'), (
+            'src/dep', '-c', 'user.name=c23', '-c', 'user.email=c23@example.com', '-c', 'commit.gpgsign=false', 'commit',
+            '-q', '-m', 'why?')] * ('src/dep/d.c' in one['files'])
+        own = [('.', 'init', '-q'), ('.', 'add', '-f', 'src/two/kept_made.cpp')]
+        for folder, *words in inner + own + [('.', '-c', 'advice.addEmbeddedRepo=false', 'add', 'src/dep')] * bool(inner):
+            subprocess.run(['git', '-C', str(base / folder), *words], check=True, capture_output=True)
+    if one['stops']:
+        one['reached'].append('a repository that git cannot read')
+        (base / '.git').write_text('gitdir: gone\n', encoding='utf-8')
     return base
 
 
@@ -136,7 +160,7 @@ def artifact_of(draw, number):
     sources = sorted({rules.pick(draw, ('src/a.c', 'src/b.c', 'src/{system}/*.c', 'src/{system}/s.c', 'src/{system}/*.wat',
                                         'src/w.wat', 'tests/p.c', 'tests/q.c', 'tests/r.c', 'tests/s.c'))
                       for _ in range(1 + next(draw) % 3)})
-    row = {'name': 'art%d' % number, 'kind': rules.pick(draw, KINDS[:3] * 2 + KINDS[3:]), 'sources': sources,
+    row = {'name': 'art%d' % number, 'kind': rules.pick(draw, KINDS), 'sources': sources,
            'include': ['include', 'include/x']}
     return dict(row, target='x86_64-two') if next(draw) % 3 == 0 else row
 
@@ -186,6 +210,7 @@ def wanted(one):
     strange = closed(one, {path for path in kept if not path.endswith(('.c', '.h'))})
     reached += ['a header that only a different language reads'] * bool({path for path in left & strange if path.endswith('.h')})
     reached += ['a source that nothing compiles'] * bool({path for path in left - other if path.endswith('.c')})
+    reached += ['a part of a source'] * ('src/two/part.inc' in left - other)
     reached += ['a file of a different language'] * bool({path for path in left - other if path.endswith('.wat')})
     reached += ['a test that reads no such header'] * bool(headers and {
         path for path in here if path.startswith('tests/')} - tests)
@@ -215,6 +240,9 @@ def answered(branches, one, root, probed):
 def judged(branches, one, root):
     probed, want, _ = wanted(one)
     verdict, said = rules.stopped(answered, branches, one, root, probed)
+    if one['stops']:
+        good = verdict == 'stops' and STOP in str(said)
+        return [] if good else ['with no answer of git: %s %s' % (verdict, said)]
     if verdict != 'gives':
         return ['%s: %s' % (verdict, said)]
     got, changed = said

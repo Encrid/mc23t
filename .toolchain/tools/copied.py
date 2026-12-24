@@ -11,6 +11,7 @@ WRITE = '[copied] %s: write the hash of the file, or a table with the hash of ea
 GONE = '%s is not there, and [copied] lists it'
 CHANGED = '%s is not the text that the toolchain tests: take that text back, or bring the change to the toolchain'
 SHAPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+SCOPES = (*SHAPES, ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 BINDS = (*SHAPES, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)
 
 
@@ -24,24 +25,27 @@ def body_of(text):
     return '\n'.join(lines[start:])
 
 
+def own_nodes(node):
+    inner = [] if isinstance(node, SCOPES) else ast.iter_child_nodes(node)
+    return [node] + [one for child in inner for one in own_nodes(child)]
+
+
 def places_of(node):
     return node.targets if isinstance(node, ast.Assign) else [
         node.target] if isinstance(node, ast.AnnAssign) else [node]
 
 
 def names_bound(node):
-    if isinstance(node, SHAPES):
-        return {node.name}
-    return {one.name if isinstance(one, BINDS) else one.id for place in places_of(node) for one in ast.walk(place)
+    found = [one for place in places_of(node) for one in own_nodes(place)]
+    found += [one.target for one in own_nodes(node) if isinstance(one, ast.NamedExpr)]
+    return {one.name if isinstance(one, BINDS) else one.id for one in found
             if isinstance(one, BINDS) or (isinstance(one, ast.Name) and not isinstance(one.ctx, ast.Load))} - {None}
 
 
 def names_touched(node):
-    if isinstance(node, SHAPES):
-        return {node.name}
-    return names_bound(node) | {
-        (one.asname or one.name.split('.')[0]) if isinstance(one, ast.alias) else one.value.id
-        for place in places_of(node) for one in ast.walk(place)
+    found = [one for place in places_of(node) for one in own_nodes(place)]
+    return names_bound(node) | {name for one in ast.walk(node) if isinstance(one, ast.Global) for name in one.names} | {
+        (one.asname or one.name.split('.')[0]) if isinstance(one, ast.alias) else one.value.id for one in found
         if isinstance(one, ast.alias) or (isinstance(one, (ast.Attribute, ast.Subscript))
                                           and isinstance(one.value, ast.Name))}
 

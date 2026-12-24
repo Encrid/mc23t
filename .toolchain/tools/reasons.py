@@ -83,12 +83,13 @@ def stated_in(text):
     try:
         table = tomllib.loads(text).get('test', {})
     except ValueError:
-        return {}
+        return None
     return {key: table[key] for key in LEFT if isinstance(table, dict) and type(table.get(key)) is int}
 
 
 def texts_at(root, commits):
-    names = run_git(root, 'grep', '-l', '-E', '|'.join(LEFT), *commits, '--', TOOL, OWN, *PLACES).decode().splitlines()
+    found = run_git(root, 'grep', '-z', '-l', '-E', '|'.join(LEFT), *commits, '--', TOOL, OWN, *PLACES).decode()
+    names = found.split('\0')[:-1]
     said, texts = run_git(root, 'cat-file', '--batch', given=''.join(name + '\n' for name in names).encode()), {}
     for name in names:
         head, _, said = said.partition(b'\n')
@@ -102,9 +103,23 @@ def texts_at(root, commits):
 def numbers_in(texts):
     tool, numbers = texts.get(TOOL, ''), {}
     for path in sorted(set(texts) - {TOOL}):
-        numbers |= {(OWN + ': ' if path == OWN else '', key): number for key, number in stated_in(texts[path]).items()}
+        stated = stated_in(texts[path])
+        if stated is None:
+            return None
+        numbers |= {(OWN + ': ' if path == OWN else '', key): number for key, number in stated.items()}
     return {(mark, key): numbers.get((mark, key), 0) for mark in ('', OWN + ': ') for key in LEFT
             if key in tool and (not mark or OWN in tool)}
+
+
+def smallest(starts):
+    return {name: min(start[name] for start in starts if name in start) for name in set().union(*starts)}
+
+
+def numbers_of(texts, parents, commit):
+    numbers = numbers_in(texts.get(commit, {}))
+    if numbers is None:
+        return smallest([numbers_of(texts, parents, one) for one in parents.get(commit, ())])
+    return numbers
 
 
 def raised(root, span):
@@ -115,10 +130,10 @@ def raised(root, span):
     lines = [line.split() for line in run_git(root, 'log', '--format=%h %p', span).decode().splitlines()]
     lines = [line for line in lines if line[0] in wanted and len(line) > 1]
     texts, faults = texts_at(root, sorted(set().union(*lines))) if lines else {}, []
-    for commit, *parents in lines:
-        starts, after = [numbers_in(texts.get(one, {})) for one in parents], numbers_in(texts.get(commit, {}))
-        before = {name: min(start[name] for start in starts if name in start)
-                  for name in after if any(name in start for start in starts)}
+    parents = {commit: more for commit, *more in lines}
+    for commit in parents:
+        before = smallest([numbers_of(texts, parents, one) for one in parents[commit]])
+        after = numbers_of(texts, parents, commit)
         faults += ['%s: %s[test] %s goes from %d to %d, and it may only fall' % (commit, *name, before[name], number)
                    for name, number in after.items() if number > before.get(name, number)]
     return faults

@@ -8,10 +8,11 @@ from pathlib import Path
 
 import build
 import scan
-from shared import expanded, files
+from shared import die, expanded, files
 
 KEPT = ('src', 'include')
 C = ('.c', '.h')
+KNOWN = (*C, '.cc', '.cpp', '.cxx', '.hh', '.hpp', '.hxx', '.inc', '.inl', '.ipp', '.tpp', '.wat')
 UNPROBED = 'unprobed'
 ELSEWHERE = 'elsewhere'
 SAYS = 'this file has a condition and no probe'
@@ -27,13 +28,15 @@ def has_condition(text):
 
 
 def kept_files(root):
-    found = files(root, [top + '/**/*' for top in KEPT])
+    found = [path for path in files(root, [top + '/**/*' for top in KEPT]) if path.endswith(KNOWN)]
     if not found or not (root / '.git').exists() or not shutil.which('git'):
         return found
-    done = subprocess.run(['git', '-C', str(root), 'check-ignore', '-z', '--stdin'], capture_output=True,
-                          input='\0'.join(found).encode())
+    asked = ['git', '-C', str(root), 'ls-files', '-z', '-o', '-i', '--exclude-standard', '--', *KEPT]
+    done = subprocess.run(asked, capture_output=True)
+    if done.returncode:
+        die('git did not tell the files that it ignores: %s' % done.stderr.decode('utf-8', 'replace').strip())
     left_out = set(done.stdout.decode().split('\0'))
-    return [path for path in found if path not in left_out]
+    return [path for path in found if path not in left_out and '.git' not in path.split('/')]
 
 
 def conditioned(root):

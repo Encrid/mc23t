@@ -15,7 +15,7 @@ sys.path.insert(0, str(HERE.parents[1] / 'shared'))
 import rules
 
 TOOL, SHARED, CHECK, TEST = ('.toolchain/tools/%s.py' % name for name in ('reasons', 'shared', 'check', 'test'))
-PROJECT, MORE, OWN = '.toolchain/project.toml', '.toolchain/config/more.toml', '.toolchain/tests/settings.toml'
+PROJECT, MORE, OWN = '.toolchain/project.toml', '.toolchain/config/m\u00f6re.toml', '.toolchain/tests/settings.toml'
 HEAD = '[project]\nname = "p"\ntargets = ["x86_64-linux-gnu"]\n'
 KINDS = ('message', 'format', 'wire', 'code', 'whole')
 LISTED = 'message, format, wire, code, whole'
@@ -68,8 +68,10 @@ CUTS = {'no-seeds': (TOOL, "if 'seeds' in case or names", 'if names'),
         'no-raise': (TOOL, 'if number > before.get(name, number)]', 'if number > before.get(name, number) + 1]'),
         'no-merge': (TOOL, ", ['--merges', span])", ')'),
         'no-full': (TOOL, "['--full-history', span", '[span'),
-        'first-parent': (TOOL, 'texts.get(one, {})) for one in parents]', 'texts.get(one, {})) for one in parents[:1]]'),
-        'last-parent': (TOOL, 'before = {name: min(', 'before = {name: max('),
+        'first-parent': (TOOL, 'one) for one in parents[commit]]', 'one) for one in parents[commit][:1]]'),
+        'last-parent': (TOOL, '{name: min(', '{name: max('),
+        'no-quote': (TOOL, "'grep', '-z', ", "'grep', "),
+        'no-table-text': (TOOL, '            return None\n', '            continue\n'),
         'every-table': (TOOL, "table = tomllib.loads(text).get('test', {})",
                         "table = {key: 98 for key in LEFT if '98' in text} | tomllib.loads(text).get('test', {})"),
         'no-start': (TOOL, 'if key in tool and (not mark or OWN in tool)}', 'if key in tool or not mark}'),
@@ -94,7 +96,7 @@ CUTS = {'no-seeds': (TOOL, "if 'seeds' in case or names", 'if names'),
         'no-row-claim': (TEST, "[claims[0], rows[at]['claims']], b", '[claims[0]], b'),
         'no-alone': (TEST, "return varied(held, broken, claims[:1], ends[0][1], mine.get('seeds'))", 'return graded(held, broken)')}
 HISTORY = ('no-raise', 'no-start', 'no-own-start', 'no-absent', 'no-config', 'no-merge', 'no-full',
-           'first-parent', 'last-parent', 'every-table', 'no-git')
+           'first-parent', 'last-parent', 'no-quote', 'no-table-text', 'every-table', 'no-git')
 FIXED = (2, 9, 10, None, 1)
 rules.CUTS = CUTS
 
@@ -315,12 +317,16 @@ def commit_text(step, files, parents):
 
 
 def line_of(draw, names):
-    numbers = dict.fromkeys(names)
+    numbers = before = dict.fromkeys(names)
     for step in range(9):
         numbers = {name: FIXED[step] if step < len(FIXED) else
                    rules.pick(draw, (None, 1, 5, 6, 7, 40, one and one + 1)) for name, one in numbers.items()}
-        support = names[:(0, 1)[step]] if step < 2 else names
-        yield numbers, support, files_of(draw, step, numbers, support), [step - 1] * bool(step), 'line'
+        support, broken = names[:(0, 1)[step]] if step < 2 else names, step in (5, 7)
+        numbers = dict(before) if broken else numbers
+        files = files_of(draw, step, numbers, support)
+        files[rules.pick(draw, (PROJECT, MORE, OWN))] += '[test\n# no_reason' * broken
+        before = numbers
+        yield numbers, support, files, [step - 1] * bool(step), 'line after a broken text' if step in (6, 8) else 'line'
 
 
 def states_of(draw, names):

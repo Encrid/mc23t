@@ -27,9 +27,12 @@ TOUCHES = {'adds': '{0} += 1', 'defines': 'if flag:\n    def {0}(a):\n        re
            'renames': 'import other as {0}', 'tries': 'try:\n    {0} = 0\nexcept OSError:\n    pass',
            'loops': 'for {0} in ():\n    pass', 'deletes': 'del {0}', 'calls': '{0}.append(3)', 'fills': '{0}[2] = 3',
            'catches': 'try:\n    pass\nexcept OSError as {0}:\n    pass',
+           'sets': 'def set_{0}(a):\n    global {0}\n    {0} = set_{0}', 'names': 'late_{0} = ({0} := 3)',
            'matches': 'match flag:\n    case {0}:\n        pass', 'packs': 'import {0}.more'}
+BESIDE = {'reads': 'if flag:\n    print(%s)', 'copies': 'beside = %s.size', 'types': 'beside: int = %s.size',
+          'hides': 'if flag:\n    def beside(a):\n        %s = a', 'lists': 'if flag:\n    beside = [1 for %s in ()]'}
 CHANGES = ('nothing', 'head', 'between', 'order', 'ends', 'listed', 'listed', 'above', 'other', 'part gone', 'file gone',
-           'touched', 'touched', 'touched', 'beside')
+           'touched', 'touched', 'touched', 'beside', 'beside')
 CUTS = {'no-changed': (TOOL, ' or sum_of(parts[part]) != stated', ''),
         'no-gone': (TOOL, 'if part not in parts or sum_of', 'if part in parts and sum_of'),
         'gone-is-changed': (TOOL, '(CHANGED if part in parts else GONE)', 'CHANGED'),
@@ -52,10 +55,12 @@ CUTS = {'no-changed': (TOOL, ' or sum_of(parts[part]) != stated', ''),
         'no-bound': (TOOL, 'in body for name in names_bound(node)}',
                      'in body if isinstance(node, (*SHAPES, ast.Assign, ast.AnnAssign)) for name in names_bound(node)}'),
         'no-handler': (TOOL, '(*SHAPES, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)', 'SHAPES'),
+        'no-global': (TOOL, 'if isinstance(one, ast.Global) for', 'if False for'),
+        'no-walrus': (TOOL, 'if isinstance(one, ast.NamedExpr)]', 'if False]'),
+        'every-scope': (TOOL, '[] if isinstance(node, SCOPES) else ast', 'ast'),
         'every-read': (TOOL, ' and not isinstance(one.ctx, ast.Load)', ''),
         'no-assign': (TOOL, 'node.targets if isinstance(node, ast.Assign) else ', ''),
-        'no-pair': (TOOL, 'else one.id for place in places_of(node) for one in ast.walk(place)',
-                    'else one.id for place in places_of(node) for one in [place]'),
+        'no-pair': (TOOL, 'for one in own_nodes(place)]\n    found += ', 'for one in [place]]\n    found += '),
         'no-closure': (TOOL, 'sorted(closed(reads, wanted))', 'sorted(wanted)'),
         'one-step': (TOOL, ' & set(reads) - found', ' & set(reads) - found if not found - names else set()'),
         'no-lost': (TOOL, '        if lost:', '        if False:'),
@@ -89,7 +94,8 @@ def module(draw, number):
 
 def touch(draw, name):
     way = rules.pick(draw, sorted(TOUCHES))
-    return {'names': [name], 'text': TOUCHES[way].format(name), 'uses': [], 'kind': way}
+    more = {'sets': ['set_' + name], 'names': ['late_' + name]}.get(way, [])
+    return {'names': [name] + more, 'text': TOUCHES[way].format(name), 'uses': [], 'kind': way}
 
 
 def written(parts, year=2026):
@@ -121,9 +127,10 @@ def changed(draw, parts, listed, change, reached):
     if change == 'touched':
         parts.append(touch(draw, rules.pick(draw, listed or part['names'])))
     if change == 'beside':
-        text = rules.pick(draw, ('if flag:\n    print(%s)', 'beside = %s.size', 'beside: int = %s.size'))
+        way = rules.pick(draw, sorted(BESIDE))
+        text = BESIDE[way]
         parts.append({'names': ['beside'], 'text': text % part['names'][0], 'uses': [], 'kind': 'beside'})
-        reached.append('a statement beside a part, %s' % text.split(' ')[0])
+        reached.append('a statement that %s beside a part' % way)
     return parts
 
 
