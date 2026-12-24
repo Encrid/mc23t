@@ -257,7 +257,7 @@ args = ["--root", "{case}", "--out", "{case}/out", "--seeds", "2"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] }
 right = { "folders" = { "{case}/tests/cases" = [".toolchain/tests/data/test/rule_count.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] } }
 
-["a case with seeds and the text {seeds} in a claim stops the run"]
+["a case with seeds, and with the word of the seeds in a claim, stops the run"]
 args = ["--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/rule_claimed.toml"], "{case}" = [".toolchain/tests/data/test/rule.py"] }
 right = { "folders" = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/rule_claimed.toml"] } }
