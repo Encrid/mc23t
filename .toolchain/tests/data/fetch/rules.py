@@ -69,6 +69,10 @@ CUTS = {
     'tree-value': ("values[source['name']] = tree.as_posix()", "values[source['name']] = into.as_posix()"),
     'no-patches': ('        for patch in patches:\n            patched(tree, patch)',
                    '        for patch in []:\n            patched(tree, patch)'),
+    'no-known': ("        shared.known(source, 'source', 'a source')\n", ''),
+    'one-end': ("ends[1] or last in ' +'", "last in ' +'"),
+    'no-llvm': ('    if args.llvm:', '    if False:'),
+    'no-zig-fetch': (" or fetch_zig(config, home)\n    print(zig)", '\n    print(zig)'),
     'no-recheck': ('if path.is_file() and digest_of(path) != digest:', 'if False:'),
     'no-reuse': ('while not path.is_file():', 'while True:'),
     'no-maker': ('if found != digest:', 'if False:'),
@@ -204,12 +208,13 @@ def ended(draw, lines, hunks, pos, old_nl):
 def body_of(draw, segments, final, ends, kinds):
     head, dropped, added, tail = segments
     old_nl, new_nl = ends
-    body = [' ' + line for line in head] + ['-' + line for line in dropped]
-    if final and not tail and not old_nl:
-        body.append(MARK)
-        kinds |= {'marker-mid'} if added else set()
-    body += ['+' + line for line in added]
-    body += [MARK] if final and not tail and not new_nl else []
+    minus = ['-' + line for line in dropped] + [MARK] * (final and not tail and not old_nl)
+    plus = ['+' + line for line in added] + [MARK] * (final and not tail and not new_nl)
+    kinds |= {'marker-mid'} if final and not tail and not old_nl and added else set()
+    # Git writes the old lines first. A different tool can write the new ones first, and the hunk says the same.
+    turned = bool(dropped and added) and next(draw) % 3 == 0
+    kinds |= {'plus-first'} if turned and MARK in minus and MARK in plus else set()
+    body = [' ' + line for line in head] + (plus + minus if turned else minus + plus)
     body += [' ' + line for line in tail]
     body += [MARK] if final and tail and not old_nl else []
     if '' in head + tail and next(draw) % 2:
@@ -223,7 +228,7 @@ def edited(draw, lines, old_nl, kinds):
     if not old_nl and lines[-1] == '':
         lines[-1] = 'zeta'
     for _ in range(1 + next(draw) % 3):
-        start = pos + next(draw) % 3 if not hunks else pos + 1 + next(draw) % 2
+        start = next(draw) % min(3, count) if not hunks else pos + 1 + next(draw) % 2
         if start >= count:
             break
         one, pos = hunk(draw, lines, start)
@@ -248,7 +253,7 @@ def edited(draw, lines, old_nl, kinds):
 
 
 def text_of(lines, newline):
-    return '\n'.join(lines) + ('\n' if newline else '')
+    return '\n'.join(lines) + ('\n' if newline and lines else '')
 
 
 def part_of(name, hunks):
@@ -375,8 +380,13 @@ def source_patches(draw, files, top, expr, where, kinds):
     for index in range(next(draw) % 3):
         names = sorted(name for name in files if name.startswith(top + '/f'))
         name = pick(draw, names)
-        lines = files[name].decode('utf-8').split('\n')[:-1]
-        new, new_nl, hunks = edited(draw, lines, True, set())
+        text = files[name].decode('utf-8')
+        if not text:
+            break
+        # A patch before this one can take the last line end away.
+        newline = text.endswith('\n')
+        kinds |= set() if newline else {'patched-with-no-line-end'}
+        new, new_nl, hunks = edited(draw, text.split('\n')[:-1] if newline else text.split('\n'), newline, set())
         inner = name[len(top) + 1:] if expr else name
         (where / ('p%d.patch' % index)).write_text(part_of(inner, hunks), encoding='utf-8', newline='\n')
         files[name] = text_of(new, new_nl).encode('utf-8')
@@ -402,13 +412,16 @@ def source_sample(draw, where, archives, forced):
               'sha256': '{digest}' if variable else digest, 'into': '{build}/third_party/' + name, 'patches': made}
     if expr is not None:
         source['top'] = 'nowhere' if missing else expr
+    if not forced and next(draw) % 8 == 0:
+        source['patchs'] = []
+        kinds.add('unknown-key')
     values = {'root': proj.as_posix(), 'build': (proj / 'out').as_posix(), 'target': top.split('/')[0], 'place': '{target}',
               'top': top, 'digest': digest}
     config = {'source': [source], 'fetch': {'archives': archives.as_posix(), 'timeout': 5}}
     stamp = ' '.join([digest] + [hashlib.sha256((proj / one).read_bytes()).hexdigest() for one in made]
                      + [top] * bool(made and expr and '{' in expr))
     sample = {'name': name, 'into': proj / 'out' / 'third_party' / name, 'files': files, 'plain': plain,
-              'stamp': stamp, 'real': real, 'digest': digest, 'missing': missing, 'expr': expr, 'top': top}
+              'unknown': 'patchs' in source, 'stamp': stamp, 'real': real, 'digest': digest, 'missing': missing, 'expr': expr, 'top': top}
     return config, values, sample, kinds
 
 
@@ -425,6 +438,8 @@ def prior(draw, sample, kinds, forced):
 
 def source_want(sample, state, fetching):
     into, name = sample['into'], sample['name']
+    if sample['unknown']:
+        return said('a source: a source has no key patchs'), None
     if state == 'kept':
         return None, None
     if not fetching:
@@ -437,6 +452,8 @@ def source_want(sample, state, fetching):
 
 
 def source_kinds(sample, state, fetching, made):
+    if sample['unknown']:
+        return set()
     live = fetching and state != 'kept'
     kinds = {'unfetched'} if not fetching and state != 'kept' else set()
     kinds |= {'maker'} if live and sample['digest'] != sample['real'] else set()
@@ -463,7 +480,7 @@ def sources(space, draw, where, number):
         faults.append('the folder holds %s, not %s' % (sorted(got), sorted(before if tree is None else tree)))
     top = sample['into'] / (sample['top'] if sample['expr'] else '')
     top = sample['into'] / 'nowhere' if sample['missing'] else top
-    if values.get(sample['name']) != top.as_posix():
+    if values.get(sample['name']) != (None if sample['unknown'] else top.as_posix()):
         faults.append('{%s} is %r, not %r' % (sample['name'], values.get(sample['name']), top.as_posix()))
     if 'target' in kinds and not faults and stop is None:
         top_name = sample['top']
@@ -860,7 +877,39 @@ def found(space, draw, where, number):
     got, stop, _, _ = called(space['llvm_found'], llvm)
     if (got, stop) != (want, None):
         faults.append('llvm_found gives %r and the stop %r, not %r' % (got, stop, want))
-    return faults, kinds
+    return faults + started(space, draw, number, kinds), kinds
+
+
+STEPS = ('zig_found', 'fetch_zig', 'llvm_found', 'fetch_llvm', 'sources', 'hooked')
+
+
+def started(space, draw, number, kinds):
+    # What the program does, with a stand-in for each of its steps.
+    llvm, there, target = number % 2, number // 2 % 2, pick(draw, (None, 'b', 'c'))
+    kinds |= set() if there else {'start-llvm' if llvm else 'start-zig'}
+    done, kept = [], {name: space[name] for name in ('shared', 'dependencies', *STEPS)}
+
+    def step(name, gives=None):
+        return lambda *_: done.append(name) or gives
+    for name in STEPS:
+        space[name] = step(name, name if there or name.startswith('fetch') else None)
+    args = types.SimpleNamespace(root='root', toolchain=False, llvm=bool(llvm), target=target)
+    space['shared'] = types.SimpleNamespace(
+        arguments=lambda **_: args, config_of=lambda *_: {'targets': {'a': {}, 'b': {}}, 'zig': {}, 'llvm': {}},
+        this_target=lambda _: 'a', variables=lambda *more: done.append('variables of ' + more[2]) or {})
+    space['dependencies'] = types.SimpleNamespace(take=step('dependencies'))
+    try:
+        _, stop, out, _ = called(space['main'])
+    finally:
+        space.update(kept)
+    tool = 'llvm' if llvm else 'zig'
+    want = ['%s_found' % tool] + ['fetch_%s' % tool] * (not there)
+    text, lost = want[-1] + '\n', not llvm and target == 'c'
+    want += [] if llvm or lost else ['variables of ' + (target or 'a'), 'sources', 'dependencies', 'hooked']
+    end = said('no target c; the targets: a b') if lost else None
+    digests.gave((want, end))
+    return [] if (done, stop, out) == (want, end, text) else ['the start does %s and stops with %r, not %s and %r' % (
+        done, stop, want, end)]
 
 
 RULES = {'patches': patches, 'sources': sources, 'archives': archives, 'unpack': unpack, 'found': found, 'mirrors': mirrors}

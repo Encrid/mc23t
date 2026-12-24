@@ -26,6 +26,8 @@ STATES = ('none', 'whole', 'whole', 'stamped', 'half', 'short', 'other', 'broken
 ZIG = {'zig-1/zig.exe': '1.0', 'zig-1/LICENSE': 'free', 'zig-1/lib/std.zig': 'const a = 1;', 'zig-1/lib/a/b.h': 'b;'}
 LLVM = {'llvm-1/bin/clang-1': 'clang', 'llvm-1/bin/clang': 'clang', 'llvm-1/bin/clang++': 'clang', 'llvm-1/lib/x.h': 'x;',
         'llvm-1/doc/a.txt': 'a'}
+# An archive has an entry for a folder too, and one of them holds nothing. The size of a folder says nothing.
+FOLDERS = ('', 'lib/', 'lib/none/')
 LINKS = ('llvm-1/bin/clang', 'llvm-1/bin/clang++')
 KEEP = ['bin/*', 'lib/*']
 MAKE = """    fresh.mkdir()
@@ -50,6 +52,8 @@ CUTS = {'as-before': ((LOCK, '        yield'), (LOOK, '    if False:'), (MAKE, P
         'no-size': ((' and path.stat().st_size == size', ''),),
         'any-folder': (('folder.is_dir() and all(', 'folder.is_dir() or all('),),
         'no-links': (('for member in packed if not member.isdir()]', 'for member in packed if member.isreg()]'),),
+        'zip-folders': ((' if not member.is_dir()]', ']'),),
+        'tar-folders': ((' for member in packed if not member.isdir()]', ' for member in packed]'),),
         'stamp-only': (('        if found():\n            return\n', '        return\n'),),
         'every-file': ((' in packed_files(archive)\n                                   if wanted(name, keep))', ' in packed_files(archive))'),),
         'asks-again': (('        if not zig_found(zig):', '        if True:'),
@@ -78,10 +82,16 @@ def scene(draw):
 def packed(path, files):
     if path.suffix == '.zip':
         with zipfile.ZipFile(path, 'w') as out:
+            for name in FOLDERS:
+                out.writestr('zig-1/' + name, '')
             for name, text in files.items():
                 out.writestr(name, text)
         return path
     with tarfile.open(path, 'w:gz') as out:
+        for name in FOLDERS:
+            member = tarfile.TarInfo('llvm-1/' + name.rstrip('/'))
+            member.type, member.mode = tarfile.DIRTYPE, 0o755
+            out.addfile(member)
         for name, text in files.items():
             member = tarfile.TarInfo(name)
             member.size, member.mtime = len(text), 100000
@@ -104,7 +114,8 @@ class World:
     # The folder that the runs share. Each line of fetch.py that a run starts is 1 step, and looked is called there.
     def __init__(self, fetch, base, one):
         self.fetch, self.one, self.faults, self.asked, self.held = fetch, one, [], 0, one['held']
-        self.folder = base / 'tools' / 'one'
+        # A look reads file by file, thus no other run looks or gives a folder a new name at that time.
+        self.folder, self.lock = base / 'tools' / 'one', threading.Lock()
         files = ZIG if one['tool'] == 'zig' else LLVM
         self.archive = packed(base / ('a.zip' if one['tool'] == 'zig' else 'a.tar.gz'), files)
         self.files = {name: len(text) for name, text in files.items() if name != 'llvm-1/doc/a.txt'}
@@ -145,14 +156,15 @@ class World:
         return self.seen() == self.files
 
     def looked(self, line):
-        if self.faults:
-            return
-        now = self.seen()
-        if self.good and now != self.files:
-            self.faults.append('line %d: the whole folder is not whole any more' % line)
-        elif now is not None and now not in (self.first, self.files):
-            self.faults.append('line %d: the folder has its name before it is whole' % line)
-        self.good = self.good or now == self.files
+        with self.lock:
+            if self.faults:
+                return
+            now = self.seen()
+            if self.good and now != self.files:
+                self.faults.append('line %d: the whole folder is not whole any more' % line)
+            elif now is not None and now not in (self.first, self.files):
+                self.faults.append('line %d: the folder has its name before it is whole' % line)
+            self.good = self.good or now == self.files
 
     def given(self):
         fetch, table = self.fetch, {'version': '1.0', 'folder': self.folder.as_posix(), 'url': 'https://localhost/a'}
@@ -239,10 +251,11 @@ def stubbed(world, clock):
         return world.archive
 
     def renamed(path, new):
-        if world.held:
-            world.held -= 1
-            raise PermissionError(13, 'Access is denied', str(path))
-        return RENAME(path, new)
+        with world.lock:
+            if world.held:
+                world.held -= 1
+                raise PermissionError(13, 'Access is denied', str(path))
+            return RENAME(path, new)
 
     def version(argv, **_):
         return types.SimpleNamespace(stdout=Path(argv[0]).read_text(encoding='utf-8'))

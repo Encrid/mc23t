@@ -37,6 +37,7 @@ rows = [
     { name = "a hunk with an old count of 0 inserts its new lines after the line of the hunk", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of insert: [1-9][0-9]*"] }, false = "insert-start" },
     { name = "a file with no newline at its end gets one, or loses it, as the markers of the hunk tell", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of newline-add: [1-9][0-9]*", "the reach of newline-drop: [1-9][0-9]*"] }, false = "no-end" },
     { name = "a marker of no newline in a hunk is not a line of the hunk", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of marker-mid: [1-9][0-9]*"] }, false = "no-marker-skip" },
+    { name = "a hunk can have its new lines before its old lines, each with its own marker", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of plus-first: [1-9][0-9]*"] }, false = "one-end" },
     { name = "an empty line in a hunk is a context line", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of blank: [1-9][0-9]*"] }, false = "no-blank" },
     { name = "a hunk that ends before its counted lines stops the patch, and the file stays as it is", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of truncated: [1-9][0-9]*"] }, false = "no-whole" },
 ]
@@ -44,7 +45,7 @@ rows = [
 [[case]]
 name = "for each generated source and state of its folder, sources keeps, fetches or stops as the stamp tells"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "sources"]
-seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 8279903524295346118]
 claims = { status = 0, inputs = true }
 rows = [
     { name = "a source whose fetched.txt holds the stamp stays as it is", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of kept: [1-9][0-9]*"] }, false = "no-kept" },
@@ -54,7 +55,8 @@ rows = [
     { name = "a source that is patched for one target is not fetched for a different target", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of target-patched: [1-9][0-9]*"] }, false = "no-top-stamp" },
     { name = "the stamp of a patched source holds the whole top folder, and not only its last part", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of inner-patched: [1-9][0-9]*"] }, false = "last-top-stamp" },
     { name = "the variable of a source is its top folder, also for each target", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of target: [1-9][0-9]*"] }, false = "tree-value" },
-    { name = "fetch applies each patch to the top folder", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of patched: [1-9][0-9]*"] }, false = "no-patches" },
+    { name = "fetch applies each patch to the top folder", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of patched: [1-9][0-9]*", "the reach of patched-with-no-line-end: [1-9][0-9]*"] }, false = "no-patches" },
+    { name = "a key that a source does not have stops the fetch", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of unknown-key: [1-9][0-9]*"] }, false = "no-known" },
     { name = "fetch expands the variables in the sha256 of a source", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of digest-variable: [1-9][0-9]*"] }, false = "no-expand-sha256" },
     { name = "fetch expands the variables in the top of a source", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of top-variable: [1-9][0-9]*"] }, false = "no-expand-top" },
     { name = "a source whose archive has a different digest stops the fetch", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of maker: [1-9][0-9]*"] }, false = "no-maker" },
@@ -133,6 +135,8 @@ rows = [
     { name = "an LLVM with no stamp of its digest is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of llvm-none: [1-9][0-9]*"] }, false = "llvm-no-stamp" },
     { name = "an LLVM with the stamp of a different digest is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of llvm-other: [1-9][0-9]*"] }, false = "llvm-other-digest" },
     { name = "an LLVM with the stamp of its pinned digest and a clang is used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of llvm-found: [1-9][0-9]*"] }, false = "llvm-never" },
+    { name = "fetch --llvm gets LLVM, and nothing more", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of start-llvm: [1-9][0-9]*"] }, false = "no-llvm" },
+    { name = "a zig that is not there is fetched before the sources", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of start-zig: [1-9][0-9]*"] }, false = "no-zig-fetch" },
     { name = "an LLVM with no clang is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of llvm-missing: [1-9][0-9]*"] }, false = "llvm-missing" },
 ]
 
@@ -142,20 +146,22 @@ run = ["{python}", "{root}/.toolchain/tests/data/fetch/placed.py", "{root}", "{s
 seeds = [1, 2, 3, 4]
 claims = { status = 0, inputs = true }
 rows = [
-    { name = "a run never removes a whole folder of the pinned version, with 1 to 3 runs at the same time", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder whole: [1-9]"] }, false = "no-look" },
-    { name = "a run does not remove a folder first and then unpack in its place, as fetch did", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder whole: [1-9]"] }, false = "as-before" },
-    { name = "2 runs at the same time make 1 folder", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of 3 runs: [1-9]"] }, false = "no-lock" },
-    { name = "a new folder gets its name only when it is whole", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder none: [1-9]"] }, false = "in-place" },
-    { name = "a run that dies leaves work that the next run can do", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of a dead run: [1-9]"] }, false = "left-stays" },
-    { name = "a folder that a dead run left half is made again", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder half: [1-9]"] }, false = "any-folder" },
-    { name = "a folder with a file that is too short is made again", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder short: [1-9]"] }, false = "no-size" },
-    { name = "a file that [llvm] keep does not name is not missed in the folder", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the tool llvm: [1-9]"] }, false = "every-file" },
-    { name = "a run that waited for a different run asks for no archive", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of 2 runs: [1-9]"] }, false = "asks-again" },
-    { name = "the folder of a different version goes away when the new one has its name", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder other: [1-9]"] }, false = "old-stays" },
-    { name = "a rename that the system refuses is done again", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of a name that comes late: [1-9]"] }, false = "one-try" },
-    { name = "a folder in use for too long stops the run with its text", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of a folder in use: [1-9]"] }, false = "goes-on" },
-    { name = "a folder with no link of the archive is made again", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the tool llvm: [1-9]"] }, false = "no-links" },
-    { name = "a folder of the right sizes with no pinned program is made again", in = "kept", claims = { line = ["the placed tools: 4 seeds, 0 fail"], matches = ["the reach of the folder broken: [1-9]"] }, false = "stamp-only" },
+    { name = "a run never removes a whole folder of the pinned version, with 1 to 3 runs at the same time", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder whole: [1-9]"] }, false = "no-look" },
+    { name = "a run does not remove a folder first and then unpack in its place, as fetch did", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder whole: [1-9]"] }, false = "as-before" },
+    { name = "2 runs at the same time make 1 folder", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of 3 runs: [1-9]"] }, false = "no-lock" },
+    { name = "a new folder gets its name only when it is whole", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder none: [1-9]"] }, false = "in-place" },
+    { name = "a run that dies leaves work that the next run can do", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of a dead run: [1-9]"] }, false = "left-stays" },
+    { name = "a folder that a dead run left half is made again", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder half: [1-9]"] }, false = "any-folder" },
+    { name = "a folder with a file that is too short is made again", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder short: [1-9]"] }, false = "no-size" },
+    { name = "a file that [llvm] keep does not name is not missed in the folder", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the tool llvm: [1-9]"] }, false = "every-file" },
+    { name = "the entry of a folder in a zip is no file that a folder must have", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the tool zig: [1-9][0-9]*"] }, false = "zip-folders" },
+    { name = "the entry of a folder in a tar is no file that a folder must have", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the tool llvm: [1-9][0-9]*"] }, false = "tar-folders" },
+    { name = "a run that waited for a different run asks for no archive", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of 2 runs: [1-9]"] }, false = "asks-again" },
+    { name = "the folder of a different version goes away when the new one has its name", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder other: [1-9]"] }, false = "old-stays" },
+    { name = "a rename that the system refuses is done again", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of a name that comes late: [1-9]"] }, false = "one-try" },
+    { name = "a folder in use for too long stops the run with its text", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of a folder in use: [1-9]"] }, false = "goes-on" },
+    { name = "a folder with no link of the archive is made again", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the tool llvm: [1-9]"] }, false = "no-links" },
+    { name = "a folder of the right sizes with no pinned program is made again", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder broken: [1-9]"] }, false = "stamp-only" },
 ]
 
 [[case]]
