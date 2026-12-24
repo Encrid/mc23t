@@ -6,7 +6,6 @@ import ctypes
 import io
 import os
 import queue
-import random
 import signal
 import sys
 import threading
@@ -18,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import rules
 
 PROGRAM = '''
 import ctypes, os, signal, sys
@@ -51,9 +51,9 @@ WAIT = 'if not self.k.WaitForSingleObject(self.process, 50):'
 CUTS = {'ended-stops': (WAIT, 'if False:'),
         'unsaid': ("return print('the command ended before its %s: error %d' % (name, error), flush=True)",
                    'return None'),
-        'one-try': ('            error = self.event(name)\n', '            self.kill()\n            die(name)\n'),
+        'one-try': ('in range(TRIES):', 'in range(1):'),
         'failure-dropped': ("die('GenerateConsoleCtrlEvent failed: error %d' % error)", 'return None'),
-        'kept-alive': ('                self.kill()\n', ''),
+        'kept-alive': ('        self.kill()\n', ''),
         'deaf-start': ('        k.SetConsoleCtrlHandler(None, False)\n', ''),
         'dropped': (SENT, SENT + '    return\n'),
         'repeated': (SENT, SENT + '    once(proc, name)\n    threading.Event().wait(0.1)\n    once(proc, name)\n\n\n'
@@ -161,9 +161,10 @@ def told(signals, program):
 
 
 def broken(signals, folder, failures):
-    right, tries, stopped = signals.Console.event, [], False
+    right, tries, stopped, most = signals.Console.event, [], False, signals.TRIES
     program = Heard(signals, 'told', folder, 5)
-    signals.TRIED = 0.5
+    # Only a helper that never works uses each try.
+    signals.TRIES = 3 if failures > 9 else most
     signals.Console.event = lambda self, name: tries.append(1) or (5 if len(tries) <= failures else right(self, name))
     try:
         if program.until('ready', 60) != 'ready':
@@ -178,19 +179,19 @@ def broken(signals, folder, failures):
         return [] if found == want and stopped == (failures > 9) else [
             'after %d failures of the helper the program gives %s, and the tool stops: %s' % (failures, found, stopped)]
     finally:
-        signals.Console.event = right
+        signals.Console.event, signals.TRIES = right, most
         program.proc.kill()
         program.proc.wait()
 
 
-def drawn(seed):
-    draw = random.Random(seed)
-    kinds = list(KINDS) + [draw.choice(KINDS[:3])]
-    draw.shuffle(kinds)
-    made = [(kind, draw.randint(1, 2)) for kind in kinds]
-    order = [at for at, (_, sends) in enumerate(made) for _ in range(sends)]
-    draw.shuffle(order)
-    return made, order
+def programs_of(draw):
+    kinds = mixed(draw, [*KINDS, rules.pick(draw, KINDS[:3])])
+    made = [(kind, 1 + next(draw) % 2) for kind in kinds]
+    return made, mixed(draw, [at for at, (_, sends) in enumerate(made) for _ in range(sends)])
+
+
+def mixed(draw, items):
+    return [item for _, item in sorted([(next(draw), item) for item in items])]
 
 
 def tool(tools, mode):
@@ -208,12 +209,13 @@ def tool(tools, mode):
 def answer(root, folder, seeds, mode):
     signals, failed, sent, given, lines = tool(root / '.toolchain' / 'tools', mode), 0, 0, [], []
     for seed in seeds:
-        made, order = drawn(seed)
+        draw = rules.drawn(seed)
+        made, order = programs_of(draw)
         digests.seen(made, order)
         if os.name == 'nt':
             ctypes.WinDLL('kernel32').SetConsoleCtrlHandler(None, True)
         faults = counted(signals, made, order, folder, 2 if mode in CUTS else 20)
-        for failures in (random.Random(seed).randint(1, 2), 1 << 20) if os.name == 'nt' else ():
+        for failures in (1 + next(draw) % 2, 1 << 20) if os.name == 'nt' else ():
             faults = faults + broken(signals, folder, failures)
         given.append(digests.taken())
         sent, failed = sent + len(order), failed + bool(faults)
