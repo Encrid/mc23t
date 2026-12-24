@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
+import guard
 
 PROGRAM = '''
 import ctypes, os, signal, sys
@@ -236,4 +237,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()

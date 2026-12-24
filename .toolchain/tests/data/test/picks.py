@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
+import guard
 
 # The dump rule. Each seed draws a project of 2 parts: programs with sources from 1 pool, and 1 archive. It draws the
 # programs that the picked cases run. changed of test.py, with the uses of the picked cases, gives the configuration
@@ -381,4 +382,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()

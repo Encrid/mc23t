@@ -5,6 +5,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import guard
+
 MESSAGE = 'fix(sum): correct the sum’s part\n\nThe body.'
 CUTS = {'no-body': ("'--format=%h%n%B'", "'--format=%h%n%s'"),
         'no-utf8': ("text=True, encoding='utf-8')", "text=True, encoding='latin-1')")}
@@ -40,4 +44,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[2])
     main()

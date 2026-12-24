@@ -8,6 +8,8 @@ from pathlib import Path
 
 import rule_base
 
+import guard
+
 
 def answer(family, tools, seeds, work, mode):
     cut = family.CUTS.get(mode)
@@ -64,4 +66,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[4])
     main()

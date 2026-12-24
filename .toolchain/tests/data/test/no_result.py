@@ -7,6 +7,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import guard
+
 ENDS = {'shell': '143', 'signal': '-9', 'claimed': '143', 'false': '143', 'unclaimed': '143', 'case': '143', 'case-signal': '-9',
         'case-claimed': '143'}
 # A crash: an access violation of Windows, or the signal SIGSEGV.
@@ -123,6 +127,7 @@ def project(folder, root, mode):
 def main():
     if sys.argv[1] == 'run':
         return cut_run(Path(sys.argv[2]), sys.argv[3], sys.argv[4:])
+    guard.guarded(sys.argv[2])
     root, case, ran = Path(sys.argv[1]), Path(sys.argv[2]), []
     mode_of = []
     for number, line in enumerate(sys.stdin, 1):

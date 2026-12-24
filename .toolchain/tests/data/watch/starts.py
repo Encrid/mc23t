@@ -10,6 +10,10 @@ import time
 import types
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import guard
+
 WAITS = 8
 OLD = ("'watch': watch.limited(timeout, stop)", "'watch': timer_of(timeout, stop)")
 CUTS = {'timer': ('test', *OLD),
@@ -157,4 +161,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded()
     main()
