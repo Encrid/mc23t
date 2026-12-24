@@ -23,6 +23,7 @@ On a different system, there is no guard. The program writes `the guard: <system
 - The label stays after the run. Thus a cut can change the folder of another case, and each store. A worktree and the folders of the user have no label.
 - A low process can end another process of the user by its number. No tool does this: a tool ends only the children that it started.
 - The disk must have labels, as NTFS has.
+- `guarded` refuses a repository, but not a folder in one, or a folder that holds one. Only a person can give such a folder, and no cut can.
 - A file that the program opened before the guard stays open.
 
 A low process of Windows cannot make a link to a folder. Thus a rule program gives its tool a stand-in for this call.
@@ -39,7 +40,7 @@ For each seed, the program makes 24 changes, each with a folder and files of its
 
 A child takes the guard and does the changes. All of these files are made for this test, so a child with no guard can do no harm.
 The rule: each change outside is refused and leaves the files as they are. Each other change works.
-Then 5 more children start. They get a case and a store with a hard link, a case that is a repository or holds `guard.py`, and a guard that does not hold. Each of them must stop.
+Then 7 more children start. They get a case and a store with a hard link, a case that is a repository or holds `guard.py`, a whole disk, and a guard that does not hold. Each of them must stop. The last one must go on: a file of its folder is gone after the walk has its name.
 At last, the program reads each program with cuts of the project. Its first statement must be `guarded`, or the frame that calls it. A file with cuts and no main block must run nothing when a program loads it.
 
 | Mode of the false input | Cut |
@@ -55,5 +56,7 @@ At last, the program reads each program with cuts of the project. Its first stat
 | `each-link` | 2 names in the case are a fault too. |
 | `any-folder` | A folder that holds the program itself can get the label. |
 | `any-repository` | A repository can get the label. |
+| `any-disk` | A whole disk can get the label. |
+| `gone-file` | A file that is gone stops the program. |
 | `no-proof` | A guard that does not hold is accepted. |
 | `no-call` | The first program with cuts does not call the guard. |

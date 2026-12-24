@@ -33,6 +33,8 @@ CUTS = {'no-level': ('    lowered()\n    here = Path(__file__).resolve().parent\
         'each-link': ('if len(paths) < count]', ']'),
         'any-folder': ('    if Path(__file__).resolve().is_relative_to(path):', '    if False:'),
         'any-repository': ("    if path == Path(path.anchor) or (path / '.git').exists():", '    if path == Path(path.anchor):'),
+        'any-disk': ("    if path == Path(path.anchor) or (path / '.git').exists():", "    if (path / '.git').exists():"),
+        'gone-file': ('except FileNotFoundError:', 'except MemoryError:'),
         'no-proof': (PROOF, '    if False:')}
 STOP = 'Windows does not refuse a write into'
 CHANGES = ('a removed file', 'a removed tree', 'a renamed tree', 'a changed file', 'a new file', 'a new folder',
@@ -73,9 +75,20 @@ def child(mode, work, state):
     guard.__file__ = str(HERE / 'guard.py')
     exec(compile(text, guard.__file__, 'exec'), guard.__dict__)
     if state == 'opened':
-        guard.lowered = lambda: None
+        # The folder of the proof is one of this world, so no other world writes a file there.
+        guard.__file__, guard.lowered = str(work / 'guard.py'), lambda: None
     if state == 'held':
         guard.__file__ = str(work / 'inside' / 'guard.py')
+    if state == 'disk':
+        # The program of the system that gives the label is a stand-in here, so no cut can give it to the disk.
+        # The program itself is on another disk, so only the check of a disk can stop it.
+        guard.__file__ = 'Q:/guard.py'
+        guard.subprocess = types.SimpleNamespace(run=lambda *_, **__: None)
+        return guard.low(Path(work.anchor))
+    if state == 'gone':
+        # Another world removes each file after this one has the list.
+        guard.os = types.SimpleNamespace(path=os.path, walk=os.walk, lstat=lambda path: os.lstat(str(path) + '.gone'))
+        return print('the walk ends', guard.second_names(work / 'inside'))
     guard.guarded(work / 'inside', work / 'store')
     for change, _, _, at in json.loads((work / 'inside' / 'jobs.json').read_text(encoding='utf-8')):
         try:
@@ -167,16 +180,32 @@ def judged(mode, work, seeds, reach):
     # A folder that holds the program: the child must stop before the label.
     if 'holds the program itself' not in ran(mode, work, 'held').stderr:
         faults.append('a program goes on with a folder that holds it')
+    if 'is a disk or a repository' not in ran(mode, work, 'disk').stderr:
+        faults.append('a program goes on with a disk as its folder')
+    if 'the walk ends' not in ran(mode, work, 'gone').stdout:
+        faults.append('a program stops when another world removes its file')
     # A guard that does not hold: the child must stop before its first change, and leave no file of the proof.
     stopped = ran(mode, work, 'opened')
-    if STOP not in stopped.stderr or 'did' in stopped.stdout or list(HERE.glob('guard-*.txt')):
+    if STOP not in stopped.stderr or 'did' in stopped.stdout or list(work.glob('guard-*.txt')):
         faults.append('a program with no guard goes on: %s' % stopped.stdout.splitlines()[:1])
     return faults, given
 
 
+def on_load(text):
+    # The statements that run when the file loads, with the main block.
+    return [one for one in ast.parse(text).body if not isinstance(one, (ast.FunctionDef, ast.ClassDef))]
+
+
+def cuts_on_load(text):
+    # A call of exec out of each function runs a cut before the guard.
+    return any(isinstance(node, ast.Call) and getattr(node.func, 'id', '') in ('exec', 'eval')
+               for one in on_load(text) for node in ast.walk(one))
+
+
 def runs_alone(text):
-    return any(isinstance(one, ast.Expr) and isinstance(one.value, ast.Call) and not ast.unparse(one).startswith('sys.path.')
-               for one in ast.parse(text).body)
+    return cuts_on_load(text) or any(
+        isinstance(one, ast.Expr) and isinstance(one.value, ast.Call) and not ast.unparse(one).startswith('sys.path.')
+        for one in on_load(text))
 
 
 def first(text, main):
@@ -204,7 +233,7 @@ def unguarded(root, blind):
             if not main:
                 # Such a file is a part of a program, so a load of it runs nothing.
                 found += ['%s has cuts and runs with no main block' % name] * runs_alone(text)
-            elif not first(text, main):
+            elif not first(text, main) or cuts_on_load(text):
                 found.append('%s has cuts and takes no guard first' % name)
     return found, count
 
