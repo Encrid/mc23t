@@ -1,29 +1,39 @@
 # .toolchain/tests/cases/license.toml
 
 The group `license` checks `.toolchain/tools/license.py`.
-Each case makes a small project in `{case}/p`, and runs `license.py --root {case}/p`.
-Its `folders` copy `LICENSES/AGPL-3.0-only.txt` and `cla.md` of this project into `{case}/p`, and the files of `.toolchain/tests/data/license` into folders of `{case}/p`.
-Its `files` write the readme and the other files.
-In this document, each path of the small project starts with `{case}/p`.
 
-| File | Content |
+The case is a rule case and a table: `.toolchain/tests/data/license/license_rule.py <root> <seeds> <case>`. *The frame* of `.toolchain/tests/docs/citations.toml.md` gives what each run does.
+
+## The projects
+
+The program draws the state of the licence: it is there, it is gone, 1 word is changed, or its last byte is gone.
+It gives some folders of the project a file, and some folders of `third_party` a source. Half of these files claim all rights, on 1 line or on more lines. The others hold words that are almost a claim.
+Some files have a byte 0 at their start, so they are no text. Others have it after the first 4096 bytes, so they are text.
+The notice of a source can be gone, and also the agreement and the readme. The readme names each of them in a code span, with no code span, or not at all.
+
+The program knows the line of each claim that it writes. Thus the faults come from the project, and not from the tool.
+The rule: `license.py` writes exactly these faults, in this order: the licence, the claims, the notices, the agreement, the names in the readme.
+
+## The cuts
+
+| Mode of the false input | Cut |
 | --- | --- |
-| `.toolchain/tests/data/license/license` | A short text that says that all rights are reserved. It is not the licence. |
-| `.toolchain/tests/data/license/LICENSES/AGPL-3.0-only.txt` | The same short text, with the name of the licence. |
-| `.toolchain/tests/data/license/reserved.bin` | The byte 0, then the same text. Thus it is not a text file. |
-
-`ours` does not give the files of `tests`. Thus `license.py` does not read these two files in this project.
-No case group and no document holds the text of the two files.
-
-| Case | Claim | False variant |
-| --- | --- | --- |
-| a licence that is not there | `folders` does not copy `LICENSES/AGPL-3.0-only.txt`. `license.py` writes `LICENSES/AGPL-3.0-only.txt is not there`. | `folders` copies `LICENSES/AGPL-3.0-only.txt`. |
-| a licence that is not the published text | `folders` copies `.toolchain/tests/data/license/LICENSES/AGPL-3.0-only.txt` into `{case}/p/LICENSES`. `license.py` writes `LICENSES/AGPL-3.0-only.txt is not the published text of the licence`. | `folders` copies `LICENSES/AGPL-3.0-only.txt` of this project. |
-| a file that says that all rights are reserved | `folders` copies `.toolchain/tests/data/license/license` into `{case}/p/src`. `license.py` writes `src/license:1: says that all rights are reserved`. | `folders` copies nothing into `{case}/p/src`. |
-| a file of third_party | `folders` copies `.toolchain/tests/data/license/license` into `{case}/p/third_party/zlib`. `license.py` ends with 0. | `folders` also copies it into `{case}/p/src`. |
-| a file of tests | `folders` copies `.toolchain/tests/data/license/license` into `{case}/p/tests`. `license.py` ends with 0. | `folders` also copies it into `{case}/p/src`. |
-| a file that is not text | `folders` copies `.toolchain/tests/data/license/reserved.bin` into `{case}/p/src`. `license.py` ends with 0. | `folders` copies the text file into `{case}/p/src` in place of it. |
-| a source with no notice | `{case}/p/third_party/zlib/fix.patch` is there, and its notice is not there. `license.py` writes `third_party/zlib/license is not there`. | The notice is there. |
-| a notice that the readme does not name | `license.py` writes `readme.md does not name third_party/zlib/license`. | The readme names the notice. |
-| an agreement that is not there | `folders` does not copy `cla.md`. `license.py` writes `cla.md is not there`. | `folders` copies `cla.md`. |
-| an agreement that the readme does not name | `license.py` writes `readme.md does not name cla.md`. | The readme names `cla.md`. |
+| `no-license` | A licence that is gone gives no line. |
+| `any-text` | Each text is the published text. |
+| `no-reserved` | No file is read for a claim of all rights. |
+| `one-case` | Only the small letters are a claim. |
+| `one-line` | A claim must be on 1 line. |
+| `last-line` | The fault gives the last line of the claim. |
+| `reads-licences` | The files of `LICENSES` are read. |
+| `reads-sources` | The files of `third_party` are read. |
+| `tests-too` | The files of `tests` are read and counted. |
+| `reads-bytes` | A file with the byte 0 is read as text. |
+| `any-byte` | A byte 0 at each place makes a file no text. |
+| `no-notice` | A notice that is gone gives no line. |
+| `file-is-source` | Each file of `third_party` is a source. |
+| `no-agreement` | An agreement that is gone gives no line. |
+| `agreement-unnamed` | The readme can leave out the agreement. |
+| `notice-unnamed` | The readme can leave out a notice. |
+| `bare-name` | A name with no code span counts. |
+| `turned` | The files are read in the opposite order. |
+| `not-in-check` | `check` does not run `license.py`. |
