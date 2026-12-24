@@ -64,6 +64,7 @@ CUTS = {'no-utf8': (SH, 'except UnicodeDecodeError as error:', 'except KeyError 
         'no-exist': (SH, 'folder.mkdir(parents=True, exist_ok=True)', 'folder.mkdir(parents=True)'),
         'no-given': ('.toolchain/tools/build.py', 'os.environ.update(caches_of(config, given))',
                      'os.environ.update(caches_of(config))'),
+        'from-disk': ('.toolchain/tools/build.py', 'name: os.path.abspath(path) for', 'name: str(Path(path).resolve()) for'),
         'no-prepare': ('.toolchain/tools/build.py', '    if given:\n        shared.cache_made(given)\n', ''),
         'no-others': (SH, '        if path != where / LOCAL:\n            die(', '        if False:\n            die('),
         'reads-local': (SH, "for path in sorted(where.rglob('*.toml'))\n                if path != where / LOCAL]",
@@ -424,11 +425,21 @@ def made_class(mods, group, given, seeds, work, texts):
     return reach, len(failed), None
 
 
+def from_text(build, config):
+    real, want = os.path.realpath, build.caches_of(config)
+    os.path.realpath = lambda path, **more: real(path, **more) + '-moved'
+    try:
+        return build.caches_of(config) == want
+    finally:
+        os.path.realpath = real
+
+
 def prepared(mods, group, given, seeds, work, texts):
     shared, build, number = mods[0], __import__('build'), given['number']
     old_argv, old_env, old_unset = sys.argv, dict(os.environ), dict(shared.UNSET)
     reals = shared.local, shared.this_target, shared.macos_sdk, build.fetch.zig_found
-    target = next(iter(shared.config_of(shared.HERE, False)['targets']))
+    config = shared.config_of(shared.HERE, False)
+    target = next(iter(config['targets']))
     shared.this_target = lambda targets: None
     shared.macos_sdk = lambda: (None, 'a stand-in')
     build.fetch.zig_found = lambda zig: 'zig'
@@ -436,9 +447,11 @@ def prepared(mods, group, given, seeds, work, texts):
     try:
         for seed in seeds:
             draw = drawn(seed)
-            folder = (work / 'prepared' / ('r%d_%d' % (number, seed))).joinpath(
-                *['d%d' % one for one in range(1 + next(draw) % 2)])
+            names = [pick(draw, ('d', 'a b', 'zig-cache', 'c.1')) for _ in range(1 + next(draw) % 2)]
+            folder = (work / 'prepared' / ('r%d_%d' % (number, seed))).joinpath(*names)
             given_folder = folder if next(draw) % 3 else None
+            place = pick(draw, ('build/zig-cache', 'build/c', '../c/d', 'c'))
+            given.setdefault('chosen', {})[seed] = names, bool(given_folder), place
             shared.local = lambda root=None, env=None, folder=given_folder: folder
             sys.argv = ['build.py', '--root', str(shared.HERE), '--target', target]
             try:
@@ -453,6 +466,9 @@ def prepared(mods, group, given, seeds, work, texts):
                 print('seed %d: the prepared: %s gives %s, the global cache %s, not %s' % (seed, given_folder, got[0],
                                                                                            cache, want))
             counted(reach, ['setting' if given_folder else 'default'])
+            if not from_text(build, dict(config, build=dict(config['build'], cache=place))):
+                failed.add(seed)
+                print('seed %d: the prepared: a disk that gives another path for %s changes the caches' % (seed, place))
     finally:
         sys.argv, (shared.local, shared.this_target, shared.macos_sdk, build.fetch.zig_found) = old_argv, reals
         shared.UNSET.clear()
@@ -854,10 +870,11 @@ def main():
             lines = ['the forced %s: %s' % (group, fault) for fault in faults or []]
             lines += ['the reach of %s: %d' % (kind, reach[kind]) for kind in sorted(reach)]
             lines += [] if faults is None else ['the forced %s: %d faults' % (group, len(faults))]
-            if group == 'walk':
-                lines.append('inputs: ' + ' '.join(hashlib.sha256(repr(
-                    [chosen for mine, _, chosen in given['trees'] if mine == seed]).encode()).hexdigest()[:16]
-                    for seed in seeds))
+            drawn_of = {'walk': lambda seed: [chosen for mine, _, chosen in given['trees'] if mine == seed],
+                        'prepared': lambda seed: given['chosen'][seed]}.get(group)
+            if drawn_of:
+                lines.append('inputs: ' + ' '.join(
+                    hashlib.sha256(repr(drawn_of(seed)).encode()).hexdigest()[:16] for seed in seeds))
             kept[key] = lines + ['the %s: %d seeds, %d fail' % (group, len(seeds), failed)]
         print('\n'.join(kept[key]))
         print('row %d done' % number, flush=True)

@@ -46,8 +46,6 @@ claims = { status = 0 }
 rows = [
     { name = "cache_made makes the folder, and a folder that cannot be made stops with its text", in = "made", claims = { matches = ["the made: [0-9]+ seeds, 0 fail", "the reach of again: [1-9][0-9]*", "the reach of depth-1: [1-9][0-9]*", "the reach of depth-2: [1-9][0-9]*"] }, false = "made no-made" },
     { name = "cache_made takes a folder that is there", in = "made", claims = { matches = ["the made: [0-9]+ seeds, 0 fail", "the reach of again: [1-9][0-9]*", "the reach of depth-1: [1-9][0-9]*", "the reach of depth-2: [1-9][0-9]*"] }, false = "made no-exist" },
-    { name = "prepared of build.py gives the global cache of the settings to zig", in = "prepared", claims = { matches = ["the prepared: [0-9]+ seeds, 0 fail", "the reach of default: [1-9][0-9]*", "the reach of setting: [1-9][0-9]*"] }, false = "prepared no-given" },
-    { name = "prepared of build.py makes the folder of the global cache", in = "prepared", claims = { matches = ["the prepared: [0-9]+ seeds, 0 fail", "the reach of default: [1-9][0-9]*", "the reach of setting: [1-9][0-9]*"] }, false = "prepared no-prepare" },
     { name = "a file of the settings of one machine is a fault of the layout", in = "layout", claims = { matches = ["the layout: [0-9]+ seeds, 0 fail", "the reach of clean: [1-9][0-9]*", "the reach of fault: [1-9][0-9]*"] }, false = "layout no-fault" },
     { name = "git ignores the settings of one machine in .toolchain/config only", in = "ignore", claims = { matches = ["the ignore: [0-9]+ seeds, 0 fail", "the reach of deep: [1-9][0-9]*", "the reach of ignored: [1-9][0-9]*", "the reach of kept: [1-9][0-9]*"] }, false = "ignore no-ignore" },
 ]
@@ -72,6 +70,17 @@ rows = [
     { name = "FOLD is true on Windows and macOS only", in = "folds", claims = { matches = ["the folds: [0-9]+ seeds, 0 fail", "the forced folds: 0 faults", "the reach of fold: [1-9][0-9]*", "the reach of kept: [1-9][0-9]*", "the reach of lower: [1-9][0-9]*", "the reach of slash: [1-9][0-9]*", "the reach of system: [1-9][0-9]*"] }, false = "folds fold-system" },
     { name = "a machine with no git has no repository", in = "repository", claims = { matches = ["the repository: [0-9]+ seeds, 0 fail", "the reach of inner: [1-9][0-9]*", "the reach of root: [1-9][0-9]*"] }, false = "repository no-which" },
     { name = "a folder in a repository is no repository, and its root is one", in = "repository", claims = { matches = ["the repository: [0-9]+ seeds, 0 fail", "the reach of inner: [1-9][0-9]*", "the reach of root: [1-9][0-9]*"] }, false = "repository no-top" },
+]
+
+[[case]]
+name = "for each generated setting, build.py gives its cache folders to zig"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/rules.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "prepared of build.py gives the global cache of the settings to zig", in = "prepared", claims = { matches = ["the prepared: [0-9]+ seeds, 0 fail", "the reach of default: [1-9][0-9]*", "the reach of setting: [1-9][0-9]*"] }, false = "prepared no-given" },
+    { name = "prepared of build.py makes the folder of the global cache", in = "prepared", claims = { matches = ["the prepared: [0-9]+ seeds, 0 fail", "the reach of default: [1-9][0-9]*", "the reach of setting: [1-9][0-9]*"] }, false = "prepared no-prepare" },
+    { name = "the caches of zig come from the text of their paths, also when the disk gives another path", in = "prepared", claims = { matches = ["the prepared: [0-9]+ seeds, 0 fail", "the reach of default: [1-9][0-9]*", "the reach of setting: [1-9][0-9]*"] }, false = "prepared from-disk" },
 ]
 
 [[case]]

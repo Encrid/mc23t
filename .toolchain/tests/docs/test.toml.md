@@ -343,6 +343,7 @@ The reach is the count of the picks that only a later `-k` makes, of the names o
 | a keep by the file name of an artifact that is not a program breaks the build rule | `twin`: `needed_only` keeps each artifact whose name is the file name of an artifact that is not a program, as it did. It keeps the dropped program `pd` with the file `pd`. | `built`. |
 | a search by the last output in a text only breaks the build rule | `last-output`: `stems` gives only the last name in a text, as it did. The case of `pu` names 2 outputs in 1 text, and `pu` is the first. | `built`. |
 | a true run that builds the programs of the false variants breaks the build rule | `false-named`: `run_of` also gives the false variant to a true run, as it did. Only the false variant of the first case names the program `pf`. | `built`. |
+| a true run that builds the programs of the false inputs of rows breaks the build rule | `false-row`: `run_of` keeps the `false` of each row. If the first picked program is `p0`, `pf` is the false input of a row. | `built`. |
 | a case of the kept groups is picked if one of the -k is in its name | The pick rule holds in each seed, and each of its 3 reaches is 1 or more. | `first`. |
 | a pick by the first -k only breaks the pick rule | `first`: `chosen` reads only the first `-k`. | `picks`. |
 | a -k that keeps only its last value breaks the pick rule | `stored`: `options` reads `-k` with no `append`, as it did. | `picks`. |
@@ -459,9 +460,26 @@ The model makes the list of the old outputs from the drawn artifacts. It calls n
 | an output of an artifact stays | `remove-made`: It removes each file that it finds. |
 | a file outside the folder of the outputs stays | `remove-outside`: It takes files outside the folder too. |
 | the folders of the artifacts are searched too | `top-only`: It looks only in the top folder. |
+| an output of a variant stays | `no-variants`: `outputs_of` reads no variant of an artifact. |
 | a file beside an output stays | `no-beside`: `outputs_of` leaves out the files of `beside`. |
 | a file with no name of an output stays, also when a kind has no extension | `every-name`: A kind with no extension finds each file of the folder. |
 | a run that needs some artifacts keeps only their outputs | `no-scope`: It keeps the outputs of each artifact. |
 | a run that needs some artifacts finds the outputs of each kind of the project | `scope-patterns`: It takes the names only from the needed artifacts. |
 | the outputs of each part stay | `one-part`: It reads only the first artifact. |
 | the list holds each output that the run made | `no-list`: The list stays empty. |
+
+## The needed artifacts
+
+`.toolchain/tests/data/test/needed.py <root> <seeds>` checks `needed_only` on generated graphs, and builds nothing.
+A graph has 4 to 11 programs, libraries and headers. Each can name others as its inputs, and some are variants of the one before.
+The drawn uses name an artifact by its file, by its name, or inside a longer text.
+The model walks the drawn numbers of the artifacts, not their names. It checks each graph for a run, or for a build with the shipped programs.
+
+| Row | Mode of the false input |
+| --- | --- |
+| a program that only a kept artifact names is built | `alone`: Only the uses name programs. |
+| a program that no use and no kept artifact names is not built | `every`: Each artifact stays. |
+| with the shipped programs, each program that is no test is built | `dropped`: A shipped program is dropped like a test. |
+| a program that a use names inside a text is built | `whole`: The text counts as 1 name. |
+| a use names a program by its file with no folder | `path`: The name keeps its folder. |
+| a use names a program by its name with no extension | `by-file`: Only the file name finds a program. |
