@@ -20,6 +20,7 @@ from rules import pick
 # The model gives the whole report, the text of said.txt, the folders of the runs and the files of the seeds.
 
 TE, LIMIT = '.toolchain/tools/test.py', 60
+ALONE = '    workers = 1\n'
 CUTS = {
     # The judge of an end.
     'no-result': (TE, 'why = why or no_result(claims[0], code, len(numbers), rows, order)', 'why = why or None'),
@@ -61,6 +62,7 @@ CUTS = {
     'one-thread': (TE, '    feed = threading.Thread(target=fed, args=(running, text))\n',
                    '    feed = threading.Thread(target=str)\n    fed(running, text)\n'),
     'no-reverse': (TE, '    if broken or counted or len(forward) < 2 or', '    if True or'),
+    'last-order': (TE, '    if all(ok for ok, _ in back):\n        return found, ends\n', ''),
     'no-end': (TE, '    if not why and not all(holds(claim, lacks, end, text, mine) for claim',
                '    if False and all(None for claim'),
     'no-spaces': (TE, 'ANSWER.fullmatch(line.strip()), DONE.fullmatch(line.strip())',
@@ -80,9 +82,12 @@ CUTS = {
     'worlds-alone': (TE, "{}\n    count = 1 if case.get('alone') else copies", '{}\n    count = copies'),
     'no-copies-told': (TE, "' in %d of %d copies' % (len(bad), count) if count > 1 else ''", "''"),
     'no-row-copies': (TE, 'several = bad and count > 1', 'several = False'),
+    'killed-copy': (TE, '        bad = [one for one in bad if not one[1].startswith(NONE)] or bad\n', ''),
+    'copy-0': (TE, '(failed or runs)[0][0], tail', 'runs[0][0], tail'),
+    'last-copy': (TE, '    ok, how, ends = bad[0]\n', '    ok, how, ends = bad[-1]\n'),
     'one-round': (TE, 'args.rounds or 1,', '1,'),
     'one-worker': (TE, '    slot = threading.BoundedSemaphore(workers)\n',
-                   '    workers = 1\n    slot = threading.BoundedSemaphore(workers)\n'),
+                   ALONE + '    slot = threading.BoundedSemaphore(workers)\n'),
     'as-they-end': (TE, '            for (group, _), mine in zip(groups, jobs):\n',
                     '            for (group, _), mine in list(zip(groups, jobs))[::-1]:\n'),
     # The times.
@@ -114,7 +119,7 @@ CUTS = {
     'no-pattern': (TE, "    found = config.get('test', {}).get('refusal', '')", "    found = ''"),
     'every-refusal': (TE, "    found = config.get('test', {}).get('refusal', '')", "    found = 'refused: '"),
 }
-COUNT, SYSTEM = 24, 'windows' if os.name == 'nt' else 'posix'
+COUNT, LAST, SYSTEM = 24, 30, 'windows' if os.name == 'nt' else 'posix'
 PROGRAMS, CLOCK, LOCAL, LOCK = {}, [0.0], threading.local(), threading.Lock()
 MET, DECKS = {}, {}
 BY_HAND = ('reason', 'reason', 'reason', 'table', 'table', 'swept', 'pair', 'none')
@@ -170,14 +175,21 @@ def meeting_steps(spec, lines, env, argv):
         gate = MET.setdefault(spec['mark'], threading.Barrier(2))
     try:
         # The other case can start late on a busy machine. After 1 case that was alone, no case waits again.
-        gate.wait(0 if 'alone' in MET else 30)
+        gate.wait(MET['wait'])
     except threading.BrokenBarrierError:
-        MET['alone'] = True
+        MET['wait'] = 0
         return [(0, 'got alone')], 1
     return [(0, 'got the other')], 0
 
 
-STEPS = {'case': case_steps, 'rule': rule_steps, 'table': table_steps, 'meeting': meeting_steps}
+def copies_steps(spec, lines, env, argv):
+    # Each copy has a way of its own. The folder of the copy ends with its number.
+    way = spec['ways'][int(argv[2][-1])]
+    said, code = STEPS[way['program']](way, lines, env, argv)
+    return [(cost, line.replace('got t%d' % way['wrong'], 'got no')) for cost, line in said] if 'wrong' in way else said, code
+
+
+STEPS = {'copies': copies_steps, 'case': case_steps, 'rule': rule_steps, 'table': table_steps, 'meeting': meeting_steps}
 
 
 def played(spec, lines, env=None, argv=()):
@@ -326,9 +338,9 @@ def calm(draw, added):
     return dict(one, alone=False, system=None, apart=False)
 
 
-def made_table(draw, name, broken):
+def made_table(draw, name, broken, forced=None):
     faults = ('none', 'none', 'none', 'spaces', 'state', 'slow') if broken else FAULTS
-    count, fault = 1 + next(draw) % 5, dealt(draw, faults, faults)
+    count, fault = 1 + next(draw) % 5, forced or dealt(draw, faults, faults)
     # The inputs of 4 long rows are longer than a pipe holds.
     count = 4 if fault == 'long' else count
     at, kills = next(draw) % count, broken and next(draw) % 4 == 0
@@ -385,6 +397,10 @@ def project(draw, number):
         DECKS.clear()
     if number < 2:
         return meeting(draw, number)
+    if number >= LAST:
+        return rare(draw, number == LAST)
+    if number >= COUNT:
+        return differing(draw)
     broken = number < COUNT - 1 and dealt(draw, 'broken', (True, True, False, False, False))
     added = 0 if broken else 5000 if number == COUNT - 1 else dealt(draw, 'added', (0, 0, 0, 1, 4))
     groups = made_groups(draw, broken, added)
@@ -412,6 +428,92 @@ def project(draw, number):
            'masks': 16 if (masks or own) == 'all' else int(masks or own or 1), 'added': added, 'by_hand': by_hand,
            'reach': []}
     want = report(run, groups)
+    return files_of(setting, groups), want, run['reach'], args, {
+        'AA': 'os', 'BB': 'os', 'PYTHONUNBUFFERED': 'os'}
+
+
+def differing(draw):
+    # A case and a table with 3 copies, and at least 1 copy of each fails. Each copy writes a text of its own.
+    def dealt_ways(good, bad):
+        ways = [pick(draw, (good, bad, bad))(at) for at in range(3)]
+        ways[next(draw) % 3] = bad(next(draw) % 3)
+        return ways
+
+    def plain(word, code, kind='calm'):
+        return {'program': 'case', 'code': code, 'kind': kind, 'word': word, 'cost': 0, 'forbidden': False, 'refuses': False,
+                'shows': False}
+
+    def table(at, **more):
+        return {'program': 'table', 'fault': 'none', 'at': at, 'kills': None, 'code': 0, 'cost': 0, **more}
+    ways = [dealt_ways(lambda at: plain('ada', 0), lambda at: plain('b%d' % at, at)), dealt_ways(
+        lambda at: table(at), lambda at: table(at, wrong=at) if next(draw) % 2 else table(at, fault='dies', code=137))]
+    one = {'kind': 'copies', 'name': 'a case', 'ways': ways[0], 'table': {
+        'run': named({'program': 'copies', 'ways': ways[0]}) + ['{case}'], 'claims': {'status': 0, 'line': ['got ada']},
+        'false': {'run': ['prog', 'none']}}}
+    rows = [{'name': 'row %d' % at, 'in': 't%d' % at, 'false': 'f%d' % at, 'claims': {'line': ['got t%d' % at]}} for at in range(3)]
+    two = {'kind': 'copies', 'name': 'a table', 'ways': ways[1], 'rows': rows, 'table': {
+        'run': named({'program': 'copies', 'ways': ways[1]}) + ['{case}'], 'claims': {'status': 0}, 'rows': rows}}
+    groups = [('g0', [dict(one, alone=False, system=None), dict(two, alone=False, system=None)])]
+    setting = {'timeout': LIMIT, 'copies': 3}
+    run = {'broken': False, 'copies': 3, 'rounds': 1, 'setting': setting, 'masks': 1, 'added': 0, 'by_hand': None, 'reach': []}
+    want = report(run, groups)
+    return files_of(setting, groups), want, run['reach'], ['--workers', '1', '--out', '{root}/out'], {}
+
+
+def fixed(draw, name, broken, crash=False, **ends):
+    # A case with no end by chance: the variant that runs holds, but for what the caller changes.
+    one = made_case(draw, name, broken)
+    one['crash'] = crash
+    one['table']['false'].pop('crash', None)
+    one['table']['false'].update({'crash': True} if crash else {})
+    for claim in ('refused', 'status_not'):
+        one['claims'].pop(claim, None)
+    one['claims'].update(status=0)
+    one['false' if broken else 'true'].update({'code': 0, 'kind': 'calm', 'word': 'ada', 'cost': 0, 'forbidden': False,
+                                               'refuses': False, **ends})
+    return one
+
+
+def drawn(make, wanted):
+    one = make()
+    while not wanted(one):
+        one = make()
+    return one
+
+
+def rare_ends(draw):
+    cases = [drawn(lambda: made_table(draw, 'both orders', False, 'state'), lambda one: len(one['rows']) > 1)]
+    for at, (row, line) in enumerate(zip(cases[0]['rows'], cases[0]['table']['rows'])):
+        row.update(good=True, still=True, claims={'matches': ['got [tf]%d' % at]})
+        line['claims'] = row['claims']
+    cases += [made_table(draw, 'table ' + fault, False, fault) for fault in dict.fromkeys(FAULTS)]
+    for mode in ('good', 'broken', 'silent', 'same'):
+        cases.append(made_rule(draw, 'rule ' + mode, 0))
+        cases[-1]['true']['mode'] = mode
+    return cases + [fixed(draw, 'holds', False), fixed(draw, 'differs', False, word='bob'),
+                    fixed(draw, 'crashes', False, code=139, kind='crash'),
+                    fixed(draw, 'is killed', False, code=137, kind='kill'), fixed(draw, 'too long', False, cost=LIMIT + 1)]
+
+
+def rare_breaks(draw):
+    def table(name, wanted):
+        return drawn(lambda: made_table(draw, name, True, 'none'), wanted)
+    return [fixed(draw, 'states a crash', True, crash=True, word='bob'), fixed(draw, 'still holds', True),
+            fixed(draw, 'only refused', True, word='bob', refuses=True), fixed(draw, 'fails', True, word='bob'),
+            table('4 worlds', lambda one: len(one['rows']) == 4 and not one['true']['kills']
+                  and all(row['good'] for row in one['rows'])),
+            table('a killed world', lambda one: one['true']['kills'])]
+
+
+def rare(draw, broken):
+    # Each end that a row claims. The drawn projects of a seed can miss one of them.
+    cases = rare_breaks(draw) if broken else rare_ends(draw)
+    groups = [('g0', [dict(one, alone=False, system=None, apart=False) for one in cases])]
+    setting = {'timeout': LIMIT, 'copies': 1, 'refusal': '^tool: refused: '}
+    run = {'broken': broken, 'copies': 1, 'rounds': 1, 'setting': dict(setting, rule=[]), 'masks': 16 if broken else 1,
+           'added': 0, 'by_hand': None, 'reach': []}
+    want = report(run, groups)
+    args = ['--workers', '1', '--out', '{root}/out'] + ['--break', '--masks', 'all'] * broken
     return files_of(setting, groups), want, run['reach'], args, {
         'AA': 'os', 'BB': 'os', 'PYTHONUNBUFFERED': 'os'}
 
@@ -582,12 +684,16 @@ def told_table(run, group, index, case):
         back = played(spec, [row['in'] for row in rows[::-1]])
         folders, spent = [one for one in folders if one != where] + [where + '/reverse'], spent + back[2]
         if spec['fault'] == 'state':
-            said, code = back[:2]
             found = [(False, 'differs in the reverse order') if at in (0, len(rows) - 1) else one
                      for at, one in enumerate(found)]
         # A row that states its state holds in each order.
         found = [(True, 'as written') if case['rows'][at]['still'] and case['rows'][at]['good'] else one
                  for at, one in enumerate(found)] if spec['fault'] == 'state' else found
+        # If each row holds in both orders, the report keeps the text of the first order.
+        if not all(ok for ok, _ in found):
+            said, code = back[:2]
+        elif spec['fault'] == 'state':
+            run['reach'].append('a table that holds in both orders with 2 texts')
     return ended(case, found), (code, text_of(said)), spent, folders
 
 
@@ -640,7 +746,32 @@ def told_worlds(run, group, index, case):
     return ended(case, found), shown, spent * count, folders
 
 
+def told_copies(run, group, index, case):
+    # The first copy that fails gives the text. A row takes the fault of the first copy that has a verdict for it.
+    rows, founds, texts = case.get('rows', [case]), [], []
+    for way in case['ways']:
+        said, code, _ = played(way, [row['in'] for row in rows] if 'rows' in case else [])
+        said = [line.replace('got t%d' % way['wrong'], 'got no') for line in said] if 'wrong' in way else said
+        texts.append((code, text_of(said)))
+        if way['fault' if 'rows' in case else 'kind'] == 'dies':
+            founds.append(['has no result: the command ended with %s at row %d of 3, row %d' % (
+                status(code), way['at'] + 1, way['at'])] * 3)
+        else:
+            founds.append(['differs' if way.get('wrong') == at or way.get('word', 'ada') != 'ada' else '' for at in range(len(rows))])
+    found = []
+    for hows in zip(*founds):
+        bad = [how for how in hows if how]
+        bad = [how for how in bad if how == 'differs'] or bad
+        found.append((not bad, '%s in %d of 3 copies' % (bad[0], len(bad)) if bad else 'as written'))
+    first = next(at for at, hows in enumerate(founds) if any(hows))
+    run['reach'] += ['copies that differ'] * (len({str(hows) for hows in founds}) > 1)
+    verdicts = ended(dict(case, rows=[{'name': row['name']} for row in rows]), found)
+    return verdicts, texts[first], 0, ['%s/%d/%d' % (group, index, copy) for copy in range(3)]
+
+
 def told(run, group, index, case):
+    if case['kind'] == 'copies':
+        return told_copies(run, group, index, case)
     case['count'] = 1 if case['alone'] else run['copies']
     if case['kind'] == 'table':
         return (told_worlds if run['broken'] else told_table)(run, group, index, case)
@@ -744,6 +875,8 @@ def meeting(draw, number):
 def prepared(test):
     stand, ran = types.SimpleNamespace, test.main
     MET.clear()
+    # The cut with 1 worker leaves each case alone, so nothing can come later.
+    MET['wait'] = 1 if any(ALONE in text for text in sys.meta_path[0].texts.values()) else 30
     CLOCK[0] = 0.0
     test.time = stand(monotonic=lambda: CLOCK[0], sleep=None)
     odd = iter(range(1001, 1 << 30, 2))
@@ -783,4 +916,4 @@ def left(out):
 
 
 if __name__ == '__main__':
-    checks.main('test', project, CUTS, COUNT, checked=False, prepared=prepared)
+    checks.main('test', project, CUTS, LAST + 2, checked=False, prepared=prepared)

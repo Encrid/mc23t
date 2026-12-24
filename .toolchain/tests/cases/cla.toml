@@ -47,5 +47,5 @@ run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}"
 claims = { status = 0 }
 rows = [
     { name = "a server that refuses a request", in = "a server that refuses a request", claims = { line = ["stops: GET /a answered 500: broken"] }, false = "a server that refuses a request right" },
-    { name = "a record that changes at each try", in = "a record that changes at each try", claims = { has = ["stops: ", " times during the record: run the workflow cla again"] }, false = "a record that changes at each try right" },
+    { name = "a record that changes at each try", in = "a record that changes at each try", claims = { matches = ["stops: [^\\n]* times during the record: run the workflow cla again"] }, false = "a record that changes at each try right" },
 ]
