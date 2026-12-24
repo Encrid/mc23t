@@ -86,7 +86,10 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `every-table` | A number anywhere in the file counts. |
 | `every-word` | Each word is a digest. |
 | `zero-digest` | A digest of 0 is a digest. |
-| `nothing-digest` | The digest of no bytes is a digest. |
+| `nothing-sha256` | The SHA-256 of no bytes is a digest. |
+| `nothing-md5` | The MD5 of no bytes is a digest. |
+| `nothing-fnv64` | The start value of FNV-1a of 64 bits is a digest. |
+| `nothing-fnv32` | The start value of FNV-1a of 32 bits is a digest. |
 | `short-digest` | A digest can have 1 digit. |
 | `no-seeds-count` | A line can hold fewer digests than the seeds. |
 | `no-helper` | No key of the claims of a helper is checked. |

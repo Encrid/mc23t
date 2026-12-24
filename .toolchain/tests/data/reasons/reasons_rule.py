@@ -17,6 +17,7 @@ import rules
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
+import guard
 
 TOOL, SHARED, CHECK, TEST = ('.toolchain/tools/%s.py' % name for name in ('reasons', 'shared', 'check', 'test'))
 PROJECT, MORE, OWN = '.toolchain/project.toml', '.toolchain/config/m\u00f6re.toml', '.toolchain/tests/settings.toml'
@@ -87,7 +88,9 @@ CUTS = {'no-seeds': (TOOL, "if 'seeds' in case or names", 'if names'),
         'no-span': (CHECK, "tool in ('commits', 'reasons')", "tool == 'commits'"),
         'no-tool': (CHECK, "'commits', 'reasons', ", "'commits', "),
         'same-inputs': (TEST, 'len(set(line)) > 1 and ', ''),
-        'zero-digest': (TEST, r'0+\Z|', ''), 'nothing-digest': (TEST, r'|e3b0c442', ''),
+        'zero-digest': (TEST, r'0+\Z|', ''), 'nothing-sha256': (TEST, r'|e3b0c442', ''),
+        'nothing-md5': (TEST, '|d41d8cd9', ''), 'nothing-fnv64': (TEST, '|cbf29ce484222325', ''),
+        'nothing-fnv32': (TEST, '|811c9dc5', ''),
         'every-word': (TEST, ' and all(map(DIGEST.fullmatch, line))', ''),
         'short-digest': (TEST, '[0-9a-f]{8,}', '[0-9a-f]+'),
         'no-seeds-count': (TEST, 'count in (None, len(line))', 'True'),
@@ -391,6 +394,11 @@ def keys_refused(shared, cases):
                 yield said
 
 
+# The digests of no bytes. FNV-1a gives its start value.
+NOTHING = {'SHA-256': hashlib.sha256(b'').hexdigest()[:16], 'MD5': hashlib.md5(b'').hexdigest(),
+           'FNV-1a of 64 bits': 'cbf29ce484222325', 'FNV-1a of 32 bits': '811c9dc5'}
+
+
 def answer_of(draw, seeds, reach):
     lines, good = [], True
     for _ in range(rules.pick(draw, (0, 1, 1, 1, 2))):
@@ -399,11 +407,13 @@ def answer_of(draw, seeds, reach):
         line = ['%08x' % (next(draw) % 3 + 0xabcde) for _ in range(seeds - (shape == 'fewer'))]
         line = {'one': [], 'words': ['%d' % seeds, 'seeds'], 'short': ['aa', 'bb'] * seeds, 'mixed': ['seedless']}.get(
             shape, []) + line * (shape not in ('words', 'short'))
-        line = {'zero': ['0' * 16], 'nothing': [hashlib.sha256(b'').hexdigest()[:16]]}.get(shape, line[:1]) + line[1:]
+        kind = rules.pick(draw, sorted(NOTHING))
+        line = {'zero': ['0' * 16], 'nothing': [NOTHING[kind]]}.get(shape, line[:1]) + line[1:]
         line = line[:seeds] if shape == 'mixed' else line[:1] * seeds if shape == 'one' else line
         good = good and shape in ('digests', 'one', 'fewer') and len(set(line)) > 1
         lines.append((line, shape))
-        rules.counted(reach, ['a digest of %s' % shape] * (shape in ('zero', 'nothing') and len(set(line)) > 1))
+        shown = {'zero': ['a digest of zero'], 'nothing': ['a digest of nothing of ' + kind]}.get(shape, [])
+        rules.counted(reach, shown * (len(set(line)) > 1))
     held = next(draw) % 4 > 0
     kinds = {shape for _, shape in lines}
     return '\n'.join(['ok' if held else 'no'] + ['inputs: ' + ' '.join(line) for line, _ in lines]), held, \
@@ -531,4 +541,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guard.guarded(sys.argv[3])
     main()
