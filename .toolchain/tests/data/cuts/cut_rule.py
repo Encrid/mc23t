@@ -8,9 +8,9 @@ import sys
 import types
 from pathlib import Path
 
-# The outcomes that --branches leaves out because of a cut: cuts.py and branches.py. The program writes a project with
+# The branches that --branches leaves out because of a cut: cuts.py and branches.py. The program writes a project with
 # 2 headers of variables and 1 source, and reads the tree of clang for its shipped build and for its test build. No
-# case reaches an outcome, so the report gives each outcome that is not left out.
+# case reaches a branch, so the report gives each branch that is not left out.
 # Each condition of the source has a name of its own, a parameter or a cut, so a line of the answer is
 # <name> <side>: reported, or: left out.
 # Each line of the input names a mode. kept runs the tools as they are, none names no file of cuts, and missing names

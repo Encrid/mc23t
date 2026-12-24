@@ -17,7 +17,7 @@ LITERALS = ('IntegerLiteral', 'CharacterLiteral', 'FloatingLiteral', 'CXXBoolLit
 JOINS = ('ParenExpr', 'ImplicitCastExpr', 'CStyleCastExpr', 'ConditionalOperator')
 SIGNS = ('!', '~', '-', '+', '*', '/', '%', '<<', '>>', '&', '|', '^', '<', '>', '<=', '>=', '==', '!=', '&&', '||')
 WRAPPERS = ('ParenExpr', 'ImplicitCastExpr')
-OUTCOMES = {'true': 'no case makes this condition true',
+UNREACHED = {'true': 'no case makes this condition true',
             'false': 'no case makes this condition false',
             'function': 'no case calls this function',
             'case': 'no case reaches this case'}
@@ -48,10 +48,10 @@ static _Atomic unsigned char *%(p)sat = %(p)shits;
 }
 '''
 MAP = r'''#if !defined(__wasm__) && !defined(__cplusplus)
-#include "%(runtime)s/outcomes.h"
+#include "%(runtime)s/branches.h"
 [[gnu::constructor]] static void %(p)smap(void)
 {
-    _Atomic unsigned char *%(p)sall = c23_outcomes_keep((const unsigned char *)%(p)shits, %(start)du, %(bits)du);
+    _Atomic unsigned char *%(p)sall = c23_branches_keep((const unsigned char *)%(p)shits, %(start)du, %(bits)du);
 
     if (%(p)sall)
         %(p)sat = %(p)sall;
@@ -408,7 +408,7 @@ MACRO = 'is in a macro, and is not measured'
 
 
 def sided(side, said):
-    return OUTCOMES.get(side) == said or (side == 'macro' and said.endswith(MACRO)) \
+    return UNREACHED.get(side) == said or (side == 'macro' and said.endswith(MACRO)) \
         or (side == 'file' and said == unprobed.SAYS)
 
 
@@ -422,20 +422,20 @@ def excused(listed, system, *fault):
     return any(exceptions.used(entry) for entry in listed if matched(entry, system, *fault))
 
 
-def outcomes_of(probes, hits):
-    seen, outcomes, every, cut = bits_of(probes, hits), [], [], 0
+def unreached_of(probes, hits):
+    seen, unreached, every, cut = bits_of(probes, hits), [], [], 0
     for name, rows in probes.items():
         bits = seen[name]
         for number, row in enumerate(rows):
-            sides = [OUTCOMES[side] for side in SIDES[row['kind']]]
+            sides = [UNREACHED[side] for side in SIDES[row['kind']]]
             for side, said in zip(range(2 - len(sides), 2), sides):
                 if side in row.get('cut', ()) and bits[2 * number + side] == '0':
                     cut += 1
                     continue
                 every.append((name, row['line'], row['col'], said))
                 if bits[2 * number + side] == '0':
-                    outcomes.append((name, row['line'], row['col'], said))
-    return outcomes, every, cut
+                    unreached.append((name, row['line'], row['col'], said))
+    return unreached, every, cut
 
 
 def said_first(gaps, named):
@@ -452,7 +452,7 @@ def said_first(gaps, named):
 
 def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
     said_first(gaps, named)
-    outcomes, every, cut = outcomes_of(probes, hits)
+    unreached, every, cut = unreached_of(probes, hits)
     if cut:
         print('branches: branches left out, because the shipped build turns their cut off: %d' % cut)
     total = len(every)
@@ -460,9 +460,9 @@ def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
                else 'this %s %s' % (row['kind'], MACRO))
               for name, rows in gaps.items() for row in rows if row['kind'] not in (DECIDES, unprobed.ELSEWHERE)]
     listed, wrong = exceptions.listed(excepted, 'branches', ('branches',))
-    missed = [fault for fault in outcomes if not excused(listed, system, *fault)]
+    missed = [fault for fault in unreached if not excused(listed, system, *fault)]
     macros = [fault for fault in gapped if not excused(listed, system, *fault)]
-    exempt = len(outcomes) - len(missed) + len(gapped) - len(macros)
+    exempt = len(unreached) - len(missed) + len(gapped) - len(macros)
     for entry in listed:
         if entry.get('may_reach') and any(matched(entry, system, *one) for one in every):
             exceptions.used(entry)
@@ -472,7 +472,7 @@ def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
     for fault in stale:
         print(fault)
     print('branches: %d branches, %d reached%s'
-          % (total, total - len(outcomes), ', %d exempt' % exempt if exempt else ''))
+          % (total, total - len(unreached), ', %d exempt' % exempt if exempt else ''))
     if missed or macros or stale:
         whole = sum(fault[3] == unprobed.SAYS for fault in macros)
         die('branches not reached: %d; branches not measured: %d%s' % (

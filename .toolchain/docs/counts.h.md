@@ -2,7 +2,7 @@
 
 `counts.h` writes the line of the counts of 1 file into the file of the leaks of a case, for `test --leaks`.
 The writer of `rewrite.py` includes it at the end of each file of the count: `.toolchain/docs/rewrite.py.md`, *The writer*.
-A host of wasm modules calls it for each chunk of counts: `.toolchain/docs/outcomes.h.md`, *A host of wasm modules*.
+A host of wasm modules calls it for each chunk of counts: `.toolchain/docs/branches.h.md`, *A host of wasm modules*.
 Thus the file of the leaks has 1 writer.
 
 ## The room of the line

@@ -11,6 +11,8 @@ In each function of `src` and of `include`, in the files `.c` and `.h`, it finds
 - each `case` and `default` of a `switch` that no case reaches;
 - each function that no case calls.
 
+A branch is one of these: 1 of the 2 ways of a condition, a `case`, or a function. The word outcome is only for the result of a case.
+
 A condition is the test of an `if`, a `while`, a `do`, a `for` or a `?:`, or an operand of `&&` or `||`.
 A test that holds `&&` or `||` counts by its parts: `a && b` holds the two conditions `a` and `b`.
 The parentheses, the casts and `!` do not change a condition.
@@ -24,7 +26,7 @@ A `constexpr` reference of C++ is not such a leaf, because the value behind it c
 A condition that starts or ends in the body of a macro stays in the report as not measured, also if the build decides it.
 If 2 builds compile the same condition and only one of them decides it, it keeps its probe.
 A cut that is a constant in the shipped build and a variable in a test build is such a condition: `.toolchain/docs/cuts.py.md`.
-That document gives the outcomes that the report leaves out.
+That document gives the branches that the report leaves out.
 The report names each condition that it leaves out, and their count: *The report*.
 
 ## The steps
@@ -59,7 +61,7 @@ A file that only a different target of the project compiles is no fault, because
 
 With `--part`, a file gets probes only if it belongs to a named part. `part_of` of `shared.py` gives the part of the file, from its path after `src/` or `include/`.
 A file of a different part, or of no part, compiles with no probes. Its own part measures it, and so does a run with no `--part`.
-Thus a part that compiles a source or includes a header of a different part does not get the outcomes of that code.
+Thus a part that compiles a source or includes a header of a different part does not get the branches of that code.
 
 A source with no probes still gets its layer of fail, so a case with `fail` acts as in a run with no `--part`.
 The report then starts with `branches: measured parts <part>, <part>`.
@@ -68,14 +70,14 @@ The report then starts with `branches: measured parts <part>, <part>`.
 
 With `--group`, a file gets probes only if each group that tests it is named: `.toolchain/docs/scope.py.md`, *The code of a group*.
 Some groups test a file together, for example each group of a part with no `code`. A run of only one of them does not judge that file.
-Thus the cases of a group must reach each branch of the code that the group tests. A group does not get the outcomes of the code of a different group.
+Thus the cases of a group must reach each branch of the code that the group tests. A group does not get the branches of the code of a different group.
 A source with no probes still gets its layer of fail.
 
 ## The probes
 
 - A condition `c` becomes `c23b_((c), <number>)`. `c23b_` records if `c` was true or false, and gives `c`.
 - After the `:` of a label and after the `{` of a function, `c23b_hit_(<number>);` records that it ran.
-- A file `.c` starts with an array of `_Atomic` bytes, one for each outcome, a pointer to the bytes, and these two functions.
+- A file `.c` starts with an array of `_Atomic` bytes, one for each branch, a pointer to the bytes, and these two functions.
 - At its end, a file `.c` has a `[[gnu::constructor]]` that gives its bytes to the file of the hits: *The hits*.
 - In a wasm module, the array is in a chunk of the module, and the file has no constructor: *A wasm module*.
 - A file `.c` also gets its layer: `.toolchain/docs/fail.py.md`, *The layer*. Thus a case that states `fail` reaches the branch of the failed call.
@@ -86,25 +88,25 @@ A file `.c` includes no header before its own lines. Thus its own macros, such a
 
 ## The hits
 
-The file of the hits holds one byte for each outcome of each file, in the order of the paths. `parts` gives the part of each file.
-`test.py` writes the file with a byte 0 for each outcome, and the variable `C23_BRANCHES` names it.
+The file of the hits holds one byte for each branch of each file, in the order of the paths. `parts` gives the part of each file.
+`test.py` writes the file with a byte 0 for each branch, and the variable `C23_BRANCHES` names it.
 
-The constructor of a file calls `c23_outcomes_keep` of `.toolchain/runtime/outcomes.h` with its bytes, its first byte and its number of bytes.
-`c23_outcomes_keep` maps the file of the hits into memory, and sets the byte of each outcome that the probes set before the constructor ran.
-Then the pointer of the probes points to the mapped part: `.toolchain/docs/outcomes.h.md`.
-A probe sets the byte of its outcome to 1 only the first time that the outcome is reached. After that, the probe only reads the byte.
+The constructor of a file calls `c23_branches_keep` of `.toolchain/runtime/branches.h` with its bytes, its first byte and its number of bytes.
+`c23_branches_keep` maps the file of the hits into memory, and sets the byte of each branch that the probes set before the constructor ran.
+Then the pointer of the probes points to the mapped part: `.toolchain/docs/branches.h.md`.
+A probe sets the byte of its branch to 1 only the first time that the branch is reached. After that, the probe only reads the byte.
 
-The system keeps the bytes of a mapped file when the program ends. Thus an outcome stays, also when the program ends with `_Exit` or `abort`.
-Each program, and each library that a program opens, maps the same file. Thus the file holds the outcomes of all the programs of the cases.
+The system keeps the bytes of a mapped file when the program ends. Thus a branch stays, also when the program ends with `_Exit` or `abort`.
+Each program, and each library that a program opens, maps the same file. Thus the file holds the branches of all the programs of the cases.
 
-`test.py` writes the file of the hits only before the cases run. During the cases, each write goes through the mapping of `c23_outcomes_keep`.
-A probe writes into the mapping, after the constructor of its file. A host of wasm modules gives each chunk to `c23_outcomes_keep`.
+`test.py` writes the file of the hits only before the cases run. During the cases, each write goes through the mapping of `c23_branches_keep`.
+A probe writes into the mapping, after the constructor of its file. A host of wasm modules gives each chunk to `c23_branches_keep`.
 
 ## A C++ file
 
 A C++ file can include a probed header, for example a C++ library of a third party that includes a header of the project.
-On a native target, the constructor of the probes and `outcomes.h` are only for C: `__cplusplus` leaves them out. Thus the probes of a C++ file keep their bytes in its memory.
-So on a native target, an outcome that only a C++ file reaches does not reach the file of the hits. The report gives it as not reached.
+On a native target, the constructor of the probes and `branches.h` are only for C: `__cplusplus` leaves them out. Thus the probes of a C++ file keep their bytes in its memory.
+So on a native target, a branch that only a C++ file reaches does not reach the file of the hits. The report gives it as not reached.
 
 The probes declare their bytes with the keyword `_Atomic`, which clang reads in C++ as an extension.
 Thus such a C++ file compiles with clang, with no `-pedantic-errors`.
@@ -116,10 +118,10 @@ The tree of a wasm source comes from the command `dump` of its kind, with the fl
 
 - The bytes of a file are in a chunk in the section `c23b` of the module. The chunk also tells where the bytes go in the file of the hits.
 - The end of the file has no constructor and includes no header.
-- The kind adds `c23b_area.c` of the tree to the module, and exports its address as the global `c23b_outcomes`: `.toolchain/docs/rewrite.py.md`, *The area*.
+- The kind adds `c23b_area.c` of the tree to the module, and exports its address as the global `c23b_branches`: `.toolchain/docs/rewrite.py.md`, *The area*.
 
-At the end of each instance, a host of the module gives each chunk to `c23_outcomes_keep`: `.toolchain/docs/outcomes.h.md`, *A host of wasm modules*.
-A module holds only the chunks of its own files, so its memory grows only with its own outcomes.
+At the end of each instance, a host of the module gives each chunk to `c23_branches_keep`: `.toolchain/docs/branches.h.md`, *A host of wasm modules*.
+A module holds only the chunks of its own files, so its memory grows only with its own branches.
 
 ## Macros
 
@@ -135,14 +137,14 @@ A module holds only the chunks of its own files, so its memory grows only with i
 
 ## The report
 
-`report_branches` reads the file of the hits. An outcome is reached if its byte is 1.
+`report_branches` reads the file of the hits. A branch is reached if its byte is 1.
 First it writes `<path>:<line>:<column>: the build decides this condition, so it has no probe` for each such condition.
 
 Then it writes `branches: conditions with no probe, because the build decides them: <number>`, if there is one. These lines are not faults.
 Then it writes `branches: files that only a different target compiles, and this run does not measure: <path>, <path>`, if there is one.
 It writes `branches: files of a different language, whose branches this run does not count: <number>`, also for a file that an exemption excuses.
 Then it writes `branches: branches left out, because the shipped build turns their cut off: <number>`, if there is one: `.toolchain/docs/cuts.py.md`.
-Such an outcome is not in the count of the outcomes, unless a case reaches it.
+Such a branch is not in the count of the branches, unless a case reaches it.
 
 Then it writes these lines, in the order of the files, the lines and the columns:
 
@@ -154,8 +156,8 @@ Then it writes these lines, in the order of the files, the lines and the columns
 - `<path>: this file has a condition and no probe`
 - the faults of the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
 
-Then it writes `branches: <outcomes> branches, <reached> reached`, and `, <exempt> exempt` when an exemption excuses an outcome.
-If an outcome is not reached, or a branch is not measured, it stops: `branches not reached: <number>; branches not measured: <number>`. With a file that has no probe, `; files with no probe: <number>` follows.
+Then it writes `branches: <branches> branches, <reached> reached`. If exemptions excuse some of them, `, <exempt> exempt` follows.
+If a branch is not reached, or a branch is not measured, it stops: `branches not reached: <number>; branches not measured: <number>`. With a file that has no probe, `; files with no probe: <number>` follows.
 
 ## Exemptions
 
@@ -169,9 +171,9 @@ An exemption of the side `file` takes no `line` and no `col`. It excuses a file 
 
 An exemption can also name a `system`. It applies, and is checked, only on that system, so a platform-only branch gets a platform-only exemption.
 
-`report_branches` excuses an unreached outcome, or a branch in a macro, that an exemption matches, and counts it as exempt, not as missed.
+`report_branches` excuses an unreached branch, or a branch in a macro, that an exemption matches, and counts it as exempt, not as missed.
 An exemption with a fault excuses nothing.
-An exemption that matches no unreached outcome is a fault, so a branch that a case reaches again loses its exemption.
+An exemption that matches no unreached branch is a fault, so a branch that a case reaches again loses its exemption.
 
 An exemption with `may_reach = true` is for a branch that some runs reach and others do not, by an order outside the code. An example is the order of the callbacks of a library against the rounds.
 It excuses the branch when a run does not reach it, and it is no fault when a run reaches it. Its `why` names that order.
@@ -181,10 +183,10 @@ It must still name a branch of the code, else it excuses nothing.
 
 ## Limits
 
-- A probe that runs before the constructor of its file keeps its outcome only if the constructor runs later.
+- A probe that runs before the constructor of its file keeps its branch only if the constructor runs later.
 - A header can have a part that only the macros of a test turn on. If a source of `src` reads the header too, the header gets its probes there. That part then has no probe and no line in the report.
 - The measure uses only the target of this machine and wasm. The files of a different system, for example `src/posix` on Windows, are measured on a machine of that system.
-- A wasm module gives its outcomes only through a host that reads its area. If the process of the host ends before the end of an instance, the outcomes of that instance are lost.
+- A wasm module gives its branches only through a host that reads its area. If the process of the host ends before the end of an instance, the branches of that instance are lost.
 - A header that two artifacts compile with different macros gets the probes of both.
 - A probe holds the full text of each call that it touches. Thus an operator at an edge of a body, such as `&&` in `#define AND(a) a &&`, breaks the build of the copy. A parenthesis in a string or in a character constant of an argument does the same.
 
@@ -212,7 +214,7 @@ It must still name a branch of the code, else it excuses nothing.
 | `Probing.skip(loc, kind)` | Keeps a branch that cannot get a probe. |
 | `cut_files_of(config, root)` | Gives the files of `[branches] cuts`, and stops if one is not there. |
 | `mark_cuts(rows, edits, left)` | Adds to each row of `probed_text` its sides that `left_out` of `cuts.py` gives. The rows have the order of `probed_text`, with the rows of the macros last. |
-| `outcomes_of(probes, hits)` | Gives the outcomes that no case reaches, each outcome, and the number of the outcomes that the report leaves out because of a cut. |
+| `unreached_of(probes, hits)` | Gives the branches that no case reaches, each branch, and the number of the branches that the report leaves out because of a cut. |
 | `walked(root, path, tree, cut_files)` | Gives the probes of the syntax tree of one file and of its headers. |
 | `probed_text(text, path, edits, prefix, part, outer)` | Gives a file with its probes and its layer `outer`, and the line and column of each probe. `part` gives the first byte and the number of bytes of the file in the file of the hits. The chunk of a wasm module holds them too. |
 | `gathered(found, probings, only)` | Adds the probes, the gaps and the decided conditions of syntax trees to `found`. With `only`, it adds those of these files. |
@@ -223,8 +225,8 @@ It must still name a branch of the code, else it excuses nothing.
 | `parts(rows)` | Gives the first byte and the number of bytes of each file in the file of the hits, and the size of that file. `rows` gives the probes of each file. |
 | `bits_of(probes, hits)` | Gives the bits of each file, from its part of the file `hits`. |
 | `inward(text, rows, pieces, edits, prefix)` | Adds the `enum` of the count and the probe of each `#define` that writes a body, and a row for each call: *Macros*. |
-| `matched(entry, system, name, line, col, said)` | Tells if the exemption `entry` names this outcome on this system. |
-| `excused(listed, system, name, line, col, said)` | Tells if an exemption of `listed` matches this unreached outcome on this system, and counts the match: *Exemptions*. |
+| `matched(entry, system, name, line, col, said)` | Tells if the exemption `entry` names this branch on this system. |
+| `excused(listed, system, name, line, col, said)` | Tells if an exemption of `listed` matches this unreached branch on this system, and counts the match: *Exemptions*. |
 | `said_first(gaps, named)` | Writes the first lines of the report: the measured parts, the decided conditions, and `tell` of `unprobed.py`. |
 | `report_branches(probes, gaps, hits, excepted, system, named)` | Writes the report, as *The report* tells. `excepted` holds the exemptions, and `system` is the system of the build. With `named`, it first names the measured parts. |
-| `sided(side, said)` | Tells if an outcome matches the `side` of an exemption. The side `macro` matches each outcome in a macro, and the side `file` matches a file with no probe. |
+| `sided(side, said)` | Tells if a branch matches the `side` of an exemption. The side `macro` matches each branch in a macro, and the side `file` matches a file with no probe. |

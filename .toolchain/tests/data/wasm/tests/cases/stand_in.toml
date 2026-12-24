@@ -1,5 +1,5 @@
 [[case]]
-name = "a host keeps the outcomes of the module"
+name = "a host keeps the branches of the module"
 run = ["{out}/stand_in{exe}", "0", "12"]
 claims = { status = 0, line = ["kept"] }
 false = { run = ["{out}/stand_in{exe}", "0", "13"] }

@@ -144,7 +144,7 @@ def reached(*given, **named):
     raise Reached()
 
 
-def outcome(call):
+def result_of(call):
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
@@ -253,7 +253,7 @@ def effects_judged(leaks, made, work, reach):
         files[gone] = 'gone.toml'
         (work / 'gone.toml').unlink(missing_ok=True)
     own = dict(own, **({'with': files} if files else {}))
-    got = outcome(lambda: leaks.counted_effects({'leaks': own}, {'root': str(work)}))
+    got = result_of(lambda: leaks.counted_effects({'leaks': own}, {'root': str(work)}))
     if gone is not None:
         want = (None, reach.add('gone', 'stops: [leaks] with: %s is not there' % (work / 'gone.toml').as_posix()))
         return [] if got[1] == want[1] else ['the tables %r give %r, not %r' % ([own] + more, got[1:], want)]
@@ -309,7 +309,7 @@ def places_judged(leaks, made, work, reach):
     given = {act: {name: [one[0] for one in places] if len(places) > 1 else places[0][0]
                    for name, places in table.items()} for act, table in acts.items()}
     names = {}
-    _, stop, _ = outcome(lambda: leaks.kinded(names, kind, given))
+    _, stop, _ = result_of(lambda: leaks.kinded(names, kind, given))
     want = places_wanted(kind, acts, reach)
     got = stop if stop else names
     return [] if got == want else ['the kind %s of %r gives %r, not %r' % (kind, given, got, want)]
@@ -373,7 +373,7 @@ def fit_wanted(name, effects, returned, parameters, reach):
 
 def fit_judged(leaks, made, work, reach):
     effects, returned, parameters = made
-    _, stop, _ = outcome(lambda: leaks.fitted('f', effects, returned[0], [one[0] for one in parameters]))
+    _, stop, _ = result_of(lambda: leaks.fitted('f', effects, returned[0], [one[0] for one in parameters]))
     want = fit_wanted('f', effects, returned, parameters, reach)
     want = 'stops: ' + want if want else None
     return [] if stop == want else ['%r with %r and %r gives %r, not %r' % (effects, returned, parameters, stop, want)]
@@ -562,7 +562,7 @@ def counter_run(text, made):
 
 def counter_judged(leaks, made, work, reach):
     name, effects, kinds, returned, parameters, variadic, state = made
-    _, stop, text = outcome(lambda: leaks.counter_of(name, effects, kinds, (returned, parameters, variadic,
+    _, stop, text = result_of(lambda: leaks.counter_of(name, effects, kinds, (returned, parameters, variadic,
                                                                           parameters)))
     misfit = fit_wanted(name, effects, (returned, returned.endswith('*')), [(one, one.endswith('*'))
                                                                             for one in parameters], Reach())
@@ -740,7 +740,7 @@ def report_judged(leaks, made, work, reach):
         origins[id(entry)] = place
     listed = [(name, file, path) for (name, file, _, _), path in zip(cases, paths)]
     try:
-        got = outcome(lambda: leaks.report_leaks(files, kinds, listed, [entry for entry, _ in entries], 'here'))[:2]
+        got = result_of(lambda: leaks.report_leaks(files, kinds, listed, [entry for entry, _ in entries], 'here'))[:2]
     finally:
         for entry, _ in entries:
             origins.pop(id(entry), None)
@@ -776,7 +776,7 @@ def flags_made(draw, work):
 def tallied_stop(test, flags):
     args = argparse.Namespace(part=None, group=None, k=None, built=False, **flags)
     try:
-        return outcome(lambda: test.tallied(args))[1]
+        return result_of(lambda: test.tallied(args))[1]
     except Reached:
         return None
 
@@ -825,13 +825,13 @@ def refused_of(tools, call, given):
         return '', tallied_stop(test, given)
     if call == 'kinded':
         names = {'g': [('take', 'k0', 'result', False)]}
-        out, stop, _ = outcome(lambda: leaks.kinded(names, *given))
+        out, stop, _ = result_of(lambda: leaks.kinded(names, *given))
         return out + ('' if names == {'g': [('take', 'k0', 'result', False)]} else 'changed %r' % names), stop
     if call == 'fitted':
-        return outcome(lambda: leaks.fitted('f', *given))[:2]
+        return result_of(lambda: leaks.fitted('f', *given))[:2]
     if call == 'counter_of':
-        return outcome(lambda: leaks.counter_of('f', *given))[:2]
-    return outcome(lambda: getattr(leaks, call)(*given))[:2]
+        return result_of(lambda: leaks.counter_of('f', *given))[:2]
+    return result_of(lambda: getattr(leaks, call)(*given))[:2]
 
 
 def refusals_checked(tools, work):

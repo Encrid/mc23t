@@ -833,7 +833,7 @@ def preprocessed(out, path, prefix):
     plans = {'c': ((), 1, 0, 1), 'c++': (('__cplusplus',), 0, 0, 1), 'wasm': (('__wasm__',), 0, 1, 0)}
     for name, (defined, include, chunk, array) in plans.items():
         kept = '\n'.join(active(lines, defined))
-        got = (len(re.findall(r'#include "[^"]*/outcomes\.h"', kept)), kept.count('gnu::section("c23b")'),
+        got = (len(re.findall(r'#include "[^"]*/branches\.h"', kept)), kept.count('gnu::section("c23b")'),
                kept.count('static _Atomic unsigned char %shits[' % prefix))
         faults += [] if got == (include, chunk, array) else ['in %s the probes give %r, not %r' % (
             name, got, (include, chunk, array))]

@@ -96,7 +96,7 @@ The line has a count for each kind, in the order of `counted_effects`, and then 
 `c23_counts_keep` of `.toolchain/runtime/counts.h` writes the line: `.toolchain/docs/counts.h.md`.
 
 Under `__wasm__`, the counts are in a chunk in the section `c23l`, with their number and the path of the file.
-The file has no writer. The host of the module writes the line of each chunk at the end of each instance: `.toolchain/docs/outcomes.h.md`, *A host of wasm modules*.
+The file has no writer. The host of the module writes the line of each chunk at the end of each instance: `.toolchain/docs/branches.h.md`, *A host of wasm modules*.
 `c23b_l_held` reads the bytes with a loop, so the count needs no library of C.
 
 `counted` stops if a counted function does not fit its kind:

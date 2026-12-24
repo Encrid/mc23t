@@ -26,31 +26,31 @@ The input of each row is `kept`, and its false input is a cut. Each table below 
 
 For each seed, `report` makes 32 inputs: up to 4 files with up to 4 probes each, the bits of the hits, branches in macros, up to 3 exemptions, and the named parts.
 A file can have no probe, or belong to a different target.
-An exemption names an unreached outcome, a file with no probe, a branch in a macro, each branch in a macro of a file, a reached outcome with `may_reach = true`, or no outcome. It can name a pattern of paths, or a system.
+An exemption names an unreached branch, a file with no probe, a branch in a macro, each branch in a macro of a file, a reached branch with `may_reach = true`, or no branch. It can name a pattern of paths, or a system.
 The rule: `report_branches` writes the lines of `.toolchain/docs/branches.py.md`, *The report*, and *Exemptions*, in order, and no other line. It stops with `branches not reached: <m>; branches not measured: <g>`, and with the count of the files with no probe, only when a line names a fault.
-The first exemption that matches an unreached outcome or a branch in a macro excuses it. An exemption that excuses nothing is a fault.
+The first exemption that matches an unreached branch or a branch in a macro excuses it. An exemption that excuses nothing is a fault.
 
 | Kind | Input |
 | --- | --- |
 | `empty` | No probe and no branch in a macro. |
-| `all-reached` | Each outcome is reached. |
-| `true`, `false`, `function`, `case` | An unreached outcome of that side. |
+| `all-reached` | Each branch is reached. |
+| `true`, `false`, `function`, `case` | An unreached branch of that side. |
 | `gap` | A branch in a macro that no exemption excuses. |
 | `decided` | A condition that the build decides. |
-| `exempt-outcome`, `exempt-gap`, `exempt-whole` | An exemption excuses an outcome, a branch in a macro, or each branch in a macro of its file. |
+| `exempt-branch`, `exempt-gap`, `exempt-whole` | An exemption excuses a branch, a branch in a macro, or each branch in a macro of its file. |
 | `file`, `exempt-file` | A file with no probe that no exemption excuses, or that one excuses. |
 | `macro-on-file` | An exemption of the side `macro` names a file with no probe, and does not excuse it. |
 | `other-target` | A file that only a different target compiles. |
 | `language` | A file of a different language with no probe. |
-| `may-reach` | An exemption with `may_reach = true` names a reached outcome. |
+| `may-reach` | An exemption with `may_reach = true` names a reached branch. |
 | `stale` | An exemption excuses nothing. |
-| `elsewhere` | An exemption for the system `elsewhere` names an unreached outcome or a branch in a macro. |
+| `elsewhere` | An exemption for the system `elsewhere` names an unreached branch or a branch in a macro. |
 | `other-system` | An exemption for the system `elsewhere`. It excuses nothing, and it is not stale. |
 | `named`, `glob`, `empty-file` | Named parts, a pattern of paths that excuses, and a file with no probe. |
 
 | Mode of the false input | Cut |
 | --- | --- |
-| `no-unreached` | No outcome is unreached. |
+| `no-unreached` | No branch is unreached. |
 | `side-bit` | A function or a label reads the bit of the false side. |
 | `no-gaps` | No branch in a macro gives a line. |
 | `no-decided-line` | The report does not count the conditions that the build decides. |
@@ -65,19 +65,19 @@ The first exemption that matches an unreached outcome or a branch in a macro exc
 | `file-is-branch` | The count of the branches holds the files. |
 | `no-file-excuse` | No exemption excuses a file. |
 | `macro-excuses-file` | An exemption of the side `macro` excuses a file. |
-| `no-excuse` | No exemption excuses an outcome. |
+| `no-excuse` | No exemption excuses a branch. |
 | `no-macro-excuse` | No exemption excuses a branch in a macro. |
 | `no-whole` | An exemption of the side `macro` with no line excuses nothing. |
-| `no-may` | `may_reach` does not count a reached outcome. |
+| `no-may` | `may_reach` does not count a reached branch. |
 | `no-system` | An exemption applies on each system. |
 | `stale-system` | An exemption for a different system is stale. |
 | `no-named` | The report does not name the measured parts. |
-| `no-exempt` | The summary leaves out the count of the excused outcomes. |
+| `no-exempt` | The summary leaves out the count of the excused branches. |
 
 ### refusals
 
-For each seed, `refusals` makes 32 inputs, each with 1 trigger, and outcomes that are all reached.
-The exemption of a trigger can name an outcome. Then that outcome is not reached, and the exemption must not excuse it.
+For each seed, `refusals` makes 32 inputs, each with 1 trigger, and branches that are all reached.
+The exemption of a trigger can name a branch. Then that branch is not reached, and the exemption must not excuse it.
 The rule: each trigger gives its text 1 time, and the run ends with an error. The probes, the exemption and the file of the hits do not change.
 With no flag, `measured` of `test.py` goes on to build the tree. A stand-in of `probed_tree` stops it there.
 
@@ -88,7 +88,7 @@ With no flag, `measured` of `test.py` goes on to build the tree. A stand-in of `
 | `nothing` | An exemption at line 99. | `<place>: branches the exception for '<path>' excuses nothing` |
 | `flags` | `measured` with `--break`, `--toolchain`, `--copies` or `--rounds`. It must not call `probed_tree`. | `--branches runs each case one time: it takes no --break, --toolchain, --copies or --rounds` |
 | `no-flags` | `measured` with none of the 4 flags. It must call `probed_tree`. | No text. |
-| `held` | The exemption of the trigger names an unreached outcome. Its line stays. | The line of the outcome. |
+| `held` | The exemption of the trigger names an unreached branch. Its line stays. | The line of the branch. |
 
 | Mode of the false input | Cut |
 | --- | --- |
@@ -113,7 +113,7 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 - A condition that holds only a part of a call is not measured, at the name of the call. So is a function whose body `HBODY` of a different file writes.
 - `probed_text` gives the text with each probe, and the text without the probes is the same text. The probes of the conditions nest as the conditions do.
 - Each probe has the row of its place, and each call of `MAKE` gets the row of its place in the order of the calls, through `__COUNTER__`.
-- A small preprocessor reads the probed text as C, as C++ and as wasm. Only C includes `outcomes.h`, and only wasm has the chunk. A header read 2 times declares its probes 1 time.
+- A small preprocessor reads the probed text as C, as C++ and as wasm. Only C includes `branches.h`, and only wasm has the chunk. A header read 2 times declares its probes 1 time.
 
 | Kind | Input |
 | --- | --- |
@@ -151,7 +151,7 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 | `no-arg-edge` | An end in an argument of a macro does not go to the call. |
 | `no-inward` | A function that a `#define` of its own file writes is not measured. |
 | `no-macro-function` | A function whose body a different file writes is not named. |
-| `cxx-map` | A C++ file includes `outcomes.h`. |
+| `cxx-map` | A C++ file includes `branches.h`. |
 
 ### scope
 
@@ -208,7 +208,7 @@ Each of these folders holds a copy of its input. Each dump has the parts of each
 | `empty` | A project with no source and no case. |
 | `loaded` | The library `chooser`, with one condition, and the test program `loader` that opens it, calls it and closes it. The case `both` calls it with 1 and with 0. The case `one` calls it with 1. `chooser` embeds `data/limit.txt` with `#embed`, through the file artifact `limit.txt`. Thus its dump needs `--embed-dir`. |
 | `ended` | The program `ender`. With the argument `exit` it ends with `_Exit(1)`, with a different argument it calls `abort`, and with no argument it ends with 0. Its three cases run the three paths. `steady` is the same source with `STEADY`, which makes `level` a `constexpr` variable. `cut` is a test build of it, which has the cut `NO_ABORT` of `src/cuts.h` as a variable. |
-| `named` | The C program `told`, with its own `static void tell`, a name of `io.h`. The C++ program `mixed`, which includes the probed header `sign.h` of `told`. Its kind `cxx_program` compiles with `-std=c++17 -Wall -Wextra -Werror`, and links with `-nostdlib++`. Thus zig does not build libc++, which can take more than 5 minutes on a runner with an empty cache. 3 cases of `told` and 1 case of `mixed` reach each outcome. |
+| `named` | The C program `told`, with its own `static void tell`, a name of `io.h`. The C++ program `mixed`, which includes the probed header `sign.h` of `told`. Its kind `cxx_program` compiles with `-std=c++17 -Wall -Wextra -Werror`, and links with `-nostdlib++`. Thus zig does not build libc++, which can take more than 5 minutes on a runner with an empty cache. 3 cases of `told` and 1 case of `mixed` reach each branch. |
 
 `ender` also holds 3 forms of a macro that the rule `walk` writes by hand. Thus a real dump of clang and a real build check them.
 `MAKE` writes the function `started`. `WRAP(count > 1)` is a whole call in a condition, and the paths of `_Exit` and `abort` make it true.
@@ -218,6 +218,6 @@ Each of these folders holds a copy of its input. Each dump has the parts of each
 | Case | Claim | False variant |
 | --- | --- | --- |
 | a probed file can have a function with a name of io.h | `test` on `named` builds the C and the C++ program with probes, and writes `branches: 9 branches, 9 reached`. With the header of `main` before this fix, the build of `told` stops on `tell` on Windows. | `-k mixed`, thus only the C++ case runs. |
-| branches of a project with no source | `test` writes `branches: 0 branches, 0 reached`, and ends with 0. | `--root` of `ended`, which has 11 outcomes. |
-| an outcome stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 11 branches, 11 reached, 1 exempt`, and ends with 0. It leaves out the 3 outcomes that need `NO_ABORT` on, which only `rewrite.each` with the real artifacts shows. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
-| a closed library keeps its outcomes | `test` writes `branches: 3 branches, 3 reached`, and ends with 0. On macOS this needs the constructor that keeps the library mapped. The dump and the build of `chooser` find `limit.txt`. | `-k one`, thus the condition is never false. |
+| branches of a project with no source | `test` writes `branches: 0 branches, 0 reached`, and ends with 0. | `--root` of `ended`, which has 11 branches. |
+| a branch stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 11 branches, 11 reached, 1 exempt`, and ends with 0. It leaves out the 3 branches that need `NO_ABORT` on, which only `rewrite.each` with the real artifacts shows. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
+| a closed library keeps its branches | `test` writes `branches: 3 branches, 3 reached`, and ends with 0. On macOS this needs the constructor that keeps the library mapped. The dump and the build of `chooser` find `limit.txt`. | `-k one`, thus the condition is never false. |

@@ -553,7 +553,7 @@ Each such exception applies only to a root that holds a file of its path. Thus a
 
 | Key | Value |
 | --- | --- |
-| `cuts` | The files that declare the cuts of the project, for example `["src/cuts.h"]`: `.toolchain/docs/cuts.py.md`. With no `cuts`, `--branches` leaves out no outcome of a cut. |
+| `cuts` | The files that declare the cuts of the project, for example `["src/cuts.h"]`: `.toolchain/docs/cuts.py.md`. With no `cuts`, `--branches` leaves out no branch of a cut. |
 
 If the project has no such file, the run ends with `.toolchain/project.toml: [branches] cuts names no file: <file>`.
 
