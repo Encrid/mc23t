@@ -79,7 +79,9 @@ why = "a case of git keeps the settings of the user from its run"
 ```
 
 Each entry has `why`, a text that is not only spaces. A `[[read]]` names 1 variable with `name` or 1 file with `file`, not both. A `[[set]]` names 1 variable with `name`.
+
 An entry that is 2 times in 1 list fails. An entry that nothing in the scope of its list uses fails. Thus a list shrinks when a read or a set goes.
+Only the cases of the toolchain use its `[[set]]` entries. Thus such an entry is no fault in a project without `.toolchain/tests`.
 
 A list that is no TOML stops the check with the name of the list.
 
@@ -109,7 +111,7 @@ A list that is no TOML stops the check with the name of the list.
 | `row_marks(text)` | The name of each variable that a word `+env` sets in the marks at the start of a line of the text. |
 | `case_sets(texts)` | The place and the name of each variable that a file of cases or settings sets. |
 | `list_entries(exempt, where)` | The faults of the entries of 1 list, and the names and files that its valid entries keep. |
-| `scope_faults(reads, sets, exempt, where, what)` | The faults of the reads and sets of 1 scope against its list, and the entries that the list keeps. |
+| `scope_faults(reads, sets, exempt, where, what, whole)` | The faults of the reads and sets of 1 scope against its list, and the entries that the list keeps. With `whole` false, a `[[set]]` that nothing uses is no fault. |
 | `faults(groups, lists)` | The faults of the groups of files against the 2 lists. `lists` holds the toolchain list, then the project list, each a pair of a path and its table. |
 | `list_of(root, where)` | The table of the list at `where`. An empty table when the file is not there. |
 | `main()` | Reads the files and the 2 lists, and writes the faults. |

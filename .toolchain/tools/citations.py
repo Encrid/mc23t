@@ -6,6 +6,7 @@ import re
 from shared import arguments, ours, report
 
 FOLDERS = ('.github', '.toolchain', 'docs', 'include', 'src', 'tests', 'third_party', 'tools')
+CASES = '.toolchain/tests'
 FENCE = re.compile(r'^```.*?^```', re.S | re.M)
 CITED = re.compile(r'`([^`\n]+)`, \*([^*\n]+)\*')
 SPAN = re.compile(r'`([^`\n]+)`')
@@ -21,20 +22,24 @@ def headings(text):
     return set(re.findall(r'^#{1,6} (.+?)[ \t]*$', FENCE.sub(blank, text), re.M))
 
 
+def absent(root, path):
+    return not (root / path).is_file() and (not path.startswith(CASES + '/') or (root / CASES).is_dir())
+
+
 def faults(root, docs, doc):
     raw = (root / doc).read_text(encoding='utf-8')
     text = re.sub(r'\n(?=\S)', ' ', FENCE.sub(blank, raw))
     found = []
     for m in CITED.finditer(text):
         path, heading = m.groups()
-        if not (root / path).is_file():
+        if absent(root, path):
             found.append((m.start(), '%s is not a file of the project' % path))
         elif heading not in docs.get(path, ()):
             found.append((m.start(), '%s has no heading %s' % (path, heading)))
     text = CITED.sub(blank, text)
     for m in SPAN.finditer(text):
         path = m.group(1)
-        if PATH.fullmatch(path) and path.split('/')[0] in FOLDERS and not (root / path).is_file():
+        if PATH.fullmatch(path) and path.split('/')[0] in FOLDERS and absent(root, path):
             found.append((m.start(), '%s is not a file of the project' % path))
     for m in LOCAL.finditer(SPAN.sub(blank, text)):
         if m.group(1) not in docs[doc]:

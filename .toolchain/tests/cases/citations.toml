@@ -1,69 +1,34 @@
 [[case]]
-name = "a path that is not in the project"
-run = ["{python}", "{root}/.toolchain/tools/citations.py", "--root", "{case}/p"]
-files = { "{case}/p/readme.md" = "# p\n\nRead `src/gone.c`.\n" }
-claims = { status_not = 0, has = ["readme.md:3: src/gone.c is not a file of the project"] }
-false = { files = { "{case}/p/src/gone.c" = "int gone;\n" } }
-
-[[case]]
-name = "a path into include"
-run = ["{python}", "{root}/.toolchain/tools/citations.py", "--root", "{case}/p"]
-files = { "{case}/p/readme.md" = "# p\n\nRead `include/gone.h`.\n" }
-claims = { status_not = 0, has = ["readme.md:3: include/gone.h is not a file of the project"] }
-false = { files = { "{case}/p/include/gone.h" = "int gone;\n" } }
-
-[[case]]
-name = "a citation of a document that is not there"
-run = ["{python}", "{root}/.toolchain/tools/citations.py", "--root", "{case}/p"]
-files = { "{case}/p/readme.md" = "# p\n\nRead `notes.md`, *Usage*.\n" }
-claims = { status_not = 0, has = ["readme.md:3: notes.md is not a file of the project"] }
-false = { files = { "{case}/p/notes.md" = "# notes.md\n\n## Usage\n" } }
-
-[[case]]
-name = "a citation of a heading that is not there"
-run = ["{python}", "{root}/.toolchain/tools/citations.py", "--root", "{case}/p"]
-files = { "{case}/p/readme.md" = "# p\n\nRead `docs/a.md`, *Usage*.\n", "{case}/p/docs/a.md" = "# docs/a.md\n\n## Use\n" }
-claims = { status_not = 0, has = ["readme.md:3: docs/a.md has no heading Usage"] }
-false = { files = { "{case}/p/docs/a.md" = "# docs/a.md\n\n## Usage\n" } }
-
-[[case]]
-name = "a citation on two lines"
-run = ["{python}", "{root}/.toolchain/tools/citations.py", "--root", "{case}/p"]
-files = { "{case}/p/readme.md" = "# p\n\nRead `docs/a.md`,\n*Usage*.\n", "{case}/p/docs/a.md" = "# docs/a.md\n\n## Use\n" }
-claims = { status_not = 0, has = ["readme.md:3: docs/a.md has no heading Usage"] }
-false = { files = { "{case}/p/docs/a.md" = "# docs/a.md\n\n## Usage\n" } }
-
-[[case]]
-name = "a reference to a heading that is not there"
-run = ["{python}", "{root}/.toolchain/tools/citations.py", "--root", "{case}/p"]
-files = { "{case}/p/readme.md" = "# p\n\nRead the section *Usage*.\n" }
-claims = { status_not = 0, has = ["readme.md:3: this document has no heading Usage"] }
-false = { files = { "{case}/p/readme.md" = "# p\n\nRead the section *Usage*.\n\n## Usage\n" } }
-
-[[case]]
-name = "a path in a fenced block"
-run = ["{python}", "{root}/.toolchain/tools/citations.py", "--root", "{case}/p"]
-files = { "{case}/p/readme.md" = "# p\n\n```text\n`src/gone.c`\n```\n" }
-claims = { status = 0 }
-false = { files = { "{case}/p/readme.md" = "# p\n\n`src/gone.c`\n" } }
-
-[[case]]
-name = "a path out of the folders of the layout"
-run = ["{python}", "{root}/.toolchain/tools/citations.py", "--root", "{case}/p"]
-files = { "{case}/p/readme.md" = "# p\n\nRead `build/gone.c`.\n" }
-claims = { status = 0 }
-false = { files = { "{case}/p/readme.md" = "# p\n\nRead `.toolchain/gone.c`.\n" } }
-
-[[case]]
-name = "a folder"
-run = ["{python}", "{root}/.toolchain/tools/citations.py", "--root", "{case}/p"]
-files = { "{case}/p/readme.md" = "# p\n\nRead `src/gone`.\n" }
-claims = { status = 0 }
-false = { files = { "{case}/p/readme.md" = "# p\n\nRead `src/gone.c`.\n" } }
-
-[[case]]
-name = "a document of tests"
-run = ["{python}", "{root}/.toolchain/tools/citations.py", "--root", "{case}/p"]
-files = { "{case}/p/tests/a.md" = "# a\n\nRead `src/gone.c`.\n" }
-claims = { status = 0 }
-false = { files = { "{case}/p/docs/a.md" = "# a\n\nRead `src/gone.c`.\n" } }
+name = "for each generated project, citations.py names each path, heading and reference that is not there"
+run = ["{python}", "{root}/.toolchain/tests/data/citations/citations_rule.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a path into each folder of the layout is checked", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a path of third_party: [1-9]"] }, false = "one-folder" },
+    { name = "a path into another folder is not checked", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a path in build: [1-9]"] }, false = "any-folder" },
+    { name = "a path with no extension is a folder, and is not checked", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a folder: [1-9]"] }, false = "no-extension" },
+    { name = "a code span that holds more than a path is no path", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a command: [1-9]"] }, false = "part-of-path" },
+    { name = "a path into the tests of the toolchain is no fault in a project that does not have them", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a path that is gone with the tests of the toolchain: [1-9]"] }, false = "own-tests" },
+    { name = "a path into the tests of the toolchain is checked in a project that has them", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a path that is gone: [1-9]"] }, false = "no-own-tests" },
+    { name = "a citation names a document that is there", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a citation of a file that is gone: [1-9]"] }, false = "any-document" },
+    { name = "a citation names a heading of its document", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a citation of a heading that is gone: [1-9]"] }, false = "any-heading" },
+    { name = "a citation gives 1 fault, and not a second one for its path", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a citation of a file that is gone: [1-9]"] }, false = "read-twice" },
+    { name = "a citation can continue on the next line", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a citation on 2 lines: [1-9]"] }, false = "one-line" },
+    { name = "a reference names a heading of its own document", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a reference to a heading that is gone: [1-9]"] }, false = "any-reference" },
+    { name = "a star in a code span starts no reference", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a star in code: [1-9]"] }, false = "code-reference" },
+    { name = "a reference does not go over an empty line", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a star of 2 paragraphs: [1-9]"] }, false = "all-lines" },
+    { name = "a star after a word starts no reference", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a star after a word: [1-9]"] }, false = "bold" },
+    { name = "a star before a space starts no reference", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a star before a space: [1-9]"] }, false = "open-star" },
+    { name = "a star after a space ends no reference", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a star after a space: [1-9]"] }, false = "close-space" },
+    { name = "a star before a word ends no reference", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a star before a word: [1-9]"] }, false = "close-word" },
+    { name = "a fenced block names no path", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a fenced block: [1-9]"] }, false = "fence-paths" },
+    { name = "a fenced block holds no heading", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a fenced block: [1-9]"] }, false = "fence-headings" },
+    { name = "7 marks make no heading", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a citation of a heading that is gone: [1-9]"] }, false = "seven" },
+    { name = "a heading has 1 to 6 marks", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a heading of level 6: [1-9]"] }, false = "one-level" },
+    { name = "the spaces at the end of a heading do not count", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a heading of level 2: [1-9]"] }, false = "end-space" },
+    { name = "a fault gives the line where its citation starts", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a citation on 2 lines: [1-9]"] }, false = "line-before" },
+    { name = "the faults of a document are in the order of its lines", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a project with faults: [1-9]"] }, false = "no-order" },
+    { name = "the documents are in the order of their names", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a project with faults: [1-9]"] }, false = "turned" },
+    { name = "a document of tests is not read", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a document of the tests: [1-9]"] }, false = "tests-too" },
+    { name = "check runs citations.py 1 time", in = "kept", claims = { line = ["the rule of citations.py: 2 seeds, 0 fail"], matches = ["the reach of a project with faults: [1-9]"] }, false = "not-in-check" },
+]

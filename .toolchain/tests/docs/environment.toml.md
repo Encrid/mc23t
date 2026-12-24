@@ -90,6 +90,8 @@ The input of each row is `kept`. Each row claims 0 faults and a reach of 1 or mo
 | `no-set-exempt` | A `[[set]]` exempts nothing. |
 | `no-unused-read` | A `[[read]]` that nothing uses passes. |
 | `no-unused-set` | A `[[set]]` that nothing uses passes. |
+| `no-own-tests` | A `[[set]]` of the toolchain list that nothing uses passes in each project. |
+| `own-tests` | A project with no `.toolchain/tests` needs a use of each `[[set]]` of the toolchain list. |
 | `no-why` | An entry with no why passes. |
 | `no-strip` | A why of only spaces is a why. |
 | `no-twice` | An entry 2 times in a list passes. |

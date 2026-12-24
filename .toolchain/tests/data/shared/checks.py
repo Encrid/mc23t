@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+import contextlib
+import io
+import sys
+from pathlib import Path
+
+import digests
+import rules
+
+# The frame of a rule on 1 tool of check: each generated project states its files, the whole report of the tool and the
+# kinds that it reached. A mode of the standard input names a cut of the tool. main runs each mode 1 time.
+
+
+def reported(faults, count, items='files'):
+    # The end that report of shared.py gives.
+    if faults:
+        return 'stops', '1', [*faults, 'faults: %d' % len(faults)]
+    return 'gives', 'None', ['no fault in %d %s' % (count, items)]
+
+
+def judged(tool, name, root, want):
+    sys.modules['shared'].repository = lambda root: False
+    out, sys.argv = io.StringIO(), [name + '.py', '--root', str(root)]
+    with contextlib.redirect_stdout(out):
+        verdict, said = rules.stopped(tool.main)
+    if verdict != 'crashes':
+        digests.gave(out.getvalue())
+    got = (verdict, str(said), out.getvalue().splitlines())
+    if got == want:
+        return []
+    more = [line for line in got[2] if line not in want[2]], [line for line in want[2] if line not in got[2]]
+    return ['%s %s in %s: more %r, less %r' % (*got[:2], root.name, *more)]
+
+
+def run_mode(name, tool, check, made, work):
+    reach, failed, times = {}, 0, check.TOOLS.count(name)
+    for seed, projects in made:
+        digests.at(seed)
+        found = [line for root, one in projects for line in judged(tool, name, root, one[1])]
+        found += ['check runs %s.py %d times' % (name, times)] * (times != 1)
+        for line in found[:3]:
+            print(('seed %d: %s' % (seed, line)).encode('ascii', 'backslashreplace').decode())
+        failed += bool(found)
+        for _, one in projects:
+            rules.counted(reach, one[2])
+    print(digests.by_seed([seed for seed, _ in made], [(seed, one) for seed, projects in made for _, one in projects],
+                          work))
+    for kind in sorted(reach):
+        print('the reach of %s: %d' % (kind, reach[kind]))
+    print('the rule of %s.py: %d seeds, %d fail' % (name, len(made), failed))
+
+
+def main(name, project, cuts, count=24):
+    # The arguments of the program: the root, the file of the seeds and the folder of the case.
+    root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
+    seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
+    finder, told, made, rules.CUTS = rules.Tools(root / '.toolchain' / 'tools'), {}, [], cuts
+    sys.meta_path.insert(0, finder)
+    for seed in seeds:
+        draw, projects = rules.drawn(seed), []
+        for number in range(count):
+            one = project(draw, number)
+            projects.append((rules.written(work / ('%d-%d' % (seed, number)), one[0]), one))
+        made.append((seed, projects))
+    for number, line in enumerate(sys.stdin, 1):
+        mode, out = line.strip(), io.StringIO()
+        print('row %d:' % number)
+        if mode not in told:
+            rules.loaded(root, finder, mode)
+            if mode != 'kept' and mode not in cuts:
+                print('no cut has the name %s' % mode)
+            tool, check = __import__(name), __import__('check')
+            with contextlib.redirect_stdout(out):
+                run_mode(name, tool, check, made, work)
+            told[mode] = out.getvalue()
+        print('%srow %d done' % (told[mode], number), flush=True)

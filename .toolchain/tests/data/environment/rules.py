@@ -74,7 +74,9 @@ CUTS = {'no-secure': ("r'secure_getenv|", "r'"),
         'no-file-exempt': ("(name or at.rsplit(':', 1)[0] not in kept['file'])", 'True'),
         'no-set-exempt': ("for at, name in sets if name not in kept['set']]", 'for at, name in sets]'),
         'no-unused-read': ('              if name not in used]', '              if False]'),
-        'no-unused-set': ('              if name not in {one for _, one in sets}]', '              if False]'),
+        'no-unused-set': ('              if whole and name not in {one for _, one in sets}]', '              if False]'),
+        'own-tests': ('if whole and name not in {one', 'if name not in {one'),
+        'no-own-tests': ("any(name.startswith(OWN_TESTS) for name, _ in groups['own_cases'])", 'False'),
         'no-why': ("            if not str(entry.get('why', '')).strip():", '            if False:'),
         'no-strip': ("            if not str(entry.get('why', '')).strip():",
                      "            if not str(entry.get('why', '')):"),
@@ -312,15 +314,22 @@ class Project:
             if not exempt:
                 self.want.append('%s: a case sets %s, and %s does not exempt it' % (place, name, where))
         sets = {name for _, name in self.sets[scope]}
-        self.want += ['%s: nothing sets the exempt %s' % (where, one) for one in kept['set'] if one not in sets]
+        idle = [one for one in kept['set'] if one not in sets]
+        self.reach['bare-idle'] += scope == 'own' and not self.whole and bool(idle)
+        if scope == 'test' or self.whole:
+            self.want += ['%s: nothing sets the exempt %s' % (where, one) for one in idle]
 
     def made(self):
+        bare = self.chance('bare', 4)
+        self.whole = not bare
+        self.reach['bare'] += bare
         for index in range(1 + next(self.draw) % 2):
             self.groups['sources'].append(self.lines('tests/s%d.c' % index, C_FORMS, None))
             self.groups['drivers'].append(self.lines('tests/d%d.py' % index, PY_FORMS, 'test'))
             self.groups['runtime'].append(self.lines('.toolchain/runtime/r%d.h' % index, C_FORMS, 'own'))
             self.groups['tools'].append(self.lines('.toolchain/tools/t%d.py' % index, PY_FORMS, 'own'))
-            self.groups['own_cases'].append(self.case_file('.toolchain/tests/cases/c%d.toml' % index, 'own'))
+            place = 'config' if bare else 'tests/cases'
+            self.groups['own_cases'].append(self.case_file('.toolchain/%s/c%d.toml' % (place, index), 'own'))
             self.groups['cases'].append(self.case_file('%s/c%d.toml' % (self.cases, index), 'test'))
         for scope in ('own', 'test'):
             self.exempt(scope)
