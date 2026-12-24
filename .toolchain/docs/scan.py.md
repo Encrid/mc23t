@@ -67,7 +67,9 @@ So `system_read` keeps each `-D` and `-U` of a name with a leading `_`, or of a 
 
 `system_names` reads each name of each file in `lib/include` and in `lib/libc/include` of the zig of the command.
 It keeps the names in `mc23t-names-<digest>.txt` beside `lib`, in the folder of zig in the build folder. The digest is of `scan.py`.
-A run writes a temporary file, then renames it. On Windows, the rename fails while another run reads the file. Then the run keeps the names that it made.
+A run writes a temporary file, then renames it. On Windows, the rename fails while another run reads the file. Then the run uses the names that it made, and removes the temporary file.
+
+It does the same when it cannot write in the folder, for example because the folder can only be read or the disk is full.
 
 A read of the file can fail for the same cause, or because a run of another `scan.py` removed it. Then the run scans the headers again.
 
