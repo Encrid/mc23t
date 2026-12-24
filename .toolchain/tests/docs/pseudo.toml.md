@@ -1,27 +1,65 @@
 # .toolchain/tests/cases/pseudo.toml
 
 The group `pseudo` checks `.toolchain/tools/pseudo.py`.
-Each case writes the document `a.md` into `{case}/docs` with `files`, and runs `pseudo.py` on `{case}`.
-The document has one block of pseudo code, which starts on its line 3.
-The false variant of a case changes the block.
 
-| Case | Claim | False variant |
-| --- | --- | --- |
-| the example of the profile | `folders` copies `.toolchain/docs/pseudo.py.md` into `{case}/docs`. `pseudo.py` finds no fault in it, and ends with 0. | The document `a.md` has the line `x := 1`. |
-| a comment | `docs/a.md:4: the profile refuses comments`. | No `//`. |
-| the arrow of the guide | `docs/a.md:4: the profile refuses the arrow of the guide: write <-`. | `<-` in place of the arrow. |
-| an assignment with := | `docs/a.md:4: the profile refuses :=, write <-`. | `<-` in place of `:=`. |
-| file handling | `OPENFILE`: `docs/a.md:4: the profile refuses file handling`. | A `CALL`. |
-| a class | `CLASS`: `docs/a.md:4: the profile refuses classes and objects`. | A `TYPE`. |
-| an input | `INPUT`: `docs/a.md:4: the profile refuses input and output`. | An assignment. |
-| an output | `OUTPUT`: `docs/a.md:4: the profile refuses input and output`. | A `CALL`. |
-| an indentation of two spaces | `docs/a.md:5: indented by 2, and its level needs 3`. | Three spaces. |
-| a keyword in lower case | `if x > 0 THEN`: `docs/a.md:4: the keyword if is not in upper case`. | `IF`. |
-| a line of no form | `x = 1`: `docs/a.md:4: not a line of the profile`. | `x <- 1`. |
-| a type in lower case | `DECLARE x : integer`: `docs/a.md:4: the keyword integer is not in upper case`. | `INTEGER`. |
-| a TYPE with an assignment | `docs/a.md:5: a TYPE holds only DECLARE lines`. | A `DECLARE`. |
-| a clause after OTHERWISE | `docs/a.md:7: a clause after OTHERWISE`. | The clause comes before `OTHERWISE`. |
-| an end that does not match | `ENDWHILE` after `IF`: `docs/a.md:6: ENDWHILE does not match the open block: IF`. | `ENDIF`. |
-| NEXT with a different name | `docs/a.md:6: NEXT j does not match the open block: FOR`. | `NEXT i`. |
-| an end with no block | `docs/a.md:4: ENDIF does not match the open block: none`. | An `IF` comes before the `ENDIF`. |
-| a block that is not closed | `docs/a.md:4: IF is not closed`. | The block has an `ENDIF`. |
+The case is a rule case and a table: `.toolchain/tests/data/pseudo/pseudo_rule.py <root> <seeds> <case>`. *The frame* of `.toolchain/tests/docs/citations.toml.md` gives what each run does.
+
+## The blocks
+
+The program writes documents with 1 to 3 fenced blocks. It makes a block from the forms of the profile: it draws a statement or a nested block, and the lines in a nested block come from the same step.
+The names, the expressions, the types and the clauses are drawn too.
+
+In 3 of 4 projects, it adds lines and spaces that break the profile, and it writes the fault of each:
+
+- a line with a refused word
+- a line of no form, or with a keyword in lower case
+- an end that does not match, or a `NEXT` with another name
+- a line that a `TYPE` or a `CASE` does not hold
+- a wrong number of spaces
+- a last block with no end
+
+Each added line leaves the open blocks as they are. Thus the program knows the level of all lines after it.
+The rule: `pseudo.py` writes exactly these faults, with their lines, in the order of the documents.
+
+## The cuts
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `no-refused` | No word is refused. |
+| `last-refused` | The fault gives the last refused word. |
+| `comments` | `//` is not refused. |
+| `arrow` | The arrow is not refused. |
+| `assign` | `:=` is not refused. |
+| `input` | `INPUT` is not refused. |
+| `output` | `OUTPUT` is not refused. |
+| `files` | `OPENFILE` is not refused. |
+| `classes` | `CLASS` is not refused. |
+| `texts` | A text is read as its signs. |
+| `no-indent` | Each indentation passes. |
+| `end-inside` | An end has the level of the lines in its block. |
+| `any-line` | The reader stops at no fault. |
+| `no-case` | The text of a line of no form is given. |
+| `lower-type` | A type in lower case is a name. |
+| `keyword-name` | A keyword can be a name. |
+| `more-words` | The words after a form pass. |
+| `more-clause` | The words after a clause pass. |
+| `type-holds` | A `TYPE` holds each line. |
+| `after-otherwise` | A clause can follow `OTHERWISE`. |
+| `any-end` | Each end closes the open block. |
+| `any-next` | A `NEXT` can have another name. |
+| `no-close` | A block needs no end. |
+| `no-else` | An `ELSE` does not end the first part of an `IF`. |
+| `no-negative` | A constant has no sign. |
+| `no-step` | A `FOR` has no `STEP`. |
+| `no-by` | A parameter is `BYVAL` or has no word. |
+| `no-array` | A type is only a name. |
+| `no-range` | A clause has only 1 value. |
+| `no-clause-call` | Only an assignment is the statement of a clause. |
+| `any-clause` | Each keyword can start the statement of a clause. |
+| `no-word-operator` | Only a sign is an operator. |
+| `no-field` | A place has only an index. |
+| `no-empty-call` | A call needs an argument. |
+| `each-tag` | A block with each other tag is read. |
+| `line-before` | A fault gives the line before its own. |
+| `no-order` | The faults have the order in which the tool finds them. |
+| `not-in-check` | `check` does not run `pseudo.py`. |

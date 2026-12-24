@@ -1,125 +1,45 @@
 [[case]]
-name = "the example of the profile"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-folders = { "{case}/docs" = [".toolchain/docs/pseudo.py.md"] }
-claims = { status = 0, line = ["no fault in 1 files"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nx := 1\n```\n" } }
-
-[[case]]
-name = "a comment"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nx <- 1 // one\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: the profile refuses comments"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nx <- 1\n```\n" } }
-
-[[case]]
-name = "the arrow of the guide"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nx \u2190 1\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: the profile refuses the arrow of the guide: write <-"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nx <- 1\n```\n" } }
-
-[[case]]
-name = "an assignment with :="
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nx := 1\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: the profile refuses :=, write <-"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nx <- 1\n```\n" } }
-
-[[case]]
-name = "file handling"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nOPENFILE \"a.txt\" FOR READ\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: the profile refuses file handling"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nCALL open(\"a.txt\")\n```\n" } }
-
-[[case]]
-name = "a class"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nCLASS pet\nENDCLASS\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: the profile refuses classes and objects"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nTYPE pet_t\nENDTYPE\n```\n" } }
-
-[[case]]
-name = "an input"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nINPUT x\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: the profile refuses input and output"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nx <- 1\n```\n" } }
-
-[[case]]
-name = "an output"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nOUTPUT x\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: the profile refuses input and output"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nCALL show(x)\n```\n" } }
-
-[[case]]
-name = "an indentation of two spaces"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nIF x > 0 THEN\n  x <- 1\nENDIF\n```\n" }
-claims = { status = 1, line = ["docs/a.md:5: indented by 2, and its level needs 3"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nIF x > 0 THEN\n   x <- 1\nENDIF\n```\n" } }
-
-[[case]]
-name = "a keyword in lower case"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nif x > 0 THEN\n   x <- 1\nENDIF\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: the keyword if is not in upper case"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nIF x > 0 THEN\n   x <- 1\nENDIF\n```\n" } }
-
-[[case]]
-name = "a line of no form"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nx = 1\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: not a line of the profile"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nx <- 1\n```\n" } }
-
-[[case]]
-name = "a type in lower case"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nDECLARE x : integer\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: the keyword integer is not in upper case"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nDECLARE x : INTEGER\n```\n" } }
-
-[[case]]
-name = "a TYPE with an assignment"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nTYPE a_t\n   x <- 1\nENDTYPE\n```\n" }
-claims = { status = 1, line = ["docs/a.md:5: a TYPE holds only DECLARE lines"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nTYPE a_t\n   DECLARE x : INTEGER\nENDTYPE\n```\n" } }
-
-[[case]]
-name = "a clause after OTHERWISE"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nCASE OF x\n   1 : y <- 1\n   OTHERWISE : y <- 0\n   2 : y <- 2\nENDCASE\n```\n" }
-claims = { status = 1, line = ["docs/a.md:7: a clause after OTHERWISE"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nCASE OF x\n   1 : y <- 1\n   2 : y <- 2\n   OTHERWISE : y <- 0\nENDCASE\n```\n" } }
-
-[[case]]
-name = "an end that does not match"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nIF x > 0 THEN\n   x <- 1\nENDWHILE\n```\n" }
-claims = { status = 1, line = ["docs/a.md:6: ENDWHILE does not match the open block: IF"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nIF x > 0 THEN\n   x <- 1\nENDIF\n```\n" } }
-
-[[case]]
-name = "NEXT with a different name"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nFOR i <- 1 TO 3\n   x <- i\nNEXT j\n```\n" }
-claims = { status = 1, line = ["docs/a.md:6: NEXT j does not match the open block: FOR"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nFOR i <- 1 TO 3\n   x <- i\nNEXT i\n```\n" } }
-
-[[case]]
-name = "an end with no block"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nENDIF\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: ENDIF does not match the open block: none"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nIF x > 0 THEN\nENDIF\n```\n" } }
-
-[[case]]
-name = "a block that is not closed"
-run = ["{python}", "{root}/.toolchain/tools/pseudo.py", "--root", "{case}"]
-files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nIF x > 0 THEN\n   x <- 1\n```\n" }
-claims = { status = 1, line = ["docs/a.md:4: IF is not closed"] }
-false = { files = { "{case}/docs/a.md" = "# a\n\n```pseudo\nIF x > 0 THEN\n   x <- 1\nENDIF\n```\n" } }
+name = "for each generated block of pseudocode, pseudo.py names each line that breaks the profile"
+run = ["{python}", "{root}/.toolchain/tests/data/pseudo/pseudo_rule.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a line with a refused word is a fault", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a refused word: comments: [1-9]"] }, false = "no-refused" },
+    { name = "a line with 2 refused words gives the first", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a refused word: comments: [1-9]"] }, false = "last-refused" },
+    { name = "a comment is refused", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a refused word: comments: [1-9]"] }, false = "comments" },
+    { name = "the arrow of the guide is refused", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a refused word: the arrow of the guide: [1-9]"] }, false = "arrow" },
+    { name = "the sign := is refused", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a refused word: :=: [1-9]"] }, false = "assign" },
+    { name = "an input is refused", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a refused word: input and output: [1-9]"] }, false = "input" },
+    { name = "an output is refused", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a refused word: input and output: [1-9]"] }, false = "output" },
+    { name = "file handling is refused", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a refused word: file handling: [1-9]"] }, false = "files" },
+    { name = "a class is refused", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a refused word: classes and objects: [1-9]"] }, false = "classes" },
+    { name = "a text is 1 word, also with // in it", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of an assignment: [1-9]"] }, false = "texts" },
+    { name = "a line stands at 3 spaces for each open block", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a line with a wrong indentation: [1-9]"] }, false = "no-indent" },
+    { name = "an end stands at the level of its start", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a block of WHILE: [1-9]"] }, false = "end-inside" },
+    { name = "a line of no form is a fault", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a line of no form: [1-9]"] }, false = "any-line" },
+    { name = "a keyword in lower case gives its own text", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a keyword in lower case: [1-9]"] }, false = "no-case" },
+    { name = "a type in lower case is a fault", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a type in lower case: [1-9]"] }, false = "lower-type" },
+    { name = "a keyword is no name", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a keyword as a name: [1-9]"] }, false = "keyword-name" },
+    { name = "a line ends with its form", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a line with more words: [1-9]"] }, false = "more-words" },
+    { name = "a clause ends with its form", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a clause of no form: [1-9]"] }, false = "more-clause" },
+    { name = "a TYPE holds only declarations", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a TYPE with an assignment: [1-9]"] }, false = "type-holds" },
+    { name = "OTHERWISE is the last clause", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a clause after OTHERWISE: [1-9]"] }, false = "after-otherwise" },
+    { name = "an end closes only its own block", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of an end of another block: [1-9]"] }, false = "any-end" },
+    { name = "a NEXT closes only the FOR of its name", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a NEXT of another name: [1-9]"] }, false = "any-next" },
+    { name = "a block with no end gives the word of its start", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a block that is not closed: [1-9]"] }, false = "no-close" },
+    { name = "an ELSE closes the lines of its IF", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of an ELSE: [1-9]"] }, false = "no-else" },
+    { name = "a constant can be negative", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a constant: [1-9]"] }, false = "no-negative" },
+    { name = "a FOR can have a STEP", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a block of FOR: [1-9]"] }, false = "no-step" },
+    { name = "a parameter can be BYREF", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a block of PROCEDURE: [1-9]"] }, false = "no-by" },
+    { name = "a type can be an array", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a declaration: [1-9]"] }, false = "no-array" },
+    { name = "a clause can have a range", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a clause: [1-9]"] }, false = "no-range" },
+    { name = "the statement of a clause can be a CALL or a RETURN", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a clause: [1-9]"] }, false = "no-clause-call" },
+    { name = "the statement of a clause can be no other keyword", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a clause of no form: [1-9]"] }, false = "any-clause" },
+    { name = "an operator can be a word", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a word as an operator: [1-9]"] }, false = "no-word-operator" },
+    { name = "a place can have a field and an index", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of an assignment: [1-9]"] }, false = "no-field" },
+    { name = "a call can have no argument", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of an assignment: [1-9]"] }, false = "no-empty-call" },
+    { name = "only a block with the tag pseudo is read", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a block of another tag: [1-9]"] }, false = "each-tag" },
+    { name = "a fault gives its line in the document", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a project with faults: [1-9]"] }, false = "line-before" },
+    { name = "the faults are in the order of the documents and lines", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a block that is not closed: [1-9]"] }, false = "no-order" },
+    { name = "check runs pseudo.py 1 time", in = "kept", claims = { line = ["the rule of pseudo.py: 2 seeds, 0 fail"], matches = ["the reach of a project with no fault: [1-9]"] }, false = "not-in-check" },
+]
