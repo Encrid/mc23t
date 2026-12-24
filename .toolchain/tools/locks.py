@@ -21,7 +21,7 @@ BUSY = (errno.EACCES, errno.EDEADLOCK) if os.name == 'nt' else (errno.EACCES, er
 
 
 def folder():
-    return Path(os.environ.get('MC23T_LOCKS') or Path(tempfile.gettempdir()) / 'mc23t-locks')
+    return Path(os.environ.get('MC23T_LOCKS') or machine())
 
 
 def stated_temp():

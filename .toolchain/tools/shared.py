@@ -43,6 +43,8 @@ ORIGIN = {}
 IGNORED = {}
 LOCAL = 'toolchain.local.toml'
 CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
+TEMPS = ('TMP', 'TEMP', 'TMPDIR')
+OUTSIDE = ('clean.py',)
 EXCEPTION = re.compile(r'^[ \t]*\[\[[ \t]*([a-z0-9_]+)\.exception[ \t]*\]\]', re.M)
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stderr.reconfigure(encoding='utf-8')
@@ -138,6 +140,21 @@ def caches(root, cache, given=None):
     if given:
         found['ZIG_GLOBAL_CACHE_DIR'] = given
     return found
+
+
+def keep_inside(root=HERE):
+    path = root / '.toolchain' / 'toolchain.toml'
+    if not path.is_file():
+        return
+    build = tomllib.loads(path.read_text(encoding='utf-8'))['build']
+    temp = root / build['folder'] / 'tmp'
+    temp.mkdir(parents=True, exist_ok=True)
+    os.environ.update({name: str(one) for name, one in caches(root, build['cache'], local(root)).items()})
+    os.environ.update(dict.fromkeys(TEMPS, str(temp)))
+
+
+if Path(sys.argv[0]).name not in OUTSIDE:
+    keep_inside()
 
 
 def known(table, what, where):
