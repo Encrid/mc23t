@@ -66,23 +66,35 @@ CUTS = {'no-seeds': (TOOL, "if 'seeds' in case or names", 'if names'),
         'no-row-key': (SHARED, "'refused', 'kind', 'catches'}", "'refused', 'kind'}"),
         'no-inputs-key': (SHARED, "'output', 'refused', 'inputs'}", "'output', 'refused'}"),
         'no-raise': (TOOL, 'if number > before.get(name, number)]', 'if number > before.get(name, number) + 1]'),
+        'no-merge': (TOOL, ", ['--merges', span])", ')'),
+        'no-full': (TOOL, "['--full-history', span", '[span'),
+        'first-parent': (TOOL, 'texts.get(one, {})) for one in parents]', 'texts.get(one, {})) for one in parents[:1]]'),
+        'last-parent': (TOOL, 'before = {name: min(', 'before = {name: max('),
+        'every-table': (TOOL, "table = tomllib.loads(text).get('test', {})",
+                        "table = {key: 98 for key in LEFT if '98' in text} | tomllib.loads(text).get('test', {})"),
         'no-start': (TOOL, 'if key in tool and (not mark or OWN in tool)}', 'if key in tool or not mark}'),
         'no-own-start': (TOOL, ' and (not mark or OWN in tool)}', '}'),
         'no-absent': (TOOL, 'return {(mark, key): numbers.get((mark, key), 0) for',
                       'return {(mark, key): numbers.get((mark, key), 10 ** 9) for'),
         'no-config': (TOOL, ", '.toolchain/config')", ',)'),
-        'comments': (TOOL, r"re.compile(r'[^#]*\b", r"re.compile(r'.*\b"),
         'no-git': (TOOL, "if not shutil.which('git'):", 'if False:'),
         'no-span': (CHECK, "tool in ('commits', 'reasons')", "tool == 'commits'"),
         'no-tool': (CHECK, "'commits', 'reasons', ", "'commits', "),
-        'same-inputs': (TEST, 'len(set(line)) > 1', 'len(line) > 1'),
+        'same-inputs': (TEST, 'len(set(line)) > 1 and ', ''),
+        'every-word': (TEST, ' and all(map(DIGEST.fullmatch, line))', ''),
+        'short-digest': (TEST, '[0-9a-f]{8,}', '[0-9a-f]+'),
+        'no-seeds-count': (TEST, 'count in (None, len(line))', 'True'),
+        'no-helper': (TEST, "known(use.get('helper', {}).get('claims', {}), 'claim of a helper', path)", 'pass'),
+        'no-false-helper': (TEST, "for use in (case, case.get('false', {})):", 'for use in (case,):'),
+        'late-kind': (TOOL, 'if kind not in (None, *KINDS):', "if kind not in (None, *KINDS) and 'seeds' not in case:"),
         'one-line': (TEST, 'bool(lines) and all(', 'bool(lines) and any('),
         'no-line': (TEST, 'bool(lines) and all(', 'all('),
         'false-row': (TEST, 'if held and not broken and any(', 'if held and any('),
-        'no-table-claim': (TEST, "[claims[0], rows[at]['claims']]", "[rows[at]['claims']]"),
-        'no-row-claim': (TEST, "[claims[0], rows[at]['claims']]", '[claims[0]]'),
-        'no-alone': (TEST, 'return varied(held, broken, claims[:1], ends[0][1])', 'return graded(held, broken)')}
-HISTORY = ('no-raise', 'no-start', 'no-own-start', 'no-absent', 'no-config', 'comments', 'no-git')
+        'no-table-claim': (TEST, "[claims[0], rows[at]['claims']], b", "[rows[at]['claims']], b"),
+        'no-row-claim': (TEST, "[claims[0], rows[at]['claims']], b", '[claims[0]], b'),
+        'no-alone': (TEST, "return varied(held, broken, claims[:1], ends[0][1], mine.get('seeds'))", 'return graded(held, broken)')}
+HISTORY = ('no-raise', 'no-start', 'no-own-start', 'no-absent', 'no-config', 'no-merge', 'no-full',
+           'first-parent', 'last-parent', 'every-table', 'no-git')
 FIXED = (2, 9, 10, None, 1)
 rules.CUTS = CUTS
 
@@ -116,6 +128,10 @@ def reasoned(draw, item, reached):
 
 
 def reason_of(row, case, seeded, reached):
+    kind = row['kind'] if 'kind' in row else case.get('kind')
+    if kind is not None and kind not in KINDS:
+        reached += ['a wrong kind of a rule'] * bool(seeded or 'sweep' in case)
+        return kind
     shown = [where for where, claims in (('row', row['claims']), ('case', case['claims']))
              if claims.get('inputs', 0) is True]
     if 'sweep' in case:
@@ -128,7 +144,6 @@ def reason_of(row, case, seeded, reached):
     if seeded:
         reached.append('a rule with inputs of the %s' % shown[-1] if shown else 'a rule with no inputs')
         return GOOD if shown else SEEDED
-    kind = row['kind'] if 'kind' in row else case.get('kind')
     if kind != 'whole':
         return kind
     text = row['catches'] if 'catches' in row else case.get('catches')
@@ -268,34 +283,76 @@ def commits_made(work, script):
                           text=True, check=True).stdout.split()
 
 
-def commit_of(draw, step, numbers, support):
+def number_text(draw, number):
+    return rules.pick(draw, ('%d', '+%d', '0x%x', '0o%o')) % number if number < 10 else '_'.join(str(number))
+
+
+def table_text(draw, stated, inline):
+    lines = ['%s = %s' % (key if next(draw) % 2 else '"%s"' % key, number_text(draw, one)) for key, one in stated.items()]
+    if not inline:
+        return '[test]\n' + ''.join(line + '\n' for line in lines)
+    return 'test = { %s }\n' % ', '.join(lines) if next(draw) % 2 else ''.join('test.%s\n' % line for line in lines)
+
+
+def files_of(draw, step, numbers, support):
     files = {PROJECT: HEAD, MORE: '# %d\n' % step, OWN: '# %d\n' % step,
              TOOL: ''.join('%s\n' % ' '.join(name) for name in support)}
     for mark in ('', OWN):
-        stated = ''.join('%s = %d\n' % (key, one) for (where, key), one in numbers.items() if where == mark and one)
-        noted = ''.join('# %s = 99\n' % key for key in SAYS if next(draw) % 3 == 0)
-        files[mark or rules.pick(draw, (PROJECT, MORE))] += '[test]\n' + stated + noted
-    head = 'commit refs/heads/dev\ncommitter c23 <c23@example.com> %d +0000\ndata 1\nx\n' % (step + 1)
+        stated = {key: one for (where, key), one in numbers.items() if where == mark and one}
+        name = mark or rules.pick(draw, (PROJECT, MORE))
+        files[name] += table_text(draw, stated, name != PROJECT and next(draw) % 2)
+        files[name] += ''.join(rules.pick(draw, ('# %s = 99\n', '[more.%s]\nx = "%s = 98"\n')).replace('%s', key)
+                               for key in SAYS if next(draw) % 3 == 0)
+    return files
+
+
+def commit_text(step, files, parents):
+    head = 'commit refs/heads/%s\nmark :%d\ncommitter c23 <c23@example.com> %d +0000\ndata 1\nx\n' % (
+        'dev' if step < 9 or (step - 9) % 3 else 'side', step + 1, step + 1)
+    head += ''.join('%s :%d\n' % (word, parent + 1) for word, parent in zip(('from', 'merge'), parents)) + 'deleteall\n'
     return head + ''.join('M 100644 inline %s\ndata %d\n%s\n' % (path, len(text), text)
                           for path, text in files.items() if text)
 
 
-def history(draw, work):
-    names, states, script, reached, lines = [(mark, key) for mark in ('', OWN) for key in SAYS], [], [], [], []
+def line_of(draw, names):
     numbers = dict.fromkeys(names)
     for step in range(9):
         numbers = {name: FIXED[step] if step < len(FIXED) else
                    rules.pick(draw, (None, 1, 5, 6, 7, 40, one and one + 1)) for name, one in numbers.items()}
         support = names[:(0, 1)[step]] if step < 2 else names
-        states.append((numbers, support))
-        script.append(commit_of(draw, step, numbers, support))
-    for commit, (first, before), (then, _) in zip(commits_made(work, script)[1:], states, states[1:]):
-        up = [name for name in names if (then[name] or 0) > (first[name] or 0)]
-        reached += ['raised' if name in before else 'raised, with no tool before' for name in up]
-        reached += ['raised by 1' for name in up if name in before and then[name] == (first[name] or 0) + 1]
-        reached += ['raised from no key' for name in up if name in before and first[name] is None]
+        yield numbers, support, files_of(draw, step, numbers, support), [step - 1] * bool(step), 'line'
+
+
+def states_of(draw, names):
+    states = list(line_of(draw, names))
+    for merge, kind in enumerate(('second', 'first', 'mixed')):
+        last, step = len(states) - 1, len(states)
+        up = {name: rules.pick(draw, (6, 8, 41)) for name in names}
+        states.append((up, names, files_of(draw, step, up, names), [last], 'side'))
+        down = {name: rules.pick(draw, (one - 1, one, None)) for name, one in up.items()}
+        states.append((down, names, files_of(draw, step + 1, down, names), [last], 'line'))
+        mixed = {name: rules.pick(draw, (up[name], down[name], 42)) for name in names}
+        numbers, files = {'second': (up, states[step][2]), 'first': (down, states[step + 1][2]),
+                          'mixed': (mixed, files_of(draw, step + 2, mixed, names))}[kind]
+        states.append((numbers, names, files, [step + 1, step][::rules.pick(draw, (1, -1))], 'merge ' + kind))
+    return states
+
+
+def history(draw, work):
+    names = [(mark, key) for mark in ('', OWN) for key in SAYS]
+    states, reached, lines = states_of(draw, names), [], []
+    commits = commits_made(work, [commit_text(step, files, parents) for step, (_, _, files, parents, _) in
+                                  enumerate(states)])
+    for commit, (then, _, _, parents, kind) in zip(commits, states):
+        first, before = {}, [name for name in names if any(name in states[one][1] for one in parents)]
+        for name in names:
+            first[name] = min((states[one][0][name] or 0 for one in parents if name in states[one][1]), default=0)
+        up = [name for name in names if (then[name] or 0) > first[name] and parents]
+        reached += ['raised by a %s' % kind if name in before else 'raised, with no tool before' for name in up]
+        reached += ['raised by 1' for name in up if name in before and then[name] == first[name] + 1]
+        reached += ['raised from no key' for name in up if name in before and not first[name]]
         lines = ['%s: %s[test] %s goes from %d to %d, and it may only fall' % (
-            commit, name[0] and OWN + ': ', name[1], first[name] or 0, then[name]) for name in up if name in before
+            commit, name[0] and OWN + ': ', name[1], first[name], then[name]) for name in up if name in before
                  ] + lines
     return work, [], ended(lines, 0), reached
 
@@ -323,31 +380,58 @@ def keys_refused(shared, cases):
                 yield said
 
 
-def answer_of(draw):
-    lines = [[rules.pick(draw, 'ab') * 2 for _ in range(1 + next(draw) % 3)] for _ in range(rules.pick(draw, (0, 1, 1, 2)))]
-    differ = bool(lines) and min(sum(word != line[0] for word in line) for line in lines) > 0
+def answer_of(draw, seeds):
+    lines, good = [], True
+    for _ in range(rules.pick(draw, (0, 1, 1, 1, 2))):
+        shape = rules.pick(draw, ('digests', 'digests', 'digests', 'one', 'words', 'short', 'mixed', 'fewer'))
+        line = ['%08x' % (next(draw) % 3 + 0xabcde) for _ in range(seeds - (shape == 'fewer'))]
+        line = {'one': [], 'words': ['%d' % seeds, 'seeds'], 'short': ['aa', 'bb'] * seeds, 'mixed': ['seedless']}.get(
+            shape, []) + line * (shape not in ('words', 'short'))
+        line = line[:seeds] if shape == 'mixed' else line[:1] * seeds if shape == 'one' else line
+        good = good and shape in ('digests', 'one', 'fewer') and len(set(line)) > 1
+        lines.append((line, shape))
     held = next(draw) % 4 > 0
-    return '\n'.join(['ok' if held else 'no'] + ['inputs: ' + ' '.join(line) for line in lines]), held, differ
+    kinds = {shape for _, shape in lines}
+    return '\n'.join(['ok' if held else 'no'] + ['inputs: ' + ' '.join(line) for line, _ in lines]), held, \
+        (bool(lines) and good, bool(lines) and good and 'fewer' not in kinds)
 
 
-def grades(test, draw):
-    for _ in range(24):
-        answers = [answer_of(draw) for _ in range(4)]
+def grades(test, draw, work):
+    for _ in range(48):
+        seeds = 2 + next(draw) % 3
+        answers = [answer_of(draw, seeds) for _ in range(4)]
         claims = [dict({'line': ['ok']}, **{'inputs': True} if next(draw) % 2 else {}) for _ in answers]
         table = {'status': 0, 'inputs': True} if next(draw) % 3 == 0 else {'status': 0}
         flipped = rules.pick(draw, (False, frozenset([0, 2])))
         said = ''.join('row %d:\n%s\nrow %d done\n\n' % (at, text, at) for at, (text, *_) in enumerate(answers, 1))
         mine = {test.WROTE: [], test.MEANT: {}, test.CRASHES: False, test.RAN: ['p']}
+        counted = next(draw) % 2
+        if counted:
+            mine['seeds'] = rules.written(work, {'seeds%d' % seeds: '%s\n' % '\n'.join('123456789'[:seeds])}) / (
+                'seeds%d' % seeds)
         got = test.answered({'test': {'timeout': 1}}, 'g', flipped, ([(0, said)], [table], mine),
                             [{'claims': claim, 'name': 'r'} for claim in claims], list(range(4)))[0]
-        want = [grade(held, differ, 'inputs' in claim or 'inputs' in table, bool(flipped) and at in flipped)
+        want = [grade(held, differ[counted], 'inputs' in claim or 'inputs' in table, bool(flipped) and at in flipped)
                 for at, ((_, held, differ), claim) in enumerate(zip(answers, claims))]
         for (text, held, differ), claim in zip(answers, claims):
             got.append(test.judged({'test': {'timeout': 1}}, 'g', bool(flipped),
                                    ([(0, text)], [claim], dict(mine, **{test.MEANT: []})))[:2])
-            want.append(grade(held, differ, 'inputs' in claim, bool(flipped)))
+            want.append(grade(held, differ[counted], 'inputs' in claim, bool(flipped)))
         if got != want:
             yield 'the answers %r with %s and %s give %s, not %s' % (said, claims, table, got, want)
+
+
+def helped(test, draw):
+    key = rules.pick(draw, ('line', 'has', 'inputs'))
+    helper = {'run': ['h'], 'claims': {key: ['a'], 'inputs': True}} if next(draw) % 2 else {'run': ['h'], 'claims': {'line': ['a']}}
+    whole = {'name': 'c', 'run': ['p'], 'claims': {'status': 0}, 'false': {'run': ['q']}}
+    for where in (whole, whole['false']):
+        where['helper'] = helper
+        verdict, said = rules.stopped(test.case_checked, whole, 'x', {})
+        del where['helper']
+        want = ('stops', 'x: a claim of a helper has no key inputs') if 'inputs' in helper['claims'] else ('gives', None)
+        if (verdict, said) != want:
+            yield 'the claims %s of a helper: %s %s, not %s' % (helper['claims'], verdict, said, want)
 
 
 def grade(held, differ, asked, flipped):
@@ -393,14 +477,15 @@ def digest_of(item):
     return hashlib.sha256(repr(item).encode()).hexdigest()[:16]
 
 
-def run_mode(tool, shared, check, test, mode, made):
+def run_mode(tool, shared, check, test, mode, made, work):
     reach, failed = {}, 0
     for seed, projects, past in made:
         found = [line for item in projects if mode not in HISTORY for line in judged(tool, shared, item, [])]
         if mode in HISTORY + ('kept',):
             found += judged(tool, shared, past, ['--commits', 'dev'])
             found += no_git(tool, past)
-        found += [*spans(check, rules.drawn(seed)), *grades(test, rules.drawn(seed))]
+        found += [*spans(check, rules.drawn(seed)), *grades(test, rules.drawn(seed), work)]
+        found += [line for turn in range(6) for line in helped(test, rules.drawn(seed + turn))]
         for line in found[:3]:
             print('seed %d: %s' % (seed, line))
         failed += bool(found)
@@ -428,7 +513,7 @@ def main():
             rules.loaded(root, finder, mode)
             tools = [__import__(name) for name in ('reasons', 'shared', 'check', 'test')]
             with contextlib.redirect_stdout(out):
-                run_mode(*tools, mode, made)
+                run_mode(*tools, mode, made, work)
             told[mode] = out.getvalue()
         print('%srow %d done' % (told[mode], number), flush=True)
 

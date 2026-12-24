@@ -21,8 +21,15 @@ WRITE = '[copied] %s: write the hash of the file, or a table with the hash of ea
 KINDS = {'def': 'def {0}(a):\n    kept = a + {1}\n\n    return kept{2}', 'async': 'async def {0}(a):\n    return {1}{2}',
          'wrapped': '@plain\n@plain\ndef {0}(a):\n    return {1}{2}', 'class': 'class {0}:\n    size = {1}{2}\n',
          'constant': '{0} = {1}{2}', 'typed': '{0}: int = {1}{2}', 'pair': '{0}, {0}_twin = {1}{2}, 4',
-         'table': '{0} = [\n    {1}{2},\n    7,\n]'}
-CHANGES = ('nothing', 'head', 'between', 'order', 'ends', 'listed', 'listed', 'above', 'other', 'part gone', 'file gone')
+         'table': '{0} = [\n    {1}{2},\n    7,\n]',
+         'guarded': 'if flag:\n    {0} = {1}{2}\nelse:\n    {0} = 5', 'inner': 'if flag:\n    def {0}(a):\n        return {1}{2}'}
+TOUCHES = {'adds': '{0} += 1', 'defines': 'if flag:\n    def {0}(a):\n        return 2', 'imports': 'from other import {0}',
+           'renames': 'import other as {0}', 'tries': 'try:\n    {0} = 0\nexcept OSError:\n    pass',
+           'loops': 'for {0} in ():\n    pass', 'deletes': 'del {0}', 'calls': '{0}.append(3)', 'fills': '{0}[2] = 3',
+           'catches': 'try:\n    pass\nexcept OSError as {0}:\n    pass',
+           'matches': 'match flag:\n    case {0}:\n        pass', 'packs': 'import {0}.more'}
+CHANGES = ('nothing', 'head', 'between', 'order', 'ends', 'listed', 'listed', 'above', 'other', 'part gone', 'file gone',
+           'touched', 'touched', 'touched', 'beside')
 CUTS = {'no-changed': (TOOL, ' or sum_of(parts[part]) != stated', ''),
         'no-gone': (TOOL, 'if part not in parts or sum_of', 'if part in parts and sum_of'),
         'gone-is-changed': (TOOL, '(CHANGED if part in parts else GONE)', 'CHANGED'),
@@ -38,9 +45,17 @@ CUTS = {'no-changed': (TOOL, ' or sum_of(parts[part]) != stated', ''),
                       "parts[name] = ['\\n'.join(lines[first - 1:node.end_lineno])]"),
         'no-class': (TOOL, 'ast.AsyncFunctionDef, ast.ClassDef)', 'ast.AsyncFunctionDef)'),
         'no-async': (TOOL, 'ast.FunctionDef, ast.AsyncFunctionDef, ', 'ast.FunctionDef, '),
-        'no-typed': (TOOL, '[node.target] if isinstance(node, ast.AnnAssign) else []', '[]'),
-        'no-pair': (TOOL, 'for one in ast.walk(target) if isinstance(one, ast.Name)]\n\n',
-                    'for one in [target] if isinstance(one, ast.Name)]\n\n'),
+        'no-typed': (TOOL, ' else [\n        node.target] if isinstance(node, ast.AnnAssign)', ''),
+        'no-touch': (TOOL, 'names_touched(node) & made', 'names_bound(node) if isinstance(node, (*SHAPES, ast.Assign, ast.AnnAssign)) else ()'),
+        'no-import': (TOOL, 'if isinstance(one, ast.alias) or (', 'if False and isinstance(one, ast.alias) or ('),
+        'no-base': (TOOL, 'or (isinstance(one, (ast.Attribute, ast.Subscript))', 'or (False'),
+        'no-bound': (TOOL, 'in body for name in names_bound(node)}',
+                     'in body if isinstance(node, (*SHAPES, ast.Assign, ast.AnnAssign)) for name in names_bound(node)}'),
+        'no-handler': (TOOL, '(*SHAPES, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)', 'SHAPES'),
+        'every-read': (TOOL, ' and not isinstance(one.ctx, ast.Load)', ''),
+        'no-assign': (TOOL, 'node.targets if isinstance(node, ast.Assign) else ', ''),
+        'no-pair': (TOOL, 'else one.id for place in places_of(node) for one in ast.walk(place)',
+                    'else one.id for place in places_of(node) for one in [place]'),
         'no-closure': (TOOL, 'sorted(closed(reads, wanted))', 'sorted(wanted)'),
         'one-step': (TOOL, ' & set(reads) - found', ' & set(reads) - found if not found - names else set()'),
         'no-lost': (TOOL, '        if lost:', '        if False:'),
@@ -67,7 +82,14 @@ def module(draw, number):
     if next(draw) % 3 == 0 and parts[0]['kind'] == 'constant':
         parts.append({'names': parts[0]['names'], 'text': '%s = %s + 1' % (parts[0]['names'][0], parts[0]['names'][0]),
                       'uses': [], 'kind': 'again'})
+    elif next(draw) % 4 == 0:
+        parts.append(dict(touch(draw, rules.pick(draw, names)), kind='again'))
     return parts
+
+
+def touch(draw, name):
+    way = rules.pick(draw, sorted(TOUCHES))
+    return {'names': [name], 'text': TOUCHES[way].format(name), 'uses': [], 'kind': way}
 
 
 def written(parts, year=2026):
@@ -82,10 +104,10 @@ def text_of(parts, name):
     return '\n'.join(part['text'] for part in parts if name in part['names'])
 
 
-def changed(draw, parts, listed, change):
+def changed(draw, parts, listed, change, reached):
     parts = [dict(part) for part in parts]
     mine = [part for part in parts if listed is None or set(part['names']) & set(listed)]
-    part = rules.pick(draw, mine if change in ('listed', 'above', 'part gone') else
+    part = rules.pick(draw, mine if change in ('listed', 'above', 'part gone', 'beside') else
                       [part for part in parts if part not in mine] or parts)
     if change in ('listed', 'other', 'above'):
         lines = part['text'].split('\n')
@@ -96,6 +118,12 @@ def changed(draw, parts, listed, change):
         parts = [one for one in parts if one['names'] != part['names']]
     if change == 'order' and parts[-1]['kind'] != 'again':
         parts.reverse()
+    if change == 'touched':
+        parts.append(touch(draw, rules.pick(draw, listed or part['names'])))
+    if change == 'beside':
+        text = rules.pick(draw, ('if flag:\n    print(%s)', 'beside = %s.size', 'beside: int = %s.size'))
+        parts.append({'names': ['beside'], 'text': text % part['names'][0], 'uses': [], 'kind': 'beside'})
+        reached.append('a statement beside a part, %s' % text.split(' ')[0])
     return parts
 
 
@@ -114,7 +142,7 @@ def project(draw):
         names = sorted({name for part in parts for name in part['names']})
         listed = None if next(draw) % 3 == 0 else sorted({rules.pick(draw, names) for _ in range(1 + next(draw) % 3)})
         change = rules.pick(draw, CHANGES)
-        after = changed(draw, parts, listed, change)
+        after = changed(draw, parts, listed, change, reached)
         text = written(after, 2027 if change == 'head' else 2026)
         path, whole[name] = '.toolchain/tools/' + name, parts
         text = text.replace('\n\n\n', '\n\n# Between 2 parts.\n\n', 2) if change == 'between' else text
@@ -130,6 +158,7 @@ def project(draw):
             faults = [CHANGED % path]
         want += faults
         reached += ['the change %s of %s' % (change, 'a file' if listed is None else 'parts')]
+        reached += ['a statement that %s a part' % after[-1]['kind']] * (change == 'touched' and listed is not None)
         reached += ['the kind %s' % part['kind'] for part in parts if listed and set(part['names']) & set(listed)]
     wrong = rules.pick(draw, ('', '', '', '7', '{}', '{ one = 3 }'))
     if wrong:
@@ -216,7 +245,7 @@ def main():
     sys.meta_path.insert(0, finder)
     for seed in seeds:
         draw, projects = rules.drawn(seed), []
-        for number in range(24):
+        for number in range(48):
             one = project(draw)
             base = work / ('%d-%d' % (seed, number))
             projects.append(((rules.written(base / 'copy', one[0]), rules.written(base / 'whole', one[3][0])), one))

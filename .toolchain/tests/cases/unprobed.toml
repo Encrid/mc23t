@@ -41,4 +41,7 @@ rows = [
     { name = "an if of wat with a label is a condition", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of a file of a different language: [1-9]"] }, false = "no-wat-if" },
     { name = "a br_if of wat is a condition", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of the form br_if: [1-9]"] }, false = "no-br-if" },
     { name = "a br_table of wat is a condition", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of the form br_table: [1-9]"] }, false = "no-br-table" },
+    { name = "a file that git ignores has no row", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of files that git ignores: [1-9]"] }, false = "no-ignore" },
+    { name = "a source that git ignores makes no header a file of a different language", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of files that git ignores: [1-9]"] }, false = "foreign-ignore" },
+    { name = "a condition between 2 numbers with separators is a condition", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of the form between separators: [1-9]"] }, false = "no-separator" },
 ]

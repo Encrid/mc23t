@@ -4,6 +4,7 @@ The group `unprobed` checks `.toolchain/tools/unprobed.py` and `headers_probed` 
 
 The case is a rule case and a table: `.toolchain/tests/data/unprobed/unprobed_rule.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.
 For each seed, it makes 24 projects in the folder of the case. A project has up to 6 headers in `include`, files in `src` for 3 targets, and 4 test sources.
+The first 2 projects are repositories of git. They also have sources in `src/built`, an object and a header that `.gitignore` names, and 1 object that git tracks.
 Each file draws a form: 1 of the conditions, or a text that only looks like one, such as a comment or a `#define`. A file includes up to 2 headers, and can have an include that the scan cannot read.
 Up to 6 artifacts of 4 kinds compile some of these files. An artifact can have a target of its own.
 
@@ -32,6 +33,9 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `no-rows` | No file has a row. |
 | `no-include` | The files of `include` are not read. |
 | `no-elsewhere` | Each file with no probe is a fault. |
+| `no-ignore` | A file that git ignores is read. |
+| `foreign-ignore` | The includes of a source that git ignores are read. |
+| `no-separator` | The separator `'` of a number starts a character constant. |
 | `no-foreign` | A file that is not C is not of a different language. |
 | `no-foreign-header` | A header is never of a different language. |
 | `one-foreign-header` | Only the headers that the file itself includes count. |
