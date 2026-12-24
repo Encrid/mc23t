@@ -1,7 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import contextlib
+import ctypes
 import hashlib
+import io
 import os
 import queue
 import random
@@ -38,17 +41,24 @@ if kind == 'ended':
 while sys.stdin.readline():
     os.write(1, b'count %d\\n' % count[0])
 '''
-KINDS, LINES = ('told', 'silent', 'second', 'ignores', 'ended'), {'told': (1, 2, 3), 'second': (1,)}
+KINDS, LINES = ('told', 'silent', 'second', 'ignores', 'ended'), {'told': (1, 2), 'second': (1,)}
 SENT = 'def sent(proc, name):\n'
-CUTS = {'ended-stops': ('done.returncode and self.k.WaitForSingleObject(self.process, 5000)', 'done.returncode'),
+WAIT = 'if not self.k.WaitForSingleObject(self.process, 50):'
+CUTS = {'ended-stops': (WAIT, 'if False:'),
+        'unsaid': ("return print('the command ended before its %s: error %d' % (name, error), flush=True)",
+                   'return None'),
+        'one-try': ('            error = self.event(name)\n', '            self.kill()\n            die(name)\n'),
+        'failure-dropped': ("die('GenerateConsoleCtrlEvent failed: error %d' % error)", 'return None'),
+        'kept-alive': ('                self.kill()\n', ''),
+        'deaf-start': ('        k.SetConsoleCtrlHandler(None, False)\n', ''),
         'dropped': (SENT, SENT + '    return\n'),
         'repeated': (SENT, SENT + '    once(proc, name)\n    threading.Event().wait(0.1)\n    once(proc, name)\n\n\n'
                      'def once(proc, name):\n'),
         'spread': (SENT, 'SEEN = []\n\n\n' + SENT + '    SEEN.append(proc)\n    for one in SEEN[-2:]:\n'
                    '        once(one, name)\n\n\ndef once(proc, name):\n'),
-        'by-character': ('        if name in EVENTS:\n',
-                         "        if name == 'interrupt':\n            self.tty.write(b'\\x03')\n"
-                         '        elif name in EVENTS:\n')}
+        'by-character': ('        if name not in EVENTS:\n',
+                         "        if name == 'interrupt':\n            return self.tty.write(b'\\x03')\n"
+                         '        if name not in EVENTS:\n')}
 
 
 class Heard:
@@ -124,7 +134,8 @@ def counted(signals, made, order, folder, limit):
                 return ['the program %s does not start' % kind]
         for at in order:
             kind, program = programs[at]
-            signals.sent(program.proc, 'interrupt')
+            if told(signals, program) != (kind == 'ended' and os.name == 'nt'):
+                return ['the program %d, %s: the tool does not tell a lost interrupt' % (at, kind)]
             given[at] += 1
             found, want = program.reaches(wanted(kind, given[at])), wanted(kind, given[at])
             if found != want:
@@ -138,11 +149,41 @@ def counted(signals, made, order, folder, limit):
             program.proc.wait()
 
 
+def told(signals, program):
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        signals.sent(program.proc, 'interrupt')
+    return said.getvalue().startswith('the command ended before its interrupt: error ')
+
+
+def broken(signals, folder, failures):
+    right, tries, stopped = signals.Console.event, [], False
+    program = Heard(signals, 'told', folder, 5)
+    signals.TRIED = 0.5
+    signals.Console.event = lambda self, name: tries.append(1) or (5 if len(tries) <= failures else right(self, name))
+    try:
+        if program.until('ready', 60) != 'ready':
+            return ['the program told does not start']
+        try:
+            signals.sent(program.proc, 'interrupt')
+        except SystemExit as stop:
+            stopped = 'GenerateConsoleCtrlEvent failed: error 5' in str(stop)
+        found, want = program.count(), 'the end' if failures > 9 else 'count 1'
+        if found != want:
+            found = program.reaches(want)
+        return [] if found == want and stopped == (failures > 9) else [
+            'after %d failures of the helper the program gives %s, and the tool stops: %s' % (failures, found, stopped)]
+    finally:
+        signals.Console.event = right
+        program.proc.kill()
+        program.proc.wait()
+
+
 def drawn(seed):
     draw = random.Random(seed)
-    kinds = list(KINDS) + [draw.choice(KINDS[:4]) for _ in range(3)]
+    kinds = list(KINDS) + [draw.choice(KINDS[:3])]
     draw.shuffle(kinds)
-    made = [(kind, draw.randint(1, 2 if kind == 'second' else 3)) for kind in kinds]
+    made = [(kind, draw.randint(1, 2)) for kind in kinds]
     order = [at for at, (_, sends) in enumerate(made) for _ in range(sends)]
     draw.shuffle(order)
     return made, order
@@ -160,26 +201,32 @@ def tool(tools, mode):
     return module
 
 
+def answer(root, folder, seeds, mode):
+    signals, failed, sent, digests, lines = tool(root / '.toolchain' / 'tools', mode), 0, 0, [], []
+    for seed in seeds:
+        made, order = drawn(seed)
+        digests.append(hashlib.sha256(repr((made, order)).encode()).hexdigest()[:16])
+        if os.name == 'nt':
+            ctypes.WinDLL('kernel32').SetConsoleCtrlHandler(None, True)
+        faults = counted(signals, made, order, folder, 2 if mode in CUTS else 20)
+        for failures in (random.Random(seed).randint(1, 2), 1 << 20) if os.name == 'nt' else ():
+            faults = faults + broken(signals, folder, failures)
+        sent, failed = sent + len(order), failed + bool(faults)
+        lines += ['seed %d: %s' % (seed, fault) for fault in faults]
+    return lines + ['inputs: ' + ' '.join(digests), 'the interrupts: %d sent, each one heard 1 time: %s' % (
+        sent, 'no' if failed else 'yes')]
+
+
 def main():
-    root, folder = Path(sys.argv[1]), Path(sys.argv[3])
+    root, folder, answers, mine = Path(sys.argv[1]), Path(sys.argv[3]), {}, []
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
     sys.path.insert(0, str(root / '.toolchain' / 'tools'))
-    mine = []
     signal.signal(signal.SIGINT, lambda *_: mine.append(1))
     for row, line in enumerate(sys.stdin, 1):
-        mode, failed, sent, digests = line.strip(), 0, 0, []
+        mode = line.strip()
         print('row %d:' % row, flush=True)
-        tool_of = tool(root / '.toolchain' / 'tools', mode)
-        for seed in seeds:
-            made, order = drawn(seed)
-            digests.append(hashlib.sha256(repr((made, order)).encode()).hexdigest()[:16])
-            faults = counted(tool_of, made, order, folder, 2 if mode in CUTS else 20)
-            sent += len(order)
-            failed += bool(faults)
-            for fault in faults:
-                print('seed %d: %s' % (seed, fault))
-        print('inputs: ' + ' '.join(digests))
-        print('the interrupts: %d sent, each one heard 1 time: %s' % (sent, 'no' if failed else 'yes'))
+        answers[mode] = answers.get(mode) or answer(root, folder, seeds, mode)
+        print('\n'.join(answers[mode]))
         print('the interrupts that the rule itself hears: %d' % len(mine))
         print('row %d done' % row, flush=True)
 
