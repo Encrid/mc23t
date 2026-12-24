@@ -418,6 +418,10 @@ def made_false(case):
     return merged
 
 
+def run_of(case, broken):
+    return made_false(case) if broken else {key: value for key, value in case.items() if key != 'false'}
+
+
 def flipped_of(broken, at):
     return at in broken if isinstance(broken, frozenset) else bool(broken)
 
@@ -1157,7 +1161,8 @@ def needed_only(config, values, uses, shipped=False):
 
 def cases_of(config, values, args):
     groups = groups_of(config, values, config.get('test', {}).get('cases', 'tests/cases'))
-    return [case for _, cases in (chosen_groups(config, groups, args) if groups else []) for case in cases]
+    return [run_of(case, args.broken) for _, cases in (chosen_groups(config, groups, args) if groups else [])
+            for case in cases]
 
 
 def cased(path):
@@ -1302,7 +1307,7 @@ def built_of(args):
 
 def failing_of(args, config, values, groups, both=False):
     uses = [use for _, cases in groups for case in cases
-            for use in ((case, made_false(case)) if both else (made_false(case) if args.broken else case,))]
+            for use in ((case, made_false(case)) if both else (run_of(case, args.broken),))]
     if not any(use.get('fail') or use.get('sweep') or use.get('hold') for use in uses):
         return None
     wider = copy.copy(args)

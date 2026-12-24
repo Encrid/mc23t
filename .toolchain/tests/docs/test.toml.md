@@ -342,6 +342,7 @@ The reach is the count of the picks that only a later `-k` makes, of the names o
 | a search by the name of the file only breaks the build rule | `stem`: `needed_only` finds an artifact only by the name of its file, so the case of `pt` finds no artifact. | `built`. |
 | a keep by the file name of an artifact that is not a program breaks the build rule | `twin`: `needed_only` keeps each artifact whose name is the file name of an artifact that is not a program, as it did. It keeps the dropped program `pd` with the file `pd`. | `built`. |
 | a search by the last output in a text only breaks the build rule | `last-output`: `stems` gives only the last name in a text, as it did. The case of `pu` names 2 outputs in 1 text, and `pu` is the first. | `built`. |
+| a true run that builds the programs of the false variants breaks the build rule | `false-named`: `run_of` also gives the false variant to a true run, as it did. Only the false variant of the first case names the program `pf`. | `built`. |
 | a case of the kept groups is picked if one of the -k is in its name | The pick rule holds in each seed, and each of its 3 reaches is 1 or more. | `first`. |
 | a pick by the first -k only breaks the pick rule | `first`: `chosen` reads only the first `-k`. | `picks`. |
 | a -k that keeps only its last value breaks the pick rule | `stored`: `options` reads `-k` with no `append`, as it did. | `picks`. |

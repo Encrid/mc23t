@@ -1305,6 +1305,7 @@ rows = [
     { name = "a search by the name of the file only breaks the build rule", in = "stem", claims = { line = ["the build rule fails: yes"] }, false = "built" },
     { name = "a keep by the file name of an artifact that is not a program breaks the build rule", in = "twin", claims = { line = ["the build rule fails: yes"] }, false = "built" },
     { name = "a search by the last output in a text only breaks the build rule", in = "last-output", claims = { line = ["the build rule fails: yes"] }, false = "built" },
+    { name = "a true run that builds the programs of the false variants breaks the build rule", in = "false-named", claims = { line = ["the build rule fails: yes"] }, false = "built" },
     { name = "a case of the kept groups is picked if one of the -k is in its name", in = "picks", claims = { line = ["the pick rule fails: no"], matches = ["the pick rule: [0-9]+ seeds, 0 fail", "the reach of picks that only a later -k makes: [1-9][0-9]*", "the reach of names outside the named groups that a -k holds: [1-9][0-9]*", "the reach of -k that no name holds: [1-9][0-9]*"] }, false = "first" },
     { name = "a pick by the first -k only breaks the pick rule", in = "first", claims = { line = ["the pick rule fails: yes"] }, false = "picks" },
     { name = "a -k that keeps only its last value breaks the pick rule", in = "stored", claims = { line = ["the pick rule fails: yes"] }, false = "picks" },
