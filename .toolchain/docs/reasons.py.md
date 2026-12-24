@@ -22,7 +22,7 @@ The `catches` of a row is its own text, or the text of its case. `reasons.py` ca
 ## The cases of the toolchain
 
 Only the repository `mc23t` has the folder `.toolchain/tests`. There, `reasons.py` also reads `.toolchain/tests/cases`.
-The numbers of these cases are in `[test]` of `.toolchain/tests/settings.toml`, and not in the settings that a project takes over. With no such file, each number is 0.
+The numbers of these cases are in `[test]` of the file `settings.toml` of that folder, and not in the settings that a project takes over. With no such file, each number is 0.
 
 ## The output
 
@@ -50,7 +50,7 @@ For a number of the toolchain, `.toolchain/tests/settings.toml: ` comes before `
 ## The range
 
 With `--commits <range>`, `reasons.py` reads each commit that changes a file of these numbers.
-These files are `.toolchain/project.toml`, the files of `.toolchain/config`, and `.toolchain/tests/settings.toml`.
+These files are `.toolchain/project.toml`, the files of `.toolchain/config`, and `settings.toml` of `.toolchain/tests`.
 It compares each number in the commit with the number in its first parent. No key counts as 0.
 
 A commit can state any number that the `reasons.py` of its parent does not know. Thus the commit that brings `reasons.py` into a project also states the first numbers.
@@ -61,7 +61,7 @@ A commit can state any number that the `reasons.py` of its parent does not know.
 | Function | Result |
 | --- | --- |
 | `names_seeds(given, claims)` | Tells if the text `given` holds `--seeds <count>`, and a claim names the seeds and this count. |
-| `reason_of(case, row, rows)` | Gives the reason of a row: `RULE`, `SEEDED` for a rule with no claim of its inputs, a kind, `BARE` for `whole` with no `catches`, or `None`. |
+| `reason_of(case, row, rows)` | Gives the reason of a row: `RULE`, `SEEDED`, a kind, `BARE` or `None`. `SEEDED` is a rule with no claim of its inputs. `BARE` is `whole` with no `catches`. |
 | `largest(rows)` | Gives the `<files>` of the rows. |
 | `number_faults(rows, key, stated, mark)` | Gives the faults of the rows of 1 key, with its number or `None`. `mark` is the text before `[test]`. |
 | `row_faults(found, stated, mark)` | Gives the faults of all rows of a folder, with the table `[test]` of its settings. |

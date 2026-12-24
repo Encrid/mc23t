@@ -24,6 +24,7 @@ from shared import HERE, die, expanded, split_top
 TOPS = ('src/', 'include/')
 RUNTIME = (HERE / '.toolchain' / 'runtime').as_posix()
 TESTED = ('program', 'library', 'archive')
+EVERY = 'every kind'
 KEPT = TOPS + ('tests/',)
 DECLARED = ('FunctionDecl', 'VarDecl', 'TypedefDecl')
 SLIM = ('id', 'kind', 'name', 'type', 'isImplicit', 'loc', 'range')
@@ -222,7 +223,8 @@ def dumped_rows(config, values, tests):
         kind, mine = build.planned(config, values, artifact)
         if 'each' not in kind:
             continue
-        tops = ('src/', 'tests/') if tests and artifact['kind'] in TESTED else ('src/',)
+        tops = ('src/', 'tests/') if tests and (tests == EVERY or artifact['kind'] in TESTED) \
+            else ('src/',)
         rows.append((artifact, kind, mine, [source for source in mine['sources']
                                             if source.startswith(tops) and source.endswith('.c')]))
     return rows
@@ -434,9 +436,10 @@ def dumps(root, jobs, width, folder, use):
     return keys, results
 
 
-def each(config, values, use, tests=False, ships=None):
+def each(config, values, use, tests=False, ships=None, picked=None):
     root, shipped = Path(values['root']), set()
-    jobs = list(dump_jobs(config, values, tests, shipped).items())
+    jobs = [job for job in dump_jobs(config, values, tests, shipped).items()
+            if picked is None or picked(job[0][0], job[1][0])]
     if ships is not None:
         ships += [job in shipped for job, _ in jobs]
     keys, trees = dumps(root, [(source, command) for (source, _), (command, _) in jobs], values['jobs'],

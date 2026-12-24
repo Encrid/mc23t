@@ -1173,7 +1173,8 @@ def measured(args):
     hits.write_bytes(bytes(branches.parts(probes)[1]))
     os.environ['C23_BRANCHES'] = str(hits)
     swept(values, test(config, values, outputs, groups, False, False, 1, workers=workers_of(args, config)))
-    excepted = scoped_exemptions(args, config.get('branches', {}).get('exception', []), 'path', probes)
+    excepted = scoped_exemptions(args, config.get('branches', {}).get('exception', []), 'path',
+                                 [*probes, *gaps])
     if args.group:
         print('branches: measured the code of the groups %s' % ', '.join(args.group))
     branches.report_branches(probes, gaps, hits, excepted, values['system'], named)

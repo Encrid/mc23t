@@ -7,6 +7,7 @@ import cuts
 import exceptions
 import fail
 import rewrite
+import unprobed
 from shared import die, part_of
 
 DECIDED = {'IfStmt': 0, 'WhileStmt': 0, 'DoStmt': 1, 'ConditionalOperator': 0, 'ForStmt': 2}
@@ -321,30 +322,43 @@ def cut_files_of(config, root):
     return files
 
 
+def gathered(found, probings, only=None):
+    for probing in probings:
+        for name, tables in found.items():
+            for path, table in getattr(probing, name).items():
+                if only is None or path in only:
+                    tables.setdefault(path, type(table)()).update(table)
+
+
+def headers_probed(config, values, found, cut_files):
+    root = Path(values['root'])
+    missing = unprobed.conditioned(root).difference(*found.values())
+    headers = {path for path in missing if path.endswith('.h')}
+    if headers:
+        gathered(found, [probing for probing, _ in rewrite.each(
+            config, values, lambda top, path, tree: walked(top, path, tree, cut_files), tests=rewrite.EVERY,
+            picked=unprobed.tests_reading(root, headers))], headers)
+    return unprobed.rows_of(config, values, missing.difference(*found.values()))
+
+
 def probed(config, values, named=(), claimed=None):
     calls, root, ships = fail.failing_calls(config, values), Path(values['root']), []
-    edits, skips, outers, decided, cut_files = {}, {}, {}, {}, cut_files_of(config, root)
+    found, outers, cut_files = {'edits': {}, 'skips': {}, 'decided': {}}, {}, cut_files_of(config, root)
     trees = rewrite.each(config, values, lambda top, path, tree: (walked(top, path, tree, cut_files),
                                                                   rewrite.found(top, path, tree, calls)), ships=ships)
     _, left = cuts.left_out([(probing.cuts, one) for ((probing, _), _), one in zip(trees, ships)]) \
         if cut_files else ({}, {})
-    for (probing, _), _ in trees:
-        for path, table in probing.edits.items():
-            edits.setdefault(path, {}).update(table)
-        for path, table in probing.skips.items():
-            skips.setdefault(path, {}).update(table)
-        for path, spots in probing.decided.items():
-            decided.setdefault(path, set()).update(spots)
-    for (name, used, declared, _), named_parts in rewrite.united([(found, named_parts) for (_, found),
+    gathered(found, [probing for (probing, _), _ in trees])
+    found['unprobed'] = headers_probed(config, values, found, cut_files)
+    for (name, used, declared, _), named_parts in rewrite.united([(one, named_parts) for (_, one),
                                                                   named_parts in trees]):
         outers[name] = fail.layer((root / name).read_bytes(), used, declared, calls, named_parts, Path(name).as_posix())
-    edits = {path: table for path, table in edits.items() if gets_probes(config, path, named, claimed)}
-    skips = {path: table for path, table in skips.items() if gets_probes(config, path, named, claimed)}
-    decided = {path: spots for path, spots in decided.items() if gets_probes(config, path, named, claimed)}
+    edits, skips, decided, missing = [{path: table for path, table in tables.items()
+                                       if gets_probes(config, path, named, claimed)} for tables in found.values()]
     probes, gaps = written(root, rewrite.new_tree(values, 'branches'), edits, skips, outers, decided)
     for path, rows in probes.items():
         mark_cuts(rows, edits[path], left.get(path, {}))
-    return probes, gaps
+    return probes, {**gaps, **missing}
 
 
 def mark_cuts(rows, edits, left):
@@ -394,11 +408,12 @@ MACRO = 'is in a macro, and is not measured'
 
 
 def sided(side, said):
-    return OUTCOMES.get(side) == said or (side == 'macro' and said.endswith(MACRO))
+    return OUTCOMES.get(side) == said or (side == 'macro' and said.endswith(MACRO)) \
+        or (side == 'file' and said == unprobed.SAYS)
 
 
 def matched(entry, system, name, line, col, said):
-    whole = entry.get('side') == 'macro' and 'line' not in entry and 'col' not in entry
+    whole = entry.get('side') in ('macro', 'file') and 'line' not in entry and 'col' not in entry
     return ((whole or (entry.get('line') == line and entry.get('col') == col)) and sided(entry.get('side'), said)
             and exceptions.is_path(entry, name) and exceptions.is_system(entry, system))
 
@@ -423,7 +438,7 @@ def outcomes_of(probes, hits):
     return outcomes, every, cut
 
 
-def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
+def said_first(gaps, named):
     if named:
         print('branches: measured parts %s' % ', '.join(named))
     decided = sorted((name, row['line'], row['col']) for name, rows in gaps.items() for row in rows
@@ -432,12 +447,18 @@ def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
         print('%s:%d:%d: the build decides this condition, so it has no probe' % spot)
     if decided:
         print('branches: conditions with no probe, because the build decides them: %d' % len(decided))
+    unprobed.tell(gaps)
+
+
+def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
+    said_first(gaps, named)
     outcomes, every, cut = outcomes_of(probes, hits)
     if cut:
         print('branches: branches left out, because the shipped build turns their cut off: %d' % cut)
     total = len(every)
-    gapped = [(name, row['line'], row['col'], 'this %s %s' % (row['kind'], MACRO))
-              for name, rows in gaps.items() for row in rows if row['kind'] != DECIDES]
+    gapped = [(name, row['line'], row['col'], unprobed.SAYS if row['kind'] == unprobed.UNPROBED
+               else 'this %s %s' % (row['kind'], MACRO))
+              for name, rows in gaps.items() for row in rows if row['kind'] not in (DECIDES, unprobed.ELSEWHERE)]
     listed, wrong = exceptions.listed(excepted, 'branches', ('branches',))
     missed = [fault for fault in outcomes if not excused(listed, system, *fault)]
     macros = [fault for fault in gapped if not excused(listed, system, *fault)]
@@ -447,10 +468,12 @@ def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
             exceptions.used(entry)
     stale = wrong + exceptions.stale(listed, system)
     for fault in sorted(missed + macros):
-        print('%s:%d:%d: %s' % fault)
+        print('%s: %s' % (fault[0], fault[3]) if fault[3] == unprobed.SAYS else '%s:%d:%d: %s' % fault)
     for fault in stale:
         print(fault)
     print('branches: %d branches, %d reached%s'
           % (total, total - len(outcomes), ', %d exempt' % exempt if exempt else ''))
     if missed or macros or stale:
-        die('branches not reached: %d; branches not measured: %d' % (len(missed), len(macros)))
+        whole = sum(fault[3] == unprobed.SAYS for fault in macros)
+        die('branches not reached: %d; branches not measured: %d%s' % (
+            len(missed), len(macros) - whole, '; files with no probe: %d' % whole if whole else ''))
