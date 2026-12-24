@@ -349,6 +349,12 @@ def named_files(steps, mine, root, out, given):
     return list(dict.fromkeys(found))
 
 
+def always_of(artifact, kind):
+    if not isinstance(kind.get('always', False), bool):
+        die('the kind %s states always = %r, and it must be true or false' % (artifact['kind'], kind['always']))
+    return kind.get('always', False)
+
+
 def artifact_step(plan, index, makers, values, staging, memo):
     artifact, kind, mine, spec = plan
     root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
@@ -373,6 +379,8 @@ def artifact_step(plan, index, makers, values, staging, memo):
     args += [arg('input', path) for path in dict.fromkeys(named) if path not in given]
     args += [arg('text', 'unlinked' if missing else 'steps'), arg('output', Path(mine['output']).name)]
     step = {'name': 'a%d' % index, 'program': Path(sys.executable).as_posix(), 'cwd': root.as_posix(), 'args': args}
+    if always_of(artifact, kind):
+        step['always'] = True
     if not missing:
         place = Path(mine['output']).resolve().relative_to(out).as_posix()
         step['install'] = STAGE + '/' + place if staging else place

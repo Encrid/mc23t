@@ -12,6 +12,10 @@ pub fn build(b: *std.Build) void {
     for (graph.object.get("steps").?.array.items) |step| {
         const name = step.object.get("name").?.string;
         const run = b.addSystemCommand(&.{step.object.get("program").?.string});
+        run.has_side_effects = step.object.contains("always");
+        if (run.has_side_effects) {
+            run.expectExitCode(0);
+        }
         run.setCwd(.{ .cwd_relative = step.object.get("cwd").?.string });
         for (step.object.get("args").?.array.items) |arg| {
             const kind = arg.object.get("kind").?.string;
@@ -27,6 +31,7 @@ pub fn build(b: *std.Build) void {
                 run.addPrefixedFileArg(prefix, made.get(value).?);
             } else if (std.mem.eql(u8, kind, "folder")) {
                 run.addPrefixedDirectoryArg(prefix, made.get(value).?.dirname());
+                run.addFileInput(made.get(value).?);
             } else if (std.mem.eql(u8, kind, "output")) {
                 made.put(name, run.addPrefixedOutputFileArg(prefix, value)) catch @panic("out of memory");
             } else if (std.mem.eql(u8, kind, "deps")) {
