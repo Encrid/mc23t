@@ -1,16 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-import hashlib
 import sys
 import tomllib
-import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import checks
 import line_rule
+import objects
 import rules
 
 TOOL, CHECK = '.toolchain/tools/commits.py', '.toolchain/tools/check.py'
@@ -33,33 +32,6 @@ SETTINGS, NAMES = '[project]\ntargets = ["x86_64-linux-gnu"]\n', ('dev', 'main')
 # The first projects have a form of their own, because few drawn projects have it.
 KINDS = {0: 'an outer repository', 1: 'no commit', 2: 'no git'}
 PLACES = {3: 'none', 4: 'local', 5: 'local', 6: 'both', 7: 'both'}
-WHO = 'c23 <c23@example.com> %d +0000'
-
-
-class Repository:
-    # The files of a repository that no git makes: its objects and its references. A commit knows all commits before it.
-    def __init__(self):
-        self.files, self.commits, self.refs = {'.git/refs/tags/none': '', '.git/HEAD': 'ref: refs/heads/topic\n'}, [], {}
-        self.tree = self.kept('tree', b'')
-
-    def kept(self, kind, data):
-        whole = ('%s %d\0' % (kind, len(data))).encode() + data
-        name = hashlib.sha1(whole).hexdigest()
-        self.files['.git/objects/%s/%s' % (name[:2], name[2:])] = zlib.compress(whole)
-        return name
-
-    def commit(self, message, *parents):
-        at = 1700000000 + len(self.commits)
-        lines = ['tree ' + self.tree, *('parent ' + self.commits[one][0] for one in parents),
-                 'author ' + WHO % at, 'committer ' + WHO % at, '', message + '\n']
-        before = set().union(*(self.commits[one][2] for one in parents)) | {len(self.commits)}
-        self.commits.append((self.kept('commit', '\n'.join(lines).encode('utf-8')), message, before))
-        return len(self.commits) - 1
-
-    def ref(self, name, commit):
-        self.refs[name] = commit
-        folder = 'remotes' if name.startswith('origin/') else 'heads'
-        self.files['.git/refs/%s/%s' % (folder, name)] = self.commits[commit][0] + '\n'
 
 
 def text(draw):
@@ -119,7 +91,7 @@ def own(repo, head, reached):
 def project(draw, number):
     files, reached = {'.toolchain/project.toml': SETTINGS}, []
     kind = KINDS.get(number, 'commits')
-    repo, more, env, checked = Repository(), [], {}, []
+    repo, more, env, checked = objects.Repository(), [], {}, []
     if kind != 'no commit':
         head, last, old = history(draw, repo, number, reached)
         placed(draw, repo, last, old, PLACES.get(number), reached)
