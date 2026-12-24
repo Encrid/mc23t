@@ -37,7 +37,7 @@ If that file no longer holds the text of the cut, it writes `the cut <mode> find
 `rules.py` makes the projects of a class 1 time in each process, and computes a class 1 time for each cut. Thus the rows with the input of 1 class share 1 run.
 For each seed, a class makes its inputs with xorshift, and compares the result of `content.py` with a model of the rule.
 It writes `seed <n>: <rule>: <fault>` for each fault of a generated input, and `the forced <class>: <fault>` for each fault of a forced input.
-Then it writes `the reach of <kind>: <n>` for each kind (the count of the inputs that hold the kind), `the forced <class>: <n> faults` for a class with forced inputs, and `the <class>: <n> seeds, <n> fail`.
+Then it writes `the reach of <kind>: <n>` for each kind (the count of the inputs that hold the kind), `the forced <class>: <n> faults` for a class with forced inputs, and `the <class>: <n> seeds, <n> fail`. It also writes the line `inputs:`.
 A row claims 0 faults, and a reach of 1 or more for each kind of its class.
 
 | Class | Inputs | Rule | Kinds |

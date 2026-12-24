@@ -11,6 +11,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'keys'))
 import oracle
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 # The rule of the key of a compile: for a drawn project of sources, headers, macros and -D flags, and a drawn copy
 # of it in a tree with a changed source, and in half of the seeds a changed header too, the command that shaped of
 # build.py gives each source preprocesses to the same text as the whole command: each -D of the artifact, and the
@@ -105,6 +109,7 @@ def preprocessed(store, jobs, memo):
 
 def checked(build, scan, store, home, seed, memo, counts):
     zig, (defines, tree) = store['zig'], drawn(seed, home)
+    digests.seen(defines, digests.files_of(home), folder=home)
     plain = ['src/c%d.c' % n for n in range(COUNT)]
     clean = {'root': home.as_posix(), 'sources': plain, 'plain': plain, 'include': ['-Iinclude'],
              'plain_include': ['-Iinclude'], 'flags': [], 'defines': defines, 'inputs': [], 'zig': zig}
@@ -170,9 +175,12 @@ def main():
         scan.macro_used, build.changed_in, scan.system_read, build.shaped, build.reach = kept
         cut(build, scan, mode)
         counts, failed, failing = {'drops': 0, 'moves': 0, 'system': 0, 'fed': 0, 'given': 0}, [], 0
+        given = []
         for seed in seeds:
             found = checked(build, scan, store, work / 'shape' / str(seed), seed, memo, counts)
+            given.append(digests.taken())
             failed, failing = failed + found, failing + bool(found)
+        print(digests.line_of(given))
         for one in failed[:3]:
             print(one)
         print('the shape rule, %s: %d seeds, %d fail in %d seeds, reach: %d drops, %d moves, %d system keeps, %d fed, '

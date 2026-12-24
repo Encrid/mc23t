@@ -7,6 +7,10 @@ import io
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 WRITERS = ('say', 'warn', 'note')
 WORDS = ('the', 'file', 'is', 'gone', 'not', 'there', 'name', 'part', '=', '"q"',
@@ -299,6 +303,7 @@ def answer(space, made, reach, seeds):
             print('seed %d: the messages: %s' % (seed, found))
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
+    print(digests.by_seed(seeds, [one[:2] for one in made]))
     print('the messages: %d seeds, %d fail' % (len(seeds), len(failed)))
 
 if __name__ == '__main__':

@@ -2,7 +2,7 @@
 name = "for each generated project and each generated graph of made inputs, calls.py gives the faults of C4 and A6, and the dumps build the stated makers"
 run = ["{python}", "{root}/.toolchain/tests/data/calls/rules.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a function that calls itself gives the fault of C4 at its line", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of self: [1-9][0-9]*"] }, false = "no-self" },
     { name = "functions that call each other each give the fault of C4, through the others", in = "kept", claims = { matches = ["the graph: [0-9]+ seeds, 0 fail", "the made inputs: [0-9]+ seeds, 0 fail", "the reach of mutual: [1-9][0-9]*"] }, false = "no-mutual" },
@@ -48,5 +48,6 @@ false = { folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/grap
 name = "a made input of the dumps that does not compile stops the dumps, and says so"
 run = ["{python}", "{root}/.toolchain/tools/calls.py", "--root", "{case}/p", "--out", "{case}/out"]
 folders = { "{case}/p/.toolchain" = [".toolchain/tests/data/build/graph/cut_broken/.toolchain/project.toml"], "{case}/p/src" = [".toolchain/tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h", ".toolchain/tests/data/build/graph/cut_broken/data/bad.c"] }
+kind = "message"
 claims = { status = 1, has = ["the build of a made input of the dumps stopped: cut.h, bad"] }
 false = { folders = { "{case}/p/data" = [".toolchain/tests/data/build/graph/cut/data/cut.h", ".toolchain/tests/data/build/graph/cut_broken/fixed/bad.c"] } }

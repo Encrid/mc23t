@@ -86,7 +86,7 @@ For each seed, `[build] cache` also has 1 of 4 values, and `os.path.realpath` gi
 A written repository is a folder with `.git/HEAD`, `.git/objects` and `.git/refs`, as `git init` is slow.
 `ours` runs with a stand-in of `repository` that gives false, so it walks the folder as with no git.
 The first tree of each seed also has a file whose name is not ASCII. `ours` then runs again on a written repository there, and gives each file but the tests.
-The mode `git-names` reads the names of git as Latin-1. The classes `walk` and `prepared` have tables of their own, which also claim 1 digest of the trees or of the setting of each seed.
+The mode `git-names` reads the names of git as Latin-1. The classes `walk` and `prepared` have tables of their own. Each class also writes the line `inputs:`.
 
 ## The configuration and the other functions
 

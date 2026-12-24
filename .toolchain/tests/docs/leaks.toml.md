@@ -11,7 +11,7 @@ It runs the code of the tool on each input in the process of `rules.py`. Thus it
 It writes `seed <n>: the <rule>: <fault>` for each generated input that breaks the rule, and `the forced inputs: <fault>` for each forced input.
 A stop of the rule itself on an input is a fault of that input, so the next rows still run.
 
-Then it writes `the <rule>: <n> seeds, <n> fail`, `the forced inputs: <n>, <n> fail`, and `the reach of <kind>: <n>` for each kind of input that it checked.
+Then it writes `the <rule>: <n> seeds, <n> fail`, `the forced inputs: <n>, <n> fail`, and `the reach of <kind>: <n>` for each kind of input that it checked. It also writes the line `inputs:`.
 Each kind of reach counts the inputs that its cut changes. A row claims 0 faults, and a reach of 1 or more for the kind of its cut.
 Thus a cut that the inputs do not reach fails its row too.
 The rule writes `the cut <mode> finds no text of <tool> to change` if the tool no longer holds that part. Then the false row passes, and `test --break` names it.

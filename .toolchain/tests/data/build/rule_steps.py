@@ -6,6 +6,8 @@ from pathlib import Path
 
 from rule_base import drawn, early, pick, report, stopped
 
+import digests
+
 RULE = 'the steps'
 CUTS = {'no-contains': ('build', "if 'contains' in step and", 'if False and'),
         'no-section': ('build', "if 'section' in step and not unstamped:", 'if False:'),
@@ -166,13 +168,18 @@ def checked(shared, build, seeds, work, mode):
     stop = early(RULE, mode, lines, KINDS, len(forced()) + len(numbers))
     if stop:
         return stop
+    given = []
+    digests.SEEN.clear()
     for seed in seeds:
         draw = drawn(seed)
         for _ in range(12):
             count += 1
-            found, kinds = faults_of(build, made(draw), root, work / ('k%d' % count))
-            more, leb_kinds = leb_faults(build, pick(draw, [next(draw) % 128, 128, next(draw) % (1 << 40)]))
+            one, n = made(draw), pick(draw, [next(draw) % 128, 128, next(draw) % (1 << 40)])
+            digests.seen(one, n)
+            found, kinds = faults_of(build, one, root, work / ('k%d' % count))
+            more, leb_kinds = leb_faults(build, n)
             faults.setdefault(seed, []).extend(found + more)
             for kind in kinds | leb_kinds:
                 reach[kind] = reach.get(kind, 0) + 1
-    return report(RULE, seeds, faults, lines, reach, KINDS, len(forced()) + len(numbers))
+        given.append(digests.taken())
+    return report(RULE, seeds, faults, lines, reach, KINDS, len(forced()) + len(numbers), given)

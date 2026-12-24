@@ -14,6 +14,10 @@ import urllib.error
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 WORDS = ('alpha', 'beta', 'gamma', 'delta', '', 'zeta')
 NAMES = ('run', 'tool', 'lib/core', 'note.txt', 'a b.txt', 'bin/x')
@@ -318,6 +322,7 @@ def patch_sample(draw):
 
 def patches(space, draw, where, number):
     tree, patch, files, (wrong, fault), kinds = patch_sample(draw)
+    digests.seen(files, wrong, fault, patch.read_bytes())
     _, stop, _, _ = called(space['patched'], tree, patch)
     faults, want = [], None
     if wrong is not None:
@@ -446,6 +451,7 @@ def sources(space, draw, where, number):
     state = prior(draw, sample, kinds, forced)
     fetching = forced is not None or next(draw) % 4 != 0
     kinds |= source_kinds(sample, state, fetching, config['source'][0]['patches'])
+    digests.seen(config['source'], sample['files'], sample['stamp'], state, fetching, folder=where)
     before = tree_of(sample['into'])
     _, stop, _, _ = called(space['sources'], config, values, fetching)
     want, tree = source_want(sample, state, fetching)
@@ -519,6 +525,7 @@ def archives(space, draw, where, number):
     source = fresh(where / 'site') / name
     if present:
         source.write_bytes(data)
+    digests.seen(name, data, digest, state, part, present)
     want, lines, files = archive_want(state, part, name, data, digest, present)
     kinds.add('kept' if state == 'archive' and digest == real else 'changed' if state in ('archive', 'changed')
               else 'fresh' if state == 'none' else 'part')
@@ -686,6 +693,7 @@ def mirrors(space, draw, where, number):
     ways = [('%s/%s?source=zig-fetch' % (line, name), pick(draw, WAYS)) for line in reversed(used)]
     part = pick(draw, (b'', b'', data[:150], b'xyz'))
     sent = pick(draw, ('range', 'range', 'drop', 'drop-bad'))
+    digests.seen(name, data, used, asks, page, ways, part, sent)
     asked, end, whole = mirror_model(ways, part, data, maker + name, sent)
     kinds |= mirror_kinds(ways, asked, end, used)
     net = Net(dict(ways, **{maker + name: sent, ZIG['mirrors']: page}), data)
@@ -726,6 +734,7 @@ def zipped(space, draw, where, kinds):
     names = sorted({pick(draw, NAMES) for _ in range(1 + next(draw) % 4)})
     members = [('pkg/' + name, name.encode('utf-8') * (1 + next(draw) % 3), pick(draw, MODES)) for name in names]
     (where / 'a.zip').write_bytes(zip_bytes(members))
+    digests.seen(members)
     out = fresh(where / 'out')
     Recorded.modes = {}
     space['Path'] = Recorded
@@ -765,6 +774,7 @@ def tarred(space, draw, where, kinds):
             member = tarfile.TarInfo(name)
             member.type, member.linkname, member.size, member.mode = kind, link, len(data), 0o644
             packed.addfile(member, io.BytesIO(data))
+    digests.seen(members, keep, archive.name)
     out = fresh(where / 'deep' / 'out')
     _, stop, _, _ = called(space['unpacked'], archive, out, keep)
     faults = []
@@ -844,6 +854,7 @@ def found(space, draw, where, number):
     if (got, stop) != (want, None):
         faults.append('zig_found gives %r and the stop %r, not %r' % (got, stop, want))
     llvm, want = llvm_sample(draw, where, kinds)
+    digests.seen(zig, version, llvm, digests.files_of(where), folder=where)
     got, stop, _, _ = called(space['llvm_found'], llvm)
     if (got, stop) != (want, None):
         faults.append('llvm_found gives %r and the stop %r, not %r' % (got, stop, want))
@@ -855,7 +866,7 @@ SAMPLES = {'patches': 32, 'sources': 6, 'archives': 8, 'unpack': 8, 'found': 8, 
 
 
 def checked(space, rule, seeds, work, first=False):
-    reach, failed, ran = {}, 0, 0
+    reach, failed, ran, given = {}, 0, 0, []
     for seed in seeds:
         if first and failed:
             break
@@ -868,9 +879,11 @@ def checked(space, rule, seeds, work, first=False):
             lines += ['sample %d: %s' % (number, fault) for fault in faults]
             if first and faults:
                 break
+        given.append(digests.taken())
         failed += 1 if lines else 0
         for line in lines:
             print(('seed %d: the %s: %s' % (seed, rule, line)).encode('ascii', 'backslashreplace').decode())
+    print(digests.line_of(given))
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
     print('the %s: %d seeds, %d fail' % (rule, ran, failed))

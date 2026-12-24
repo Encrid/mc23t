@@ -18,7 +18,7 @@ false = { files = { "{case}/src/a.c" = "void a(void)\n{\n    wgpuInstanceWaitAny
 name = "for each generated text, the checks of content.py give the faults of the rule"
 run = ["{python}", "{root}/.toolchain/tests/data/content/rules.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a line with a character that is not ASCII is a fault", in = "ascii", claims = { matches = ["the ascii: [0-9]+ seeds, 0 fail", "the reach of clean: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "ascii no-ascii" },
     { name = "a file that [check] unicode names may hold any character", in = "ascii", claims = { matches = ["the ascii: [0-9]+ seeds, 0 fail", "the reach of clean: [1-9][0-9]*", "the reach of unicode: [1-9][0-9]*", "the reach of wide: [1-9][0-9]*"] }, false = "ascii no-unicode-flag" },

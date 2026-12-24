@@ -31,6 +31,7 @@ false = { run = ["{python}", "{root}/project.py", "build", "--root", "{root}/.to
 [[case]]
 name = "a command that project.py does not know"
 run = ["{python}", "{root}/project.py", "nothing"]
+kind = "message"
 claims = { status_not = 0, has = ["project.py: name a command: fetch build pack join test check clean distclean cla"] }
 false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"] }
 

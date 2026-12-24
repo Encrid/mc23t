@@ -9,6 +9,10 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 INPUTS = 8
 TAKES = ('malloc', 'calloc', 'aligned_alloc', 'strdup', 'strndup')
@@ -872,12 +876,17 @@ def checked(tools, words, seeds, work):
     rule, mode = (words + ['', ''])[:2]
     if rule not in RULES and rule != 'refusals':
         return print('no rule %r: the rules are %s, refusals' % (rule, ', '.join(RULES)))
-    tool, reach, failed = tool_of(tools, mode, rule), Reach(), 0
+    tool, reach, failed, given = tool_of(tools, mode, rule), Reach(), 0, []
     for seed in seeds if rule in RULES else []:
         make, judge, _ = RULES[rule]
         draw, home = drawn(seed), work / str(seed)
         home.mkdir(parents=True, exist_ok=True) if rule in ('effects', 'reports') else None
-        lines = [line for _ in range(INPUTS) for line in judged(judge, tool, make(draw, home), home, reach)]
+        lines = []
+        for _ in range(INPUTS):
+            made = make(draw, home)
+            digests.seen(made, folder=home)
+            lines += judged(judge, tool, made, home, reach)
+        given.append(digests.taken())
         failed += 1 if lines else 0
         for line in lines:
             print('seed %d: the %s: %s' % (seed, rule, line))
@@ -886,6 +895,7 @@ def checked(tools, words, seeds, work):
     for line in lines:
         print('the forced inputs: %s' % line)
     if rule in RULES:
+        print(digests.line_of(given))
         print('the %s: %d seeds, %d fail' % (rule, len(seeds), failed))
     print('the forced inputs: %d, %d fail' % (count, len(lines)))
     for kind in sorted(reach):
@@ -894,7 +904,7 @@ def checked(tools, words, seeds, work):
 
 def main():
     root, seeds_file, work = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
-    seeds = [int(one) for one in seeds_file.read_text(encoding='utf-8').split()]
+    seeds = [int(one) for one in seeds_file.read_text(encoding='utf-8').split()] if seeds_file.is_file() else []
     tools = (root / '.toolchain' / 'tools').resolve()
     sys.path.insert(0, str(tools))
     for name in ('shared', 'rewrite', 'leaks'):

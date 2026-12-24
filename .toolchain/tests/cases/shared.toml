@@ -2,7 +2,7 @@
 name = "for each generated text of the settings of one machine, local gives the text of its refusal, and changes nothing"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/rules.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a setting that is not UTF-8 stops with its text", in = "utf8", claims = { matches = ["the utf8: [0-9]+ seeds, 0 fail", "the reach of utf8: [1-9][0-9]*"] }, false = "utf8 no-utf8" },
     { name = "a setting that cannot be read stops with its text, and no file gives none", in = "read", claims = { matches = ["the read: [0-9]+ seeds, 0 fail", "the reach of none: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*"] }, false = "read no-read" },
@@ -18,7 +18,7 @@ rows = [
 name = "for each generated folder of the settings of one machine, local refuses the home folder and the cache folders of the user, and takes each other folder"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/rules.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a global cache that is the home folder stops with its text", in = "home", claims = { matches = ["the home: [0-9]+ seeds, 0 fail", "the reach of home: [1-9][0-9]*", "the reach of home-slash: [1-9][0-9]*"] }, false = "home no-home" },
     { name = "the home folder is resolved before the check", in = "home", claims = { matches = ["the home: [0-9]+ seeds, 0 fail", "the reach of home: [1-9][0-9]*", "the reach of home-slash: [1-9][0-9]*"] }, false = "home no-home-resolve" },
@@ -42,7 +42,7 @@ rows = [
 name = "the global cache reaches zig, and the settings of one machine stay out of the layout and git"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/rules.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "cache_made makes the folder, and a folder that cannot be made stops with its text", in = "made", claims = { matches = ["the made: [0-9]+ seeds, 0 fail", "the reach of again: [1-9][0-9]*", "the reach of depth-1: [1-9][0-9]*", "the reach of depth-2: [1-9][0-9]*"] }, false = "made no-made" },
     { name = "cache_made takes a folder that is there", in = "made", claims = { matches = ["the made: [0-9]+ seeds, 0 fail", "the reach of again: [1-9][0-9]*", "the reach of depth-1: [1-9][0-9]*", "the reach of depth-2: [1-9][0-9]*"] }, false = "made no-exist" },
@@ -54,7 +54,7 @@ rows = [
 name = "for each generated input, the merge of the configuration, the tag, split_top, folded and repository give the result of the rule"
 run = ["{python}", "{root}/.toolchain/tests/data/shared/rules.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a key that 2 files state stops with the names of the 2 files", in = "merge", claims = { matches = ["the merge: [0-9]+ seeds, 0 fail", "the forced merge: 0 faults", "the reach of collide: [1-9][0-9]*", "the reach of collide-first: [1-9][0-9]*", "the reach of deep: [1-9][0-9]*", "the reach of join: [1-9][0-9]*", "the reach of lists: [1-9][0-9]*"] }, false = "merge no-collide" },
     { name = "a table that 2 files state joins its keys", in = "merge", claims = { matches = ["the merge: [0-9]+ seeds, 0 fail", "the forced merge: 0 faults", "the reach of collide: [1-9][0-9]*", "the reach of collide-first: [1-9][0-9]*", "the reach of deep: [1-9][0-9]*", "the reach of join: [1-9][0-9]*", "the reach of lists: [1-9][0-9]*"] }, false = "merge no-deep" },

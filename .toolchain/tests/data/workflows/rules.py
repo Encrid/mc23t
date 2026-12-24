@@ -4,6 +4,10 @@
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 NEW = chr(10)
 OPTIONS = ('--debug', '--branches', '--leaks', '--break --masks all', '--build', '--sanitize', '--toolchain')
@@ -182,10 +186,12 @@ def laid(draw):
 
 def laid_checked(faults, seeds):
     reach, failed = dict.fromkeys(('split', 'ghost', 'lost', 'twice', 'whole', 'bare', 'gates-first', 'gap', 'with', 'note'), 0), 0
+    given = []
     for seed in seeds:
         draw, lines = drawn(seed), []
         for _ in range(64):
             text, want, kinds = laid(draw)
+            given.append((seed, text))
             for name in kinds:
                 reach[name] += 1
             got = sorted(faults('w.yml', text))
@@ -195,15 +201,17 @@ def laid_checked(faults, seeds):
             print('seed %d: the jobs: %s' % (seed, line))
     for name, count in reach.items():
         print('the reach of %s: %d' % (name, count))
+    print(digests.by_seed(seeds, given))
     print('the jobs: %d seeds, %d fail' % (len(seeds), failed))
 
 
 def checked(faults, seeds):
-    reach, failed = {}, 0
+    reach, failed, given = {}, 0, []
     for seed in seeds:
         draw, lines = drawn(seed), []
         for _ in range(64):
             texts, doc, want, kinds = made(draw)
+            given.append((seed, texts, doc))
             for name in kinds:
                 reach[name] = reach.get(name, 0) + 1
             got = faults(texts, doc)
@@ -214,6 +222,7 @@ def checked(faults, seeds):
     for name in ('listed', 'missing', 'stop', 'order', 'placeholder', 'outside', 'no-section',
                  'later-section', 'tool', 'own', 'ungated'):
         print('the reach of %s: %d' % (name, reach.get(name, 0)))
+    print(digests.by_seed(seeds, given))
     print('the full gate: %d seeds, %d fail' % (len(seeds), failed))
 
 

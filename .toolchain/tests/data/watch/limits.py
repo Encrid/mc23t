@@ -7,6 +7,10 @@ import time
 import types
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 CUTS = {'no-notify': ('            self.gate.notify()\n', ''),
         'no-cancel': ('WATCH.limits = [one for one in WATCH.limits if one is not self]', 'pass'),
@@ -50,6 +54,7 @@ def seed_faults(space, draw, reach):
     limits = [(1000.0, 'far')] + [((1 + next(draw) % 20) / 2.0, at) for at in range(4 + next(draw) % 8)]
     made = {name: watcher.add(space['Limit'](end, lambda name=name: call(name), True)) for end, name in limits}
     cancelled = {name for _, name in limits[1:] if next(draw) % 3 == 0}
+    digests.seen(limits, cancelled)
     for name in cancelled:
         made[name].cancel()
     kept = [(end, name) for end, name in limits[1:] if name not in cancelled]
@@ -74,8 +79,10 @@ def seed_faults(space, draw, reach):
 
 def checked(space, seeds):
     reach, failed = dict.fromkeys(('due', 'waiting', 'cancelled'), 0), 0
+    given = []
     for seed in seeds:
         lines = seed_faults(space, drawn(seed), reach)
+        given.append(digests.taken())
         failed += 1 if lines else 0
         for line in lines[:2]:
             print('seed %d: the limits: %s' % (seed, line))
@@ -83,6 +90,7 @@ def checked(space, seeds):
             break
     for name, count in reach.items():
         print('the reach of %s: %d' % (name, count))
+    print(digests.line_of(given))
     print('the limits: %d seeds, %d fail' % (len(seeds), failed))
 
 

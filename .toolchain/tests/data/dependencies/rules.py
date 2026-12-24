@@ -8,6 +8,10 @@ import io
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 FILES = ('a.txt', 'b.bin', 'sub/c.txt')
 PACKAGES = ('alpha', 'alphabet', 'beta')
@@ -309,6 +313,7 @@ def answer(tools, mode, made, reach, seeds):
             print('seed %d: the dependencies: %s' % (seed, found))
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
+    print(digests.by_seed(seeds, [one[:3] for one in made]))
     print('the dependencies: %d seeds, %d fail' % (len(seeds), len(failed)))
 
 

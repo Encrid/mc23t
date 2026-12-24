@@ -7,6 +7,10 @@ import importlib.util
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 LY = '.toolchain/tools/layout.py'
 CUTS = {'no-needed': (LY, "    found = ['%s: the layout needs this file' % path for path in needed + readmes "
@@ -165,7 +169,7 @@ def needs_drawn(draw):
     off = {path for name in check['without'] for path in OFF[name]}
     wanted = [path for path in BASE if path not in off] + check['files']
     wanted += ['docs/usage/%s.md' % folder for _, folder in parts.values()]
-    paths = {path for path in wanted if bit(draw, 4)} | {path for path in off if bit(draw, 2)}
+    paths = {path for path in wanted if bit(draw, 4)} | {path for path in sorted(off) if bit(draw, 2)}
     paths |= {'.toolchain/tools/check.py'} if bit(draw, 2) else {'src/a.c'}
     return check, parts, paths
 
@@ -189,8 +193,9 @@ def needs_wanted(check, parts, paths):
 
 
 def needs(layout, given, seeds, work):
-    found = ({}, set(), [])
-    for seed, base, check, parts, paths in once(given, 'needs', lambda: needs_made(seeds, work)):
+    found, made = ({}, set(), []), once(given, 'needs', lambda: needs_made(seeds, work))
+    given['drawn'] = [(seed, check, parts, paths) for seed, _, check, parts, paths in made]
+    for seed, base, check, parts, paths in made:
         want, kinds = needs_wanted(check, parts, paths)
         got = stopped(lambda: sorted(fault for fault in layout.faults(base, set(paths))
                                      if fault.endswith((': the layout needs this file', 'needs this folder'))))
@@ -284,6 +289,7 @@ def allowed(layout, given, seeds, work):
     found = ({}, set(), [])
     made = once(given, 'allowed', lambda: [(seed,) + allowed_drawn(drawn(seed)) for seed in seeds]
                 + [('forced',) + one for one in FORCED_ALLOWED])
+    given['drawn'] = made
     for index, (seed, check, paths) in enumerate(made):
         base = once(given, ('allowed', index), lambda: project_made(work / 'allowed' / str(index), check, {}, {}))
         got = stopped(lambda: sorted(fault for fault in layout.faults(base, paths)
@@ -326,7 +332,8 @@ def names(layout, given, seeds, work):
     found = ({}, set(), [])
     base = once(given, 'names', lambda: project_made(work / 'names', {}, {}, {}))
     forced = {'third_party/A b/X.exe', 'src/Notes.c', 'LICENSES/MIT.txt', '.github/x', 'LICENSES/x y.txt'}
-    for seed, paths in [(seed, names_drawn(drawn(seed))) for seed in seeds] + [('forced', forced)]:
+    given['drawn'] = [(seed, names_drawn(drawn(seed))) for seed in seeds]
+    for seed, paths in given['drawn'] + [('forced', forced)]:
         got = stopped(lambda: sorted(fault for fault in layout.faults(base, paths) if 'snake_case' in fault))
         want = ('gives', sorted("%s: '%s' is not in snake_case" % (path, name) for path in paths
                                 for name in snake_model(path)))
@@ -355,12 +362,13 @@ def made_model(name):
 
 
 def made(layout, given, seeds, work):
-    reach, failed = {}, set()
+    reach, failed, given['drawn'] = {}, set(), []
     base = once(given, 'names', lambda: project_made(work / 'names', {}, {}, {}))
     for seed in seeds:
         draw = drawn(seed)
         paths = {'%s/%s' % (pick(draw, ('src', 'src/a', 'third_party/x', 'tools')), pick(draw, MADE))
                  for _ in range(12)}
+        given['drawn'].append((seed, paths))
         got = stopped(lambda: sorted(fault for fault in layout.faults(base, paths) if 'compiled or temporary' in fault))
         want = ('gives', sorted('%s: a compiled or temporary file' % path for path in paths
                                 if not path.startswith('third_party/') and made_model(path.rsplit('/', 1)[-1])))
@@ -414,6 +422,7 @@ def mirror_wanted(paths, docs):
 def mirrors(layout, given, seeds, work):
     reach, failed = {}, set()
     made = once(given, 'mirror', lambda: [(seed,) + mirror_drawn(drawn(seed)) for seed in seeds])
+    given['drawn'] = [one[:3] for one in made]
     for seed, paths, docs, kinds in made:
         base = once(given, ('mirror', seed), lambda: project_made(work / 'mirror' / ('s%d' % seed), {}, {}, docs))
         got = stopped(lambda: sorted(fault for fault in layout.faults(base, paths) if fault.endswith(
@@ -445,6 +454,7 @@ def main():
             lines = ['the forced %s: %s' % (group, fault) for fault in faults or []]
             lines += ['the reach of %s: %d' % (kind, reach[kind]) for kind in sorted(reach)]
             lines += [] if faults is None else ['the forced %s: %d faults' % (group, len(faults))]
+            lines.append(digests.by_seed(seeds, given['drawn'], work))
             kept[key] = lines + ['the %s: %d seeds, %d fail' % (group, len(seeds), failed)]
         print('\n'.join(kept[key]))
         print('row %d done' % number, flush=True)

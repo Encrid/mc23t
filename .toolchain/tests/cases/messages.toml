@@ -2,7 +2,7 @@
 name = "for each generated project, output of the cases and documents, check_messages gives each message that no case wrote and that no document quotes"
 run = ["{python}", "{root}/.toolchain/tests/data/messages/rules.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a format in strings that follow each other is all the strings together", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of concat: [1-9][0-9]*"] }, false = "no-concat" },
     { name = "the escape of a new line in a format is a new line", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of escape: [1-9][0-9]*"] }, false = "no-unescape" },

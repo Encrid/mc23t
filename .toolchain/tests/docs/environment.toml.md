@@ -30,7 +30,7 @@ The generator writes the fault that each item must give as it makes the item. Th
 
 `rules.py` writes `seed <n>: the scan: <fault>` for each project that breaks the rule. Then it checks 1 forced project for each form, slot and kind of entry, which uses that kind wherever it can. It writes `seed <n>: the forced inputs: <fault>` for each fault.
 Then it checks the fixed inputs: the listing on 1 repository and 1 plain folder, and `main` on 3 folders. It writes `the fixed inputs: <fault>` for each fault.
-Then it writes `the reach of <kind>: <n>` for each kind, `the forced inputs: <n> faults`, and `the scan: <n> seeds, <n> fail`.
+Then it writes `the reach of <kind>: <n>` for each kind, `the forced inputs: <n> faults`, and `the scan: <n> seeds, <n> fail`. It also writes the line `inputs:`.
 In a mode that cuts, `rules.py` stops at the first seed that fails. Then it skips the forced and the fixed inputs too.
 
 The input of each row is `kept`. Each row claims 0 faults and a reach of 1 or more for the kinds of its part. Its false input is a mode that cuts 1 part of `environment.py`.

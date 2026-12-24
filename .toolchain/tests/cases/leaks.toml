@@ -2,7 +2,7 @@
 name = "for each generated and forced table, declaration, call and report, leaks.py gives what the rule of its row states"
 run = ["{python}", "-I", "{root}/.toolchain/tests/data/leaks/rules.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "each [leaks] memory name takes memory at its result, after the builtins of memory", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of memory-name: [1-9][0-9]*"] }, false = "effects no-memory" },
     { name = "a pair takes at its result and gives back at its first argument", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of pair: [1-9][0-9]*"] }, false = "effects pair-give" },
@@ -43,7 +43,15 @@ rows = [
     { name = "an exemption with no why is a fault", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of no-why: [1-9][0-9]*"] }, false = "reports no-wrong" },
     { name = "a case whose kept resources are all excused counts as exempt", in = "reports", claims = { matches = ["the reports: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of exempt: [1-9][0-9]*"] }, false = "reports no-exempt" },
     { name = "test --leaks refuses --break, --toolchain, --copies, --rounds and --branches", in = "flags", claims = { matches = ["the flags: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of branches-only: [1-9][0-9]*"] }, false = "flags no-branches" },
-    { name = "each refusal of leaks.py and of test --leaks gives its exact text, and changes no state", in = "refusals", claims = { matches = ["the forced inputs: [0-9]+, 0 fail"] }, false = "refusals verb" },
+]
+
+[[case]]
+name = "each refusal of leaks.py and of test --leaks gives its exact text, and changes no state"
+run = ["{python}", "-I", "{root}/.toolchain/tests/data/leaks/rules.py", "{root}", "-", "{case}"]
+kind = "message"
+claims = { status = 0 }
+rows = [
+    { name = "each refusal gives its text", in = "refusals", claims = { matches = ["the forced inputs: [0-9]+, 0 fail"] }, false = "refusals verb" },
 ]
 
 [[case]]

@@ -14,7 +14,7 @@ The rule of the commands: `commands` gives the lines of the steps of `.toolchain
 Then it makes 1 project for each refusal, with 1 trigger in it. The rule of the refusals: each trigger stops with its text of *Output*, and writes no command.
 A need that is not declared and a target that runs on no machine go through `main`. The other triggers go through `commands`.
 
-For each mode, it writes `seed <n>: <rule>: <fault>` for each input that breaks a rule. Then it writes `the reach of <kind>: <n>`, the count of the inputs of each kind, and `<rule>: <n> seeds, <n> fail`.
+For each mode, it writes `seed <n>: <rule>: <fault>` for each input that breaks a rule. Then it writes `the reach of <kind>: <n>`, the count of the inputs of each kind, and `<rule>: <n> seeds, <n> fail`. It also writes the line `inputs:`.
 A row claims 0 faults for the 2 rules, and a reach of 1 or more for each kind of its part. Thus a cut that the seeds do not reach fails its row too.
 The input of each row is `kept`, and its false input is a mode that cuts 1 part of `ci_setup.py`, or of `expand` in `shared.py`. The rule writes `the cut <mode> finds no text of <file> to change` if the file no longer holds that part.
 

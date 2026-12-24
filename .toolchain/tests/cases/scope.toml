@@ -100,6 +100,7 @@ false = { files = { "{case}/changed.txt" = "src/b/y.c\n" } }
 name = "a source that no group tests stops the tool"
 run = ["{python}", "{root}/.toolchain/tools/scope.py", "--root", "{root}/.toolchain/tests/data/scope/owned", "--changed", "{case}/changed.txt", "--into", "dev"]
 files = { "{case}/changed.txt" = "src/y/a.c\n" }
+kind = "message"
 claims = { status = 1, line = ["scope.py: src/y/a.c: no case group tests this file"] }
 false = { files = { "{case}/changed.txt" = "src/x/a.c\n" } }
 
@@ -114,6 +115,7 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/scope/branched.py", "
 name = "a code that is no list of patterns"
 run = ["{python}", "{root}/.toolchain/tools/scope.py", "--root", "{root}/.toolchain/tests/data/scope/miscoded", "--changed", "{case}/changed.txt", "--into", "dev"]
 files = { "{case}/changed.txt" = "src/x/a.c\n" }
+kind = "message"
 claims = { status = 1, line = ["scope.py: tests/cases/x.toml: code is a list of patterns"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/scope.py", "--root", "{root}/.toolchain/tests/data/scope/owned", "--changed", "{case}/changed.txt", "--into", "dev"] }
 
@@ -121,6 +123,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/scope.py", "--root", "{roo
 name = "a whole that is not true or false"
 run = ["{python}", "{root}/.toolchain/tools/scope.py", "--root", "{root}/.toolchain/tests/data/scope/miswhole", "--changed", "{case}/changed.txt", "--into", "dev"]
 files = { "{case}/changed.txt" = "src/x/a.c\n" }
+kind = "message"
 claims = { status = 1, line = ["scope.py: tests/cases/x.toml: whole is true or false"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/scope.py", "--root", "{root}/.toolchain/tests/data/scope/mono", "--changed", "{case}/changed.txt", "--into", "dev"] }
 
@@ -128,6 +131,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/scope.py", "--root", "{roo
 name = "a list that is not there stops the tool"
 run = ["{python}", "{root}/.toolchain/tools/scope.py", "--root", "{root}/.toolchain/tests/data/scope/parted", "--changed", "{case}/gone.txt", "--into", "dev"]
 files = { "{case}/changed.txt" = "src/b/y.c\n" }
+kind = "message"
 claims = { status_not = 0, has = ["cannot read the list"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/scope.py", "--root", "{root}/.toolchain/tests/data/scope/parted", "--changed", "{case}/changed.txt", "--into", "dev"] }
 

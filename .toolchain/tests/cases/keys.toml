@@ -2,7 +2,7 @@
 name = "the key rule"
 run = ["{python}", "{root}/.toolchain/tests/data/keys/key_rule.py", "{root}", "{zig}", "{seeds}", "{case}", "{build}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "each served tree has the text of its job and each promise holds", in = "kept", claims = { matches = ["the key rule, kept: [0-9]+ seeds, [1-9][0-9]* pairs, 0 fail in 0 seeds"], line = ["the key rule, kept: each kind reaches its edges: yes"] }, false = "looked" },
     { name = "a scan blind to an include of a macro serves a tree of another text", in = "macro", claims = { line = ["the key rule, macro: fails through another text: yes", "the key rule, macro: each kind reaches its edges: yes"] }, false = "kept" },

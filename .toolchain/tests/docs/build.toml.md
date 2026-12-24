@@ -22,7 +22,7 @@ The tools run in the process, with a fixed free memory of 6 GiB and no host of m
 Each exception of the tools is a fault of its input, so no row stops or waits.
 
 Each rule writes `seed <n>: <rule>: <fault>` for each fault, and `<rule>: 8 seeds, <k> fail`.
-It writes `the reach of <kind>: <n>` for each kind of input, and the faults of its forced inputs.
+It writes `the reach of <kind>: <n>` for each kind of input, and the faults of its forced inputs. It also writes the line `inputs:`.
 A forced input is a fixed seed that gives 1 kind, so each kind runs on each machine.
 It writes `the forced inputs of <rule>: <n>, <k> fail`.
 A row with a cut of the values, the refusals, the graph or the deliverable runs only the inputs that the cut can change.
@@ -283,7 +283,7 @@ The rule `the step of an artifact`: for each form, the step of `build.py --one` 
 Its other inputs are the files that an argument of a step that `build_one` does names, after the program, and no file in `{out}`.
 Each module that a named `.py` file reaches through imports, from the folder of that file, is an input too. A stop of the step is a fault of the seed.
 
-It writes `seed <n>: the modules: <fault>` and `seed <n>: the step of an artifact: <fault>` for each fault. Then it writes `the reach of <kind>: <n>` for each kind, and the 2 counts of faults.
+It writes `seed <n>: the modules: <fault>` and `seed <n>: the step of an artifact: <fault>` for each fault. Then it writes `the reach of <kind>: <n>` for each kind, and the 2 counts of faults. It also writes the line `inputs:`.
 The reach of `from`, `nested`, `depth` and `bom` is the count of modules that the cut of the row takes away from the model. The reach of `tools` is the count of modules of the tools but `build.py`.
 The reach of `scripts` and `script-imports` is the count of distinct files and modules that the steps must take. The other kinds count the arguments of their form, `unlinked` counts the seeds, `sourced` counts the modules that the source reaches, and `out-imports`, `program` and `listed` count the seeds.
 The input of each row is `kept`. Its false input cuts 1 part of `build.py`.

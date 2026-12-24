@@ -2,7 +2,7 @@
 name = "for each generated set of dependencies, take gives the stated lines and copies, and each refusal writes no copy"
 run = ["{python}", "{root}/.toolchain/tests/data/dependencies/rules.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "an optional dependency whose folder is not there is not taken, and says so", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of optional-gone: [1-9][0-9]*"] }, false = "no-optional-dir" },
     { name = "an optional dependency with no list is not taken, and says so", in = "kept", claims = { matches = ["the dependencies: [0-9]+ seeds, 0 fail", "the reach of optional-list-gone: [1-9][0-9]*"] }, false = "no-optional-list" },

@@ -2,6 +2,8 @@
 name = "every check"
 run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
 folders = { "{case}/p/LICENSES" = ["LICENSES/AGPL-3.0-only.txt"], "{case}/p" = ["project.py"], "{case}/p/.toolchain/tools" = [".toolchain/tools/check.py"] }
+kind = "whole"
+catches = "check runs each of its steps on 1 project, in their order; no rule of a step sees the list of the steps"
 claims = { status = 0, order = ["layout.py", "workflows.py", "content.py", "prose.py", "pseudo.py", "citations.py", "repeats.py", "public_names.py", "license.py", "commits.py", "reasons.py", "copied.py", "style.py", "c23.py", "parts.py", "environment.py", "scope.py", "every check passes"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}"] }
 
@@ -29,6 +31,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{cas
 [[case]]
 name = "a range of commits"
 run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}", "--commits", "nothing..nowhere"]
+kind = "message"
 claims = { status = 1, has = ["commits.py: git log nothing..nowhere"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}"] }
 
@@ -36,6 +39,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{cas
 name = "a tool that is not there"
 run = ["{python}", "{case}/.toolchain/tools/check.py", "--root", "{case}"]
 folders = { "{case}/.toolchain/tools" = [".toolchain/tools/check.py", ".toolchain/tools/shared.py"], "{case}/.toolchain" = [".toolchain/toolchain.toml"] }
+kind = "message"
 claims = { status = 1, line = ["check.py: failed: layout workflows content prose pseudo citations repeats public_names license commits reasons copied paths style calls python_style c23 parts environment"] }
 false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}"] }
 
@@ -64,6 +68,7 @@ false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\
 name = "a name that [check] without does not take"
 run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
 files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla.md\"]\n" }
+kind = "message"
 claims = { status = 1, line = ["check.py: [check] without names cla.md, and it takes cla, license, workflows"] }
 false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla\"]\n" } }
 

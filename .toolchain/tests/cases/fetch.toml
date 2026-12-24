@@ -13,6 +13,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{roo
 [[case]]
 name = "with a --target that the project does not have, fetch stops"
 run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out", "--target", "farther"]
+kind = "message"
 claims = { status = 1, refused = ["fetch.py: no target farther; the targets: "] }
 false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out", "--target", "far"] }
 
@@ -26,7 +27,7 @@ false = { run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooked.py", "{r
 name = "for each generated patch, patched gives the files of the stated hunks, or stops and keeps the file"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "patches"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "the old lines of a later hunk are at the line of the hunk plus the shift", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of shift: [1-9][0-9]*"] }, false = "no-shift" },
     { name = "a patch with the line ends of Windows applies", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of crlf: [1-9][0-9]*"] }, false = "no-crlf" },
@@ -44,7 +45,7 @@ rows = [
 name = "for each generated source and state of its folder, sources keeps, fetches or stops as the stamp tells"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "sources"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a source whose fetched.txt holds the stamp stays as it is", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of kept: [1-9][0-9]*"] }, false = "no-kept" },
     { name = "a source that is not fetched stops a run that does not fetch", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of unfetched: [1-9][0-9]*"] }, false = "no-fetching" },
@@ -63,7 +64,7 @@ rows = [
 name = "for each generated state of the folder of a digest and each address, shared_archive gives the archive or stops"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "archives"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "an archive in the shared folder with a different digest is downloaded again", in = "kept", claims = { matches = ["the archives: [0-9]+ seeds, 0 fail", "the reach of changed: [1-9][0-9]*"] }, false = "no-recheck" },
     { name = "an archive in the shared folder is not downloaded again", in = "kept", claims = { matches = ["the archives: [0-9]+ seeds, 0 fail", "the reach of kept: [1-9][0-9]*"] }, false = "no-reuse" },
@@ -78,7 +79,7 @@ rows = [
 name = "for each generated list and state of the mirrors, fetch asks the stated addresses in their order and keeps only the right archive"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "mirrors"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "fetch downloads zig from a mirror", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of mirror: [1-9][0-9]*"] }, false = "no-mirrors" },
     { name = "fetch downloads zig from its maker when no mirror gives it", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of fallback: [1-9][0-9]*"] }, false = "mirror-only" },
@@ -109,7 +110,7 @@ rows = [
 name = "for each generated archive, unpacked writes its files into the folder, and only there"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "unpack"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a zip keeps the execute bits of its programs", in = "kept", claims = { matches = ["the unpack: [0-9]+ seeds, 0 fail", "the reach of zip-exec: [1-9][0-9]*"] }, false = "no-mode" },
     { name = "a zip gives no execute bits to a file that has none", in = "kept", claims = { matches = ["the unpack: [0-9]+ seeds, 0 fail", "the reach of zip-plain: [1-9][0-9]*"] }, false = "all-exec" },
@@ -122,7 +123,7 @@ rows = [
 name = "for each generated folder of zig and of LLVM, zig_found and llvm_found give the pinned program or nothing"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "found"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a zig with no stamp of its digest is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of zig-none: [1-9][0-9]*"] }, false = "zig-no-stamp" },
     { name = "a zig with the stamp of a different digest is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of zig-other: [1-9][0-9]*"] }, false = "zig-other-digest" },
@@ -161,7 +162,7 @@ rows = [
 name = "for each generated place of a project in a repository, archive_folder gives the folder of the stated checkout"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooks.py", "{root}", "{seeds}", "{case}", "folder"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "a project in a folder of another repository keeps its own archives", in = "kept", claims = { matches = ["the folder: [0-9]+ seeds, 0 fail", "the reach of inner: [1-9][0-9]*"] }, false = "no-own" },
     { name = "a worktree keeps its archives in the folder of its main checkout", in = "kept", claims = { matches = ["the folder: [0-9]+ seeds, 0 fail", "the reach of worktree: [1-9][0-9]*"] }, false = "no-common" },
@@ -171,7 +172,7 @@ rows = [
 name = "for each generated repository, root and hook, hooked writes the hook of fetch or keeps the hook as the rule tells"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooks.py", "{root}", "{seeds}", "{case}", "hooked"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "fetch writes no hook into a core.hooksPath outside the repository", in = "kept", claims = { matches = ["the hooked: [0-9]+ seeds, 0 fail", "the reach of outside: [1-9][0-9]*"] }, false = "no-outside" },
     { name = "fetch writes the hook commit-msg into the repository", in = "kept", claims = { matches = ["the hooked: [0-9]+ seeds, 0 fail", "the reach of written: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*"] }, false = "no-write" },
@@ -185,8 +186,8 @@ rows = [
 [[case]]
 name = "for each generated commits.py of the worktree, the hook of fetch passes, stops or runs it as the rule tells"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooks.py", "{root}", "{seeds}", "{case}", "script"]
-seeds = [1]
-claims = { status = 0 }
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
 rows = [
     { name = "the hook passes, and says so, when the worktree has no commits.py", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of missing: [1-9][0-9]*"] }, false = "no-tool" },
     { name = "the hook runs --message when the commits.py of the worktree has no '--hook'", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of fallback: [1-9][0-9]*"] }, false = "no-fallback" },
@@ -201,7 +202,7 @@ rows = [
 name = "for each generated message, way to commit and setting of git, message_of of the hook refuses a comment line only when git keeps it"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooks.py", "{root}", "{seeds}", "{case}", "messages"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
-claims = { status = 0 }
+claims = { status = 0, inputs = true }
 rows = [
     { name = "the hook takes the comment lines when git edits the message, also with the editor of core.editor", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of editor: [1-9][0-9]*", "the reach of core-editor: [1-9][0-9]*", "the reach of pick-edit: [1-9][0-9]*"] }, false = "no-editor" },
     { name = "the hook takes the comment lines of cherry-pick or revert --continue --no-edit, and misses them for commit -m or --no-edit while a pick or a revert waits", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of pick-no-edit: [1-9][0-9]*", "the reach of revert-no-edit: [1-9][0-9]*", "the reach of pick-commit: [1-9][0-9]*", "the reach of gap: [1-9][0-9]*"] }, false = "no-steps" },

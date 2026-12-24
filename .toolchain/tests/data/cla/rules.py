@@ -6,6 +6,10 @@ import io
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 NAMES = ('ann', 'bob', 'cy', 'dee')
 SENTENCE = 'I have read cla.md and I sign it.'
@@ -100,7 +104,7 @@ COUNTS = (0, 1, 3, 5, 6)
 
 
 def checked(code, seeds):
-    reach, failed = {}, {'the decisions': 0, 'the refusals': 0}
+    reach, failed, given = {}, {'the decisions': 0, 'the refusals': 0}, []
     for seed in seeds:
         draw, lines = drawn(seed), {'the decisions': [], 'the refusals': []}
         for _ in range(16):
@@ -109,6 +113,7 @@ def checked(code, seeds):
                 reach[kind] = reach.get(kind, 0) + 1
             lines['the decisions'] += decided(code, *one)
             count = COUNTS[next(draw) % len(COUNTS)]
+            given.append((seed, one, count))
             reach['usage-%d' % count] = reach.get('usage-%d' % count, 0) + 1
             lines['the refusals'] += refused(code, count)
         for rule, found in lines.items():
@@ -123,6 +128,7 @@ def checked(code, seeds):
     for kind in kinds:
         print('the reach of %s: %d' % (kind, reach.get(kind, 0)))
     print('the forced inputs: %d, %d fail' % (len(FORCED) + len(COUNTS), len(forced)))
+    print(digests.by_seed(seeds, given))
     for rule, count in failed.items():
         print('%s: %d seeds, %d fail' % (rule, len(seeds), count))
 

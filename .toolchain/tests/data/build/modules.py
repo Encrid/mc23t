@@ -8,6 +8,10 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 MASK = (1 << 64) - 1
 CUTS = {'no-from': ('if isinstance(node, ast.ImportFrom) and node.module]', 'if False]'),
         'no-depth': ('        waiting += [', '        waiting += [] if len(found) > 1 else ['),
@@ -225,13 +229,16 @@ def steps_of(build, folder, kind, mine):
 
 
 def folders(seeds, work):
-    made = {}
+    made = {'inputs': []}
     for seed in seeds:
         draw = drawn(seed)
         for round_ in range(2):
             where = work / ('seed%d' % seed) / str(round_)
             made[seed, round_] = (where,) + tools(draw, where)
         made[seed] = (work / ('seed%d' % seed) / 'step',) + scripts(draw, work / ('seed%d' % seed) / 'step')
+        home = work / ('seed%d' % seed)
+        digests.seen(digests.files_of(home), made[seed][1], folder=home)
+        made['inputs'].append(digests.taken())
     return made
 
 
@@ -301,6 +308,7 @@ def checked(text, tools_folder, made, seeds):
         print('the step of an artifact: the step stops: %s: %s' % (type(error).__name__, error))
     for kind in KINDS:
         print('the reach of %s: %d' % (kind, reach.get(kind, 0)))
+    print(digests.line_of(made['inputs']))
     print('the step of an artifact: %d faults' % faults)
     print('the modules: %d seeds, %d fail' % (len(seeds), failed))
 
