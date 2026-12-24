@@ -28,6 +28,8 @@
 | `abnormal(code)` | Tells if a status is no normal end: a signal, or a number past 255, such as a crash of Windows. |
 | `killed_by(code)` | Tells if a kill ended a command: the signal 1, 2, 9 or 15, or 129, 130, 137 or 143, as a shell gives. On Windows, a killed program ends with 1, which is also a normal end, so it finds no such kill. |
 | `end_claimed(claims, code)` | Tells if the case claims how its command ends, and the claim is true. |
+| `crashed(code)` | Tells if a status is a crash. That is a signal, 128 plus a signal of a crash, or a fault of Windows, such as `0xC0000005`. A small negative number of Windows is no crash. |
+| `crash_of(run, strict)` | Gives the verdict `crashed: the program <name> ended with <status>` for the command or its helper, or nothing. A case states its crash with a claim of the status, and a false variant with `crash = true`. With `strict`, only a claim of the same `status` counts. |
 | `no_result(claims, code, reached, rows, order)` | Gives the verdict of a table whose command a signal or a kill ended, or nothing: *A table*. `reached` is the count of the lines `row <n>:`. |
 | `answers_of(said, code)` | Cuts the output of a table at the lines `row <n>:` and `row <n> done`. It gives the text outside each answer, the answers, and the numbers of the lines `row <n>:`. An answer with no end, and each answer after it, goes to the text outside. With `abnormal`, so does the last answer. |
 | `source_of(item, outputs, values)` | Gives the file of an artifact, or a file of the project. |
@@ -50,7 +52,7 @@
 | `lacks_of(config, group)` | Gives the `lacks` of each rule that does not exempt the group. |
 | `run_refusal(config, run)` | Gives the verdict of a run that wrote into the build output or did not end in time, or nothing. |
 | `graded(held, broken)` | Gives the verdict of claims that hold or not, with `--break` or without it: *Verdicts*. |
-| `judged(config, group, broken, run)` | Gives the verdict of one run of a case. If a kill ended the command, not its helper, and the case does not claim that end, the verdict is `has no result: the command ended with <status>`, also with `--break`. A crash of a false variant is a result: the false variant fails, as it must. |
+| `judged(config, group, broken, run)` | Gives the verdict of one run of a case. If a kill ended the command, not its helper, and the case does not claim that end, the verdict is `has no result: the command ended with <status>`, also with `--break`. A crash that the case does not state gives the verdict of `crash_of`. |
 | `answered(config, group, broken, run, rows, order)` | Gives the verdict of each row of a table from one run, as *A table* tells. |
 | `table_verdicts(founds, count)` | Gives one verdict for each row from the verdicts of the copies of a table, as *A table* tells. |
 | `run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order)` | Runs `count` copies of a case or a table at the same time, in threads, and gives each run. |
@@ -177,6 +179,7 @@ A file with no case gives no group.
 - holds a step or a value of `ignore` that `allowed` of `signals.py` refuses, also in its false variant: `.toolchain/docs/signals.py.md`, *The checks*,
 - claims nothing: `<path>: the case <name> claims nothing`,
 - states `alone` or `apart` with a value that is not true or false: `<path>: the case <name> states <key> <value>, and it must be true or false`,
+- states `crash` in its false variant with a value that is not true or false: `<path>: the false variant of the case <name> states crash, and it must be true or false`,
 - states `apart` with no `rows`: `<path>: the case <name> states apart, and it has no rows`,
 - has no false variant: `<path>: the case <name> has no false variant`,
 - states a `process` that is no reason: `<path>: the case <name> states the process <word>, and a process is status, signal, helper, command, state, script`,

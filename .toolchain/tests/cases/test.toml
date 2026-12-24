@@ -128,6 +128,13 @@ claims = { status_not = 0, has = ["tests/cases/apart_value.toml: the case apart 
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/apart_value.toml"] } }
 
 [[case]]
+name = "a false variant whose crash is not true or false"
+run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/crash_value.toml"] }
+claims = { status_not = 0, has = ["tests/cases/crash_value.toml: the false variant of the case crash states crash, and it must be true or false"] }
+false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/crash_value.toml"] } }
+
+[[case]]
 name = "a case with apart and no rows"
 run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/apart_rows.toml"] }
@@ -1151,7 +1158,11 @@ rows = [
     { name = "with --break, a case whose false variant ends by a kill has no result", in = "case none", claims = { line = ["ended with 1", "the case, made false: has no result: the command ended with 143 (0x0000008F)"] }, false = "case case-kill" },
     { name = "a case whose command ends by the signal of a kill has no result, and a negative status of Windows is a result", in = "case-signal none", claims = { line = ["the signal 9 is no result, and the status -9 of Windows is one: yes"] }, false = "case-signal case-minus" },
     { name = "a case whose command ends by a kill in a shell has no result", in = "case none", claims = { line = ["the case, made false: has no result: the command ended with 143 (0x0000008F)"] }, false = "case case-shell" },
-    { name = "with --break, a false variant that crashes fails, as it must", in = "case-crash none", claims = { line = ["ended with 0", "the case, made false: fails, as it must"] }, false = "case-crash case-any" },
+    { name = "with --break, a false variant that crashes does not count as a failure of its claim", in = "case-crash none", claims = { line = ["ended with 1", "the case, made false: crashed: the program python"], matches = ["the case, made false: crashed: the program python[^ ]* ended with -?[0-9]+ .0x[0-9A-F]+."] }, false = "case-crash no-crash" },
+    { name = "with --break, a false variant that states its crash fails, as it must", in = "case-stated none", claims = { line = ["ended with 0", "the case, made false: fails, as it must"] }, false = "case-stated no-stated" },
+    { name = "a case that crashes and claims no status is not as written", in = "case-true none", claims = { line = ["ended with 1", "the case: crashed: the program python"] }, false = "case-true no-crash" },
+    { name = "a crash of the helper fails the case", in = "helper none", claims = { line = ["ended with 1", "the case: crashed: the program python"] }, false = "helper main-only" },
+    { name = "a crash of the helper fails each row of the table", in = "helper-table none", claims = { line = ["ended with 1", "the row a: crashed: the program python"] }, false = "helper-table no-table" },
     { name = "a case that claims the status of the kill is as written", in = "case-claimed none", claims = { line = ["ended with 0", "the case: as written"] }, false = "case-claimed case-claim" },
 ]
 

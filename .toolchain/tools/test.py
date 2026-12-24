@@ -42,6 +42,8 @@ DONE = re.compile(r'row (\d+) done')
 MARK = re.compile(rb'row \d+:')
 SELF = -1
 KILLED = (128 + 1, 128 + 2, 128 + 9, 128 + 15)
+SHELL_CRASHES = tuple(128 + signal for signal in (4, 5, 6, 7, 8, 10, 11))
+FATAL_EXIT = 0x40000015
 NONE = 'has no result'
 RUN = time.strftime('%Y%m%d-%H%M%S') + '-%d-%s' % (os.getpid(), os.urandom(4).hex())
 
@@ -210,6 +212,19 @@ def abnormal(code):
 
 def killed_by(code):
     return code in KILLED or 128 - code in KILLED
+
+
+def crashed(code):
+    return code < 0 or code in SHELL_CRASHES or code == FATAL_EXIT or 0x80000000 <= code < 0xF0000000
+
+
+def crash_of(run, strict):
+    ends, claims, mine = run
+    for name, claim, (code, _) in zip(mine[RAN], claims, ends):
+        stated = claim.get('status') == code if strict else end_claimed(claim, code)
+        if crashed(code) and not stated and not mine[CRASHES]:
+            return 'crashed: the program %s ended with %s' % (name, status(code))
+    return None
 
 
 def end_claimed(claims, code):
@@ -425,6 +440,8 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
     counting = {'C23_LEAKS': folder.as_posix() + '.leaks'} if counted else {}
     plan = ''.join(' %s=%s' % pair for pair in use.get('fail', {}).items()) + hold_text(use.get('hold'), mine) or False
     part = ''.join(' %s ' % name for name in use['fail_parts']) if 'fail_parts' in use else part
+    mine[CRASHES] = use.get('crash', False)
+    mine[RAN] = [Path(expanded(one['run'], mine)[0]).name for one in (use, use.get('helper')) if one]
     linked = place_files(use, outputs, mine)
     root, timeout, helper = values['root'], config['test']['timeout'], use.get('helper')
     common = common_env(config)
@@ -473,6 +490,9 @@ def judged(config, group, broken, run):
     code = ends[0][0]
     if killed_by(code) and not end_claimed(claims[0], code):
         return False, '%s: the command ended with %s' % (NONE, status(code)), ends
+    crash = crash_of(run, broken)
+    if crash:
+        return False, crash, ends
     lacks = lacks_of(config, group)
     held = all(holds(claim, lacks, code, said, mine) for claim, (code, said) in zip(claims, ends))
     refused = unclaimed(config, '\n'.join(said for _, said in ends), named_of(claims, mine) + mine[MEANT])
@@ -491,7 +511,7 @@ def answered(config, group, broken, run, rows, order):
     if not why and numbers != list(range(1, len(numbers) + 1)):
         why = 'is in a run whose answers are not row 1: to row %d: in order' % len(numbers)
     lacks = lacks_of(config, group)
-    why = why or no_result(claims[0], code, len(numbers), rows, order)
+    why = why or no_result(claims[0], code, len(numbers), rows, order) or crash_of(run, False)
     if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(claims, ends)):
         why = 'is in a run that differs'
     outer = named_of(claims, mine)
@@ -682,6 +702,8 @@ def verdict(config, values, outputs, group, index, case, broken, copies, counted
 
 WROTE = 'the outputs that a case wrote'
 MEANT = 'the refusals that the false inputs of a run cause'
+RAN = 'the programs of a run'
+CRASHES = 'if the false variant of a run states a crash'
 ONLY = 'fails only by a refusal, not by its claim: %s'
 UNNAMED = 'refused, and no claim names it: %s'
 USE = re.compile(r'[A-Za-z0-9_-]+')
@@ -948,6 +970,8 @@ def case_checked(case, path, config):
     for key in ('alone', 'apart'):
         if not isinstance(case.get(key, False), bool):
             die('%s: the case %s states %s %r, and it must be true or false' % (path, case['name'], key, case[key]))
+    if not isinstance(case.get('false', {}).get('crash', False), bool):
+        die('%s: the false variant of the case %s states crash, and it must be true or false' % (path, case['name']))
     if 'apart' in case and 'rows' not in case:
         die('%s: the case %s states apart, and it has no rows' % (path, case['name']))
     if 'rows' in case:
