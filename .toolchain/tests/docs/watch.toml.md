@@ -6,7 +6,7 @@ The group `watch` checks `.toolchain/tools/watch.py`, and each place where `.too
 
 `.toolchain/tests/data/watch/starts.py <root>` runs each row in a process of its own, all at the same time. The input is a scene, and at times a cut of `test.py`, `watch.py`, `signals.py` or `rewrite.py`.
 In a scene, the new thread ends with `MemoryError` before it tells that it runs, as on a machine with no free memory. The limit `START` is 1 second.
-A process that still waits after 8 seconds writes `the start waits for ever`, and ends with 3. Thus a cut fails by its claim, and not by the time of the case.
+A process that still waits 8 seconds after it loaded the tools writes `the start waits for ever`, and ends with 3. Thus a cut fails by its claim, and not by the time of the case.
 
 | Input | The scene | The false input |
 | --- | --- | --- |

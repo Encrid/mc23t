@@ -131,9 +131,9 @@ def ends_late():
 
 
 def scene_run(tools, scene, cut):
-    threading.Thread(target=ends_late, daemon=True).start()
     sys.unraisablehook = lambda _: None
     made = loaded(tools, cut)
+    threading.Thread(target=ends_late, daemon=True).start()
     sys.argv = ['test.py']
     try:
         started_thread(made, scene)
