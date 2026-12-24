@@ -32,11 +32,11 @@ TOUCHES = {'adds': '{0} += 1', 'defines': 'if flag:\n    def {0}(a):\n        re
 BESIDE = {'reads': 'if flag:\n    print(%s)', 'copies': 'beside = %s.size', 'types': 'beside: int = %s.size',
           'hides': 'if flag:\n    def beside(a):\n        %s = a', 'lists': 'if flag:\n    beside = [1 for %s in ()]'}
 CHANGES = ('nothing', 'head', 'between', 'order', 'ends', 'listed', 'listed', 'above', 'other', 'part gone', 'file gone',
-           'touched', 'touched', 'touched', 'beside', 'beside')
+           'touched', 'touched', 'touched', 'beside', 'beside', 'beside', 'beside')
 CUTS = {'no-changed': (TOOL, ' or sum_of(parts[part]) != stated', ''),
         'no-gone': (TOOL, 'if part not in parts or sum_of', 'if part in parts and sum_of'),
         'gone-is-changed': (TOOL, '(CHANGED if part in parts else GONE)', 'CHANGED'),
-        'no-file': (TOOL, '        return [GONE % (TOOLS + name)]', '        return []'),
+        'no-file': (TOOL, '        return [GONE % path_of(name)]', '        return []'),
         'no-shape': (TOOL, '        return [WRITE % name]', '        return []'),
         'empty-table': (TOOL, 'if not table or not all', 'if not all'),
         'with-head': (TOOL, "return '\\n'.join(lines[start:])", "return '\\n'.join(lines)"),
@@ -64,8 +64,9 @@ CUTS = {'no-changed': (TOOL, ' or sum_of(parts[part]) != stated', ''),
         'no-closure': (TOOL, 'sorted(closed(reads, wanted))', 'sorted(wanted)'),
         'one-step': (TOOL, ' & set(reads) - found', ' & set(reads) - found if not found - names else set()'),
         'no-lost': (TOOL, '        if lost:', '        if False:'),
-        'no-asked-file': (TOOL, "if path.is_file() else die('--of: %s is not there' % (TOOLS + file))",
+        'no-asked-file': (TOOL, "if path.is_file() else die('--of: %s is not there' % path_of(file))",
                           "if path.is_file() else ''"),
+        'no-start': (TOOL, 'name if name == START else ', ''),
         'not-in-check': (CHECK, "'reasons', 'copied', ", "'reasons', ")}
 rules.CUTS = CUTS
 
@@ -127,7 +128,7 @@ def changed(draw, parts, listed, change, reached):
     if change == 'touched':
         parts.append(touch(draw, rules.pick(draw, listed or part['names'])))
     if change == 'beside':
-        way = rules.pick(draw, sorted(BESIDE))
+        way = rules.pick(draw, sorted(BESIDE) + ['types'] * 3)
         text = BESIDE[way]
         parts.append({'names': ['beside'], 'text': text % part['names'][0], 'uses': [], 'kind': 'beside'})
         reached.append('a statement that %s beside a part' % way)
@@ -142,16 +143,21 @@ def fault_lines(path, before, after, listed):
             for name in listed if text_of(before, name) != text_of(after, name)]
 
 
+def placed(name):
+    return name if name == 'project.py' else '.toolchain/tools/' + name
+
+
 def project(draw):
     files, table, want, reached, whole = {}, [], [], [], {}
     for number in range(1 + next(draw) % 4):
-        name, parts = 'tool_%d.py' % number, module(draw, number)
+        name, parts = 'tool_%d.py' % number if number or next(draw) % 3 else 'project.py', module(draw, number)
         names = sorted({name for part in parts for name in part['names']})
         listed = None if next(draw) % 3 == 0 else sorted({rules.pick(draw, names) for _ in range(1 + next(draw) % 3)})
         change = rules.pick(draw, CHANGES)
         after = changed(draw, parts, listed, change, reached)
         text = written(after, 2027 if change == 'head' else 2026)
-        path, whole[name] = '.toolchain/tools/' + name, parts
+        path, whole[name] = placed(name), parts
+        reached += ['the file project.py'] * (name == path)
         text = text.replace('\n\n\n', '\n\n# Between 2 parts.\n\n', 2) if change == 'between' else text
         if change != 'file gone':
             files[path] = text.replace('\n', '\r\n') if change == 'ends' else text
@@ -195,12 +201,13 @@ def asked_of(draw, whole, reached):
             todo += [use for part in parts if one in part['names'] for use in part['uses'] + part['names']
                      if use not in found]
         want[name] = {one: digest(text_of(parts, one)) for one in found}
-    lost = rules.pick(draw, ('', '', '', 'gone.py', 'tool_0.py:gone', 'gone.py:gone'))
-    stop = {'': None, 'tool_0.py:gone': '--of: .toolchain/tools/tool_0.py has no gone'}.get(
+    first = next(iter(whole))
+    lost = rules.pick(draw, ('', '', '', 'gone.py', first + ':gone', 'gone.py:gone'))
+    stop = {'': None, first + ':gone': '--of: %s has no gone' % placed(first)}.get(
         lost, '--of: .toolchain/tools/gone.py is not there')
     asked += [lost] * bool(lost)
-    reached += ['the asked %s gone' % ('name' if lost == 'tool_0.py:gone' else 'file')] * bool(lost)
-    return {'.toolchain/tools/' + name: written(parts) for name, parts in whole.items()}, asked, want, stop
+    reached += ['the asked %s gone' % ('name' if lost == first + ':gone' else 'file')] * bool(lost)
+    return {placed(name): written(parts) for name, parts in whole.items()}, asked, want, stop
 
 
 def said_by(tool, *words):

@@ -3,7 +3,7 @@
 The group `copied` checks `.toolchain/tools/copied.py`.
 
 The case is a rule case and a table: `.toolchain/tests/data/copied/copied_rule.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.
-For each seed, it makes 24 projects in the folder of the case. A project has 1 to 4 tools, and a tool has 2 to 8 parts of 10 kinds. A part can read the parts before it.
+For each seed, it makes 48 projects in the folder of the case. A project has 1 to 4 tools, and `project.py` of the root can be the first one. A tool has 2 to 8 parts of 10 kinds. A part can read the parts before it.
 
 The list of a project names the whole file or up to 3 of its parts, with the hashes of the first text. The generator then makes 1 change to each tool:
 nothing, the header, a comment between 2 parts, the order of the parts, the ends of the lines, a listed part, its first line, a different part, or a part or a file that goes away.
@@ -50,4 +50,5 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `one-step` | `--of` lists only the parts that the named parts read. |
 | `no-lost` | `--of` does not check the names of parts. |
 | `no-asked-file` | `--of` reads a file that is not there as an empty text. |
+| `no-start` | `project.py` is a file of the folder of the tools. |
 | `not-in-check` | `check` does not run `copied.py`. |
