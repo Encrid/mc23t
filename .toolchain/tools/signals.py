@@ -7,7 +7,6 @@ import signal
 import subprocess
 import sys
 import threading
-import time
 
 import watch
 from shared import die, known
@@ -18,7 +17,7 @@ if os.name == 'nt':
 
 POSIX = {'interrupt': 'SIGINT', 'termination': 'SIGTERM', 'hang-up': 'SIGHUP'}
 IGNORED = 'trap "" INT; exec "$0" "$@"'
-EVENTS, TRIED = {'interrupt': 0, 'termination': 1}, 5
+EVENTS, TRIES = {'interrupt': 0, 'termination': 1}, 40
 EVENT = ("import ctypes, sys; k = ctypes.WinDLL('kernel32', use_last_error=True); pid, event = map(int, sys.argv[1:]); "
          "sys.exit(0 if k.AttachConsole(pid) and k.SetConsoleCtrlHandler(None, True) "
          "and k.GenerateConsoleCtrlEvent(event, pid * event) else ctypes.get_last_error() or 1)")
@@ -181,14 +180,14 @@ class Console:
     def sent(self, name):
         if name not in EVENTS:
             return self.close()
-        until, error = time.monotonic() + TRIED, self.event(name)
-        while error:
+        for _ in range(TRIES):
+            error = self.event(name)
+            if not error:
+                return None
             if not self.k.WaitForSingleObject(self.process, 50):
                 return print('the command ended before its %s: error %d' % (name, error), flush=True)
-            if time.monotonic() > until:
-                self.kill()
-                die('GenerateConsoleCtrlEvent failed: error %d' % error)
-            error = self.event(name)
+        self.kill()
+        die('GenerateConsoleCtrlEvent failed: error %d' % error)
 
     def event(self, name):
         return subprocess.run([sys.executable, '-c', EVENT, str(self.pid), str(EVENTS[name])], creationflags=0x8,
