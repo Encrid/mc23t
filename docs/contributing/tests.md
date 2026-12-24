@@ -194,14 +194,25 @@ A number can only fall: `check --commits <range>` fails on a commit that raises 
 
 A program can take seeds, print them, and still test the same input each time. The claim `inputs = true` refuses such a program.
 
-The program writes a line `inputs: ` with 1 digest for each seed, for example `inputs: 5f0c91aa 11d27be3`. A digest is a hash of the bytes that the generator made, and not of the seed.
+The program writes a line `inputs: ` with 1 digest for each seed, for example `inputs: 5f0c91aa 11d27be3`. A digest is a hash of the input and of the answer of the tested code, and not of the seed.
+The program makes it where the tested code takes the input or gives its answer, and never in the generator.
+If the code gives no answer for a seed, for example because its module does not load, the digest of that seed is 0.
+
+`test` refuses a digest of 0, and the digest of no bytes. Thus 0 can mean only that the seed made nothing.
+A hash that starts at 0 can give 0 for real values too, so the hash must start at a number that is not 0.
+
+A digest must not hold the seed, the folder of the case, a time or the address of an object. Else 2 seeds with the same input get different digests.
+To prove it, change a copy so that the generator draws the same for each seed. Then all digests of a line must be equal, and the case must fail.
+
 A sweep writes 1 digest for each turn: a hash of the name and the number of the call that it refused.
 
 `test` reads the line in the output of the case, or in the answer of the row. The case fails if the line is not there, or if all of its digests are equal.
 
 A digest is 8 or more digits of `0-9a-f`, and a different word in the line fails the case. A case with `seeds` gives 1 digest for each seed of its file.
 Thus a rule case needs 2 seeds or more. A false variant needs no such line. `test` runs no program a second time for this claim.
-The review checks that the digest comes from the inputs.
+
+The review checks that the digest comes from the inputs and from the answers.
+A digest does not prove that the rule can fail. `test --break` proves it: a cut in a module that did not load changes nothing.
 
 ## Test a part
 

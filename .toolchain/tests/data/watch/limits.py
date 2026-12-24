@@ -68,7 +68,7 @@ def seed_faults(space, draw, reach):
         last.cancel()
         want = sorted(end for end, _ in kept if end <= step)
         ends = dict((name, end) for end, name in limits)
-        got = [ends[name] for name in list(called)]
+        got = digests.gave([ends[name] for name in list(called)])
         faults += ['at %s it called %s, not %s' % (step, got[:12], want)] if got != want else []
         reach['due'] += len(want)
         reach['waiting'] += sum(end > step for end, _ in kept)

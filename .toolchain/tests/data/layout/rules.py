@@ -115,10 +115,10 @@ def loaded(root, finder, mode):
 
 def stopped(call, *args):
     try:
-        return 'gives', call(*args)
+        return 'gives', digests.gave(call(*args))
     except SystemExit as stop:
         text, head = str(stop.code), Path(sys.argv[0]).name + ': '
-        return 'stops', text[len(head):] if text.startswith(head) else text
+        return 'stops', digests.gave(text[len(head):] if text.startswith(head) else text)
     except Exception as error:
         return 'crashes', '%s: %s' % (type(error).__name__, error)
 
@@ -196,6 +196,7 @@ def needs(layout, given, seeds, work):
     found, made = ({}, set(), []), once(given, 'needs', lambda: needs_made(seeds, work))
     given['drawn'] = [(seed, check, parts, paths) for seed, _, check, parts, paths in made]
     for seed, base, check, parts, paths in made:
+        digests.at(seed)
         want, kinds = needs_wanted(check, parts, paths)
         got = stopped(lambda: sorted(fault for fault in layout.faults(base, set(paths))
                                      if fault.endswith((': the layout needs this file', 'needs this folder'))))
@@ -291,6 +292,7 @@ def allowed(layout, given, seeds, work):
                 + [('forced',) + one for one in FORCED_ALLOWED])
     given['drawn'] = made
     for index, (seed, check, paths) in enumerate(made):
+        digests.at(seed)
         base = once(given, ('allowed', index), lambda: project_made(work / 'allowed' / str(index), check, {}, {}))
         got = stopped(lambda: sorted(fault for fault in layout.faults(base, paths)
                                      if fault.endswith('allow this file')))
@@ -334,6 +336,7 @@ def names(layout, given, seeds, work):
     forced = {'third_party/A b/X.exe', 'src/Notes.c', 'LICENSES/MIT.txt', '.github/x', 'LICENSES/x y.txt'}
     given['drawn'] = [(seed, names_drawn(drawn(seed))) for seed in seeds]
     for seed, paths in given['drawn'] + [('forced', forced)]:
+        digests.at(seed)
         got = stopped(lambda: sorted(fault for fault in layout.faults(base, paths) if 'snake_case' in fault))
         want = ('gives', sorted("%s: '%s' is not in snake_case" % (path, name) for path in paths
                                 for name in snake_model(path)))
@@ -365,6 +368,7 @@ def made(layout, given, seeds, work):
     reach, failed, given['drawn'] = {}, set(), []
     base = once(given, 'names', lambda: project_made(work / 'names', {}, {}, {}))
     for seed in seeds:
+        digests.at(seed)
         draw = drawn(seed)
         paths = {'%s/%s' % (pick(draw, ('src', 'src/a', 'third_party/x', 'tools')), pick(draw, MADE))
                  for _ in range(12)}
@@ -424,6 +428,7 @@ def mirrors(layout, given, seeds, work):
     made = once(given, 'mirror', lambda: [(seed,) + mirror_drawn(drawn(seed)) for seed in seeds])
     given['drawn'] = [one[:3] for one in made]
     for seed, paths, docs, kinds in made:
+        digests.at(seed)
         base = once(given, ('mirror', seed), lambda: project_made(work / 'mirror' / ('s%d' % seed), {}, {}, docs))
         got = stopped(lambda: sorted(fault for fault in layout.faults(base, paths) if fault.endswith(
             'has this document') or ': no document ' in fault or ': the first line is not ' in fault))

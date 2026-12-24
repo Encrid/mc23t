@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
 import errno
-import hashlib
 import io
 import json
 import subprocess
@@ -16,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import digests
 
 REWRITE, SCAN = '.toolchain/tools/rewrite.py', '.toolchain/tools/scan.py'
 SAID = ('src/a.c:3:1: error: no type', 'error: FileNotFound', 'lib/a.h:9:2: error: FileNotFound', 'src/a.c:4:2: note: here',
@@ -191,6 +191,7 @@ def run_mode(tools, rule, made, work):
     reach, failed = {}, 0
     parsed = tools['rewrite'].parsed
     for seed, inputs in made:
+        digests.at(seed)
         found = []
         for number, one in enumerate(inputs):
             base = work / ('%d-%d' % (seed, number))
@@ -202,7 +203,7 @@ def run_mode(tools, rule, made, work):
         for line in found[:3]:
             print('seed %d: %s' % (seed, line))
         failed += bool(found)
-    print('inputs: ' + ' '.join(hashlib.sha256(json.dumps(inputs).encode()).hexdigest()[:16] for _, inputs in made))
+    print(digests.by_seed([seed for seed, _ in made], made, work))
     for name in sorted(reach):
         print('the reach of %s: %d' % (name, reach[name]))
     print('the kept %s: %d seeds, %d fail' % (rule, len(made), failed))

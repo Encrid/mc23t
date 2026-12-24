@@ -2,13 +2,16 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
-import hashlib
 import importlib
 import io
 import random
 import sys
 import types
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
 
 # The dump rule. Each seed draws a project of 2 parts: programs with sources from 1 pool, and 1 archive. It draws the
 # programs that the picked cases run. changed of test.py, with the uses of the picked cases, gives the configuration
@@ -158,7 +161,7 @@ def cases_of(picked):
 
 
 def told(reach, drawn):
-    reach['inputs'].append(hashlib.sha256(repr(drawn).encode()).hexdigest()[:16])
+    digests.seen(drawn)
     return drawn
 
 
@@ -195,7 +198,7 @@ def build_checked(test, home, seed, reach):
     reach['shipped'] += len(shipped) - len(fail)
     reach['named'] += 'pt' in picked
     reach['twin'] += ('pd', 'file') in fail and 'pd' not in picked
-    found = built_of(test, home, picked)
+    found = digests.gave(built_of(test, home, picked))
     if found == [fail, shipped, broken]:
         return False
     print('seed %d: the picks %s build %s, and the rule gives %s' % (
@@ -211,7 +214,7 @@ def dump_checked(test, home, seed, reach):
     reach['dropped'] += len({source for _, _, mine, _ in artifacts for source in mine} - sources)
     reach['parts'] += sum(parts[source] != {part for _, part, mine, _ in kept if source in mine}
                           for source in sources)
-    found = dumped_of(test, home, picked)
+    found = digests.gave(dumped_of(test, home, picked))
     if found == parts:
         return False
     print('seed %d: the picks %s dump %s, and the rule gives %s' % (
@@ -311,7 +314,7 @@ def pick_checked(test, seed, reach):
     runs = [drawn_options(draw, groups) for _ in range(8)] + [forced, (forced[0], forced[1] + ['none'])]
     for named, texts in told(reach, (groups, runs))[1]:
         reached(groups, named, texts, reach)
-        found, rule = picked_of(test, named, texts, groups), oracle(groups, named, texts)
+        found, rule = digests.gave(picked_of(test, named, texts, groups)), oracle(groups, named, texts)
         if found != rule:
             wrong += 1
             print('seed %d: --group %s -k %s picks %s, and the rule gives %s' % (
@@ -323,7 +326,8 @@ def picks_row(test, seeds):
     reach, failed = {'inputs': [], 'later': 0, 'outside': 0, 'lost': 0}, 0
     for seed in seeds:
         failed += bool(pick_checked(test, seed, reach))
-    print('inputs: ' + ' '.join(reach['inputs']))
+        reach['inputs'].append(digests.taken())
+    print(digests.line_of(reach['inputs']))
     print('the pick rule: %d seeds, %d fail' % (len(seeds), failed))
     print('the reach of picks that only a later -k makes: %d' % reach['later'])
     print('the reach of names outside the named groups that a -k holds: %d' % reach['outside'])
@@ -335,7 +339,8 @@ def dump_row(test, seeds, work):
     reach, failed = {'inputs': [], 'dropped': 0, 'parts': 0}, 0
     for seed in seeds:
         failed += dump_checked(test, work / str(seed), seed, reach)
-    print('inputs: ' + ' '.join(reach['inputs']))
+        reach['inputs'].append(digests.taken())
+    print(digests.line_of(reach['inputs']))
     print('the dump rule: %d seeds, %d fail' % (len(seeds), failed))
     print('the reach of dropped sources: %d' % reach['dropped'])
     print('the reach of parts from programs that no case runs: %d' % reach['parts'])
@@ -346,7 +351,8 @@ def build_row(test, seeds, work):
     reach, failed = {'inputs': [], 'dropped': 0, 'shipped': 0, 'named': 0, 'twin': 0}, 0
     for seed in seeds:
         failed += build_checked(test, work / str(seed), seed, reach)
-    print('inputs: ' + ' '.join(reach['inputs']))
+        reach['inputs'].append(digests.taken())
+    print(digests.line_of(reach['inputs']))
     print('the build rule: %d seeds, %d fail' % (len(seeds), failed))
     print('the reach of artifacts that changed drops: %d' % reach['dropped'])
     print('the reach of shipped programs that only built_of keeps: %d' % reach['shipped'])

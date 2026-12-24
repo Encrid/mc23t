@@ -69,7 +69,7 @@ def checked(shared, build, seeds, work, mode):
     if stop:
         return stop
     given = []
-    digests.SEEN.clear()
+    digests.fresh()
     for seed in seeds:
         draw = drawn(seed)
         for name in ('views', 'views', 'join', 'leak'):
@@ -79,7 +79,7 @@ def checked(shared, build, seeds, work, mode):
                 faults.setdefault(seed, []).extend(found)
                 for kind in kinds:
                     reach[kind] = reach.get(kind, 0) + 1
-        given.append(digests.taken())
+        given.append(digests.taken(work.resolve()))
     return report(RULE, seeds, faults, lines, reach, kinds_of, len(forced), given)
 
 

@@ -96,13 +96,14 @@ def forced(rules):
 def checked(faults, rules, seeds):
     reach, failed, given = {}, 0, []
     for seed in seeds:
+        digests.at(seed)
         draw, lines = drawn(seed), []
         for _ in range(64):
             one = message(draw, rules)
             given.append((seed, one))
             for name in reached(one, rules):
                 reach[name] = reach.get(name, 0) + 1
-            got, want = faults(one, rules), wanted(one, rules)
+            got, want = digests.gave(faults(one, rules)), wanted(one, rules)
             lines += ['%r gives %s, not %s' % (one, got, want)] if got != want else []
         failed += 1 if lines else 0
         for line in lines:

@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import concurrent.futures
 import contextlib
-import hashlib
 import io
 import json
 import os
@@ -15,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import digests
 
 SHARED, LOCKS = '.toolchain/tools/shared.py', '.toolchain/tools/locks.py'
 NAMES = ('TMP', 'TEMP', 'TMPDIR', 'ZIG_GLOBAL_CACHE_DIR', 'ZIG_LOCAL_CACHE_DIR')
@@ -133,6 +133,7 @@ def answers(item):
 
 def judged(item):
     found, errors = answers(item)
+    item['answer'] = found['TOOK'] + [len(found['CHILD']), len(found['LOCKS'])]
     if len(found['CHILD']) != 2 or len(found['LOCKS']) != 2:
         return ['no answer: %s' % errors[-300:]]
     faults = []
@@ -166,14 +167,17 @@ def run_mode(made, root, texts, folder):
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         found = list(pool.map(judged, [item for _, item in items]))
     for (seed, item), faults in zip(items, found):
+        digests.at(seed)
+        digests.gave(item['answer']) if any(item['answer']) else None
         rules.counted(reach, item['reached'])
         for fault in faults[:3]:
             print('seed %d: %s' % (seed, fault))
     failed = {seed for (seed, _), faults in zip(items, found) if faults}
     seeds = {}
     for seed, item in items:
+        digests.at(seed)
         seeds.setdefault(seed, []).append(item['reached'])
-    print('inputs: ' + ' '.join(hashlib.sha256(repr(one).encode('utf-8')).hexdigest()[:16] for one in seeds.values()))
+    print(digests.by_seed(list(seeds), [(seed, item['reached']) for seed, item in items]))
     for name in sorted(reach):
         print('the reach of %s: %d' % (name, reach[name]))
     print('the environment of the children: %d seeds, %d fail' % (len(seeds), len(failed)))

@@ -4,11 +4,14 @@
 import collections
 import concurrent.futures
 import contextlib
-import hashlib
 import io
 import sys
 import types
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
 
 MASK = (1 << 64) - 1
 WORDS = ('Ada', 'Bob', 'Eve')
@@ -354,7 +357,7 @@ FORCED = range(301, 311)
 def safe(tried, space, draw, reach):
     kept = dict(space)
     try:
-        return tried(space, draw, reach)
+        return digests.gave(tried(space, draw, reach))
     except Exception as error:
         return ['a stop by %s: %s' % (type(error).__name__, error)]
     finally:
@@ -362,7 +365,8 @@ def safe(tried, space, draw, reach):
 
 
 def checked(space, seeds, rules):
-    reach, failed, digests = {}, dict.fromkeys(rules, 0), []
+    reach, failed, given = {}, dict.fromkeys(rules, 0), []
+    digests.fresh()
     for seed in seeds:
         draw = drawn(seed)
         MADE.clear()
@@ -371,13 +375,14 @@ def checked(space, seeds, rules):
             failed[rule] += 1 if lines else 0
             for line in lines:
                 print('seed %d: %s: %s' % (seed, rule, line))
-        digests.append(hashlib.sha256(repr(MADE).encode()).hexdigest()[:16])
+        digests.seen(MADE)
+        given.append(digests.taken())
     lines = [line for tried in rules.values() for seed in FORCED for line in safe(tried, space, drawn(seed), {})]
     for line in lines:
         print('the forced tables: %s' % line)
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
-    print('inputs: ' + ' '.join(digests))
+    print(digests.line_of(given))
     print('the forced tables: %d, %d fail' % (len(FORCED) * len(rules), len(lines)))
     for rule, count in failed.items():
         print('%s: %d seeds, %d fail' % (rule, len(seeds), count))

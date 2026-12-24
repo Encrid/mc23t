@@ -109,10 +109,10 @@ def called(function, *args):
         with contextlib.redirect_stdout(out):
             result = function(*args)
     except SystemExit as error:
-        return None, 'a stop: %s' % error.code, out.getvalue()
+        return digests.gave((None, 'a stop: %s' % error.code, out.getvalue()))
     except Exception as error:
         return None, 'a stop by %s: %s' % (type(error).__name__, error), out.getvalue()
-    return result, None, out.getvalue()
+    return digests.gave((result, None, out.getvalue()))
 
 
 def repo(folder, more=(), commit=True):
@@ -272,6 +272,7 @@ def script(space, draw, work, number):
     args = [shell, str(hook), 'msg.txt'] if shell else ['git', 'hook', 'run', 'commit-msg', '--', 'msg.txt']
     done = subprocess.run(args, cwd=top, capture_output=True, text=True)
     lines = [line.strip() for line in (done.stdout + done.stderr).splitlines() if line.strip()]
+    digests.gave((done.returncode, lines))
     code, line = script_want(state, status)
     if done.returncode != code or line not in lines:
         return ['%s: the hook ends with %d and writes %r, not %d and %r' % (state, done.returncode, lines, code,
@@ -372,6 +373,7 @@ def checked(space, rule, seeds, work, tools, first=False):
     here = shared.HERE
     if rule in ('folder', 'hooked'):
         space['subprocess'] = shared.subprocess = Remembered
+    digests.fresh()
     for seed in seeds:
         if first and failed:
             break
@@ -384,7 +386,7 @@ def checked(space, rule, seeds, work, tools, first=False):
             lines += ['sample %d: %s' % (number, fault) for fault in faults]
             if first and faults:
                 break
-        given.append(digests.taken())
+        given.append(digests.taken(work))
         failed += 1 if lines else 0
         for line in lines:
             print(('seed %d: the %s: %s' % (seed, rule, line)).encode('ascii', 'backslashreplace').decode())

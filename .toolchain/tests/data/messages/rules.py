@@ -239,6 +239,8 @@ def ran(space, case):
         status = 'a stop by %s: %s' % (type(error).__name__, error)
     finally:
         sys.argv = old
+    if not isinstance(status, str):
+        digests.gave((status, out.getvalue(), err.getvalue()))
     return status, out.getvalue() + (err.getvalue() + '\n' if err.getvalue() else '')
 
 
@@ -297,6 +299,7 @@ def main():
 def answer(space, made, reach, seeds):
     failed = set()
     for seed, case, want in made:
+        digests.at(seed)
         found = fault(space, case, want)
         if found:
             failed.add(seed)

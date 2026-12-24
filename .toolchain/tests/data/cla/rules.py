@@ -57,6 +57,8 @@ def ran(code, argv):
         status = 'a stop by %s' % type(error).__name__
     finally:
         sys.argv = old
+    if not isinstance(status, str):
+        digests.gave((status, out.getvalue(), err.getvalue()))
     return status, out.getvalue(), err.getvalue()
 
 
@@ -106,6 +108,7 @@ COUNTS = (0, 1, 3, 5, 6)
 def checked(code, seeds):
     reach, failed, given = {}, {'the decisions': 0, 'the refusals': 0}, []
     for seed in seeds:
+        digests.at(seed)
         draw, lines = drawn(seed), {'the decisions': [], 'the refusals': []}
         for _ in range(16):
             one = decision(draw)
@@ -120,6 +123,7 @@ def checked(code, seeds):
             failed[rule] += 1 if found else 0
             for line in found:
                 print('seed %d: %s: %s' % (seed, rule, line))
+    digests.at(None)
     forced = [line for one in FORCED for line in decided(code, *one)]
     forced += [line for count in COUNTS for line in refused(code, count)]
     for line in forced:

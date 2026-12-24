@@ -188,13 +188,14 @@ def laid_checked(faults, seeds):
     reach, failed = dict.fromkeys(('split', 'ghost', 'lost', 'twice', 'whole', 'bare', 'gates-first', 'gap', 'with', 'note'), 0), 0
     given = []
     for seed in seeds:
+        digests.at(seed)
         draw, lines = drawn(seed), []
         for _ in range(64):
             text, want, kinds = laid(draw)
             given.append((seed, text))
             for name in kinds:
                 reach[name] += 1
-            got = sorted(faults('w.yml', text))
+            got = digests.gave(sorted(faults('w.yml', text)))
             lines += ['%r gives %s, not %s' % (text, got, want)] if got != want else []
         failed += 1 if lines else 0
         for line in lines[:3]:
@@ -208,13 +209,14 @@ def laid_checked(faults, seeds):
 def checked(faults, seeds):
     reach, failed, given = {}, 0, []
     for seed in seeds:
+        digests.at(seed)
         draw, lines = drawn(seed), []
         for _ in range(64):
             texts, doc, want, kinds = made(draw)
             given.append((seed, texts, doc))
             for name in kinds:
                 reach[name] = reach.get(name, 0) + 1
-            got = faults(texts, doc)
+            got = digests.gave(faults(texts, doc))
             lines += ['%r and %r give %s, not %s' % (texts, doc, got, want)] if got != want else []
         failed += 1 if lines else 0
         for line in lines[:3]:
