@@ -519,6 +519,14 @@ An exception with a fault excuses nothing. An exception with a `system` is check
 `.toolchain/toolchain.toml` holds the exceptions of the code of the toolchain, for example of `.toolchain/runtime`.
 Each such exception applies only to a root that holds a file of its path. Thus a case with a small project does not report it as stale.
 
+## [branches]
+
+| Key | Value |
+| --- | --- |
+| `cuts` | The files that declare the cuts of the project, for example `["src/cuts.h"]`: `.toolchain/docs/cuts.py.md`. With no `cuts`, `--branches` leaves out no outcome of a cut. |
+
+A file that is not there stops the run: `.toolchain/project.toml: [branches] cuts names no file: <file>`.
+
 ## [leaks]
 
 `[leaks]` names the functions that `test --leaks` counts, in addition to `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup` and `free`.
