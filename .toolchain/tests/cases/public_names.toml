@@ -1,118 +1,33 @@
 [[case]]
-name = "a function that its document does not name"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "int sample_add(int a, int b);\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n" }
-claims = { status_not = 0, has = ["include/sample.h: sample_add is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`sample_add(a, b)` gives the sum.\n" } }
-
-[[case]]
-name = "a function with an attribute"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "[[nodiscard]] int sample_add(int a, int b);\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n" }
-claims = { status_not = 0, has = ["include/sample.h: sample_add is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`sample_add(a, b)` gives the sum.\n" } }
-
-[[case]]
-name = "a function static inline"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "static inline int sample_twice(int a)\n{\n    return (a * 2);\n}\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n" }
-claims = { status_not = 0, has = ["include/sample.h: sample_twice is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`sample_twice(a)` doubles.\n" } }
-
-[[case]]
-name = "a macro with arguments"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "#define SAMPLE_MAX(a, b) ((a) > (b) ? (a) : (b))\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n" }
-claims = { status_not = 0, has = ["include/sample.h: SAMPLE_MAX is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_MAX(a, b)` gives the larger.\n" } }
-
-[[case]]
-name = "an item of an enum"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "enum sample_kind : int {\n    SAMPLE_ONE,\n    SAMPLE_TWO\n};\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_ONE` is one.\n" }
-claims = { status_not = 0, has = ["include/sample.h: SAMPLE_TWO is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_ONE` is one, and `SAMPLE_TWO` is two.\n" } }
-
-[[case]]
-name = "a constexpr"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "constexpr int SAMPLE_SIZE = 4;\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n" }
-claims = { status_not = 0, has = ["include/sample.h: SAMPLE_SIZE is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_SIZE` is four.\n" } }
-
-[[case]]
-name = "a layout"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "typedef struct {\n    int x;\n} sample_point_t;\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`x` is the abscissa.\n" }
-claims = { status_not = 0, has = ["include/sample.h: sample_point_t is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`x` is the abscissa of `sample_point_t`.\n" } }
-
-[[case]]
-name = "a field of a layout"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "typedef struct {\n    int x;\n} sample_point_t;\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`sample_point_t` is a point.\n" }
-claims = { status_not = 0, has = ["include/sample.h: x is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`x` is the abscissa of `sample_point_t`.\n" } }
-
-[[case]]
-name = "a pointer to a function in a layout"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "typedef struct {\n    int (*run)(int a);\n} sample_table_t;\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`sample_table_t` is a table.\n" }
-claims = { status_not = 0, has = ["include/sample.h: run is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`run` is the entry of `sample_table_t`.\n" } }
-
-[[case]]
-name = "a layout with no typedef"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "struct sample_pair {\n    int a;\n};\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`a` is the first.\n" }
-claims = { status_not = 0, has = ["include/sample.h: sample_pair is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`a` is the first of `sample_pair`.\n" } }
-
-[[case]]
-name = "a layout takes no name from the next line"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "struct sample_pair {\n    int a;\n}\nsample_make(void);\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`a` is the first. `sample_make` makes one.\n" }
-claims = { status_not = 0, has = ["include/sample.h: sample_pair is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`a` is the first of `sample_pair`. `sample_make` makes one.\n" } }
-
-[[case]]
-name = "a type that a macro makes"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.makes]\nSAMPLE_MAKE_TYPE = \"\"\n", "{case}/p/include/sample.h" = "#define SAMPLE_POINT_FIELDS { int x; }\nSAMPLE_MAKE_TYPE(sample_point_t, SAMPLE_POINT_FIELDS);\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_POINT_FIELDS` gives `x`.\n" }
-claims = { status_not = 0, has = ["include/sample.h: sample_point_t is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_POINT_FIELDS` gives `x` to `sample_point_t`.\n" } }
-
-[[case]]
-name = "a descriptor that a macro makes"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.makes]\nSAMPLE_MAKE_DESC = \"_desc\"\n", "{case}/p/include/sample.h" = "#define SAMPLE_KIND_VALUES { SAMPLE_ONE = 1 }\nSAMPLE_MAKE_DESC(sample_kind_t, uint32_t, SAMPLE_KIND_VALUES);\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_KIND_VALUES` gives `SAMPLE_ONE`.\n" }
-claims = { status_not = 0, has = ["include/sample.h: sample_kind_t_desc is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_KIND_VALUES` gives `SAMPLE_ONE` to `sample_kind_t_desc`.\n" } }
-
-[[case]]
-name = "a call of a macro that [check.makes] does not name gives no name"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.makes]\nSAMPLE_MAKE_DESC = \"_desc\"\n", "{case}/p/include/sample.h" = "#define SAMPLE_POINT_FIELDS { int x; }\nSAMPLE_MAKE_TYPE(sample_point_t, SAMPLE_POINT_FIELDS);\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_POINT_FIELDS` gives `x`.\n" }
-claims = { status = 0, line = ["no fault in 1 files"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check.makes]\nSAMPLE_MAKE_TYPE = \"\"\n" } }
-
-[[case]]
-name = "a macro of a text"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "#define SAMPLE_POINT_FIELDS { int x; }\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`x` is the abscissa.\n" }
-claims = { status_not = 0, has = ["include/sample.h: SAMPLE_POINT_FIELDS is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_POINT_FIELDS` gives `x`.\n" } }
-
-[[case]]
-name = "a field of a macro of a text"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "#define SAMPLE_POINT_FIELDS { int x; int y; }\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_POINT_FIELDS` gives `x`.\n" }
-claims = { status_not = 0, has = ["include/sample.h: y is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_POINT_FIELDS` gives `x` and `y`.\n" } }
-
-[[case]]
-name = "a constant of a macro of a text"
-run = ["{python}", "{root}/.toolchain/tools/public_names.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/p/include/sample.h" = "#define SAMPLE_FLAG_VALUES { SAMPLE_RED = 1, SAMPLE_BLUE = 2 }\n", "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_FLAG_VALUES` gives `SAMPLE_RED`.\n" }
-claims = { status_not = 0, has = ["include/sample.h: SAMPLE_BLUE is not in docs/extern/sample.h.md"] }
-false = { files = { "{case}/p/docs/extern/sample.h.md" = "# include/sample.h\n\n`SAMPLE_FLAG_VALUES` gives `SAMPLE_RED` and `SAMPLE_BLUE`.\n" } }
+name = "for each generated header, public_names.py names each public name that its document does not have"
+run = ["{python}", "{root}/.toolchain/tests/data/public_names/names_rule.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a part of a longer word is not the name", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a name that is only a part of a word: [1-9]"] }, false = "part-of-word" },
+    { name = "a pointer to a function in a layout gives its name", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a struct: [1-9]"] }, false = "no-pointer" },
+    { name = "a field with a bound gives its name", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a union: [1-9]"] }, false = "no-array" },
+    { name = "a constant gives its name and not its value", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a list of constants: [1-9]"] }, false = "with-value" },
+    { name = "an attribute hides no function", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a function: [1-9]"] }, false = "no-attribute" },
+    { name = "a macro can go over the end of a line", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a list of fields: [1-9]"] }, false = "one-line" },
+    { name = "a macro with arguments is a public name", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a macro with arguments: [1-9]"] }, false = "no-macro" },
+    { name = "a macro of a list is a public name", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a list of fields: [1-9]"] }, false = "no-list" },
+    { name = "each item in a macro of a list is a public name", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a list of constants: [1-9]"] }, false = "list-name" },
+    { name = "a macro of [check.makes] makes a public name", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a macro that makes a name: [1-9]"] }, false = "no-makes" },
+    { name = "the made name ends with the text of [check.makes]", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a macro that makes a name: [1-9]"] }, false = "no-suffix" },
+    { name = "a function is a public name", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a function: [1-9]"] }, false = "no-function" },
+    { name = "a typedef of a function pointer gives no name of a function", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a line with no public name: [1-9]"] }, false = "typedef-too" },
+    { name = "a constexpr is a public name", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a constexpr: [1-9]"] }, false = "no-constexpr" },
+    { name = "each constant of an enum is a public name", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of an enum: [1-9]"] }, false = "no-enum" },
+    { name = "a union gives its names as a struct does", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a union: [1-9]"] }, false = "no-union" },
+    { name = "the name of a typedef goes before the tag", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a struct: [1-9]"] }, false = "tag-first" },
+    { name = "a layout takes no name from the next line", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a struct: [1-9]"] }, false = "next-line" },
+    { name = "each field of a layout is a public name", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a struct: [1-9]"] }, false = "no-field" },
+    { name = "a name that is there 2 times gives 1 fault", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a name that is 2 times in a header: [1-9]"] }, false = "twice" },
+    { name = "only a name in a code span counts", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a name that is in no code span: [1-9]"] }, false = "whole-document" },
+    { name = "each name of a header with no document is a fault", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a header with no document: [1-9]"] }, false = "no-document" },
+    { name = "only a file with the end .h is a header", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a file that is no public header: [1-9]"] }, false = "each-file" },
+    { name = "only a header of include is public", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a file that is no public header: [1-9]"] }, false = "each-folder" },
+    { name = "the faults are in the order of the headers", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a project with faults: [1-9]"] }, false = "turned" },
+    { name = "check runs public_names.py 1 time", in = "kept", claims = { line = ["the rule of public_names.py: 2 seeds, 0 fail"], matches = ["the reach of a project with no fault: [1-9]"] }, false = "not-in-check" },
+]

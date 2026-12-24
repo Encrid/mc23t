@@ -34,12 +34,16 @@ def judged(tool, name, root, want):
     return ['%s %s in %s: more %r, less %r' % (*got[:2], root.name, *more)]
 
 
-def run_mode(name, tool, check, made, work):
+def run_mode(name, tool, check, made, work, cut):
+    # A cut needs 1 project that fails, so its run ends there.
     reach, failed, times = {}, 0, check.TOOLS.count(name)
     for seed, projects in made:
         digests.at(seed)
-        found = [line for root, one in projects for line in judged(tool, name, root, one[1])]
-        found += ['check runs %s.py %d times' % (name, times)] * (times != 1)
+        found = ['check runs %s.py %d times' % (name, times)] * (times != 1)
+        for root, one in projects:
+            if cut and (found or failed):
+                break
+            found += judged(tool, name, root, one[1])
         for line in found[:3]:
             print(('seed %d: %s' % (seed, line)).encode('ascii', 'backslashreplace').decode())
         failed += bool(found)
@@ -73,6 +77,6 @@ def main(name, project, cuts, count=24):
                 print('no cut has the name %s' % mode)
             tool, check = __import__(name), __import__('check')
             with contextlib.redirect_stdout(out):
-                run_mode(name, tool, check, made, work)
+                run_mode(name, tool, check, made, work, mode != 'kept')
             told[mode] = out.getvalue()
         print('%srow %d done' % (told[mode], number), flush=True)

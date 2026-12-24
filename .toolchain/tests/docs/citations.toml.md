@@ -19,7 +19,7 @@ The rule: `citations.py` writes exactly these faults, in the order of the docume
 
 1. It writes the projects of each seed into the folder of the case 1 time, for all modes.
 2. For each mode, it loads the tool with the cut of the mode, and runs `main` of the tool on each project.
-3. It compares the end and the whole output with the report of the project.
+3. It compares the end and the whole output with the report of the project. A run with a cut ends after the first project that fails.
 4. It counts that `check` runs the tool 1 time.
 5. It writes the line `inputs: `, then `the reach of <kind>: <n>`, then `the rule of <tool>: <n> seeds, <n> fail`.
 
