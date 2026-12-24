@@ -72,17 +72,6 @@ For G4, V1 and H1, `style.py` checks each variable of a declaration. This includ
 - a function whose declaration holds `dllexport` or `visibility`,
 - a function whose declaration holds a word that ends with `EXPORT` or `_API`.
 
-## The self-test
-
-Before it reads the files, `style.py` checks itself:
-
-1. For each rule that it checks, it reads a short text that breaks the rule. G1 has a text with no legal notice, and H2 a header with no guard. A3, A4, A5, V1, V4, F2, F5, C5, H5 and L5 have a text for each form. The rule must find a fault in each text.
-2. It reads short clean texts. Each starts with the legal notice of `.toolchain/header.txt`, and each header has a guard. No rule but H1 can find a fault in them. The clean C is a header there, and H1 refuses its function that is not `static inline`.
-3. It reads a short clean header. No rule but G1 and H2 can find a fault in it. The header holds a function `static inline` with an assignment, a macro with an assignment, declarations `extern` and variables `constexpr`.
-4. It reads a short clean source. No rule but G1 can find a fault in it. The source holds variables of a named type, `static_assert`, and a function that gives a `struct`.
-
-If the self-test fails, `style.py` stops: `the checker itself: <faults>`.
-
 ## Exceptions
 
 `[[style.exception]]` gives the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
@@ -123,9 +112,8 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `file_faults(path, text, declared)` | Gives the faults of one file. `declared` holds the names that the headers of the project declare. |
 | `checked_files()` | Gives the files that `style.py` checks. |
 | `prototypes()` | Gives the names that the headers of the project declare. It adds each `typedef` of a pointer to a function to `FUNCTION_TYPES`. |
-| `self_test()` | Gives the faults of the self-test. |
 | `configure(root)` | Reads the configuration of the project in `root`, and sets the limits of `[style]`. `main` of `style.py` and of `c23.py` call it, so an import of `style` reads no option. |
-| `main()` | Reads the options, runs the self-test, checks the files, and writes the faults. |
+| `main()` | Reads the options, checks the files, and writes the faults. |
 | `excused(listed, rule, path, function)` | Tells if an exception excuses the fault of `rule` in the file `path` and the function `function`. It counts each match. |
 | `check_layout(src, functions)` | Checks the rules G1, F6, O3 and G2 of a file. |
 | `check_define(src, n, define)` | Checks a macro: the rules V1, H5, H3 and H1. |
@@ -142,5 +130,4 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `check_variables(src, line, text, in_header)` | Checks each variable of a declaration: the rules V1, G4, F5 and H1. |
 | `block_of(level, opened, control, do, switch)` | Gives a new block of a function for `Walk`. |
 | `Walk(src, f)` | Walks the tokens of the body of a function, and checks the rules L1, L2, L4, L5, V1, V4, C1, C2, C3 and C5. |
-| `noticed(text, guard)` | Gives a text of a self-test with the legal notice, and with an include guard if `guard` names one. |
 | `style_exceptions(entries)` | Gives only the exceptions of the rules of `style.py`: not those of `ELSEWHERE`, and not those that name a check of `clang-tidy`. |
