@@ -84,5 +84,6 @@ A row claims 0 faults, and a reach of 1 or more for each kind of its class.
 | `no-list-check` | No check that the list of `[check] refuse` is there. |
 | `no-blank` | An empty line of the list names a call. |
 | `no-ignore` | `[check] ignore` names no folder. |
-| `no-tests` | The files in `tests` are read. |
+| `no-tests` | The files in `tests` are read for each rule. |
+| `unworded-tests` | The files in `tests` are not read for the retired words. |
 | `no-fetched` | `sources` of `fetch.py` does not stop for a source that is not fetched. |

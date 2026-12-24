@@ -118,7 +118,7 @@ def main():
     paths = ours(root)
     unicode = set(files(root, settings.get('check', {}).get('unicode', [])))
     words = settings.get('check', {}).get('retired', {})
-    worded = [path for path in paths if not path.startswith('.toolchain/')]
+    worded = ours(root, ('.toolchain/',))
     names = refused_names(args, settings)
     code = [path for path in paths if path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))]
     legal = notice()
