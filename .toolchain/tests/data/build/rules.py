@@ -66,5 +66,6 @@ def main():
 
 
 if __name__ == '__main__':
-    guard.guarded(sys.argv[4])
+    # The worlds of 1 case share a result in the folder of the seeds.
+    guard.guarded(sys.argv[4], Path(sys.argv[2]).parent)
     main()

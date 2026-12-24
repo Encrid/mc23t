@@ -258,6 +258,22 @@ def script_want(state, status):
     return status, 'ran %s msg.txt E=1 s=1' % ('--hook' if state == 'hook' else '--message')
 
 
+def shell_of(work):
+    # The shell of git for Windows shares an object with each shell of its folder, and a program with the guard cannot open
+    # it. A copy in the folder of the case has an object of its own.
+    if os.name != 'nt':
+        return shutil.which('sh'), dict(os.environ)
+    own = work / 'shell' / 'usr' / 'bin'
+    if not own.is_dir():
+        own.mkdir(parents=True)
+        done = subprocess.run(['git', '--exec-path'], capture_output=True, text=True, check=True)
+        there = Path(done.stdout.strip()).parents[2] / 'usr' / 'bin'
+        for name in ('sh.exe', 'grep.exe', 'msys-2.0.dll', 'msys-intl*', 'msys-iconv*', 'msys-pcre*', 'msys-gcc_s*'):
+            for path in there.glob(name):
+                shutil.copyfile(path, own / path.name)
+    return str(own / 'sh.exe'), dict(os.environ, PATH=str(own) + os.pathsep + os.environ['PATH'])
+
+
 def script(space, draw, work, number):
     top, kinds = hook_repo(work / 'hook'), set()
     state, status = script_state(draw, top, kinds, number)
@@ -269,9 +285,9 @@ def script(space, draw, work, number):
     hook.write_text(space['HOOK'] % (space['MARK'], shlex.quote(python.as_posix())), encoding='utf-8', newline='\n')
     hook.chmod(0o755)
     (top / 'msg.txt').write_text('fix(test): make it\n', encoding='utf-8')
-    shell = shutil.which('sh')
+    shell, env = shell_of(work)
     args = [shell, str(hook), 'msg.txt'] if shell else ['git', 'hook', 'run', 'commit-msg', '--', 'msg.txt']
-    done = subprocess.run(args, cwd=top, capture_output=True, text=True)
+    done = subprocess.run(args, cwd=top, env=env, capture_output=True, text=True)
     lines = [line.strip() for line in (done.stdout + done.stderr).splitlines() if line.strip()]
     digests.gave((done.returncode, lines))
     code, line = script_want(state, status)
@@ -438,7 +454,7 @@ def ran(text, tools, name, rule, seeds, work, mode, cut):
 
 
 def main():
-    root, seeds_file, work, rule = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]).resolve(), sys.argv[4]
+    root, seeds_file, work, rule = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]).resolve() / 'work', sys.argv[4]
     seeds = [int(one) for one in seeds_file.read_text(encoding='utf-8').split()]
     tools = (root / '.toolchain' / 'tools').resolve()
     sys.path.insert(0, str(tools))
@@ -458,7 +474,7 @@ def main():
             text = text.replace(old, new)
         if (mode == 'leaky', text) not in memo:
             cut = mode in CUTS[name]
-            shared = mode == 'kept' and not memo and any(part.startswith('world_') for part in work.parts[-2:])
+            shared = mode == 'kept' and not memo and any(part.startswith('world_') for part in work.parts[-3:])
             key = hashlib.sha256((text + repr(seeds)).encode()).hexdigest()[:16]
             make = functools.partial(ran, text, tools, name, rule, seeds, work, mode, cut)
             memo[mode == 'leaky', text] = remembered(seeds_file.parent / ('kept_%s_%s.txt' % (rule, key)), make) \
@@ -468,5 +484,6 @@ def main():
 
 
 if __name__ == '__main__':
-    guard.guarded(sys.argv[3])
+    # The worlds of 1 case share a result in the folder of the seeds.
+    guard.guarded(sys.argv[3], Path(sys.argv[2]).parent)
     main()

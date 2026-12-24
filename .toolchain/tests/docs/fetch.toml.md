@@ -301,6 +301,7 @@ A hook that has that text keeps its bytes and its time. On Linux and on macOS, i
 `hooks.py` makes 1 repository with no commit. For each input, it writes the hook of `fetch` into it, with the text of `HOOK` of the code of the row.
 It makes 5 inputs for each seed, 1 for each state of the `commits.py` of the worktree, from a place that the seed gives.
 The gate has 2 seeds, as each input starts the shell, git and Python. The states:
+On Windows, it copies the shell of git and its `grep` into the folder of the case. The shells of 1 folder share an object, and a program with the guard cannot open that of git.
 
 - `missing`: no `commits.py`;
 - `hook`: a `commits.py` with `'--hook'` and `--message`;
