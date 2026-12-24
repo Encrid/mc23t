@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import contextlib
 import fnmatch
 import hashlib
 import http.client
@@ -30,6 +31,7 @@ else:
 
 STAMP = 'fetched.txt'
 MIRRORS = 'zig-mirrors.txt'
+RENAMING = 60
 
 
 def zig_found(zig):
@@ -62,8 +64,9 @@ def fetch_llvm(config, home):
     archive = llvm['archives'].get(home) or die('LLVM is pinned for %s only' % ', '.join(llvm['archives']))
     url = llvm['url'].format(version=llvm['version'], file=archive['file'])
     folder = llvm_folder(llvm)
-    fetched(url, archive['sha256'], folder, config['fetch'], llvm['keep'])
-    (folder / STAMP).write_text(archive['sha256'], encoding='utf-8')
+    with one_run(folder):
+        if not llvm_found(llvm):
+            made_whole(url, archive['sha256'], folder, config['fetch'], llvm['keep'])
     return llvm_found(llvm) or die('the archive holds no clang %s' % llvm['version'])
 
 
@@ -81,6 +84,58 @@ def fetched(url, digest, folder, fetch, keep=None, mirrors=None):
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
     unpacked(archive, folder, keep)
+
+
+@contextlib.contextmanager
+def one_run(folder):
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with open(folder.with_name(folder.name + '.lock'), 'a+b') as lock:
+        lock_file(lock)
+        yield
+
+
+def made_whole(url, digest, folder, fetch, keep=None, mirrors=None):
+    archive = shared_archive(url, digest, archive_folder(fetch) / digest, fetch, mirrors)
+    fresh, old = (folder.with_name(folder.name + end) for end in ('.new', '.old'))
+    for left in (fresh, old):
+        if left.exists():
+            shutil.rmtree(left)
+    if is_whole(archive, folder, keep):
+        part = folder / (STAMP + '.part')
+        part.write_text(digest, encoding='utf-8')
+        return part.replace(folder / STAMP)
+    fresh.mkdir()
+    unpacked(archive, fresh, keep)
+    (fresh / STAMP).write_text(digest, encoding='utf-8')
+    if folder.exists():
+        given_name(folder, old)
+    given_name(fresh, folder)
+    shutil.rmtree(old, ignore_errors=True)
+
+
+def is_whole(archive, folder, keep):
+    return folder.is_dir() and all((folder / name).is_file() and (folder / name).stat().st_size == size
+                                   for name, size in packed_files(archive) if wanted(name, keep))
+
+
+def packed_files(archive):
+    if archive.suffix != '.zip':
+        with tarfile.open(archive) as packed:
+            return [(member.name, member.size) for member in packed if member.isreg()]
+    with zipfile.ZipFile(archive) as zipped:
+        return [(member.filename, member.file_size) for member in zipped.infolist() if not member.is_dir()]
+
+
+def given_name(folder, new):
+    end = time.monotonic() + RENAMING
+    while True:
+        try:
+            return folder.rename(new)
+        except PermissionError:
+            if time.monotonic() > end:
+                die('%s cannot get the name %s: a program uses a file of it. Stop that program and run fetch again'
+                    % (folder.as_posix(), new.name))
+        time.sleep(0.2)
 
 
 def shared_archive(url, digest, folder, fetch, mirrors=None):
@@ -231,9 +286,10 @@ def fetch_zig(config, home):
     archive = zig['archives'].get(home) or die('zig is fetched on a machine that runs a target')
     url = zig['url'].format(version=zig['version'], host=archive['host'], format=archive['format'])
     folder = shared.zig_folder(zig)
-    fetched(url, archive['sha256'], folder, config['fetch'],
-            mirrors=lambda: mirrors_of(zig, config['fetch'], url.rsplit('/', 1)[1]))
-    (folder / STAMP).write_text(archive['sha256'], encoding='utf-8')
+    with one_run(folder):
+        if not zig_found(zig):
+            made_whole(url, archive['sha256'], folder, config['fetch'],
+                       mirrors=lambda: mirrors_of(zig, config['fetch'], url.rsplit('/', 1)[1]))
     return zig_found(zig) or die('the archive holds no zig %s' % zig['version'])
 
 

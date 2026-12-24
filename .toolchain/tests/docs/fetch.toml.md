@@ -39,7 +39,7 @@ Another mode stops it: `hooked.py: no mode <mode>`. The case starts git about 30
 
 ## The rule cases
 
-Each rule case is a table: `<program> <root> <seeds> <case> <rule>`. The program is `.toolchain/tests/data/fetch/rules.py` or `hooks.py`.
+Each rule case is a table: `<program> <root> <seeds> <case> <rule>`. The program is `.toolchain/tests/data/fetch/rules.py`, `hooks.py` or `placed.py`, which has no `<rule>`.
 For each seed, it makes the inputs of the rule with xorshift, and runs the code of the tool on each input in the process of the program.
 It writes `seed <n>: the <rule>: sample <n>: <fault>` for each input that breaks the rule.
 Then it writes `the reach of <kind>: <n>`, the count of the inputs of each kind, and `the <rule>: <n> seeds, <n> fail`.
@@ -209,6 +209,39 @@ The rule, as *zig* and *LLVM* tell: `zig_found` gives zig only with a pinned dig
 | `llvm-other-digest` | `llvm_found` takes any digest in `fetched.txt`. | `llvm-other` |
 | `llvm-never` | `llvm_found` gives nothing. | `llvm-found` |
 | `llvm-missing` | `llvm_found` gives the folder also with no `clang`. | `llvm-missing` |
+
+### placed
+
+The program is `placed.py`. It makes 24 inputs for each seed: zig in a zip or LLVM in a tar archive, the state of its folder, and 1 to 3 runs of `fetch`.
+The folder is not there, whole with or without `fetched.txt`, without 1 file, with 1 file that is too short, or of a different version.
+Each line of `fetch.py` that a run starts is 1 step. A run starts the next run at a drawn step, and 1 run in 3 dies at a drawn step.
+A run that waits for the lock gives the turn back. The rule starts 1 more run at the end, which does not die.
+The system refuses the first 0, 1, 3 or 1000 renames of a folder. The rule uses no network, no zig and no real time: stubs give the archive, the version and the clock.
+
+These must be true at each step:
+
+- A folder that is whole stays whole.
+- The folder has the files that it had at the start, or it is whole, or it is not there.
+
+These must be true at the end:
+
+- Each run that does not die gives the program, or stops as *A folder that others use* tells after 1000 refused renames.
+- The folder is whole, and nothing stays beside it but the lock, if no run died.
+- The archive is asked for 1 time, and 1 more time for each dead run. With a good `fetched.txt` no run asks for it.
+
+| Mode of the false input | Cut | Kinds |
+| --- | --- | --- |
+| `as-before` | The code before this rule: no lock, and the folder is removed and unpacked in its place. | `the folder whole` |
+| `no-look` | `made_whole` compares nothing, and makes each folder again. | `the folder whole` |
+| `no-lock` | `one_run` takes no lock. | `3 runs` |
+| `in-place` | The archive unpacks into the folder, not beside it. | `the folder none`, `the folder half` |
+| `left-stays` | The work of a dead run stays. | `a dead run` |
+| `no-size` | `is_whole` compares no size. | `the folder short` |
+| `every-file` | `is_whole` also wants the files that `keep` does not match. | `the tool llvm` |
+| `asks-again` | A run that waited does not look for the program again. | `2 runs` |
+| `old-stays` | `<folder>.old` stays. | `the folder other` |
+| `one-try` | `given_name` stops at the first refusal. | `a name that comes late` |
+| `goes-on` | `given_name` writes its text and goes on. | `a folder in use` |
 
 ### folder
 
