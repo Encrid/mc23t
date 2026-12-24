@@ -305,3 +305,8 @@ why = "The copies of memory and the probe of the stack replace the C library, so
 rule = "V4"
 path = ".toolchain/runtime/rows.h:rows_run"
 why = "rows_run is the loop of each test program of rows. Each program gives the function of its own row."
+
+[[paths.exception]]
+paths = [".toolchain/tools/ci_setup.py"]
+texts = ["\u002Fc/Windows/System32"]
+why = "The step of the CI names the tar of Windows by its whole path, because the tar of Git Bash reads no drive."
