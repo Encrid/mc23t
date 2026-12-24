@@ -32,9 +32,14 @@ A process passes to its commands a flag that ignores ctrl-c. Thus `Console` sets
 
 | Signal | Linux and macOS | Windows |
 | --- | --- | --- |
-| `interrupt` | `SIGINT` | ctrl-c: `Console` writes the character 3 to the console. |
+| `interrupt` | `SIGINT` | ctrl-c, as for a termination, for each process of the console. |
 | `termination` | `SIGTERM` | ctrl-break: a Python program with no console attaches to the console of the command, and calls `GenerateConsoleCtrlEvent`. |
 | `hang-up` | `SIGHUP` | `Console` closes the console. |
+
+The program that sends ctrl-c ignores it, because it is on the same console.
+`Console` does not write the character 3 to the console. A console under load can lose that character, and gives no error.
+
+A signal to a command that ended does nothing, as on Linux. A command that ends at that time has 5 seconds to end.
 
 `Console` closes the console one time, also when the command ends.
 If a call of Windows fails, `test` stops: `<call> failed: error <number>`.

@@ -17,8 +17,10 @@ if os.name == 'nt':
 
 POSIX = {'interrupt': 'SIGINT', 'termination': 'SIGTERM', 'hang-up': 'SIGHUP'}
 IGNORED = 'trap "" INT; exec "$0" "$@"'
-BREAK = ("import ctypes, sys; k = ctypes.WinDLL('kernel32', use_last_error=True); pid = int(sys.argv[1]); "
-         "sys.exit(0 if k.AttachConsole(pid) and k.GenerateConsoleCtrlEvent(1, pid) else ctypes.get_last_error() or 1)")
+EVENTS = {'interrupt': 0, 'termination': 1}
+EVENT = ("import ctypes, sys; k = ctypes.WinDLL('kernel32', use_last_error=True); pid, event = map(int, sys.argv[1:]); "
+         "sys.exit(0 if k.AttachConsole(pid) and k.SetConsoleCtrlHandler(None, True) "
+         "and k.GenerateConsoleCtrlEvent(event, pid * event) else ctypes.get_last_error() or 1)")
 
 
 def allowed(use, path):
@@ -176,12 +178,10 @@ class Console:
             die('%s failed: error %d' % (call, ctypes.get_last_error()))
 
     def sent(self, name):
-        if name == 'interrupt':
-            self.tty.write(b'\x03')
-        elif name == 'termination':
-            done = subprocess.run([sys.executable, '-c', BREAK, str(self.pid)], creationflags=0x8,
+        if name in EVENTS:
+            done = subprocess.run([sys.executable, '-c', EVENT, str(self.pid), str(EVENTS[name])], creationflags=0x8,
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if done.returncode:
+            if done.returncode and self.k.WaitForSingleObject(self.process, 5000):
                 die('GenerateConsoleCtrlEvent failed: error %d' % done.returncode)
         else:
             self.close()
