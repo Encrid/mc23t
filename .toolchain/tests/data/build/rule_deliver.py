@@ -79,6 +79,6 @@ def checked(shared, build, seeds, work, mode):
 
 FORCED = {'views': ('views', 1000), 'pack': ('views', 1000), 'proof': ('views', 1003), 'leave': ('views', 1000),
           'compose-into': ('views', 1000), 'third-party': ('views', 1000), 'part-views': ('views', 1001),
-          'beside': ('views', 1000), 'join-all': ('join', 1000), 'join-missing': ('join', 1002),
-          'join-none': ('join', 1003), 'leak-root': ('leak', 1001), 'leak-build': ('leak', 1000),
+          'beside': ('views', 1000), 'join-all': ('join', 1002), 'join-missing': ('join', 1000),
+          'join-none': ('join', 1001), 'leak-root': ('leak', 1001), 'leak-build': ('leak', 1000),
           'leak-clean': ('leak', 1000)}
