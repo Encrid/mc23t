@@ -95,9 +95,6 @@
        "context": "toolchain (aarch64-macos, macos-latest, arm64)"
       },
       {
-       "context": "toolchain (x86_64-macos, macos-15-intel, x64)"
-      },
-      {
        "context": "toolchain (x86_64-windows-gnu, windows-latest, x64)"
       },
       {
@@ -160,9 +157,6 @@
       },
       {
        "context": "toolchain (aarch64-macos, macos-latest, arm64)"
-      },
-      {
-       "context": "toolchain (x86_64-macos, macos-15-intel, x64)"
       },
       {
        "context": "toolchain (x86_64-windows-gnu, windows-latest, x64)"
