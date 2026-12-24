@@ -389,15 +389,17 @@ def pairs_of(store, seed, work, draw):
         # The precompiled header holds the place of its job, so each place needs a build of zig: 1 seed has it.
         for edge in edges if kind != 'pch' or seed == store['first'] else ():
             home = work / str(seed) / ('%s-%s' % (kind, edge))
-            drawn(draw, home, kind, edge)
+            # The kind pch has a draw of its own, so the other kinds draw the same with it and without it.
+            by = random.Random(seed) if kind == 'pch' else draw
+            drawn(by, home, kind, edge)
             files = digests.files_of(home)
             if kind == 'pch':
                 precompiled(store, home)
             # The first word is the zig of the case, as in a dump: key_counted reads the names of its headers.
-            line = [store['zig']] + command(draw, kind, edge)[1:]
+            line = [store['zig']] + command(by, kind, edge)[1:]
             if kind != 'pch':
                 digests.seen(kind, edge, files, line[1:])
-            pairs.append({'kind': kind, 'edge': edge, 'home': home, 'line': line})
+            pairs.append({'kind': kind, 'edge': edge, 'home': home, 'line': line, 'draw': by})
     return pairs
 
 
@@ -419,7 +421,7 @@ def checked(modes, store, seed, work, reach, memo, pool):
             if step == 'own':
                 own = b'another rewrite.py'
                 continue
-            after, path = changed(draw, home, step, 'other' if kind == 'mixed' else edge, after)
+            after, path = changed(one['draw'], home, step, 'other' if kind == 'mixed' else edge, after)
             if path:
                 write(home / path, ((home / path).read_text(encoding='utf-8') if (home / path).is_file() else '')
                       + EDITS.get(path, 'int edited;\n'))
