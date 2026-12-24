@@ -451,6 +451,31 @@ SAMPLE_MAKE_DESC = "_desc"
 
 The files and the parts of `.toolchain/tools` that must keep the text that the toolchain tests, each with its hash: `.toolchain/docs/copied.py.md`.
 
+## [[paths.exception]]
+
+An exception lets a file hold a path of a machine, for `.toolchain/tools/paths.py`.
+A project writes it in `checks.toml` of `.toolchain/config`.
+
+| Key | Value |
+| --- | --- |
+| `paths` | A list of the paths of the files. A path can contain `*`, which matches in 1 folder and does not cross a `/`. |
+| `texts` | A list of the made-up paths that the files may hold, each as it starts in the file. Each is a whole path, with its drive or its root, a separator after it, and 1 name or more. Write the colon as `\u003A`, so that the config holds no such path. |
+| `keys` | In place of `texts`: a list of the keys of a TOML file, such as `engine.path`, whose values are settings of each machine. Each path on the lines of such a key is excused. |
+| `why` | The reason the files hold such a path. |
+
+An exception states `texts` or `keys`, not both.
+
+For example:
+
+```toml
+[[paths.exception]]
+paths = ["tests/cases/library.toml"]
+texts = ["Q\u003A/no-such-library"]
+why = "A case claims a made-up path of a library, which no machine holds."
+```
+
+`.toolchain/docs/paths.py.md`, *Exceptions*, tells the faults of an exception.
+
 ## Exceptions
 
 An exception lets a path break one rule. `.toolchain/tools/exceptions.py` reads each table of exceptions in one way.
