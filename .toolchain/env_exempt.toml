@@ -77,7 +77,3 @@ why = "the case of the key env of test.py checks that a case can give a variable
 [[set]]
 name = "ZIG_LOCAL_CACHE_DIR"
 why = "the case of the key env of test.py checks that a case can take a variable away"
-
-[[set]]
-name = "PYTHONUNBUFFERED"
-why = "the false input of a case of test.py takes the variable away, to show that test.py gives it"
