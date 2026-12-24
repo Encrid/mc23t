@@ -478,8 +478,8 @@ def base(root, branch):
 
 def ours(root, left_out=('tests/', '.toolchain/tests/')):
     if repository(root):
-        found = subprocess.run(['git', 'ls-files', '-co', '--exclude-standard'], cwd=root, capture_output=True,
-                               text=True).stdout.split('\n')
+        found = subprocess.run(['git', 'ls-files', '-z', '-co', '--exclude-standard'], cwd=root, capture_output=True,
+                               encoding='utf-8').stdout.split('\0')
     else:
         found = []
         for folder, subfolders, names in os.walk(root):
