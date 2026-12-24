@@ -379,7 +379,7 @@ def drawn_keys(rewrite, home, seed):
     for at in range(draw.randint(1, 4)):
         name = 'src/k%d_%d.c' % (seed % 1000, at)
         text = 'int k%d(void) { return %d; }\n' % (at, draw.randrange(1 << 30))
-        digests.seen(name, text)
+        digests.seen(text)
         (home / name).write_text(text, encoding='utf-8')
         jobs.append((name, command(home, name, '-DK%d' % at)))
     return jobs, sorted({rewrite.tree_key(home, line, {}) for _, line in jobs})
@@ -408,7 +408,6 @@ def apart(rewrite, home, broken, seeds):
     locks, reach, wrong, given = rewrite.locks, 0, [], []
     for seed in seeds:
         jobs, keys = drawn_keys(rewrite, home, seed)
-        given.append(digests.taken())
         # The holds are handles of their own in this process. A lock of the system refuses a second handle too, so
         # each hold stands for another run, with no process to start.
         handles = [locks.opened('trees.' + key[-2:], place) for key in keys
@@ -429,6 +428,8 @@ def apart(rewrite, home, broken, seeds):
             locks.gave(handle)
         thread.join()
         dumped = len(list(home.glob('count.txt.*'))) - before
+        digests.gave((dumped, waited))
+        given.append(digests.taken())
         reach += len(keys)
         if waited or dumped != len(keys):
             wrong.append(seed)

@@ -137,6 +137,8 @@ def called(function, *args):
         stop = 'the download goes on after %s tries' % error
     except Exception as error:
         stop = 'a stop by %s: %s' % (type(error).__name__, error)
+    if not (stop and stop.startswith('a stop by')):
+        digests.gave((result, stop, out.getvalue(), err.getvalue()))
     return result, stop, out.getvalue(), err.getvalue()
 
 
@@ -867,6 +869,7 @@ SAMPLES = {'patches': 32, 'sources': 6, 'archives': 8, 'unpack': 8, 'found': 8, 
 
 def checked(space, rule, seeds, work, first=False):
     reach, failed, ran, given = {}, 0, 0, []
+    digests.fresh()
     for seed in seeds:
         if first and failed:
             break
@@ -879,7 +882,7 @@ def checked(space, rule, seeds, work, first=False):
             lines += ['sample %d: %s' % (number, fault) for fault in faults]
             if first and faults:
                 break
-        given.append(digests.taken())
+        given.append(digests.taken(work))
         failed += 1 if lines else 0
         for line in lines:
             print(('seed %d: the %s: %s' % (seed, rule, line)).encode('ascii', 'backslashreplace').decode())

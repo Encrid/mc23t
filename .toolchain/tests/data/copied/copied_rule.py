@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import digests
 
 TOOL, CHECK = '.toolchain/tools/copied.py', '.toolchain/tools/check.py'
 HEAD = '# The header of a copy, year %d\n#\n# Its license.\n'
@@ -239,6 +240,7 @@ def named(tool, root, one):
 def run_mode(tool, check, made):
     reach, failed = {}, 0
     for seed, projects in made:
+        digests.at(seed)
         found = [line for (root, whole), one in projects for line in judged(tool, root, one) + named(tool, whole, one)]
         found += ['check runs copied.py %d times' % check.TOOLS.count('copied')] * (check.TOOLS.count('copied') != 1)
         for line in found[:3]:
@@ -246,7 +248,7 @@ def run_mode(tool, check, made):
         failed += bool(found)
         for _, one in projects:
             rules.counted(reach, one[2])
-    print('inputs: ' + ' '.join(digest(repr([one for _, one in projects]))[:16] for _, projects in made))
+    print(digests.by_seed([one[0] for one in made], [(seed, one) for seed, projects in made for _, one in projects]))
     for name in sorted(reach):
         print('the reach of %s: %d' % (name, reach[name]))
     print('the copied parts: %d seeds, %d fail' % (len(made), failed))

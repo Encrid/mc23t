@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
 import ctypes
-import hashlib
 import io
 import os
 import queue
@@ -14,6 +13,10 @@ import threading
 import time
 import types
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
 
 PROGRAM = '''
 import ctypes, os, signal, sys
@@ -137,7 +140,7 @@ def counted(signals, made, order, folder, limit):
             if told(signals, program) != (kind == 'ended' and os.name == 'nt'):
                 return ['the program %d, %s: the tool does not tell a lost interrupt' % (at, kind)]
             given[at] += 1
-            found, want = program.reaches(wanted(kind, given[at])), wanted(kind, given[at])
+            found, want = digests.gave(program.reaches(wanted(kind, given[at]))), wanted(kind, given[at])
             if found != want:
                 return ['the program %d, %s, after %d interrupts gives %s, not %s' % (at, kind, given[at], found, want)]
         return settled(programs, given)
@@ -202,18 +205,19 @@ def tool(tools, mode):
 
 
 def answer(root, folder, seeds, mode):
-    signals, failed, sent, digests, lines = tool(root / '.toolchain' / 'tools', mode), 0, 0, [], []
+    signals, failed, sent, given, lines = tool(root / '.toolchain' / 'tools', mode), 0, 0, [], []
     for seed in seeds:
         made, order = drawn(seed)
-        digests.append(hashlib.sha256(repr((made, order)).encode()).hexdigest()[:16])
+        digests.seen(made, order)
         if os.name == 'nt':
             ctypes.WinDLL('kernel32').SetConsoleCtrlHandler(None, True)
         faults = counted(signals, made, order, folder, 2 if mode in CUTS else 20)
         for failures in (random.Random(seed).randint(1, 2), 1 << 20) if os.name == 'nt' else ():
             faults = faults + broken(signals, folder, failures)
+        given.append(digests.taken())
         sent, failed = sent + len(order), failed + bool(faults)
         lines += ['seed %d: %s' % (seed, fault) for fault in faults]
-    return lines + ['inputs: ' + ' '.join(digests), 'the interrupts: %d sent, each one heard 1 time: %s' % (
+    return lines + [digests.line_of(given), 'the interrupts: %d sent, each one heard 1 time: %s' % (
         sent, 'no' if failed else 'yes')]
 
 

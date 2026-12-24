@@ -127,10 +127,10 @@ def loaded(root, finder, mode):
 
 def stopped(call, *args):
     try:
-        return 'gives', call(*args)
+        return 'gives', digests.gave(call(*args))
     except SystemExit as stop:
         text, head = str(stop.code), Path(sys.argv[0]).name + ': '
-        return 'stops', text[len(head):] if text.startswith(head) else text
+        return 'stops', digests.gave(text[len(head):] if text.startswith(head) else text)
     except Exception as error:
         return 'crashes', '%s: %s' % (type(error).__name__, error)
 
@@ -174,6 +174,7 @@ def ascii_wanted(data, unicode):
 def asciis(mods, given, seeds):
     content, found = mods[0], ({}, set(), [])
     for seed in seeds:
+        digests.at(seed)
         draw = drawn(seed)
         for _ in range(8):
             data, unicode, kinds = ascii_drawn(draw)
@@ -239,6 +240,7 @@ def notices(mods, given, seeds):
     items = [(seed, one) for seed in seeds for one in notices_drawn(seed)]
     given['drawn'] = items
     for seed, (text, kind, mark) in items + [('forced', (text, kind, mark)) for text, mark, kind in FORCED_NOTICES]:
+        digests.at(seed)
         path = 'a.py' if mark == '#' else 'build.zig'
         got = stopped(lambda: [fault for fault in content.faults(path, text.encode('utf-8'), content.notice(), True)
                                if fault[1] == NOTICE])
@@ -283,6 +285,7 @@ def python_drawn(draw):
 def pythons(mods, given, seeds):
     content, found = mods[0], ({}, set(), [])
     for seed in seeds:
+        digests.at(seed)
         draw = drawn(seed)
         for _ in range(8):
             text, want, kinds = python_drawn(draw)
@@ -346,6 +349,7 @@ def markup_drawn(draw):
 def markups(mods, given, seeds):
     content, found = mods[0], ({}, set(), [])
     for seed in seeds:
+        digests.at(seed)
         draw = drawn(seed)
         for _ in range(12):
             path, text, want, kinds = markup_drawn(draw)
@@ -378,6 +382,7 @@ def retired_wanted(text):
 def retireds(mods, given, seeds):
     content, found = mods[0], ({}, set(), [])
     for seed in seeds:
+        digests.at(seed)
         draw = drawn(seed)
         for _ in range(8):
             text = ''.join(pick(draw, TOKENS) + pick(draw, (' ', ' ', '\n')) for _ in range(1 + bit(draw, 8)))
@@ -415,6 +420,7 @@ def calls_wanted(text):
 def calls(mods, given, seeds):
     content, found = mods[0], ({}, set(), [])
     for seed in seeds:
+        digests.at(seed)
         draw = drawn(seed)
         for _ in range(8):
             text = '\n'.join(pick(draw, CALLS) for _ in range(1 + bit(draw, 5))) + '\n'
@@ -535,6 +541,7 @@ def projects(mods, given, seeds):
                 + [('forced', index, spec) for index, spec in enumerate(FORCED_PROJECTS)])
     given['drawn'] = made
     for seed, index, spec in made:
+        digests.at(seed)
         base = once(given, ('project', seed, index), lambda: project_made(work / ('p%s_%d' % (seed, index)), spec))
         got, want = project_run(mods, base, once(given, 'configs', dict)), project_wanted(base, spec)
         judged(found, seed, 'the project: %s gives %r, not %r' % (spec, got, want) if got != want else '',

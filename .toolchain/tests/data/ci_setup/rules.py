@@ -166,6 +166,8 @@ def ran(space, call, settings, target):
     finally:
         sys.argv, sys.stdout, sys.stderr = old
     said = out.getvalue() if call != 'main' else out.flush() or out.buffer.getvalue().decode('utf-8')
+    if not isinstance(status, str):
+        digests.gave((status, lines or said, err.getvalue()))
     return status, lines or said, err.getvalue()
 
 
@@ -296,6 +298,7 @@ def answer(space, made, reach, seeds):
     kept, sys.modules['shared'] = sys.modules['shared'], space['shared']
     failed = {rule: set() for rule in judges}
     for seed, rule, _, (call, settings, target), want in made:
+        digests.at(seed)
         status, out, err = ran(space, call, settings, target)
         fault = judges[rule](out, want, status, err, settings, target)
         if fault:

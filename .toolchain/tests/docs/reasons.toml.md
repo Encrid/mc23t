@@ -18,7 +18,7 @@ The rule: with `--commits`, `reasons.py` names each commit that raises a number 
 For each seed, it runs `check.py` with stand-ins of the tools: only `commits.py` and `reasons.py` get the range.
 
 For each seed, it also makes 24 tables of 4 answers and gives them to `answered` and `judged` of `test.py`. An answer has 0 to 2 lines of digests, and a claim can state `inputs`.
-A line can hold equal digests, words, digests of 2 digits, a word in place of 1 digest, or 1 digest fewer than the seeds. Half of the tables have the file of their seeds.
+A line can hold equal digests, words, digests of 2 digits, a word in place of 1 digest, or 1 digest fewer than the seeds. Its first digest can be 0, or the digest of no bytes. Half of the tables have the file of their seeds.
 The rule: an answer that must hold and claims `inputs` fails, unless it has such a line. Each line must hold only digests, 2 that differ, and 1 for each seed of the file.
 It also gives `case_checked` cases with a helper. The rule: a helper that claims `inputs` stops the run.
 
@@ -85,6 +85,8 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `no-table-text` | A text that is no TOML states no number. |
 | `every-table` | A number anywhere in the file counts. |
 | `every-word` | Each word is a digest. |
+| `zero-digest` | A digest of 0 is a digest. |
+| `nothing-digest` | The digest of no bytes is a digest. |
 | `short-digest` | A digest can have 1 digit. |
 | `no-seeds-count` | A line can hold fewer digests than the seeds. |
 | `no-helper` | No key of the claims of a helper is checked. |

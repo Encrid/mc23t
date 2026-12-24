@@ -66,8 +66,10 @@ def stopped(call, *args):
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             value = call(*args)
+        digests.gave((value, out.getvalue()))
         return None, value, out.getvalue()
     except SystemExit as stop:
+        digests.gave((str(stop.code), out.getvalue()))
         return str(stop.code), None, out.getvalue()
     except Exception as error:
         return 'a stop by %s: %s' % (type(error).__name__, error), None, out.getvalue()

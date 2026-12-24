@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
-import hashlib
 import io
 import sys
 from pathlib import Path
@@ -11,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import digests
 
 TOOL, CHECK = '.toolchain/tools/paths.py', '.toolchain/tools/check.py'
 TAR = '.toolchain/tools/ci_setup.py'
@@ -287,6 +287,7 @@ def judged(tool, root, want):
 def run_mode(tool, check, made):
     reach, failed = {}, 0
     for seed, projects in made:
+        digests.at(seed)
         found = [line for root, one in projects for line in judged(tool, root, one[1])]
         found += ['check runs paths.py %d times' % check.TOOLS.count('paths')] * (check.TOOLS.count('paths') != 1)
         for line in found[:3]:
@@ -294,8 +295,7 @@ def run_mode(tool, check, made):
         failed += bool(found)
         for _, one in projects:
             rules.counted(reach, one[2])
-    print('inputs: ' + ' '.join(hashlib.sha256(repr([one for _, one in projects]).encode('utf-8')).hexdigest()[:16]
-                                for _, projects in made))
+    print(digests.by_seed([one[0] for one in made], [(seed, one) for seed, projects in made for _, one in projects]))
     for name in sorted(reach):
         print('the reach of %s: %d' % (name, reach[name]))
     print('the paths of a machine: %d seeds, %d fail' % (len(made), failed))

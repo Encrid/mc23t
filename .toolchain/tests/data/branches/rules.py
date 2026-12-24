@@ -4,7 +4,6 @@
 import contextlib
 import copy
 import fnmatch
-import hashlib
 import io
 import os
 import re
@@ -14,6 +13,10 @@ import types
 from pathlib import Path
 
 import units
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
 
 MASK = (1 << 64) - 1
 TOOLS = ('exceptions', 'scope', 'rewrite', 'unprobed', 'branches', 'test')
@@ -174,7 +177,7 @@ def fresh(value):
 
 def safe(call, *argv):
     try:
-        return call(*argv)
+        return digests.gave(call(*argv))
     except Exception as error:
         return ['a stop by %s: %s' % (type(error).__name__, error)]
 
@@ -205,6 +208,7 @@ def inputs_of(rule, seeds):
 def judged(rule, inputs):
     (each, (forced, missing)), name, reach, failed = inputs, rule['name'], {}, 0
     for seed, made in each:
+        digests.at(seed)
         lines = []
         for one, want, kinds in made:
             for kind in kinds:
@@ -216,12 +220,13 @@ def judged(rule, inputs):
     for line in missing:
         print(line)
     wrong = 0
+    digests.at(None)
     for kind, number, one, want in forced:
         lines = safe(rule['compared'], fresh(one), want)
         wrong += 1 if lines else 0
         for line in lines:
             print(escaped('forced %s (seed 2^40+%d): %s: %s' % (kind, number, name, line)))
-    print('inputs: ' + ' '.join(hashlib.sha256(repr(made).encode()).hexdigest()[:16] for _, made in each))
+    print(digests.by_seed([seed for seed, _ in each], each))
     for kind in rule['kinds']:
         print('the reach of %s: %d' % (kind, reach.get(kind, 0)))
     print('the forced inputs of %s: %d, %d fail' % (name, len(forced), wrong + len(missing)))

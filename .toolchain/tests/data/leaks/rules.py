@@ -152,8 +152,9 @@ def result_of(call):
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
-            got = call()
+            got = digests.gave(call())
     except SystemExit as stop:
+        digests.gave(str(stop.code))
         return out.getvalue(), 'stops: ' + str(stop.code).partition(': ')[2], None
     except (Fault, Reached):
         raise
@@ -782,7 +783,7 @@ def tallied_stop(test, flags):
     try:
         return result_of(lambda: test.tallied(args))[1]
     except Reached:
-        return None
+        return digests.gave(None)
 
 
 def flags_judged(test, made, work, reach):
@@ -877,6 +878,7 @@ def checked(tools, words, seeds, work):
     if rule not in RULES and rule != 'refusals':
         return print('no rule %r: the rules are %s, refusals' % (rule, ', '.join(RULES)))
     tool, reach, failed, given = tool_of(tools, mode, rule), Reach(), 0, []
+    digests.fresh()
     for seed in seeds if rule in RULES else []:
         make, judge, _ = RULES[rule]
         draw, home = drawn(seed), work / str(seed)
@@ -886,7 +888,7 @@ def checked(tools, words, seeds, work):
             made = make(draw, home)
             digests.seen(made, folder=home)
             lines += judged(judge, tool, made, home, reach)
-        given.append(digests.taken())
+        given.append(digests.taken(work))
         failed += 1 if lines else 0
         for line in lines:
             print('seed %d: the %s: %s' % (seed, rule, line))

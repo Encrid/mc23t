@@ -395,7 +395,8 @@ def pairs_of(store, seed, work, draw):
                 precompiled(store, home)
             # The first word is the zig of the case, as in a dump: key_counted reads the names of its headers.
             line = [store['zig']] + command(draw, kind, edge)[1:]
-            digests.seen(kind, edge, files, line[1:])
+            if kind != 'pch':
+                digests.seen(kind, edge, files, line[1:])
             pairs.append({'kind': kind, 'edge': edge, 'home': home, 'line': line})
     return pairs
 
@@ -425,6 +426,9 @@ def checked(modes, store, seed, work, reach, memo, pool):
         one.update(text=text, after=after, own=own)
     thens = each_mode(pool, modes, lambda mode, rewrite: [keyed(rewrite, one['home'], one['after'], one['own'], mode)
                                                           for one in pairs])
+    # A key holds the folder of the seed. The answer of the tool is which keys the change gives a new value.
+    old, new = (next(iter(keyed_by.values())) for keyed_by in (befores, thens))
+    digests.gave([before == then for one, before, then in zip(pairs, old, new) if one['kind'] != 'pch'])
     seconds = texts(store, [((seed, one['kind'], one['edge'], 1, tuple(one['after'])), one['home'], one['after'])
                           for one in pairs], memo)
 
@@ -555,7 +559,9 @@ def main():
         for seed in seeds:
             live = {mode: modes[mode] for mode in modes if not proven(mode, failed[mode], reach[mode])}
             if not live:
-                pairs_of(store, seed, work / 'keys', random.Random(seed))
+                rewrite = next(iter(modes.values()))
+                for one in pairs_of(store, seed, work / 'keys', random.Random(seed)):
+                    digests.gave(bool(keyed(rewrite, one['home'], one['line'], b'rewrite.py', 'kept')))
             for mode, found in checked(live, store, seed, work / 'keys', reach, memo, pool).items() if live else ():
                 failed[mode] += found
                 failing[mode] += bool(found)

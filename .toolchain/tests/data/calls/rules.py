@@ -295,6 +295,8 @@ def ran(call):
         status = 'a stop by %s: %s' % (type(error).__name__, error)
     finally:
         sys.argv = old
+    if not isinstance(status, str):
+        digests.gave((status, got, out.getvalue()))
     return status, got, out.getvalue() + err.getvalue()
 
 
@@ -398,6 +400,7 @@ def answer(tools, mode, made, reach, seeds):
     spaces = compiled(tools, mode)
     failed = {rule: set() for rule in judges}
     for seed, rule, _, data, want in made:
+        digests.at(seed)
         fault = judges[rule](spaces, data, want)
         if fault:
             failed[rule].add(seed)

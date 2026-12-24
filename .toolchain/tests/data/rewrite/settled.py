@@ -94,7 +94,7 @@ def faults(rewrite, work, seed, mode):
     (fresh / 'stale.c').write_bytes(b'left by a stop')
     (where / 'src' / 'stray.c').write_bytes(b'left by a stop')
     settle(rewrite, root, values, mode)
-    found, found_folders = listed(where)
+    found, found_folders = digests.gave(listed(where))
     wanted = dict(files, **{'c23b_area.c': before.get('c23b_area.c')})
     wanted_folders = {'src', 'include'} | {'/'.join(name.split('/')[:depth]) for name in list(files) + list(folders)
                                            for depth in range(1, name.count('/') + 1)} | set(folders)

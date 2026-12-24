@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
-import hashlib
 import io
 import json
 import os
@@ -20,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import digests
 
 DIGEST, OTHER, HOME = 'd' * 64, 'e' * 64, 'home'
 STATES = ('none', 'whole', 'whole', 'stamped', 'half', 'short', 'other', 'broken')
@@ -270,7 +270,8 @@ def judged(world, ends, one):
             faults.append('the run %d %s' % (number, ' '.join(map(str, end))))
     stuck = one['held'] == 1000 and any(end[0] == 'stops' for end in ends)
     left = sorted(path.name for path in world.folder.parent.iterdir() if path.name not in ('one', 'one.lock'))
-    if not stuck and not world.whole():
+    whole = digests.gave(world.whole())
+    if not stuck and not whole:
         faults.append('the last folder is not whole')
     if not stuck and not dead and left:
         faults.append('the runs leave %s' % left)
@@ -317,6 +318,7 @@ def loaded(root, finder, mode):
 def run_mode(fetch, made, work, mode):
     reach, failed = {}, 0
     for seed, scenes in made:
+        digests.at(seed)
         found = []
         for number, one in enumerate(scenes):
             kinds, faults = tried(fetch, work / ('%d-%d' % (seed, number)), one)
@@ -329,7 +331,7 @@ def run_mode(fetch, made, work, mode):
         failed += bool(found)
         if found and mode in CUTS:
             break
-    print('inputs: ' + ' '.join(hashlib.sha256(json.dumps(scenes).encode()).hexdigest()[:16] for _, scenes in made))
+    print(digests.by_seed([seed for seed, _ in made], made, work))
     for name in sorted(reach):
         print('the reach of %s: %d' % (name, reach[name]))
     print('the placed tools: %d seeds, %d fail' % (len(made), failed))

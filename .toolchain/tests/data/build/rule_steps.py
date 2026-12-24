@@ -133,7 +133,7 @@ def faults_of(build, one, root, folder):
 
 
 def leb_faults(build, n):
-    data = build.leb(n)
+    data = digests.gave(build.leb(n))
     kinds = {'leb-1'} if n < 128 else ({'leb-128'} if n == 128 else {'leb-wide'})
     value = sum((byte & 0x7f) << 7 * i for i, byte in enumerate(data))
     size = max(1, -(-n.bit_length() // 7))
@@ -169,7 +169,7 @@ def checked(shared, build, seeds, work, mode):
     if stop:
         return stop
     given = []
-    digests.SEEN.clear()
+    digests.fresh()
     for seed in seeds:
         draw = drawn(seed)
         for _ in range(12):
@@ -181,5 +181,5 @@ def checked(shared, build, seeds, work, mode):
             faults.setdefault(seed, []).extend(found + more)
             for kind in kinds | leb_kinds:
                 reach[kind] = reach.get(kind, 0) + 1
-        given.append(digests.taken())
+        given.append(digests.taken(work.resolve()))
     return report(RULE, seeds, faults, lines, reach, KINDS, len(forced()) + len(numbers), given)

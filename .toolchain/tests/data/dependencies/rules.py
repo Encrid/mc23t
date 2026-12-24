@@ -245,6 +245,8 @@ def ran(space, config, files):
         status = 'a stop by %s: %s' % (type(error).__name__, error)
     finally:
         sys.argv = old
+    if not isinstance(status, str):
+        digests.gave((status, out.getvalue(), err.getvalue(), sorted(disk.writes)))
     return status, out.getvalue().splitlines(), err.getvalue(), values, disk
 
 
@@ -307,6 +309,7 @@ def main():
 def answer(tools, mode, made, reach, seeds):
     space, failed = compiled(tools, mode), set()
     for seed, config, files, want in made:
+        digests.at(seed)
         found = fault(space, config, files, want)
         if found:
             failed.add(seed)

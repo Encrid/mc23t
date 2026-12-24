@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import digests
 
 REWRITE = '.toolchain/tools/rewrite.py'
 NAMES = ('open_it', 'close_it', 'read_it', 'write_it', 'told')
@@ -145,11 +146,11 @@ def tried(rewrite, base, one):
                 return rewrite.found(root, path, tree, names, callbacks)
             command = ['zig', 'cc', '-fsyntax-only', '-o', 'build/a.dump', 'src/a.c']
             before, unscanned = len(calls), UNSCANNED in now['source']
-            said = rules.stopped(lambda: rewrite.dumps(base, [('src/a.c', command)], 1, trees, use,
-                                                       rewrite.mark_of(names, callbacks)))
+            said = rules.stopped(lambda: list(rewrite.dumps(base, [('src/a.c', command)], 1, trees, use,
+                                                            rewrite.mark_of(names, callbacks))[1].values()))
             tree = tree_of(now['source'])
             want = json.loads(json.dumps(rewrite.found(base, 'src/a.c', tree, names, callbacks)))
-            got = list(said[1][1].values())[0] if said[0] == 'gives' else said
+            got = said[1][0] if said[0] == 'gives' else said
             if move == 'a cut result':
                 known.clear()
             case = (now['source'], rewrite.OWN, rewrite.SHARED, tuple(names), tuple(callbacks))
@@ -168,6 +169,7 @@ def tried(rewrite, base, one):
 def run_mode(rewrite, made, work, mode):
     reach, failed, own = {}, 0, (rewrite.OWN, rewrite.SHARED)
     for seed, scenes in made:
+        digests.at(seed)
         found = []
         for number, one in enumerate(scenes):
             rewrite.OWN, rewrite.SHARED = own
@@ -182,7 +184,7 @@ def run_mode(rewrite, made, work, mode):
         failed += bool(found)
         if found and mode in CUTS:
             break
-    print('inputs: ' + ' '.join(hashlib.sha256(json.dumps(scenes).encode()).hexdigest()[:16] for _, scenes in made))
+    print(digests.by_seed([seed for seed, _ in made], made, work))
     for name in sorted(reach):
         print('the reach of %s: %d' % (name, reach[name]))
     print('the kept results: %d seeds, %d fail' % (len(made), failed))

@@ -149,10 +149,10 @@ def loaded(root, finder, mode):
 
 def stopped(call, *args):
     try:
-        return 'gives', call(*args)
+        return 'gives', digests.gave(call(*args))
     except SystemExit as stop:
         text, head = str(stop.code), Path(sys.argv[0]).name + ': '
-        return 'stops', text[len(head):] if text.startswith(head) else text
+        return 'stops', digests.gave(text[len(head):] if text.startswith(head) else text)
     except Exception as error:
         return 'crashes', '%s: %s' % (type(error).__name__, error)
 
@@ -391,6 +391,7 @@ def settings(mods, group, given, seeds, work, texts):
     reach, failed = {}, set()
     try:
         for seed, inputs in made:
+            digests.at(seed)
             for item in inputs:
                 for line in one_setting(mods[0], base, item, group):
                     failed.add(seed)
@@ -406,6 +407,7 @@ def made_class(mods, group, given, seeds, work, texts):
     base = once(given, 'made', lambda: written(work / 'made', {'afile': 'x'}))
     reach, failed, given['drawn'] = {}, set(), []
     for seed in seeds:
+        digests.at(seed)
         draw, found = drawn(seed), []
         deep = 1 + next(draw) % 3
         folder = base.joinpath('r%d_%d' % (number, seed), *['d%d' % one for one in range(deep)])
@@ -449,6 +451,7 @@ def prepared(mods, group, given, seeds, work, texts):
     reach, failed, given['drawn'] = {}, set(), []
     try:
         for seed in seeds:
+            digests.at(seed)
             draw = drawn(seed)
             names = [pick(draw, ('d', 'a b', 'zig-cache', 'c.1')) for _ in range(1 + next(draw) % 2)]
             folder = (work / 'prepared' / ('r%d_%d' % (number, seed))).joinpath(*names)
@@ -531,6 +534,7 @@ def walks(mods, group, given, seeds, work, texts):
     given['drawn'] = [(seed, chosen) for seed, _, chosen in made]
     reach, failed = {}, set()
     for seed, base, chosen in made:
+        digests.at(seed)
         want, found = tree_wanted(chosen), []
         config = stopped(shared.config_of, base, True)
         if want[0] == 'stops' and config != want:
@@ -597,6 +601,7 @@ def lines_of(mods, group, given, seeds, work, texts, root):
         layout = __import__('layout')
         found = stopped(lambda: [fault for fault in layout.faults(shared.HERE, every) if 'one machine' in fault])
     for seed, paths in drawn_paths:
+        digests.at(seed)
         for path in paths:
             parts = Path(path).parts
             machine = parts[-1].endswith('.local.toml')
@@ -610,6 +615,7 @@ def lines_of(mods, group, given, seeds, work, texts, root):
                 hit = machine and len(parts) == 3 and parts[:2] == ('.toolchain', 'config')
                 got, want = path in ignored, hit
                 kind = 'ignored' if hit else 'deep' if machine and parts[:2] == ('.toolchain', 'config') else 'kept'
+            digests.gave(got)
             if got != want:
                 failed.add(seed)
                 print('seed %d: the %s: %s gives %r, not %r' % (seed, group, path, got, want))
@@ -692,6 +698,7 @@ def merges(mods, group, given, seeds, work, texts):
     shared, given['drawn'] = mods[0], []
     reach, failed, faults = {}, set(), []
     for seed in seeds:
+        digests.at(seed)
         draw = drawn(seed)
         for _ in range(48):
             files = [(name, table_drawn(draw, 0)) for name in NAMES]
@@ -707,6 +714,7 @@ def merges(mods, group, given, seeds, work, texts):
             kinds |= {'lists'} if want[0] == 'gives' and lists_in(want[1]) else set()
             shares = [key for key in 'abcdef' if sum(isinstance(table.get(key), dict) for _, table in files) > 1]
             counted(reach, kinds | ({'deep'} if want[0] == 'gives' and shares else set()))
+    digests.at(None)
     for files in MERGES:
         want, got = merged_wanted(files), stopped(shared_merge, shared, copied(files))
         faults += [] if got == want else ['%r gives %r, not %r' % (files, got, want)]
@@ -750,6 +758,7 @@ def tags(mods, group, given, seeds, work, texts):
     given['drawn'] = drawn_tags
     try:
         for seed, tag, parts in drawn_tags + [('forced', tag, parts) for tag, parts in TAGS]:
+            digests.at(seed)
             sys.argv = ['rules.py'] + [item for part in parts for item in ('--part', part)] + ['--tag=' + tag]
             got = stopped(shared.arguments)
             got = (got[0], got[1].part or ['none']) if got[0] == 'gives' else got
@@ -784,6 +793,7 @@ def splits(mods, group, given, seeds, work, texts):
     shared, given['drawn'] = mods[0], []
     reach, failed = {}, set()
     for seed in seeds:
+        digests.at(seed)
         draw = drawn(seed)
         for _ in range(48):
             text, parts = split_drawn(draw, 0)
@@ -793,6 +803,7 @@ def splits(mods, group, given, seeds, work, texts):
                 failed.add(seed)
                 print('seed %d: the splits: %r gives %r, not %r' % (seed, text, got, parts))
             counted(reach, ['nested' if any(',' in part for part in parts) else 'flat'])
+    digests.at(None)
     got = stopped(shared.split_top, 'a(b,c),d', ',')
     return reach, len(failed), [] if got == ('gives', ['a(b,c)', 'd']) else ['a(b,c),d gives %r' % (got,)]
 
@@ -803,6 +814,7 @@ def folds(mods, group, given, seeds, work, texts):
     system = os.name == 'nt' or sys.platform == 'darwin'
     drawn_paths = []
     for seed in seeds:
+        digests.at(seed)
         draw = drawn(seed)
         for _ in range(48):
             words = [''.join(char.upper() if next(draw) % 2 else char for char in pick(draw, ('ab', 'src', 'x.c')))
@@ -810,6 +822,7 @@ def folds(mods, group, given, seeds, work, texts):
             drawn_paths.append((seed, '/'.join(words) + pick(draw, ('', '', '/')), pick(draw, (True, False, None))))
     given['drawn'] = drawn_paths
     for seed, text, fold in drawn_paths + [('forced', 'A/B/', True), ('forced', 'A/B/', False)]:
+        digests.at(seed)
         shared.FOLD = given['fold'] if fold is None else fold
         got = stopped(shared.folded, Raw(text))
         bare = text[:-1] if text.endswith('/') else text
@@ -833,11 +846,14 @@ def repositories(mods, group, given, seeds, work, texts):
     repo = once(given, 'git', lambda: repository_made(work / 'git'))
     reach, failed, asked, given['drawn'] = {}, set(), {}, []
     for seed in seeds:
+        digests.at(None)
         deep = next(drawn(seed)) % 2
         given['drawn'].append((seed, deep))
         folder = repo.joinpath(*['d%d' % one for one in range(deep)])
         folder.mkdir(parents=True, exist_ok=True)
         got = once(asked, deep, lambda: stopped(shared.repository, folder))
+        digests.at(seed)
+        digests.gave(got)
         real, shared.shutil = shared.shutil, types.SimpleNamespace(which=lambda name: None)
         nogit = stopped(shared.repository, folder)
         shared.shutil = real

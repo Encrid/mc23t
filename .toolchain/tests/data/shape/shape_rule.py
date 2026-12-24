@@ -80,17 +80,17 @@ def drawn(seed, home):
         shutil.copytree(home / top, tree / top)
     sources, headers = sorted((tree / 'src').glob('*.c')), sorted((tree / 'include').glob('*.h'))
     for changed in [draw.choice(sources)] + ([draw.choice(headers)] if draw.random() < 0.5 else []):
-        changed.write_text(changed.read_text(encoding='utf-8') + 'int changed_%d;\n' % seed, encoding='utf-8')
+        changed.write_text(changed.read_text(encoding='utf-8') + 'int changed;\n', encoding='utf-8')
     (home / 'gen').mkdir()
     (home / 'gen' / 'g.h').write_text('#pragma once\nint g_gen = SHAPE_G;\n', encoding='utf-8')
-    (home / FED).write_text('#include "g.h"\nint fed_%d;\n' % seed, encoding='utf-8')
+    (home / FED).write_text('#include "g.h"\nint fed;\n', encoding='utf-8')
     (home / 'own').mkdir()
-    (home / GIVEN).write_text('#ifndef SHAPE_I\n#define SHAPE_I "i1.h"\n#endif\n#include SHAPE_I\nint given_%d;\n'
-                              % seed, encoding='utf-8')
+    (home / GIVEN).write_text('#ifndef SHAPE_I\n#define SHAPE_I "i1.h"\n#endif\n#include SHAPE_I\nint given;\n',
+                              encoding='utf-8')
     for name in ('i1.h', 'i2.h'):
         (home / 'own' / name).write_text('int %s;\n' % name.replace('.', '_'), encoding='utf-8')
     shutil.copytree(home / 'own', tree / 'own')
-    (tree / 'own' / 'i2.h').write_text('int i2_h;\nint changed_given_%d;\n' % seed, encoding='utf-8')
+    (tree / 'own' / 'i2.h').write_text('int i2_h;\nint changed_given;\n', encoding='utf-8')
     return defines, tree
 
 
@@ -130,6 +130,7 @@ def checked(build, scan, store, home, seed, memo, counts):
             counts['fed'] += bool(mine['inputs'])
             counts['given'] += mine is given and source == mine['sources'][number]
             found.append((mine, number, source, include, kept))
+            digests.gave((source, include, kept), folder=home)
     jobs = []
     for mine, number, source, include, kept in found:
         fed_flags = ['-I' + one for one in mine['inputs']]

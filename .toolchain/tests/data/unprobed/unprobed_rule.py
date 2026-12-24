@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
-import hashlib
 import io
 import subprocess
 import sys
@@ -13,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import digests
 
 TOOL, BRANCHES, SCAN = ('.toolchain/tools/%s.py' % name for name in ('unprobed', 'branches', 'scan'))
 IF, BRANCH = 'int f%d(int x) { if (x) { return 1; } return 0; }\n', '(func (block local.get 0 %s))\n'
@@ -253,25 +253,25 @@ def judged(branches, one, root):
     return faults + ['the tests change the probes of %s' % ' '.join(changed)] * bool(changed)
 
 
-def run_mode(branches, made):
+def run_mode(branches, made, work):
     reach, failed = {}, 0
     for seed, projects in made:
+        digests.at(seed)
         found = [line for root, one in projects for line in judged(branches, one, root)]
         for line in found[:3]:
             print('seed %d: %s' % (seed, line))
         failed += bool(found)
         for _, one in projects:
             rules.counted(reach, one['reached'] + wanted(one)[2])
-    print('inputs: ' + ' '.join(hashlib.sha256(repr([sorted(one['files'].items()) + one['artifacts'] + [one['here']]
-                                                     for _, one in projects]).encode()).hexdigest()[:16]
-                                for _, projects in made))
+    print(digests.by_seed([one[0] for one in made], [(seed, one) for seed, projects in made
+                                                    for _, one in projects], work))
     for name in sorted(reach):
         print('the reach of %s: %d' % (name, reach[name]))
     print('the files with no probe: %d seeds, %d fail' % (len(made), failed))
 
 
 def main():
-    root, work = Path(sys.argv[1]), Path(sys.argv[3])
+    root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
     finder, told, made = rules.Tools(root / '.toolchain' / 'tools'), {}, []
     sys.meta_path.insert(0, finder)
@@ -288,7 +288,7 @@ def main():
             rules.loaded(root, finder, mode)
             branches = __import__('branches')
             with contextlib.redirect_stdout(out):
-                run_mode(branches, made)
+                run_mode(branches, made, work)
             told[mode] = out.getvalue()
         print('%srow %d done' % (told[mode], number), flush=True)
 

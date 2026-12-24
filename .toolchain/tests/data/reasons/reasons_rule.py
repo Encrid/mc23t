@@ -14,6 +14,10 @@ HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[1] / 'shared'))
 import rules
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import digests
+
 TOOL, SHARED, CHECK, TEST = ('.toolchain/tools/%s.py' % name for name in ('reasons', 'shared', 'check', 'test'))
 PROJECT, MORE, OWN = '.toolchain/project.toml', '.toolchain/config/m\u00f6re.toml', '.toolchain/tests/settings.toml'
 HEAD = '[project]\nname = "p"\ntargets = ["x86_64-linux-gnu"]\n'
@@ -83,6 +87,7 @@ CUTS = {'no-seeds': (TOOL, "if 'seeds' in case or names", 'if names'),
         'no-span': (CHECK, "tool in ('commits', 'reasons')", "tool == 'commits'"),
         'no-tool': (CHECK, "'commits', 'reasons', ", "'commits', "),
         'same-inputs': (TEST, 'len(set(line)) > 1 and ', ''),
+        'zero-digest': (TEST, r'0+\Z|', ''), 'nothing-digest': (TEST, r'|e3b0c442', ''),
         'every-word': (TEST, ' and all(map(DIGEST.fullmatch, line))', ''),
         'short-digest': (TEST, '[0-9a-f]{8,}', '[0-9a-f]+'),
         'no-seeds-count': (TEST, 'count in (None, len(line))', 'True'),
@@ -373,7 +378,7 @@ def said_by(tool, *words):
         pass
     finally:
         sys.argv = old
-    return out.getvalue().splitlines()
+    return digests.gave(out.getvalue().splitlines())
 
 
 def keys_refused(shared, cases):
@@ -386,26 +391,29 @@ def keys_refused(shared, cases):
                 yield said
 
 
-def answer_of(draw, seeds):
+def answer_of(draw, seeds, reach):
     lines, good = [], True
     for _ in range(rules.pick(draw, (0, 1, 1, 1, 2))):
-        shape = rules.pick(draw, ('digests', 'digests', 'digests', 'one', 'words', 'short', 'mixed', 'fewer'))
+        shape = rules.pick(draw, ('digests', 'digests', 'digests', 'one', 'words', 'short', 'mixed', 'fewer',
+                                  'zero', 'nothing'))
         line = ['%08x' % (next(draw) % 3 + 0xabcde) for _ in range(seeds - (shape == 'fewer'))]
         line = {'one': [], 'words': ['%d' % seeds, 'seeds'], 'short': ['aa', 'bb'] * seeds, 'mixed': ['seedless']}.get(
             shape, []) + line * (shape not in ('words', 'short'))
+        line = {'zero': ['0' * 16], 'nothing': [hashlib.sha256(b'').hexdigest()[:16]]}.get(shape, line[:1]) + line[1:]
         line = line[:seeds] if shape == 'mixed' else line[:1] * seeds if shape == 'one' else line
         good = good and shape in ('digests', 'one', 'fewer') and len(set(line)) > 1
         lines.append((line, shape))
+        rules.counted(reach, ['a digest of %s' % shape] * (shape in ('zero', 'nothing') and len(set(line)) > 1))
     held = next(draw) % 4 > 0
     kinds = {shape for _, shape in lines}
     return '\n'.join(['ok' if held else 'no'] + ['inputs: ' + ' '.join(line) for line, _ in lines]), held, \
         (bool(lines) and good, bool(lines) and good and 'fewer' not in kinds)
 
 
-def grades(test, draw, work):
+def grades(test, draw, work, reach):
     for _ in range(48):
         seeds = 2 + next(draw) % 3
-        answers = [answer_of(draw, seeds) for _ in range(4)]
+        answers = [answer_of(draw, seeds, reach) for _ in range(4)]
         claims = [dict({'line': ['ok']}, **{'inputs': True} if next(draw) % 2 else {}) for _ in answers]
         table = {'status': 0, 'inputs': True} if next(draw) % 3 == 0 else {'status': 0}
         flipped = rules.pick(draw, (False, frozenset([0, 2])))
@@ -479,25 +487,23 @@ def no_git(tool, past):
     return [] if got == ended([], 0) else ['with no git: %s' % got[0]]
 
 
-def digest_of(item):
-    return hashlib.sha256(repr(item).encode()).hexdigest()[:16]
-
-
 def run_mode(tool, shared, check, test, mode, made, work):
     reach, failed = {}, 0
     for seed, projects, past in made:
+        digests.at(seed)
         found = [line for item in projects if mode not in HISTORY for line in judged(tool, shared, item, [])]
         if mode in HISTORY + ('kept',):
             found += judged(tool, shared, past, ['--commits', 'dev'])
             found += no_git(tool, past)
-        found += [*spans(check, rules.drawn(seed)), *grades(test, rules.drawn(seed), work)]
+        found += [*spans(check, rules.drawn(seed)), *grades(test, rules.drawn(seed), work, reach)]
         found += [line for turn in range(6) for line in helped(test, rules.drawn(seed + turn))]
         for line in found[:3]:
             print('seed %d: %s' % (seed, line))
         failed += bool(found)
         for item in projects + [past]:
             rules.counted(reach, item[3])
-    print('inputs: ' + ' '.join(digest_of([one[1:] for one in projects + [past]]) for _, projects, past in made))
+    print(digests.by_seed([one[0] for one in made], [(seed, item[1:]) for seed, projects, past in made
+                                                    for item in projects + [past]]))
     for name in sorted(reach):
         print('the reach of %s: %d' % (name, reach[name]))
     print('the reasons: %d seeds, %d fail' % (len(made), failed))

@@ -90,7 +90,7 @@ def checked(shared, build, seeds, work, mode):
     if stop:
         return stop
     given = []
-    digests.SEEN.clear()
+    digests.fresh()
     for seed in seeds:
         draw = drawn(seed)
         for entry in entries if mode == 'kept' else [entries[seed % len(entries)]]:
@@ -99,7 +99,7 @@ def checked(shared, build, seeds, work, mode):
             faults.setdefault(seed, []).extend(found)
             for kind in kinds:
                 reach[kind] = reach.get(kind, 0) + 1
-        given.append(digests.taken())
+        given.append(digests.taken(work.resolve()))
     return report(RULE, seeds, faults, lines, reach, chosen, len(forced), given)
 
 

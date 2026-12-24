@@ -343,7 +343,8 @@ def differ(want, got, label):
 
 def compared(module, project, label):
     try:
-        got = module.faults(project.groups, ((OWN, project.lists['own']), (project.where, project.lists['test'])))
+        got = digests.gave(module.faults(project.groups, ((OWN, project.lists['own']),
+                                                          (project.where, project.lists['test']))))
     except (Exception, SystemExit) as error:
         return ['%s: the scan stops: %s: %s' % (label, type(error).__name__, error)]
     return differ(project.want, got, label)
@@ -455,6 +456,7 @@ def listing_faults(module, tree, plain):
 
 def scanned(module, seeds, reach, stop):
     failed, given = 0, []
+    digests.fresh()
     for seed in seeds:
         draw, lines = drawn(seed), []
         for number in range(12):

@@ -215,7 +215,7 @@ def compiled(text):
 def modules_of(text, where):
     space = {'__file__': str(where / 'build.py'), '__name__': 'built'}
     exec(compiled(text), space)
-    return set(space['own_modules']())
+    return digests.gave(set(space['own_modules']()))
 
 
 def steps_of(build, folder, kind, mine):
@@ -225,11 +225,11 @@ def steps_of(build, folder, kind, mine):
     values = {'root': str(folder), 'out': str(folder / 'out')}
     with contextlib.redirect_stdout(io.StringIO()):
         steps, _ = build.artifact_step(({}, kind, mine, spec), 0, {}, values, False, {})
-    return steps[-1]['args']
+    return digests.gave(steps[-1]['args'], folder=folder)
 
 
 def folders(seeds, work):
-    made = {'inputs': []}
+    made = {'inputs': [], 'work': work}
     for seed in seeds:
         draw = drawn(seed)
         for round_ in range(2):
@@ -237,8 +237,7 @@ def folders(seeds, work):
             made[seed, round_] = (where,) + tools(draw, where)
         made[seed] = (work / ('seed%d' % seed) / 'step',) + scripts(draw, work / ('seed%d' % seed) / 'step')
         home = work / ('seed%d' % seed)
-        digests.seen(digests.files_of(home), made[seed][1], folder=home)
-        made['inputs'].append(digests.taken())
+        made['inputs'].append((seed, digests.bare(digests.plain([digests.files_of(home), made[seed][1]]), home)))
     return made
 
 
@@ -287,6 +286,7 @@ def step_faults(build, tool, own, made, seed, reach):
 def checked(text, tools_folder, made, seeds):
     reach, failed, faults = {}, 0, 0
     for seed in seeds:
+        digests.at(seed)
         found = modules_faults(text, made, seed, reach)
         failed += 1 if found else 0
         for line in found:
@@ -299,6 +299,7 @@ def checked(text, tools_folder, made, seeds):
         own, tool = set(space['own_modules']()), (tools_folder / 'build.py').resolve().as_posix()
         reach['tools'] = len(own - {tool})
         for seed in seeds:
+            digests.at(seed)
             lines = step_faults(build, tool, own, made, seed, reach)
             faults += len(lines)
             for line in lines:
@@ -308,7 +309,7 @@ def checked(text, tools_folder, made, seeds):
         print('the step of an artifact: the step stops: %s: %s' % (type(error).__name__, error))
     for kind in KINDS:
         print('the reach of %s: %d' % (kind, reach.get(kind, 0)))
-    print(digests.line_of(made['inputs']))
+    print(digests.by_seed(seeds, made['inputs'], made['work']))
     print('the step of an artifact: %d faults' % faults)
     print('the modules: %d seeds, %d fail' % (len(seeds), failed))
 
