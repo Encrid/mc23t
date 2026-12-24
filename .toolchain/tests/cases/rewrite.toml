@@ -100,3 +100,21 @@ rows = [
     { name = "an older file that is in use does not stop the run", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of old names in use: [1-9]"] }, false = "old-stops" },
     { name = "the headers of libc give names too", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of no failure: [1-9]"] }, false = "no-libc" },
 ]
+
+[[case]]
+name = "for each generated source and row of changes, a run with kept results gives the result that the tree gives, and reads no tree again"
+run = ["{python}", "{root}/.toolchain/tests/data/rewrite/kept_use.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a run after a change of the names reads the tree again", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the names: [1-9]"] }, false = "any-mark" },
+    { name = "the mark holds the names", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the names: [1-9]"] }, false = "no-names" },
+    { name = "the mark holds the callbacks", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the callbacks: [1-9]"] }, false = "no-callbacks" },
+    { name = "a run after a change of the source reads no old result", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the source: [1-9]"] }, false = "any-key" },
+    { name = "a run with no change reads no tree", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a kept result: [1-9]"] }, false = "no-keep" },
+    { name = "a source with no key of its headers keeps no result", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of no kept key: [1-9]"] }, false = "keeps-unscanned" },
+    { name = "a result that a different run uses is taken from the tree", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a result in use: [1-9]"] }, false = "read-stops" },
+    { name = "a result that cannot be written stops no run", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a full disk: [1-9]"] }, false = "write-stops" },
+    { name = "a write that fails leaves no part of a file", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a full disk: [1-9]"] }, false = "part-stays" },
+    { name = "the first result has the same types as the kept one", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the first run: [1-9]"] }, false = "raw" },
+]
