@@ -9,7 +9,7 @@ The group `refusals` checks that each one has a test. Then a new refusal with no
 Each line of its input names an entry of `<tool>.toml` in the same folder. With ` right` after the name, the run is the false variant.
 Each run has a new folder, new modules and the variables of the environment that the entry states.
 After what the tool writes, the last line is `stops: <text>`, `gives: <value>` or `crashes: <error>`.
-Each row claims `stops: `, so a tool that writes the text and goes on fails. A run that crashes ends the program with status 1.
+Each row claims `stops: ` and the text in 1 line, so a tool that writes the text and goes on fails. The rows `no case` and `a project with no part` claim a text that is no refusal. A run that crashes ends the program with status 1.
 
 | Key of an entry | Meaning |
 | --- | --- |
@@ -38,7 +38,7 @@ A test states a refusal in 1 of 2 ways:
 - A text of the test has the longest part, and this part has 6 words or more.
 
 A text that states 2 refusals counts for the one with the most characters. Places with the same text need as many tests as there are places.
-Some refusals take their text from a caller or from an error, and the search cannot read it. The list `UNREAD` names the function of each one, and any other fails.
+Some refusals take their text from a caller or from an error, and the search cannot read it. The table `UNREAD` gives the number of these places in each function, and any other fails.
 
 The search has 2 limits. It does not run the tests, so it does not see whether a test reaches the refusal.
 A new refusal with a text that many tests state, such as `<value> is not there`, can pass with no test of its own.
@@ -59,3 +59,6 @@ A new refusal with a text that many tests state, such as `<value> is not there`,
 | a new die of a formatted text is found | `formatted` makes the text with `format`. | `kept` |
 | a new die with a named argument is found | `no text` gives the text by the name of the argument. | `kept` |
 | a new name of die is found | `other name` gives `die` a second name, and calls that one. | `kept` |
+| die with a new name in an import is found | `import` gives `die` a second name in an import. | `kept` |
+| sys.exit with a new name is found | `other exit` gives `sys.exit` a second name. | `kept` |
+| a second place in a function that refuses with a text of its caller is found | `second` adds a function `one` that stops with the text of its caller. `UNREAD` allows 1 such place. | `kept` |

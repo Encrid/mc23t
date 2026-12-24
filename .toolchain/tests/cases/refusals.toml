@@ -24,4 +24,7 @@ rows = [
     { name = "a new die of a formatted text is found", in = "formatted", claims = { matches = ["shared.py:[0-9]+: the text of a refusal cannot be read"], line = ["1 faults"] }, false = "kept" },
     { name = "a new die with a named argument is found", in = "no text", claims = { matches = ["shared.py:[0-9]+: the text of a refusal cannot be read"], line = ["1 faults"] }, false = "kept" },
     { name = "a new name of die is found", in = "other name", claims = { matches = ["shared.py:[0-9]+: the text of a refusal cannot be read"], line = ["1 faults"] }, false = "kept" },
+    { name = "die with a new name in an import is found", in = "import", claims = { matches = ["shared.py:[0-9]+: the text of a refusal cannot be read"], line = ["1 faults"] }, false = "kept" },
+    { name = "sys.exit with a new name is found", in = "other exit", claims = { matches = ["shared.py:[0-9]+: the text of a refusal cannot be read"], line = ["1 faults"] }, false = "kept" },
+    { name = "a second place in a function that refuses with a text of its caller is found", in = "second", claims = { matches = ["shared.py:[0-9]+: the text of a refusal cannot be read"], line = ["1 faults"] }, false = "kept" },
 ]

@@ -230,14 +230,16 @@ The reach is the count of the picks that only a later `-k` makes, of the names o
 ## The report of a run
 
 `.toolchain/tests/data/test/report_rule.py <root> <seeds> <folder>` runs `main` of `test.py` on generated projects. *The frame* of `.toolchain/tests/docs/citations.toml.md` gives what each run does.
-Each seed has 24 projects. A project has groups of cases, tables and rule cases, the settings of `[test]`, and a command line with or without `--break`, `--copies`, `--rounds`, `--masks` and `--seeds`.
+Each seed has 32 projects. A project has groups of cases, tables and rule cases, the settings of `[test]`, and a command line with or without `--break`, `--copies`, `--rounds`, `--masks` and `--seeds`.
 
 No program starts. A stand-in plays the end and the lines of each command, with the seconds that each line takes. It gives the clock, the limit and the random numbers too, and the build makes nothing.
 The input of a command goes through a pipe of 64 KiB, so a tool that writes and reads in 1 thread stops there.
 A mixed deck gives the ends and the faults, so the projects of a seed have each one.
 
 The first 2 projects have 2 cases that wait for each other. The next 8 have a group that breaks a rule on the reason of a process, or almost.
-The last one adds 5000 seeds to a rule case, and passes.
+Project 24 adds 5000 seeds to a rule case, and passes.
+The next 6 have a case and a table with 3 copies. Each copy has an end and a text of its own, and at least 1 copy of each fails.
+The first 10 projects, project 24 and the last 2 together make each end that a row claims, for each seed. So no row holds by chance.
 
 The rule: `test.py` writes the report of the model, and stops with its text. It also leaves the folders, the file `said.txt` and the files of seeds that the model gives.
 
@@ -277,6 +279,7 @@ The rule: `test.py` writes the report of the model, and stops with its text. It 
 | the break run gives each row its false input | `true-again` |
 | the inputs and the answers of a table can be longer than a pipe holds | `one-thread` |
 | a table that holds runs again in the reverse order | `no-reverse` |
+| a table that holds in both orders keeps the text of the first order | `last-order` |
 | the claims of a table on its whole run count | `no-end` |
 | the marks of an answer can have spaces around them | `no-spaces` |
 | [test] env gives its variables to each case | `no-environment` |
@@ -290,6 +293,9 @@ The rule: `test.py` writes the report of the model, and stops with its text. It 
 | each world of a table that runs alone has 1 copy | `worlds-alone` |
 | a case tells how many of its copies fail | `no-copies-told` |
 | a row tells how many of its copies fail | `no-row-copies` |
+| a row tells the fault of a copy that has a verdict, before the end of a different copy | `killed-copy` |
+| the report of a table shows the first copy that fails | `copy-0` |
+| the report of a case shows the first copy that fails | `last-copy` |
 | --rounds runs the cases again, until a round fails | `one-round` |
 | the cases of a group, and of 2 groups, run at the same time | `one-worker` |
 | the groups write their verdicts in their order | `as-they-end` |
