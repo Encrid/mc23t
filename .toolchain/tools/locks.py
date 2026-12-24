@@ -5,7 +5,6 @@ import contextlib
 import errno
 import os
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -16,7 +15,7 @@ if os.name == 'nt':
 else:
     import fcntl
 
-WAIT = 0.2
+WAIT, SYSTEM = 0.2, r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
 BUSY = (errno.EACCES, errno.EDEADLOCK) if os.name == 'nt' else (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK)
 
 
@@ -28,8 +27,11 @@ def stated_temp():
     if os.name != 'nt':
         return '/tmp'
     with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment') as key:
-        return os.path.expandvars(winreg.QueryValueEx(key, 'TEMP')[0]) or tempfile.gettempdir()
-    return tempfile.gettempdir()
+        stated = os.path.expandvars(winreg.QueryValueEx(key, 'TEMP')[0])
+        if stated:
+            return stated
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SYSTEM) as key:
+        return os.path.expandvars(winreg.QueryValueEx(key, 'TEMP')[0])
 
 
 def machine():

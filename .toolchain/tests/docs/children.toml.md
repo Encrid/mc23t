@@ -4,7 +4,7 @@ The group `children` checks the environment that `.toolchain/tools/shared.py` gi
 
 The case is a rule case and a table: `.toolchain/tests/data/children/children_rule.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.
 For each seed, it makes 6 pairs of trees in the folder of the case. Each tree has a drawn build folder and cache folder, and some have the settings of one machine.
-The user of each tree has drawn values of the 5 variables: none, a folder, or a folder that is not there. `MC23T_LOCKS` and `MC23T_MACHINE` are set or not.
+The user of each tree has drawn values of the 5 variables: none, a folder, or a folder that is not there. `MC23T_LOCKS` and `MC23T_MACHINE` are set or not. On Windows, the registry of some users states no `TEMP`.
 
 A tool of a tree starts through `project.py`, alone, or as `clean`. It starts a grandchild, which writes its variables and its temporary folder.
 The tool of the first tree then takes the lock `gpu`, and starts a tool of the second tree while it holds it. With no stated folder, no tool takes a lock, so that the case writes nothing outside its folder.
@@ -32,4 +32,5 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `not-alone` | `shared.py` sets no environment. |
 | `clean-too` | `clean.py` sets the environment as each other tool. |
 | `locks-of-the-run` | The folder of the locks is in the temporary folder of the run. |
+| `temp-of-the-run` | On Windows, with no `TEMP` of the user in the registry, the folder of the locks is in the temporary folder of the run. |
 | `no-stated-place` | `MC23T_LOCKS` does not count. |
