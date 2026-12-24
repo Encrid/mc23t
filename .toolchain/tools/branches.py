@@ -348,7 +348,6 @@ def probed(config, values, named=(), claimed=None):
 
 
 def mark_cuts(rows, edits, left):
-    # The rows are in the order of probed_text, and the rows of the macros come last.
     keys = sorted((key for key, one in edits.items() if one[0] != 'macro'), key=lambda key: (edits[key][1], key[0]))
     for key, row in zip(keys, rows):
         if key in left:
@@ -408,15 +407,7 @@ def excused(listed, system, *fault):
     return any(exceptions.used(entry) for entry in listed if matched(entry, system, *fault))
 
 
-def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
-    if named:
-        print('branches: measured parts %s' % ', '.join(named))
-    decided = sorted((name, row['line'], row['col']) for name, rows in gaps.items() for row in rows
-                     if row['kind'] == DECIDES)
-    for spot in decided:
-        print('%s:%d:%d: the build decides this condition, so it has no probe' % spot)
-    if decided:
-        print('branches: conditions with no probe, because the build decides them: %d' % len(decided))
+def outcomes_of(probes, hits):
     seen, outcomes, every, cut = bits_of(probes, hits), [], [], 0
     for name, rows in probes.items():
         bits = seen[name]
@@ -429,6 +420,19 @@ def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
                 every.append((name, row['line'], row['col'], said))
                 if bits[2 * number + side] == '0':
                     outcomes.append((name, row['line'], row['col'], said))
+    return outcomes, every, cut
+
+
+def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
+    if named:
+        print('branches: measured parts %s' % ', '.join(named))
+    decided = sorted((name, row['line'], row['col']) for name, rows in gaps.items() for row in rows
+                     if row['kind'] == DECIDES)
+    for spot in decided:
+        print('%s:%d:%d: the build decides this condition, so it has no probe' % spot)
+    if decided:
+        print('branches: conditions with no probe, because the build decides them: %d' % len(decided))
+    outcomes, every, cut = outcomes_of(probes, hits)
     if cut:
         print('branches: outcomes left out, because the shipped build turns their cut off: %d' % cut)
     total = len(every)
