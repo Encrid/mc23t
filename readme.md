@@ -38,10 +38,15 @@ Report a bug or ask for a change in an issue: https://github.com/Encrid/mc23t/is
 | `docs/contributing/coding_style_python.md` | How to write the Python code of the tools. |
 | `docs/contributing/coding_style_cxx.md` | How to write the code of C++. This guide is a work in progress, and no tool checks it. |
 | `docs/contributing/documentation_style.md` | How to write the documents. |
-| `docs/contributing/tests.md` | How to write the tests. |
+| `docs/contributing/tests.md` | The method of the tests, and how to write them. |
 | `docs/contributing/commits.md` | How to write a commit. |
 | `docs/contributing/pull_request.md` | How to write a pull request. |
 | `docs/contributing/agreement.md` | The agreement `cla.md`, which each contributor signs. |
+| `.toolchain/docs/check.py.md` | The tools that check the project, and what each one refuses. |
+| `.toolchain/docs/reasons.py.md` | The check that each row of the tests is a rule or states its reason. |
+| `.toolchain/docs/copied.py.md` | The check that a copy of a tool is the text that `mc23t` tests. |
+| `.toolchain/docs/paths.py.md` | The check that no file holds a path of 1 machine. |
+| `.toolchain/docs/unprobed.py.md` | How `test --branches` finds a file that it cannot measure. |
 
 ## License
 
