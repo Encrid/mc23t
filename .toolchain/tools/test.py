@@ -45,7 +45,7 @@ KILLED = (128 + 1, 128 + 2, 128 + 9, 128 + 15)
 SHELL_CRASHES = tuple(128 + signal for signal in (4, 5, 6, 7, 8, 10, 11, 31))
 FATAL_EXIT = 0x40000015
 PANIC_EXIT = 3
-PANIC = re.compile(r'^thread \d+ panic: ', re.M)
+PANIC = re.compile(r'thread \d+ panic: ')
 NONE = 'has no result'
 RUN = time.strftime('%Y%m%d-%H%M%S') + '-%d-%s' % (os.getpid(), os.urandom(4).hex())
 
