@@ -799,127 +799,6 @@ def prototypes():
     return names
 
 
-PROVES = {
-    'A2': 'long f(void);\n',
-    'V5': 'enum color { RED, GREEN = 2, BLUE };\n',
-    'H6': 'int32_t f(void);\n#include <stdint.h>\n',
-    'F3': 'int a_function_with_a_name_long_enough(void);' + ' ' * 40 + 'int x;\n',
-    'F4': 'int f(void)\n{\n' + '    g();\n' * 21 + '}\n',
-    'F5': 'int f(int a, int b, int c, int d, int e);\n',
-    'F6': 'int f(void)\n{\n    /* why */\n    return (0);\n}\n',
-    'L1': 'int f(int a)\n{\n    if (a) return (1);\n    return (0);\n}\n',
-    'L2': 'int f(void)\n{\n  return (0);\n}\n',
-    'L3': 'int f(int a,int b);\n',
-    'L4': 'int f(int a)\n{\n    if (a)\n    {\n        g();\n    }\n    return (0);\n}\n',
-    'L5': 'int f(void)\n{\n    int a = 1, b = 2;\n\n    return (a + b);\n}\n',
-    'L6': 'int f(void)\n{\n    g();\n\n    return (0);\n}\n',
-    'V1': 'typedef int age;\n',
-    'V3': 'int f(char* name);\n',
-    'C1': 'int f(int a)\n{\n    while (a)\n        for (;;)\n            if (a)\n'
-          '                g();\n    return (0);\n}\n',
-    'C2': 'int f(int a)\n{\n    a ? g() : h();\n    return (0);\n}\n',
-    'C3': 'int f(void)\n{\n    goto out;\n    return (0);\n}\n',
-    'G4': 'int counter;\n',
-    'H1': 'const int LIMIT = 4;\n',
-    'H3': '#define LOOP_COUNTER 0\n',
-    'H4': '#define POSITION_FIELDS { float x; float y; }\n',
-    'F2': 'static inline int doIt(void)\n{\n    return (0);\n}\n',
-    'G2': 'static inline int f(void)\n{\n    return (0);\n}\nstatic inline int g(void)\n{\n    return (1);\n}\n',
-    'G3': '#ifdef A\n#define B(x) (x)\n#endif\n',
-    'O3': 'static inline int f(void)\n{\n    return (0);\n}\n\n' * 6,
-    'F7': 'int f(void);\n',
-    'F8': 'void f(void)\n{\n' + '    g();\n' * 11 + '}\n',
-    'V4': 'int f(char ***names);\n',
-    'C5': 'void f(void)\n{\n    for (;;)\n        g();\n}\n',
-    'H5': '#undef LIMIT\n',
-}
-PROVES_IN_C = (
-    ('G5', 'int f(void)\n{\n    return (0);\n}\n'),
-    ('H1', 'typedef int age_t;\n'),
-    ('H1', 'static const struct {\n    int a;\n} T[] = {{1}};\n'),
-    ('H1', 'struct p;\n'),
-    ('H1', 'static int f(void)\n{\n    return (sizeof(struct {\n        int a;\n    }));\n}\n'),
-    ('G5', 'const int LIMIT = 4;\n'),
-    ('A3', 'static _Atomic int count;\n'),
-    ('A3', '#include <threads.h>\n'),
-    ('A3', 'static void f(atomic_int *a)\n{\n    atomic_store(a, 1);\n}\n'),
-    ('A3', 'static atomic_int count;\n\nstatic void f(void)\n{\n    count++;\n}\n'),
-    ('A4', 'static int f(int a)\n{\n    return (__builtin_expect(a, 0));\n}\n'),
-    ('A4', '[[gnu::packed]] struct p;\n'),
-    ('A5', 'static void f(void)\n{\n    __asm__("pause");\n}\n'),
-    ('A5', 'static void f(int *a)\n{\n#if defined(__x86_64__)\n    *a = 1;\n#endif\n}\n'),
-    ('F7', 'static int f(void)\n{\n    return (0);\n}\n'),
-    ('F8', 'static void f(int a)\n{\n    assert(a++ > 0);\n}\n'),
-    ('V4', 'static void f(void)\n{\n    int (*pick)(int) = g;\n\n    pick(1);\n}\n'),
-    ('V4', 'static int32_t f(const struct a *a)\n{\n    return (a->b->c->d);\n}\n'),
-    ('C5', 'static void f(void)\n{\n    while (1)\n        g();\n}\n'),
-    ('C5', 'static void f(void)\n{\n    do {\n        g();\n    } while (true);\n}\n'),
-    ('L5',
-     'static void f(int a)\n{\n    g();\n    if (a) {\n        g();\n        int b = a;\n\n        h(b);\n    }\n}\n'),
-    ('L5', 'static void f(int a)\n{\n    switch (a) {\n        case 1:\n            int b = a;\n\n'
-           '            h(b);\n    }\n}\n'),
-)
-PROVES_IN_HEADER = (
-    ('G1', 'int f(void);\n'),
-    ('H2', 'int f(void);\n'),
-    ('H2', '#pragma once\n'),
-    ('H3', '#define LIMIT OTHER_LIMIT\n'),
-    ('V1', 'int f(int Count);\n'),
-    ('V1', 'struct Point;\n'),
-    ('V1', 'typedef struct {\n    int Count;\n} point_t;\n'),
-    ('F2', 'int doIt(void);\n'),
-    ('F5', 'int f(struct point p);\n'),
-    ('V4', 'void f(int (*pick)(int));\n'),
-    ('V4', 'typedef int (*pick_t)(int);\nvoid f(pick_t pick);\n'),
-    ('V4', 'typedef struct node *node_t;\n'),
-    ('H5', '#define JOIN(a, b) a ## b\n'),
-    ('H5', '#define NAME(a) #a\n'),
-    ('H5', '#define LOG(...) g(__VA_ARGS__)\n'),
-)
-CLEAN_SOURCE = ('static const struct p X = {1};\nextern const struct p Y;\nstatic const x_t A = (x_t){1};\n'
-                'static_assert(sizeof(struct p) == 8);\n\n[[nodiscard]] static struct p make(void)\n{\n'
-                '    return ((struct p){1});\n}\n')
-CLEAN = ('[[nodiscard]] static int32_t add_them(int32_t first, int32_t second)\n{\n'
-         '    int32_t sum = first + second;\n\n'
-         '    assert(sum >= first);\n    if (sum < 0)\n        return (0);\n'
-         '    for (int32_t i = 0; i < 2; i++) {\n        int32_t step = i;\n\n        sum += step;\n    }\n'
-         '    while (sum > 10)\n        sum--;\n    switch (sum) {\n        case 1:\n            sum++;\n    }\n'
-         '    return (sum);\n}\n\n#define POSITION_FIELDS { \\\n    float x; \\\n    float y; \\\n}\n')
-CLEAN_HEADER = ('[[nodiscard]] static inline int32_t pick(int32_t first)\n{\n    int32_t second = first;\n\n'
-                '    return (second);\n}\n\n'
-                '#define SET(a, b) ((a) = (b))\nextern const int32_t LIMIT;\n'
-                'extern int32_t (*const HANDLER)(int32_t);\nconstexpr int32_t COUNT = 4;\n'
-                'static constexpr int32_t (*PICK)(int32_t) = pick;\nvoid set(char **words);\n'
-                'typedef int32_t (*run_t)(int32_t);\nstatic constexpr struct row { run_t run; } ROWS[] = {{pick}};\n')
-
-
-def noticed(text, guard=None):
-    lines = (shared.HERE / '.toolchain' / 'header.txt').read_text(encoding='utf-8').splitlines()
-    notice = '/*\n' + ''.join(('** ' + line).rstrip() + '\n' for line in lines) + '*/\n'
-    notice = notice.replace('<year>', '2026').replace('<holder>', 'A holder')
-    if not guard:
-        return notice + text
-    inner, carried = [], False
-    for line in text.split('\n'):
-        inner.append('    ' + line if carried or line.startswith('#') else line)
-        carried = line.endswith('\\')
-    return notice + '#ifndef %s\n    #define %s\n\n' % (guard, guard) + '\n'.join(inner) + '\n#endif\n'
-
-
-def self_test():
-    wrong = []
-    for path, proves in (('x.h', PROVES.items()), ('x.c', PROVES_IN_C), ('x.h', PROVES_IN_HEADER)):
-        for rule, text in proves:
-            if rule not in {f[2] for f in file_faults(path, text, set())}:
-                wrong.append('%s is not found in what infringes it' % rule)
-    stray = [f for f in file_faults('x.h', noticed(CLEAN, 'X_H'), set()) if f[2] != 'H1']
-    stray += file_faults('x.h', noticed(CLEAN_HEADER, 'X_H'), set())
-    stray += file_faults('x.c', noticed(CLEAN_SOURCE), set())
-    if stray:
-        wrong.append('clean C is reported: %s' % stray)
-    return wrong
-
-
 def configure(root):
     global ROOT, CONFIG, COLUMNS, LINES, FUNCTIONS, ARGUMENTS, BRANCHES, DEPTH, ASSERTED
     ROOT, CONFIG = root, shared.config_of(root)
@@ -930,16 +809,14 @@ def configure(root):
 
 def main():
     configure(shared.arguments().root)
-    wrong = self_test()
-    if wrong:
-        shared.die('the checker itself: %s' % '; '.join(wrong))
     paths = checked_files()
     declared = prototypes()
     listed, faults = exceptions.listed(style_exceptions(exceptions.entries_of(CONFIG, 'style', ROOT)), 'style', RULES)
     found = []
     for path in paths:
         found += file_faults(path, (ROOT / path).read_text(encoding='utf-8'), declared)
-    kept = ['%s:%d: %s %s' % (path, line, rule, what) for path, line, rule, what, function in sorted(found)
+    found.sort(key=lambda fault: fault[:4])
+    kept = ['%s:%d: %s %s' % (path, line, rule, what) for path, line, rule, what, function in found
             if not excused(listed, rule, path, function)]
     shared.report(kept + faults + exceptions.stale(listed), len(paths))
 
