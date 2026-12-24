@@ -2,7 +2,7 @@
 
 `cuts.py` finds the outcomes that `test --branches` leaves out because of a cut: `.toolchain/docs/branches.py.md`.
 
-A cut is a switch that breaks one part of the code, so a case with a false variant can show that its claim finds the fault.
+A cut is a switch that breaks one part of the code. Thus a case with a false variant shows that its claim finds the fault.
 A project can compile its cuts as constants in the shipped build, and as variables in one test build that sets them at run time:
 
 ```c
