@@ -7,6 +7,11 @@ args = ["--root", "{root}/.toolchain/tests/data/scope/miscoded", "--changed", "{
 files = { "{case}/changed.txt" = "src/x/a.c\n" }
 right = { "args" = ["--root", "{root}/.toolchain/tests/data/scope/owned", "--changed", "{case}/changed.txt", "--into", "dev"] }
 
+["a pattern of code that names no file"]
+args = ["--root", "{case}", "--changed", "{case}/changed.txt", "--into", "dev"]
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n", "{case}/changed.txt" = "", "{case}/src/new/a.c" = "int a;\n", "{case}/tests/cases/x.toml" = "code = [\"src/new/**\", \"src/old/**\"]\n\n[[case]]\nname = \"one\"\n" }
+right = { files = { "{case}/src/old/a.c" = "int a;\n" } }
+
 ["a whole that is not true or false"]
 args = ["--root", "{root}/.toolchain/tests/data/scope/miswhole", "--changed", "{case}/changed.txt", "--into", "dev"]
 files = { "{case}/changed.txt" = "src/x/a.c\n" }

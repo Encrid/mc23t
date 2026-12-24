@@ -27,21 +27,30 @@ CUTS = {'each-part': (TOOL, "return built and part_of_path(settings, root, path)
         'no-style': (TOOL, "'prose', 'style')", "'prose')"),
         'no-whole': (TOOL, ' or [group[\'name\'] for group in found]\n', '\n'),
         'no-release': (TOOL, "release = into == settings['branches']['release']", 'release = False'),
-        'no-beside': (TOOL, 'set(wholes) | beside(settings, root, found, paths) if release', 'set(wholes) if release'),
-        'beside-dev': (TOOL, 'beside(settings, root, found, paths) if release else set()',
-                       'beside(settings, root, found, paths) if release else beside(settings, root, found, paths)'),
-        'beside-each': (TOOL, 'for testers in sides if names & set(testers) for', 'for testers in sides for'),
+        'no-beside': (TOOL, 'return sorted(picked | more), ', 'return sorted(picked), '),
+        'beside-dev': (TOOL, 'code = files(root, MEASURED) if release else []', 'code = files(root, MEASURED)'),
+        'beside-whole': (TOOL, 'beside(settings, root, found, touched, ', 'beside(settings, root, found, picked, '),
+        'beside-code': (TOOL, 'if path not in code:', 'if True:'),
+        'beside-each': (TOOL, 'if names & set(testers) or ', 'if True or '),
         'beside-source': (TOOL, "MEASURED = ['src/**/*', 'include/**/*']", "MEASURED = ['src/**/*']"),
+        'no-old': (TOOL, ' or any(tests(settings, root, found, group, path) for group in old)', ''),
+        'old-there': (TOOL, "if path.endswith('.toml') and", "if (root / path).is_file() and"),
+        'old-gone': (TOOL, "if path.endswith('.toml') and", "if not (root / path).is_file() and"),
+        'no-unmeasured': (TOOL, 'release and not rest', 'False'),
+        'each-unmeasured': (TOOL, 'release and not rest', 'release'),
+        'toolchain-document': (TOOL, "return path.endswith('.md') and", "return path.endswith(('.md', '.py', '.c', '.zig')) and"),
+        'settings-part': (TOOL, 'any(not path.startswith(CODE) and not is_document(path) for path in rest)', 'False'),
+        'no-floor': (TOOL, 'or rest and not more and not set(rest) & set(code)', ''),
         'untested': (TOOL, 'if not mine and path.startswith(CODE) and not deleted(root, path, into):', 'if False:'),
         'no-deleted': (TOOL, ' and not deleted(root, path, into):', ':'),
         'each-project': (TOOL, 'if path == PROJECT and checked_only(root, into):', 'if False:'),
         'any-table': (TOOL, 'return kept[0] == kept[1]', 'return True'),
         'each-call': (TOOL, 'if names is not None:', 'if False:'),
-        'any-call': (TOOL, 'if tables[0] != tables[1] or not all(isinstance(one, dict) for one in calls):', 'if False:'),
+        'any-call': (TOOL, 'if tables[0] != tables[1] or not all(', 'if not all('),
         'part-of-name': (TOOL, "'-w', '-F'", "'-F'"),
         'empty-group': (TOOL, "if table.get('case'):", 'if True:'),
         'slashes': (TOOL, "line.strip().replace('\\\\', '/')", 'line.strip()'),
-        'no-order': (TOOL, 'return sorted(picked)', 'return sorted(picked, reverse=True)')}
+        'no-order': (TOOL, 'return sorted(picked | more)', 'return sorted(picked | more, reverse=True)')}
 HEAD = '[project]\ntargets = ["x86_64-linux-gnu"]\n'
 FOLDERS = {'a': 'a', 'deep': 'a/deep', 'b': 'b', 'c': 'c/d', 'x': 'x', 'y': 'y'}
 CASE = '[[case]]\nname = "a case"\n'
@@ -59,7 +68,7 @@ ALONE = (*TOOLCHAIN, 'include/a/x.c', 'tests/b/x.c', 'src/a/deep/x.c', 'tools/ge
 COUNT = 24 + len(ALONE)
 OTHER = ('readme.md', 'docs/src/a/x.c.md', '.github/workflows/ci.yml', '.toolchain/docs/build.py.md', '.toolchain/tests/cases/a.toml')
 # In these projects, the changed call has no caller but a longer name, or it has callers only.
-NAMES = {0: ('close_stores', 'my_free_store'), 9: ('close_stores', 'my_free_store'), 18: ('free_store',)}
+NAMES = {0: ('close_stores', 'my_free_store'), 9: ('close_stores',), 18: ('free_store',)}
 
 
 class Plan:
@@ -78,6 +87,8 @@ class Plan:
                 own += '\n' + table
         self.two(own)
         self.files[CONFIG + 'plain.toml'] = '[check]\ntags = ["dot"]\n'
+        # Each pattern of a group names a file.
+        self.files.update({'src/a/z.c': 'int x;\n', 'tools/gen.c': 'int x;\n'})
 
     def two(self, own):
         # A file that states 2 parts belongs to neither.
@@ -103,10 +114,13 @@ class Plan:
         if kind == 'code':
             code = [one for one in CODES if next(self.draw) % 2]
             text = 'code = [%s]\n\n' % ', '.join('"%s"' % one for one in code) + CASE
+        elif kind == 'whole with code':
+            code = ['src/a/*', '*/y.c'][next(self.draw) % 2:]
+            text = 'whole = true\ncode = [%s]\n\n' % ', '.join('"%s"' % one for one in code) + CASE
         elif kind == 'whole':
             text = 'whole = true\n\n' + CASE
         self.groups = [one for one in self.groups if one['name'] != name]
-        self.groups.append({'name': name, 'file': file, 'code': code, 'whole': kind == 'whole', 'part': self.part(name)})
+        self.groups.append({'name': name, 'file': file, 'code': code, 'whole': kind.startswith('whole'), 'part': self.part(name)})
         self.files[file] = text
         self.reached.append('a group: ' + kind)
 
@@ -124,10 +138,12 @@ class Plan:
         own = [one for one in self.groups if one['file'] == path]
         if own:
             return own
+        return [one for one in self.groups if self.hit(one, path)]
+
+    def hit(self, one, path):
         built = path.startswith(CODE + (CONFIG,)) or path == PROJECT
-        return [one for one in self.groups if (
-            any(CODES[code](path) for code in one['code']) if one['code'] is not None else
-            not one['whole'] and built and one['part'] == self.part_of(path))]
+        return any(CODES[code](path) for code in one['code']) if one['code'] is not None else (
+            not one['whole'] and built and one['part'] == self.part_of(path))
 
     def wholes(self):
         return [one for one in self.groups if one['whole']] or self.groups
@@ -173,31 +189,35 @@ def changed_in(plan, draw, number, reached, table=None):
     gone = rules.pick(draw, ('src/b/y.c', 'src/a/deep/x.c', 'tools/gone.sh')) if number % 2 else 'tools/gone.sh'
     before[gone] = 'int x;\n'
     meant['gone'] = gone
-    repo = objects.Repository()
-    repo.ref('topic', repo.commit('test: a state', tree=repo.tree(before)))
-    repo.ref(rules.pick(draw, ('dev', 'origin/dev')), 0)
-    repo.ref('main', 0)
-    plan.files.update(repo.files)
+    in_repository(plan, before, rules.pick(draw, ('dev', 'origin/dev')))
     return meant
 
 
-def beside(plan, paths, reached):
-    # The groups that test a file of the code together with a group whose case file changed: only a run of all of them
-    # measures the branches of that file.
-    changed = {one['name'] for one in plan.groups if one['file'] in paths and not one['whole']}
+def in_repository(plan, before, name):
+    repo = objects.Repository()
+    repo.ref('topic', repo.commit('test: a state', tree=repo.tree(before)))
+    repo.ref(name, 0)
+    repo.ref('main', 0)
+    plan.files.update(repo.files)
+
+
+def beside(plan, changed, old):
+    # The groups that test a file of the code together with a group of a changed path: only a run of all of them measures
+    # the branches of that file.
     names = set()
     for path in plan.files:
         mine = {one['name'] for one in plan.testers(path)} if path.startswith(('src/', 'include/')) else set()
-        names |= mine if mine & changed else set()
-    reached += ['a changed case file whose code has more groups'] * bool(names - changed)
+        code = path.startswith(('src/', 'include/'))
+        names |= mine if mine & changed or code and any(plan.hit(one, path) for one in old) else set()
     return names
 
 
 def wanted(plan, paths, into, meant, reached):
     # The names of the groups, or the path that stops the tool.
+    # The option --unmeasured comes last, if no changed path has code to measure.
     if not plan.groups:
         return [], None
-    names = {one['name'] for one in plan.wholes()} | beside(plan, paths, reached) if into == 'main' else set()
+    names, changed = {one['name'] for one in plan.wholes()} if into == 'main' else set(), set()
     for path in paths:
         if path == PROJECT and meant.get('project'):
             continue
@@ -213,35 +233,124 @@ def wanted(plan, paths, into, meant, reached):
             mine = [one for one in mine if any(one in plan.testers(caller) for caller in meant['callers'])]
             reached.append('a change of the failed calls with %s' % ('a caller' if mine else 'no caller'))
         names |= {one['name'] for one in mine}
-    return sorted(names), None
+        changed |= set() if source_of(plan, path) else {one['name'] for one in mine}
+    more = beside(plan, changed, meant.get('old', []) if into == 'main' else [])
+    reached += ['a pull request into %s whose groups share code with more groups' % into] * bool(more - names)
+    if into != 'main':
+        return ['--group ' + name for name in sorted(names)], None
+    # Only a list of documents alone measures no file. The toolchain and the settings can change each measure.
+    rest = [path for path in paths if not document(path) or plan.testers(path)]
+    sources = [path for path in rest if source_of(plan, path)]
+    if any(not path.startswith(CODE) and not document(path) for path in rest) or rest and not more and not sources:
+        more = {one['name'] for one in plan.groups}
+    reached += ['a list of documents alone'] * (bool(paths) and not rest)
+    reached += ['a changed source that its own groups measure'] * (bool(sources) and not more)
+    measures(plan, names | more, rest, reached)
+    return ['--group ' + name for name in sorted(names | more)] + ['--unmeasured'] * (not rest), None
+
+
+def document(path):
+    return path.endswith('.md') and not path.startswith(CODE)
+
+
+def source_of(plan, path):
+    return path in plan.files and path.startswith(('src/', 'include/'))
+
+
+def measures(plan, names, rest, reached):
+    # The claim about the model: each other list gives all groups of 1 source or more.
+    sides = [{one['name'] for one in plan.testers(path)} for path in plan.files if source_of(plan, path)]
+    if rest and any(sides):
+        if not any(side and side <= names for side in sides):
+            raise ValueError('the groups %s measure no file for the changes %s' % (sorted(names), rest))
+        reached.append('a list that measures a file')
+
+
+KINDS = {'documents': ('readme.md', 'docs/a.md', '.toolchain/docs/build.py.md'),
+         'the toolchain': ('.toolchain/tools/build.py', '.toolchain/tools/branches.py', '.toolchain/runtime/start.c',
+                           '.toolchain/graph.zig', 'project.py'),
+         'settings': ('.toolchain/toolchain.toml', PROJECT, CONFIG + 'two.toml', '.github/workflows/ci.yml'),
+         'a source': ('src/a/x.c', 'include/b/x.c', 'src/a/y.c'), 'a case file': ('tests/cases/a/one.toml', 'tests/cases/two.toml'),
+         'a test source': ('tests/a/x.c', 'tests/b/x.c')}
+
+
+def kinds_changed(draw, number):
+    # A pull request into main with files of 1 kind, or of documents and more kinds. The last project removes a tool.
+    reached = []
+    plan = Plan(draw, reached, True)
+    plan.grouped(('plain',), False)
+    plan.group('two', ('whole with code',))
+    plan.files.update({'src/a/x.c': 'int x;\n', 'include/b/x.c': 'int x;\n', 'src/a/y.c': 'int x;\n'})
+    meant, kinds = {}, list(KINDS)[number:number + 1]
+    if number == len(KINDS) + 3:
+        in_repository(plan, {**plan.files, 'tools/gone.sh': 'a\n'}, 'dev')
+        meant['gone'], paths = 'tools/gone.sh', ['tools/gone.sh']
+        reached.append('a removed tool that no group tests')
+    else:
+        kinds = kinds or ['documents', *{rules.pick(draw, list(KINDS)[1:]): 0 for _ in range(2)}]
+        paths = list(dict.fromkeys(rules.pick(draw, KINDS[kind]) for kind in kinds))
+        reached.append('a list of the kinds ' + ' and '.join(kinds) if len(kinds) == 1 else 'a list with documents and more')
+    names, _ = wanted(plan, paths, 'main', meant, reached)
+    return ({**plan.files, 'changed.txt': '\n'.join(paths) + '\n'}, ('gives', 'None', [' '.join(names)]), reached,
+            ['--changed', '{root}/changed.txt', '--into', 'main'])
+
+
+def changed_case(plan, removed):
+    # Gives the group of the case file as it was.
+    file = 'tests/cases/a/one.toml'
+    if not removed:
+        now = plan.files[file], [one for one in plan.groups if one['file'] == file][0]
+        plan.files[file] = 'code = ["*/y.c"]\n\n' + CASE
+        old = dict(now[1], code=['*/y.c'])
+        in_repository(plan, dict(plan.files), 'dev')
+        plan.files[file] = now[0]
+        return [old]
+    in_repository(plan, dict(plan.files), 'dev')
+    old = [one for one in plan.groups if one['file'] == file]
+    plan.groups = [one for one in plan.groups if one['file'] != file]
+    del plan.files[file]
+    return old
 
 
 def case_changed(draw, number):
-    # A pull request that changes only the case file of a group. The code of b is only a header, and a has a source.
+    # A pull request that changes only the case file of a group, or 1 source. The code of b is only a header, and a has a
+    # source. The last 2 projects are repositories: a case file is removed there, or it had other code.
     reached = []
     plan, into = Plan(draw, reached, True), 'dev' if number == 2 else 'main'
     plan.grouped(('plain',), False)
-    plan.files.update({'src/a/x.c': 'int x;\n', 'include/b/x.c': 'int x;\n'})
-    file = 'tests/cases/%s/one.toml' % ('b', 'a', 'a', rules.pick(draw, ('a', 'b', 'c/d')))[number]
-    names, _ = wanted(plan, [file], into, {}, reached)
-    return ({**plan.files, 'changed.txt': file + '\n'}, ('gives', 'None', [' '.join('--group ' + name for name in names)]),
+    plan.group('two', ('whole with code',)) if number > 2 else None
+    plan.files.update({'src/a/x.c': 'int x;\n', 'include/b/x.c': 'int x;\n', 'src/a/y.c': 'int x;\n'})
+    file = ('tests/cases/b/one.toml', 'tests/cases/a/one.toml', 'tests/cases/a/one.toml', 'tests/cases/two.toml',
+            'src/b/y.c', 'tests/cases/a/one.toml', 'tests/cases/a/one.toml')[number]
+    meant = {}
+    if number > 3:
+        plan.files['src/b/y.c'] = 'int x;\n'
+    if number > 4:
+        meant['old'] = changed_case(plan, number == 5)
+        reached.append('a removed case file' if number == 5 else 'a case file that had other code')
+    names, _ = wanted(plan, [file], into, meant, reached)
+    return ({**plan.files, 'changed.txt': file + '\n'}, ('gives', 'None', [' '.join(names)]),
             reached, ['--changed', '{root}/changed.txt', '--into', into])
 
 
 def project(draw, number):
+    if number >= COUNT + 7:
+        return kinds_changed(draw, number - COUNT - 7)
     if number >= COUNT:
         return case_changed(draw, number - COUNT)
     reached, meant, alone = [], {}, ALONE[number] if number < len(ALONE) else None
     number -= len(ALONE)
     plan = Plan(draw, reached, alone or number % 9 == 0)
     # Each third project is a repository. In half of these, only a group with patterns or of the whole is there.
-    kinds = {0: ('code', 'whole'), 1: ('plain', 'code')}.get(number % 6 if number % 9 else 2, ('plain',) * 3 + ('code', 'whole'))
+    kinds = {0: ('code', 'whole'), 1: ('plain', 'code', 'whole with code')}.get(number % 6 if number % 9 else 2, ('plain',) * 3 + ('code', 'whole'))
     plan.grouped(kinds, not alone and number % 12 == 5)
     if number % 3 == 0 and not alone or alone in TABLES:
         meant = changed_in(plan, draw, number, reached, alone)
         reached.append('a project in a repository')
-    into = 'dev' if alone else rules.pick(draw, ('dev', 'dev', 'main'))
-    paths = [] if alone else [plan.path() for _ in range((next(draw) % 4) if number % 3 else next(draw) % 2)]
+    # The change of the failed calls is alone in 3 projects of each seed. So no other path names the same groups.
+    single = alone or number % 9 == 0
+    into = 'dev' if single else rules.pick(draw, ('dev', 'dev', 'main'))
+    paths = [] if single else [plan.path() for _ in range((next(draw) % 4) if number % 3 else next(draw) % 2)]
     paths += [FAIL, PROJECT, meant['gone']][number // 3 % 3:][:1] if meant else rules.pick(
         draw, ([*plan.states], [one for one in plan.files if one.endswith('two.toml')], ['src/a/deep/x.c']))[:1]
     if alone:
@@ -249,7 +358,7 @@ def project(draw, number):
         reached.append('only the change ' + alone)
     names, untested = wanted(plan, paths, into, meant, reached)
     reached += ['a pull request into ' + into] + ['an empty list'] * (not paths)
-    lines = [' '.join('--group ' + name for name in names)] * bool(names)
+    lines = [' '.join(names)] * bool(names)
     want = ('stops', '%s: no case group tests this file' % untested, []) if untested else ('gives', 'None', lines)
     reached.append('a list that stops' if untested else 'a list with groups' if names else 'a list with no group')
     slashes = next(draw) % 4 == 0
@@ -259,4 +368,4 @@ def project(draw, number):
 
 
 if __name__ == '__main__':
-    checks.main('scope', project, CUTS, COUNT + 4, False)
+    checks.main('scope', project, CUTS, COUNT + 17, False)

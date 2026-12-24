@@ -38,11 +38,13 @@ def git(root, *argv):
     return None if done.returncode else done.stdout
 
 
+def at_base(root, path, into):
+    shared = repository(root) and base(root, into)
+    return git(root, 'show', shared + ':' + path) if shared else None
+
+
 def versions(root, path, into):
-    if not repository(root):
-        return None
-    shared = base(root, into)
-    before = shared and git(root, 'show', shared + ':' + path)
+    before = at_base(root, path, into)
     if not before:
         return None
     try:
@@ -85,18 +87,38 @@ def calling(root, names):
 
 
 def groups(settings, root):
-    folder = root / settings.get('test', {}).get('cases', 'tests/cases')
     found = []
-    for path in sorted(folder.rglob('*.toml')):
-        table = tomllib.loads(path.read_text(encoding='utf-8'))
-        file, code, whole = path.relative_to(root).as_posix(), table.get('code'), table.get('whole', False)
+    for path in sorted(folder_of(settings, root).rglob('*.toml')):
+        file, table = path.relative_to(root).as_posix(), tomllib.loads(path.read_text(encoding='utf-8'))
+        code, whole = table.get('code'), table.get('whole', False)
         if code is not None and not (isinstance(code, list) and all(isinstance(item, str) for item in code)):
             die('%s: code is a list of patterns' % file)
         if not isinstance(whole, bool):
             die('%s: whole is true or false' % file)
         if table.get('case'):
-            name = path.relative_to(folder).with_suffix('').as_posix()
-            found.append({'name': name, 'file': file, 'code': code, 'whole': whole, 'part': part_of(settings, name)})
+            found.append(group_of(settings, root, file, table))
+    return found
+
+
+def folder_of(settings, root):
+    return root / settings.get('test', {}).get('cases', 'tests/cases')
+
+
+def group_of(settings, root, file, table):
+    name = (root / file).relative_to(folder_of(settings, root)).with_suffix('').as_posix()
+    return {'name': name, 'file': file, 'code': table.get('code'), 'whole': table.get('whole', False),
+            'part': part_of(settings, name)}
+
+
+def old_groups(settings, root, paths, into):
+    found, folder = [], folder_of(settings, root)
+    for path in paths:
+        text = at_base(root, path, into) if path.endswith('.toml') and folder in (root / path).parents else None
+        try:
+            table = tomllib.loads((text or b'').decode('utf-8'))
+        except ValueError:
+            continue
+        found += [group_of(settings, root, path, table)] if table.get('case') else []
     return found
 
 
@@ -127,19 +149,33 @@ def group_filter(settings, root, names, left):
     return measured
 
 
-def beside(settings, root, found, changed):
-    names = {group['name'] for group in found if group['file'] in changed and not group['whole']}
-    sides = [testers_of(settings, root, found, path) for path in files(root, MEASURED)] if names else []
-    return {name for testers in sides if names & set(testers) for name in testers}
+def beside(settings, root, found, names, old, code):
+    sides = [(path, testers_of(settings, root, found, path)) for path in code] if names or old else []
+    return {name for path, testers in sides for name in testers
+            if names & set(testers) or any(tests(settings, root, found, group, path) for group in old)}
+
+
+def is_document(path):
+    return path.endswith('.md') and not path.startswith(CODE)
+
+
+def unnamed(root, found):
+    paths = files(root, [top + '**/*' for top in CODE])
+    for group in found:
+        for pattern in group['code'] or []:
+            if pattern.startswith(CODE) and not any(fnmatch.fnmatch(path, pattern) for path in paths):
+                die('%s: code names no file: %s' % (group['file'], pattern))
 
 
 def scope_groups(settings, root, paths, into):
     found = groups(settings, root)
     wholes = [group['name'] for group in found if group['whole']] or [group['name'] for group in found]
     if not found:
-        return wholes
+        return [], False
+    unnamed(root, found)
     release = into == settings['branches']['release']
-    picked = set(wholes) | beside(settings, root, found, paths) if release else set()
+    code = files(root, MEASURED) if release else []
+    picked, touched = set(wholes) if release else set(), set()
     for path in paths:
         if path == PROJECT and checked_only(root, into):
             continue
@@ -154,7 +190,14 @@ def scope_groups(settings, root, paths, into):
             mine = [group['name'] for group in found if group['name'] in mine
                     and any(tests(settings, root, found, group, caller) for caller in callers)]
         picked.update(mine)
-    return sorted(picked)
+        if path not in code:
+            touched.update(mine)
+    more = beside(settings, root, found, touched, old_groups(settings, root, paths, into) if release else [], code)
+    rest = [path for path in paths if not is_document(path) or testers_of(settings, root, found, path)]
+    if release and (any(not path.startswith(CODE) and not is_document(path) for path in rest)
+                    or rest and not more and not set(rest) & set(code)):
+        more = {group['name'] for group in found}
+    return sorted(picked | more), release and not rest
 
 
 def main():
@@ -166,9 +209,10 @@ def main():
     except OSError:
         die('cannot read the list %s' % args.changed)
     paths = [line.strip().replace('\\', '/') for line in text.splitlines() if line.strip()]
-    found = scope_groups(config_of(args.root), args.root, paths, args.into)
+    found, bare = scope_groups(config_of(args.root), args.root, paths, args.into)
     if found:
-        sys.stdout.buffer.write((' '.join('--group %s' % group for group in found) + '\n').encode('utf-8'))
+        words = ['--group %s' % group for group in found] + ['--unmeasured'] * bare
+        sys.stdout.buffer.write((' '.join(words) + '\n').encode('utf-8'))
 
 
 if __name__ == '__main__':
