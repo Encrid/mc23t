@@ -1,6 +1,6 @@
 [project]
 name = "pointed"
-targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
 
 [fail.calls]
 take_value = "-1"
@@ -12,8 +12,6 @@ take_value = "-1"
 [targets.x86_64-linux-gnu]
 
 [targets.aarch64-linux-gnu]
-
-[targets.x86_64-macos]
 
 [targets.aarch64-macos]
 

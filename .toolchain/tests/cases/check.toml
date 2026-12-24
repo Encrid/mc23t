@@ -14,7 +14,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{cas
 "{case}/p/.gitattributes" = ""
 "{case}/p/.gitignore" = ""
 "{case}/p/cla.md" = ""
-"{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n"
+"{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n"
 "{case}/p/readme.md" = "# p\n\nA project.\n\n## Security\n\nReport it: https://example.com/report.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nSign `cla.md`, and report a bug: https://example.com/issues.\n\n## License\n\nThe licence.\n"
 "{case}/p/docs/contributing/agreement.md" = ""
 "{case}/p/docs/contributing/coding_style.md" = ""
@@ -44,12 +44,12 @@ name = "a project without cla, license and workflows"
 run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
 folders = { "{case}/p" = ["project.py"], "{case}/p/.toolchain/tools" = [".toolchain/tools/check.py"] }
 claims = { status = 0, order = ["layout.py", "content.py", "prose.py", "pseudo.py", "citations.py", "repeats.py", "public_names.py", "commits.py", "reasons.py", "copied.py", "style.py", "c23.py", "parts.py", "environment.py", "scope.py", "every check passes"], lacks = ["license.py", "workflows.py"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
+false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
 
 [case.files]
 "{case}/p/.gitattributes" = ""
 "{case}/p/.gitignore" = ""
-"{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla\", \"license\", \"workflows\"]\n"
+"{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla\", \"license\", \"workflows\"]\n"
 "{case}/p/readme.md" = "# p\n\nA project.\n\n## Security\n\nReport it: https://example.com/report.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nSend a change: https://example.com/issues.\n\n## License\n\nThe licence.\n"
 "{case}/p/docs/contributing/coding_style.md" = ""
 "{case}/p/docs/contributing/coding_style_python.md" = ""
@@ -63,9 +63,9 @@ false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\
 [[case]]
 name = "a name that [check] without does not take"
 run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{case}/p"]
-files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla.md\"]\n" }
+files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla.md\"]\n" }
 claims = { status = 1, line = ["check.py: [check] without names cla.md, and it takes cla, license, workflows"] }
-false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla\"]\n" } }
+false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[check]\nwithout = [\"cla\"]\n" } }
 
 [[case]]
 name = "check on a machine with no git passes the step commits"
@@ -84,7 +84,7 @@ false = { run = ["{python}", "{root}/.toolchain/tools/check.py", "--root", "{cas
 "{case}/p/.gitattributes" = ""
 "{case}/p/.gitignore" = ""
 "{case}/p/cla.md" = ""
-"{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n"
+"{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n"
 "{case}/p/readme.md" = "# p\n\nA project.\n\n## Security\n\nReport it: https://example.com/report.\n\n## Install\n\nInstall it.\n\n## Usage\n\nUse it.\n\n## Contributing\n\nSign `cla.md`, and report a bug: https://example.com/issues.\n\n## License\n\nThe licence.\n"
 "{case}/p/docs/contributing/agreement.md" = ""
 "{case}/p/docs/contributing/coding_style.md" = ""

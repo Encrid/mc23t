@@ -37,7 +37,7 @@ CUTS = {'no-needed': (LY, "    found = ['%s: the layout needs this file' % path 
                      "split('\\n')[0] != '# ' + described[mirror] and False:"),
         'no-gitkeep': ('.toolchain/tools/shared.py', " or path.endswith('/.gitkeep'):", ':')}
 TARGETS = '[project]\nname = "p"\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", ' \
-          '"x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]\n'
+          '"x86_64-windows-gnu", "aarch64-windows-gnu"]\n'
 WORKFLOWS = tuple('.github/workflows/%s.yml' % name for name in ('ci', 'release', 'cla', 'warm', 'pull_request'))
 GUIDES = tuple('docs/contributing/%s.md' % name for name in (
     'agreement', 'coding_style', 'coding_style_python', 'commits', 'decisions', 'documentation_style', 'needs',

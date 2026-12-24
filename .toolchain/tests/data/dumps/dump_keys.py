@@ -431,7 +431,7 @@ def apart(rewrite, home, broken, seeds):
 
 
 EACHLESS = ('[project]\nname = "eachless"\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", '
-            '"x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]\n\n[[artifact]]\nname = "noted.txt"\n'
+            '"x86_64-windows-gnu", "aarch64-windows-gnu"]\n\n[[artifact]]\nname = "noted.txt"\n'
             'kind = "file"\nsources = ["src/a.c"]\nflags = ["a note that is no flag"]\n')
 
 

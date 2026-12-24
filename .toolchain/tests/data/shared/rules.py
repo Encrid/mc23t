@@ -20,7 +20,7 @@ OUTSIDE = 'which is the home folder or in a cache folder of the user: write a fo
 ONLY = 'only .toolchain/config/toolchain.local.toml holds the settings of one machine'
 NOHOME = 'the home folder of the user is not known (Could not determine home directory.): set HOME, or USERPROFILE ' \
          'on Windows'
-TARGETS = '[project]\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", ' \
+TARGETS = '[project]\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", ' \
           '"x86_64-windows-gnu", "aarch64-windows-gnu"]\n'
 SH = '.toolchain/tools/shared.py'
 CUTS = {'no-utf8': (SH, 'except UnicodeDecodeError as error:', 'except KeyError as error:'),

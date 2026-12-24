@@ -161,7 +161,7 @@ A project that uses the release of a project names the zip of each target in a `
 A project that uses the release of a part names `<name>.zip` in one `[[source]]`, with `top = "{target}"`.
 `.toolchain/docs/project.toml.md`, *[[source]]*, gives the keys.
 
-SLSA Build level 3 is not used. Its builder must run the build itself, and its images give no zig and no runner of the 6 targets.
+SLSA Build level 3 is not used. Its builder must run the build itself, and its images give no zig and no runner of the 5 targets.
 A key of the project does not sign the zips. A key needs a store and a rotation, and the provenance ties each zip to its commit with no key.
 
 The template meets each passing criterion of the OpenSSF Best Practices badge that a template can meet. The other criteria are for a project.

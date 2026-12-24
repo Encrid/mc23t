@@ -1,6 +1,6 @@
 [project]
 name = "loaded"
-targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
 
 [targets.x86_64-windows-gnu]
 dl = []
@@ -13,9 +13,6 @@ dl = ["-ldl"]
 
 [targets.aarch64-linux-gnu]
 dl = ["-ldl"]
-
-[targets.x86_64-macos]
-dl = []
 
 [targets.aarch64-macos]
 dl = []

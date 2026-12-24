@@ -59,7 +59,7 @@ CUTS = {'no-ascii': (CO, "    found = [] if unicode else [(n, 'a character that 
                      "def ours(root, left_out=('.toolchain/tests/',)):"),
         'no-fetched': ('.toolchain/tools/fetch.py', '        if not fetching:\n            die(',
                        '        if not fetching:\n            continue\n            die(')}
-TARGETS = '[project]\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-macos", ' \
+TARGETS = '[project]\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", ' \
           '"x86_64-windows-gnu", "aarch64-windows-gnu"]\n'
 WORD = set('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_')
 NOTICE = 'the file does not start with the legal notice'
