@@ -220,7 +220,7 @@ def wanted(one):
 
 def answered(branches, one, root, probed):
     rewrite, dumped = branches.rewrite, []
-    rewrite.dumps = lambda top, jobs, width, folder, use: (range(len(jobs)), {
+    rewrite.dumps = lambda top, jobs, width, folder, use, mark=None: (range(len(jobs)), {
         at: use(top, source, dumped.append(source)) for at, (source, _) in enumerate(jobs)})
     branches.walked = lambda top, path, tree, cut_files: types.SimpleNamespace(
         skips={}, decided={}, edits={name: {path: path} for name in closed(one, [path]) & one['conditions']})
