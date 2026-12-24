@@ -117,4 +117,7 @@ rows = [
     { name = "a result that cannot be written stops no run", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a full disk: [1-9]"] }, false = "write-stops" },
     { name = "a write that fails leaves no part of a file", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a full disk: [1-9]"] }, false = "part-stays" },
     { name = "the first result has the same types as the kept one", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the first run: [1-9]"] }, false = "raw" },
+    { name = "a change of shared.py reads no old result", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the shared tool: [1-9]"] }, false = "no-shared" },
+    { name = "a kept file that is cut is made again", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a cut result: [1-9]"] }, false = "cut-stops" },
+    { name = "a disk that is full during the write gets no part of a file", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a full disk: [1-9]"] }, false = "write-outside" },
 ]
