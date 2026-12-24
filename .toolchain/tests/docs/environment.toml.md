@@ -136,3 +136,4 @@ The input of each row is `kept`. Each row claims 0 faults and a reach of 1 or mo
 | Case | Claim | False variant |
 | --- | --- | --- |
 | a repository that git cannot read | `git ls-files:` and the text of git. | A repository that git reads. |
+| a case file that is no TOML | The name of the file and the text of the TOML reader. | The same file with its bracket closed. |

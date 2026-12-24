@@ -49,3 +49,13 @@ rows = [
     { name = "a tool that stops ends the program too", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "kept-alive" },
     { name = "a program hears the interrupt when the tool itself ignores it", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "deaf-start" },
 ]
+
+[[case]]
+name = "signals.py refuses what it cannot take"
+kind = "message"
+systems = ["windows"]
+run = ["{python}", "{root}/.toolchain/tests/data/refusals/refusals.py", "{root}", "{case}", "signals"]
+claims = { status = 0 }
+rows = [
+    { name = "a program that Windows cannot start", in = "a program that Windows cannot start", claims = { has = ["stops: CreateProcessW failed: error 2"] }, false = "a program that Windows cannot start right" },
+]
