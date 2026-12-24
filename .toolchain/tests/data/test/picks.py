@@ -76,10 +76,12 @@ CUTS = {
              '            for one in named[stem(build.output_of(config, values, artifact)[1].name)]]\n'),
     'last-output': ('test.py', 'return list(dict.fromkeys([stem(text)] + [stem(part) for part in parts]))',
                     'return [stem(text)]'),
-    'false-named': ('test.py', "else {key: value for key, value in case.items() if key != 'false'}", 'else case'),
+    'false-named': ('test.py', '    if broken:\n        return made_false(case)\n    rows = [',
+                    '    if True:\n        return made_false(case) if broken else case\n    rows = ['),
+    'false-row': ('test.py', "for key, value in row.items() if key != 'false'}", 'for key, value in row.items()}'),
 }
 PICKS = {'picks', 'first', 'stored', 'wide', 'quiet'}
-BUILT = {'built', 'made', 'every', 'unshipped', 'stem', 'twin', 'last-output', 'false-named'}
+BUILT = {'built', 'made', 'every', 'unshipped', 'stem', 'twin', 'last-output', 'false-named', 'false-row'}
 UNRUN = ('pd', 'pf')
 WORDS = ('red', 'blue', 'green', 'tall', 'wide', 'flat')
 
@@ -151,7 +153,8 @@ def cases_of(picked):
     both = "import run; run.each(['{out}/pu{exe}', '{out}/%s{exe}'])" % picked[0]
     return [{'name': 'two' if name == 'pu' else name,
              'run': [{'pt': name, 'pu': both}.get(name, '{out}/%s{exe}' % name)],
-             'false': {'run': ['{out}/pf{exe}']} if name == picked[0] else {}} for name in picked]
+             **({'rows': [{'name': 'r', 'in': 'a', 'false': '{out}/pf{exe}'}]} if name == picked[0] == 'p0' else
+                {'false': {'run': ['{out}/pf{exe}']} if name == picked[0] else {}})} for name in picked]
 
 
 def told(reach, drawn):

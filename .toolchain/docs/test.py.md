@@ -47,7 +47,7 @@
 | `hold_text(hold, values)` | Gives the text of a hold in `C23_FAIL`, or the empty text with no hold: *The hold*. |
 | `hold_checked(hold, name, path, calls, values)` | Stops if the hold of the case `name` of the file `path` has a fault: *The hold*. |
 | `made_false(case)` | Gives the false variant of a case. |
-| `run_of(case, broken)` | Gives what a run needs of a case: its false variant with `--break`, or the case without `false`. So a true run builds no program that only a false variant names. |
+| `run_of(case, broken)` | Gives what a run needs of a case: its false variant with `--break`, or the case and its rows without `false`. So a true run builds no program that only a false variant names. |
 | `flipped_of(broken, at)` | Tells if the row `at` gets its false input. `broken` is a set of rows in a world of `masked`, else true or false for each row. |
 | `typed_rows(use, broken, order, values)` | Gives the text that `test` writes to the command of a table. It is the input of each row of `order`, each on one line. A row that `flipped_of` names gets its false input. |
 | `meant_of(use, broken, order, values)` | Gives the texts of `refused` of the false variant of a case, or of each row with its false input, with the variables replaced: *Refusals*. |
