@@ -412,7 +412,8 @@ def project(draw, number):
            'masks': 16 if (masks or own) == 'all' else int(masks or own or 1), 'added': added, 'by_hand': by_hand,
            'reach': []}
     want = report(run, groups)
-    return files_of(setting, groups), want, run['reach'], args, {'AA': 'os', 'BB': 'os'}
+    return files_of(setting, groups), want, run['reach'], args, {
+        'AA': 'os', 'BB': 'os', 'PYTHONUNBUFFERED': 'os'}
 
 
 def files_of(setting, groups):
