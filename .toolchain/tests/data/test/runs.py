@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import collections
 import concurrent.futures
+import hashlib
 import sys
 import types
 from pathlib import Path
@@ -25,7 +26,14 @@ CUTS = {'serial': ('    if alone or count < 2:\n        return [task(at)', '    
         'ports': ('            port = 0 if port in PORTS else port', '            port = port'),
         'apart': (AGAIN % " or case.get('apart')", AGAIN % ''),
         'kept-once': (AGAIN % " or case.get('apart')",
-                      AGAIN[:-1] % " or case.get('apart')" + " or len({row['in'] for row in case['rows']}) == 1:")}
+                      AGAIN[:-1] % " or case.get('apart')" + " or len({row['in'] for row in case['rows']}) == 1:"),
+        'no-crash': ('why = why or (None if stopped else crash)', 'why = why or None'),
+        'crash-status': ('[unended(claims[0]) if stopped else claims[0]]', '[claims[0]]'),
+        'crash-text': ("(stopped or 'the command ended at this row')", "'the command ended at this row'"),
+        'crash-each': (' and len(blocks) < len(rows) else None', ' else None'),
+        'crash-of-helper': ('crash if crashed(code, said) and', 'crash if')}
+MADE = []
+ENDS = (('calm', 0), ('calm', 1), ('calm', 3), ('panic', 3), ('crash', 139), ('fault', 0xC0000005), ('kill', 143))
 
 
 def drawn(seed):
@@ -160,6 +168,7 @@ def tried_worlds(space, draw, reach):
             [(0, where)], []
     space['raced'], space['SLOTS'] = raced, {'free': slot, 'count': cap}
     case = {'name': 't', 'rows': rows, 'alone': alone}
+    MADE.append((case, own, takes, masks, cap))
     got = space['masked']({'test': {'masks': masks}}, {}, {}, 'g', 'g/0', case, 1, False, None)
     first = list(dict.fromkeys(space['worlds_of'](count, masks)))
     want, faults, many = model_worlds(space, rows, own, takes, first), [], len(first) > 1 and not alone
@@ -200,6 +209,7 @@ def tried_reverse(space, draw, reach):
     rows = [{'name': 'row %d' % at, 'in': ins[at], 'false': 'x', 'claims': {'line': [answers[at]]}}
             for at in range(count)]
     starts = []
+    MADE.append((kind, apart, rows))
 
     def run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order):
         starts.append(list(order))
@@ -223,6 +233,7 @@ def tried_reverse(space, draw, reach):
 def tried_ports(space, draw, reach):
     count, size, given = 2 + next(draw) % 12, 3 + next(draw) % 6, []
     draw = drawn(next(draw))
+    MADE.append((count, size))
 
     def bound(kind, port):
         given.extend([] if port else [40000 + next(draw) % (count + size)])
@@ -234,7 +245,62 @@ def tried_ports(space, draw, reach):
     return [] if len(set(ports)) == count else ['%d calls give the ports %r' % (count, ports)]
 
 
-RULES = {'the worlds': tried_worlds, 'the reverse order': tried_reverse, 'the ports': tried_ports}
+def end_of(draw, count):
+    kind, code = pick(draw, ENDS)
+    given = pick(draw, (count, next(draw) % (count + 1)))
+    claim = pick(draw, ({'status': 0}, {'status': 0}, {'status': code}, {'status_not': 0}, {'has': ['row 1:']}))
+    helped = kind == 'calm' and chance(draw, 4)
+    return kind, code, given, given < count and chance(draw, 2), claim, helped
+
+
+def written_by(kind, inputs, given, begun):
+    lines = [line for at in range(given) for line in ('row %d:' % (at + 1), 'got ' + inputs[at], 'row %d done' % (at + 1))]
+    return '\n'.join(lines + ['row %d:' % (given + 1)] * begun + ['thread 7 panic: division by zero'] * (kind == 'panic'))
+
+
+def model_ends(space, end, good, broken):
+    kind, code, given, begun, claim, helped = end
+    count, told, stated = len(good), space['status'](code), claim.get('status') == code
+    claimed = stated or 'status_not' in claim and code != 0
+    if kind in ('kill', 'fault') and not claimed:
+        reached = given + begun
+        return [(False, 'has no result: the command ended with %s %s' % (
+            told, 'at row %d of %d, row %d' % (reached, count, reached - 1) if reached else 'before row 1'))] * count
+    crash = 'crashed: the program p ended with ' + told if kind in ('panic', 'crash', 'fault') and not stated else None
+    given -= kind == 'fault' and given > 0 and not begun
+    if helped or crash and given == count:
+        return [(False, crash or 'crashed: the program h ended with ' + space['status'](139))] * count
+    true = given + begun > 0 if 'has' in claim else claimed or crash or code == claim.get('status')
+    if not true:
+        return [(False, 'is in a run that differs')] * count
+    last = [(False, 'has no answer: ' + (crash or 'the command ended at this row'))] if given < count else []
+    return [(not one, 'still as written' if one else 'fails, as it must') if broken else (
+        one, 'as written' if one else 'differs') for one in good[:given]] + last + [
+            (False, 'has no answer')] * (count - given - 1)
+
+
+def tried_end(space, draw, reach):
+    inputs = [pick(draw, WORDS) for _ in range(1 + next(draw) % 4)]
+    good = [not chance(draw, 3) for _ in inputs]
+    rows = [{'name': 'row %d' % at, 'claims': {'line': ['got ' + (word if good[at] else 'none')]}}
+            for at, word in enumerate(inputs)]
+    end, broken = end_of(draw, len(rows)), chance(draw, 3)
+    kind, code, given, begun, claim, helped = end
+    MADE.append((rows, end, broken))
+    mine = {'root': '.', space['MEANT']: {}, space['WROTE']: [], space['RAN']: ['p', 'h'], space['CRASHES']: False}
+    run = ([(code, written_by(kind, inputs, given, begun)), (139 if helped else 0, '')], [claim, {}], mine)
+    found, _ = space['answered']({'test': {'timeout': 60}}, 'g', broken, run, rows, list(range(len(rows))))
+    want = model_ends(space, end, good, broken)
+    word = 'before the last answer' if given < len(rows) else 'after the last answer'
+    reached(reach, 'a crash of the helper' if helped else 'a %s %s' % (kind, word))
+    return [] if found == want else ['the end %s of %r gives %r, not %r' % (end, inputs, found, want)]
+
+
+def tried_ends(space, draw, reach):
+    return [line for _ in range(4) for line in tried_end(space, draw, reach)]
+
+
+RULES = {'the worlds': tried_worlds, 'the reverse order': tried_reverse, 'the ports': tried_ports, 'the ends': tried_ends}
 FORCED = [(rule, seed) for rule in RULES for seed in range(301, 311)]
 
 
@@ -249,19 +315,22 @@ def safe(tried, space, draw, reach):
 
 
 def checked(space, seeds):
-    reach, failed = {}, dict.fromkeys(RULES, 0)
+    reach, failed, digests = {}, dict.fromkeys(RULES, 0), []
     for seed in seeds:
         draw = drawn(seed)
+        MADE.clear()
         for rule, tried in RULES.items():
             lines = [line for _ in range(16) for line in safe(tried, space, draw, reach)]
             failed[rule] += 1 if lines else 0
             for line in lines:
                 print('seed %d: %s: %s' % (seed, rule, line))
+        digests.append(hashlib.sha256(repr(MADE).encode()).hexdigest()[:16])
     lines = [line for rule, seed in FORCED for line in safe(RULES[rule], space, drawn(seed), {})]
     for line in lines:
         print('the forced tables: %s' % line)
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
+    print('inputs: ' + ' '.join(digests))
     print('the forced tables: %d, %d fail' % (len(FORCED), len(lines)))
     for rule, count in failed.items():
         print('%s: %d seeds, %d fail' % (rule, len(seeds), count))

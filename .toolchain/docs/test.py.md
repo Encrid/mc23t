@@ -30,6 +30,7 @@
 | `end_claimed(claims, code)` | Tells if the case claims how its command ends, and the claim is true. |
 | `crashed(code, said)` | Tells if a status is a crash. That is a signal, 128 plus a signal of a crash, or a fault of Windows, such as `0xC0000005`. The status 3 is a crash if the output has a line `thread <n> panic: ` of the runtime of zig. A small negative number of Windows is no crash. |
 | `crash_of(run)` | Gives the verdict `crashed: the program <name> ended with <status>` for the command or its helper, or nothing. Only a claim of the same `status` states a crash. For the command of a false variant, `crash = true` states it, and then an end with no crash gives `states a crash, and the program <name> ended with <status>`. |
+| `unended(claims)` | Gives the claims with no `status` and no `status_not`. |
 | `no_result(claims, code, reached, rows, order)` | Gives the verdict of a table whose command a signal or a kill ended, or nothing: *A table*. `reached` is the count of the lines `row <n>:`. |
 | `answers_of(said, code)` | Cuts the output of a table at the lines `row <n>:` and `row <n> done`. It gives the text outside each answer, the answers, and the numbers of the lines `row <n>:`. An answer with no end, and each answer after it, goes to the text outside. With `abnormal`, so does the last answer. |
 | `source_of(item, outputs, values)` | Gives the file of an artifact, or a file of the project. |
@@ -314,9 +315,13 @@ For the claim `output`, `claims_hold` adds that line end, and compares the answe
 | The numbers of the lines `row <n>:` are not 1, 2, 3 and on. | `is in a run whose answers are not row 1: to row <n>: in order` | fails |
 | A signal or a kill ended the command, and the case does not claim that status. | `has no result: the command ended with <status> at row <n> of <rows>, <name>` | 1 verdict for the table |
 | A claim of the case is false. | `is in a run that differs` | fails |
+| The command crashed after its last answer. | `crashed: the program <name> ended with <status>` | fails |
+| The command crashed before its last answer, and it is the first row with no answer. | `has no answer: crashed: the program <name> ended with <status>` | fails |
 | The command gave no answer to the row, and it is the first such row. | `has no answer: the command ended at this row` | fails |
 | The command gave no answer to the row. | `has no answer` | fails |
 | The command answered the row. | The verdict of its claims on its answer, as *Verdicts* tells. | as for a case |
+
+A crash before the last answer makes the claim of the status false by itself. `answered` then leaves out that claim, so each row with an answer keeps its own verdict.
 
 A signal or a kill is a status of `abnormal`, or 129, 130, 137 or 143, as a shell gives. The end says nothing about the claims of the rows.
 Thus `test` writes 1 line with the name of the table, and counts that line as 1 case that fails. A row that fails for its own reason, in a different copy or world, has a line too. The line names the last row that the command reached. Before the first row, it ends with `before row 1`.

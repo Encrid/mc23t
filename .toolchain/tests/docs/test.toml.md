@@ -349,7 +349,7 @@ The reach is the count of the picks that only a later `-k` makes, of the names o
 
 ## The runs of a table
 
-`.toolchain/tests/data/test/runs.py <root> <seeds>` checks 3 rules over generated tables, with stand-ins of the runs.
+`.toolchain/tests/data/test/runs.py <root> <seeds>` checks 4 rules over generated tables, with stand-ins of the runs. It writes 1 digest of its tables for each seed.
 Each row cuts the text of `test.py` in memory, as the other rule programs do, and prints a guard line if the cut text is missing.
 
 The rule `the worlds`: `masked` gives the verdicts and the output that a model of a serial run gives.
@@ -365,6 +365,10 @@ A third of the tables state `apart = true`. Such a table starts the command only
 
 The rule `the ports`: `free_port` with a stand-in of `bound` that gives a port again gives a new port for each call.
 
+The rule `the ends`: `answered` gives each row of a table the verdict of a model, for a command that ends with 0, 1, 3, a panic of zig, a crash or a kill.
+The command ends after a drawn count of answers, with or without the first line of the next one. The table claims the status, `status_not`, or nothing about the end.
+A helper can crash too. A true run and a run with false inputs are both drawn.
+
 | Row | Mode of the false input |
 | --- | --- |
 | the worlds of the first pass run at the same time | `serial` |
@@ -378,3 +382,8 @@ The rule `the ports`: `free_port` with a stand-in of `bound` that gives a port a
 | 2 runs of the cases never get the same port | `ports` |
 | a table with apart runs no reverse order | `apart` |
 | a table whose rows have the same input still runs again in the reverse order | `kept-once` |
+| a crash after the last answer fails each row of the table | `no-crash` |
+| a crash before the last answer keeps the verdict of each row that has an answer | `crash-status` |
+| the first row with no answer tells the crash | `crash-text` |
+| each answer of a table that crashes after its last row fails with the crash | `crash-each` |
+| a crash of the helper fails each row, also when the command gave fewer answers | `crash-of-helper` |
