@@ -38,8 +38,9 @@ CUTS = {'serial': ('    if alone or count < 2:\n        return [task(at)', '    
         'no-crash': ('why = why or (None if early else crash)', 'why = why or None'),
         'crash-status': ('[unended(claims[0]) if early else claims[0]]', '[claims[0]]'),
         'crash-text': ("(early or 'the command ended at this row')", "'the command ended at this row'"),
-        'crash-each': (' and len(blocks) < len(rows) else None', ' else None'),
-        'crash-of-helper': ('crash if crash and crashed(code, said) and', 'crash if')}
+        'crash-each': ('if crash and len(blocks) < len(rows) and', 'if crash and'),
+        'crash-of-helper': (' and crashed_unstated(claims[0], code, said) else None', ' else None'),
+        'crash-claimed': ('and crashed_unstated(claims[0], code, said) else', 'and crashed(code, said) else')}
 MADE, ONLY = [], 'fails only by a refusal, not by its claim: %s'
 UNNAMED = 'refused, and no claim names it: %s'
 ENDS = (('calm', 0), ('calm', 1), ('calm', 3), ('panic', 3), ('crash', 139), ('fault', 0xC0000005), ('kill', 143))
@@ -286,11 +287,13 @@ def tried_ports(space, draw, reach):
     return [] if len(set(ports)) == count else ['%d calls give the ports %r' % (count, ports)]
 
 
-def end_of(draw, count):
+def end_of(draw, count, claimed):
+    if claimed:
+        return 'crash', 139, next(draw) % count, False, {'status': 139}, True
     kind, code = pick(draw, ENDS)
     given = pick(draw, (count, next(draw) % (count + 1)))
     claim = pick(draw, ({'status': 0}, {'status': 0}, {'status': code}, {'status_not': 0}, {'has': ['row 1:']}))
-    helped = kind == 'calm' and chance(draw, 4)
+    helped = chance(draw, 4)
     return kind, code, given, given < count and chance(draw, 2), claim, helped
 
 
@@ -311,7 +314,7 @@ def model_ends(space, end, good, broken):
             told, 'at row %d of %d, row %d' % (reached, count, reached - 1) if reached else 'before row 1'))] * count
     crash = 'crashed: the program p ended with ' + told if kind in ('panic', 'crash', 'fault') and not stated else None
     given -= kind == 'fault' and given > 0 and not begun
-    if helped or crash and given == count:
+    if helped and not crash or crash and given == count:
         return [(False, crash or 'crashed: the program h ended with ' + space['status'](139))] * count
     true = given + begun > 0 if 'has' in claim else claimed or crash or code == claim.get('status')
     if not true:
@@ -322,12 +325,12 @@ def model_ends(space, end, good, broken):
             (False, 'has no answer')] * (count - given - 1)
 
 
-def tried_end(space, draw, reach):
+def tried_end(space, draw, reach, claimed=False):
     inputs = [pick(draw, WORDS) for _ in range(1 + next(draw) % 4)]
     good = [not chance(draw, 3) for _ in inputs]
     rows = [{'name': 'row %d' % at, 'claims': {'line': ['got ' + (word if good[at] else 'none')]}}
             for at, word in enumerate(inputs)]
-    end, broken = end_of(draw, len(rows)), chance(draw, 3)
+    end, broken = end_of(draw, len(rows), claimed), chance(draw, 3)
     kind, code, given, begun, claim, helped = end
     MADE.append((rows, end, broken))
     mine = {'root': '.', space['MEANT']: {}, space['WROTE']: [], space['RAN']: ['p', 'h'], space['CRASHES']: False}
@@ -340,7 +343,7 @@ def tried_end(space, draw, reach):
 
 
 def tried_ends(space, draw, reach):
-    return [line for _ in range(4) for line in tried_end(space, draw, reach)]
+    return [line for at in range(5) for line in tried_end(space, draw, reach, at == 4)]
 
 
 RULES = {'the worlds': tried_worlds, 'the reverse order': tried_reverse, 'the ports': tried_ports,

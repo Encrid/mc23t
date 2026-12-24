@@ -228,9 +228,13 @@ def crash_of(run):
         if at == 0 and mine[CRASHES]:
             if not crashed(code, said):
                 return 'states a crash, and the program %s ended with %s' % (name, status(code))
-        elif crashed(code, said) and claim.get('status') != code:
+        elif crashed_unstated(claim, code, said):
             return 'crashed: the program %s ended with %s' % (name, status(code))
     return None
+
+
+def crashed_unstated(claim, code, said):
+    return crashed(code, said) and claim.get('status') != code
 
 
 def end_claimed(claims, code):
@@ -536,7 +540,7 @@ def answered(config, group, broken, run, rows, order):
     lacks = lacks_of(config, group)
     why = why or no_result(claims[0], code, len(numbers), rows, order)
     crash = None if why else crash_of(run)
-    early = crash if crash and crashed(code, said) and len(blocks) < len(rows) else None
+    early = crash if crash and len(blocks) < len(rows) and crashed_unstated(claims[0], code, said) else None
     why = why or (None if early else crash)
     of_run = [unended(claims[0]) if early else claims[0]] + claims[1:]
     if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(of_run, ends)):

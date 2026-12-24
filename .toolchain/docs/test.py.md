@@ -30,6 +30,7 @@
 | `end_claimed(claims, code)` | Tells if the case claims how its command ends, and the claim is true. |
 | `crashed(code, said)` | Tells if a status is a crash. That is a signal, 128 plus a signal of a crash, or a fault of Windows, such as `0xC0000005`. The status 3 is a crash if the output holds the text `thread <n> panic: ` of the runtime of zig, also after other text in its line. A small negative number of Windows is no crash. |
 | `crash_of(run)` | Gives the verdict `crashed: the program <name> ended with <status>` for the command or its helper, or nothing. Only a claim of the same `status` states a crash. For the command of a false variant, `crash = true` states it, and then an end with no crash gives `states a crash, and the program <name> ended with <status>`. |
+| `crashed_unstated(claim, code, said)` | Tells if a status is a crash that the claim `status` does not state. |
 | `unended(claims)` | Gives the claims with no `status` and no `status_not`. |
 | `no_result(claims, code, reached, rows, order)` | Gives the verdict of a table whose command a signal or a kill ended, or nothing: *A table*. `reached` is the count of the lines `row <n>:`. |
 | `answers_of(said, code)` | Cuts the output of a table at the lines `row <n>:` and `row <n> done`. It gives the text outside each answer, the answers, and the numbers of the lines `row <n>:`. An answer with no end, and each answer after it, goes to the text outside. With `abnormal`, so does the last answer. |
