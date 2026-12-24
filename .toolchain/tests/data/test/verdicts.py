@@ -1,6 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import hashlib
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -12,7 +15,9 @@ import guard
 WORDS, FAULTS, STYLES = ('Ada', 'Bob', 'Eve'), ('disk', 'heap', 'link'), ('whole', 'part', 'late', 'long')
 ENDS = ('calm',) * 20 + ('late', 'wrote', 'bad', 'crash', 'kill')
 CODES = {'calm': 0, 'late': None, 'wrote': 0, 'bad': 1, 'crash': 139, 'kill': 143}
-TOP = 1 << 63
+TOP, WRITTEN = 1 << 63, set()
+KINDS = ('status', 'status_not', 'line', 'has', 'refused', 'lacks', 'matches', 'matches_not', 'order', 'output',
+         'files')
 OWN = "outer + named_of([rows[at]['claims']], mine) + mine[MEANT].get(at, [])"
 CUTS = {'near': ('return 0 <= at <= found.end()', 'return at >= 0'),
         'early-only': ('return 0 <= at <= found.end()', 'return 0 <= at < found.end()'),
@@ -50,7 +55,47 @@ CUTS = {'near': ('return 0 <= at <= found.end()', 'return at >= 0'),
         'more-first': ("case['seeds'] + [more.randrange(TOP) for _ in range(count)]",
                        "[more.randrange(TOP) for _ in range(count)] + case['seeds']"),
         'more-all': ("if 'seeds' in case else case for case in cases]",
-                     "for case in [dict(one, seeds=one.get('seeds', [])) for one in cases]]")}
+                     "for case in [dict(one, seeds=one.get('seeds', [])) for one in cases]]"),
+        'no-status': ("[code == claims.get('status', code), ", '['),
+        'no-status-not': ("code != claims.get('status_not', None),", 'True,'),
+        'no-line': ("all(expand(line, values) in lines for line in claims.get('line', []))", 'True'),
+        'part-line': ('all(expand(line, values) in lines for line', 'all(expand(line, values) in said for line'),
+        'no-has': ("claims.get('has', []) + claims.get('refused', []))", "claims.get('refused', []))"),
+        'no-refused': ("claims.get('has', []) + claims.get('refused', []))", "claims.get('has', []))"),
+        'no-lacks': ("for text in claims.get('lacks', []) + lacks)", 'for text in lacks)'),
+        'no-lacks-rule': ("for text in claims.get('lacks', []) + lacks)", "for text in claims.get('lacks', []))"),
+        'no-matches': ("for text in claims.get('matches', []))", 'for text in [])'),
+        'one-line-match': ('all(re.search(expand(text, values), said, re.S)',
+                           'all(re.search(expand(text, values), said)'),
+        'no-matches-not': ("for text in claims.get('matches_not', []))", 'for text in [])'),
+        'no-order-claim': ("ordered([expand(line, values) for line in claims.get('order', [])], lines),", ''),
+        'any-order': ('any(line == one.strip() for one in rest)', 'any(line == one.strip() for one in lines)'),
+        'no-output': ("'output' not in claims or same(located(claims['output'], values), said)", 'True'),
+        'no-file': ('path.is_file() and path.read_text(', 'not path.is_file() or path.read_text('),
+        'no-files': ("for path, text in claims.get('files', {}).items())", 'for path, text in ())'),
+        'any-file': ("return path.is_file() and text in path.read_text(encoding='utf-8')", 'return path.is_file()'),
+        'raw-line': ('all(expand(line, values) in lines',
+                 'all(line in lines'),
+        'raw-has': ('all(expand(text, values) in said',
+                 'all(text in said'),
+        'raw-lacks': ('all(expand(text, values) not in said',
+                 'all(text not in said'),
+        'raw-matches': ('all(re.search(expand(text, values), said, re.S)',
+                 'all(re.search(text, said, re.S)'),
+        'raw-matches-not': ('not any(re.search(expand(text, values), said, re.S)',
+                 'not any(re.search(text, said, re.S)'),
+        'raw-order': ('ordered([expand(line, values) for line in',
+                 'ordered([line for line in'),
+        'raw-files': ('holding(located(path, values), expand(text, values))',
+                 'holding(located(path, values), text)'),
+        'raw-output': ("same(located(claims['output'], values), said)",
+                 "same(Path(claims['output']), said)"),
+        'raw-refused': ('return [expand(text, values).strip() for claim', 'return [text.strip() for claim'),
+        'raw-meant': ("return [expand(text, values).strip() for text in use.get('refused', [])]",
+                      "return [text.strip() for text in use.get('refused', [])]"),
+        'raw-meant-row': ("return {at: [expand(text, values).strip() for", 'return {at: [text.strip() for'),
+        'no-answer-end': ("answer + '\\n')", 'answer)'),
+        'no-row-output': ("and ('output' not in claims or same(", "and (True or same(")}
 
 
 def fault_of(draw):
@@ -119,7 +164,8 @@ def made_table(draw):
                      'has': mine[:1] if chance(draw, 2) else [], 'meant': names_for(draw, mine or every, 2)})
     broken = False if chance(draw, 2) else frozenset(at for at in range(count) if chance(draw, 2))
     return {'end': end, 'begun': begun, 'wrong': wrong, 'answers': answers, 'outside': sorted(outside),
-            'helper': helper, 'order': order, 'rows': rows, 'names': names_for(draw, every, 1) if chance(draw, 3) else [],
+            'helper': helper, 'order': order, 'rows': rows,
+             'names': names_for(draw, every, 1) if chance(draw, 3) else [],
             'helped': names_for(draw, helper, 1) if helper else [], 'broken': broken, 'pattern': not chance(draw, 8)}
 
 
@@ -366,6 +412,65 @@ def tried_seeds(space, draw, reach):
     return faults + ([] if found == told_ else ['the lines %r give %r, not %r' % (lines, found, told_)])
 
 
+def claim_of(draw, kind, lines, right, folder):
+    # 1 claim of a kind that holds, or that does not. The lines are all different.
+    line, other = pick(draw, lines), pick(draw, ('none', '7', 'line 9 none'))
+    if kind == 'line':
+        return line if right else pick(draw, (other, line[:-1], line + '!'))
+    if kind in ('has', 'refused'):
+        return pick(draw, (line, line[2:], '\n'.join(lines[-2:]))) if right else other
+    if kind == 'lacks':
+        return other if right else pick(draw, (line, line[1:]))
+    if kind in ('matches', 'matches_not'):
+        first, last = re.escape(lines[0]), re.escape(lines[-1])
+        found = pick(draw, (first + '.*' + last if len(lines) > 1 else first, r'line \d'))
+        missing = pick(draw, (last + '.*' + first, '^none'))
+        return found if right == (kind == 'matches') else missing
+    if kind == 'order':
+        some = [one for one in lines if chance(draw, 2)]
+        return some if right else pick(draw, ([line, line], some + [other], lines[::-1] if len(lines) > 1 else [other]))
+    if not right and chance(draw, 2):
+        return 'none.txt'
+    # Each mode has the same texts, so a text is written 1 time.
+    text = '\n'.join(lines if right else lines[1:]) + '\n' * right
+    path = folder / (hashlib.sha256(text.encode()).hexdigest()[:16] + '.txt')
+    if path not in WRITTEN:
+        path.write_text(text, encoding='utf-8', newline='\n')
+        WRITTEN.add(path)
+    return path.name
+
+
+def tried_claims(space, draw, reach):
+    # A claim of each kind, at most 1 kind of which does not hold.
+    folder, row = Path(sys.argv[3]) / 'claims', chance(draw, 2)
+    folder.mkdir(exist_ok=True)
+    lines = ['line %d %s' % (at, pick(draw, WORDS)) for at in range(1 + next(draw) % 4)]
+    kinds = [kind for kind in KINDS if chance(draw, 2) and not (row and kind in ('status', 'status_not'))]
+    wrong, code, lacks = pick(draw, kinds + [None, 'rule']), pick(draw, (0, 1, 3)), []
+    claims = {}
+    for kind in kinds:
+        right = kind != wrong
+        if kind in ('status', 'status_not'):
+            claims[kind] = code if right == (kind == 'status') else code + 1
+        elif kind == 'files':
+            path = claim_of(draw, kind, lines, right, folder)
+            claims[kind] = {path: lines[0]}
+        else:
+            many = [claim_of(draw, kind, lines, right or at > 0, folder) for at in range(1 + next(draw) % 2)]
+            claims[kind] = many[0] if kind in ('output', 'order') else many
+    # Some texts hold a variable.
+    if chance(draw, 2):
+        claims = json.loads(json.dumps(claims).replace('line ', '{word} ').replace('line\\\\ ', '{word}\\\\ '))
+    lacks = [lines[0][1:]] if wrong == 'rule' else ['none'] if chance(draw, 3) else []
+    runs.MADE.append((lines, claims, wrong, row, code, lacks))
+    said = '\n'.join(lines)
+    values = {'root': folder.as_posix(), 'word': 'line'}
+    held = space['claims_hold'](claims, lacks, code, said, values) if row else \
+        space['holds'](claims, lacks, code, said + '\n', values)
+    reached(reach, 'a claim that does not hold: %s' % wrong if wrong else 'claims that hold')
+    return [] if held == (wrong is None) else ['the claims %r on %r give %s' % (claims, said, held)]
+
+
 def tried_all_seeds(space, draw, reach):
     return [line for tried in (tried_checks, tried_more, tried_seeds) for line in tried(space, draw, reach)]
 
@@ -375,7 +480,7 @@ def often(tried):
 
 
 RULES = {'the verdicts of a table': often(tried_table), 'the verdict of a case': often(tried_case),
-         'the refused texts': tried_texts, 'the seeds': tried_all_seeds}
+         'the claims': often(tried_claims), 'the refused texts': tried_texts, 'the seeds': tried_all_seeds}
 
 
 if __name__ == '__main__':

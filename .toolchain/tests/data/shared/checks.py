@@ -35,7 +35,7 @@ def judged(tool, name, root, want, more=(), env=None):
     with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, env):
         verdict, said = rules.stopped(tool.main)
     out.flush()
-    text = out.buffer.getvalue().decode('utf-8')
+    text = out.buffer.getvalue().decode('utf-8').replace(Path(root).as_posix(), '{root}')
     if verdict != 'crashes':
         digests.gave(text)
     got = (verdict, str(said), text.splitlines())
@@ -67,9 +67,10 @@ def run_mode(name, tool, faults, made, work, cut):
     print('the rule of %s.py: %d seeds, %d fail' % (name, len(made), failed))
 
 
-def main(name, project, cuts, count=24, checked=True, unproved=None):
+def main(name, project, cuts, count=24, checked=True, unproved=None, prepared=None):
     # The arguments of the program: the root, the file of the seeds and the folder of the case. A tool that no check runs
     # gives checked=False. unproved gets the text of each tool, and gives the faults that no project of the rule has.
+    # prepared gets the loaded tool, and puts the stand-ins of the rule into it.
     guard.guarded(sys.argv[3])
     root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
@@ -89,6 +90,8 @@ def main(name, project, cuts, count=24, checked=True, unproved=None):
             if mode != 'kept' and mode not in cuts:
                 print('no cut has the name %s' % mode)
             tool, check = __import__(name), __import__('check')
+            if prepared:
+                prepared(tool)
             with contextlib.redirect_stdout(out):
                 times = check.TOOLS.count(name) if checked else 1
                 faults = ['check runs %s.py %d times' % (name, times)] * (times != 1)
