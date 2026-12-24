@@ -11,15 +11,17 @@ A block is the body of a function, or it stands in a source or in a header.
 
 A project has up to 6 files, 2 of which the tool does not read. The program puts the blocks of a file 1 after the other, so it knows the line of each fault.
 It also makes the faults of a whole file: a wrong notice, a header with no guard, 6 functions, a wrong space between 2 functions, and a line of 81 columns.
-Each block comes 1 time before a block comes 2 times. Thus the projects of a seed have each fault.
+Each block comes 1 time before a block comes 2 times. A block that no report can show goes back to its deck. Thus the projects of a seed show each fault.
 
 The header `src/d.h` declares some names and types that the sources use. These names are no faults then, or only then.
-Up to 3 exceptions excuse a fault, or almost: they name another rule, path or function, or the rule of a different tool.
+Each fourth project has exceptions. It takes its blocks from a deck of its own, because an exception hides a fault.
+Each rule of a fault gets a right exception there 1 time. From 1 to 3 more excuse a fault, or almost: they name another rule, path or function, or the rule of a different tool.
 Some projects have the file `.toolchain/runtime/sweep.h`, for which the toolchain has exceptions of its own.
 
 The rule: `style.py` names each fault that no exception excuses, and no other one. Then it names each wrong exception, and each one that excuses nothing.
 
-The program also reads the code of the 2 tools. Each place that says a fault needs a block of its own with this text, so a new fault with no block fails.
+The program also reads the code of the 2 tools, and it notes the line of each `say` that runs. Each `say` of the code must run, so a new fault with no block fails.
+A different name for `say`, or a fault that goes past `say`, fails too.
 The rule of `c23.py` claims the forms of an exception and its place in a file of the configuration, because the 2 tools read them with `exceptions.py`.
 
 ## The cuts
@@ -56,6 +58,9 @@ The rule of `c23.py` claims the forms of an exception and its place in a file of
 | `no-advanced` | `advanced.py` does not run. |
 | `each-file` | The files of `third_party` are read. |
 | `new-fault` | The tool has a fault that no block has. |
+| `other-name` | A new fault goes through a different name of `say`. |
+| `past-say` | A new fault goes past `say`. |
+| `lost-rule` | An exception for `F4` is wrong. |
 | `no-excuse` | An exception excuses nothing. |
 | `any-rule` | An exception excuses each rule. |
 | `any-path` | An exception excuses each file. |

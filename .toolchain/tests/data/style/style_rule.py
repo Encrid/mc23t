@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import ast
-import collections
 import fnmatch
 import itertools
 import re
@@ -50,6 +49,11 @@ CUTS = {
     'each-file': (TOOL, " and not path.startswith('third_party/'))", ')'),
     'new-fault': (TOOL, "    code_lines = src.code.split('\\n')\n",
                   "    code_lines = src.code.split('\\n')\n    if '$' in src.code:\n        src.say('L9', 1, 'a dollar')\n"),
+    'other-name': (TOOL, "    code_lines = src.code.split('\\n')\n",
+                   "    code_lines, tell = src.code.split('\\n'), src.say\n    if '$' in src.code:\n        tell('L9', 1, 'a')\n"),
+    'past-say': (TOOL, "    code_lines = src.code.split('\\n')\n",
+                 "    code_lines = src.code.split('\\n')\n    if '$' in src.code:\n        src.found.append(None)\n"),
+    'lost-rule': (TOOL, "'F3', 'F4', 'F5'", "'F3', 'F5'"),
     'no-excuse': (TOOL, '            if not excused(listed, rule, path, function)]', '            if True]'),
     'any-rule': (TOOL, "if entry['rule'] == rule and fnmatch", 'if fnmatch'),
     'any-path': (TOOL, 'fnmatch.fnmatch(path, where) and ', ''),
@@ -66,11 +70,16 @@ PATHS = ('src/a.c', 'src/b.c', 'tests/e.c', 'third_party/f.c', 'include/c.h', 's
 NOTICE = '/*\n** SPDX-FileCopyrightText: 2026 %s\n**\n** SPDX-License-Identifier: %s\n*/'
 RUNTIME, SETTINGS = '.toolchain/runtime/sweep.h', '.toolchain/project.toml'
 # The checks that find a fault in a body, and give no name of the function.
-NAMELESS = ('L3', 'A3', 'A4', 'A5')
+NAMELESS = ('L3', 'A2', 'A3', 'A4', 'A5')
 THREADS = '<threads.h>: a thread, a mutex or an event comes from the OS layer'
 WRONG = [('body', text, rule, what, '' if rule in NAMELESS else 'oneNN') for rule, what, text in blocks.BODY]
 WRONG += [(kind, text, rule, what, function) for kind, rule, what, text, function in blocks.WHOLE if kind != 'top']
 CLEAN, DECKS = [(*one, '', '', '') for one in blocks.CLEAN], {}
+RULES = {one[2] for one in WRONG} | {one[0] for one in blocks.FILES}
+KINDS = ('right', 'a folder', 'a function', 'another function', 'another rule', 'another path', 'no reason',
+         'another tool', 'clang-tidy')
+# The places of the tool that said a fault, and where the list of the faults can be.
+RAN, HOLDERS = set(), ('__init__', 'say', 'file_faults')
 FUNCTION = re.compile(r'^@?[^\s@#].*\)(?:\n@?| )\{$', re.M)
 
 
@@ -89,6 +98,11 @@ class Deck:
             self.left, self.turns = list(self.items), self.turns + 1
         return one
 
+    def back(self, one):
+        # The project did not show the block.
+        whole = len(self.left) == len(self.items)
+        self.left, self.turns = ([one], self.turns - 1) if whole else (self.left + [one], self.turns)
+
 
 class Source:
     # The text of a file and its faults: the path, the line, the rule, the text and the function.
@@ -96,7 +110,6 @@ class Source:
         self.draw, self.path, self.wrong, self.names = draw, path, wrong, names
         self.lines, self.faults, self.functions, self.last, self.sixth = [], [], 0, '', 0
         self.head, self.guarded = path.endswith('.h'), False
-        # The tool does not read each file, so these files take their blocks from another deck.
         self.read = not path.startswith(('tests/', 'third_party/'))
 
     def fault(self, line, rule, what, function=''):
@@ -165,27 +178,43 @@ class Source:
         return '\n'.join(self.lines).rstrip('\n') + '\n'
 
 
-def said_by(tool):
-    # The rule and the text of each fault that a tool can say.
-    for node in ast.walk(ast.parse(tool)):
-        if isinstance(node, ast.Call) and getattr(node.func, 'attr', getattr(node.func, 'id', '')) == 'say':
-            if isinstance(node.args[0], ast.Constant):
-                text = node.args[2].left if isinstance(node.args[2], ast.BinOp) else node.args[2]
-                yield node.args[0].value, text.value
+def prepared(style):
+    # Notes each line that says a fault, also the line that a say of the tool gives it to.
+    RAN.clear()
+    say = style.Source.say
+
+    def noted(*given, **named):
+        frame, inner = sys._getframe(1), True
+        while inner:
+            inner = frame.f_code.co_name == 'say'
+            RAN.add((frame.f_globals['__name__'], frame.f_lineno))
+            frame = frame.f_back
+        return say(*given, **named)
+    style.Source.say = noted
 
 
 def unproved(text_of):
-    # Each place of the code that says a fault needs a block of its own, so a new fault with no block fails.
-    texts = [one[:2] for one in blocks.BODY] + [one[1:3] for one in blocks.WHOLE] + list(blocks.FILES)
-    left = collections.Counter(texts)
+    # Each place of the code that says a fault must run in a project, so a new fault with no block fails.
     lost = []
-    for tool in ('style.py', 'advanced.py'):
-        for rule, text in said_by(text_of(tool)):
-            form = re.compile(re.sub('%[sd]', '.+', re.escape(text)))
-            mine = next((one for one in left if left[one] and one[0] == rule and form.fullmatch(one[1])), None)
-            left[mine] -= 1
-            lost += [] if mine else ['no block has the fault %s: %s' % (rule, text)]
+    for name in ('style', 'advanced'):
+        tree = ast.parse(text_of(name + '.py'))
+        takes = {one.name: [arg.arg for arg in one.args.args] for one in ast.walk(tree) if isinstance(one, ast.FunctionDef)}
+        calls = [one for one in ast.walk(tree) if isinstance(one, ast.Call)]
+        called = {one.func for one in calls}
+        given = {arg for one in calls for at, arg in enumerate(one.args) if takes.get(named(one.func), [])[at:at + 1] == ['say']}
+        lines = {one.lineno for one in called if named(one) == 'say'}
+        lost += ['%s.py:%d: no project has this fault' % (name, line) for line in sorted(lines)
+                 if (name, line) not in RAN]
+        lost += ['%s.py:%d: say gets another name' % (name, one.lineno) for one in ast.walk(tree)
+                 if isinstance(one, (ast.Name, ast.Attribute)) and named(one) == 'say' and one not in called | given]
+        inside = {one for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) and f.name in HOLDERS for one in ast.walk(f)}
+        lost += ['%s.py:%d: a fault goes past say' % (name, one.lineno) for one in ast.walk(tree)
+                 if isinstance(one, ast.Attribute) and one.attr == 'found' and one not in inside]
     return lost
+
+
+def named(node):
+    return getattr(node, 'attr', getattr(node, 'id', ''))
 
 
 def shaped(kind, text):
@@ -200,12 +229,18 @@ def filled(source, decks, shared, reached):
         if kind == 0:
             source.long_line()
             continue
-        deck = decks['clean' if kind < 3 or not source.wrong else 'wrong' if source.read else 'spare']
-        one = deck.next(lambda one: one[0] in kinds and source.fits(shaped(one[0], one[1])))
+        # An exception hides a fault, so a project with exceptions takes its blocks from other decks.
+        clean, shown = kind < 3 or not source.wrong, decks['shown']
+        deck = decks['clean' if clean and shown else 'plain' if clean else 'wrong' if shown else 'spare']
+        # A project with exceptions first takes the rules that no exception had.
+        one = next((one for old in (set() if shown else DECKS['excused'], ()) for one in [deck.next(
+            lambda one: one[0] in kinds and one[2] not in old and source.fits(shaped(one[0], one[1])))] if one), None)
         if one:
             place, text, rule, what, function = one
             # A header declares the name, so other files can use it.
             told = rule == 'G5' and next(draw) % 2
+            if told or not source.read:
+                deck.back(one)
             number = source.put(shaped(place, text.replace('@', '') if told else text), rule, what, function)
             if told:
                 form = 'void %s(void);\n' if function else 'extern const int32_t %s;\n'
@@ -250,11 +285,21 @@ def source_of(path, draw, number, decks, shared, reached):
     return source.close(), source.faults
 
 
+def excuses(draw, faults, reached):
+    # The exceptions of a project: 1 for each rule that has none yet, and some that can be wrong.
+    first = {}
+    for fault in faults:
+        first.setdefault(fault[2], (fault[2], fault[0], 'right'))
+    fresh = [one for rule, one in sorted(first.items()) if rule not in DECKS['excused']]
+    DECKS['excused'].update(rule for rule, _, _ in fresh)
+    reached += ['an exception for each rule'] * (DECKS['excused'] >= RULES)
+    return fresh + [entry(draw, faults, reached) for _ in range(1 + next(draw) % 3)]
+
+
 def entry(draw, faults, reached):
     # An exception: the rule, the path with its function, and the kind.
     path, _, rule, _, function = rules.pick(draw, faults)
-    kind = rules.pick(draw, ('right', 'right', 'a folder', 'a function', 'another function', 'another rule',
-                             'another path', 'no reason', 'another tool', 'clang-tidy'))
+    kind = DECKS['kinds'].next(bool)
     rule = {'another rule': 'O4', 'another tool': rules.pick(draw, ('C4', 'A6', 'P3')),
             'clang-tidy': 'bugprone-branch-clone'}.get(kind, rule)
     path = {'a folder': path.rpartition('/')[0] + '/*', 'another function': path + ':never', 'another path': 'src/gone.c',
@@ -294,7 +339,9 @@ def judged(faults, listed):
 
 def project(draw, number):
     if number == 0:
-        DECKS.update(clean=Deck(draw, CLEAN), wrong=Deck(draw, WRONG), spare=Deck(draw, WRONG))
+        DECKS.update(clean=Deck(draw, CLEAN), wrong=Deck(draw, WRONG), plain=Deck(draw, CLEAN), spare=Deck(draw, WRONG),
+                     excused=set(), kinds=Deck(draw, KINDS))
+    DECKS['shown'] = number % 4 != 3
     DECKS['names'] = ('%d' % (100 + 9 * number + one) for one in itertools.count())
     files, found, listed, shared, reached, text = {}, [], [], [], [], '[project]\ntargets = ["x86_64-linux-gnu"]\n'
     for path in PATHS:
@@ -306,9 +353,8 @@ def project(draw, number):
         reached += ['a file that the tool does not read'] * bool(faults and not read)
     if number % 5 == 2:
         runtime(draw, files, found, listed, TOOLCHAIN, reached)
-    for _ in range(next(draw) % 4 if found else 0):
+    for rule, path, kind in [] if DECKS['shown'] or not found else excuses(draw, found, reached):
         place = '%s:%d' % (SETTINGS, text.count('\n') + 2)
-        rule, path, kind = entry(draw, found, reached)
         text += "\n[[style.exception]]\nrule = '%s'\npath = '%s'\n" % (rule, path)
         text += '' if kind == 'no reason' else "why = 'A reason.'\n"
         listed.append([place, rule, path, kind, 0])
@@ -322,4 +368,4 @@ def project(draw, number):
 
 TOOLCHAIN = (Path(sys.argv[1]) / '.toolchain' / 'toolchain.toml').read_text(encoding='utf-8')
 if __name__ == '__main__':
-    checks.main('style', project, CUTS, 30, unproved=unproved)
+    checks.main('style', project, CUTS, 48, unproved=unproved, prepared=prepared)
