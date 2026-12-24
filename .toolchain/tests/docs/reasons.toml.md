@@ -11,6 +11,7 @@ The generator knows the reason of each row, since it chose it. From these, it ma
 
 For each seed, it also makes a repository with a line of 9 commits. Each one can change the 4 numbers and their file. `reasons.py` comes into the project with the second commit, and reads the first number only. The third commit brings the other 3.
 A number has 1 of the forms of TOML: `+9`, `0x9`, `1_0`, a quoted key, a dotted key or an inline table. Some files also hold a number in a comment, or in a text of a different table.
+The files of `.toolchain/config` have a name that is not ASCII. The texts of 2 commits are no TOML, and these commits keep the numbers of the commit before.
 Then come 3 merges. A side branch raises the numbers, and the line lowers them. A merge takes the text of its first parent, that of its second, or numbers of its own. The parents come in a drawn order.
 Each number of the first 5 commits is fixed: 2, 9, 10, none and 1. Thus each seed holds each form of a raised number.
 The rule: with `--commits`, `reasons.py` names each commit that raises a number above 1 of its parents that checks it, the newest first, and no other commit. With no program `git`, it names none.
@@ -80,6 +81,8 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `no-full` | `git log` leaves out the commits of a side that the merge does not keep. |
 | `first-parent` | Only the first parent counts. |
 | `last-parent` | The largest number of the parents counts. |
+| `no-quote` | git writes a path that is not ASCII in quotes. |
+| `no-table-text` | A text that is no TOML states no number. |
 | `every-table` | A number anywhere in the file counts. |
 | `every-word` | Each word is a digest. |
 | `short-digest` | A digest can have 1 digit. |

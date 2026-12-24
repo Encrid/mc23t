@@ -41,7 +41,11 @@ rows = [
     { name = "an if of wat with a label is a condition", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of a file of a different language: [1-9]"] }, false = "no-wat-if" },
     { name = "a br_if of wat is a condition", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of the form br_if: [1-9]"] }, false = "no-br-if" },
     { name = "a br_table of wat is a condition", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of the form br_table: [1-9]"] }, false = "no-br-table" },
+    { name = "a part of a source, such as a file .inc, is read", in = "kept", claims = { matches = ["the files with no probe: [0-9]+ seeds, 0 fail", "the reach of a part of a source: [1-9]"] }, false = "no-part" },
+    { name = "a file of no language that the build knows is not read", in = "kept", claims = { matches = ["the files with no probe: [0-9]+ seeds, 0 fail", "the reach of a file of no known language: [1-9]"] }, false = "any-file" },
     { name = "a file that git ignores has no row", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of files that git ignores: [1-9]"] }, false = "no-ignore" },
+    { name = "a file of git in an inner repository has no row", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of a repository in the repository: [1-9]"] }, false = "reads-git" },
+    { name = "git that does not answer stops the run", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of a repository that git cannot read: [1-9]"] }, false = "no-status" },
     { name = "a source that git ignores makes no header a file of a different language", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of files that git ignores: [1-9]"] }, false = "foreign-ignore" },
     { name = "a condition between 2 numbers with separators is a condition", in = "kept", claims = { line = ["the files with no probe: 2 seeds, 0 fail"], matches = ["the reach of the form between separators: [1-9]"] }, false = "no-separator" },
 ]

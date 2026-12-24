@@ -5,7 +5,10 @@
 
 ## A condition in a text
 
-`has_condition` reads the text of each file, whatever its language is. It knows only the forms of C, C++ and the text format of wasm. A condition is one of these:
+`has_condition` knows the forms of C, C++ and the text format of wasm. `kept_files` gives only the files of these languages.
+Their names end with `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hh`, `.hpp`, `.hxx`, `.inc`, `.inl`, `.ipp`, `.tpp` and `.wat`. A note, a table or a file of any other language is not read.
+
+A condition is one of these:
 
 - `if`, `while`, `for` or `switch` with a `(` after it;
 - `&&`, `||` or `?`;
@@ -14,9 +17,9 @@
 It leaves out the comments, the texts in quotes, the lines of the preprocessor and each `static_assert`. A `#define` counts where a file calls it, so its body holds no condition of its own file.
 Thus a file whose only conditions are constants, for example in a `constexpr` variable, can be a fault. It then needs an exemption.
 
-A condition of a language with other words, such as an `if` with no `(`, is not found.
-
-In a repository of git, `sources_of` leaves out each file that git ignores, such as the output of a build. A file that git tracks always counts.
+In a repository of git, `kept_files` leaves out each file that git ignores, such as the output of a build. A file that git tracks always counts.
+It also leaves out the folder `.git` of an inner repository. The other files of an inner repository, such as a submodule, all count.
+If git ends with an error, the run stops: `git did not tell the files that it ignores: <error of git>`.
 
 ## The files that a target compiles
 
@@ -38,7 +41,7 @@ So is a header with no probe that such a file includes, also through a different
 | Function | Result |
 | --- | --- |
 | `has_condition(text)` | Tells if a text holds a condition. |
-| `kept_files(root)` | Gives the files of `src` and `include`, with no file that git ignores. |
+| `kept_files(root)` | Gives the files of C, C++ and wat of `src` and `include`, with no file that git ignores. |
 | `conditioned(root)` | Gives the files of `src` and `include` that hold a condition. |
 | `read_by(root, start, folders, memo)` | Gives the files of the project that the source `start` reads, with itself. |
 | `compiled(config, values, row, memo)` | Gives the files that a target compiles. `row` holds the values of the target that differ from `values`. |
