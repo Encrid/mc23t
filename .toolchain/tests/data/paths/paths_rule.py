@@ -27,15 +27,17 @@ PATTERNS = {'docs/a.md': (0,), 'docs/*.md': (0, 1), 'docs/*/a.md': (2,), 'docs/*
             'docs/*/*': (2, 4), 'docs/?.*': (0, 1, 3), 'docs/C.toml': (), '*.md': ()}
 PLAIN = ('Read', 'https:##example.org#a/home#x', 'http:##[::1]/home#y', 'http:##ab:/home#z', '~#notes', '%d:@n', '(?i:@w+)',
          '%(n)s:@n', 'home#case', 'D#Work', 'c#Users#x', 'A:@n,', 'ab:#x', '9:#x', '_:#x', '%c:#x', 'D:', 'D:#', 'D:@@n,',
-         '#home#', '#homes#x', '#c#other#x', 'a#home#x', '@@s@share', '@@server@s', 'a@@server@share', '@@9a@share')
+         '#home#', '#homes#x', '#c#other#x', 'a#home#x', '${H}#home#x', '$H#root#x', '@@s@share', '@@server@s', 'a@@server@share', '@@9a@share')
 KEYS = ('engine.path', 'engine.sdks', 'other.path')
 CUTS = {'no-lower': (TOOL, "[A-Za-z]:(?:/", "[A-Z]:(?:/"),
-        'no-flag': (TOOL, '(?<=-[IL])|', ''),
+        'no-flag': (TOOL, "FLAGS = '(?<=-[IL])|(?<=-isystem)|(?<=-iquote)|(?<=-idirafter)|'", "FLAGS = ''"),
+        'short-flags': (TOOL, '(?<=-isystem)|(?<=-iquote)|(?<=-idirafter)|', ''),
         'any-before': (TOOL, '(?<![A-Za-z0-9_%])', '(?<![A-Za-z0-9_])'),
         'no-name': (TOOL, "[A-Za-z]:(?:/(?=' + NAME + r')", "[A-Za-z]:(?:/(?=' + r')"),
         'one-escape': (TOOL, r"(?:\\{4}|\\{2}|\\)(?=' + NAME + '{2}))'", r"(?:\\)(?=' + NAME + '{2}))'"),
         'no-var': (TOOL, 'root|var/folders|', 'root|'),
-        'any-home': (TOOL, r'(?<![A-Za-z0-9_.~#\]:])/(?:home', '/(?:home'),
+        'any-home': (TOOL, r'(?<![A-Za-z0-9_.~#\]:}])/(?:home', '/(?:home'),
+        'any-variable': (TOOL, r'~#\]:}])/(?:home', r'~#\]:])/(?:home'),
         'no-bash': (TOOL, '(DRIVE, ROOTS, BASH, SHARE)', '(DRIVE, ROOTS, SHARE)'),
         'no-wsl': (TOOL, r'wsl\$|wsl\.localhost|', ''),
         'no-share': (TOOL, '(DRIVE, ROOTS, BASH, SHARE)', '(DRIVE, ROOTS, BASH)'),
@@ -74,10 +76,11 @@ def machine(draw, reached, kind=None):
     kind = next(draw) % 5 if kind is None else kind
     name = rules.pick(draw, NAMES)
     if kind == 0:
-        flag, drive = rules.pick(draw, ('', '', '-I', '-L')), rules.pick(draw, 'CDZcdz') + C
+        flag, drive = rules.pick(draw, ('', '', '-I', '-L', '-isystem', '-iquote', '-idirafter')), rules.pick(draw, 'CDZcdz') + C
         mark = rules.pick(draw, (S, B, B * 2, B * 4))
         reached += ['a drive and %d of %s' % (len(mark), 'slash' if mark == S else 'backslash')]
-        reached += ['a drive after a flag'] * bool(flag) + ['a low drive'] * drive.islower()
+        reached += ['a drive after a flag'] * bool(flag) + ['a drive after a long flag'] * (len(flag) > 2)
+        reached += ['a low drive'] * drive.islower()
         return flag + drive + mark + name, drive + mark, len(flag)
     if kind == 1:
         top = rules.pick(draw, ('home', 'Users', 'root', 'var/folders', 'mnt/c', 'mnt/z'))

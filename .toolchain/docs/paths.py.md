@@ -35,7 +35,7 @@ A name is a letter, a digit, `.`, `_`, `~` or `-`. A fault is one of these:
 
 A letter, a digit or an underscore before the drive letter makes no fault, so a web address is not a path.
 A percent sign before it makes no fault either, so a format such as `%d` before a colon is not a path.
-`-I` and `-L` before it make a fault, as the flags of a compiler name a folder.
+`-I`, `-L`, `-isystem`, `-iquote` and `-idirafter` before it make a fault, as the flags of a compiler name a folder.
 A backslash escape after a colon, such as `A:\n` or `(?i:\w+)`, is no path, as 2 names do not follow it.
 `#`, `]` or `:` before a root makes no fault, so a part of a web address such as `#/home/` is not a path.
 A path in the project, such as `docs/extern`, is not a fault.
