@@ -9,10 +9,12 @@ import scan
 from shared import expanded, files
 
 KEPT = ('src', 'include')
+C = ('.c', '.h')
 UNPROBED = 'unprobed'
 ELSEWHERE = 'elsewhere'
 SAYS = 'this file has a condition and no probe'
 STATIC = re.compile(rb'\bstatic_assert\s*\(.*?\)\s*;', re.S)
+INCLUDED = re.compile(rb'^[ \t]*#[ \t]*include[ \t]*["<]([^">\n]+)[">]', re.M)
 LINES = re.compile(rb'^[ \t]*#.*$', re.M)
 CONDITION = re.compile(rb'\b(?:if|while|for|switch)\s*\(|\(if\b|\bbr_(?:if|table)\b|&&|\|\||\?')
 
@@ -63,9 +65,21 @@ def tests_reading(root, headers):
     return lambda source, command: source.startswith('tests/') and reads(root, command, headers, memo)
 
 
+def foreign(root, missing):
+    every = files(root, [top + '/**/*' for top in KEPT])
+    todo, left = [path for path in every if not path.endswith(C)], {path for path in every if path.endswith('.h')}
+    found = set(todo)
+    while todo:
+        named = {one.decode('utf-8', 'replace') for one in INCLUDED.findall((root / todo.pop()).read_bytes())}
+        more = {path for path in left if any(('/' + path).endswith('/' + name) for name in named)}
+        found, left, todo = found | more, left - more, todo + sorted(more)
+    return found & missing
+
+
 def rows_of(config, values, missing):
-    other = missing and missing & elsewhere(config, values)
-    return {path: [{'kind': ELSEWHERE if path in other else UNPROBED, 'line': 0, 'col': 0}] for path in sorted(missing)}
+    other, strange = missing and missing & elsewhere(config, values), missing and foreign(Path(values['root']), missing)
+    return {path: [{'kind': ELSEWHERE if path in other else UNPROBED, 'line': 0, 'col': 0, 'foreign': path in strange}]
+            for path in sorted(missing)}
 
 
 def tell(gaps):
@@ -73,3 +87,6 @@ def tell(gaps):
     if other:
         print('branches: files that only a different target compiles, and this run does not measure: %s'
               % ', '.join(other))
+    strange = sum(row['kind'] == UNPROBED and row['foreign'] for rows in gaps.values() for row in rows)
+    if strange:
+        print('branches: files of a different language, whose branches this run does not count: %d' % strange)

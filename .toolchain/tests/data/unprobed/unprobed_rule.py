@@ -39,6 +39,11 @@ CUTS = {'no-headers': (BRANCHES, '    if headers:\n', '    if False:\n'),
         'no-elsewhere': (TOOL, 'missing and missing & elsewhere(config, values)', 'set()'),
         'one-target': (TOOL, 'for name, row in config[\'targets\'].items()\n             if name != here]',
                        'for name, row in list(config[\'targets\'].items())[:2]\n             if name != here]'),
+        'no-foreign': (TOOL, 'found = set(todo)', 'found = set()'),
+        'no-foreign-header': (TOOL, 'found | more, left - more', 'found, left - more'),
+        'one-foreign-header': (TOOL, 'todo + sorted(more)', 'todo'),
+        'part-of-a-name': (TOOL, "('/' + path).endswith('/' + name)", 'path.endswith(name)'),
+        'every-foreign': (TOOL, 'return found & missing', 'return missing'),
         'no-here': (TOOL, ' - compiled(config, values, {}, memo)', ''),
         'no-each': (TOOL, " or 'each' not in config['kinds'][artifact['kind']]:", ':'),
         'every-target': (TOOL, "if 'target' in artifact or 'each'", "if 'each'"),
@@ -73,7 +78,7 @@ def made_file(draw, one, path, headers):
     forms = OTHER if path.endswith('.wat') else CONDITIONS if good else PLAIN
     taken = sorted({rules.pick(draw, headers) for _ in range(next(draw) % 3)}) if headers else []
     taken = [] if path.endswith('.wat') else taken
-    lines = ['#include %s\n' % ('"%s"' if next(draw) % 2 else '<%s>') % Path(name).name for name in taken]
+    lines = ['#include %s\n' % ('"%s"' if next(draw) % 2 else '<%s>') % (Path(name).name if next(draw) % 2 else name[8:]) for name in taken]
     text = text_of(draw, forms, one['reached'])
     if not path.endswith('.wat') and next(draw) % 8 == 0:
         lines.append('#if 0\n#include (A)\n#endif\n')
@@ -88,10 +93,10 @@ def project(draw):
     one = {'files': {}, 'includes': {}, 'conditions': set(), 'unknown': set(), 'reached': []}
     headers = []
     for number in range(2 + next(draw) % 5):
-        path = 'include/%sh%d.h' % (rules.pick(draw, ('', '', 'x/')), number)
+        path = 'include/%s%s%d.h' % (rules.pick(draw, ('', '', 'x/')), ('h', 'sh')[number % 2], number // 2)
         made_file(draw, one, path, headers[:])
         headers.append(path)
-    names = ['src/a.c', 'src/b.c', 'src/one/s.c', 'src/two/s.c', 'src/two/t.c', 'src/w.wat', 'src/two/v.wat', 'src/alone.c',
+    names = ['src/a.c', 'src/b.c', 'src/one/s.c', 'src/two/s.c', 'src/two/t.c', 'src/w.wat', 'src/two/v.wat', 'src/c.cpp', 'src/two/d.cpp', 'src/alone.c',
              'src/three/s.c', 'src/three/u.c']
     names += ['tests/%s.c' % name for name in ('p', 'q', 'r', 's')]
     for path in names:
@@ -154,12 +159,14 @@ def wanted(one):
     reached = ['a header that only a test reads'] * bool(more) + ['a header that no file reads'] * bool(headers - more)
     reached += ['a file of a different target'] * bool(left & other) + ['no missing file'] * (not left)
     reached += ['a test whose includes are not known'] * bool({path for path in tests if closed(one, [path]) & one['unknown']})
+    strange = closed(one, {path for path in kept if not path.endswith(('.c', '.h'))})
+    reached += ['a header that only a different language reads'] * bool({path for path in left & strange if path.endswith('.h')})
     reached += ['a source that nothing compiles'] * bool({path for path in left - other if path.endswith('.c')})
     reached += ['a file of a different language'] * bool({path for path in left - other if path.endswith('.wat')})
     reached += ['a test that reads no such header'] * bool(headers and {
         path for path in here if path.startswith('tests/')} - tests)
-    return probed, (probed | more, sorted(tests), {path: 'elsewhere' if path in other else 'unprobed'
-                                                   for path in sorted(left)}), reached
+    return probed, (probed | more, sorted(tests), {
+        path: ('elsewhere' if path in other else 'unprobed', path in strange) for path in sorted(left)}), reached
 
 
 def answered(branches, one, root, probed):
@@ -177,7 +184,8 @@ def answered(branches, one, root, probed):
     found = {'edits': {path: {'src': 'src'} for path in probed}, 'skips': {}, 'decided': {}}
     rows = branches.headers_probed(config, values, found, ())
     changed = sorted(path for path in probed if found['edits'].get(path) != {'src': 'src'})
-    return (set(found['edits']), sorted(set(dumped)), {path: row['kind'] for path, (row,) in rows.items()}), changed
+    return (set(found['edits']), sorted(set(dumped)), {
+        path: (row['kind'], row['foreign']) for path, (row,) in rows.items()}), changed
 
 
 def judged(branches, one, root):
