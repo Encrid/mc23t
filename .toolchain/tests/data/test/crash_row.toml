@@ -1,6 +1,6 @@
 [[case]]
 name = "crash"
-run = ["{python}", "-c", "import os, signal, sys\nfor at, line in enumerate(sys.stdin, 1):\n    name = line.strip()\n    print('row %d:' % at, flush=True)\n    if name == 'crash':\n        os._exit(-11) if os.name == 'nt' else os.kill(os.getpid(), signal.SIGSEGV)\n    print('got ' + name)\n    print('row %d done' % at)"]
+run = ["{python}", "-c", "import os, signal, sys\nfor at, line in enumerate(sys.stdin, 1):\n    name = line.strip()\n    print('row %d:' % at, flush=True)\n    if name == 'crash':\n        os._exit(-1073741819) if os.name == 'nt' else os.kill(os.getpid(), signal.SIGSEGV)\n    print('got ' + name)\n    print('row %d done' % at)"]
 claims = { status_not = 1 }
 rows = [
     { name = "the row a", in = "a", claims = { line = ["got a"] }, false = "crash" },
