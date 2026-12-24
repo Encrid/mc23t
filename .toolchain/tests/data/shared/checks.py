@@ -25,21 +25,25 @@ def reported(faults, count, items='files'):
 
 def judged(tool, name, root, want, more=(), env=None):
     sys.modules['shared'].repository = lambda root: False
-    out, sys.argv = io.StringIO(), [name + '.py', '--root', str(root), *(one.replace('{root}', str(root)) for one in more)]
+    # A tool can write bytes too, so the output has a buffer.
+    out = io.TextIOWrapper(io.BytesIO(), encoding='utf-8', newline='')
+    sys.argv = [name + '.py', '--root', str(root), *(one.replace('{root}', str(root)) for one in more)]
     with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, env or {}):
         verdict, said = rules.stopped(tool.main)
+    out.flush()
+    text = out.buffer.getvalue().decode('utf-8')
     if verdict != 'crashes':
-        digests.gave(out.getvalue())
-    got = (verdict, str(said), out.getvalue().splitlines())
+        digests.gave(text)
+    got = (verdict, str(said), text.splitlines())
     if got == want:
         return []
     more = [line for line in got[2] if line not in want[2]], [line for line in want[2] if line not in got[2]]
     return ['%s %s in %s: more %r, less %r' % (*got[:2], root.name, *more)]
 
 
-def run_mode(name, tool, check, made, work, cut):
+def run_mode(name, tool, times, made, work, cut):
     # A cut needs 1 project that fails, so its run ends there.
-    reach, failed, times = {}, 0, check.TOOLS.count(name)
+    reach, failed = {}, 0
     for seed, projects in made:
         digests.at(seed)
         found = ['check runs %s.py %d times' % (name, times)] * (times != 1)
@@ -59,8 +63,9 @@ def run_mode(name, tool, check, made, work, cut):
     print('the rule of %s.py: %d seeds, %d fail' % (name, len(made), failed))
 
 
-def main(name, project, cuts, count=24):
-    # The arguments of the program: the root, the file of the seeds and the folder of the case.
+def main(name, project, cuts, count=24, checked=True):
+    # The arguments of the program: the root, the file of the seeds and the folder of the case. A tool that no check runs
+    # gives checked=False.
     guard.guarded(sys.argv[3])
     root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
@@ -81,6 +86,6 @@ def main(name, project, cuts, count=24):
                 print('no cut has the name %s' % mode)
             tool, check = __import__(name), __import__('check')
             with contextlib.redirect_stdout(out):
-                run_mode(name, tool, check, made, work, mode != 'kept')
+                run_mode(name, tool, check.TOOLS.count(name) if checked else 1, made, work, mode != 'kept')
             told[mode] = out.getvalue()
         print('%srow %d done' % (told[mode], number), flush=True)
