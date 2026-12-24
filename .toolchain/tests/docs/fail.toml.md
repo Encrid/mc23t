@@ -73,7 +73,7 @@ The case `alpha` runs `alpha`, so that a run of branches reaches its `main`.
 | a file of [fail] with that is not there | With `--set listed=tests/none.toml`, `test` stops: `[fail] with: <file> is not there`. | No `--set`. |
 | a listed call with no fixed list of arguments | With `tests/misfit_list.toml`, `src/said.c` calls `say`, which has `...`, and `test` stops. | No `--set`. |
 | a listed call that gives no result | With `tests/misfit_result.toml`, `src/main.c` calls `door_shut`, which gives `void`, and `test` stops: `door_shut gives no result`. | No `--set`. |
-| test --branches reaches the branch of each failed call | `test --branches` writes `branches: 19 outcomes, 19 reached`, and ends with 0. | `-k whole`, thus no call fails. |
+| test --branches reaches the branch of each failed call | `test --branches` writes `branches: 19 branches, 19 reached`, and ends with 0. | `-k whole`, thus no call fails. |
 | test --leaks counts the path of a failed call | `test --leaks -k leaky` writes `leaks: leaky keeps 1 memory`, and stops. | The case `second`, which gives back the first block. |
 | a failed call takes nothing in test --leaks | `test --leaks -k second` writes `second: as written` and `leaks: 1 cases, 1 give back what they take`. | The case `leaky`. |
 | a listed call through a pointer variable fails at its number | `test -k pointed` on `pointed` writes `pointed: as written`: `src/table.c` defines the pointer, and `src/pointed.c` calls it and gets -1. | `--break`. |

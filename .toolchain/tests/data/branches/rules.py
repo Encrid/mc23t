@@ -333,9 +333,9 @@ def report_wanted(one):
         lines.append('branches: conditions with no probe, because the build decides them: %d' % len(decided))
     lines += ['%s:%d:%d: %s' % fault for fault in sorted(missed + macros)] + stale
     exempt = len(used) + len(covered)
-    lines.append('branches: %d outcomes, %d reached%s' % (len(every), sum(reached for _, reached in every),
+    lines.append('branches: %d branches, %d reached%s' % (len(every), sum(reached for _, reached in every),
                                                           ', %d exempt' % exempt if exempt else ''))
-    stop = 'outcomes not reached: %d; branches not measured: %d' % (len(missed), len(macros)) \
+    stop = 'branches not reached: %d; branches not measured: %d' % (len(missed), len(macros)) \
         if missed or macros or stale else ''
     return (lines, stop), report_kinds(one, every, missed, macros, used + covered, mays, stale, gapped)
 

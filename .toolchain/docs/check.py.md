@@ -10,7 +10,7 @@ The command `check` of `project.py` runs it.
 1. It reads the options `--root`, `--commits` and `--remote`, and the configuration.
 2. It runs each tool of `TOOLS` in the order of `TOOLS`, with the Python that runs `check.py`. It skips a tool that `[check] without` removes: *Without*.
 3. Before a tool runs, `main` writes the name of the file of the tool.
-4. It gives `--root <root>` to each tool. It gives `--commits <range>` only to `commits.py`.
+4. It gives `--root <root>` to each tool. It gives `--commits <range>` only to `commits.py` and `reasons.py`.
 5. A tool fails if it ends with a status that is not 0.
 6. With `--remote`, it writes `repository.py`, and runs it: `.toolchain/docs/repository.py.md`. It needs `gh`, so no check runs it without `--remote`.
 7. It writes `scope.py`, and runs `scope`, after the tools.
@@ -18,7 +18,7 @@ The command `check` of `project.py` runs it.
 
 `<tools>` is the names of the tools that failed, in the order of `TOOLS`, then `repository` and `scope`, with a space between two names.
 
-`TOOLS` names the tools in this order: `layout`, `workflows`, `content`, `prose`, `pseudo`, `citations`, `repeats`, `public_names`, `license`, `commits`, `style`, `calls`, `python_style`, `c23`, `parts` and `environment`.
+`TOOLS` names the tools in this order: `layout`, `workflows`, `content`, `prose`, `pseudo`, `citations`, `repeats`, `public_names`, `license`, `commits`, `reasons`, `style`, `calls`, `python_style`, `c23`, `parts` and `environment`.
 The document of a tool is `.toolchain/docs/<tool>.py.md`.
 
 `main` runs the tools of the folder `.toolchain/tools` in `HERE`. Thus these tools check the project in the root.

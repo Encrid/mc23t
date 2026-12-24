@@ -9,7 +9,7 @@ from pathlib import Path
 from shared import HERE, arguments, base, config_of, die, repository
 
 TOOLS = ('layout', 'workflows', 'content', 'prose', 'pseudo', 'citations', 'repeats', 'public_names', 'license',
-         'commits', 'style', 'calls', 'python_style', 'c23', 'parts', 'environment')
+         'commits', 'reasons', 'style', 'calls', 'python_style', 'c23', 'parts', 'environment')
 SWITCHES = ('cla', 'license', 'workflows')
 
 
@@ -44,7 +44,7 @@ def main():
     failed = []
     for tool in (tool for tool in TOOLS if tool not in off):
         print(tool + '.py', flush=True)
-        more = ['--commits', args.commits] if tool == 'commits' and args.commits else []
+        more = ['--commits', args.commits] if tool in ('commits', 'reasons') and args.commits else []
         program = HERE / '.toolchain' / 'tools' / (tool + '.py')
         done = subprocess.run([sys.executable, str(program), '--root', str(args.root)] + more)
         if done.returncode:
