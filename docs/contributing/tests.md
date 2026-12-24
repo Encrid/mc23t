@@ -3,7 +3,8 @@
 `python project.py test` builds the project, then runs the cases of `tests/cases`.
 A case runs a command, and makes claims about its exit status, its output and its files.
 `python project.py test --break` runs the false variant of each case. Each case must then fail.
-`tests` can also hold other files, for example the data that the cases read. No check reads `tests`.
+`tests` can also hold other files, for example the data that the cases read.
+Only 3 checks read `tests`: `content` for the retired words and the case files, `environment`, and `reasons`.
 
 `test` stops on a case that breaks a rule of this guide that a program decides. The review covers the rest.
 Each file of `src`, `include`, `tests` and `tools` has a group that tests it: `.toolchain/docs/scope.py.md`.
@@ -46,9 +47,10 @@ Thus a rule case of 100 seeds does the work of 100 outcomes, and it stays the sa
 1. List the parts of the code, and the documents that tell what each part must do.
 2. For each part, write its rules in 1 sentence each: what holds for each input. Use *The kinds of rule cases*.
 3. Write 1 test program for each part. It holds a generator, the rules and the mutants of the rules: *Rule cases*.
+   An `[[artifact]]` with `test = true` builds it: `.toolchain/docs/project.toml.md`, *[[artifact]]*.
 4. Write 1 table for the part: *Tables*. Each mutant of a rule has a row, which claims `inputs = true`.
 5. Write a row by hand only for a kind of *The reason of a row*.
-6. Run `test`, then `test --break`. Each row must pass, and each mutant must fail.
+6. Run `fetch` 1 time, then `test`, then `test --break`. Each row must pass, and each mutant must fail.
 7. Run `test --branches`. For each branch that no row reaches, make a generator reach it: *The branches*.
 8. Run `test --leaks`, and a sweep for each call that can fail: *A sweep*.
 9. Make the matrix of the part. For each mutant that no rule catches, repair a rule: *The matrix*.
@@ -72,7 +74,7 @@ A row that reaches a line does not always check it. The matrix shows which row c
 
 1. Make mutants of a file, each with 1 change, such as a line that is gone.
 2. Run the rows with no mutant first. Each row must pass, else stop.
-3. Remove the build folder before a full run, because a stale object gives a false result.
+3. Run `python project.py clean` before a full run, because a stale object gives a false result.
 4. Run the rows on each mutant, and write down the rows that fail.
 
 | What fails on the mutant | What to do |
@@ -242,10 +244,12 @@ For example, the program `greet` writes `hello, <name>` for the name that it get
 [[case]]
 name = "greet writes the name that it gets"
 run = ["{out}/greet{exe}", "Ada"]
+kind = "message"
 claims = { status = 0, line = ["hello, Ada"] }
 false = { run = ["{out}/greet{exe}", "Bob"] }
 ```
 
+The line is a message, so the case is written by hand: *The reason of a row*.
 With `Bob`, the output has no line `hello, Ada`. Thus the claims of the false variant are false, and the case can fail.
 
 - A case or a row checks one behavior. Its name tells the behavior.
@@ -264,6 +268,7 @@ For example, the program `greet` reads one name on each line, and answers each o
 [[case]]
 name = "greet"
 run = ["{out}/greet{exe}"]
+kind = "message"
 claims = { status = 0 }
 rows = [
     { name = "greet writes the name that it gets", in = "Ada", claims = { line = ["hello, Ada"] }, false = "Bob" },
@@ -584,6 +589,7 @@ In this case, the second call of `malloc` gives `nullptr`:
 name = "greet writes an error when it has no memory"
 run = ["{out}/greet{exe}", "Ada"]
 fail = { malloc = 2 }
+kind = "message"
 claims = { status = 1, line = ["greet: no memory"] }
 false = { fail = {} }
 ```
@@ -613,9 +619,11 @@ The case states `sweep`, with each function that the program refuses. Each one i
 name = "each refused malloc of greet gives an error"
 run = ["{out}/greet-unit{exe}"]
 sweep = ["malloc"]
-claims = { status = 0, line = ["2 refused calls, then greeted"] }
+claims = { status = 0, inputs = true, line = ["2 refused calls, then greeted"] }
 false = { run = ["{out}/greet-unit{exe}", "short"] }
 ```
+
+For each turn, the program writes a digest into its line `inputs: `, as *The inputs of a rule* tells.
 
 The program includes `sweep.h` of `.toolchain/runtime`. Its artifact has `{toolchain}/runtime` in `include`.
 
@@ -648,6 +656,8 @@ The key `hold` makes call `at` of `call` in `file` wait until `until` has run `t
 name = "the worker writes after main"
 run = ["{out}/held{exe}"]
 hold = { file = "src/worker.c", call = "wait_turn", at = 1, until = "done", times = 1 }
+kind = "whole"
+catches = "a worker that writes before main, which happens only in 1 order of the 2 threads"
 claims = { status = 0, matches = ["main\\s+worker"] }
 false = { hold = { file = "src/held.c", call = "wait_turn", at = 1, until = "done", times = 1 } }
 ```
