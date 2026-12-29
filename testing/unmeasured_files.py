@@ -1,6 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""unmeasured_files finds each file that has a condition and that no run measures.
+
+Else the report says that all is reached, and is silent about that file.
+
+elsewhere  A file that only another target compiles is measured there. The
+           report names it, and that is no fault.
+foreign    The branches of a file in another language are not counted. The
+           report says how many such files there are.
+"""
 import re
 import shutil
 import subprocess

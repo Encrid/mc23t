@@ -7,7 +7,7 @@ The group `commands` checks `project.py`.
 | the command build takes the package of a dependency | `build` on the project in `tests/data/dependencies` writes `package.txt`. | `fetch`. |
 
 The other case is a rule case and a table: `tests/data/commands/commands_rule.py <root> <seeds> <case>`.
-For each seed, it makes a folder with the folders of the tools. They hold a stand-in for each tool of the page `.toolchain/docs/project.py.md`, 3 other tools and `Capital.py`.
+For each seed, it makes a folder with the folders of the tools. They hold a stand-in for each tool of the page `project.py`, 3 other tools and `Capital.py`.
 Each stand-in writes its arguments, and ends with the status 0, 1 or 3. The file `outside.py` is outside the folders of the tools.
 The rule runs `project.py` 80 times for each seed. A run has a command, the name of a tool, or a name that is no tool, and up to 3 more words.
 

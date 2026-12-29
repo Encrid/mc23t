@@ -1,13 +1,25 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""simplified_english checks what a program can count. That is the length of a
+sentence and of a paragraph, the tag of each block of code, and the readme.
+
+A person checks each other rule of guidelines/documentation_style.md. cla.md is
+a legal text, so no rule of the style is for it.
+
+documents  A header of a file is a document too.
+units      A row of a table and an item of a list are each a text of their own.
+ORDER      The sections of Standard Readme, in their order. A section with
+           another title stands between Usage and API.
+LINKED     A reader must find where to report a weakness and a bug.
+"""
 import re
 
 from core.arguments import arguments
 from core.files import ours
 from core.headers import ENDS, document_of, header_of
 from core.report import report
-from core.settings import config_of
+from core.settings import config_of, project_name
 
 ORDER = {'Table of Contents': 0, 'Security': 1, 'Background': 2, 'Install': 3, 'Usage': 4, 'API': 6, 'Maintainer': 7,
          'Maintainers': 7, 'Thanks': 8, 'Credits': 8, 'Acknowledgements': 8, 'Contributing': 9, 'License': 10}
@@ -21,9 +33,7 @@ ITEM = re.compile(r'\s*(?:[-*+]|(\d+)\.)\s+(.*)')
 SPAN = re.compile(r'`[^`\n]*`')
 SENTENCE = re.compile(r'\S.*?(?:[.!?](?=\s|\Z)|\Z)', re.S)
 WORD = re.compile(r'\S*[A-Za-z0-9]\S*')
-DOCUMENT = re.compile(r'(?:docs|\.toolchain/docs)/.+\.md\Z')
-PLACEHOLDER = '# Project Name'
-NAMED = 'the readme names a project: remove [project] template, and write the name in [project] name'
+DOCUMENT = re.compile(r'(?:docs|guidelines)/.+\.md\Z')
 
 
 def documents(root):
@@ -93,7 +103,7 @@ def faults(lines, limits, tags):
 
 
 def readme(lines, name, most, needed):
-    found = [] if not name or lines[0] == '# ' + name else [(1, 'the title is not # ' + name)]
+    found = [] if lines[0] == '# ' + name else [(1, 'the title is not # ' + name)]
     rest = [(n, line) for n, line in enumerate(lines[1:], 2) if line.strip()]
     if not rest or rest[0][1].startswith('#'):
         found.append((1, 'no description after the title'))
@@ -130,15 +140,12 @@ def main():
              if 'folder' in part and 'name' in part}
     rules = settings['simplified_english']
     tags = rules['tags'] + settings.get('check', {}).get('tags', [])
-    name, template = settings.get('project', {}).get('name'), settings.get('project', {}).get('template') is True
+    name = project_name(settings)
     found = []
     for path, lines in read:
         found += [(path, n, what) for n, what in faults(lines, rules, tags)]
         if path == 'readme.md':
             found += [(path, n, what) for n, what in readme(lines, name, rules['description'], NEEDED)]
-            found += [(path, 1, NAMED)] if template and lines[:1] != [PLACEHOLDER] else []
         if path in parts:
             found += [(path, n, what) for n, what in readme(lines, parts[path], rules['description'], PART_NEEDED)]
-    unnamed = [] if name or template or 'readme.md' not in dict(read) else [
-        '.toolchain/project.toml: write the name of the project in [project] name']
-    report(unnamed + ['%s:%d: %s' % fault for fault in sorted(found)], len(read))
+    report(['%s:%d: %s' % fault for fault in sorted(found)], len(read))

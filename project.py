@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""project starts each command of my_toolchain. A project runs this file, and
+never a tool by its path.
+
+COMMANDS  The words that a person types. Each other tool has its own name as
+          the command.
+started   Runs the tool in this process. A tool that ends with a text writes it
+          to the errors and gives 1, as Python does.
+main      After check, it names the groups of cases that test the change. A
+          person then runs only those.
+"""
 import argparse
 import importlib
 import re

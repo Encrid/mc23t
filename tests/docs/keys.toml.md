@@ -1,6 +1,6 @@
 # tests/cases/keys.toml
 
-The group `keys` checks the key of a tree, `tree_key` of `syntax/c/syntax_tree.py`: `.toolchain/docs/code_rewriter.py.md`, *The kept trees*.
+The group `keys` checks the key of a tree, `tree_key` of `syntax/c/syntax_tree.py`: `testing/code_rewriter.py`.
 Its case is a table. It runs `key_rule.py` of `tests/data/keys` on the seeds of the case, and the program answers each row.
 
 For each seed, the program draws pairs of dump commands over a small project of headers in folders.

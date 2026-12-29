@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""python_style checks the rules P2 to P7 of the tools in Python. Its faults name
+the rule.
+
+again_of         The second definition of a name hides the first, and Python
+                 says nothing.
+unique_of        A name that 2 tools have means 2 things to a reader.
+shadows_of       A variable with the name of a function hides it.
+calls_of         A file that is opened with no encoding has another text on
+                 another system.
+is_system_test   An import can stand in an if that asks for the system.
+OWN              The folders of my_toolchain. A project has its tools in tools.
+"""
 import ast
 import collections
 import fnmatch
@@ -22,7 +34,6 @@ SPECIAL = re.compile(r'__[a-z]+__\Z')
 TEXT = ('open', 'read_text', 'write_text')
 PLACES = ('tools/*.py',)
 OWN = tuple(folder + '/*.py' for folder in ('core', 'syntax/*', 'building', 'checks', 'testing'))
-ROW = re.compile(r'^(?:\| `|#+ `?)([A-Za-z_0-9]+)(?:\(|`? *$)', re.M)
 
 
 def lines_of(text, limits):
@@ -154,16 +165,6 @@ def unique_of(trees):
         for path, line in places]
 
 
-def documented(root, path, tree):
-    doc = root / '.toolchain/docs' / (path.rpartition('/')[2] + '.md')
-    if not doc.is_file():
-        return []
-    rows = set(ROW.findall(doc.read_text(encoding='utf-8')))
-    return [(node.lineno, 'P8', "'%s' has no row in %s" % (node.name, doc.relative_to(root).as_posix()))
-            for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and node.name not in rows]
-
-
 def main():
     args = arguments()
     root = args.root
@@ -178,7 +179,6 @@ def main():
         text = (root / path).read_text(encoding='utf-8').replace('\r\n', '\n')
         tree = trees[path] = ast.parse(text)
         found += [(path,) + fault for fault in lines_of(text, limits) + sizes_of(tree, limits)
-                  + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)
-                  + documented(root, path, tree)]
+                  + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)]
     found += unique_of(trees)
     report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths))

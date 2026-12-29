@@ -1,6 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""case_runs runs 1 case 1 time, and gives its copies.
+
+tried  A file of the build is linked into the folder of the case and not
+       copied. So a case that writes into it would change the next case, and
+       fails for that.
+"""
 import concurrent.futures
 from pathlib import Path
 

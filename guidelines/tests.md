@@ -42,6 +42,7 @@ Test the rules, and not what the rules make together. A calculator is tested by 
 7. A chain of rules, or a staged scene, gets no test. If such a result is wrong, find the rule that is wrong, and test that rule.
 8. If several faults show in the same way, write 1 rule for all the parts that can have them. For example: after each reload, the world accepts its own image.
 9. A test takes no input from the environment, a clock or the order of the threads. Its verdict is the same on each run and each machine.
+   A program can read a variable by its documented contract. Then the code of the test starts the program in a child with that variable, and no setting does it.
 
 A rule finds the inputs that a person does not think of. An outcome checks only the input that a person wrote.
 

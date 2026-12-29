@@ -1,6 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""test_lanes gives each case a place to run, and keeps apart the cases that use 1
+thing.
+
+spread  Gives the results in the order of the cases, so the output is the same
+        each time. The case lends its place to its own runs while it waits.
+        Else each place could wait for another one.
+"""
 import concurrent.futures
 import fnmatch
 import os

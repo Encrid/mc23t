@@ -1,6 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""line_layout checks the columns, the spaces and the base types of each line.
+
+check_types   int has no stated width, so only main and the types of the
+              system have it. signed char and unsigned char are bytes.
+THREE_LEVELS  A `*` for 3 levels, in a declaration or in an expression.
+"""
 import re
 
 from syntax.c.c_source import BASE, KEYWORDS, QUALIFIER

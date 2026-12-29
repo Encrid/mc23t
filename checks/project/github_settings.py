@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""github_settings checks the settings of the repository on GitHub.
+
+No file of the repository shows them, so a change of them is seen nowhere else.
+
+checks_of  A ruleset that asks for a check that no workflow gives blocks each
+           pull request. A check that no ruleset asks for blocks none.
+faults     A token of a run cannot read each setting. It then names the
+           setting, and that is no fault.
+ask        With --answers, a file gives the answers, and no gh runs.
+"""
 import json
 import re
 import subprocess

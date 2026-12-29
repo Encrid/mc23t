@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""documented_names checks that the page of each public header names each public
+name: functions, macros, constants, types and fields.
+
+It reads patterns and no syntax tree. So it does not see a bit field, or a type
+inside of a type.
+
+PAIRED  A macro with the end _TYPE or _DESC makes a public name from its first
+        argument.
+inside  A field that points to a function gives the name of the pointer.
+"""
 import re
 
 from core.arguments import arguments

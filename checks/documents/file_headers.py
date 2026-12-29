@@ -6,6 +6,8 @@
 A name that the code no longer has, or a header of a different file, tells the
 reader something false. No compiler sees that, so this check does.
 
+A file of a test needs a header only for what no name tells.
+
 A row can give 1 text for more names, with a comma and a space between them.
 """
 import re
@@ -21,7 +23,7 @@ WIDTH = 79
 def faults(path, text):
     found = header_of(path, text)
     if not found:
-        return []
+        return [] if path.startswith('tests/') else ['%s:1: the file has no header' % path]
     lines, code = found
     start = next((n for n, line in enumerate(lines, 1) if line.strip()), len(lines))
     name = path.rpartition('/')[2]

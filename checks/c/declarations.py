@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""declarations checks what stands outside of a function: the types, the names,
+the variables and the arguments.
+
+CALL_MARK    A static thread_local pointer or count tells which call runs. It
+             is the 1 global variable that can change.
+is_callback  A library gives the type of its callback. The file shows that when
+             it only gives the function as a value and never calls it.
+check_kind   The words of a declaration can come in many orders, so the first
+             form that fits decides.
+check_prototypes  A name with __asm__ belongs to the system. Its arguments and
+             its letters are no choice of ours.
+"""
 import re
 
 from core.text_splitting import split_top

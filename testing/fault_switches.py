@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""fault_switches finds the branches that only a fault made on purpose can reach.
+The report of the branches leaves them out.
+
+Such a switch is a constant in the shipped build, and a variable in 1 build of
+the tests.
+
+cut_values  The name of a variable is no reason. Its value in each shipped
+            build decides.
+VARIES      A changed variable is no constant, so its branches stay.
+jumps       A block that always ends with a jump. The code after it is then as
+            impossible as the switch itself.
+"""
 
 PLAIN = ('ParenExpr', 'ImplicitCastExpr', 'ConstantExpr')
 JUMPS = ('ReturnStmt', 'BreakStmt', 'ContinueStmt', 'GotoStmt')

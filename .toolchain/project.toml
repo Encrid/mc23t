@@ -1,6 +1,5 @@
 [project]
-name = ""
-template = true
+name = "my_toolchain"
 license = "AGPL-3.0-only"
 notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: AGPL-3.0-only"]
 targets = ["x86_64-windows-gnu", "x86_64-linux-gnu"]

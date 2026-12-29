@@ -1,6 +1,6 @@
 # tests/cases/shape.toml
 
-The group `shape` checks `shaped` of `building/step_inputs.py`: `.toolchain/docs/build.py.md`, *The key of a compile*.
+The group `shape` checks `shaped` of `building/step_inputs.py`: `building/build.py`.
 Its case is a table. It runs `shape_rule.py` of `tests/data/shape` on the 6 seeds of the case, and the program answers each row.
 
 For each seed, the program draws a project of 4 sources and 4 headers, with includes, macros, a `##`, an `#include` of a macro and `assert`.

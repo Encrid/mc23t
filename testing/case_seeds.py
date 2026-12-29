@@ -1,6 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""case_seeds gives the seeds to a rule case, and keeps the seeds that failed.
+
+seeds_added  Adds random seeds to the fixed ones, so each run looks at inputs
+             that no run had before.
+RUN          2 runs at the same time must not write 1 file of seeds.
+swept        Removes the seeds of a run only if all its cases passed.
+"""
 import os
 import random
 import shutil

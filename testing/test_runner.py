@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""test_runner runs all groups of cases, and writes what failed.
+
+test   Writes the groups in their order, also when a later one ends first.
+told   Writes the output of a failed case only.
+"""
 import concurrent.futures
 import threading
 import time

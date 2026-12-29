@@ -1,0 +1,155 @@
+# The toolchain
+
+This page tells what each command does, what the tools leave in the output folder, and what CI runs.
+
+A project does not change it: `settings.md` holds the law and each key that a project can state.
+Each tool starts with a header that says why it works as it does. Read it before you change the tool.
+
+## Commands
+
+| Command | Result |
+| --- | --- |
+| `fetch` | Gets zig and the sources, and writes the hook of git. |
+| `build` | Builds each artifact, and lists the outputs in `package.txt`. |
+| `pack` | Builds, makes the zip and proves that a program can use it. |
+| `join` | Makes 1 zip of the zips of all targets of a part. |
+| `test` | Builds, and runs the cases. |
+| `check` | Runs each check. Then it names the groups to run for the change. |
+| `clean` | Removes the outputs, and keeps what `fetch` got. |
+| `distclean` | Removes the whole output folder. |
+| `message <file>` | Checks the message of a commit. The hook runs it. |
+| `cla` | Reads if an author signed `cla.md`. CI runs it. |
+
+`python project.py <command>` starts each one. It also starts any other tool by its name, for example `python project.py style`.
+
+## Options
+
+| Option | Result |
+| --- | --- |
+| `--root <folder>` | Works on the project in this folder. |
+| `--target <target>` | Builds for this target. The default is this machine. |
+| `--part <part>` | Works on 1 part and what it uses. It can come more than 1 time. |
+| `--tag <tag>` | Takes the part from the tag of a release. |
+| `--debug` | Uses the values of `[debug]`: no optimization, and all debug information. |
+| `--out <folder>` | Puts the output there. The default is `build`. |
+| `--set <name>=<value>` | Changes a variable for this run. |
+| `--sanitize` | Builds with the pinned LLVM and its sanitizers of memory and behavior. Only for x86_64 Linux. |
+| `--llvm` | Gets LLVM too. For `fetch`. |
+| `--commits <range>` | Checks the messages of these commits. For `check`. |
+| `--remote` | Checks the settings on GitHub. For `check`. |
+
+These options are for `test`:
+
+| Option | Result |
+| --- | --- |
+| `--group <group>` | Runs 1 group of cases. |
+| `-k <text>` | Runs the cases with this text in their name. |
+| `--break` | Runs the false variants. Each one must fail. |
+| `--masks <n>` | Mixes the false rows of a table in more ways. |
+| `--branches` | Fails if a branch of the code did not run. |
+| `--leaks` | Fails if a case keeps what the code took. |
+| `--seeds <n>` | Adds new seeds to the rules. |
+| `--rounds <n>`, `--copies <n>`, `--workers <n>` | How often and how many at the same time. |
+| `--build` | Builds all that the tests need, and runs no case. |
+
+## The outputs
+
+| Path | Content |
+| --- | --- |
+| `build/<target>` | The deliverable. |
+| `build/<target>/scratch` | The outputs and `package.txt`, with the digest of each file. |
+| `build/<target>/scratch/cases` | A folder for each case that ran. |
+| `build/<project>-<target>.zip` | The package. |
+| `build/branches`, `build/leaks`, `build/fail` | The changed copies of the code, and their builds. |
+
+`--debug` and `--sanitize` have folders of their own, so no build removes the output of another.
+
+A package holds no path of the machine that built it. `pack` reads each file, and stops at such a path.
+
+## The build
+
+The build compiles only what changed. It hashes the content of each input, so a new time of a file changes nothing.
+2 artifacts that compile a file in the same way share its object. A macro of `defines` goes only to the sources that read it.
+So a variant with 1 macro compiles only the few files that name it.
+
+The build uses only the zig that `fetch` got, since nobody pins the zig on the path. The cache is in the project, and never in the folder of the user.
+
+The number of jobs follows the machine: the processors, the free memory and the setting `jobs`. The smallest one counts.
+
+### The code that each build adds
+
+Each program and library of Windows gets a random guard of the stack. The library of zig has a fixed one, which an attacker can know.
+A library of x86_64 Windows takes the functions of memory from `ntdll.dll`. The object of the compiler for them would add 60 KB to each library.
+
+### Floating point
+
+The flag `-ffp-contract=off` keeps a product and a sum apart. Else a processor with a joined instruction gives other bits than one without.
+A function that needs the joined form calls `fma`, which gives 1 result on each machine.
+
+## The checks
+
+`check` runs these tools. A fault of the style names its rule in `guidelines/`.
+
+| Tool | What it reads |
+| --- | --- |
+| `project_layout`, `standalone_parts` | The place of each file, and that a part builds alone. |
+| `github_workflows`, `github_settings` | That CI runs each gate on each target, and that the rules of the branches ask for it. |
+| `document_links`, `documented_names` | That each name in a document is there, and each public name has a document. |
+| `simplified_english`, `repeated_text`, `pseudo_code`, `file_headers` | The text of the documents and the headers. |
+| `forbidden_text`, `machine_paths`, `license` | What no file can hold, and what each file must hold. |
+| `style`, `atomics_and_extensions`, `call_graph`, `clang_tidy` | The C code. |
+| `python_style` | The tools. |
+| `environment_variables`, `handwritten_tests` | The tests. |
+| `compiler_flags` | That no flag hides a fault. |
+| `commit_messages`, `contributor_agreement` | The commits and the pull request. |
+
+`clang_tidy` runs only in CI or by its name, since its archive has 2 GB.
+
+No rule has an exception. If a rule is wrong for good code, the rule changes for all projects.
+
+## The hook of git
+
+`fetch` writes a hook that checks the message before git makes the commit. A fault after the push would need a new history.
+It writes no hook into a folder that other repositories use, and it keeps a hook that a person wrote.
+
+## The downloads
+
+Each archive has a pinned digest, so an address or a mirror cannot give other bytes. An archive of zig comes from a mirror of its community first.
+A download goes on after a stop with the bytes that it has. All worktrees of a clone share the archives.
+
+## CI
+
+| Workflow | When | What |
+| --- | --- | --- |
+| `ci.yml` | A pull request, and a push to `main` | The gates of the tests on each target, `check` and `pack`. |
+| `pull_request.yml` | A pull request | The title and the text. |
+| `cla.yml` | A pull request, and a comment on it | The signature of the author. |
+| `warm.yml` | A push to `dev` or `main` | A build that fills the caches for the next pull request. |
+| `release.yml` | A tag | The zips, their digests and their provenance. |
+
+A pull request into `dev` runs `test` and `debug`. A pull request into `main` also runs `break`, `branches` and `leaks`.
+It runs the groups of the changed files only, and stops at a file of the code that has no group.
+
+### The full gate
+
+These are the commands of CI, so a person can find each fault before the push:
+
+| Command | Where CI runs it |
+| --- | --- |
+| `python project.py check --commits <base>..HEAD` | On each target. |
+| `python project.py check` | On each target, for a release. |
+| `python project.py test` | On each target. |
+| `python project.py test --debug` | On each target. |
+| `python project.py test --break --masks all` | On each target, into `main`. |
+| `python project.py test --branches` | On each target, into `main`. |
+| `python project.py test --leaks` | On each target, into `main`. |
+| `python project.py pack --target <target>` | On each target. |
+| `python project.py test --build --target <target>` | On each target, to fill the caches. |
+| `python project.py test --sanitize` | On x86_64 Linux. |
+| `python project.py clang_tidy` | On x86_64 Linux. |
+
+my_toolchain runs its own tests too: `python project.py test --toolchain`, and into `main` also `python project.py test --toolchain --break --masks all`.
+
+A machine cannot run the tests of another target. It can build them: `fetch --target <target>`, then `test --build --branches --leaks --target <target>`.
+
+The job that publishes a release runs no code of the project, since only it has the right to write.

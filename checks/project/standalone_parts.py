@@ -1,6 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""standalone_parts builds each part of the project in a folder that holds only
+that part and the parts that it uses.
+
+A part that includes a file of another one builds in the full tree, and fails
+only for the person who gets it alone.
+
+link    A link to a folder needs no copy of the files.
+unlink  Removes the link and never the files behind it.
+"""
 import os
 import shutil
 import subprocess

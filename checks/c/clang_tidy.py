@@ -1,6 +1,19 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""clang_tidy runs clang-tidy of the pinned LLVM on each source, 1 time for each
+target.
+
+It is no part of check: its archive is large, and 1 job of CI can analyze each
+target. cppcheck is not used, since it has no binary to pin for Linux and does
+not read C23.
+
+CHECKS     2 checks are off. One reports each 2 parameters of 1 type. The other
+           asks for the functions of Annex K, which no target has.
+system_of  Asks zig for its own command, so each #if of a target is read with
+           the headers of that target.
+DROPPED    The headers of the compiler of zig do not fit another clang.
+"""
 import concurrent.futures
 import os
 import re

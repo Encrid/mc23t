@@ -1,19 +1,26 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""github_workflows checks that the workflows leave no target and no gate out.
+
+job_faults    A target can have 2 jobs, if 1 job takes too long. Together they
+              run each gate 1 time.
+gate_faults   A person must be able to run on the PC all that CI runs. So the
+              page of the tools names each command.
+"""
 import re
 
 from core.arguments import arguments
 from core.files import ours
+from core.folders import HERE
 from core.report import report
 from core.settings import config_of
 
 WORKFLOW = re.compile(r'\.github/workflows/[^/]+\.yml')
 TOOLCHAIN = '.github/workflows/toolchain.yml'
-DOC = 'docs/cases.md'
+DOC = 'docs/toolchain.md'
 SECTION = 'The full gate'
-OWN = r'(?!project\.py|\.toolchain/)[\w./-]+\.py'
-COMMAND = re.compile(r'\bpython ((?:project\.py (?:check|test|pack|analyze)|%s)\b[^\n]*)' % OWN)
+COMMAND = re.compile(r'\bpython (project\.py (?:check|test|pack|clang_tidy)\b[^\n]*)')
 ROW = re.compile(r'^( *)- .*(?:\n(?:\1  .*|[ \t]*(?:#.*)?$))*', re.M)
 KEY = r'^%s(?:- |  )(target|gates): *([^\s#].*?)\s*(?:\s#.*)?$'
 STEP = re.compile(r"contains\(steps\.scope\.outputs\.gates, '([^']+)'\)")
@@ -69,11 +76,13 @@ def commands_of(text):
 
 
 def section_of(text):
-    _, mark, rest = text.partition('\n## %s\n' % SECTION)
-    return rest.split('\n## ')[0] if mark else ''
+    _, mark, rest = text.partition('\n### %s\n' % SECTION)
+    return rest.split('\n#')[0] if mark else ''
 
 
 def gate_faults(texts, doc):
+    if doc is None:
+        return []
     listed = {words_of(command_of(one)) for one in SPAN.findall(section_of(doc))}
     wanted = {words_of(one): one for text in texts for one in commands_of(text)}
     return ['%s: %s does not name python %s' % (DOC, SECTION, one) for one in sorted(set(wanted.values()))
@@ -83,8 +92,8 @@ def gate_faults(texts, doc):
 def main():
     root = arguments().root
     paths = sorted(path for path in ours(root) if WORKFLOW.fullmatch(path))
-    doc = (root / DOC).read_text(encoding='utf-8') if (root / DOC).is_file() else ''
     texts = [(root / path).read_text(encoding='utf-8') for path in paths]
+    page = (root / DOC).read_text(encoding='utf-8') if root == HERE else None
     report(faults(root, paths, set(config_of(root)['targets']), set(config_of(root, True)['targets']))
            + [fault for path, text in zip(paths, texts) for fault in job_faults(path, text)]
-           + gate_faults(texts, doc), len(paths), 'workflows')
+           + gate_faults(texts, page), len(paths), 'workflows')

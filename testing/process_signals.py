@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""process_signals starts the program of a case, and sends it an interrupt, a
+termination or a hang-up.
+
+Console  Windows sends such an event only to a console, so the program gets one
+         that nobody sees. Its input and its output stay pipes.
+TRIES    Counts the tries and not the time, since a busy machine can need
+         seconds for 1 try.
+allowed  Refuses on each system what 1 system cannot do. So a case that is good
+         here is good there too.
+"""
 import ctypes
 import os
 import signal

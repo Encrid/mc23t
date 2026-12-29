@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""handwritten_tests counts the rows of the tests that a person wrote by hand and
+that give no reason for it.
+
+A rule finds inputs that nobody thought of. A written row finds only its own.
+
+number_faults  The number can only become smaller. A row more is a fault, and
+               so is a number that was not made smaller.
+raised         Compares each commit with the ones before it. So a branch cannot
+               raise the number and then lower it again.
+fixed_count    test --seeds adds seeds. A claim with the count of the seeds is
+               false in such a run.
+"""
 import collections
 import functools
 import re

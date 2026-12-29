@@ -1,6 +1,6 @@
 # tests/cases/dumps.toml
 
-The group `dumps` checks the kept trees and the dump phase of `syntax/c/syntax_tree.py`: `.toolchain/docs/code_rewriter.py.md`, *The kept trees* and *The dump phase*.
+The group `dumps` checks the kept trees and the dump phase of `syntax/c/syntax_tree.py`: `testing/code_rewriter.py` and *The dump phase*.
 The first case is a table. It runs `dump_keys.py` of `tests/data/dumps`, and the program answers each row.
 
 For each row, the program makes a project in a folder of the case, with the headers in `inc` and `other`.

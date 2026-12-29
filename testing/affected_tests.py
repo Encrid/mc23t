@@ -1,6 +1,19 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""affected_tests gives the groups of cases that test the files of a change, so a
+pull request runs only those.
+
+A file of the code that no group tests stops it. Thus no code stays untested.
+
+scope_groups  A change of the tools or of a setting can change each artifact,
+              so it gives the groups of the whole project.
+checked_only  A change of a table that only check reads gives no group.
+failed_only   A changed entry of [fail.calls] acts only on the code that calls
+              that function.
+beside        Into the branch of the releases, the branches are measured. A
+              file is measured only when each group that tests it runs.
+"""
 import fnmatch
 import subprocess
 import sys

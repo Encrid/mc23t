@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""pseudo_code checks each block with the tag pseudo. The guide of the documents
+gives the form: guidelines/documentation_style.md, *Blocks of code*.
+
+It is a small parser: 1 function reads 1 part of the grammar and gives the
+place after it.
+
+selected  A call has a name before its brackets, so the call of a method is no
+          line of the form.
+REFUSED   The texts that a reader of C could mistake, and the parts of the
+          source of the form that no document needs.
+BLOCKS    The first word of a block, and the word that ends it.
+"""
 import re
 
 from checks.documents.simplified_english import blocks, documents

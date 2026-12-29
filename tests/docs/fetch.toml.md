@@ -95,7 +95,7 @@ The folder of the source holds nothing, or a file and `fetched.txt` with the sta
 Input 1 has a `top` that the archive does not have, and input 2 has a wrong digest. Both fetch into an empty folder.
 `archive_folder` gives the folder `archives` of the case. Its own rule checks it.
 
-The rule, as `.toolchain/docs/fetch.py.md`, *Sources*, tells: a source whose `fetched.txt` holds the stamp stays as it is.
+The rule, as `building/fetch.py`, tells: a source whose `fetched.txt` holds the stamp stays as it is.
 Else a run that does not fetch stops: `<name> is not fetched as project.toml states: run fetch`.
 A wrong digest stops: `a.zip is not what the maker publishes: its sha256 is <digest>`. A missing top stops: `<name>: the archive has no folder nowhere`.
 Else the folder holds the files of the archive, with each patch applied, and `fetched.txt` with the stamp.
@@ -281,7 +281,7 @@ It makes 6 inputs for each seed: a repository, its top or its folder `sub`, and 
 The hook is not there, is not of mc23t, is the hook of `fetch`, or is an older hook of `fetch`.
 It writes a global configuration, as of a developer, with a `core.hooksPath` outside each repository.
 Then it sets `GIT_CONFIG_GLOBAL` to a file that is not there, and `GIT_CONFIG_NOSYSTEM`. It keeps the answer of each command of git, as in *folder*.
-The rule, as *The hook* of `.toolchain/docs/fetch.py.md` tells: a folder that is not the top writes nothing.
+The rule, as *The hook* of `building/fetch.py` tells: a folder that is not the top writes nothing.
 A folder of `core.hooksPath` outside the repository, and a hook that is not of mc23t, each write their line, and the hook stays as it is.
 Else `hooked` writes `the hook commit-msg checks each commit message`, and the hook is the hook of `fetch`.
 A hook that has that text keeps its bytes and its time. On Linux and on macOS, its mode is 755.
@@ -353,7 +353,7 @@ A way that edits the message has at times the line of the scissors, as with `-v`
 The comment character is `#` or `;`. `commit.cleanup` is not set, or is `strip`, `verbatim`, `whitespace` or `scissors`.
 `strip` strips the comment lines, and `verbatim`, `whitespace` and `scissors` keep them above the scissors.
 
-The rule, as *The message of the hook* of `.toolchain/docs/commit_messages.py.md` tells, after the cut at the line of the scissors:
+The rule, as *The message of the hook* of `checks/project/commit_messages.py` tells, after the cut at the line of the scissors:
 a comment line with a word is a fault, unless git strips it, as the table and `commit.cleanup` tell.
 In a run by hand with no `commit.cleanup`, the rule takes the comment lines only with a line of the comment character alone.
 The kept message has no comment line. A way counts as a kind only when the message has a comment line with a word.
@@ -368,7 +368,7 @@ The kept message has no comment line. A way counts as a kind only when the messa
 | `no-hooked` | A run by hand reads `GIT_EDITOR` as the hook does. | `by-hand` |
 | `no-note` | A comment line is never a fault. | `note`, `-m`, `merge-no-edit` |
 
-`.toolchain/docs/fetch.py.md` gives the limits of these cases.
+`building/fetch.py` gives the limits of these cases.
 
 ## The refusals
 

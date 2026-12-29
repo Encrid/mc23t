@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""table_runs runs a table of cases in 1 process, and gives each row a verdict.
+
+raced      Runs copies of the table at the same time. A row must pass in each.
+worlds_of  With --break, each run makes some rows false. A true row must stay
+           true beside them.
+culprit    Finds the false row that took the answer of a true one, with half of
+           the rows each time.
+tabled     Runs a good table again in the reverse order. A row that needs an
+           earlier one fails then.
+"""
 from testing.case_runs import run_copies
 from testing.cases import masks_of
 from testing.claims import LOST, NONE, SELF, answered, owned, table_verdicts

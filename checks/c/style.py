@@ -1,6 +1,20 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""style checks each file of C against guidelines/coding_style.md and
+guidelines/coding_style_c.md. A fault names its rule.
+
+It hides the text of each comment, string and character first, so no rule reads
+it. It reads text and no syntax tree, so it needs no build. A part that needs
+the types is left to a person, and the guide names each one.
+
+file_faults  Gives the faults of 1 text. It needs no file, so a test calls it
+             with a text that it makes.
+OUTSIDE      A name that a header declares with extern. A source can define it
+             with no static.
+prototypes   Reads all headers first. G5 needs each name that a header
+             declares, V4 the types of the callbacks and the public functions.
+"""
 import re
 
 from checks.c import atomics_and_extensions

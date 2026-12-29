@@ -1,6 +1,6 @@
 # tests/cases/targets.toml
 
-The group `targets` checks the key `targets` of `[project]`: `.toolchain/docs/project.toml.md`, *[project]*.
+The group `targets` checks the key `targets` of `[project]`: `docs/settings.md`.
 Each case writes a small project into `{case}/p` with `files`: `.toolchain/project.toml`, and for some cases one workflow.
 `github_workflows.py` reads the configuration first, so its faults of the key come before any check of a workflow.
 

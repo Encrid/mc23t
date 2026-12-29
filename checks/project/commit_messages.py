@@ -1,6 +1,21 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""commit_messages checks the message of each commit, and the title and the text
+of a pull request.
+
+The hook of git runs it before a commit is made. It cannot see a flag of the
+command line, so CI checks again what git recorded.
+
+own_span         Only the commits that neither branch holds. A branch cannot
+                 repair a commit that is already there.
+message_of       Reads the message as git will record it, without the lines
+                 that git takes out.
+cleaned_by_git   git gives GIT_EDITOR=: to a hook when it opens no editor. Then
+                 it keeps each line that starts with #.
+attributed       Finds a line that names a tool as an author, also inside of a
+                 list, a table or a tag.
+"""
 import codecs
 import json
 import os

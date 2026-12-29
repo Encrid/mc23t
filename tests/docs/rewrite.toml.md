@@ -1,11 +1,11 @@
 # tests/cases/rewrite.toml
 
-The group `rewrite` checks how `parsed` of `syntax/c/syntax_tree.py` reads a syntax tree: `.toolchain/docs/code_rewriter.py.md`, *The syntax tree*.
+The group `rewrite` checks how `parsed` of `syntax/c/syntax_tree.py` reads a syntax tree: `testing/code_rewriter.py`.
 Each case of `parsed` writes a small tree into `{case}/tree.json` with `files`. The root of the project is `/r`.
 Each case sets the size of a part to 100 characters. Thus a node continues into the next part, and `parsed` also drops the text that it read.
 The cases of the groups `branches`, `leaks` and `fail` run `parsed` on the trees of real files, in parts of 16 MiB.
 
-The 3 rule cases of `settled` run `tests/data/rewrite/settled.py` on their seeds: `.toolchain/docs/code_rewriter.py.md`, *The tree*.
+The 3 rule cases of `settled` run `tests/data/rewrite/settled.py` on their seeds: `testing/code_rewriter.py`.
 For each seed, it writes a project of 6 to 11 files in `src`, `src/x`, `include` and `include/y`, with an empty folder, and runs `copy_area` and `settled` on it.
 Then it changes the bytes of a file, removes a file, makes a file into a folder and the folder `src/x` into a file, changes the case of a name, and adds a file and an empty folder.
 It leaves `tree.new` with a file in it, and a file in the tree that the run does not write, as a run that stopped halfway. Then it runs `copy_area` and `settled` again.

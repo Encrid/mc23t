@@ -1,0 +1,282 @@
+# Settings
+
+A project states here what differs from other projects. It never changes a file of my_toolchain, and it holds no copy of a tool.
+
+A project has only 3 things of its own: its settings, its workflows and its own tools in `tools/`.
+If a project needs something that no key gives, my_toolchain gets a new key, or the project writes a tool in `tools/`.
+
+## The files
+
+`.toolchain/project.toml` holds `[project]`, `[test]` and `[ci]`. Each other table is in a file of `.toolchain/config`, 1 file for each concern.
+The tools read all these files and `toolchain.toml` as 1 configuration.
+
+- 2 files can give keys of the same table. 2 files that give the same key are a fault.
+- 2 files that give the same list, for example `[[artifact]]`, make 1 longer list.
+- No file of a project can give a key that `toolchain.toml` has.
+- An unknown table or key is a fault. Else a wrong name would have no effect, and nobody would see it.
+- No rule has an exception, so a key `exception` stops each tool. Repair the code.
+
+A tool of the project reads its settings from `[own.<tool>]`.
+
+git ignores each file whose name ends with `.local.toml`, since it is for 1 machine. The configuration reads only 1 of them.
+That is `words.local.toml`, with `[check.retired]`: the words that must not leave this machine.
+
+## Variables
+
+A text can hold a variable, for example `{out}`. Its value can hold variables too. A path in a variable uses `/` on each system.
+
+| Variable | Value |
+| --- | --- |
+| `{root}` | The folder of the project. |
+| `{build}` | The output folder. |
+| `{dist}` | The folder of the deliverable, `{build}/{target}`. |
+| `{out}` | The folder of the outputs that are no deliverable, `{dist}/scratch`. |
+| `{target}`, `{home}` | The target of the build, and the target of this machine. |
+| `{python}`, `{zig}` | The programs that run the tools and compile the code. |
+| `{paths}` | The macros of the test modules: *Modules*. |
+
+Each key of the target is a variable too, for example `{exe}` and `{system}`. So is each key of `[variables]`, and each name of a source or a tool.
+
+A value can be a list. As a whole item, `"{list}"` gives each of its items. As a part of a longer text, it takes a separator after a colon, for example `'{list:\0}'`.
+
+## [project]
+
+| Key | Value |
+| --- | --- |
+| `name` | The name of the project, for the readme, `package.txt` and the zips. |
+| `license` | The SPDX name of the license, for example `AGPL-3.0-only`. |
+| `notice` | The lines that start each file of code. `<year>` and `<holder>` stand for the year of the first version and the holder of the rights. |
+| `targets` | The names of the targets. A build, a fetch and the workflows see only these. |
+
+```toml
+[project]
+name = "sample"
+license = "AGPL-3.0-only"
+notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: AGPL-3.0-only"]
+targets = ["x86_64-windows-gnu", "x86_64-linux-gnu"]
+```
+
+The line of the copyright can come 1 time for each holder. The code of another person keeps its notice in `third_party/<source>/license`.
+
+## [variables] and [tools]
+
+Each key of `[variables]` is a variable of the project. `--set <name>=<value>` changes it for 1 run.
+Each key of `[tools]` names a program, and its value is its path with no extension.
+
+## [[source]]
+
+A source is an archive of another maker. `fetch` gets it, and a build with a source that is not fetched stops.
+
+| Key | Value |
+| --- | --- |
+| `name` | The name. The variable `{<name>}` is the folder of its files. |
+| `url` | The address. A text with no `://` is a file of the project. |
+| `sha256` | The digest of the archive. |
+| `into` | The folder that gets the files. |
+| `top` | Optional. The folder of the archive that holds them. With `{target}`, 1 archive serves each target. |
+| `patches` | Optional. The patches of the project, in their order. A patch whose lines do not fit is a fault. |
+
+```toml
+[[source]]
+name = "sample"
+url = "https://example.org/sample-1.0.tar.gz"
+sha256 = "<digest>"
+into = "{build}/third_party/sample"
+top = "sample-1.0"
+patches = ["third_party/sample/fix.patch"]
+```
+
+A source with patches and `top = "{target}"` needs `{target}` in `into` too. Else a fetch for 1 target patches only that one.
+
+## [kinds.\<kind\>]
+
+A kind gives the steps that make an artifact. my_toolchain has `program`, `library`, `archive` and `file`. A project can add its own.
+
+| Key | Value |
+| --- | --- |
+| `output` | The name of the file. |
+| `each` | Optional. The step that compiles 1 source. A change of a file then compiles only what reads it. |
+| `steps` | The steps that make the artifact. |
+| `always` | Optional. `true` runs `steps` on each build. A step needs it if it writes a file that the build does not know, for example through another build tool. |
+| `unlinked` | Optional. The steps for a target that has a file of `link` missing. |
+| `flags` | Optional. The flags for each artifact of the kind. |
+| `dump` | Optional. The command that gives the syntax tree of a source. |
+| `probed` | Optional. The flags and files of `{probed}`, only for a build that counts the branches. |
+
+A step has 1 action or more. They run in this order:
+
+| Action | Result |
+| --- | --- |
+| `run` | Runs a command in the root, or in `cwd`. |
+| `section`, `text` | Adds a section of WebAssembly with this name and text. |
+| `contains` | Stops if the output does not hold this text. |
+| `copy`, `rename` | Copies or moves the first file to the second. |
+
+These variables of the artifact are for the steps: `{name}`, `{output}`, `{work}`, `{sources}`, `{defines}`, `{include}`, `{inputs}`, `{flags}`, `{link}`, `{archives}`, `{manifest}` and `{objects}`.
+`each` also has `{source}`, `{object}` and `{deps}`, the file for the names of the headers.
+`{work}` is the start of a name for a file that the step itself needs.
+
+A step writes only into `{out}`. A script that a step runs must be an argument of the command. The build then sees a change of it.
+
+## [[artifact]]
+
+| Key | Value |
+| --- | --- |
+| `name` | The name. 2 artifacts cannot make 1 file, unless 2 parts ship it apart. |
+| `kind` | The kind. |
+| `sources` | The patterns of the sources. |
+| `include` | Optional. The folders of the headers. |
+| `defines` | Optional. The macros, with no `-D`. |
+| `flags` | Optional. More flags of the compiler and the linker: *Flags*. |
+| `link` | Optional. The files that it links. |
+| `archives` | Optional. The static libraries for a kind that links them apart from `link`. |
+| `inputs` | Optional. The files that another artifact makes and that the sources read: *Made files*. |
+| `beside` | Optional. The files to copy beside the output. |
+| `manifest` | Optional. Texts for the steps. |
+| `folder` | Optional. The folder of the output, in `{out}`. |
+| `target` | Optional. Another target than the one of the build. |
+| `variants` | Optional. Copies of the artifact with a `name` and other keys. With `unstamped = true`, a variant gets no `section`. |
+| `test` | Optional. `true` for what only the tests use. The package does not hold it. |
+| `path` | Optional. `true` for a module that a test loads: *Modules*. |
+| `part` | The part, in a project with parts. |
+
+### Flags
+
+A flag cannot hide a fault of our own code. `check` refuses `-w`, each `-Wno-` and what turns off a sanitizer or the guard of the stack.
+It also refuses `-isystem` for a folder of the project, and a kind that compiles C with no `{language}`.
+The files of `third_party` and of a source are free, since we do not repair them.
+
+### Made files
+
+Give each file that a step makes and a source reads in `inputs`, and include it by its name. The build then makes it first.
+A path of such a file in `defines` tells the build nothing, so a clean build can fail.
+A compiler takes the first file of a name that it finds. So a made file cannot have the name of a file beside the source or in `include`.
+
+### Modules
+
+`[module]` holds the keys that the test modules share. Each `[[modules]]` is 1 of them, with its `name` and what differs.
+With `path = true`, a module `load_bad` gives the tests the macro `LOAD_BAD_PATH`, with its file. `BUILT_DIR` and `BUILT_SUFFIX` give the folder and the extension.
+
+## [compose]
+
+Each table `[compose.<name>]` adds files to the deliverable. The outputs, the license and the licenses of `third_party` are there with no table.
+
+| Key | Value |
+| --- | --- |
+| `from` | Optional. The folder that the patterns start from. The default is the root. |
+| `headers` | Optional. The patterns of the public headers. |
+| `into` | Optional. The folder of the deliverable that gets them. |
+| `assets` | Optional. Files of `{out}`. |
+| `part` | The part, in a project with parts. |
+
+## [package]
+
+`pack` builds a small program that uses only the zip. So a header that is missing shows here, and not in the project that takes the zip.
+
+| Key | Value |
+| --- | --- |
+| `proof` | The source of the program. |
+| `link` | Optional. More files to link, that the package does not hold. |
+| `include` | Optional. More folders of headers, that the package does not hold. |
+
+## [parts]
+
+A repository can hold parts that build, test and release apart: `[parts.<part>]`. Then each artifact and each table of `[compose]` names its part.
+
+| Key | Value |
+| --- | --- |
+| `name` | The name of its zips. |
+| `folder` | Its folder in `src`, `include`, `tests` and the documents. |
+| `uses` | The parts that it needs. They are built first. |
+| `third_party` | The folders of `third_party` whose license its zip holds. |
+| `package` | Optional. Its proof, with the keys of `[package]`. |
+
+## [build]
+
+| Key | Value |
+| --- | --- |
+| `staged` | Optional. `true` moves all changed outputs into place at the end. A program that loads them again then never sees a mix of 2 builds. |
+| `job_memory` | Optional. The bytes of memory for 1 job. A machine with less free memory runs fewer jobs. |
+
+## [test]
+
+| Key | Value |
+| --- | --- |
+| `cases` | Optional. The folder of the cases. The default is `tests/cases`. |
+| `timeout` | The seconds that a case can take. For a table, it is the time of 1 row. |
+| `copies` | How many copies of a case run at the same time. |
+| `workers` | Optional. How many cases run at the same time. The default is the count of the processors. |
+| `memory_floor` | Optional. The bytes of memory that must be free when a case starts. The default is 2 GiB. |
+| `thread_start` | Optional. The seconds that a thread can take to start, 60 by default. |
+| `slow` | Optional. The seconds above which `test` names a case as slow, 10 by default. |
+| `uses` | Optional. What 2 runs of the machine cannot share, for example the GPU, with the patterns of the code that uses it. |
+| `refusal` | Optional. A pattern of a line with which the program refuses its input. It adds to the texts that `test` knows. |
+| `masks` | Optional. How many different mixes of true and false rows `--break` runs, from 1 to 16, or `all`. |
+| `tables` | Optional. `true` refuses a process for 1 case when a table can hold it. |
+| `no_reason`, `no_inputs` | Optional. How many rows of the older tests are left without a reason, or without a proof of their inputs. Each number can only fall. |
+
+## [ci]
+
+`packages` lists the packages of `apt` that a runner of Linux needs, each with its version: `<package>=<version>`.
+
+## [check]
+
+| Key | Value |
+| --- | --- |
+| `init` | Optional. The files that can take memory: the start of a program. Rule A6 of the C guide. |
+| `refuse` | Optional. Files with the names of the calls that the code cannot make, 1 on each line. |
+| `retired` | Optional. A table of words that the project no longer uses, each with the word to write, or an empty text. |
+| `tags` | Optional. More tags for the blocks of code in the documents. |
+| `ignore` | Optional. Folders that no check reads. |
+
+## [branch_coverage]
+
+`cuts` names the files that declare the faults that a test can turn on. A shipped build has each one as a constant.
+`test --branches` then leaves out the code that only such a fault reaches. It still counts all other code.
+
+## [leaks]
+
+`test --leaks` counts the memory of the C library. A project adds what its own functions take:
+
+| Key | Value |
+| --- | --- |
+| `memory` | Functions that give memory for `free`. |
+| `pairs` | A function that takes a resource, and the one that gives it back. |
+| `kinds` | The same for a value that is no result: `takes` and `gives` name each function with a place. |
+| `with` | Files that give more of these keys, for example of a package. |
+
+A place is `result`, `result.<field>`, `<n>` for an argument, `*<n>` for the value behind it, or `*<n>.<field>`. The first argument is 1.
+
+```toml
+[leaks.pairs]
+os_reserve = "os_release"
+
+[leaks.kinds.module]
+takes = { module_new = "*4" }
+gives = { module_delete = "1" }
+```
+
+If a call can fail and leave `*<n>` as it was, the code clears that value before the call. Else the count reads an old value.
+
+## [fail]
+
+A test can make a call fail. The functions of memory are there with no setting.
+
+| Key | Value |
+| --- | --- |
+| `calls` | A function, and what it gives when it fails, as a text of C. `a0` is its first argument. |
+| `with` | Files that give more `calls`. |
+
+A function that can fail in 2 ways has a table of names. A function with no result has an empty text: a test can hold it, and cannot make it fail.
+
+```toml
+[fail.calls]
+os_commit = "-1"
+sendto = { full = "(errno = EAGAIN, -1)", broken = "(errno = EPIPE, -1)" }
+```
+
+## The settings of 1 machine
+
+`.toolchain/config/toolchain.local.toml` can hold 1 key: `[build] zig_global_cache`, the whole path of a folder for the cache of zig.
+All clones of the machine then share it, and build a file 1 time. It cannot be in the home folder or in a cache of the user.
+The cache only grows. Remove the folder when no build runs, and the next build fills it again.

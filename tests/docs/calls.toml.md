@@ -9,7 +9,7 @@ The rule of the graph: for each seed, it makes 16 projects with xorshift, and th
 A function is `static` or not, and it calls 0 to 3 names: the functions of the project, `setjmp` or `longjmp`, `malloc` or `free`, or `printf`. At times it calls its last name again, at times on the same line.
 `[check] init` is a random list of globs.
 `rules.py` writes the text of each file, and the tree of clang for each source: the functions with their places, a call at times in a macro, a declaration with no body, and a function outside `src` and `include`.
-It gives the trees to `defined`, `graph_of` and `faults`, with a root that holds the texts. `faults` must give the faults of `.toolchain/docs/call_graph.py.md`, *The checks*, at their lines, and no other fault.
+It gives the trees to `defined`, `graph_of` and `faults`, with a root that holds the texts. `faults` must give the faults of `checks/c/call_graph.py`, at their lines, and no other fault.
 The forced project has `make` and `grow` in `src/a.c`, the file of init, and `walk` in `src/b.c`, which calls both. Thus each seed has an A6 fault through other calls.
 
 The rule of the made inputs: for each seed, it makes 16 sets of 2 to 6 artifacts, and the last 2 are forced chains of 3: the first artifact reads no file, and the last one needs the dumps. The build of the first chain stops. Each artifact makes a file, and reads 0 to 2 files of other artifacts, mostly of the artifacts before it.

@@ -1,6 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""test_files puts the files of a case into its folder.
+
+place_file  Links a file of the build. A copied program costs a scan of the
+            antivirus at its start.
+renamed     Changes a file in 1 step, also while a program holds it open. So a
+            program sees the old file or the new one, and never a part.
+stamp       Tells if a case wrote into a file that it only got as a link.
+"""
 import ctypes
 import os
 import shutil

@@ -1,6 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""unreached writes which branches no case reached, and fails if there is one.
+
+It names also what it does not count: a condition that the build decides, a
+part of a macro, and a fault made on purpose.
+
+MACRO  A probe cannot stand in a part of a call of a macro. Such a branch is
+       not measured, and that is a fault too.
+"""
 from core.report import die
 from testing import unmeasured_files
 from testing.branch_writer import DECIDES, SIDES, parts

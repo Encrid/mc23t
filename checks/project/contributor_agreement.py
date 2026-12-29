@@ -1,6 +1,22 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""contributor_agreement decides if the author of a pull request has signed
+cla.md, and keeps the list of the signatures.
+
+The workflow cla runs it from the default branch, with the right to write. So
+it reads a pull request as data, and never runs code of it.
+
+decide      Only the author signs, with 1 exact sentence. The words of another
+            person do not count.
+record      GitHub refuses a write if another run wrote first. So it reads the
+            list again, and tries again.
+signatures  An account is known by its number, since a login can change its
+            owner. A changed cla.md has a new digest, so each author signs it
+            again.
+pulls       GitHub does not name the pull request of a fork in the event. The
+            commit finds it.
+"""
 import base64
 import datetime
 import hashlib

@@ -1,8 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""fetch gets zig, the sources and the dependencies of the project, and writes
-the hook of git.
+"""fetch gets zig and the sources of the project, and writes the hook of git.
 
 zig_found   The zig of the folder counts only if its stamp, its files and its
             version are right. A zig on the path of the machine never counts.
@@ -13,7 +12,6 @@ sources     The stamp of a source has the sha256 of the archive and of each
 """
 import subprocess
 
-from building import dependencies
 from building.commit_hook import hooked
 from building.download import mirrors_of
 from building.patches import patched
@@ -110,5 +108,4 @@ def main():
         die('no target %s; the targets: %s' % (target, ' '.join(config['targets'])))
     values = variables(config, args, target, zig)
     sources(config, values, True)
-    dependencies.take(config, values)
     hooked(args.root)

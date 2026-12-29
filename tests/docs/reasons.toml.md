@@ -6,7 +6,7 @@ It also checks the claim `inputs` in `testing/test.py`.
 The case is a rule case and a table: `tests/data/reasons/reasons_rule.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.
 For each seed, it makes 10 projects in the folder of the case. Each one has `[test] no_reason` and `no_inputs` of 1 form each: none, the count, fewer, more, 0, -1, a text or `true`.
 The cases of a project draw each form of a rule, of a near miss and of a `kind`. A case or a row can claim `inputs`, and a case can state `sweep`. A row of the kind `whole` gets a `catches` of 1 form: none, empty, spaces, a number or a text.
-The generator knows the reason of each row, since it chose it. From these, it makes the lines of `.toolchain/docs/handwritten_tests.py.md`, *The output*. The rule: `handwritten_tests.py` writes these lines, in this order, and no other line. `known` of `shared.py` takes each case, each row and their claims.
+The generator knows the reason of each row, since it chose it. From these, it makes the lines of `checks/project/handwritten_tests.py`. The rule: `handwritten_tests.py` writes these lines, in this order, and no other line. `known` of `shared.py` takes each case, each row and their claims.
 
 For each seed, it also makes a repository with a line of 9 commits. Each one can change the 2 numbers and their file. `handwritten_tests.py` comes into the project with the second commit, and reads the first number only. The third commit brings the other one.
 A number has 1 of the forms of TOML: `+9`, `0x9`, `1_0`, a quoted key, a dotted key or an inline table. Some files also hold a number in a comment, or in a text of a different table.

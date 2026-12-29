@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""call_graph checks C4 and A6 on the calls of the whole project: no function
+calls itself, and only the files of the start take memory.
+
+It reads the syntax trees of clang, since a call through 3 files shows in no
+text.
+
+references  An address of a function counts as a call. Else a table of
+            functions could hide a cycle.
+JUMPS       A C library can give setjmp another name, for example _setjmpex.
+key_of      2 files can each have a static function with 1 name, so the file
+            is a part of its key.
+"""
 import fnmatch
 from pathlib import Path
 

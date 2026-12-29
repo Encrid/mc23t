@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""atomics_and_extensions checks A3, A4 and A5: the atomics, the extensions of the
+compiler and the code of 1 processor.
+
+IMPLICIT     An atomic call with no memory order takes the strongest one, and
+             nobody sees if that was the plan.
+ATOMIC       Only the names of this file. A person checks an operator on a
+             field that another file declares.
+REQUIRED     The parts that only require can use, since only it stops the
+             process on purpose.
+PROCESSORS   Code for 1 processor needs an #else, or the other targets get
+             nothing. A block with only an #include needs none.
+"""
 import re
 
 EXPLICIT = ('atomic_store', 'atomic_load', 'atomic_exchange', 'atomic_compare_exchange_strong',

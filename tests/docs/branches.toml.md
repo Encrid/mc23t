@@ -27,7 +27,7 @@ The input of each row is `kept`, and its false input is a cut. Each table below 
 For each seed, `report` makes 32 inputs: up to 4 files with up to 4 probes each, the bits of the hits, branches in macros, up to 3 exemptions, and the named parts.
 A file can have no probe, or belong to a different target.
 An exemption names an unreached branch, a file with no probe, a branch in a macro, each branch in a macro of a file, a reached branch with `may_reach = true`, or no branch. It can name a pattern of paths, or a system.
-The rule: `report_branches` writes the lines of `.toolchain/docs/branch_coverage.py.md`, *The report*, and *Exemptions*, in order, and no other line. It stops with `branches not reached: <m>; branches not measured: <g>`, and with the count of the files with no probe, only when a line names a fault.
+The rule: `report_branches` writes the lines of `testing/branch_coverage.py`, and *Exemptions*, in order, and no other line. It stops with `branches not reached: <m>; branches not measured: <g>`, and with the count of the files with no probe, only when a line names a fault.
 The first exemption that matches an unreached branch or a branch in a macro excuses it. An exemption that excuses nothing is a fault.
 
 | Kind | Input |
@@ -106,7 +106,7 @@ For each seed, `walk` makes 12 translation units with `tests/data/branches/units
 The functions hold `if`, `while`, `do`, `for`, `switch`, assignments, local and `static` variables, `sizeof`, calls and blocks. The conditions hold `&&`, `||`, `!`, parentheses, `?:` and calls of the macros.
 The unit also holds prototypes, a global variable, a function of `/usr/include/sys.h`, and calls of `MAKE` and `HBODY` that write functions.
 
-The rule, from the stated measure of `.toolchain/docs/branch_coverage.py.md`:
+The rule, from the stated measure of `testing/branch_coverage.py`:
 - `walked` gives a probe for each function of `src`, each label, each call of `MAKE`, and each condition. A condition is the test of a decision, or an operand of `&&` or `||` that is not itself such a test.
 - A condition gets no probe if each of its leaves is a literal, `EFLAG` or `CFLAG`. `walked` keeps its place. A condition with `KFLAG`, `RFLAG`, `AFLAG` or `x0` in it keeps its probe.
 - A condition that holds each token of each call of a macro that it touches gets a probe. Its probe starts at the name of a call, and ends after the `)` of the call, or after the name of `LIMIT`.

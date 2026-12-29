@@ -164,7 +164,7 @@ columns = 120
 lines = 40
 
 [simplified_english]
-tags = ["pseudo", "c", "cpp", "toml", "sh", "text", "mermaid"]
+tags = ["pseudo", "c", "cpp", "toml", "sh", "text", "mermaid", "csharp", "python"]
 sentence = 25
 step = 20
 paragraph = 6

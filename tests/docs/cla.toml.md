@@ -48,7 +48,7 @@ The pull request is number 7 of `ann`, and its head is the commit `abc`.
 | the sentence of the author records the signature | `comment_signs.json`: the branch `cla-signatures`, the record, then the status `success`. | `bob` writes the sentence. |
 | a run with no open pull request | `run_none.json`: `no open pull request has this commit`, and no status. | `run_one.json`, with the pull request of the commit. |
 
-`.toolchain/docs/contributor_agreement.py.md` gives the limits of these cases.
+`checks/project/contributor_agreement.py` gives the limits of these cases.
 
 ## The refusals
 

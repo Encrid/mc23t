@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""test_process runs the program of a case, types its input and does the steps of
+its script.
+
+free_port    Asks the system for a port that nobody uses.
+timed_start  The time of a table starts again at each answer, so it is the time
+             of 1 row.
+scripted     Copies all files of a step first, and then renames them. So a
+             program sees them change close together.
+MARK         The first line of the answer of a row.
+"""
 import collections
 import os
 import re

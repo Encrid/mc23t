@@ -1,11 +1,8 @@
 # Coding style of C#
 
-This page gives the style of the C# 15 code of a project.
-With the style, each file looks as if one person wrote it, and each choice is written down.
-Obey the style from the first line. That is easier than a change of finished code.
+This page gives the rules for the C# 15 code of a project. `code.md` gives the rules for all languages.
 
 Each rule names its check, or tells that a person checks it. The toolchain runs the checks.
-If no rule decides a choice, write the clearer code, and then add the rule here.
 The rules for 1 engine are in the project that uses it, for example what the engine refuses.
 
 ## The base
@@ -286,18 +283,12 @@ Check: `csharp.style`.
 
 ### D17 - No recursion
 
-No function calls itself, directly or through other functions. Use a loop, with a list of the work that is left.
-Each loop has a limit that the reader can see.
-
-Reason: the stack has a limit that the code does not show. Source: rules 1 and 2 of https://spinroot.com/gerard/pdf/P10.pdf.
+The rule is `code.md`, *Recursion and loops*.
 Check: `csharp.calls` finds recursion. A person checks the limit of each loop.
 
 ### D18 - The assertions
 
-A function with more than 7 statements has 1 assertion or more: a call of `Assert`.
-An assertion tests what is always true in correct code. It changes nothing.
-
-Reason: a wrong value stops at the place that made it. Source: rule 5 of https://spinroot.com/gerard/pdf/P10.pdf.
+A function with more than 7 statements has 1 assertion or more: a call of `Assert`. `code.md`, *Assertions*, tells what it examines.
 Check: `csharp.style`. A setting gives the limit.
 
 ### D19 - The layers
@@ -350,8 +341,7 @@ Check: `dotnet format`, with `.editorconfig`, and `csharp.style` for the columns
 
 ### L2 - The legal notice
 
-Each file starts with the legal notice of the project, after `// `.
-If a file holds code of a different holder, add 1 line of the copyright for that holder.
+`code.md`, *The legal notice*, gives its text and its form.
 Check: `csharp.header`.
 
 ### L3 - The header of the file
@@ -538,12 +528,6 @@ The decisions `Changed` and `Rejected` give the reason.
 
 `csharp.analyze` also reports each rule `CA` of the .NET SDK, and the rules `IDE` that the settings of the toolchain name.
 The settings of the toolchain also name each rule that is off, with its reason. No rule is off in any other place, and no project adds one.
-
-## No exception
-
-No file can break a rule, and no setting can excuse a file.
-If a rule does not fit a place, look for the case that the rule misses. The rule then states that case, for each project, and the check knows it.
-If only that place has it, the code changes.
 
 ## Attribution
 

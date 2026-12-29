@@ -1,9 +1,8 @@
 # Coding style of C
 
-This page gives the rules that only the C23 code of a project has.
-`coding_style.md` gives the rules that C and C++ share. A file of C obeys both pages.
+C obeys this page, `coding_style.md` and `code.md`.
 
-The toolchain checks the rules of both pages that a program can check.
+The toolchain checks each rule of the 3 pages that a program can check.
 *The parts that a person checks* names the parts that no program checks.
 A project can also name calls that its code must not make.
 
@@ -35,10 +34,8 @@ int open_file(const char *path);
 ### F8 - The assertions
 
 A function of more than 10 lines holds at least one assertion: `assert`, `static_assert` or the `require` of F9.
-An assertion examines a condition that is true in correct code, for example a parameter or a result.
-An assertion has no side effect: it holds no assignment, and no `++` or `--`.
+`code.md`, *Assertions*, tells what it examines. It holds no assignment, and no `++` or `--`.
 The release build gives `-DNDEBUG`, so `assert` runs in a build of `--debug` only.
-An assertion does not replace the check of an error that can occur in correct code.
 
 This code obeys the rule:
 
@@ -146,13 +143,9 @@ enum color { RED, GREEN = 4, BLUE };
 
 ## C - The control structures
 
-Each control structure is allowed, if no rule refuses it.
-
 ### C4 - Recursion and the long jumps
 
-A function does not call itself, directly or through other functions.
-Thus the depth of the stack has a bound that a tool can find.
-Write a loop with a bound in place of the recursion: C5.
+`code.md`, *Recursion and loops*, refuses recursion.
 Do not call `setjmp` or `longjmp`. They jump past the end of a function, and hide the control flow.
 
 This code breaks the rule:
@@ -168,7 +161,7 @@ int count_nodes(const struct node *node)
 
 ### C5 - The bounds of the loops
 
-Give each loop a condition that ends it: a bound by a constant, a parameter or the size of a buffer.
+`code.md`, *Recursion and loops*, asks for an end of each loop. In C, it is the condition of the loop.
 Do not write a loop with no condition: `for (;;)`, `while (1)` or `while (true)`.
 A loop that waits for events has a condition too: the call that waits tells when the end comes, for example `while (wait_event(queue, &event))`.
 
@@ -361,7 +354,7 @@ A program checks each rule or part of a rule that it can decide. A person checks
 | O3 | The number of the functions. | One logical entity in a file. | An entity is a choice of design. |
 | O4 | The snake case. | The English. | The check has no dictionary. |
 | G1 | The notice of C, Python and Zig. | The notice of each other file. | Other files can have no comment. |
-| G4 | That a variable is constant, or a `static thread_local` pointer or count. | That the end of the call sets it back. | The check does not follow the calls. |
+| G4 | That a variable is constant, or a `static thread_local` pointer or count. | The start and the end of the call. | The check does not follow the calls. |
 | G5 | A name that no header declares. | A name before `(` that is no declaration. | The check reads the text, and not the types. |
 | F1, V2 | Nothing. | Each rule. | Each one is a choice of design. |
 | F2 | The snake case. | The verb, `is_`, `has_` and `get_`. | A name can hold its verb at any place. |

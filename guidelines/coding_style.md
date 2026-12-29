@@ -1,14 +1,7 @@
 # Coding style of C and C++
 
 This page gives the rules that the C23 code and the C++23 code of a project share.
-`coding_style_c.md` and `coding_style_cxx.md` each add the rules of 1 language. Together they are the style.
-With the style, each file looks as if one person wrote it.
-Thus it is easier to read the code, to debug it, to maintain it, to reuse it and to test it.
-
-Most rules of the style are conventions of syntax. Code that obeys the style can still be incorrect.
-Obey the style from the first line. That is easier than a change of finished code.
-If no rule decides a choice, select the option that makes the code clearer.
-Do not write unclear code that this document does not name.
+`code.md` gives the rules for all languages. `coding_style_c.md` and `coding_style_cxx.md` each add the rules of 1 language.
 
 A rule keeps its name in each page. A rule that this page names and does not hold is in the page of the language.
 Each example is in C. A rule for both languages shows the same thing in C++.
@@ -50,33 +43,8 @@ You can use an abbreviation if it makes the name much shorter and keeps its mean
 
 ### G1 - The legal notice
 
-Each file of code starts with the legal notice of the project.
-A file of C or C++ writes the notice between `/*` and `*/`, with each line after `** `:
-
-```text
-/*
-** SPDX-FileCopyrightText: <year> <holder>
-**
-** SPDX-License-Identifier: AGPL-3.0-only
-*/
-```
-
-- `<year>` is the year of the first version of the file: four digits, or two years with a `-` between them.
-- `<holder>` is a holder of the rights in the file.
-
-If a file holds code of a different holder, add a line of the copyright for that holder below the first line:
-
-```text
-/*
-** SPDX-FileCopyrightText: 2026 <holder>
-** SPDX-FileCopyrightText: 2005-2020 Rich Felker, et al. (musl, MIT)
-**
-** SPDX-License-Identifier: AGPL-3.0-only
-*/
-```
-
-The legal notice gives no path and no description of the file.
-The header of the file comes after the notice, in a comment of its own: `documentation_style.md`, *The header of a file*.
+`code.md`, *The legal notice*, gives its text and its form.
+The header of the file comes after it, in a comment of its own: `documentation_style.md`, *The header of a file*.
 Its text has no indentation and no `** `. The first line and the last line of the text are 79 `=`, with an empty line between them and the text:
 
 ```text
@@ -93,10 +61,7 @@ rows_open   The caller frees the store with rows_close.
 */
 ```
 
-No file says that all rights are reserved. The project holds the text of its license, as published.
-The code of another holder in `third_party/<source>` keeps its license in `third_party/<source>/license`, and `readme.md` names that file.
-
-A file of Python writes each line of the notice after `# `, and an empty line as `#`. A file of Zig writes them after `// `, and an empty line as `//`. It writes the header in the same way, after 1 empty line.
+A file of Zig writes the header after `// ` too, with 1 empty line between the notice and the header.
 
 ### G2 - The separation of the functions
 
@@ -669,14 +634,6 @@ This code breaks the rule:
 ```c
 #define POSITION_FIELDS { float x; float y; }
 ```
-
-## No exception
-
-No file can break a rule, and no setting can excuse a file.
-
-If a rule does not fit a place, look for the case that the rule misses.
-A case that each project can have belongs in the rule: the rule states it, and the check knows it.
-If only that place has it, the code changes.
 
 ## Attribution
 

@@ -1,6 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""test builds the project and runs its cases. With --break, each false variant
+must fail.
+
+changed        The steps that --branches, --leaks and the failing calls share:
+               a changed copy of the code, and a build of it.
+stale_removed  Removes an output that no artifact makes now. Else a case could
+               pass with a program that is gone.
+built_of       Builds only what the chosen cases use. --build builds all.
+"""
 import copy
 import os
 import time

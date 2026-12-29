@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""license checks the text of the license, the notice of each source file, and the
+license of each third party.
+
+published  The bytes are compared with the text of its authors, since 1 changed
+           word makes it a different license.
+RESERVED   Such a sentence says the opposite of each license here.
+faults     If cla.md is there, the readme names it. A project with no such file
+           asks for no signature.
+MARKS      The form of a comment for each kind of source file.
+"""
 import re
 from pathlib import Path
 

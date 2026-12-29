@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""branch_coverage writes a copy of the code that records which branches the cases
+reach.
+
+gets_probes     A file gets probes only if each group that tests it runs. Else
+                the report would blame the groups that run.
+headers_probed  A public header that no source includes gets its probes from
+                the tests that read it.
+probed          2 builds can compile 1 file with different flags. The file then
+                gets the probes of both.
+"""
 from pathlib import Path
 
 from building.syntax_tree_steps import EVERY, each

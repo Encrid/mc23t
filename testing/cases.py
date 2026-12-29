@@ -1,6 +1,19 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""cases reads the files of the cases, and stops at each case that cannot prove
+what it claims.
+
+made_false      Gives the false variant: the case with 1 part made wrong. The
+                claims must then be false.
+flipped_of      Gives the false input to some rows of a table, and the true one
+                to the others.
+masks_of        The bits of the number of a row decide in which runs it is
+                false. So 2 rows differ in 1 run or more.
+had             Tells if the machine has what a case needs. The output names
+                each case that it leaves out.
+ready_cases     Leaves out a case for another system, and writes its name.
+"""
 import os
 import re
 import tomllib

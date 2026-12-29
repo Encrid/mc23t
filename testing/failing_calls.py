@@ -1,6 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""failing_calls makes the call of a system function fail at the place that a case
+states, so a test reaches the code after a failure.
+
+layer         Writes the copy of 1 source. The files of 1 program share 1 count
+              of the calls.
+STATE         A program can change its plan while it runs, for a sweep over all
+              calls.
+WRAP          A failed call never reaches the system, so it takes nothing.
+loader_wrap   A call can come from GetProcAddress or dlsym. The program then
+              gets a function that can fail too.
+"""
 import re
 from pathlib import Path
 

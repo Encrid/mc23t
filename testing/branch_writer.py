@@ -1,6 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""branch_writer writes the probes into the copy of a file.
+
+The first line of the code keeps its number, so a message of the compiler names
+the correct line.
+
+inward   A macro can write a whole function. Each call of it is a function of
+         its own, and __COUNTER__ tells them apart.
+"""
 from testing import code_rewriter, failing_calls
 
 SIDES = {'function': ('function',), 'case': ('case',), 'condition': ('false', 'true')}

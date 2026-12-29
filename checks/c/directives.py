@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""directives checks the preprocessor: the macros, the include guard, the level of
+each directive and the place of each include.
+
+described  A macro for a type and 1 for its text are the case of H5. Both must
+           be there, in a public header.
+is_export  A macro that writes 1 export or 1 import. Another program finds it
+           by its name, so the name comes from the argument.
+is_type    A macro that gives 1 type holds more than 1 `;`, and is no list of
+           statements.
+"""
 import re
 from pathlib import Path
 

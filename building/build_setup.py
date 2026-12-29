@@ -13,14 +13,14 @@ caches_of       Each cache of zig is a whole path, because a step can run in a
 prepared        The configuration and the variables, with no source and no
                 tool. A tool that reads the code of the project needs ready,
                 because a flag can name the folder of a source.
-ready           prepared, then the sources, the tools and the dependencies.
+ready           prepared, then the sources and the tools.
 """
 import os
 import platform
 import shutil
 from pathlib import Path
 
-from building import dependencies, fetch
+from building import fetch
 from building.project_parts import artifacts, check_parts, needed, parts_config
 from building.sanitizers import sanitizer
 from core.folders import HERE, cache_made, caches, local
@@ -76,5 +76,4 @@ def ready(args, here=False):
     config, values = prepared(args, here)
     fetch.sources(config, values, False)
     tools(config, values)
-    dependencies.take(config, values)
     return config, values

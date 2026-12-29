@@ -1,6 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""project_layout checks that each file has a place in the layout, and that each
+needed file is there.
+
+NEEDED     The files that each project has.
+AGREED     Both files or none: the agreement is asked for by its workflow.
+FLOWS      Needed as soon as the project has 1 workflow.
+TOOLS      The folders that only my_toolchain has.
+own        A readme for each part that the project releases apart.
+MADE       A file that a tool made. It is there only by mistake.
+unparsed   A case file that is no TOML tests nothing.
+"""
 import re
 import tomllib
 
@@ -17,7 +28,7 @@ AGREED = ('.github/workflows/cla.yml', 'cla.md')
 PAGE = r'docs/.+\.(?:h|hpp)\.md'
 ALLOWED = (r'cla\.md|license_exception|docs/.+|include/.+\.(?:h|hpp)|include/\.gitkeep|src/.+|tools/.+'
            r'|\.github/workflows/(?:cla|toolchain)\.yml|\.toolchain/config/.+\.toml')
-TOOLS = r'|toolchain\.toml|(?:guidelines|core|syntax|building|checks|testing)/.+|\.toolchain/docs/[^/]+\.md'
+TOOLS = r'|toolchain\.toml|(?:guidelines|core|syntax|building|checks|testing)/.+'
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
 DOTTED = ('.github', '.gitattributes', '.gitignore', '.gitkeep', '.toolchain')
 LOCAL = '.local.toml'

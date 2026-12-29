@@ -34,7 +34,7 @@ WORDS = 'words.local.toml'
 OWN = 'own'
 FREE = ('variables', 'debug', 'targets', 'kinds', 'tools', 'parts', 'module', 'compose', OWN)
 LISTS = ('artifact', 'modules', 'source')
-KEYS = {'project': ('name', 'template', 'license', 'notice', 'targets'),
+KEYS = {'project': ('name', 'license', 'notice', 'targets'),
         'check': ('init', 'refuse', 'retired', 'tags', 'ignore'),
         'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'slow', 'uses', 'refusal',
                  'masks', 'tables', 'no_reason', 'no_inputs'),

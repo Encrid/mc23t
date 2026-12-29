@@ -1,6 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""claims judges the output of a run against what the case claims.
+
+unclaimed  A program that refuses its input can also make a claim false. So a
+           refusal that no claim names is a fault, also of a false variant.
+crashed    A crash proves nothing about a claim, so it never counts as the
+           answer that a false variant must give.
+answered   Gives each row its own verdict. The first row with no answer is the
+           one that ended the program.
+varied     A rule shows for each seed what its generator made. If all are
+           the same, the generator ignores its seed.
+"""
 import re
 from pathlib import Path
 

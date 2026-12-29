@@ -1,7 +1,6 @@
 # Coding style of C++
 
-This page gives the rules that only the C++23 code of a project has.
-`coding_style.md` gives the rules that C and C++ share. A file of C++ obeys both pages.
+C++ obeys this page, `coding_style.md` and `code.md`.
 This page is a work in progress. Its rules can change, and no tool checks it yet.
 
 The goal of the style is code that shows each step that it does.

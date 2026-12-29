@@ -1,6 +1,19 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""resource_leaks counts what the code takes and gives back, in a copy of it.
+
+It needs no tool of the system, so it runs on each target. It can count a
+handle of a library as well as memory.
+
+counted_effects  Reads which function takes and which one gives back. A project
+                 adds its own with [leaks].
+counter_of       A call counts only if its value is not zero, since a call that
+                 failed took nothing.
+tested           The tests count too. A test that frees a block of the code
+                 gives it back.
+report_leaks     realloc with 0 bytes is a fault, since C23 does not define it.
+"""
 import re
 from pathlib import Path
 

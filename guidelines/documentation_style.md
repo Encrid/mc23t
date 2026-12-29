@@ -134,7 +134,7 @@ In a quote, write `<name>` in place of a value, such as `%s` or `{path}`.
 
 ## Each fact in one place
 
-A document states each fact 1 time. Another document cites it: *Citations*.
+A document states each fact 1 time. Another document cites it: *Citations*. The same fact in other words is a copy too.
 The check refuses a run of 8 words or more that 2 documents share.
 
 ## Characters

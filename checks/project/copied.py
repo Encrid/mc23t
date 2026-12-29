@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""copied checks that a copy of a tool is still the text that my_toolchain has.
+
+It goes away when each project pins a commit, since then no project has a copy.
+"""
 import ast
 import hashlib
 

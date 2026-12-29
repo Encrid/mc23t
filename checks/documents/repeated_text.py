@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""repeated_text finds each passage that 2 documents share.
+
+1 fact in 2 places becomes 2 facts after the first change.
+
+sentences_of  A passage stays inside of 1 sentence. Else 2 short sentences
+              that follow each other would look like a copy.
+quoted        A quote in a code span must keep its words, so 2 quotes of
+              different texts are no copy.
+CITATION      A citation points to a fact and does not state it.
+"""
 import collections
 import re
 
@@ -78,19 +88,10 @@ def shared_runs(units_by_file, size):
             if not any(run != other and ' %s ' % run in ' %s ' % other and places <= more for other, more in kept)]
 
 
-def scopes(documents):
-    toolchain = {path: lines for path, lines in documents if path.startswith('.toolchain/')}
-    return [{path: lines for path, lines in documents if path not in toolchain}, toolchain]
-
-
 def main():
     root = arguments().root
     settings = config_of(root)
     documents = simplified_english.documents(root)
-    faults = []
-    for scope in scopes(documents):
-        found = shared_runs({path: sentences_of(lines) for path, lines in scope.items()},
-                            settings['repeated_text']['words'])
-        faults += ['%s: %s' % (', '.join('%s:%d' % place for place in places), run)
-                   for run, places in sorted(found, key=lambda item: item[1])]
-    report(faults, len(documents), 'documents')
+    found = shared_runs({path: sentences_of(lines) for path, lines in documents}, settings['repeated_text']['words'])
+    report(['%s: %s' % (', '.join('%s:%d' % place for place in places), run)
+            for run, places in sorted(found, key=lambda item: item[1])], len(documents), 'documents')

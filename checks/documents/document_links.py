@@ -1,6 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""document_links checks that each file and each heading that a document or a
+header names is there.
+
+FOLDERS     Only a path that starts with a folder of the layout is checked. A
+            path in the build folder is there only after a build.
+OF_MACHINE  git ignores such a file, so a new clone does not have it.
+meant       A name with no folder is first the file beside the document, so a
+            folder of pages stays correct in another place.
+blank       Puts spaces in place of a text. The line of a fault then stays
+            its line in the file.
+"""
 import re
 
 from core.arguments import arguments

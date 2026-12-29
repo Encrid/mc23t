@@ -1,6 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""branch_probes finds each place in a syntax tree that needs a probe: a
+condition, a label or a function.
+
+DECIDED      A condition that the build decides gets no probe, since no case
+             can change it.
+UNMEASURED   A constant part never runs, so nothing in it is a branch.
+is_logical   The parts of && and || count, and not the whole.
+"""
 from syntax.c.syntax_tree import is_macro, project_path
 from testing import fault_switches
 

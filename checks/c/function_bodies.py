@@ -1,6 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""function_bodies checks what stands inside of a function: its length, its
+levels, its loops, its lines and its assertions.
+
+Walk              Goes through the text 1 time, and knows the block of each
+                  statement. An else if is no new level.
+check_bound       It refuses a loop that states no end. That a stated end is
+                  reached, only a person can tell.
+check_assertions  An assertion that changes a value does so only in the build
+                  that keeps it, so the 2 builds differ.
+REQUIRE           A joined condition hides which part was false.
+"""
 import re
 
 from checks.c.declarations import check_parameters, is_callback

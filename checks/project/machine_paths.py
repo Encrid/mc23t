@@ -1,6 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""machine_paths refuses a path of 1 machine in each file.
+
+It tells other readers nothing, and it can tell them the name of a user.
+
+DRIVE  2 names must follow a backslash. Else an escape such as `:\n` would look
+       like a path.
+ROOTS  A part of an address of the web is no path, so the character before it
+       decides.
+SHARE  A string of code writes 2 backslashes for 1, and a string in a string
+       writes 4.
+"""
 import re
 
 from core.arguments import arguments

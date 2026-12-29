@@ -1,6 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""environment_variables checks that no test reads a variable of the environment.
+
+Such an input is in no case, so the result depends on the machine.
+
+C_READS   Each function that reads one, whatever its argument is, since a
+          program can compute the name.
+PY_READS  A copy of all variables for a child is no read.
+"""
 import re
 
 from core.arguments import arguments

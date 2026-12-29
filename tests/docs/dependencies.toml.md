@@ -9,7 +9,7 @@ A list holds the key `package` or not, at times `version`, and 1 to 3 files with
 At times a folder or a list is not there. An `[[agree]]` compares the key `package` of some of the dependencies, with a length from 3 to 6.
 The forced project has 2 dependencies, with the packages `alpha` and `alphabet`, and a length of 4 or 5. Its third dependency is optional, and its folder has no list.
 
-The rule: `take` writes the lines of `.toolchain/docs/dependencies.py.md`, *take*, and sets the variable of each dependency that it reads to its `into` folder.
+The rule: `take` writes the lines of `building/dependencies.py`, and sets the variable of each dependency that it reads to its `into` folder.
 When it stops, it gives the text of the first fault, in the order of the steps, and writes no copy. Else it writes each copy that is not there with its digest, and no other copy. Each copy holds the data of its file in the folder of the dependency, also for a made dependency.
 For each mode, it writes `seed <n>: the dependencies: <fault>` for each project that breaks the rule. Then it writes `the reach of <kind>: <n>`, the count of the projects of each kind, and `the dependencies: <n> seeds, <n> fail`. It also writes the line `inputs:`.
 A row claims 0 faults, and a reach of 1 or more for the kind of its part. Thus a cut that the seeds do not reach fails its row too.

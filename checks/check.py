@@ -1,6 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""check runs each check, and tells which ones failed.
+
+A check that fails does not stop the others, so 1 run shows all faults.
+
+TOOLS  Each check, in the order of its run. The cheap ones come first.
+main   Runs github_settings only with --remote, since it needs gh and a login.
+"""
 import subprocess
 
 from core.arguments import arguments

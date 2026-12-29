@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""forbidden_text refuses what no file can hold. That is a character that is not
+ASCII, a comment where none is allowed, and what the project itself refuses.
+
+python         The first text of a file is its header. Any other string that
+               stands alone is a comment with a different form.
+QUOTED         A # in a string starts no comment.
+retired        A word that the project no longer uses. It reads the tests too.
+refused_calls  The names can come from a file of a dependency, for example the
+               functions that it does not have.
+"""
 import ast
 import io
 import re

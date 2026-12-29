@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""older_spellings holds each older spelling of C and the form of C23 for it.
+
+OLDER  The table of the rules N1 to N13. The check reads the directives too,
+       and no comment and no string.
+"""
 import re
 
 OLDER = {

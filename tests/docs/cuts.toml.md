@@ -1,6 +1,6 @@
 # tests/cases/cuts.toml
 
-The group `cuts` checks the branches that `--branches` leaves out because of a cut: `.toolchain/docs/fault_switches.py.md`.
+The group `cuts` checks the branches that `--branches` leaves out because of a cut: `testing/fault_switches.py`.
 Its case is a table. It runs `cut_rule.py` of `tests/data/cuts`, and the program answers each row.
 
 The program writes a project with 2 headers of variables and 1 source. Only `src/named.h` is a file of `[branch_coverage] cuts`.

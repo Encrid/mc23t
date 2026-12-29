@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""code_rewriter makes a changed copy of the code for a run that counts, fails or
+measures calls.
+
+settled    Moves only the files that changed. zig sees a new file as a change,
+           also if its bytes are the same.
+placing    Gives a function a new name after the last #include, so no header
+           sees it.
+POINTER    A library can load its calls at the start, and keeps each one in a
+           variable. Such a variable counts as the function.
+signed     Copies the types as the declaration spells them, so a typedef keeps
+           its meaning on each target.
+"""
 import hashlib
 import json
 import os
