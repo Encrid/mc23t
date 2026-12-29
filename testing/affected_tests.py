@@ -75,7 +75,7 @@ def failed_only(root, path, into):
     tables = versions(root, path, into) if path.startswith(CONFIG) else None
     if not tables:
         return None
-    calls = [table['failing_calls'].pop('calls', None) if isinstance(table.get('failing_calls'), dict) else None
+    calls = [table['fail'].pop('calls', None) if isinstance(table.get('fail'), dict) else None
              for table in tables]
     if tables[0] != tables[1] or not all(isinstance(one, dict) for one in calls):
         return None

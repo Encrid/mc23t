@@ -137,7 +137,7 @@ def tallied(args):
     where = config.get('test', {}).get('cases', 'tests/cases')
     cases = [(case['name'], '%s/%s.toml' % (where, group), folder / group / ('%d.leaks' % index))
              for group, listed in groups for index, case in enumerate(listed)]
-    excepted = scoped_exemptions(args, config.get('resource_leaks', {}).get('exception', []), 'path', [file for _, file,
+    excepted = scoped_exemptions(args, config.get('leaks', {}).get('exception', []), 'path', [file for _, file,
                                                                                                        _ in cases])
     try:
         resource_leaks.report_leaks(paths, kinds, cases, excepted, values['system'])

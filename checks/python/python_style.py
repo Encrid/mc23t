@@ -52,7 +52,7 @@ def imports_of(tree):
         elif is_system_test(node) and all(isinstance(one, (ast.Import, ast.ImportFrom))
                                           for one in node.body + node.orelse):
             top.update(node.body + node.orelse)
-        else:
+        elif node is not tree.body[0] or not ast.get_docstring(tree):
             code = True
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)) and node not in top:

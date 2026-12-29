@@ -66,10 +66,10 @@ The base is the commit that `shared.base` gives for the branch.
 The file gives its groups as each other file of the toolchain does when the project is not a repository of its own.
 It does the same when git does not give the base, or the file at the base.
 
-The layer of the failed calls wraps each call of a function that a table `[failing_calls.calls]` names: `.toolchain/docs/failing_calls.py.md`.
+The layer of the failed calls wraps each call of a function that a table `[fail.calls]` names: `.toolchain/docs/failing_calls.py.md`.
 A change of 1 entry acts only on the code that calls that function.
 A changed function is an entry that is added, removed, or given another value.
-A config file can differ from its form at the base only in its table `[failing_calls.calls]`.
+A config file can differ from its form at the base only in its table `[fail.calls]`.
 Then it gives only those of its groups that test a file that names a changed function.
 
 `git grep` finds these files, as whole words, in the tracked files and in the new files that git does not ignore.
@@ -112,7 +112,7 @@ A project with no case group gives nothing.
 | `versions(root, path, into)` | Gives the tables of a file at the base and now. It gives `None` out of a repository of its own, with no file at the base, or with a form that is no TOML. |
 | `deleted(root, path, into)` | Tells if a path is not there, and git gives it at the base: the branch deletes it. |
 | `checked_only(root, into)` | Tells if `.toolchain/project.toml` differs from its form at the base only in the tables `[check]`, `[repeated_text]`, `[simplified_english]` and `[style]`. |
-| `failed_only(root, path, into)` | Gives the sorted names of the changed entries of `[failing_calls.calls]` of a config file, or `None` if the file differs in any other place. |
+| `failed_only(root, path, into)` | Gives the sorted names of the changed entries of `[fail.calls]` of a config file, or `None` if the file differs in any other place. |
 | `calling(root, names)` | Gives each file out of `.toolchain/config` that names one of the functions as a whole word. |
 | `git(root, *argv)` | Runs git in the project, and gives its output, or `None` if git fails. |
 | `part_of_path(settings, root, path)` | Gives the part of one path, or `None`. |

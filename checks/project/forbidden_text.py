@@ -22,9 +22,10 @@ def python(text):
     found = [(token.start[0], 'a comment') for token in tokenize.generate_tokens(io.StringIO(text).readline)
               if token.type == tokenize.COMMENT and token.start[0] > last]
     tree = ast.parse(text)
+    header = tree.body[0] if ast.get_docstring(tree) else None
     return found + [(node.lineno, 'a string statement') for node in ast.walk(tree)
-                                  if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
-                                  and isinstance(node.value.value, str)]
+                    if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+                    and isinstance(node.value.value, str) and node is not header]
 
 
 def faults(path, data, unicode):

@@ -1,23 +1,23 @@
-[resource_leaks]
+[leaks]
 memory = ["grab"]
 
-[resource_leaks.pairs]
+[leaks.pairs]
 box_open = "box_close"
 handle_open = "handle_close"
 open_thing = "close_thing"
 
-[resource_leaks.kinds.note]
+[leaks.kinds.note]
 takes = { note_new = "result", part_new = "result" }
 gives = { note_delete = "1", refuse = "result", pool_refuse = "result" }
 
-[resource_leaks.kinds.part]
+[leaks.kinds.part]
 takes = { part_new = "*2", sheet_fill = "*2.part", sheet_make = "result.part", part_got = "2" }
 gives = { part_delete = "1" }
 
-[resource_leaks.kinds.ticket]
+[leaks.kinds.ticket]
 takes = { ticket_make = "result" }
 gives = { ticket_drop = "1" }
 
-[resource_leaks.kinds.text]
+[leaks.kinds.text]
 takes = { text_fill = "*1" }
 gives = { text_delete = "*1", text_join = ["*1", "*2"] }

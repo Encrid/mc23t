@@ -11,12 +11,12 @@ A test source gets no layer of `fail`: `.toolchain/docs/failing_calls.py.md`.
 Each resource has a kind. Functions of the code take a resource of a kind, and functions give it back.
 
 - The kind `memory`: `malloc`, `calloc`, `aligned_alloc`, `strdup` and `strndup` take it, `free` gives it back, and `realloc` changes a block of it.
-- Each function of `[resource_leaks] memory` also takes memory, for example a function of a different project whose result the code frees.
-- Each pair of `[resource_leaks.pairs]` is a kind, with the name of the function that takes it.
-- Each table `[resource_leaks.kinds.<kind>]` is a kind. Its `takes` and `gives` name the functions that take and give back a resource of the kind, each at a place: *The places*.
-- `[resource_leaks] with` names more files, which add `memory`, `pairs` and `kinds`, for example a file of a package.
+- Each function of `[leaks] memory` also takes memory, for example a function of a different project whose result the code frees.
+- Each pair of `[leaks.pairs]` is a kind, with the name of the function that takes it.
+- Each table `[leaks.kinds.<kind>]` is a kind. Its `takes` and `gives` name the functions that take and give back a resource of the kind, each at a place: *The places*.
+- `[leaks] with` names more files, which add `memory`, `pairs` and `kinds`, for example a file of a package.
 
-`.toolchain/docs/project.toml.md`, *[resource_leaks]*, gives the keys.
+`.toolchain/docs/project.toml.md`, *[leaks]*, gives the keys.
 A function that takes a resource of a pair gives a pointer. The function that gives it back gets that pointer as its first argument. A qualifier after the pointer, such as `restrict` or `const`, changes nothing.
 A `typedef` of a pointer is a pointer, for example `typedef struct instance *instance_t`.
 
@@ -26,7 +26,7 @@ The value of a take of `memory` or of a pair is its result, and the value of a g
 `realloc` adds 1 when its pointer is null and its result is not null.
 `realloc` with 0 bytes is a fault, because C23 does not define it.
 
-A pair of `[resource_leaks.pairs]` also counts the calls through pointer variables of those names: `.toolchain/docs/code_rewriter.py.md`, *The pointer variables*.
+A pair of `[leaks.pairs]` also counts the calls through pointer variables of those names: `.toolchain/docs/code_rewriter.py.md`, *The pointer variables*.
 
 ## The places
 
@@ -50,11 +50,11 @@ For example, a library writes a new texture into the field `texture` of the stru
 Another library calls a function of the module with a new adapter as argument 2:
 
 ```toml
-[resource_leaks.kinds.texture]
+[leaks.kinds.texture]
 takes = { frame_get = "*2.texture" }
 gives = { texture_release = "1" }
 
-[resource_leaks.kinds.adapter]
+[leaks.kinds.adapter]
 takes = { adapter_got = "2" }
 gives = { adapter_release = "1" }
 ```
@@ -106,9 +106,9 @@ The file has no writer. The host of the module writes the line of each chunk at 
 - `<name> gives no result`
 - `<name> has no argument <n>`
 - `<name> does not get a pointer as argument <n>`
-- `[resource_leaks] with: <file> is not there`
-- `[resource_leaks.kinds.<kind>]: <name> cannot take at <place>`, or `cannot give back at <place>`
-- `[resource_leaks.kinds.<kind>]: a kind has no key <key>`
+- `[leaks] with: <file> is not there`
+- `[leaks.kinds.<kind>]: <name> cannot take at <place>`, or `cannot give back at <place>`
+- `[leaks.kinds.<kind>]: a kind has no key <key>`
 
 `code_rewriter.signed` can stop `counted` too: `.toolchain/docs/code_rewriter.py.md`, *The rename*.
 
@@ -129,7 +129,7 @@ A line whose counts do not fit the kinds stops the report: `<file>: a line of <p
 
 ## Exemptions
 
-`[[resource_leaks.exception]]` marks a resource that a case keeps by design. Its rule is `leaks`.
+`[[leaks.exception]]` marks a resource that a case keeps by design. Its rule is `leaks`.
 Each exemption names the file of the cases in `path`, and a `kind`, and states a `why`. A `case` names one case of the file, and can contain `*`.
 An exemption can also name a `system`. Then the exemption is used and checked on that system alone.
 
@@ -145,7 +145,7 @@ An exemption that excuses no kept resource is a fault, so a case that gives the 
 - Code before the last `#include` of a file is not counted.
 - A function of a header that calls a counted function is not counted.
 - The code of `tests`, of a different project and of a third party is not counted. If it frees memory that counted code took, the case keeps it.
-- If code that is not counted takes memory that counted code frees, the case gives back memory that it did not take. A name in `[resource_leaks] memory` counts that take.
+- If code that is not counted takes memory that counted code frees, the case gives back memory that it did not take. A name in `[leaks] memory` counts that take.
 - A thread that runs after the exit of the program can change a count after its file wrote its line.
 - A resource whose value of failure is not 0, for example -1, does not fit a kind.
 - A resource that moves by an assignment, for example into an element of an array, is not counted.
@@ -158,8 +158,8 @@ An exemption that excuses no kept resource is a fault, so a case that gives the 
 
 | Function | Result |
 | --- | --- |
-| `counted_effects(config, values)` | Gives the effects of each counted function, and the list of the kinds. An effect is a role, a kind, a place, and whether the function must fit a pointer. It reads the files of `[resource_leaks] with`. |
-| `kinded(names, kind, acts)` | Adds the effects of one table `[resource_leaks.kinds.<kind>]` to `names`. It stops on a key or a place that does not fit. |
+| `counted_effects(config, values)` | Gives the effects of each counted function, and the list of the kinds. An effect is a role, a kind, a place, and whether the function must fit a pointer. It reads the files of `[leaks] with`. |
+| `kinded(names, kind, acts)` | Adds the effects of one table `[leaks.kinds.<kind>]` to `names`. It stops on a key or a place that does not fit. |
 | `fitted(name, effects, returned, parameters)` | Stops if a place of a function does not fit its declaration. |
 | `tested(effect, kinds)` | Gives the line that counts one effect, when its value is not zero. |
 | `counter_of(name, effects, kinds, declaration)` | Gives the `static` function that counts the calls of a function. |

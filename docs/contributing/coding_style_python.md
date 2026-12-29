@@ -55,7 +55,7 @@ A person checks that the name tells the result in a review.
 The name of the file of a tool tells its job, for example `repeated_text.py`.
 A table of one tool takes the name of that tool, such as `[repeated_text]`, `[simplified_english]` and `[commit_messages]`.
 A table of exceptions takes the name of its tool, and its rule is that name: `[[repeated_text.exception]]` and `repeats`.
-`branch_coverage.py` and `resource_leaks.py` follow this form. `test.py` also reads `[branches]` and `[resource_leaks]`, since it runs these two tools.
+`branch_coverage.py` and `resource_leaks.py` follow this form. `test.py` also reads `[branches]` and `[leaks]`, since it runs these two tools.
 
 The tools that check the rules of a coding guide keep their exceptions in `[[style.exception]]`. Each exception names a rule of the guide.
 `style.py` and `call_graph.py` check `docs/contributing/coding_style.md`, and an exception names a rule such as A4. `style.py` reads `[style]`.

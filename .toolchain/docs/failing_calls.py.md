@@ -7,14 +7,14 @@
 `failing_calls` gives the functions that can fail, each with its failure value.
 `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup` and `strndup` are always in the list, with the value `nullptr`.
 The two loaders `GetProcAddress` and `dlsym` are always in the list too, with `nullptr`.
-`[failing_calls.calls]` adds more functions, and each file of `[failing_calls] with` adds more: `.toolchain/docs/project.toml.md`, *[failing_calls]*.
+`[fail.calls]` adds more functions, and each file of `[fail] with` adds more: `.toolchain/docs/project.toml.md`, *[fail]*.
 A failure value is a text of C, for example `nullptr`, `-1` or `false`. Each file that calls the function must compile it.
 
 A function with no result has the empty text as its value. No case can make it fail, and a case can hold it or wait for it: *The hold*.
 
-Each function is in the list one time. `failing_calls` stops if a table names a function of the list again: `[failing_calls.calls] lists <name> two times`.
+Each function is in the list one time. `failing_calls` stops if a table names a function of the list again: `[fail.calls] lists <name> two times`.
 
-`fail` of a case also fails a call through a pointer variable that `[failing_calls.calls]` lists: `.toolchain/docs/code_rewriter.py.md`, *The pointer variables*.
+`fail` of a case also fails a call through a pointer variable that `[fail.calls]` lists: `.toolchain/docs/code_rewriter.py.md`, *The pointer variables*.
 
 ## The layer
 
@@ -38,11 +38,11 @@ The constructor reads `C23_FAIL` if the text of the file holds 1 of the names.
 A run with `--part` also builds the layer for each part that a chosen case names in `fail_parts`.
 `test.py` gives the variables to the command of the case: `.toolchain/docs/test.py.md`, *A case*.
 
-`layer` stops if a listed function that a file uses has no result and a value: `<name> gives no result, so its value in [failing_calls.calls] is the empty text`.
-It stops if such a function has a result and the empty text: `<name> gives a result, so its value in [failing_calls.calls] is not the empty text`.
+`layer` stops if a listed function that a file uses has no result and a value: `<name> gives no result, so its value in [fail.calls] is the empty text`.
+It stops if such a function has a result and the empty text: `<name> gives a result, so its value in [fail.calls] is not the empty text`.
 It stops if the path of the file holds a space: `<path> holds a space, and the layer names each file in a key of C23_FAIL`.
 It also stops where `signed` of `code_rewriter.py` stops: `.toolchain/docs/code_rewriter.py.md`, *The rename*.
-`failing_calls` stops if a file of `[failing_calls] with` is not there: `[failing_calls] with: <file> is not there`.
+`failing_calls` stops if a file of `[fail] with` is not there: `[fail] with: <file> is not there`.
 
 ## The turn
 
@@ -101,7 +101,7 @@ For each loaded call, the layer adds to the end of the file:
 
 The function of the new name of the loader counts as always, then calls the loader.
 If the name is a loaded call, it keeps the pointer, and gives the stand-in in its place.
-Thus `fail = { socket = 1 }` fails the first call of `socket` through its pointer, with the value of `[failing_calls.calls]`.
+Thus `fail = { socket = 1 }` fails the first call of `socket` through its pointer, with the value of `[fail.calls]`.
 A loaded call that no case states calls its function as always.
 
 ## The runs
@@ -127,7 +127,7 @@ A loaded call that no case states calls its function as always.
 
 | Function | Result |
 | --- | --- |
-| `failing_calls(config, values)` | Gives each function that can fail, with its failure value. It reads the files of `[failing_calls] with`. |
+| `failing_calls(config, values)` | Gives each function that can fail, with its failure value. It reads the files of `[fail] with`. |
 | `loaded_calls(calls, used, source, declared)` | Gives the loaded calls of a file: the listed functions that the text `source` names, and that the file does not call. |
 | `layered(text, outer)` | Gives the bytes of a file with its layer: the block at its byte, and the end after the text. |
 | `layer(text, used, declared, calls, parts)` | Gives the layer of a file: the byte where its block starts, the block, and the end of the file. `used` names the functions of `calls` that the file uses, and `declared` gives their declarations. `parts` names the parts of the file. |

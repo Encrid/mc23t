@@ -2,7 +2,7 @@
 
 `.toolchain/project.toml` holds `[project]`, `[test]` and `[ci]`.
 The other values are in the files of `.toolchain/config`, one file for each concern.
-The files are `artifacts.toml`, `modules.toml`, `targets.toml`, `kinds.toml`, `sources.toml`, `variables.toml`, `package.toml`, `checks.toml`, `resource_leaks.toml`, `failing_calls.toml` and `build.toml`.
+The files are `artifacts.toml`, `modules.toml`, `targets.toml`, `kinds.toml`, `sources.toml`, `variables.toml`, `package.toml`, `checks.toml`, `leaks.toml`, `fail.toml` and `build.toml`.
 zig, the compiler flags and the limits of the style are in `toolchain.toml`.
 The tools read every file as one configuration.
 
@@ -503,7 +503,7 @@ Each exception has the 3 keys `rule`, `path` and `why`. A table can take more ke
 | `[[style.exception]]` | A rule of `docs/contributing/coding_style.md`, for example `F4`. | A file of C. It can end with `:` and the name of a function. | None. |
 | `[[repeated_text.exception]]` | `repeats`: `docs/contributing/documentation_style.md`, *Each fact in one place*. | The documents that can share passages. | None. |
 | `[[branch_coverage.exception]]` | `branches`: `docs/contributing/tests.md`, *The branches*. | A file of `src` or `include`. | `line`, `col` and `side` name the branch. With the side `macro` and no `line` or `col`, it names each branch of the file in a macro. With the side `file`, it names the file itself. `system` and `may_reach` are optional. |
-| `[[resource_leaks.exception]]` | `leaks`: `docs/contributing/tests.md`, *The leaks*. | A file of cases. | `kind` names the kind of the resource. `case` and `system` are optional. |
+| `[[leaks.exception]]` | `leaks`: `docs/contributing/tests.md`, *The leaks*. | A file of cases. | `kind` names the kind of the resource. `case` and `system` are optional. |
 | `[[environment_variables.exception]]` | `environment`: `docs/contributing/tests.md`, *The environment*. | A file of `tests` that reads a variable, or a file that sets one. | `sets` lists the variables that the file sets. With no `sets`, the exception is for the reads. |
 
 | Key | Value |
@@ -546,8 +546,8 @@ col = 9
 side = "true"
 why = "A wasm32 memory holds at most 65536 pages, which is the reserve, so a grow never exceeds it."
 
-[[resource_leaks.exception]]
-rule = "resource_leaks"
+[[leaks.exception]]
+rule = "leaks"
 path = "tests/cases/os.toml"
 case = "a library with no unload stays open"
 kind = "os_lib_open"
@@ -594,25 +594,25 @@ Run `python project.py environment_variables`. It names each read and each set t
 
 If the project has no such file, the run ends with `.toolchain/project.toml: [branch_coverage] cuts names no file: <file>`.
 
-## [resource_leaks]
+## [leaks]
 
-`[resource_leaks]` names the functions that `test --leaks` counts, in addition to `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup` and `free`.
-A project writes it in `resource_leaks.toml` of `.toolchain/config`.
+`[leaks]` names the functions that `test --leaks` counts, in addition to `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup` and `free`.
+A project writes it in `leaks.toml` of `.toolchain/config`.
 
 | Key | Value |
 | --- | --- |
 | `memory` | The functions that take memory, which the code gives back with `free`. |
 | `pairs` | A table: each key is a function that takes a resource, and its value is the function that gives it back. |
 | `kinds` | A table of kinds. Each kind has `takes` and `gives`: tables from the name of a function to a place, or to a list of places. |
-| `with` | The files that give more `memory`, `pairs` and `kinds`, each in a table `[resource_leaks]`. The variables of the build are replaced in each path. |
+| `with` | The files that give more `memory`, `pairs` and `kinds`, each in a table `[leaks]`. The variables of the build are replaced in each path. |
 
 For example:
 
 ```toml
-[resource_leaks]
+[leaks]
 memory = ["os_path_whole"]
 
-[resource_leaks.pairs]
+[leaks.pairs]
 os_reserve = "os_release"
 os_lib_open = "os_lib_close"
 ```
@@ -620,7 +620,7 @@ os_lib_open = "os_lib_close"
 A kind names its functions at their places, for example a module that a call writes through its fourth argument:
 
 ```toml
-[resource_leaks.kinds.wasmtime_module]
+[leaks.kinds.wasmtime_module]
 takes = { wasmtime_module_new = "*4" }
 gives = { wasmtime_module_delete = "1" }
 ```
@@ -628,23 +628,23 @@ gives = { wasmtime_module_delete = "1" }
 A project that uses a package can name the file of the package: `with = ["{package}/leaks.toml"]`.
 `.toolchain/docs/resource_leaks.py.md` tells what a function of a pair must give and get. `.toolchain/docs/resource_leaks.py.md`, *The places*, tells the places of a kind.
 
-## [failing_calls]
+## [fail]
 
-`[failing_calls]` names the functions that a case can make fail, in addition to `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup` and `strndup`: `docs/contributing/tests.md`, *Failed calls*.
-A project writes it in `failing_calls.toml` of `.toolchain/config`.
+`[fail]` names the functions that a case can make fail, in addition to `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup` and `strndup`: `docs/contributing/tests.md`, *Failed calls*.
+A project writes it in `fail.toml` of `.toolchain/config`.
 
 | Key | Value |
 | --- | --- |
 | `calls` | A table: each key is a function, and its value is the value that a failed call gives, as a text of C. `.toolchain/docs/failing_calls.py.md`, *The calls*, tells the value of a `void` function. |
-| `with` | The files that give more `calls`, each in a table `[failing_calls]`. A path can hold the variables of the build. |
+| `with` | The files that give more `calls`, each in a table `[fail]`. A path can hold the variables of the build. |
 
 For example, a project names two functions of a different project, and the file of a package:
 
 ```toml
-[failing_calls]
+[fail]
 with = ["{package}/fail.toml"]
 
-[failing_calls.calls]
+[fail.calls]
 os_commit = "-1"
 os_lib_open = "nullptr"
 ```

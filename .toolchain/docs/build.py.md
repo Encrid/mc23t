@@ -240,7 +240,7 @@ The message is `<file> is not there, and <name> is linked with it`.
 An artifact that is not linked gives no file. `graphed` writes `compiled, not linked: <name>: <file> is not there` for it.
 
 Before it builds, `made` stops if 2 artifacts make the same file: `the artifacts <name> of <part>, ... make the same file <path>`.
-It allows 2 artifacts of 2 parts to make the same file only when neither is a test artifact. Each part is packed apart, so each package holds its own file, for example `resource_leaks.toml`.
+It allows 2 artifacts of 2 parts to make the same file only when neither is a test artifact. Each part is packed apart, so each package holds its own file, for example `leaks.toml`.
 
 ## The inputs
 

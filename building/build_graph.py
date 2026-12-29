@@ -31,8 +31,8 @@ def compile_steps(kind, mine, inputs, index, values, root, memo):
         argv = sanitized(expanded(kind['each']['run'], dict(marks, include=include, defines=defines)), values)
         steps.append({'name': 'c%d_%d' % (index, number), 'program': argv[0], 'cwd': root.as_posix(),
                       'args': [marked(item, source, names[number]) for item in argv[1:]]})
-        objects.append(arg('made', 'c%d_%d' % (index, number)))
-    return steps, objects
+        objects.append('c%d_%d' % (index, number))
+    return steps, [arg('list', ' '.join(objects))] if objects else []
 
 
 def own_modules():

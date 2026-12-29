@@ -130,7 +130,7 @@
 | `options()` | Reads the options of the command `test`, with `arguments` of `shared.py`. `-k` can come more than 1 time. |
 | `main()` | Runs the command `test`. |
 | `case_checked(case, path, config)` | Stops if a case has a key that is not known, no claim, no false variant, or a wrong `process` or `fail_parts`. |
-| `case_needs_checked(case, path, calls, values, systems)` | Stops if a case makes a call fail that `[failing_calls.calls]` does not list, or states a wrong `hold`, `needs` or `systems`. |
+| `case_needs_checked(case, path, calls, values, systems)` | Stops if a case makes a call fail that `[fail.calls]` does not list, or states a wrong `hold`, `needs` or `systems`. |
 | `ready_cases(config, values, group, cases)` | Gives the cases of a group that run on this machine, and writes the cases that it leaves out. |
 | `group_results(group, mine, broken, lists)` | Waits for each case of a group, adds its time, its output and its wrong names to `lists`, and writes the line of the group. |
 | `built_of(args)` | Gives the configuration, the variables and the built artifacts, as steps 1 to 4 of *main* tell. |
@@ -209,7 +209,7 @@ A file with no case gives no group.
 - has no false variant: `<path>: the case <name> has no false variant`,
 - states a `process` that is no reason: `<path>: the case <name> states the process <word>, and a process is status, signal, helper, command, state, script`,
 - states the process `script` with no key `script` and no key `stdin`: `<path>: the case <name> states the process script, and it has no script and no stdin`,
-- states a call in `fail`, also in its false variant, that `failing_calls` of `failing_calls.py` does not give: `<path>: the case <name> makes <call> fail, and [failing_calls.calls] does not list it`,
+- states a call in `fail`, also in its false variant, that `failing_calls` of `failing_calls.py` does not give: `<path>: the case <name> makes <call> fail, and [fail.calls] does not list it`,
 - states such a call whose value is the empty text: `<path>: the case <name> makes <call> fail, and <call> gives no result, so no case can make it fail`,
 - states a `hold` that `hold_checked` refuses, also in its false variant: *The hold*,
 - states `seeds` that is not a list of 1 or more whole numbers from 0 to 2^63 - 1: `<path>: the case <name> states seeds, and seeds is a list of 1 or more whole numbers from 0 to 2^63 - 1`,
@@ -295,9 +295,9 @@ The key `hold` of a case is a table with exactly 5 keys:
 | Key | Value |
 | --- | --- |
 | `file` | The C file of the project, from its root, whose call waits. |
-| `call` | The function whose call waits. `[failing_calls.calls]` lists it. |
+| `call` | The function whose call waits. `[fail.calls]` lists it. |
 | `at` | The number of the call in `file` that waits, 1 or more. |
-| `until` | The function whose calls release the wait, in any file of the layer. `[failing_calls.calls]` lists it. |
+| `until` | The function whose calls release the wait, in any file of the layer. `[fail.calls]` lists it. |
 | `times` | The count of the calls of `until` that releases the wait, 1 or more. |
 
 `file`, `call` and `until` can hold variables, for example a value of the target: `docs/contributing/tests.md`, *Variables*. So 1 case can hold a different file or call on each system. `hold_checked` checks the texts after it replaces the variables.
@@ -305,7 +305,7 @@ The key `hold` of a case is a table with exactly 5 keys:
 `hold_checked` stops `test` with the file and the name of the case if:
 
 - the hold has another set of keys: `the case <name> states hold, and a hold has exactly the keys file, call, at, until and times`,
-- `call` or `until` is not listed: `the case <name> holds at <key> <function>, and [failing_calls.calls] does not list it`,
+- `call` or `until` is not listed: `the case <name> holds at <key> <function>, and [fail.calls] does not list it`,
 - `file` is not a C file of the project, or holds a space: `the case <name> holds in <file>, and the file of a hold is a C file of the project`,
 - `at` or `times` is not a count of 1 or more: `the case <name> states the hold <key> <value>, and it is a count of 1 or more`.
 

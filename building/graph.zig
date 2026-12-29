@@ -32,6 +32,14 @@ pub fn build(b: *std.Build) void {
             } else if (std.mem.eql(u8, kind, "folder")) {
                 run.addPrefixedDirectoryArg(prefix, made.get(value).?.dirname());
                 run.addFileInput(made.get(value).?);
+            } else if (std.mem.eql(u8, kind, "list")) {
+                const paths = b.addOptions();
+                var names = std.mem.tokenizeScalar(u8, value, ' ');
+                while (names.next()) |one| {
+                    paths.addOptionPath(one, made.get(one).?);
+                    run.addFileInput(made.get(one).?);
+                }
+                run.addFileArg(paths.getOutput());
             } else if (std.mem.eql(u8, kind, "output")) {
                 made.put(name, run.addPrefixedOutputFileArg(prefix, value)) catch @panic("out of memory");
             } else if (std.mem.eql(u8, kind, "deps")) {

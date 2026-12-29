@@ -11,6 +11,7 @@ from checks.c.line_layout import check_lines
 from checks.c.older_spellings import OLDER, check_older
 from core import check_exceptions
 from core.arguments import arguments
+from core.headers import header_of
 from core.report import report
 from core.settings import config_of
 from syntax.c.c_source import Source, TYPED_POINTER, c_files, file_scope
@@ -23,9 +24,10 @@ CHECKED = re.compile(r'[a-z]+(?:-[A-Za-z0-9_.]+)+\Z')
 
 
 def check_layout(src, functions):
-    for start, end, _ in src.comments[1 if src.text.startswith('/*') else 0:]:
+    known = (src.text.startswith('/*') and 1) + (header_of(src.path, src.text) is not None)
+    for start, end, _ in src.comments[known:]:
         near = [f.name for f in functions if src.line_of(f.start) - 1 <= end and start <= src.line_of(f.close_at)]
-        src.say('F6', start, 'a comment that is not the legal notice', near[0] if near else None)
+        src.say('F6', start, 'a comment that is not the legal notice or the header', near[0] if near else None)
     if len(functions) > src.limits['functions']:
         src.say('O3', src.line_of(functions[src.limits['functions']].start),
                 'the file has %d functions, and %d is the most' % (len(functions), src.limits['functions']))

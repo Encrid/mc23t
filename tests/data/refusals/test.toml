@@ -254,7 +254,7 @@ args = ["--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = ["tests/data/test/refusal/project.toml"], "{case}/tests/cases" = ["tests/data/test/refused_empty.toml"] }
 right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/refused_empty.toml"] } }
 
-["a call that [failing_calls.calls] does not list"]
+["a call that [fail.calls] does not list"]
 args = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--set", "listed=tests/no_door.toml"]
 right = { "args" = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"] }
 
@@ -262,7 +262,7 @@ right = { "args" = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/
 args = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--set", "listed=tests/twice.toml"]
 right = { "args" = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"] }
 
-["a file of [failing_calls] with that is not there"]
+["a file of [fail] with that is not there"]
 args = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--set", "listed=tests/none.toml"]
 right = { "args" = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"] }
 
@@ -289,7 +289,7 @@ args = ["--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/src/posix" = ["tests/data/fail/held/src/posix/thread.c"], "{case}/src/windows" = ["tests/data/fail/held/src/windows/thread.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/keys.toml"] }
 right = { "folders" = { "{case}/tests/cases" = ["tests/data/fail/held/wrong/refused.toml"] } }
 
-["a hold of a call that [failing_calls.calls] does not list is refused"]
+["a hold of a call that [fail.calls] does not list is refused"]
 args = ["--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/src/posix" = ["tests/data/fail/held/src/posix/thread.c"], "{case}/src/windows" = ["tests/data/fail/held/src/windows/thread.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/unlisted.toml"] }
 right = { "folders" = { "{case}/tests/cases" = ["tests/data/fail/held/wrong/refused.toml"] } }
@@ -309,12 +309,12 @@ args = ["--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/src/posix" = ["tests/data/fail/held/src/posix/thread.c"], "{case}/src/windows" = ["tests/data/fail/held/src/windows/thread.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/void.toml"] }
 right = { "folders" = { "{case}/tests/cases" = ["tests/data/fail/held/wrong/refused.toml"] } }
 
-["a call with no result and a value in [failing_calls.calls] is refused"]
+["a call with no result and a value in [fail.calls] is refused"]
 args = ["--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = ["tests/data/fail/held/wrong/voided/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/refused.toml"] }
 right = { "folders" = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"] } }
 
-["a call with a result and the empty text in [failing_calls.calls] is refused"]
+["a call with a result and the empty text in [fail.calls] is refused"]
 args = ["--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = ["tests/data/fail/held/wrong/resulted/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/holding.toml"] }
 right = { "folders" = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"] } }

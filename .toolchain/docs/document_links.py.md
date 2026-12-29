@@ -69,4 +69,5 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `headings(text)` | Gives the headings of a document, but not the lines of its fenced blocks. |
 | `meant(root, doc, path)` | Gives the path that a citation means. A name with no folder is the file beside the document `doc`, if that file is there. |
 | `faults(root, docs, doc, folders)` | Gives the faults of the document `doc`. `docs` gives the headings of each document. |
+| `header_faults(root, path, lines, folders)` | Gives each path in the header of a file that names no file of the project. |
 | `main()` | Reads the options, checks each document, and writes the faults. |

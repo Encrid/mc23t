@@ -1,4 +1,4 @@
-[failing_calls.calls]
+[fail.calls]
 door_open = "-1"
 door_lock = "false"
 malloc = "nullptr"

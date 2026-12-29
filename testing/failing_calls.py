@@ -160,10 +160,10 @@ EMPTY = ('    c23b_fturn(&c23b_fc_%(n)s, &c23b_fg_%(n)s);\n    c23b_fwait(&c23b_
 
 def failing_calls(config, values):
     calls = dict(BUILT)
-    for table in tables(config, values, 'failing_calls'):
+    for table in tables(config, values, 'fail'):
         for name, value in table.get('calls', {}).items():
             if name in calls:
-                die('[failing_calls.calls] lists %s two times' % name)
+                die('[fail.calls] lists %s two times' % name)
             calls[name] = value
     return calls
 
@@ -215,7 +215,7 @@ def layer(text, used, declared, calls, parts, path):
     for name in used:
         head, call = code_rewriter.signed(name, declared[name], PREFIX)
         if (declared[name][0] == 'void') != (calls[name] == ''):
-            die('%s gives %s, so its value in [failing_calls.calls] is %s' % ((name, 'no result', 'the empty text')
+            die('%s gives %s, so its value in [fail.calls] is %s' % ((name, 'no result', 'the empty text')
                 if declared[name][0] == 'void' else (name, 'a result', 'not the empty text')))
         if declared[name][0] == 'void':
             tail += head + EMPTY % {'n': name, 'c': call}

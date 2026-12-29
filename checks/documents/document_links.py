@@ -5,6 +5,7 @@ import re
 
 from core.arguments import arguments
 from core.files import ours
+from core.headers import ENDS, header_of
 from core.report import report
 from core.settings import config_of
 
@@ -14,6 +15,7 @@ CITED = re.compile(r'`([^`\n]+)`, \*([^*\n]+)\*')
 SPAN = re.compile(r'`([^`\n]+)`')
 LOCAL = re.compile(r'(?<![*\w])\*(?![*\s])([^*\n]+?)(?<!\s)\*(?![*\w])')
 PATH = re.compile(r'(?:[\w.-]+/)+[\w-]*\.[\w.-]+')
+BARE = re.compile(r'(?<![\w.:/<>-])(?:[\w.-]+/)+[\w-]*\.[a-z]+(?![\w<*/])')
 
 
 def blank(match):
@@ -50,9 +52,18 @@ def faults(root, docs, doc, folders):
     return ['%s:%d: %s' % (doc, raw.count('\n', 0, at) + 1, what) for at, what in sorted(found)]
 
 
+def header_faults(root, path, lines, folders):
+    return ['%s:%d: %s is not a file of the project' % (path, n, m.group()) for n, line in enumerate(lines, 1)
+            for m in BARE.finditer(line) if m.group().startswith(folders) and not (root / m.group()).is_file()]
+
+
 def main():
     root = arguments().root
     docs = {path: headings((root / path).read_text(encoding='utf-8')) for path in ours(root) if path.endswith('.md')}
     own = config_of(root).get('check', {}).get('folders', [])
     folders = tuple(folder.rstrip('/') + '/' for folder in (*FOLDERS, *own))
-    report([line for doc in sorted(docs) for line in faults(root, docs, doc, folders)], len(docs))
+    found = [line for doc in sorted(docs) for line in faults(root, docs, doc, folders)]
+    for path in ours(root):
+        header = header_of(path, (root / path).read_text(encoding='utf-8')) if path.endswith(ENDS) else None
+        found += header_faults(root, path, header[0], folders) if header else []
+    report(found, len(docs))

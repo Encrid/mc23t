@@ -9,7 +9,7 @@ At each step that fails, it writes a line through `said` of `src/said.c`, and en
 With an argument, a failed second block keeps the first block.
 
 `tests/door.c` holds `door_open`, `door_lock`, `door_shut` and `say`, as a different project holds its functions. No count counts them.
-`[failing_calls] with` names the file of the variable `listed`, which is `tests/fail.toml` by default.
+`[fail] with` names the file of the variable `listed`, which is `tests/fail.toml` by default.
 That file lists `door_open` with `-1`, and `door_lock` with `false`. No file of `src` calls `door_lock`.
 `tests/no_door.toml` lists only `door_lock`. `tests/misfit_list.toml` also lists `say`, and `tests/misfit_result.toml` also lists `door_shut`.
 `tests/twice.toml` also lists `malloc`, which is always in the list.
@@ -17,12 +17,12 @@ The project has the dependency `door`, from the folder of the variable `lists`, 
 Its list `tests/door.txt` holds one key and no file. Thus `take` writes one line `taken: door, package door` each time that it prepares the build.
 The list `tests/kept/door.txt` holds the key `package kept`.
 
-The program `typed` calls `start_one` and `start_two` of `tests/started.c`, and `[failing_calls.calls]` lists them with `-1`.
+The program `typed` calls `start_one` and `start_two` of `tests/started.c`, and `[fail.calls]` lists them with `-1`.
 `tests/started.h` declares them as a header of a system does, with `#pragma clang system_header`.
 The callback of `start_one` has the type `start_fn_t`, a `typedef` with `__attribute__((stdcall))`. The types of `start_two` hold `_Nullable` and `_Nonnull`.
 Then `typed` starts a thread: with `pthread_create` in `src/posix/thread.c`, and with `CreateThread` in `src/windows/thread.c`.
 The declaration of `pthread_create` on macOS holds `_Nullable` and `_Nonnull`, and the callback of `CreateThread` is a `typedef` with `__attribute__((stdcall))`.
-`[failing_calls.calls]` lists `pthread_create` with `EAGAIN` and `CreateThread` with `nullptr`. The project builds with the flags of a project.
+`[fail.calls]` lists `pthread_create` with `EAGAIN` and `CreateThread` with `nullptr`. The project builds with the flags of a project.
 
 Its case `both` states no `fail`. The case `first` makes `start_one` fail, and `second` makes `start_two` fail.
 The case `third` makes `pthread_create` and `CreateThread` fail, and each system calls one of them. The false variants state no `fail`.
@@ -30,7 +30,7 @@ The case `third` makes `pthread_create` and `CreateThread` fail, and each system
 The program `library` reads a byte with `fread`, finds a byte with `memchr` and a key with `bsearch`, takes an aligned block, and takes 2 copies of a text.
 It takes the block with `aligned_alloc` in `src/posix/aligned.c`, and with `_aligned_malloc` in `src/windows/aligned.c`.
 It takes the copies with `strdup` and `strndup`, and writes `no copy` with the status 5 when one of them fails.
-`[failing_calls.calls]` of `library` does not list `aligned_alloc`, `strdup` and `strndup`, because they are always in the list.
+`[fail.calls]` of `library` does not list `aligned_alloc`, `strdup` and `strndup`, because they are always in the list.
 The result of `fread` is a `size_t`, and the compiler spells it `__size_t`. The headers of glibc make `memchr` a macro with arguments.
 The declaration of `bsearch` on Windows writes `__cdecl` in the type of its callback. The declaration of `aligned_alloc` checks its alignment.
 Each case writes `a` to the program. The cases `read`, `byte`, `key`, `aligned`, `copy` and `copy of a part` each make one of these calls fail, and their false variants state no `fail`.
@@ -68,9 +68,9 @@ The case `alpha` runs `alpha`, so that a run of branches reaches its `main`.
 | a listed bsearch fails, also where its declaration writes a calling convention | `test -k key` on `library` writes `key: as written`. | `--break`. |
 | an aligned allocation fails, also where its declaration checks the alignment | `test -k aligned` on `library` writes `aligned: as written`. | `--break`. |
 | strdup and strndup fail with nullptr | `test -k copy` on `library` writes `copy: as written` and `copy of a part: as written`. | `--break`. |
-| a call that [failing_calls.calls] does not list | With `--set listed=tests/no_door.toml`, `test` stops: `the case door makes door_open fail, and [failing_calls.calls] does not list it`. | No `--set`. |
-| a call that two tables list | With `--set listed=tests/twice.toml`, `test` stops: `[failing_calls.calls] lists malloc two times`. | No `--set`. |
-| a file of [failing_calls] with that is not there | With `--set listed=tests/none.toml`, `test` stops: `[failing_calls] with: <file> is not there`. | No `--set`. |
+| a call that [fail.calls] does not list | With `--set listed=tests/no_door.toml`, `test` stops: `the case door makes door_open fail, and [fail.calls] does not list it`. | No `--set`. |
+| a call that two tables list | With `--set listed=tests/twice.toml`, `test` stops: `[fail.calls] lists malloc two times`. | No `--set`. |
+| a file of [fail] with that is not there | With `--set listed=tests/none.toml`, `test` stops: `[fail] with: <file> is not there`. | No `--set`. |
 | a listed call with no fixed list of arguments | With `tests/misfit_list.toml`, `src/said.c` calls `say`, which has `...`, and `test` stops. | No `--set`. |
 | a listed call that gives no result | With `tests/misfit_result.toml`, `src/main.c` calls `door_shut`, which gives `void`, and `test` stops: `door_shut gives no result`. | No `--set`. |
 | test --branches reaches the branch of each failed call | `test --branches` writes `branches: 19 branches, 19 reached`, and ends with 0. | `-k whole`, thus no call fails. |
@@ -87,15 +87,15 @@ The case `alpha` runs `alpha`, so that a run of branches reaches its `main`.
 | a sweep refuses each call in turn, in 1 run of the command | `test` on `swept` writes `each refused malloc of take_two gives nothing: as written`. The case of `swept` claims the line of the first refused `malloc`, of the second, and `2 refused calls, then taken`. | `--break`. |
 | the break run of a sweep runs its false variant on the build that can fail | `test --break` on `swept` writes `each refused malloc of take_two gives nothing, made false: fails, as it must`: the false variant sweeps `take_one`, which has 1 `malloc`. | A run with no `--break`. |
 | a sweep gives back what the code takes in each turn | `test --leaks` on `swept` writes `leaks: 1 cases, 1 give back what they take`. | `--break`, which `--leaks` refuses. |
-| a sweep of a call that no list has | `test` stops for `tests/unlisted.toml` of `swept`, which sweeps `take_one`: `makes take_one fail, and [failing_calls.calls] does not list it`. | The case file `swept.toml`. |
+| a sweep of a call that no list has | `test` stops for `tests/unlisted.toml` of `swept`, which sweeps `take_one`: `makes take_one fail, and [fail.calls] does not list it`. | The case file `swept.toml`. |
 | a hold makes one thread wait for a call of another, so the order of 2 threads is the same in each run | `test` on `held` writes `held: 3 cases: 3 as written`. The case `worker` names its file and its release by the values `{worker_file}` and `{release}` of each target. | `--break`: each hold is in the file of the other thread, so the order turns. |
 | a hold with no times is refused | A copy of `held` with `wrong/keys.toml`: `test` stops with `a hold has exactly the keys file, call, at, until and times`. | The case file `wrong/refused.toml`, with no hold. |
-| a hold of a call that [failing_calls.calls] does not list is refused | A copy of `held` with `wrong/unlisted.toml`, which holds `puts`: `test` stops with `holds at call puts, and [failing_calls.calls] does not list it`. | The case file `wrong/refused.toml`. |
+| a hold of a call that [fail.calls] does not list is refused | A copy of `held` with `wrong/unlisted.toml`, which holds `puts`: `test` stops with `holds at call puts, and [fail.calls] does not list it`. | The case file `wrong/refused.toml`. |
 | a hold in a file that is not a C file is refused | A copy of `held` with `wrong/file.toml`, which holds in `src/held.h`: `test` stops. | The case file `wrong/refused.toml`. |
 | a hold at the call 0 is refused | A copy of `held` with `wrong/count.toml`: `test` stops with `states the hold at 0, and it is a count of 1 or more`. | The case file `wrong/refused.toml`. |
 | a fail of a call that gives no result is refused | A copy of `held` with `wrong/void.toml`, which makes `done` fail: `test` stops with `done gives no result, so no case can make it fail`. | The case file `wrong/refused.toml`. |
-| a call with no result and a value in [failing_calls.calls] is refused | A copy of `held` whose `[failing_calls.calls]` gives `done` the value `0`: `test` stops with `done gives no result, so its value in [failing_calls.calls] is the empty text`. | The project file of `held`. |
-| a call with a result and the empty text in [failing_calls.calls] is refused | A copy of `held` whose `[failing_calls.calls]` gives `wait_turn` the empty text, with `wrong/holding.toml`: `test` stops. | The project file of `held`. |
+| a call with no result and a value in [fail.calls] is refused | A copy of `held` whose `[fail.calls]` gives `done` the value `0`: `test` stops with `done gives no result, so its value in [fail.calls] is the empty text`. | The project file of `held`. |
+| a call with a result and the empty text in [fail.calls] is refused | A copy of `held` whose `[fail.calls]` gives `wait_turn` the empty text, with `wrong/holding.toml`: `test` stops. | The project file of `held`. |
 | a file of the layer whose path holds a space is refused | A copy of `held` with `worker.c` in `src/a b`: `test` stops with `src/a b/worker.c holds a space`. | The project file and the folders of `held`. |
 
 The program `held` runs `worker` of `src/worker.c` on a 2nd thread, and `mine` of `src/held.c` on the main thread.

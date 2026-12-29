@@ -5,6 +5,7 @@ import re
 
 from core.arguments import arguments
 from core.files import ours
+from core.headers import ENDS, document_of, header_of
 from core.report import report
 from core.settings import config_of
 
@@ -20,13 +21,23 @@ ITEM = re.compile(r'\s*(?:[-*+]|(\d+)\.)\s+(.*)')
 SPAN = re.compile(r'`[^`\n]*`')
 SENTENCE = re.compile(r'\S.*?(?:[.!?](?=\s|\Z)|\Z)', re.S)
 WORD = re.compile(r'\S*[A-Za-z0-9]\S*')
+DOCUMENT = re.compile(r'(?:docs|\.toolchain/docs)/.+\.md\Z')
 PLACEHOLDER = '# Project Name'
 NAMED = 'the readme names a project: remove [project] template, and write the name in [project] name'
 
 
 def documents(root):
-    return [(path, (root / path).read_text(encoding='utf-8', errors='replace').split('\n')) for path in ours(root)
-            if path == 'readme.md' or re.fullmatch(r'(?:docs|\.toolchain/docs)/.+\.md', path)]
+    found = []
+    for path in ours(root):
+        if path.startswith('third_party/') or not (path == 'readme.md' or path.endswith(ENDS) or DOCUMENT.match(path)):
+            continue
+        text = (root / path).read_text(encoding='utf-8', errors='replace').replace('\r\n', '\n')
+        header = header_of(path, text)
+        if path.endswith('.md'):
+            found.append((path, text.split('\n')))
+        elif header:
+            found.append((path, document_of(header[0])))
+    return found
 
 
 def blocks(lines):

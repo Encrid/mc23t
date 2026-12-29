@@ -34,8 +34,8 @@ col = 9
 side = "true"
 why = "The case of beta gives no word, so that a run of alpha meets an exemption of a different part."
 
-[[resource_leaks.exception]]
-rule = "resource_leaks"
+[[leaks.exception]]
+rule = "leaks"
 path = "tests/cases/deep/beta/beta.toml"
 case = "beta"
 kind = "memory"

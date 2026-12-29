@@ -579,7 +579,7 @@ It runs each case one time. Then it writes a line for each case that does not gi
 
 The kind `memory` counts `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup` and `free`.
 `leaks.toml` of `.toolchain/config` names more functions, pairs and kinds, for example the pair `os_reserve` and `os_release`.
-`.toolchain/docs/project.toml.md`, *[resource_leaks]*, gives its keys.
+`.toolchain/docs/project.toml.md`, *[leaks]*, gives its keys.
 
 For each line, make the code give the resource back. If a case keeps a resource by design, write an exception with the rule `leaks` and its reason.
 `.toolchain/docs/project.toml.md`, *Exceptions*, tells how.
@@ -604,7 +604,7 @@ false = { fail = {} }
 
 `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup` and `strndup` can always fail, and so can the two loaders `GetProcAddress` and `dlsym`, with `nullptr`.
 `fail.toml` of `.toolchain/config` names more functions, each with the value that a failed call gives.
-`.toolchain/docs/project.toml.md`, *[failing_calls]*, gives its keys. Only the calls of the code of `src` count, and the files of one program share one count.
+`.toolchain/docs/project.toml.md`, *[fail]*, gives its keys. Only the calls of the code of `src` count, and the files of one program share one count.
 
 A case refuses the calls only in the programs of its part, in each run. A case in no part refuses them in each program.
 The false variant can state no `fail`, or a different number.
@@ -671,7 +671,7 @@ false = { hold = { file = "src/held.c", call = "wait_turn", at = 1, until = "don
 ```
 
 `file`, `call` and `until` can hold variables, for example `src/{system}/read.c`, so 1 case holds the file of each system.
-`[failing_calls.calls]` lists `call` and `until`. A function with no result has the empty text as its value, so a case can hold it, and no case can make it fail.
+`[fail.calls]` lists `call` and `until`. A function with no result has the empty text as its value, so a case can hold it, and no case can make it fail.
 Put the hold before the lock of the thread that waits. Else the other thread can wait for the lock, and the case ends only at its timeout.
 `.toolchain/docs/failing_calls.py.md`, *The hold*, tells how a call waits.
 

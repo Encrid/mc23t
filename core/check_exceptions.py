@@ -11,7 +11,7 @@ KINDS = {'line': int, 'col': int, 'may_reach': bool, 'side': str, 'system': str,
          'sets': list}
 NAMES = {int: 'a whole number', bool: 'true or false', str: 'a text', list: 'a list'}
 MORE = {'style': (), 'repeated_text': (), 'branch_coverage': ('line', 'col', 'side', 'system', 'may_reach'),
-        'resource_leaks': ('case', 'kind', 'system'), 'environment_variables': ('sets',)}
+        'leaks': ('case', 'kind', 'system'), 'environment_variables': ('sets',)}
 
 
 def entries_of(settings, table, root=None):

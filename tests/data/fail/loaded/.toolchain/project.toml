@@ -2,7 +2,7 @@
 name = "loaded"
 targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "x86_64-windows-gnu", "aarch64-windows-gnu"]
 
-[failing_calls.calls]
+[fail.calls]
 GetCurrentProcessId = "0"
 getpid = "-1"
 

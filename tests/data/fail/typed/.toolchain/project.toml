@@ -2,7 +2,7 @@
 name = "typed"
 targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "x86_64-windows-gnu", "aarch64-windows-gnu"]
 
-[failing_calls.calls]
+[fail.calls]
 start_one = "-1"
 start_two = "-1"
 pthread_create = "EAGAIN"

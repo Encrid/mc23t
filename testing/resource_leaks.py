@@ -44,7 +44,7 @@ static _Atomic long long %(p)skept[%(slots)d];
 
 
 def counted_effects(config, values):
-    every = tables(config, values, 'resource_leaks')
+    every = tables(config, values, 'leaks')
     names ={name: [role + (True,)] for name, role in BUILT.items()}
     for table in every:
         for take in table.get('memory', []):
@@ -182,7 +182,7 @@ def excused(listed, system, case, file, kind):
 
 
 def report_leaks(files, kinds, cases, excepted=(), system=None):
-    listed, wrong = check_exceptions.listed(excepted, 'resource_leaks')
+    listed, wrong = check_exceptions.listed(excepted, 'leaks')
     faults, exempt, balanced, empty = [], 0, 0, 0
     for name, file, path in cases:
         (sums, lines), own, excuses = added(path, files, len(kinds) + 1), [], 0

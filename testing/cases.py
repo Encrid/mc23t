@@ -36,7 +36,7 @@ def hold_checked(hold, name, path, calls, values):
     hold, root = expanded_hold(hold, values), Path(values['root'])
     for key in ('call', 'until'):
         if hold[key] not in calls:
-            die('%s: the case %s holds at %s %s, and [failing_calls.calls] does not list it'
+            die('%s: the case %s holds at %s %s, and [fail.calls] does not list it'
                 % (path, name, key, hold[key]))
     if not (isinstance(hold['file'], str) and hold['file'].endswith('.c') and ' ' not in hold['file']
             and (root / hold['file']).is_file()):
@@ -183,7 +183,7 @@ def case_checked(case, path, config):
 def case_needs_checked(case, path, calls, values, systems):
     for call in [*case.get('fail', {}), *case.get('false', {}).get('fail', {}), *case.get('sweep', [])]:
         if call not in calls:
-            die('%s: the case %s makes %s fail, and [failing_calls.calls] does not list it'
+            die('%s: the case %s makes %s fail, and [fail.calls] does not list it'
                 % (path, case['name'], call))
         if calls[call] == '':
             die('%s: the case %s makes %s fail, and %s gives no result, so no case can make it fail'

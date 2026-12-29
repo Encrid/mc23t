@@ -5,21 +5,21 @@ targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "x86_64-windows-gnu", "aarch
 [variables]
 counted = "tests/leaks.toml"
 
-[resource_leaks]
+[leaks]
 with = ["{counted}"]
 
-[resource_leaks.kinds.note]
+[leaks.kinds.note]
 gives = { note_delete = 1 }
 
-[[resource_leaks.exception]]
-rule = "resource_leaks"
+[[leaks.exception]]
+rule = "leaks"
 path = "tests/cases/held.toml"
 case = "stub"
 kind = "ticket"
 why = "The case stub keeps a ticket by design, to show that an exemption excuses it."
 
-[[resource_leaks.exception]]
-rule = "resource_leaks"
+[[leaks.exception]]
+rule = "leaks"
 path = "tests/cases/held.toml"
 case = "handled"
 kind = "handle_open"
