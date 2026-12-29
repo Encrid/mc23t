@@ -1,20 +1,20 @@
-# .toolchain/tools/copied.py
+# checks/project/copied.py
 
 A project that takes over the toolchain has copies of its tools. The toolchain tests its tools, and the project does not test them again.
 `copied.py` makes sure that such a copy is still the text that the toolchain tests. `check` runs it: `.toolchain/docs/check.py.md`.
 
 ## The list
 
-The table `[copied]` of the configuration lists the copies, for example in the file `copied.toml` of `.toolchain/config`. A key is the name of a file of `.toolchain/tools`, or `project.py` for the file of that name in the root.
+The table `[copied]` of the configuration lists the copies, for example in the file `copied.toml` of `.toolchain/config`. A key is the path of a file from the root.
 
 - The value is the hash of the file, if the whole file is a copy.
 - Else the value is a table: each key is the name of a part, and its value is the hash of the part.
 
 ```toml
 [copied]
-"locks.py" = "4c8583c6809dc90432b58b6b931339123b8b014fe20591b8982d88cf903d3cc5"
+"core/locks.py" = "4c8583c6809dc90432b58b6b931339123b8b014fe20591b8982d88cf903d3cc5"
 
-[copied."rewrite.py"]
+[copied."testing/rewrite.py"]
 KEPT = "c48b1f8b51f291d726faa51ba2199d0fe751aee5cfa438b8670253b9b39a883b"
 ```
 
@@ -66,7 +66,6 @@ It does not follow a name into a different file.
 | Function | Result |
 | --- | --- |
 | `sum_of(text)` | Gives the hash of a text. |
-| `path_of(name)` | Gives the path of the file of a key. |
 | `body_of(text)` | Gives the text of a file from its first line that is no comment. |
 | `own_nodes(node)` | Gives the nodes of a statement, without the inside of a function, a class, a `lambda` or a list. |
 | `places_of(node)` | Gives the targets of an assignment, or else the statement itself. |

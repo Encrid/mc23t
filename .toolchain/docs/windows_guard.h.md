@@ -1,6 +1,6 @@
-# .toolchain/runtime/windows_guard.h
+# building/runtime/windows_guard.h
 
-This header declares the items of `.toolchain/runtime/windows_guard.c`: `.toolchain/docs/windows_guard.c.md`.
+This header declares the items of `building/runtime/windows_guard.c`: `.toolchain/docs/windows_guard.c.md`.
 
 | Item | Content |
 | --- | --- |

@@ -1,4 +1,4 @@
-# .toolchain/tools/pseudo.py
+# checks/documents/pseudo.py
 
 `pseudo.py` checks each block of pseudo code in the documents of `prose.py`.
 A block of pseudo code is a block of code with the tag `pseudo`.

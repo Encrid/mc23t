@@ -4,9 +4,16 @@ template = true
 targets = ["x86_64-windows-gnu", "x86_64-linux-gnu"]
 
 [check]
-folders = ["guidelines"]
+files = ["toolchain.toml"]
+folders = ["guidelines", "core", "syntax", "building", "checks", "testing"]
+ignore = ["tests/data"]
+env_readers = ["core/**/*.py", "syntax/**/*.py", "building/**/*", "checks/**/*.py", "testing/**/*"]
+
+[style.python]
+places = ["core/*.py", "syntax/*.py", "building/*.py", "checks/*.py", "testing/*.py"]
 
 [test]
+no_reason = 225
 timeout = 600
 copies = 1
 refusal = '^Traceback \(most recent call last\):|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:|Assertion failed:|Assertion .+ failed\.'

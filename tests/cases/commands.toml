@@ -1,0 +1,22 @@
+[[case]]
+name = "for each generated folder of tools, project.py starts the tool of the command or of the name, or stops"
+run = ["{python}", "{root}/tests/data/commands/commands_rule.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "each command of the page starts its tool with the options of the page", in = "kept", claims = { matches = ["the commands: [0-9]+ in the page, [0-9]+ seeds, 0 fail", "the reach of command: [1-9]"] }, false = "no-first" },
+    { name = "project.py takes the name of a tool", in = "kept", claims = { matches = ["the commands: [0-9]+ in the page, [0-9]+ seeds, 0 fail", "the reach of alone: [1-9]"] }, false = "no-alone" },
+    { name = "a tool gets each word after the command, in its order", in = "kept", claims = { matches = ["the commands: [0-9]+ in the page, [0-9]+ seeds, 0 fail", "the reach of words: [1-9]"] }, false = "no-options" },
+    { name = "a tool gets the path of its own file as the name of the program", in = "kept", claims = { matches = ["the commands: [0-9]+ in the page, [0-9]+ seeds, 0 fail", "the reach of command: [1-9]", "the reach of alone: [1-9]"] }, false = "no-program" },
+    { name = "a name of a file that is no tool stops with the list of the commands", in = "kept", claims = { matches = ["the commands: [0-9]+ in the page, [0-9]+ seeds, 0 fail", "the reach of outside: [1-9]", "the reach of capital: [1-9]"] }, false = "any-name" },
+    { name = "a name that no command and no tool has stops with the list of the commands", in = "kept", claims = { matches = ["the commands: [0-9]+ in the page, [0-9]+ seeds, 0 fail", "the reach of unknown: [1-9]", "the reach of nothing: [1-9]"] }, false = "no-file" },
+    { name = "project.py ends with the status of the tool", in = "kept", claims = { matches = ["the commands: [0-9]+ in the page, [0-9]+ seeds, 0 fail", "the reach of status: [1-9]"] }, false = "no-status" },
+]
+
+[[case]]
+name = "the command build takes the package of a dependency"
+kind = "whole"
+catches = "project.py, fetch, dependencies and build run in 1 chain, with a real package that the project depends on"
+run = ["{python}", "{root}/project.py", "build", "--root", "{root}/tests/data/dependencies", "--out", "{case}/out"]
+claims = { status = 0, files = { "{case}/out/{target}/scratch/package.txt" = "package taken" } }
+false = { run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/tests/data/dependencies", "--out", "{case}/out"] }

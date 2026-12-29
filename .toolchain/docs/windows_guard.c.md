@@ -1,8 +1,8 @@
-# .toolchain/runtime/windows_guard.c
+# building/runtime/windows_guard.c
 
 This file gives the guard of the stack to the programs and the shared libraries of the 2 targets of Windows.
 `guard` of `[targets.<target>]` adds it: `.toolchain/docs/toolchain.toml.md`, *[targets.\<target\>]*.
-`.toolchain/runtime/windows_guard.h` declares its items.
+`building/runtime/windows_guard.h` declares its items.
 
 ## Why
 

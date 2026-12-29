@@ -1,0 +1,142 @@
+[[case]]
+name = "for each generated set of probes, hits, gaps and exemptions, report_branches writes the stated lines and ends as stated"
+run = ["{python}", "{root}/tests/data/branches/rules.py", "{root}", "report", "{case}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a branch that no case reaches gives its line, and a run that reaches each branch passes", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of true: [1-9][0-9]*", "the reach of false: [1-9][0-9]*", "the reach of all-reached: [1-9][0-9]*", "the reach of empty: [1-9][0-9]*"] }, false = "no-unreached" },
+    { name = "a function or a label counts by the bit of its true side", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of function: [1-9][0-9]*", "the reach of case: [1-9][0-9]*", "the reach of empty-file: [1-9][0-9]*"] }, false = "side-bit" },
+    { name = "a branch in a macro gives its line", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of gap: [1-9][0-9]*"] }, false = "no-gaps" },
+    { name = "each condition that the build decides gives its line, and their count follows", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of decided: [1-9][0-9]*"] }, false = "no-decided-line" },
+    { name = "a condition that the build decides is not a branch that is not measured", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of decided: [1-9][0-9]*", "the reach of gap: [1-9][0-9]*"] }, false = "decided-is-gap" },
+    { name = "an exemption excuses the unreached branch that it names", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of exempt-branch: [1-9][0-9]*", "the reach of glob: [1-9][0-9]*"] }, false = "no-excuse" },
+    { name = "an exemption of the side macro excuses the branch in a macro that it names", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of exempt-gap: [1-9][0-9]*"] }, false = "no-macro-excuse" },
+    { name = "an exemption of the side macro with no line excuses each branch of its file in a macro", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of exempt-whole: [1-9][0-9]*"] }, false = "no-whole" },
+    { name = "an exemption that may reach is no fault when a case reaches its branch", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of may-reach: [1-9][0-9]*"] }, false = "no-may" },
+    { name = "an exemption for a different system does not apply", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of elsewhere: [1-9][0-9]*"] }, false = "no-system" },
+    { name = "an exemption for a different system is not stale", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of other-system: [1-9][0-9]*", "the reach of stale: [1-9][0-9]*"] }, false = "stale-system" },
+    { name = "a run of parts names the measured parts", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of named: [1-9][0-9]*"] }, false = "no-named" },
+    { name = "the count of the excused branches ends the summary", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of exempt-branch: [1-9][0-9]*", "the reach of exempt-gap: [1-9][0-9]*"] }, false = "no-exempt" },
+    { name = "a file with a condition and no probe gives its line with no place", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of file: [1-9][0-9]*"] }, false = "file-place" },
+    { name = "a file with no probe is not a branch in a macro", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of file: [1-9][0-9]*"] }, false = "no-file-fault" },
+    { name = "the last line counts the files with no probe", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of file: [1-9][0-9]*"] }, false = "no-file-count" },
+    { name = "the count of the branches that are not measured leaves out the files", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of file: [1-9][0-9]*"] }, false = "file-is-branch" },
+    { name = "an exemption of the side file excuses the file that it names", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of exempt-file: [1-9][0-9]*"] }, false = "no-file-excuse" },
+    { name = "an exemption of the side macro excuses no file", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of macro-on-file: [1-9][0-9]*"] }, false = "macro-excuses-file" },
+    { name = "a file that only a different target compiles gives no fault", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of other-target: [1-9][0-9]*"] }, false = "elsewhere-is-gap" },
+    { name = "the report names the files that only a different target compiles", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of other-target: [1-9][0-9]*"] }, false = "no-elsewhere-line" },
+    { name = "the report counts the files of a different language", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of language: [1-9][0-9]*"] }, false = "each-foreign" },
+    { name = "a file of a different target is not counted as a file of a different language", in = "kept", claims = { matches = ["report: [0-9]+ seeds, 0 fail", "the cuts of report: [0-9]+, 0 stale", "the forced inputs of report: [0-9]+, 0 fail", "the reach of language: [1-9][0-9]*"] }, false = "foreign-other-target" },
+]
+
+[[case]]
+name = "each generated fault of an exemption or of the options gives its text, and the run changes no input"
+run = ["{python}", "{root}/tests/data/branches/rules.py", "{root}", "refusals", "{case}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "an exemption with no why gives its text and excuses nothing", in = "kept", claims = { matches = ["refusals: [0-9]+ seeds, 0 fail", "the cuts of refusals: [0-9]+, 0 stale", "the forced inputs of refusals: [0-9]+, 0 fail", "the reach of why: [1-9][0-9]*", "the reach of blank-why: [1-9][0-9]*", "the reach of held: [1-9][0-9]*"] }, false = "no-why" },
+    { name = "a may_reach that is not true or false gives its text", in = "kept", claims = { matches = ["refusals: [0-9]+ seeds, 0 fail", "the cuts of refusals: [0-9]+, 0 stale", "the forced inputs of refusals: [0-9]+, 0 fail", "the reach of may: [1-9][0-9]*"] }, false = "no-kinds" },
+    { name = "the report writes each fault of an exemption", in = "kept", claims = { matches = ["refusals: [0-9]+ seeds, 0 fail", "the cuts of refusals: [0-9]+, 0 stale", "the forced inputs of refusals: [0-9]+, 0 fail", "the reach of why: [1-9][0-9]*", "the reach of may: [1-9][0-9]*"] }, false = "no-wrong" },
+    { name = "an exemption that matches no branch gives its text", in = "kept", claims = { matches = ["refusals: [0-9]+ seeds, 0 fail", "the cuts of refusals: [0-9]+, 0 stale", "the forced inputs of refusals: [0-9]+, 0 fail", "the reach of nothing: [1-9][0-9]*"] }, false = "no-stale" },
+    { name = "--branches refuses --break, --toolchain, --copies and --rounds before it builds", in = "kept", claims = { matches = ["refusals: [0-9]+ seeds, 0 fail", "the cuts of refusals: [0-9]+, 0 stale", "the forced inputs of refusals: [0-9]+, 0 fail", "the reach of flags: [1-9][0-9]*", "the reach of no-flags: [1-9][0-9]*"] }, false = "no-flags" },
+]
+
+[[case]]
+name = "for each generated syntax tree and its source, walked finds the stated probes and probed_text writes them in order"
+run = ["{python}", "{root}/tests/data/branches/rules.py", "{root}", "walk", "{case}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a condition inside another condition closes first", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of same-begin: [1-9][0-9]*", "the reach of same-end: [1-9][0-9]*"] }, false = "no-depth" },
+    { name = "each operand of && and || is a condition", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of logical: [1-9][0-9]*"] }, false = "no-logical" },
+    { name = "parentheses, casts and ! do not make a test with && or || a condition", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of stripped: [1-9][0-9]*"] }, false = "no-strip" },
+    { name = "a constant part gets no probe", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of static: [1-9][0-9]*", "the reach of sizeof: [1-9][0-9]*", "the reach of case-colon: [1-9][0-9]*", "the reach of global: [1-9][0-9]*"] }, false = "no-unmeasured" },
+    { name = "a constant part gets no probe", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of static: [1-9][0-9]*", "the reach of sizeof: [1-9][0-9]*", "the reach of case-colon: [1-9][0-9]*", "the reach of global: [1-9][0-9]*"] }, false = "no-document-line" },
+    { name = "a condition gets no probe if each leaf is a literal, an enum constant or a constexpr variable", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of decided: [1-9][0-9]*", "the reach of enum-decided: [1-9][0-9]*"] }, false = "no-fixed" },
+    { name = "an enum constant is a leaf that the build decides", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of enum-decided: [1-9][0-9]*"] }, false = "no-enum" },
+    { name = "a condition with 1 runtime leaf keeps its probe", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of one-runtime: [1-9][0-9]*"] }, false = "any-leaf" },
+    { name = "a variable that is not constexpr is a runtime leaf", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of const-runtime: [1-9][0-9]*"] }, false = "any-variable" },
+    { name = "a constexpr reference is a runtime leaf", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of reference: [1-9][0-9]*"] }, false = "any-reference" },
+    { name = "a constexpr reference behind a name of its type is a runtime leaf", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of alias: [1-9][0-9]*"] }, false = "no-alias" },
+    { name = "the test of an if, a while and a ternary is a condition", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of if: [1-9][0-9]*", "the reach of while: [1-9][0-9]*", "the reach of ternary: [1-9][0-9]*"] }, false = "no-decided" },
+    { name = "the test of a do loop is a condition", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of do: [1-9][0-9]*"] }, false = "no-do" },
+    { name = "the test of a for loop is a condition, and an empty test is none", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of for: [1-9][0-9]*", "the reach of for-empty: [1-9][0-9]*"] }, false = "no-for" },
+    { name = "a case gets its probe after the colon of its label", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of case: [1-9][0-9]*", "the reach of case-colon: [1-9][0-9]*", "the reach of default: [1-9][0-9]*"] }, false = "no-label" },
+    { name = "each function of src gets a probe, and a function outside the project or with no body gets none", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of header: [1-9][0-9]*", "the reach of outside: [1-9][0-9]*", "the reach of prototype: [1-9][0-9]*"] }, false = "no-function" },
+    { name = "a probe that ends in a call of a macro ends at the end of the call", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of macro-whole: [1-9][0-9]*", "the reach of macro-object: [1-9][0-9]*"] }, false = "no-edge" },
+    { name = "a condition that holds a part of a call of a macro is not measured", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of macro-partial: [1-9][0-9]*", "the reach of ifpos: [1-9][0-9]*"] }, false = "no-partial" },
+    { name = "a condition that starts or ends in an argument of a macro starts or ends at the call", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of macro-whole: [1-9][0-9]*"] }, false = "no-arg-edge" },
+    { name = "each call of a macro that writes a function gets its own probe and row", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of macro-written: [1-9][0-9]*"] }, false = "no-inward" },
+    { name = "a function whose body a macro of another file writes is not measured", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of macro-other: [1-9][0-9]*"] }, false = "no-macro-function" },
+    { name = "the probes keep branches.h out of a C++ file and a wasm module", in = "kept", claims = { matches = ["walk: [0-9]+ seeds, 0 fail", "the cuts of walk: [0-9]+, 0 stale", "the forced inputs of walk: [0-9]+, 0 fail", "the reach of cxx: [1-9][0-9]*", "the reach of wasm: [1-9][0-9]*", "the reach of guard: [1-9][0-9]*"] }, false = "cxx-map" },
+]
+
+[[case]]
+name = "for each generated run of parts or groups, the stated files get probes, layers and exemptions"
+run = ["{python}", "{root}/tests/data/branches/rules.py", "{root}", "scope", "{case}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a run of a group probes only the files that the group claims", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of claimed-out: [1-9][0-9]*"] }, false = "no-claimed" },
+    { name = "a run of parts probes only the files of src and include in the named parts", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of part-in: [1-9][0-9]*", "the reach of part-out: [1-9][0-9]*", "the reach of nested-part: [1-9][0-9]*", "the reach of test-file: [1-9][0-9]*"] }, false = "no-named-part" },
+    { name = "a run with no part probes each file", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of full-run: [1-9][0-9]*"] }, false = "no-full" },
+    { name = "a file is measured only when each group that tests it runs", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of group-none: [1-9][0-9]*", "the reach of group-some: [1-9][0-9]*", "the reach of group-all: [1-9][0-9]*"] }, false = "any-group" },
+    { name = "a file keeps its layer of fail, with probes or with none", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of layer-only: [1-9][0-9]*", "the reach of plain-copy: [1-9][0-9]*", "the reach of probed: [1-9][0-9]*", "the reach of probed-layer: [1-9][0-9]*"] }, false = "no-layer" },
+    { name = "a condition that only some builds decide keeps its probe, and the report does not count it", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of decided-once: [1-9][0-9]*", "the reach of decided-each: [1-9][0-9]*"] }, false = "decided-hides" },
+    { name = "each probed header gets probes with names of its own", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of two-headers: [1-9][0-9]*"] }, false = "one-prefix" },
+    { name = "a run of groups names the groups whose code it measured", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of group-line: [1-9][0-9]*"] }, false = "no-group-line" },
+    { name = "a run of groups tells the files that need more groups", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of left-line: [1-9][0-9]*"] }, false = "no-left-line" },
+    { name = "a run of groups that measures no file stops, and names the groups that it needs", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of group-nothing: [1-9][0-9]*"] }, false = "no-nothing" },
+    { name = "a run of groups that needs no measure goes on with no file", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of group-bare: [1-9][0-9]*"] }, false = "no-unmeasured" },
+    { name = "a file with a gap and no probe is measured too", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of group-nothing: [1-9][0-9]*"] }, false = "gap-nothing" },
+    { name = "a file that no named group tests needs no more groups", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of group-none: [1-9][0-9]*"] }, false = "any-left" },
+    { name = "a run of parts or groups keeps only the exemptions of its files, and a full run keeps each", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of scoped-out: [1-9][0-9]*", "the reach of part-named: [1-9][0-9]*", "the reach of whole-exemptions: [1-9][0-9]*"] }, false = "no-scoped" },
+    { name = "a run of parts or groups keeps the exemption of a file with no probe", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of gap-named: [1-9][0-9]*"] }, false = "no-gap-names" },
+    { name = "the hits file starts with 2 zero bytes for each probe, and 2 for a file with none", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of hits: [1-9][0-9]*"] }, false = "short-hits" },
+    { name = "C23_BRANCHES names the hits file while the cases run", in = "kept", claims = { matches = ["scope: [0-9]+ seeds, 0 fail", "the cuts of scope: [0-9]+, 0 stale", "the forced inputs of scope: [0-9]+, 0 fail", "the reach of hits: [1-9][0-9]*"] }, false = "no-env" },
+]
+
+[[case]]
+name = "for each generated set of artifacts, dump_jobs gives 1 dump for each variant of a source, with its inputs"
+run = ["{python}", "{root}/tests/data/branches/rules.py", "{root}", "dumps", "{case}", "{seeds}"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "each variant of a source gets its own tree", in = "kept", claims = { matches = ["dumps: [0-9]+ seeds, 0 fail", "the cuts of dumps: [0-9]+, 0 stale", "the forced inputs of dumps: [0-9]+, 0 fail", "the reach of variants: [1-9][0-9]*", "the reach of shared: [1-9][0-9]*", "the reach of parted: [1-9][0-9]*"] }, false = "one-tree" },
+    { name = "the dump of a source finds a copy of each made input of its artifact", in = "kept", claims = { matches = ["dumps: [0-9]+ seeds, 0 fail", "the cuts of dumps: [0-9]+, 0 stale", "the forced inputs of dumps: [0-9]+, 0 fail", "the reach of inputs: [1-9][0-9]*"] }, false = "no-inputs" },
+]
+
+[[case]]
+name = "a probed file can have a function with a name of io.h"
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/tests/data/branches/named", "--out", "{case}/out", "--branches"]
+claims = { status = 0, line = ["branches: 9 branches, 9 reached"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/tests/data/branches/named", "--out", "{case}/out", "--branches", "-k", "mixed"] }
+
+[[case]]
+name = "branches of a project with no source"
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/tests/data/branches/empty", "--out", "{case}/out", "--branches"]
+kind = "message"
+claims = { status = 0, line = ["branches: 0 branches, 0 reached"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/tests/data/branches/ended", "--out", "{case}/out", "--branches"] }
+
+[[case]]
+name = "a branch stays when the program ends with _Exit or abort"
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/tests/data/branches/ended", "--out", "{case}/out", "--branches"]
+claims = { status = 0, line = ["branches: conditions with no probe, because the build decides them: 2", "branches: branches left out, because the shipped build turns their cut off: 3", "branches: 11 branches, 11 reached, 1 exempt"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/tests/data/branches/ended", "--out", "{case}/out", "--branches", "-k", "plain"] }
+
+[[case]]
+name = "a closed library keeps its branches"
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/tests/data/branches/loaded", "--out", "{case}/out", "--branches"]
+claims = { status = 0, line = ["branches: 3 branches, 3 reached"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/tests/data/branches/loaded", "--out", "{case}/out", "--branches", "-k", "one"] }
+
+[[case]]
+name = "branches.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/tests/data/refusals/refusals.py", "{root}", "{case}", "branches"]
+claims = { status = 0 }
+rows = [
+    { name = "a file of cuts that is not there", in = "a file of cuts that is not there", claims = { line = ["stops: .toolchain/project.toml: [branches] cuts names no file: cuts/none.toml"] }, false = "a file of cuts that is not there right" },
+]

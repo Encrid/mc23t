@@ -82,7 +82,7 @@ The reason: a mutant can do what the code never does. A mutant gave a wrong path
 A check in the code does not help, because the mutant can be that check.
 
 - On Windows, give the program the low integrity level: `icacls <program> /setintegritylevel Low`. Give the same level to its folder, which is new, empty and outside of each worktree.
-- In a rule program in Python, call `guarded` of `.toolchain/tests/data/shared/guard.py` first: `.toolchain/tests/docs/guard.toml.md`.
+- In a rule program in Python, call `guarded` of `tests/data/shared/guard.py` first: `tests/docs/guard.toml.md`.
 - Before the first mutant, prove it: a write beside the folder must fail, and a write in it must work.
 - On a different system, run it only on a machine that is thrown away after the job, such as a runner of the CI. A person does not run the false inputs there.
 
@@ -399,16 +399,15 @@ Each case starts in an empty folder, `{case}`. The command runs in the folder of
 ## The environment
 
 A test takes no input from a variable of the environment. A row states each input in its own text, and a setting states each other input.
-`python project.py check` runs `.toolchain/tools/environment.py`, which refuses these:
+`python project.py check` runs `checks/project/environment.py`, which refuses these:
 
 - a source of `tests` that reads a variable;
 - a read of a Python file of `tests` that the list of the project does not name;
 - a read of the toolchain that the list of the toolchain does not name;
 - a case that sets a variable that its list does not name: with `env`, the `env` of `false`, `[test] env` or a row word `+env`.
 
-`.toolchain/env_exempt.toml` is the list of the toolchain, the same in each copy. It names only what the code and the cases of `.toolchain` read and set.
-`[check] env_exempt` of `.toolchain/project.toml` gives the path of the list of the project. The default is `tests/shared/env_exempt.toml`.
-Each entry names a variable with its reason. An entry that nothing in its scope uses fails, and so does a name in the 2 lists.
+`[check] env_exempt` of `.toolchain/project.toml` gives the path of the exempt list. The default is `tests/shared/env_exempt.toml`.
+Each entry names a variable with its reason. An entry that nothing uses fails.
 
 `.toolchain/docs/environment.py.md` tells the check.
 
@@ -637,7 +636,7 @@ false = { run = ["{out}/greet-unit{exe}", "short"] }
 
 For each turn, the program writes a digest into its line `inputs: `, as *The inputs of a rule* tells.
 
-The program includes `sweep.h` of `.toolchain/runtime`. Its artifact has `{toolchain}/runtime` in `include`.
+The program includes `sweep.h` of `testing/runtime`. Its artifact has `{toolchain}/testing/runtime` in `include`.
 
 ```c
 uint32_t at = 0;

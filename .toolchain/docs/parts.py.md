@@ -1,4 +1,4 @@
-# .toolchain/tools/parts.py
+# checks/project/parts.py
 
 `parts.py` packs each part of the project alone, for the target of this machine. Thus a part that links an archive of a part that its `uses` does not name fails here, before a tag. `check.py` runs it.
 

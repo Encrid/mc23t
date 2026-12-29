@@ -1,4 +1,4 @@
-# .toolchain/tools/branches.py
+# testing/branches.py
 
 `branches.py` measures the branches of the code that the cases run, for `test --branches`.
 Each branch of the code must run in a case: `docs/contributing/tests.md`, *The branches*.
@@ -101,7 +101,7 @@ A file `.c` includes no header before its own lines. Thus its own macros, such a
 The file of the hits holds one byte for each branch of each file, in the order of the paths. `parts` gives the part of each file.
 `test.py` writes the file with a byte 0 for each branch, and the variable `C23_BRANCHES` names it.
 
-The constructor of a file calls `c23_branches_keep` of `.toolchain/runtime/branches.h` with its bytes, its first byte and its number of bytes.
+The constructor of a file calls `c23_branches_keep` of `testing/runtime/branches.h` with its bytes, its first byte and its number of bytes.
 `c23_branches_keep` maps the file of the hits into memory, and sets the byte of each branch that the probes set before the constructor ran.
 Then the pointer of the probes points to the mapped part: `.toolchain/docs/branches.h.md`.
 A probe sets the byte of its branch to 1 only the first time that the branch is reached. After that, the probe only reads the byte.
@@ -124,7 +124,7 @@ Thus such a C++ file compiles with clang, with no `-pedantic-errors`.
 ## A wasm module
 
 In a wasm module, the probes cannot map a file or read the environment. Thus they choose the target with `__wasm__`, which clang defines for wasm.
-The tree of a wasm source comes from the command `dump` of its kind, with the flags of wasm: `.toolchain/tests/docs/wasm.toml.md`.
+The tree of a wasm source comes from the command `dump` of its kind, with the flags of wasm: `tests/docs/wasm.toml.md`.
 
 - The bytes of a file are in a chunk in the section `c23b` of the module. The chunk also tells where the bytes go in the file of the hits.
 - The end of the file has no constructor and includes no header.

@@ -1,0 +1,48 @@
+[[case]]
+name = "clean keeps the sources"
+run = ["{python}", "-c", "import os, pathlib, sys; sys.path.insert(0, sys.argv[1]); from building import clean; from core import shared; p = sys.argv[2]; shared.zig_folder = lambda zig: pathlib.Path(p, 'build/zig/1'); sys.argv[1:3] = ['--root', p]; clean.main(); print('\\n'.join(sorted(os.path.relpath(os.path.join(d, f), p).replace(os.sep, '/') for d, _, fs in os.walk(p) for f in fs)))", "{root}", "{case}/p"]
+claims = { status = 0, line = ["build/third_party/s/fetched.txt", "build/zig/1/zig", "build/zig/1.lock", ".toolchain/project.toml"], lacks = ["build/x/a.txt", "build/zig/2/zig", "p-x.zip"] }
+false = { run = ["{python}", "-c", "import os, pathlib, sys; sys.path.insert(0, sys.argv[1]); from building import clean; from core import shared; p = sys.argv[2]; shared.zig_folder = lambda zig: pathlib.Path(p, 'build/zig/1'); sys.argv[1:3] = ['--root', p]; clean.main(); print('\\n'.join(sorted(os.path.relpath(os.path.join(d, f), p).replace(os.sep, '/') for d, _, fs in os.walk(p) for f in fs)))", "{root}", "{case}/p", "--all"] }
+
+[case.files]
+"{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[source]]\nname = \"s\"\nurl = \"s.zip\"\nsha256 = \"0\"\ninto = \"build/third_party/s\"\n"
+"{case}/p/build/x/a.txt" = "a"
+"{case}/p/build/p-x.zip" = "z"
+"{case}/p/build/zig/1/zig" = "z"
+"{case}/p/build/zig/1.lock" = ""
+"{case}/p/build/zig/2/zig" = "z"
+"{case}/p/build/third_party/s/fetched.txt" = "0"
+
+[[case]]
+name = "distclean removes the folder build"
+run = ["{python}", "-c", "import os, subprocess, sys; subprocess.run([sys.executable, sys.argv[1], 'clean', '--root', sys.argv[2]] + sys.argv[3:]); print('\\n'.join(sorted(os.path.relpath(os.path.join(d, f), sys.argv[2]).replace(os.sep, '/') for d, _, fs in os.walk(sys.argv[2]) for f in fs)))", "{root}/project.py", "{case}/p", "--all"]
+claims = { status = 0, line = [".toolchain/project.toml"], lacks = ["build/x/a.txt", "build/third_party/s/fetched.txt"] }
+false = { run = ["{python}", "-c", "import os, subprocess, sys; subprocess.run([sys.executable, sys.argv[1], 'clean', '--root', sys.argv[2]] + sys.argv[3:]); print('\\n'.join(sorted(os.path.relpath(os.path.join(d, f), sys.argv[2]).replace(os.sep, '/') for d, _, fs in os.walk(sys.argv[2]) for f in fs)))", "{root}/project.py", "{case}/p"] }
+
+[case.files]
+"{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[source]]\nname = \"s\"\nurl = \"s.zip\"\nsha256 = \"0\"\ninto = \"build/third_party/s\"\n"
+"{case}/p/build/x/a.txt" = "a"
+"{case}/p/build/third_party/s/fetched.txt" = "0"
+
+[[case]]
+name = "nothing to clean"
+run = ["{python}", "{root}/project.py", "clean", "--root", "{case}/p"]
+files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" }
+claims = { status = 0, has = ["nothing to clean"] }
+false = { files = { "{case}/p/build/a.txt" = "a" } }
+
+[[case]]
+name = "clean removes a read-only file"
+run = ["{python}", "-c", "import os, stat, subprocess, sys; p = sys.argv[2]; f = os.path.join(p, 'build', 'x', 'ro.txt'); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'w').close(); os.chmod(f, stat.S_IREAD); subprocess.run([sys.executable, sys.argv[1], 'clean', '--root', p]); print('gone' if not os.path.exists(f) else 'there'); os.path.exists(f) and os.chmod(f, stat.S_IWRITE)", "{root}/project.py", "{case}/p"]
+files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" }
+claims = { status = 0, line = ["gone"] }
+false = { files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[source]]\nname = \"s\"\nurl = \"s.zip\"\nsha256 = \"0\"\ninto = \"build/x\"\n" } }
+
+[[case]]
+name = "clean.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/tests/data/refusals/refusals.py", "{root}", "{case}", "clean"]
+claims = { status = 0 }
+rows = [
+    { name = "clean on a machine of no target", in = "clean on a machine of no target", claims = { line = ["stops: no target runs here: name one"] }, false = "clean on a machine of no target right" },
+]

@@ -1,4 +1,4 @@
-# .toolchain/runtime/branches.h
+# testing/runtime/branches.h
 
 `branches.h` writes the branches of the probes of `test --branches` into the file of the hits.
 The probes of `branches.py` include it at the end of each probed file: `.toolchain/docs/branches.py.md`, *The hits*.

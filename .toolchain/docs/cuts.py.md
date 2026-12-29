@@ -1,4 +1,4 @@
-# .toolchain/tools/cuts.py
+# testing/cuts.py
 
 `cuts.py` finds the branches that `test --branches` leaves out because of a cut: `.toolchain/docs/branches.py.md`.
 

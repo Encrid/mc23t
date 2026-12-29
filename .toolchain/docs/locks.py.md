@@ -1,4 +1,4 @@
-# .toolchain/tools/locks.py
+# core/locks.py
 
 `locks.py` holds the locks of the uses of the machine: `.toolchain/docs/test.py.md`, *The uses*.
 

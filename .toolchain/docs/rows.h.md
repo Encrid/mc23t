@@ -1,4 +1,4 @@
-# .toolchain/runtime/rows.h
+# testing/runtime/rows.h
 
 `rows.h` turns a test program that reads its arguments into a program of a table: `docs/contributing/tests.md`, *Tables*.
 The program gives its old entry to `rows_run`, and `rows_run` calls it one time for each line of the input.

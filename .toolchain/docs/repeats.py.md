@@ -1,4 +1,4 @@
-# .toolchain/tools/repeats.py
+# checks/documents/repeats.py
 
 `repeats.py` checks that each passage of the documents is in one document only.
 A passage in 2 documents is one fact in 2 places, and one of the 2 places can become false.
@@ -22,7 +22,7 @@ A project does not change `.toolchain/docs`, so it cannot fix such a pair.
 ## Passages
 
 A passage is a run of words that 2 documents of one scope share, inside one sentence of each.
-It has at least the number of words of `[repeats] words` of `.toolchain/toolchain.toml`.
+It has at least the number of words of `[repeats] words` of `toolchain.toml`.
 `sentences_of` gets the sentences of a document in these steps:
 
 1. It replaces each fenced block with empty lines. Thus a block of examples or of quotes holds no passage.

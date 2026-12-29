@@ -1,4 +1,4 @@
-# .toolchain/tools/layout.py
+# checks/project/layout.py
 
 `layout.py` checks the tree of the project: the paths, the needed files, the documents and the names.
 It reads the files that `ours` gives, so no rule of `layout.py` applies to a file that `ours` leaves out.
@@ -38,22 +38,20 @@ The layout allows only the paths of this table.
 | `tools/**` | The tools of the project. |
 | `docs/contributing/coding_style_cxx.md` | The guide of C++, which no tool checks yet. |
 | `third_party/**` | Any file. |
-| `.toolchain/tools/<name>.py` | Needed: one file or more. The tools of the toolchain. |
-| `.toolchain/toolchain.toml` and `.toolchain/header.txt` | The values and the legal notice of the toolchain. |
-| `.toolchain/env_exempt.toml` | The variables of the environment that the toolchain may read and its cases may set: `.toolchain/docs/environment.py.md`. |
+| `.toolchain/header.txt` | The legal notice of the project. |
 | `.toolchain/config/<path>.toml` | A file of the configuration of the project, also in a folder of `.toolchain/config`. |
 | `.toolchain/docs/<name>.md` | A document of the toolchain. |
-| `.toolchain/runtime/<name>.c`, `.toolchain/runtime/<name>.h` | A source or a header that the toolchain adds to the shared libraries of a target: `.toolchain/docs/toolchain.toml.md`, *[targets.\<target\>]*. |
+| `testing/runtime/<name>.c`, `testing/runtime/<name>.h` | A source or a header that the toolchain adds to the shared libraries of a target: `.toolchain/docs/toolchain.toml.md`, *[targets.\<target\>]*. |
 | `<folder>/.gitkeep`, in `docs/extern`, `docs/intern`, `include` or `src` | An empty file that keeps an empty folder in git. |
 
-`layout.py` does not read `tests`, and does not read `.toolchain/tests` of the repository `mc23t`. Thus they can hold any file.
+`layout.py` does not read `tests`. Thus it can hold any file.
 `layout.py` makes no check on a file under `third_party`. So `third_party` holds any file, with any name.
 
 The messages are:
 
 - `<path>: the layout does not allow this file`
 - `<path>: the layout needs this file`
-- `<folder>/: the layout needs this folder`
+- `<folder>/: the layout needs this folder`, for a folder of `[check] folders` with no file
 
 ## The documents
 

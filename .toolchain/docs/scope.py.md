@@ -1,4 +1,4 @@
-# .toolchain/tools/scope.py
+# testing/scope.py
 
 `scope.py` gives the case groups that test the files that a pull request changes. The step `Scope` of `ci.yml` runs it, and each gate runs only for these groups: `.toolchain/docs/workflows.py.md`, *The jobs of ci.yml*.
 

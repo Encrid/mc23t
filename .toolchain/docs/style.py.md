@@ -1,7 +1,7 @@
-# .toolchain/tools/style.py
+# checks/c/style.py
 
 `style.py` checks the style of the C code of the project.
-`docs/contributing/coding_style.md` gives the rules. `.toolchain/tools/c23.py` checks the spellings of C23.
+`docs/contributing/coding_style.md` gives the rules. `checks/c/c23.py` checks the spellings of C23.
 
 ```sh
 python project.py style [--root <folder>]
@@ -10,7 +10,7 @@ python project.py style [--root <folder>]
 ## The files
 
 `style.py` checks each file `.c` and `.h` that `checked_files` gives. As `docs/contributing/tests.md` tells, no check reads `tests`.
-`[style]` of `.toolchain/toolchain.toml` gives the limits of the rules F3, F4, F5, F8, O3 and C1.
+`[style]` of `toolchain.toml` gives the limits of the rules F3, F4, F5, F8, O3 and C1.
 
 Before the checks, `style.py` hides the text of each comment, each string and each character constant, so no check reads it.
 A character constant can have the prefix `L`, `u`, `U` or `u8`, for example `L'?'`.
@@ -20,7 +20,7 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 
 | Rule | The check |
 | --- | --- |
-| O1, O4 | `.toolchain/tools/layout.py` checks them, because they apply to each file of the project. |
+| O1, O4 | `checks/project/layout.py` checks them, because they apply to each file of the project. |
 | O2 | `style.py` reads only the files `.c` and `.h`, and none of `third_party`, whose code has its own style. A person checks the other files of `src`. |
 | O3 | The number of the functions of a file. |
 | G1 | The legal notice of `.toolchain/header.txt`, between `/*` and `*/`, with each line after `** `. |
@@ -41,10 +41,10 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | L5 | Each declaration after a statement of its block, and each declaration in the block of a `switch`. |
 | V1 | The case of each identifier, also of each argument, each tag, and each field of a type at the level of the file, and `_t`. A person checks the English. |
 | V2 | No program checks it. A person checks it. |
-| A1 | `.toolchain/tools/analyze.py` checks the parameters with `readability-non-const-parameter`. A person checks the variables. |
+| A1 | `checks/c/analyze.py` checks the parameters with `readability-non-const-parameter`. A person checks the variables. |
 | A2 | Each `int`, `short`, `long`, `signed` and `unsigned`, except in `signed char`, `unsigned char` and the line of `int main(`. |
 | A3 | The keyword `_Atomic`, `<threads.h>`, each call that has an `_explicit` form, and each operator on an atomic value: `.toolchain/docs/advanced.py.md`, *The atomics*. |
-| A4 | Each `__builtin_` and each attribute with `::` that the table of A4 does not allow. `__attribute__` and `__declspec` are faults of `.toolchain/tools/c23.py`. |
+| A4 | Each `__builtin_` and each attribute with `::` that the table of A4 does not allow. `__attribute__` and `__declspec` are faults of `checks/c/c23.py`. |
 | A5 | Each `asm` in a function or as a statement, and each `#if` on a processor whose code has no `#else`: `.toolchain/docs/advanced.py.md`, *The processors*. A label `__asm__("symbol")` after a declaration is no fault. |
 | V3 | The `*` of each pointer. |
 | V4 | Each line with 3 `*` after a name. Each parameter and each local variable that is a pointer to a function, also through a `typedef` of such a pointer. Each `typedef` of a pointer to an object. Each chain of 3 `->` or more. |

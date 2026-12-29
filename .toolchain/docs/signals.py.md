@@ -1,4 +1,4 @@
-# .toolchain/tools/signals.py
+# testing/signals.py
 
 `signals.py` starts the command of a case, and sends the signals of its script.
 `test.py` imports it. It does not run alone.

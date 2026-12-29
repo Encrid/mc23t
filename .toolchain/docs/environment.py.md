@@ -1,4 +1,4 @@
-# .toolchain/tools/environment.py
+# checks/project/environment.py
 
 `environment.py` checks that no test takes an input from a variable of the environment.
 
@@ -10,15 +10,10 @@ python project.py environment [--root <folder>]
 
 A row states each input in its own text, and a setting states each other input. A variable of the environment is an input that no case shows.
 Thus a case that reads one gives a verdict that depends on the machine.
-The toolchain still reads some variables, for example the cache folder of the user. A case still sets some, for example to keep the settings of git from its run.
+Some code still reads one, for example a tool that needs the cache folder of the user. A case still sets some, for example to keep the settings of git from its run.
 An exempt list names each of them, with its reason.
 
-There are 2 lists, and each list covers only its own scope:
-
-- `.toolchain/env_exempt.toml` is the list of the toolchain. It covers the reads of the code of `.toolchain` and the sets of its cases. Each copy of the toolchain has the same bytes.
-- `[check] env_exempt` of `.toolchain/project.toml` names the list of the project. The default is `tests/shared/env_exempt.toml`. It covers the reads of the Python files of `tests` and the sets of the cases of the project.
-
-With no file, a list is empty. A name that is in the 2 lists fails: each read or set has 1 owner.
+`[check] env_exempt` of `.toolchain/project.toml` names the list. The default is `tests/shared/env_exempt.toml`. With no file, the list is empty.
 
 ## The files
 
@@ -28,18 +23,13 @@ It skips each file whose name ends with `.local.toml`, and each file in a folder
 | Files | Patterns | The check |
 | --- | --- | --- |
 | The sources of the tests | `tests/**/*.c`, `tests/**/*.h` | No read of a variable. |
-| The Python files of the tests | `tests/**/*.py` | Only a read that a `[[read]]` of the project list names. |
-| The runtime of the toolchain | `.toolchain/runtime/**/*` | Only a read that a `[[read]]` of the toolchain list names. |
-| The tools of the toolchain | `.toolchain/tools/**/*.py` | Only a read that a `[[read]]` of the toolchain list names. |
-| The cases and settings of the toolchain | `.toolchain/toolchain.toml`, `.toolchain/config/**/*.toml`, `.toolchain/tests/cases/**/*.toml` | Only a set that a `[[set]]` of the toolchain list names. |
-| The cases and settings of the project | `[test] cases`, `.toolchain/project.toml` | Only a set that a `[[set]]` of the project list names. |
+| The files that can read | `[check] env_readers`, or `tests/**/*.py` | Only a read that a `[[read]]` of the list names. A file that is no Python file is read as C. |
+| The cases and the settings | `[test] cases`, `.toolchain/project.toml`, `.toolchain/config/**/*.toml` | Only a set that a `[[set]]` of the list names. |
 
-The files of `.toolchain/tests/data` are out of scope. They are the projects and the drivers that the cases of the toolchain run.
-A driver plays the part of a machine or of a user. It reads and sets the variables that it stages for the program under test.
-Thus each such read is an input of 1 case, and that case states it. For example, `localed.py` reads the `ZIG_GLOBAL_CACHE_DIR` that `build.py` gives zig.
+A pattern of `[check] env_readers` that names no file is a fault. Else the check would read nothing after a move of the files, and pass.
 
 A command of a case that reads a variable is out of scope for the same reason. The case sets that variable itself.
-An example is the command `python -c` with `os.environ.get('MARK')` in `.toolchain/tests/cases/test.toml`.
+An example is the command `python -c` with `os.environ.get('MARK')` in `tests/cases/test.toml`.
 
 ## The reads
 
@@ -80,8 +70,7 @@ why = "a case of the locks tells its probe where the tools are"
 
 Each entry has `why`, a text that is not only spaces. A `[[read]]` names 1 variable with `name` or 1 file with `file`, not both. A `[[set]]` names 1 variable with `name`.
 
-An entry that is 2 times in 1 list fails. An entry that nothing in the scope of its list uses fails. Thus a list shrinks when a read or a set goes.
-Only the cases of the toolchain use its `[[set]]` entries. Thus such an entry is no fault in a project without `.toolchain/tests`.
+An entry that is 2 times fails. An entry that nothing uses fails. Thus the list shrinks when a read or a set goes.
 
 A list that is no TOML stops the check with the name of the list.
 
@@ -90,14 +79,13 @@ A list that is no TOML stops the check with the name of the list.
 | Fault | Example |
 | --- | --- |
 | A source of the tests reads a variable. | `tests/a.c:3: a test source reads the environment: HOME` |
-| The toolchain reads a variable that its list does not name. | `.toolchain/tools/a.py:5: the toolchain reads HOME, and .toolchain/env_exempt.toml does not exempt it` |
-| A Python file of the tests reads a variable that the project list does not name. | `tests/a.py:5: a test reads HOME, and tests/shared/env_exempt.toml does not exempt it` |
-| A case sets a variable that its list does not name. | `tests/cases/a.toml: the case one, env: a case sets HOME, and tests/shared/env_exempt.toml does not exempt it` |
+| A file reads a variable that the list does not name. | `tests/a.py:5: a read of HOME, and tests/shared/env_exempt.toml does not exempt it` |
+| A case sets a variable that the list does not name. | `tests/cases/a.toml: the case one, env: a case sets HOME, and tests/shared/env_exempt.toml does not exempt it` |
 | An entry that nothing uses. | `tests/shared/env_exempt.toml: nothing uses the exempt HOME` |
 | An entry with no reason. | `tests/shared/env_exempt.toml: the exempt HOME gives no why` |
 | An entry that is 2 times in its list. | `tests/shared/env_exempt.toml: the exempt HOME is there 2 times` |
 | An entry that names nothing, or a `[[read]]` with both a name and a file. | `tests/shared/env_exempt.toml: an entry of [[read]] must name 1 variable or file` |
-| An entry of the project list that the toolchain list also holds. | `tests/shared/env_exempt.toml: the exempt HOME is also in .toolchain/env_exempt.toml` |
+| A pattern that names no file. | `[check] env_readers names no file: tools/gone/*.py` |
 
 ## Functions
 
@@ -110,8 +98,8 @@ A list that is no TOML stops the check with the name of the list.
 | `py_reads(texts)` | The place and the name of each read of Python, and of each read of C in a text of Python. Each line gives each name 1 time. |
 | `row_marks(text)` | The name of each variable that a word `+env` sets in the marks at the start of a line of the text. |
 | `case_sets(texts)` | The place and the name of each variable that a file of cases or settings sets. |
-| `list_entries(exempt, where)` | The faults of the entries of 1 list, and the names and files that its valid entries keep. |
-| `scope_faults(reads, sets, exempt, where, what, whole)` | The faults of the reads and sets of 1 scope against its list, and the entries that the list keeps. With `whole` false, a `[[set]]` that nothing uses is no fault. |
-| `faults(groups, lists)` | The faults of the groups of files against the 2 lists. `lists` holds the toolchain list, then the project list, each a pair of a path and its table. |
+| `list_entries(exempt, where)` | The faults of the entries of the list, and the names and files that its valid entries keep. |
+| `read_faults(reads, where, kept)` | The fault of each read that the list does not exempt, and of each `[[read]]` that nothing uses. |
+| `faults(groups, where, exempt)` | The faults of the groups of files against the list `exempt` of the file `where`. |
 | `list_of(root, where)` | The table of the list at `where`. An empty table when the file is not there. |
-| `main()` | Reads the files and the 2 lists, and writes the faults. |
+| `main()` | Reads the files and the list, and writes the faults. |

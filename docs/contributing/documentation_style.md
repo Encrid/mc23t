@@ -59,7 +59,7 @@ Write each document in Simplified Technical English (STE).
 The reference is ASD-STE100 Simplified Technical English, Issue 9, of 2025-01-15.
 You can get a copy free of charge: https://www.asd-ste100.org/STE_downloads.html.
 
-The check counts these rules. `[prose]` of `.toolchain/toolchain.toml` gives the limits.
+The check counts these rules. `[prose]` of `toolchain.toml` gives the limits.
 
 - A sentence of a procedure has at most 20 words. A procedure is a numbered list.
 - Each other sentence has at most 25 words.

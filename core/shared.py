@@ -1,0 +1,515 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+import argparse
+import ctypes
+import hashlib
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import tomllib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+WAIT = 0.2
+NAME = re.compile(r'\{([a-z_][a-z0-9_]*)(?::([^{}]*))?\}')
+KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
+        'case': {'name', 'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold',
+                 'claims', 'false', 'alone', 'apart',
+                 'ignore', 'rows', 'sweep', 'process', 'systems', 'needs', 'seeds', 'kind', 'catches'},
+        'row': {'name', 'in', 'claims', 'false', 'refused', 'kind', 'catches'},
+        'claim of a row': {'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output', 'refused', 'inputs'},
+        'false': {'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold',
+                  'ignore', 'refused', 'crash'},
+        'helper': {'run', 'wait', 'stdin', 'claims'},
+        'claim of a helper': {'status', 'status_not', 'line', 'has', 'lacks', 'matches', 'matches_not', 'order',
+                              'output', 'files', 'refused'},
+        'script': {'wait', 'put', 'remove', 'type', 'close', 'signal', 'pause'},
+        'claims': {'status', 'status_not', 'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output',
+                   'files', 'refused', 'inputs'},
+        'source': {'name', 'url', 'sha256', 'into', 'top', 'patches'},
+        'part': {'name', 'folder', 'uses', 'third_party', 'package'},
+        'kind': {'takes', 'gives'}}
+LICENSE = 'LICENSES/AGPL-3.0-only.txt'
+SIDES = {'include': 'docs/extern', 'src': 'docs/intern', 'tools': 'docs/tools'}
+TAG = re.compile(r'(?:([a-z0-9_]+)-)?v\d+\.\d+\.\d+')
+UNSET = {}
+ORIGIN = {}
+IGNORED = {}
+LOCAL = 'toolchain.local.toml'
+CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
+TEMPS = ('TMP', 'TEMP', 'TMPDIR')
+OUTSIDE = ('clean.py',)
+EXCEPTION = re.compile(r'^[ \t]*\[\[[ \t]*([a-z0-9_]+)\.exception[ \t]*\]\]', re.M)
+sys.stdout.reconfigure(encoding='utf-8')
+sys.stderr.reconfigure(encoding='utf-8')
+
+
+class Phases:
+    def __init__(self, label):
+        self.label, self.at, self.cut = label, time.monotonic(), os.environ.get('C23_PHASES_CUT')
+        if self.cut is not None and os.environ.get('C23_TEST') != '1':
+            die('C23_PHASES_CUT is set, and only a case of test.py can set it')
+
+    def done(self, name):
+        now = time.monotonic()
+        if name != self.cut:
+            print('the %s pass: %s took %.1f s' % (self.label, name, now - self.at), flush=True)
+        self.at = now
+
+
+def die(why):
+    sys.exit('%s: %s' % (Path(sys.argv[0]).name, why))
+
+
+FOLD = os.name == 'nt' or sys.platform == 'darwin'
+
+
+def home_folder():
+    try:
+        return Path.home()
+    except RuntimeError as error:
+        die('the home folder of the user is not known (%s): set HOME, or USERPROFILE on Windows' % error)
+
+
+def folded(path):
+    text = path.as_posix().rstrip('/')
+    return text.casefold() if FOLD else text
+
+
+def user_caches(home, env=None):
+    if env is None:
+        env = {'LOCALAPPDATA': os.environ.get('LOCALAPPDATA'), 'XDG_CACHE_HOME': os.environ.get('XDG_CACHE_HOME')}
+    return [Path(env.get('LOCALAPPDATA') or home / 'AppData' / 'Local'),
+            Path(env.get('XDG_CACHE_HOME') or home / '.cache'), home / 'Library' / 'Caches']
+
+
+def local(root=HERE, env=None):
+    path, name = root / '.toolchain' / 'config' / LOCAL, '.toolchain/config/' + LOCAL
+    if not path.is_file():
+        return None
+    try:
+        text = path.read_text(encoding='utf-8')
+    except UnicodeDecodeError as error:
+        die('%s is not UTF-8: %s' % (name, error))
+    except OSError as error:
+        die('%s cannot be read: %s' % (name, error.strerror or error))
+    try:
+        table = tomllib.loads(text)
+    except ValueError as error:
+        die("%s is no TOML: %s. Write a path of Windows in '...', or with forward slashes" % (name, error))
+    build = table.get('build', {})
+    if set(table) - {'build'} or not isinstance(build, dict) or set(build) - {'zig_global_cache'}:
+        die('%s holds only [build] zig_global_cache' % name)
+    if 'zig_global_cache' not in build:
+        return None
+    given = build['zig_global_cache']
+    if not isinstance(given, str):
+        die('%s: zig_global_cache is a text, the path of a folder' % name)
+    if not given.strip():
+        die('%s: zig_global_cache is empty: write the path of a folder, or remove the key' % name)
+    folder = Path(given)
+    if not folder.is_absolute():
+        die('%s: zig_global_cache is %s, a relative path: write the absolute path of a folder' % (name, given))
+    home = home_folder().resolve()
+    folder, kept = folder.resolve(), [folded(cache.resolve()) for cache in user_caches(home, env)]
+    mine = folded(folder)
+    if mine == folded(home) or any(mine == cache or mine.startswith(cache + '/') for cache in kept):
+        die('%s: zig_global_cache names %s, which is the home folder or in a cache folder of the user: '
+            'write a folder outside them' % (name, folder.as_posix()))
+    if folder.exists() and not folder.is_dir():
+        die('%s: zig_global_cache names %s, which is a file and not a folder' % (name, folder.as_posix()))
+    return folder
+
+
+def cache_made(folder):
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        die('.toolchain/config/%s: zig_global_cache names %s, and the folder cannot be made: %s'
+            % (LOCAL, folder.as_posix(), error.strerror or error))
+
+
+def caches(root, cache, given=None):
+    found = {name: root / cache / leaf for name, leaf in CACHES.items()}
+    if given:
+        found['ZIG_GLOBAL_CACHE_DIR'] = given
+    return found
+
+
+def keep_inside(root=HERE):
+    path = root / 'toolchain.toml'
+    if not path.is_file():
+        return
+    build = tomllib.loads(path.read_text(encoding='utf-8'))['build']
+    temp = root / build['folder'] / 'tmp'
+    temp.mkdir(parents=True, exist_ok=True)
+    os.environ.update({name: str(one) for name, one in caches(root, build['cache'], local(root)).items()})
+    os.environ.update(dict.fromkeys(TEMPS, str(temp)))
+
+
+INSIDE = Path(sys.argv[0]).name not in OUTSIDE and keep_inside()
+
+
+def known(table, what, where):
+    unknown = sorted(set(table) - KEYS[what])
+    if unknown:
+        die('%s: a %s has no key %s' % (where, what, ' '.join(unknown)))
+    return table
+
+
+def merged(into, more, name, whence, above=()):
+    for key, value in more.items():
+        at = above + (key,)
+        if isinstance(into.get(key), dict) and isinstance(value, dict):
+            merged(into[key], value, name, whence, at)
+        elif isinstance(into.get(key), list) and isinstance(value, list) \
+                and all(isinstance(item, dict) for item in into[key] + value):
+            into[key] = into[key] + value
+        elif key in into:
+            first = next(whence[at[:n]] for n in range(len(at), 0, -1) if at[:n] in whence)
+            die('%s states %s, and %s states it too' % (name, '.'.join(at), first))
+        else:
+            into[key], whence[at] = value, name
+    return into
+
+
+def config_of(root, every=False):
+    whole, whence = {}, {}
+    own = root / '.toolchain' / 'project.toml'
+    matched = [('toolchain.toml', HERE / 'toolchain.toml')] + [('project.toml', own)] * own.is_file()
+    where = root / '.toolchain' / 'config'
+    for path in sorted(where.rglob('*.local.toml')):
+        if path != where / LOCAL:
+            die('.toolchain/config/%s: only .toolchain/config/%s holds the settings of one machine'
+                % (path.relative_to(where).as_posix(), LOCAL))
+    matched += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))
+                if path != where / LOCAL]
+    for name, path in matched:
+        text = path.read_text(encoding='utf-8')
+        more = tomllib.loads(text)
+        trace_places(more, name if path == HERE / name else '.toolchain/' + name, text)
+        merged(whole, more, name, whence)
+    if own.is_file() and not every:
+        whole['targets'] = targets_of(whole)
+    return whole
+
+
+def trace_places(more, name, text):
+    heads = {}
+    for m in EXCEPTION.finditer(text):
+        heads.setdefault(m.group(1), []).append(text.count('\n', 0, m.start()) + 1)
+    for table, value in more.items():
+        entries = value.get('exception', []) if isinstance(value, dict) else []
+        lines = heads.get(table, [])
+        for k, entry in enumerate(entries if isinstance(entries, list) else []):
+            ORIGIN[id(entry)] = '%s:%d' % (name, lines[k] if len(lines) == len(entries) else 1)
+
+
+def targets_of(whole):
+    names = whole.get('project', {}).get('targets')
+    if names is None:
+        die('.toolchain/project.toml: write the targets of the project in [project] targets')
+    for name in names:
+        if name not in whole['targets']:
+            die('[project] targets: %s is not a target of the toolchain' % name)
+        if names.count(name) > 1:
+            die('[project] targets: %s comes 2 times' % name)
+    return {name: row for name, row in whole['targets'].items() if name in names}
+
+
+def in_part(path, folder):
+    return path == folder or path.startswith(folder + '/')
+
+
+def part_of(config, path):
+    found = [(len(table['folder']), part) for part, table in config.get('parts', {}).items()
+             if in_part(path, table['folder'])]
+    return max(found)[1] if found else None
+
+
+def tables(config, values, name):
+    own = config.get(name, {})
+    found = [own]
+    for one in own.get('with', []):
+        path = located(one, values)
+        if not path.is_file():
+            die('[%s] with: %s is not there' % (name, path.as_posix()))
+        found.append(tomllib.loads(path.read_text(encoding='utf-8')).get(name, {}))
+    return found
+
+
+def located(text, values):
+    return Path(values['root']) / expand(text, values)
+
+
+def expand(text, values):
+    def one(m):
+        if m.group(1) not in values:
+            die('no variable {%s} for %s' % (m.group(1), text))
+        value = values[m.group(1)]
+        if value is None:
+            die(UNSET[m.group(1)])
+        if not isinstance(value, list):
+            return expand(str(value), values)
+        if m.group(2) is None:
+            die('{%s} is a list inside a text: write {%s:<separator>}' % (m.group(1), m.group(1)))
+        return m.group(2).join(expanded(value, values))
+    return NAME.sub(one, text)
+
+
+def expanded(items, values):
+    out = []
+    for item in items:
+        whole = NAME.fullmatch(item)
+        if whole and whole.group(2) is None and isinstance(values.get(whole.group(1)), list):
+            out += expanded(values[whole.group(1)], values)
+        else:
+            out.append(expand(item, values))
+    return out
+
+
+def files(root, patterns):
+    found = [p.relative_to(root).as_posix() for pattern in patterns
+             for p in sorted(root.glob(pattern)) if p.is_file()]
+    return list(dict.fromkeys(found))
+
+
+def own_places(root, patterns):
+    for pattern in patterns if HERE == Path(root).resolve() else []:
+        if not any('__pycache__' not in path.split('/') for path in files(root, [pattern])):
+            die('%s names no file of the toolchain, so nothing checks it' % pattern)
+
+
+def status(code):
+    return '%d (0x%08X)' % (code, code & 0xFFFFFFFF)
+
+
+def tool_command(tool):
+    return [sys.executable, str(HERE / 'project.py'), tool]
+
+
+def run(argv, root, env=None):
+    done = subprocess.run(argv, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+    said = done.stdout.decode('utf-8', 'replace').replace('\r\n', '\n')
+    if done.returncode:
+        die('%s\n  ended with %s\n%s' % (' '.join(argv), status(done.returncode), said))
+    sys.stdout.write(said)
+
+
+def this_target(targets):
+    machine = [platform.system(), platform.machine()]
+    return next((name for name, row in targets.items() if row['runs_on'] == machine), None)
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def zig_folder(zig):
+    return HERE / zig['folder'].format(version=zig['version'])
+
+
+def macos_sdk():
+    if platform.system() != 'Darwin':
+        return None, 'this host is not a Mac'
+    try:
+        done = subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True)
+    except OSError:
+        return None, 'xcrun did not start'
+    path = done.stdout.strip()
+    return (path, '') if done.returncode == 0 and path else (None, 'xcrun gave no path')
+
+
+def variables(config, args, target, zig):
+    build = (args.out or args.root / config['build']['folder']).resolve()
+    sub = target + ('-debug' if args.debug else '') + ('-sanitize' if getattr(args, 'sanitize', False) else '')
+    values = {'root': args.root.as_posix(), 'build': build.as_posix(), 'home': this_target(config['targets']) or '',
+              'dist': (build / sub).as_posix(), 'out': (build / sub / 'scratch').as_posix(), 'target': target,
+              'python': Path(sys.executable).as_posix(), 'zig': zig, 'toolchain': HERE.as_posix()}
+    sdk, why = macos_sdk()
+    values['macos_sdk'] = sdk
+    UNSET['macos_sdk'] = '{macos_sdk} needs a macOS host with xcrun: ' + why
+    values.update(config['targets'][target])
+    own = config.get('variables', {})
+    if set(own) & set(values):
+        die('[variables] names a built-in variable or a key of a target: ' + ' '.join(sorted(set(own) & set(values))))
+    values.update(own)
+    if args.debug:
+        values.update(config.get('debug', {}))
+    for setting in args.set:
+        name, _, value = setting.partition('=')
+        if name not in own:
+            die('--set %s: [variables] has no %s' % (setting, name))
+        values[name] = value
+    jobs = str(values['jobs'])
+    if not jobs.isdigit() or int(jobs) < 1:
+        die('[variables] jobs is %s, and it must be a whole number above 0' % jobs)
+    values['jobs'] = jobs_of(config, int(jobs))
+    return values
+
+
+def jobs_of(config, most):
+    each = config.get('build', {}).get('job_memory', 3 << 29)
+    if not (isinstance(each, int) and not isinstance(each, bool) and each > 0):
+        die('[build] job_memory is a count of bytes above 0')
+    free = free_memory()
+    return max(1, min(most, os.cpu_count() or 1, most if free is None else free // each))
+
+
+def free_memory():
+    if os.name == 'nt':
+        class Status(ctypes.Structure):
+            _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong)] + [
+                (name, ctypes.c_ulonglong) for name in ('phys', 'free_phys', 'commit', 'free_commit', 'virtual',
+                                                        'free_virtual', 'free_extended')]
+        code = Status(length=ctypes.sizeof(Status))
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(code)):
+            return None
+        return min(code.free_phys, code.free_commit)
+    if platform.system() == 'Darwin':
+        try:
+            said = subprocess.run(['vm_stat'], capture_output=True, text=True, check=True).stdout
+            size = int(re.search(r'page size of (\d+)', said).group(1))
+        except (OSError, subprocess.CalledProcessError, AttributeError):
+            return None
+        return size * sum(int(n) for n in re.findall(r'Pages (?:free|inactive|speculative|purgeable):\s+(\d+)', said))
+    try:
+        with open('/proc/meminfo', encoding='ascii') as info:
+            return next(int(line.split()[1]) * 1024 for line in info if line.startswith('MemAvailable:'))
+    except (OSError, StopIteration, ValueError):
+        return None
+
+
+def floor_of(config):
+    floor = config['test'].get('memory_floor', 2 << 30)
+    if not (isinstance(floor, int) and not isinstance(floor, bool) and floor >= 0):
+        die('[test] memory_floor is a count of bytes, 0 or more')
+    return floor
+
+
+class Room:
+    def __init__(self, floor):
+        self.floor, self.busy, self.gate = floor, 0, threading.Condition()
+
+    def __enter__(self):
+        with self.gate:
+            while self.floor and self.busy and (free_memory() or self.floor) < self.floor:
+                self.gate.wait(WAIT)
+            self.busy += 1
+
+    def __exit__(self, *_):
+        with self.gate:
+            self.busy -= 1
+            self.gate.notify_all()
+
+
+def arguments(*valued, **flags):
+    ap = argparse.ArgumentParser(prog=Path(sys.argv[0]).name)
+    ap.add_argument('--root', type=Path, default=HERE)
+    ap.add_argument('--target')
+    ap.add_argument('--part', action='append')
+    ap.add_argument('--group', action='append')
+    ap.add_argument('--tag')
+    ap.add_argument('--debug', action='store_true')
+    ap.add_argument('--sanitize', action='store_true')
+    ap.add_argument('--out', type=Path)
+    ap.add_argument('--set', action='append', default=[], metavar='NAME=VALUE')
+    for option in valued:
+        name, kind, *how = option if isinstance(option, tuple) else (option, str)
+        ap.add_argument(name, type=kind, action=how[0] if how else 'store')
+    for name, flag in flags.items():
+        ap.add_argument(flag, dest=name, action='store_true')
+    args = ap.parse_args()
+    args.root = args.root.resolve()
+    args.debug = args.debug or args.sanitize
+    tag = args.tag and (TAG.fullmatch(args.tag) or die('the tag %s is not v<major>.<minor>.<patch> or '
+                                                       '<part>-v<major>.<minor>.<patch>' % args.tag))
+    if tag and tag.group(1):
+        args.part = (args.part or []) + [tag.group(1)]
+    return args
+
+
+def header(mark):
+    pattern = ''
+    for line in (HERE / '.toolchain' / 'header.txt').read_text(encoding='utf-8').splitlines():
+        text = re.escape((mark + ' ' + line).rstrip())
+        text = text.replace('<year>', r'\d{4}(?:-\d{4})?').replace('<holder>', r'[^\n]+')
+        pattern += '(?:%s\n)+' % text if '<holder>' in line else text + '\n'
+    return pattern
+
+
+def split_top(text, what):
+    parts, depth, last = [], 0, 0
+    for i, c in enumerate(text):
+        if c in '([{':
+            depth += 1
+        elif c in ')]}':
+            depth -= 1
+        elif c == what and not depth:
+            parts.append(text[last:i])
+            last = i + 1
+    return parts + [text[last:]]
+
+
+def project_name(config):
+    return config.get('project',
+                      {}).get('name') or die('.toolchain/project.toml: write the name of the project in [project] name')
+
+
+def document(path):
+    top, _, rest = path.partition('/')
+    if top not in SIDES or path.endswith('/.gitkeep'):
+        return None
+    return '%s/%s.md' % (SIDES[top], rest)
+
+
+def repository(root):
+    if not shutil.which('git'):
+        return False
+    top = subprocess.run(['git', '-C', str(root), 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
+    return not top.returncode and Path(top.stdout.strip()).resolve() == Path(root).resolve()
+
+
+def base(root, branch):
+    for name in ('origin/' + branch, branch):
+        done = subprocess.run(['git', '-C', str(root), 'merge-base', 'HEAD', name], capture_output=True, text=True)
+        if not done.returncode:
+            return done.stdout.strip()
+    return None
+
+
+def ours(root, left_out=('tests/',)):
+    if repository(root):
+        found = subprocess.run(['git', 'ls-files', '-z', '-co', '--exclude-standard'], cwd=root, capture_output=True,
+                               encoding='utf-8').stdout.split('\0')
+    else:
+        found = []
+        for folder, subfolders, names in os.walk(root):
+            subfolders[:] = [name for name in subfolders
+                             if name != '__pycache__' and not (name == 'build' and Path(folder) == root)]
+            found += [(Path(folder) / name).relative_to(root).as_posix() for name in names
+                      if Path(folder) / name != root / '.toolchain' / 'config' / LOCAL]
+    skipped = tuple(left_out) + ignored(root)
+    return [path for path in found if path and not path.startswith(skipped) and (root / path).is_file()]
+
+
+def ignored(root):
+    if root not in IGNORED:
+        folders = config_of(root).get('check', {}).get('ignore', [])
+        IGNORED[root] = tuple(folder.rstrip('/') + '/' for folder in folders)
+    return IGNORED[root]
+
+
+def report(faults, count, items='files'):
+    for fault in faults:
+        print(fault)
+    if faults:
+        print('faults: %d' % len(faults))
+        sys.exit(1)
+    print('no fault in %d %s' % (count, items))

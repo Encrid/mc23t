@@ -1,4 +1,4 @@
-# .toolchain/tools/cla.py
+# checks/project/cla.py
 
 `cla.py` decides if the author of a pull request signed the agreement `cla.md`.
 It keeps the record of the authors who signed.
@@ -129,5 +129,5 @@ Thus the cases give `cla.py` the address of a local server, which answers as Git
 
 ## Limits
 
-The cases run `main` with a local server: `.toolchain/tests/docs/cla.toml.md`. No case reaches the real GitHub.
+The cases run `main` with a local server: `tests/docs/cla.toml.md`. No case reaches the real GitHub.
 No case runs a record that changes 3 times, or a list of comments with more than 1 page.

@@ -1,10 +1,10 @@
 # Coding style of Python
 
-This document gives the style of the Python code of the project: the tools of `.toolchain/tools`, and each Python file of `tools`.
+This document gives the style of the Python code of the project: the tools of the toolchain, and each Python file of `tools`.
 The tools run on each machine of a target, with the Python of that machine. Thus they use only the standard library.
 
 `python project.py check` checks each rule of this guide with `python_style.py`, except the rules that tell a person to check them.
-`[style.python]` of `.toolchain/toolchain.toml` gives the limits of the rules P2 and P3.
+`[style.python]` of `toolchain.toml` gives the limits of the rules P2 and P3.
 `[[style.exception]]` excuses a fault with the rule and the path of the file, as for the C code: `docs/contributing/coding_style.md`.
 
 ## P1 - The legal notice and the comments
@@ -89,5 +89,5 @@ Each `open`, `read_text` and `write_text` of a text states its `encoding`. Thus 
 
 ## P8 - The document of a tool
 
-Each function at the top level of a tool of `.toolchain/tools` has a row in the table of the functions of its document, `.toolchain/docs/<tool>.py.md`. A heading with its name is also a row.
+Each function at the top level of a tool of the toolchain has a row in the table of the functions of its document, `.toolchain/docs/<tool>.py.md`. A heading with its name is also a row.
 Thus the document tells each job of the tool.

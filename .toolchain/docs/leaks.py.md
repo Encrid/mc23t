@@ -1,4 +1,4 @@
-# .toolchain/tools/leaks.py
+# testing/leaks.py
 
 `leaks.py` counts the resources that the code takes and gives back, for `test --leaks`.
 Each case must give back each resource that the code takes: `docs/contributing/tests.md`, *The leaks*.
@@ -93,7 +93,7 @@ At the end of the file, the count writes these parts:
 
 Each program writes one line `<path> <counts>` for each file into the file of the variable `C23_LEAKS`.
 The line has a count for each kind, in the order of `counted_effects`, and then the count of the calls of `realloc` with 0 bytes.
-`c23_counts_keep` of `.toolchain/runtime/counts.h` writes the line: `.toolchain/docs/counts.h.md`.
+`c23_counts_keep` of `testing/runtime/counts.h` writes the line: `.toolchain/docs/counts.h.md`.
 
 Under `__wasm__`, the counts are in a chunk in the section `c23l`, with their number and the path of the file.
 The file has no writer. The host of the module writes the line of each chunk at the end of each instance: `.toolchain/docs/branches.h.md`, *A host of wasm modules*.

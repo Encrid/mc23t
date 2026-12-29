@@ -1,4 +1,4 @@
-# .toolchain/tools/citations.py
+# checks/documents/citations.py
 
 `citations.py` checks that the documents of the project cite only what is there.
 A document is a file `.md` of the project that `ours` gives.
@@ -15,15 +15,16 @@ python project.py citations [--root <folder>]
 2. Each citation names a document of the project, and a heading of that document.
 3. Each reference names a heading of its own document.
 
-A path is a code span that holds only folders and the name of a file, with `/` between them, for example `.toolchain/tools/shared.py`.
+A path is a code span that holds only folders and the name of a file, with `/` between them, for example `core/shared.py`.
 The name of the file has an extension.
+
 The first folder is a folder of the layout: `.github`, `.toolchain`, `docs`, `include`, `src`, `tests`, `third_party` or `tools`.
+It can also be a folder of `[check] folders` of the project.
 Thus `citations.py` does not check a folder, a path in `build`, a name with no folder, or a pattern with `*` or `<`.
 In a citation, a name with no folder is first the file beside the document, and then a file of the root.
 Thus the pages of a folder can cite each other, and stay correct in another folder.
 
 `citations.py` looks for the file of a path or of a citation on the disk. Thus a path can name a file of `tests`.
-A project without the folder `.toolchain/tests` gets no fault for a path into it.
 
 A citation is a code span, a comma, a space, and a heading between two asterisks.
 A reference is a heading between two asterisks, with no citation before it.
@@ -66,7 +67,6 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | --- | --- |
 | `blank(match)` | Gives the text of a match with a space in place of each character. The line ends stay. |
 | `headings(text)` | Gives the headings of a document, but not the lines of its fenced blocks. |
-| `absent(root, path)` | Tells if no file has the path. A path into `.toolchain/tests` is absent only in a project with this folder. |
 | `meant(root, doc, path)` | Gives the path that a citation means. A name with no folder is the file beside the document `doc`, if that file is there. |
-| `faults(root, docs, doc)` | Gives the faults of the document `doc`. `docs` gives the headings of each document. |
+| `faults(root, docs, doc, folders)` | Gives the faults of the document `doc`. `docs` gives the headings of each document. |
 | `main()` | Reads the options, checks each document, and writes the faults. |

@@ -1,4 +1,4 @@
-# .toolchain/tools/license.py
+# checks/project/license.py
 
 `license.py` checks the licence of the project, and the notices of the code of other holders.
 

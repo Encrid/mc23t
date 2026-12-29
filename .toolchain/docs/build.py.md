@@ -1,4 +1,4 @@
-# .toolchain/tools/build.py
+# building/build.py
 
 `build.py` builds the artifacts of the project into the scratch folder, and lists them in `package.txt`.
 It then composes the deliverable into the folder `dist`.
@@ -67,7 +67,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `imported_names(path)` | Gives the name of each module that a Python file can import. An import inside a function counts too. |
 | `module_files(base, name)` | Gives the files of a module in the folder `base`: `<name>.py`, and the `__init__.py` of each package in its name. |
 | `reached_modules(start, base)` | Gives a Python file, each module that it imports from the folder `base`, and the modules that they import in turn: *The graph*. With no `base`, it is the folder of the file. |
-| `own_modules()` | Gives `reached_modules` of `build.py`. |
+| `own_modules()` | Gives `reached_modules` of `build.py`, from the folder of the toolchain. |
 | `filled(text, values)` | Tells if each variable of a text, and of its values in turn, has a value that is not unset. It is false for a list in a text with no separator, and for a variable that holds itself. |
 | `filled_items(items, values)` | Replaces the variables of each filled item, as `expanded` does, and drops each other item. |
 | `named_files(steps, mine, root, out, given)` | Gives each file that a filled argument of a step names, from the folder of `cwd`. It drops the first filled item of the program, so an unset variable in the program drops no argument. The other items of a list variable in the program stay. A step with `cwd` gets `rooted` values. It gives a file of `given` with no other test, and skips the files in `{out}`. |
@@ -116,7 +116,7 @@ A project with parts releases each part alone. Thus with a tag `v<major>.<minor>
 ## The graph
 
 `graphed` builds each artifact with `zig build`. zig runs only the steps whose inputs changed, and runs the steps that do not wait for each other at the same time.
-`graphed` writes the graph `{out}/obj/graph.json`, and runs `zig build` with `-j<jobs>`, `.toolchain/graph.zig`, `-Dgraph=<graph>` and `--prefix {out}`.
+`graphed` writes the graph `{out}/obj/graph.json`, and runs `zig build` with `-j<jobs>`, `building/graph.zig`, `-Dgraph=<graph>` and `--prefix {out}`.
 `-j<jobs>` limits the steps that run at the same time: `.toolchain/docs/toolchain.toml.md`, *The jobs*.
 
 `.toolchain/docs/graph.zig.md` tells the form of the graph.
@@ -128,7 +128,7 @@ The graph has these steps:
 
 1. For each source of a kind with `each`, the command of `each`. Its input is the source, and its output is `{object}`.
    `{deps}` names the headers of the source, and zig takes them as inputs too.
-2. For each artifact, `python build.py --one <spec>`. Its inputs are the spec, the objects, and the files of `{sources}`, `{link}`, `{archives}` and `{runtime}`.
+2. For each artifact, `python project.py build --one <spec>`. Its inputs are the spec, the objects, and the files of `{sources}`, `{link}`, `{archives}` and `{runtime}`.
    Its output is `{output}`. Each folder of `{inputs}` is an input too, after the prefix of the item.
    The files of `{sources}` and of `{runtime}` are inputs of the kind `input`, and no arguments.
    Windows refuses a command of more than 32767 characters.
@@ -138,7 +138,7 @@ The graph has these steps:
 A file of `link` or of `shipped_archives` that a different artifact of the build makes is the output of the step of that artifact. Thus the step waits for it.
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
 
-In each step of 2, `build.py` is an input of the kind `file`. Each other module of `own_modules` is an input of the kind `input`.
+In each step of 2, `project.py` is an input of the kind `file`. Each module of `own_modules` is an input of the kind `input`.
 `build.py` imports `scan.py`, and not `rewrite.py` or `locks.py`. Thus a change of the tree cache builds no artifact again.
 
 Each file of `named_files` for the steps that `build_one` does is an input of the kind `input` too. So is each module of `reached_modules` of each such file that ends in `.py`, but no module in `{out}`.
@@ -188,7 +188,7 @@ The content of an input only tells if a step of the same key is still good. So 2
 - These keep the whole command: an `#include` that the scan cannot read, a missing source or forced header, `-include-pch`, and `inputs`.
 
 `object_names` names each object after its source, so the object of a file has the same name in each artifact.
-The rule case of `.toolchain/tests/cases/shape.toml` checks that each command of `shaped` preprocesses to the text of the whole command.
+The rule case of `tests/cases/shape.toml` checks that each command of `shaped` preprocesses to the text of the whole command.
 
 ## Artifacts
 

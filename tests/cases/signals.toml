@@ -1,0 +1,61 @@
+[[case]]
+name = "a script that the checks allow"
+run = ["{python}", "{root}/tests/data/signals/drive.py", "good.toml"]
+claims = { status = 0, line = ["allowed: stop"] }
+false = { run = ["{python}", "{root}/tests/data/signals/drive.py", "both.toml"] }
+
+[[case]]
+name = "an interrupt and a termination in 1 case"
+run = ["{python}", "{root}/tests/data/signals/drive.py", "both.toml"]
+claims = { status = 1, has = ["both.toml: the case both sends an interrupt and a termination, and on Windows a termination turns off the interrupt"] }
+false = { run = ["{python}", "{root}/tests/data/signals/drive.py", "good.toml"] }
+
+[[case]]
+name = "a signal other than interrupt that the case ignores"
+run = ["{python}", "{root}/tests/data/signals/drive.py", "ignored.toml"]
+claims = { status = 1, has = ["ignored.toml: the case ignored ignores ['termination'], and only interrupt can be ignored"] }
+false = { run = ["{python}", "{root}/tests/data/signals/drive.py", "good.toml"] }
+
+[[case]]
+name = "a wait after the output is closed"
+run = ["{python}", "{root}/tests/data/signals/drive.py", "closed.toml"]
+claims = { status = 1, has = ["closed.toml: the case closed waits for a line after it closes the output"] }
+false = { run = ["{python}", "{root}/tests/data/signals/drive.py", "good.toml"] }
+
+[[case]]
+name = "for each generated list of programs, a program hears each interrupt 1 time"
+run = ["{python}", "{root}/tests/data/signals/heard.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, line = ["the interrupts that the rule itself hears: 0"], inputs = true }
+rows = [
+    { name = "each interrupt reaches the program", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "dropped" },
+    { name = "the tool sends an interrupt again to no program", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "repeated" },
+    { name = "an interrupt reaches no other program", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "spread" },
+]
+
+
+[[case]]
+name = "for each generated list of programs, a console that loses its input loses no interrupt"
+systems = ["windows"]
+run = ["{python}", "{root}/tests/data/signals/heard.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, line = ["the interrupts that the rule itself hears: 0"], inputs = true }
+rows = [
+    { name = "an interrupt does not go through the input of the console", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "by-character" },
+    { name = "an interrupt to a program that ended does nothing", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "ended-stops" },
+    { name = "the tool tells that a program ended before its interrupt", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "unsaid" },
+    { name = "the tool sends again when the first event fails", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "one-try" },
+    { name = "an interrupt that never goes out stops the tool", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "failure-dropped" },
+    { name = "a tool that stops ends the program too", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "kept-alive" },
+    { name = "a program hears the interrupt when the tool itself ignores it", in = "kept", claims = { matches = ["the interrupts: [1-9][0-9]* sent, each one heard 1 time: yes"] }, false = "deaf-start" },
+]
+
+[[case]]
+name = "signals.py refuses what it cannot take"
+kind = "message"
+systems = ["windows"]
+run = ["{python}", "{root}/tests/data/refusals/refusals.py", "{root}", "{case}", "signals"]
+claims = { status = 0 }
+rows = [
+    { name = "a program that Windows cannot start", in = "a program that Windows cannot start", claims = { has = ["stops: CreateProcessW failed: error 2"] }, false = "a program that Windows cannot start right" },
+]

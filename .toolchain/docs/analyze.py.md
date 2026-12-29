@@ -1,4 +1,4 @@
-# .toolchain/tools/analyze.py
+# checks/c/analyze.py
 
 `analyze.py` runs `clang-tidy` of the pinned LLVM on each C source of `src`, one time for each target of the project.
 

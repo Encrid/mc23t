@@ -1,4 +1,4 @@
-# .toolchain/tools/commits.py
+# checks/project/commits.py
 
 `commits.py` checks the messages of the commits, as `docs/contributing/commits.md` tells.
 
@@ -32,9 +32,9 @@ On a machine with no program `git`, it has no repository, so it passes too. With
 
 1. The message has 1 line. Thus it has no body, no trailer and no footer.
 2. The line is `<type>(<scope>): <description>`. The scope has no space and no parenthesis.
-3. The type is one of `[commits] types` of `.toolchain/toolchain.toml`.
+3. The type is one of `[commits] types` of `toolchain.toml`.
 4. The description has at most `[commits] words` words. Each group of characters between 2 spaces counts.
-5. The first word of the description is in `[commits] verbs` of `.toolchain/toolchain.toml`, or in `[commits] added_verbs` of the project. Thus the description starts with a verb in its base form, as a command does.
+5. The first word of the description is in `[commits] verbs` of `toolchain.toml`, or in `[commits] added_verbs` of the project. Thus the description starts with a verb in its base form, as a command does.
 6. The message is ASCII. The first character that is not ASCII gives `the message has a character that is not ASCII: U+<code>`.
 
 The list holds the verbs of a change. A project adds its own verbs with `[commits] added_verbs`.

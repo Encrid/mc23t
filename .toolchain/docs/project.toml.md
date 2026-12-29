@@ -3,14 +3,14 @@
 `.toolchain/project.toml` holds `[project]`, `[test]` and `[ci]`.
 The other values are in the files of `.toolchain/config`, one file for each concern.
 The files are `artifacts.toml`, `modules.toml`, `targets.toml`, `kinds.toml`, `sources.toml`, `variables.toml`, `package.toml`, `checks.toml`, `leaks.toml`, `fail.toml` and `build.toml`.
-zig, the compiler flags and the limits of the style are in `.toolchain/toolchain.toml`.
+zig, the compiler flags and the limits of the style are in `toolchain.toml`.
 The tools read every file as one configuration.
 
 - A table of a file adds its keys to the table of another file that has the same name.
 - If two files give the same list of tables, for example `[[source]]` or `[[artifact]]`, the list holds the tables of the two files.
 - If two files give the same key, the tools stop: `<file> states <key>, and <file> states it too`.
-- A file of a project cannot change a value of `.toolchain/toolchain.toml`. Do not change `.toolchain/toolchain.toml`.
-- `[project] targets` picks the targets of the project from `.toolchain/toolchain.toml`. It changes no value of that file.
+- A file of a project cannot change a value of `toolchain.toml`. Do not change `toolchain.toml`.
+- `[project] targets` picks the targets of the project from `toolchain.toml`. It changes no value of that file.
 
 Each section of this document gives the keys of one table.
 For example, these lines make a program from the sources of `src`:
@@ -65,7 +65,7 @@ They also stop if a list variable is a part of a text, and has no separator.
 | --- | --- |
 | `name` | The name of the project. The title of `readme.md`, `package.txt` and the zip of `pack` take it. |
 | `template` | Optional. Only the template states `true`. A project that copies the template removes the key. |
-| `targets` | The targets of the project: a list of names of `[targets]` of `.toolchain/toolchain.toml`, for example `["x86_64-windows-gnu", "x86_64-linux-gnu"]`. A target that the project adds is named in the list too. |
+| `targets` | The targets of the project: a list of names of `[targets]` of `toolchain.toml`, for example `["x86_64-windows-gnu", "x86_64-linux-gnu"]`. A target that the project adds is named in the list too. |
 
 If `name` is empty, the tools that need it stop: `.toolchain/project.toml: write the name of the project in [project] name`.
 `prose.py` writes the same line as a fault, and still reads each document.
@@ -81,14 +81,14 @@ The tools stop with these faults:
 - `[project] targets: <name> is not a target of the toolchain`, for a name that `[targets]` does not have.
 - `[project] targets: <name> comes 2 times`, for a name 2 times in the list.
 
-`test --toolchain` and `fetch --toolchain` see each target of `.toolchain/toolchain.toml`, because they test the toolchain itself.
+`test --toolchain` and `fetch --toolchain` see each target of `toolchain.toml`, because they test the toolchain itself.
 
 ## [variables]
 
 Each key of `[variables]` is a variable.
 A key must not have the name of a variable that the tools give, or of a key of a target.
-`.toolchain/toolchain.toml` gives the keys `language`, `optimize`, `float` and `jobs`.
-With `--debug`, each key of `[debug]` in `.toolchain/toolchain.toml` replaces the variable with the same name.
+`toolchain.toml` gives the keys `language`, `optimize`, `float` and `jobs`.
+With `--debug`, each key of `[debug]` in `toolchain.toml` replaces the variable with the same name.
 `--set <name>=<value>` replaces the value of a key of `[variables]`.
 
 ## [tools]
@@ -192,7 +192,7 @@ In these two cases, the tools do not change a file.
 ## [kinds.\<kind\>]
 
 A kind gives the steps that make an artifact.
-`.toolchain/toolchain.toml` gives the kinds `program`, `library`, `archive` and `file`.
+`toolchain.toml` gives the kinds `program`, `library`, `archive` and `file`.
 `.toolchain/project.toml` can add more kinds.
 
 | Key | Value |
@@ -253,7 +253,7 @@ A kind with no `each` is one step of the graph, and a header is no input of it.
 
 ## [targets.\<target\>]
 
-`.toolchain/toolchain.toml` gives five targets, and `.toolchain/docs/toolchain.toml.md` describes their keys. `[project] targets` picks the targets of the project.
+`toolchain.toml` gives five targets, and `.toolchain/docs/toolchain.toml.md` describes their keys. `[project] targets` picks the targets of the project.
 `.toolchain/project.toml` can add more keys to a target. Each key of a target is a variable.
 
 ## [build]
@@ -416,15 +416,16 @@ needs = ["display", "vulkan"]
 | --- | --- |
 | `unicode` | Optional. The paths of the files that can hold text that is not ASCII. A path can contain `*`. The default is an empty list. |
 | `guides` | Optional. The names of the guides that the project adds to `docs/contributing`, beside the guides of the repository `mc23t`, for example `timings.md`. `.toolchain/docs/layout.py.md`, *The paths* allows them. |
-| `tags` | Optional. The tags of blocks of code that the project adds to `[prose] tags` of `.toolchain/toolchain.toml`, for example `python`. `.toolchain/docs/prose.py.md`, *Blocks of code* tells the check. |
+| `tags` | Optional. The tags of blocks of code that the project adds to `[prose] tags` of `toolchain.toml`, for example `python`. `.toolchain/docs/prose.py.md`, *Blocks of code* tells the check. |
 | `retired` | Optional. A table of the retired words of the project. A key is a retired word, and its value is the word to write, or an empty text. `.toolchain/docs/content.py.md`, *Retired words* tells the check. |
 | `makes` | Optional. A table: each key is a macro whose call makes a public name of its first argument. The value is the end that the name gets, or an empty text. `.toolchain/docs/public_names.py.md`, *The public names* tells the check. |
 | `init` | Optional. The paths of the files of the start of a program, with `*`. Only these files take memory: the rule A6 of `docs/contributing/coding_style.md`. The default is an empty list. `.toolchain/docs/calls.py.md` tells the check. |
 | `refuse` | Optional. The paths of the lists of the calls that the code must not make, with one name on each line. A path can hold variables. The default is an empty list. `.toolchain/docs/content.py.md`, *Refused calls* tells the check. |
 | `files` | Optional. The paths of the files that the layout of the project needs, beside the files of `.toolchain/docs/layout.py.md`, *The paths*. |
-| `folders` | Optional. The folders whose files the layout allows, for example `content`. The names of their files are still in snake_case. |
+| `folders` | Optional. The folders whose files the layout allows, for example `content`. Each one must hold a file. The names of their files are still in snake_case. |
 | `ignore` | Optional. The folders that no check reads, for example the assets of a different tool. `.toolchain/docs/shared.py.md`, *The files of the project*. |
-| `env_exempt` | Optional. The exempt list of the project: the variables that the Python files of `tests` may read and its cases may set. The default is `tests/shared/env_exempt.toml`. `.toolchain/docs/environment.py.md` tells the check. |
+| `env_exempt` | Optional. The exempt list: the variables that the files of `env_readers` may read and the cases may set. The default is `tests/shared/env_exempt.toml`. `.toolchain/docs/environment.py.md` tells the check. |
+| `env_readers` | Optional. The patterns of the files that can read a variable of the environment, each with an entry of the exempt list. The default is `["tests/**/*.py"]`. |
 | `without` | Optional. The parts of the template that the project does not have: `cla`, `license` or `workflows`. `.toolchain/docs/check.py.md`, *Without* tells what each one removes. |
 
 For example:
@@ -449,11 +450,11 @@ SAMPLE_MAKE_DESC = "_desc"
 
 ## [copied]
 
-The files and the parts of `.toolchain/tools` that must keep the text that the toolchain tests, each with its hash: `.toolchain/docs/copied.py.md`.
+The files and the parts of the tools that must keep the text that the toolchain tests, each with its hash: `.toolchain/docs/copied.py.md`.
 
 ## [[paths.exception]]
 
-An exception lets a file hold a path of a machine, for `.toolchain/tools/paths.py`.
+An exception lets a file hold a path of a machine, for `checks/project/paths.py`.
 A project writes it in `checks.toml` of `.toolchain/config`.
 
 | Key | Value |
@@ -478,7 +479,7 @@ why = "A case claims a made-up path of a library, which no machine holds."
 
 ## Exceptions
 
-An exception lets a path break one rule. `.toolchain/tools/exceptions.py` reads each table of exceptions in one way.
+An exception lets a path break one rule. `core/exceptions.py` reads each table of exceptions in one way.
 Each exception has the 3 keys `rule`, `path` and `why`. A table can take more keys:
 
 | Table | Its rules | Its paths | Its other keys |
@@ -546,7 +547,7 @@ The check of each table reports each fault of its exceptions at the file and the
 
 An exception with a fault excuses nothing. An exception with a `system` is checked only on that system.
 
-`.toolchain/toolchain.toml` holds the exceptions of the code of the toolchain, for example of `.toolchain/runtime`.
+`toolchain.toml` holds the exceptions of the code of the toolchain, for example of `testing/runtime`.
 Each such exception applies only to a root that holds a file of its path. Thus a case with a small project does not report it as stale.
 
 ## [branches]

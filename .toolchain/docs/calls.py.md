@@ -1,4 +1,4 @@
-# .toolchain/tools/calls.py
+# checks/c/calls.py
 
 `calls.py` checks the rules C4 and A6 of `docs/contributing/coding_style.md` on the graph of the calls of the project.
 

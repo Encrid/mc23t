@@ -1,4 +1,4 @@
-# .toolchain/tools/watch.py
+# core/watch.py
 
 `watch.py` holds the time limits of a run of `test.py`: the limit of each command, and the limit of the start of each thread.
 1 thread, the watcher, holds all of them. It starts with the first limit, before the first command of the run.

@@ -1,4 +1,4 @@
-# .toolchain/tools/messages.py
+# testing/messages.py
 
 `messages.py` checks the messages of the code.
 A message is the format of a call of a writer, in a file `.c` or `.h` of `src` or `include`.
@@ -39,7 +39,7 @@ For example, this line of a document matches the format `"no file %s\n"`:
 A macro `PRI<letter><bits>` of `inttypes.h` between or after the strings, for example `PRIu32`, is the letter of its conversion.
 
 The own characters of a format are the characters that are not in a conversion.
-`messages.py` does not check a format with fewer own characters than `[messages] own` of `.toolchain/toolchain.toml`, for example `"%s\n"`. Such a format has no words to find.
+`messages.py` does not check a format with fewer own characters than `[messages] own` of `toolchain.toml`, for example `"%s\n"`. Such a format has no words to find.
 
 ## Output
 

@@ -1,4 +1,4 @@
-# .toolchain/tools/unprobed.py
+# testing/unprobed.py
 
 `unprobed.py` finds the files of `src` and `include` that hold a condition and that `test --branches` gave no probe.
 `branches.py` calls it: `.toolchain/docs/branches.py.md`, *A file with no probe*. It reads texts and runs no compiler.

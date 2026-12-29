@@ -1,4 +1,4 @@
-# .toolchain/tools/fail.py
+# testing/fail.py
 
 `fail.py` makes a listed call of the code fail in a case: `docs/contributing/tests.md`, *Failed calls*.
 

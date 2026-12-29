@@ -1,4 +1,4 @@
-# .toolchain/tools/test.py
+# testing/test.py
 
 `test.py` builds the project with `build.py`, then runs the cases of `[test] cases`, which is `tests/cases` by default.
 
@@ -97,7 +97,7 @@
 | `chosen_groups(config, groups, args)` | Gives only the groups of the parts of `--part` and the groups of `--group`, as *Groups* tells, then only the cases of `-k`, with `chosen`. |
 | `rowed(case, path)` | Checks the rows of a table, and stops at a fault: *A table*. |
 | `ruled(path, cases)` | Stops for a group that breaks a rule of `[test] tables`: `docs/contributing/tests.md`, *Its own process*. |
-| `groups_of(config, values, folder)` | Reads and checks the groups of a folder: `tests/cases`, or `.toolchain/tests/cases` of the repository `mc23t`. |
+| `groups_of(config, values, folder)` | Reads and checks the groups of a folder. |
 | `had(config, values, need)` | Tells if the machine has a need of a case: `llvm`, or `sanitize` on `x86_64-linux-gnu`. |
 | `strings(item)` | Gives each text in a value of a case: a text, a list or a table. |
 | `stem(text)` | Gives the name of a file with no folder, no `{exe}` and no `.exe`. |
@@ -131,7 +131,7 @@ With `--leaks`, `main` runs `tallied`, and nothing else. With `--branches`, it r
 Else `main` does these steps:
 
 1. It builds with `build`, which stops if the target does not run on this machine, and writes `the build took <seconds> s`. With `--toolchain`, it only calls `prepared` of `build.py`, and builds nothing.
-   With `--toolchain`, the configuration has each target of `.toolchain/toolchain.toml`, so a test of the toolchain runs on each target.
+   With `--toolchain`, the configuration has each target of `toolchain.toml`, so a test of the toolchain runs on each target.
 
    It builds only what the picked cases use. It skips each test program that no picked case names.
    A module or a library stays with what it links or reads: a scan at run time can find it.
@@ -141,7 +141,7 @@ Else `main` does these steps:
    The line ends with `, and the trees <names>`, for example `, and the trees fail, branches`, when it built a tree. Thus a project can prove that each artifact builds, the test ones too, with no case.
    Then `stale_removed` removes the old outputs: *Old outputs*.
    `--build` stops with `--toolchain` or `--break`: `--build builds each artifact and runs no case: it takes no --toolchain or --break`.
-3. It reads the groups of `[test] cases` (the default is `tests/cases`). With `--toolchain`, it reads `.toolchain/tests/cases` of the repository `mc23t`.
+3. It reads the groups of `[test] cases` (the default is `tests/cases`).
 4. If there is no case, it writes `no case: <folder> holds no case`, and ends. In the repository of the tools, `--toolchain` with no case is a fault: `own_places` of `.toolchain/docs/shared.py.md`.
 5. With `--part`, it keeps only the groups of the named parts. With `--group`, it keeps only the named groups. With `-k`, it keeps only the cases whose name contains the text.
    `-k` picks only in the groups that `--part` and `--group` keep. A text that no case of these groups has stops the run.
@@ -263,7 +263,7 @@ A file that `remove` names 2 times, also in 2 spellings such as `a.txt` and `./a
 
 A rename changes only the entries of the folders, and copies no content. So the files of a step land close together.
 A program that sees the first file of a step new finds each other file of the step new too.
-`.toolchain/tests/data/test/landed.py` proves it in each run of its case.
+`tests/data/test/landed.py` proves it in each run of its case.
 
 The case also catches a put that copies and renames each file in turn. When such a put lands a file, the copy of the next file is missing or partial.
 The program can see the landed file late, after the next copy ended. Then it misses such a put, and it misses more under load.
@@ -358,7 +358,7 @@ The order cannot change a result only if each row runs from a fresh copy of the 
 A row can thus need the state that an earlier row left, for example a memo of a rules program.
 
 This holds also when each row has the same input. The 2 runs then get the same input, but each answer goes to a different row.
-Thus `tabled` skips the reverse run for no kind of table. A row of `runs.py` proves it: `.toolchain/tests/docs/test.toml.md`.
+Thus `tabled` skips the reverse run for no kind of table. A row of `runs.py` proves it: `tests/docs/test.toml.md`.
 
 `test` counts each row as a case. `narrowed` keeps the rows of `-k`.
 
@@ -596,4 +596,4 @@ While a group waits, `test` writes `<group>: waits for the use <name>, which ano
 - `[test] uses: <name> is not a name of letters, digits, _ and -`: the name of a use is also the name of its file.
 - `[test] uses: <name> is a list of patterns`: the value of a use is not a list of texts.
 - `[test] uses: <name> has no pattern`: the list is empty.
-- `[test] uses: <pattern> matches no file`: no file of the code, of `.toolchain/config`, `.toolchain/tools` or `.toolchain/runtime`, and no file of the project, such as `.toolchain/project.toml`, matches the pattern.
+- `[test] uses: <pattern> matches no file`: no file of the code, of `.toolchain/config` or the tools, and no file of the project, such as `.toolchain/project.toml`, matches the pattern.

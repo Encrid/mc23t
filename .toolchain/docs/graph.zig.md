@@ -1,4 +1,4 @@
-# .toolchain/graph.zig
+# building/graph.zig
 
 `graph.zig` is the build file that `zig build` runs for each build: `.toolchain/docs/build.py.md`, *The graph*.
 It reads the graph that `-Dgraph=<path>` names, and makes a step of zig for each step of the graph. It has no logic of its own.

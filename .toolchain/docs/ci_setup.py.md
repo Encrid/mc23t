@@ -1,4 +1,4 @@
-# .toolchain/tools/ci_setup.py
+# building/ci_setup.py
 
 `ci_setup.py` writes the commands that give a runner of GitHub what the cases of the project need, for example a display or a graphics driver.
 The workflows `ci` and `release` write these commands to a file, and run the file with `bash`, before the step `Fetch`:

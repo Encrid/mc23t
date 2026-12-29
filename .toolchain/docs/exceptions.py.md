@@ -1,4 +1,4 @@
-# .toolchain/tools/exceptions.py
+# core/exceptions.py
 
 `exceptions.py` reads the exceptions of each check in one way: `.toolchain/docs/project.toml.md`, *Exceptions*.
 The checks `style.py`, `c23.py`, `repeats.py`, `branches.py` and `leaks.py` use it. It is not a command.
@@ -21,7 +21,7 @@ The checks `style.py`, `c23.py`, `repeats.py`, `branches.py` and `leaks.py` use 
 | Name | Value |
 | --- | --- |
 | `NEEDED` | The keys of each exception: `rule`, `path` and `why`. |
-| `TOOLCHAIN` | The start of the place of an exception of `.toolchain/toolchain.toml`. |
+| `TOOLCHAIN` | The start of the place of an exception of `toolchain.toml`. |
 | `KINDS` | The kind of the value of each optional key. |
 | `NAMES` | The name of each kind in a fault. |
 | `MORE` | The optional keys of each table. |
@@ -30,7 +30,7 @@ The checks `style.py`, `c23.py`, `repeats.py`, `branches.py` and `leaks.py` use 
 
 | Function | Result |
 | --- | --- |
-| `entries_of(settings, table, root)` | Gives the exceptions of `[[<table>.exception]]` of the configuration. With `root`, it leaves out each exception of `.toolchain/toolchain.toml` whose path matches no file of the root. |
+| `entries_of(settings, table, root)` | Gives the exceptions of `[[<table>.exception]]` of the configuration. With `root`, it leaves out each exception of `toolchain.toml` whose path matches no file of the root. |
 | `path_found(root, entry)` | Tells if the path of an exception matches a file of the root. |
 | `place_of(entry)` | Gives the place of an exception, as `.toolchain/docs/shared.py.md`, *The places of the exceptions* tells. |
 | `fault_of(entry, table, rules)` | Gives the first fault of an exception, or `None`. |

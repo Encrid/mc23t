@@ -1,4 +1,4 @@
-# .toolchain/tools/workflows.py
+# checks/project/workflows.py
 
 `workflows.py` checks that each workflow with a matrix builds each target of the toolchain.
 The command `check` runs it.
@@ -87,10 +87,10 @@ A hosted runner of GitHub starts each job with an empty workspace, so it keeps n
 `release.yml` keeps no cache of zig and no workspace. It reads only the cache of the archives, whose files `fetch` checks before it uses them.
 
 The job `gate` of `ci.yml` reads the cache of zig, and `warm.yml` and `toolchain.yml` keep it with `actions/cache`.
-Its folder is `[build] cache` of `.toolchain/toolchain.toml`.
+Its folder is `[build] cache` of `toolchain.toml`.
 The job `sanitize` and the workflow `toolchain` on `x86_64-linux-gnu` also keep the archive of LLVM, 2 GB, with the key `llvm-<sha256>`. Thus a new archive gets a new key.
 
-The key holds the digest of `.toolchain/toolchain.toml`, `.toolchain/graph.zig`, `.toolchain/config` and `.toolchain/runtime`, the target, and the month.
+The key holds the digest of `toolchain.toml`, `building/graph.zig`, `.toolchain/config` and `testing/runtime`, the target, and the month.
 These files give the version of zig, the steps of the build and the code that each build adds. A job that fails saves no cache.
 A run of a pull request can read the caches of its base branch: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching.
 Thus each pull request into `dev` starts with the cache of `warm.yml`.
@@ -114,8 +114,8 @@ The cache of `warm.yml` holds the whole folder of the cache of zig, with the obj
 `ci.yml` only reads that cache. Thus a run of a pull request saves no entry of it.
 When the caches of the repository are past 10 GB, GitHub removes the oldest entries.
 
-Its key also holds the digest of `.toolchain/tools` and the commit. A run takes the newest cache of its digests, target and month.
-If no cache has the digest of `.toolchain/tools`, a run takes the newest cache of the other digest, the target and the month. Thus a change of a tool keeps the objects.
+Its key also holds the digest of the tools and the commit. A run takes the newest cache of its digests, target and month.
+If no cache has the digest of the tools, a run takes the newest cache of the other digest, the target and the month. Thus a change of a tool keeps the objects.
 
 zig keys each object by its command and the digests of its inputs.
 `rewrite.py` keys each tree by its counted flags, each file and name of its scan, `rewrite.py` and `scan.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees*.
@@ -124,7 +124,7 @@ Thus a kept tree is read only when its key is the same, and a new key makes the 
 ## The cache of the archives
 
 Each job that runs `fetch` first reads `build/archives` from a cache, so it does not download zig again: `.toolchain/docs/fetch.py.md`, *The shared archives*.
-The key holds the system and the architecture of the runner, and the digest of `.toolchain/toolchain.toml`, which pins each archive of zig by its sha256.
+The key holds the system and the architecture of the runner, and the digest of `toolchain.toml`, which pins each archive of zig by its sha256.
 It also holds the digest of `.toolchain/project.toml` and `.toolchain/config`, which pin each `[[source]]`. If only a source changed, a job takes the older cache, and downloads only that source.
 `fetch` checks the sha256 of a kept archive before it uses it. Thus a changed cache gives no different zig, and `release.yml` can read it too.
 
@@ -185,10 +185,10 @@ For a workflow with a matrix, `main` writes these faults:
 - `<path>: <name> is not a target of the project`, for each name that `[project] targets` does not have.
 
 The targets of the project are those of `[project] targets`: `.toolchain/docs/project.toml.md`, *[project]*.
-The matrix of the workflow `toolchain.yml` of `.github/workflows` must name each target of `.toolchain/toolchain.toml` instead, because it tests the toolchain on each target.
+The matrix of the workflow `toolchain.yml` of `.github/workflows` must name each target of `toolchain.toml` instead, because it tests the toolchain on each target.
 Its fault for a name is then `<path>: <name> is not a target of the toolchain`.
 
-Thus a new target of `.toolchain/toolchain.toml` needs a line in each matrix.
+Thus a new target of `toolchain.toml` needs a line in each matrix.
 If it finds no fault, `main` writes `no fault in <number> workflows`.
 
 ## Functions

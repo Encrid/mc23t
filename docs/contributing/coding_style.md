@@ -10,7 +10,7 @@ If no rule decides a choice, select the option that makes the code clearer.
 Do not write unclear code that this document does not name.
 
 `python project.py check` checks the rules of this guide that a program can check.
-`[style]` of `.toolchain/toolchain.toml` gives the limits of the rules F3, F4, F5, F8, O3 and C1.
+`[style]` of `toolchain.toml` gives the limits of the rules F3, F4, F5, F8, O3 and C1.
 *The parts that a person checks* names the parts that no program checks.
 `[check] refuse` names the lists of the calls that the code of a project must not make. The check refuses each such call in `src` and `include`.
 
@@ -24,8 +24,8 @@ Do not track a temporary file, for example `a.out`, a file `.d`, or a name that 
 A build puts its files into `build`, which git ignores.
 
 The check needs the files that `.toolchain/docs/layout.py.md` names, and refuses a file that its table does not allow.
-For example, the repository needs `readme.md`, `cla.md`, the guides of `docs/contributing` and the tools of `.toolchain/tools`.
-The configuration gives each key in one file only: `.toolchain/toolchain.toml`, `.toolchain/project.toml` or a file of `.toolchain/config`.
+For example, the repository needs `readme.md`, `cla.md`, the guides of `docs/contributing` and `project.py`.
+The configuration gives each key in one file only: `toolchain.toml`, `.toolchain/project.toml` or a file of `.toolchain/config`.
 Two artifacts do not make the same file. Only 2 artifacts of 2 parts can, if neither is a test artifact.
 
 ### O2 - The extension of a file

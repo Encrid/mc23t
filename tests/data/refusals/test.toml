@@ -1,0 +1,369 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# A run that goes on builds nothing, and it starts no case, unless a case itself finds the fault.
+[all]
+stand = { "build.made" = [], "test.test" = [], "test.check_messages" = [] }
+
+["a case with no false variant"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/alone.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/alone.toml"] } }
+
+["a case whose apart is not true or false"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/apart_value.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/apart_value.toml"] } }
+
+["a false variant whose crash is not true or false"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/crash_value.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/crash_value.toml"] } }
+
+["a case with apart and no rows"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/apart_rows.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/apart_rows.toml"] } }
+
+["a case that claims nothing"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/silent.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/silent.toml"] } }
+
+["a case with a key that no case has"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/colour.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/colour.toml"] } }
+
+["a signal that is not known"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/unknown_signal.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/unknown_signal.toml"] } }
+
+["a close of the input"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/closed_input.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/closed_input.toml"] } }
+
+["a pause of no time"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/zero_pause.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/zero_pause.toml"] } }
+
+["an ignored termination"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/ignored_termination.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/ignored_termination.toml"] } }
+
+["an interrupt and a termination in one script"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/interrupt_termination.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/interrupt_termination.toml"] } }
+
+["a signal after a hang-up"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/after_hang_up.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/after_hang_up.toml"] } }
+
+["a wait after a close of the output"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/wait_after_close.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/wait_after_close.toml"] } }
+
+["no case"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/passes.toml"] } }
+
+["a target that does not run here"]
+args = ["--root", "{case}", "--out", "{case}/out", "--target", "nowhere"]
+folders = { "{case}/.toolchain" = ["tests/data/test/nowhere/project.toml"] }
+right = { "args" = ["--root", "{case}", "--out", "{case}/out"] }
+
+["--build stops when an artifact is not linked"]
+args = ["--root", "{case}", "--out", "{case}/out", "--build"]
+folders = { "{case}/.toolchain" = ["tests/data/test/later/project.toml"] }
+stand = { "build.made" = [["later", []]] }
+right = { "stand" = { "build.made" = [["later", ["later.txt"]]] } }
+
+["--build with --break stops"]
+args = ["--root", "{case}", "--out", "{case}/out", "--build", "--break"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/passes.toml"] }
+right = { "args" = ["--root", "{case}", "--out", "{case}/out", "--build"] }
+
+["a text that no name holds"]
+args = ["--root", "{case}", "--out", "{case}/out", "-k", "nothing"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/two.toml"] }
+right = { "args" = ["--root", "{case}", "--out", "{case}/out", "-k", "second"] }
+
+["a part with no group"]
+args = ["--root", "{root}/tests/data/build/family", "--out", "{case}/out", "--part", "gamma"]
+right = { "args" = ["--root", "{root}/tests/data/build/family", "--out", "{case}/out", "--part", "alpha"] }
+
+["a named group that is not there"]
+args = ["--root", "{root}/tests/data/test/parted", "--out", "{case}/out", "--group", "nowhere"]
+right = { "args" = ["--root", "{root}/tests/data/test/parted", "--out", "{case}/out", "--group", "alpha/alpha"] }
+
+["a table with no row"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/table_none.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/table_none.toml"] } }
+
+["a table with a false variant"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/table_false.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/table_false.toml"] } }
+
+["a row with no false input"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/table_short.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/table_short.toml"] } }
+
+["a row that claims a status"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/table_status.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/table_status.toml"] } }
+
+["a row that claims nothing"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/table_mute.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/table_mute.toml"] } }
+
+["a table that claims nothing for its run"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/table_silent.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/table_silent.toml"] } }
+
+["a process that is no reason"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/own_word.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/own_word.toml"] } }
+
+["a case that states the process script, with no script and no standard input"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/own_script.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/own_script.toml"] } }
+
+["a system that no target has is refused"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/systems_wrong.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/systems_wrong.toml"] } }
+
+["a table that states a process, in a project with tables"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/tabled/project.toml"], "{case}/tests/cases" = ["tests/data/test/table_own.toml"] }
+right = { "folders" = { "{case}/.toolchain" = ["tests/data/test/project.toml"] } }
+
+["a use with no pattern stops the run"]
+stand = { "build.made" = [], "test.check_messages" = [] }
+args = ["--root", "{case}", "--out", "{case}/out"]
+env = { "MC23T_LOCKS" = "{case}/locks" }
+folders = { "{case}/.toolchain" = ["tests/data/uses/none/project.toml"], "{case}/tests/cases" = ["tests/data/uses/drawn.toml"], "{case}/src/gpu" = ["tests/data/uses/code.c"] }
+right = { "folders" = { "{case}/.toolchain" = ["tests/data/uses/one/project.toml"] } }
+
+["a pattern of a use that matches no file stops the run"]
+stand = { "build.made" = [], "test.check_messages" = [] }
+args = ["--root", "{case}", "--out", "{case}/out"]
+env = { "MC23T_LOCKS" = "{case}/locks" }
+folders = { "{case}/.toolchain" = ["tests/data/uses/nofile/project.toml"], "{case}/tests/cases" = ["tests/data/uses/drawn.toml"], "{case}/src/gpu" = ["tests/data/uses/code.c"] }
+right = { "folders" = { "{case}/.toolchain" = ["tests/data/uses/one/project.toml"] } }
+
+["a floor of memory that is no count of bytes stops the run"]
+stand = { "build.made" = [], "test.check_messages" = [] }
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/badfloor/project.toml"], "{case}/tests/cases" = ["tests/data/test/passes.toml"] }
+right = { "folders" = { "{case}/.toolchain" = ["tests/data/test/unfloored/project.toml"] } }
+
+["a count of 0 workers stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out", "--workers", "0"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/order_2.toml"] }
+right = { "args" = ["--root", "{case}", "--out", "{case}/out", "--workers", "1"] }
+
+["a pattern of folders that matches no file stops the run"]
+stand = { "build.made" = [], "test.check_messages" = [] }
+args = ["--root", "{case}", "--out", "{case}/out"]
+env = { "MC23T_LOCKS" = "{case}/locks" }
+folders = { "{case}/.toolchain" = ["tests/data/uses/one/project.toml"], "{case}/tests/cases" = ["tests/data/test/patterned.toml"], "{case}/src/gpu" = ["tests/data/uses/code.c"] }
+right = { "files" = { "{case}/data/a.txt" = "a\n" } }
+
+["a [test] slow below 0 stops the run"]
+stand = { "build.made" = [], "test.check_messages" = [] }
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/badslow/project.toml"], "{case}/tests/cases" = ["tests/data/test/order_2.toml"] }
+right = { "folders" = { "{case}/.toolchain" = ["tests/data/test/slowed/project.toml"] } }
+
+["a [test] env with a value that is no text and no false stops the run"]
+stand = { "build.made" = [], "test.check_messages" = [] }
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/badenv/project.toml"], "{case}/tests/cases" = ["tests/data/test/env_show.toml"] }
+right = { "folders" = { "{case}/.toolchain" = ["tests/data/test/envied/project.toml"] } }
+
+["a [test] refusal that is no regular expression stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/badrefusal/project.toml"], "{case}/tests/cases" = ["tests/data/test/passes.toml"] }
+right = { "folders" = { "{case}/.toolchain" = ["tests/data/test/refusal/project.toml"] } }
+
+["--masks with no --break stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out", "--masks", "all"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/passes.toml"] }
+right = { "args" = ["--root", "{case}", "--out", "{case}/out", "--break", "--masks", "all"] }
+
+["a count of masks above 16 stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out", "--break", "--masks", "17"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/passes.toml"] }
+right = { "args" = ["--root", "{case}", "--out", "{case}/out", "--break", "--masks", "16"] }
+
+["--seeds with --break stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out", "--break", "--seeds", "3"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/rule_count.toml"], "{case}" = ["tests/data/test/rule.py"] }
+right = { "args" = ["--root", "{case}", "--out", "{case}/out", "--seeds", "3"] }
+
+["a count of 0 seeds stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out", "--seeds", "0"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/rule_count.toml"], "{case}" = ["tests/data/test/rule.py"] }
+right = { "args" = ["--root", "{case}", "--out", "{case}/out", "--seeds", "3"] }
+
+["a case that states seeds and holds no variable seeds stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/rule_unused.toml"], "{case}" = ["tests/data/test/rule.py"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/rule_unused.toml"] } }
+
+["a seed below 0 stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/rule_wrong.toml"], "{case}" = ["tests/data/test/rule.py"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/rule_wrong.toml"] } }
+
+["--seeds with no rule case in the run stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out", "--seeds", "2"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/passes.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/rule_count.toml"], "{case}" = ["tests/data/test/rule.py"] } }
+
+["a case with seeds, and with the word of the seeds in a claim, stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/rule_claimed.toml"], "{case}" = ["tests/data/test/rule.py"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/rule_claimed.toml"] } }
+
+["a case with seeds only in the run of its false variant stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/rule_false_only.toml"], "{case}" = ["tests/data/test/rule.py"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/rule_false_only.toml"] } }
+
+["an empty refused text stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/test/refusal/project.toml"], "{case}/tests/cases" = ["tests/data/test/refused_empty.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/test/false/refused_empty.toml"] } }
+
+["a call that [fail.calls] does not list"]
+args = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--set", "listed=tests/no_door.toml"]
+right = { "args" = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"] }
+
+["a call that two tables list"]
+args = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--set", "listed=tests/twice.toml"]
+right = { "args" = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"] }
+
+["a file of [fail] with that is not there"]
+args = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--set", "listed=tests/none.toml"]
+right = { "args" = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"] }
+
+["a listed call with no fixed list of arguments"]
+args = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--set", "listed=tests/misfit_list.toml"]
+right = { "args" = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"] }
+
+["a listed call that gives no result"]
+args = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--set", "listed=tests/misfit_result.toml"]
+right = { "args" = ["--root", "{root}/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"] }
+
+["a sweep of a call that no list has"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/fail/swept/.toolchain/project.toml"], "{case}/src" = ["tests/data/fail/swept/src/take.c", "tests/data/fail/swept/src/take.h"], "{case}/tests" = ["tests/data/fail/swept/tests/main.c"], "{case}/tests/cases" = ["tests/data/fail/swept/tests/unlisted.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/fail/swept/tests/cases/swept.toml"] } }
+
+["fail_parts that names no part of the project"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/fail/parted/.toolchain/project.toml"], "{case}/src/alpha" = ["tests/data/fail/parted/src/alpha/alpha.c"], "{case}/src/beta" = ["tests/data/fail/parted/src/beta/beta.c"], "{case}/tests/cases/beta" = ["tests/data/fail/named/beta.toml"] }
+right = { "folders" = { "{case}/tests/cases/beta" = ["tests/data/fail/parted/tests/cases/beta/beta.toml"] } }
+
+["a hold with no times is refused"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/src/posix" = ["tests/data/fail/held/src/posix/thread.c"], "{case}/src/windows" = ["tests/data/fail/held/src/windows/thread.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/keys.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/fail/held/wrong/refused.toml"] } }
+
+["a hold of a call that [fail.calls] does not list is refused"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/src/posix" = ["tests/data/fail/held/src/posix/thread.c"], "{case}/src/windows" = ["tests/data/fail/held/src/windows/thread.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/unlisted.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/fail/held/wrong/refused.toml"] } }
+
+["a hold in a file that is not a C file is refused"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/src/posix" = ["tests/data/fail/held/src/posix/thread.c"], "{case}/src/windows" = ["tests/data/fail/held/src/windows/thread.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/file.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/fail/held/wrong/refused.toml"] } }
+
+["a hold at the call 0 is refused"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/src/posix" = ["tests/data/fail/held/src/posix/thread.c"], "{case}/src/windows" = ["tests/data/fail/held/src/windows/thread.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/count.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/fail/held/wrong/refused.toml"] } }
+
+["a fail of a call that gives no result is refused"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/src/posix" = ["tests/data/fail/held/src/posix/thread.c"], "{case}/src/windows" = ["tests/data/fail/held/src/windows/thread.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/void.toml"] }
+right = { "folders" = { "{case}/tests/cases" = ["tests/data/fail/held/wrong/refused.toml"] } }
+
+["a call with no result and a value in [fail.calls] is refused"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/fail/held/wrong/voided/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/refused.toml"] }
+right = { "folders" = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"] } }
+
+["a call with a result and the empty text in [fail.calls] is refused"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/fail/held/wrong/resulted/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/holding.toml"] }
+right = { "folders" = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"] } }
+
+["a file of the layer whose path holds a space is refused"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/.toolchain" = ["tests/data/fail/held/wrong/spaced/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/held.c"], "{case}/tests/cases" = ["tests/data/fail/held/wrong/refused.toml"], "{case}/src/a b" = ["tests/data/fail/held/src/worker.c"] }
+right = { "folders" = { "{case}/.toolchain" = ["tests/data/fail/held/.toolchain/project.toml"], "{case}/src" = ["tests/data/fail/held/src/held.h", "tests/data/fail/held/src/turns.c", "tests/data/fail/held/src/worker.c", "tests/data/fail/held/src/held.c"], "{case}/src/a b" = [] } }
+
+["uses that are no table stop the run"]
+env = { MC23T_LOCKS = "{case}/locks" }
+stand = { "build.made" = [], "test.check_messages" = [] }
+args = ["--root", "{case}", "--out", "{case}/out"]
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\", \"aarch64-macos\"]\n\n[test]\ntimeout = 60\ncopies = 1\nuses = 5\n", "{case}/tests/cases/passes.toml" = "[[case]]\nname = \"passes\"\nrun = [\"{python}\", \"-c\", \"\"]\nclaims = { status = 0 }\nfalse = { run = [\"{python}\", \"-c\", \"import sys; sys.exit(1)\"] }\n", "{case}/src/gpu/a.c" = "int a;\n" }
+right = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\", \"aarch64-macos\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[test.uses]\ngpu = [\"src/gpu/**\"]\n", "{case}/tests/cases/passes.toml" = "[[case]]\nname = \"passes\"\nrun = [\"{python}\", \"-c\", \"\"]\nclaims = { status = 0 }\nfalse = { run = [\"{python}\", \"-c\", \"import sys; sys.exit(1)\"] }\n", "{case}/src/gpu/a.c" = "int a;\n" } }
+
+["a use whose name holds a space stops the run"]
+env = { MC23T_LOCKS = "{case}/locks" }
+stand = { "build.made" = [], "test.check_messages" = [] }
+args = ["--root", "{case}", "--out", "{case}/out"]
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\", \"aarch64-macos\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[test.uses]\n\"g u\" = [\"src/gpu/**\"]\n", "{case}/tests/cases/passes.toml" = "[[case]]\nname = \"passes\"\nrun = [\"{python}\", \"-c\", \"\"]\nclaims = { status = 0 }\nfalse = { run = [\"{python}\", \"-c\", \"import sys; sys.exit(1)\"] }\n", "{case}/src/gpu/a.c" = "int a;\n" }
+right = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\", \"aarch64-macos\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[test.uses]\ngpu = [\"src/gpu/**\"]\n", "{case}/tests/cases/passes.toml" = "[[case]]\nname = \"passes\"\nrun = [\"{python}\", \"-c\", \"\"]\nclaims = { status = 0 }\nfalse = { run = [\"{python}\", \"-c\", \"import sys; sys.exit(1)\"] }\n", "{case}/src/gpu/a.c" = "int a;\n" } }
+
+["a use that is no list of patterns stops the run"]
+env = { MC23T_LOCKS = "{case}/locks" }
+stand = { "build.made" = [], "test.check_messages" = [] }
+args = ["--root", "{case}", "--out", "{case}/out"]
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\", \"aarch64-macos\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[test.uses]\ngpu = \"src/gpu/**\"\n", "{case}/tests/cases/passes.toml" = "[[case]]\nname = \"passes\"\nrun = [\"{python}\", \"-c\", \"\"]\nclaims = { status = 0 }\nfalse = { run = [\"{python}\", \"-c\", \"import sys; sys.exit(1)\"] }\n", "{case}/src/gpu/a.c" = "int a;\n" }
+right = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\", \"aarch64-macos\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[test.uses]\ngpu = [\"src/gpu/**\"]\n", "{case}/tests/cases/passes.toml" = "[[case]]\nname = \"passes\"\nrun = [\"{python}\", \"-c\", \"\"]\nclaims = { status = 0 }\nfalse = { run = [\"{python}\", \"-c\", \"import sys; sys.exit(1)\"] }\n", "{case}/src/gpu/a.c" = "int a;\n" } }
+
+["a case with a need that no machine states"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\", \"aarch64-macos\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[test.uses]\ngpu = [\"src/gpu/**\"]\n", "{case}/tests/cases/passes.toml" = "[[case]]\nname = \"passes\"\nrun = [\"{python}\", \"-c\", \"\"]\nneeds = [\"sound\"]\nclaims = { status = 0 }\nfalse = { run = [\"{python}\", \"-c\", \"import sys; sys.exit(1)\"] }\n", "{case}/src/gpu/a.c" = "int a;\n" }
+right = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\", \"aarch64-macos\"]\n\n[test]\ntimeout = 60\ncopies = 1\n\n[test.uses]\ngpu = [\"src/gpu/**\"]\n", "{case}/tests/cases/passes.toml" = "[[case]]\nname = \"passes\"\nrun = [\"{python}\", \"-c\", \"\"]\nclaims = { status = 0 }\nfalse = { run = [\"{python}\", \"-c\", \"import sys; sys.exit(1)\"] }\n", "{case}/src/gpu/a.c" = "int a;\n" } }
+
+["a [test] refusal that is no text stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/tests/cases" = ["tests/data/test/passes.toml"] }
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"tested\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\ntimeout = 60\ncopies = 1\nrefusal = 1\n" }
+right = { "files" = { "{case}/.toolchain/project.toml" = "[project]\nname = \"tested\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\ntimeout = 60\ncopies = 1\nrefusal = \"1\"\n" } }
+
+["a [test] with no copies stops the run"]
+args = ["--root", "{case}", "--out", "{case}/out"]
+folders = { "{case}/tests/cases" = ["tests/data/test/passes.toml"] }
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"tested\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[test]\ntimeout = 60\n" }
+right = { "args" = ["--root", "{case}", "--out", "{case}/out", "--copies", "1"] }
+
+["--branches stops when an artifact is not linked"]
+args = ["--root", "{case}", "--out", "{case}/out", "--branches"]
+folders = { "{case}/.toolchain" = ["tests/data/test/later/project.toml"] }
+stand = { "branches.probed" = [[], []], "branches.report_branches" = 0, "build.made" = [["later", []]], "rewrite.settled" = 0, "rewrite.tree" = 0, "test.test" = [], "test.swept" = 0 }
+right = { "stand" = { "build.made" = [["later", ["later.txt"]]] } }

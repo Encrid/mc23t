@@ -1,4 +1,4 @@
-# .toolchain/runtime/windows_x86_64_move.c
+# building/runtime/windows_x86_64_move.c
 
 This file gives `memcpy` and `memmove` to each shared library of `x86_64-windows-gnu`: `.toolchain/docs/windows_x86_64.h.md`.
 

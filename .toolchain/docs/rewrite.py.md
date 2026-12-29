@@ -1,4 +1,4 @@
-# .toolchain/tools/rewrite.py
+# testing/rewrite.py
 
 `rewrite.py` makes a changed copy of the code, for `test --branches`, for `test --leaks` and for the cases of `test` that state `fail`.
 It holds the parts that these runs share.
@@ -96,7 +96,7 @@ The function of a new name calls its function as `(name)(a0, a1)`. Thus a macro 
 The probes of `branches.py` need no writer: `.toolchain/docs/branches.py.md`, *The hits*.
 
 A `[[gnu::destructor]]` writes one line for the file, at the exit of the program and at the close of a library.
-It copies the counts, and gives them to `c23_counts_keep` of `.toolchain/runtime/counts.h`, which writes the line: `.toolchain/docs/counts.h.md`.
+It copies the counts, and gives them to `c23_counts_keep` of `testing/runtime/counts.h`, which writes the line: `.toolchain/docs/counts.h.md`.
 The writer includes `counts.h` by its full path, `RUNTIME`, so the build of the copy needs no flag.
 If `C23_LEAKS` is not set, it writes nothing. A wasm module gets no writer: `.toolchain/docs/leaks.py.md`, *The count in a file*.
 

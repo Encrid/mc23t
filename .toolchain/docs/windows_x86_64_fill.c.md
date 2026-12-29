@@ -1,4 +1,4 @@
-# .toolchain/runtime/windows_x86_64_fill.c
+# building/runtime/windows_x86_64_fill.c
 
 This file gives `memset` to each shared library of `x86_64-windows-gnu`: `.toolchain/docs/windows_x86_64.h.md`.
 

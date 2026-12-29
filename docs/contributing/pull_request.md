@@ -13,7 +13,7 @@ When `dev` is ready for a release, a pull request from `dev` into `main` adds it
 The rulesets of the repository protect `main` and `dev`: a change comes only through a pull request, after its required checks pass.
 
 The required checks are `check` of the workflow `ci`, `description` of the workflow `pull_request`, and `cla`. In `mc23t`, each job of the workflow `toolchain` is required too.
-`.toolchain/tools/repository.py` checks that the rulesets ask for these checks.
+`checks/project/repository.py` checks that the rulesets ask for these checks.
 
 ## The release
 

@@ -1,0 +1,227 @@
+[[case]]
+name = "a source, patched"
+run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/tests/data/fetch", "--out", "{case}/out"]
+claims = { status = 0, files = { "{case}/out/third_party/sample/sample/greeting.txt" = "hello, patched" } }
+false = { run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/tests/data/fetch", "--out", "{case}/out", "--set", "patch=wrong"] }
+
+[[case]]
+name = "with --target, fetch gets the source of a target that does not run here"
+run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/tests/data/fetch/targets", "--out", "{case}/out", "--target", "far"]
+claims = { status = 0, files = { "{case}/out/sample/far/sample/greeting.txt" = "hello" } }
+false = { run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/tests/data/fetch/targets", "--out", "{case}/out"] }
+
+[[case]]
+name = "in a real repository, the hook of fetch refuses what git keeps and a bad verb, in the checkout and in a worktree"
+run = ["{python}", "{root}/tests/data/fetch/hooked.py", "{root}", "{case}", "all"]
+claims = { status = 0, line = ["commit --no-edit after a merge: refused, and the hook said: a line that starts with # may be kept by git: remove it", "cherry-pick --continue --no-edit: made, and the hook said: no fault in 1 commit message; the message has 0 comment lines", "the checkout: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs", "a worktree: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs"] }
+false = { run = ["{python}", "{root}/tests/data/fetch/hooked.py", "{root}", "{case}", "none"] }
+
+[[case]]
+name = "for each generated patch, patched gives the files of the stated hunks, or stops and keeps the file"
+run = ["{python}", "{root}/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "patches"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "the old lines of a later hunk are at the line of the hunk plus the shift", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of shift: [1-9][0-9]*"] }, false = "no-shift" },
+    { name = "a patch with the line ends of Windows applies", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of crlf: [1-9][0-9]*"] }, false = "no-crlf" },
+    { name = "a hunk with no count in its header has 1 line", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of one: [1-9][0-9]*"] }, false = "count-default" },
+    { name = "old lines that are not at the line of the hunk stop the patch, and the file stays as it is", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of refused: [1-9][0-9]*"] }, false = "no-check" },
+    { name = "each part of a patch changes its own file", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of files: [1-9][0-9]*"] }, false = "one-part" },
+    { name = "a hunk with an old count of 0 inserts its new lines after the line of the hunk", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of insert: [1-9][0-9]*"] }, false = "insert-start" },
+    { name = "a file with no newline at its end gets one, or loses it, as the markers of the hunk tell", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of newline-add: [1-9][0-9]*", "the reach of newline-drop: [1-9][0-9]*"] }, false = "no-end" },
+    { name = "a marker of no newline in a hunk is not a line of the hunk", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of marker-mid: [1-9][0-9]*"] }, false = "no-marker-skip" },
+    { name = "a hunk can have its new lines before its old lines, each with its own marker", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of plus-first: [1-9][0-9]*"] }, false = "one-end" },
+    { name = "an empty line in a hunk is a context line", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of blank: [1-9][0-9]*"] }, false = "no-blank" },
+    { name = "a hunk that ends before its counted lines stops the patch, and the file stays as it is", in = "kept", claims = { matches = ["the patches: [0-9]+ seeds, 0 fail", "the reach of truncated: [1-9][0-9]*"] }, false = "no-whole" },
+]
+
+[[case]]
+name = "for each generated source and state of its folder, sources keeps, fetches or stops as the stamp tells"
+run = ["{python}", "{root}/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "sources"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 8279903524295346118]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a source whose fetched.txt holds the stamp stays as it is", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of kept: [1-9][0-9]*"] }, false = "no-kept" },
+    { name = "a source that is not fetched stops a run that does not fetch", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of unfetched: [1-9][0-9]*"] }, false = "no-fetching" },
+    { name = "an archive with no folder of the top stops the fetch", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of top: [1-9][0-9]*"] }, false = "no-top" },
+    { name = "the stamp holds the digest of each patch, so a changed patch fetches the source again", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of stale: [1-9][0-9]*", "the reach of stale-patched: [1-9][0-9]*"] }, false = "no-patch-stamp" },
+    { name = "a source that is patched for one target is not fetched for a different target", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of target-patched: [1-9][0-9]*"] }, false = "no-top-stamp" },
+    { name = "the stamp of a patched source holds the whole top folder, and not only its last part", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of inner-patched: [1-9][0-9]*"] }, false = "last-top-stamp" },
+    { name = "the variable of a source is its top folder, also for each target", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of target: [1-9][0-9]*"] }, false = "tree-value" },
+    { name = "fetch applies each patch to the top folder", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of patched: [1-9][0-9]*", "the reach of patched-with-no-line-end: [1-9][0-9]*"] }, false = "no-patches" },
+    { name = "a key that a source does not have stops the fetch", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of unknown-key: [1-9][0-9]*"] }, false = "no-known" },
+    { name = "fetch expands the variables in the sha256 of a source", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of digest-variable: [1-9][0-9]*"] }, false = "no-expand-sha256" },
+    { name = "fetch expands the variables in the top of a source", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of top-variable: [1-9][0-9]*"] }, false = "no-expand-top" },
+    { name = "a source whose archive has a different digest stops the fetch", in = "kept", claims = { matches = ["the sources: [0-9]+ seeds, 0 fail", "the reach of maker: [1-9][0-9]*"] }, false = "no-maker" },
+]
+
+[[case]]
+name = "for each generated state of the folder of a digest and each address, shared_archive gives the archive or stops"
+run = ["{python}", "{root}/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "archives"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "an archive in the shared folder with a different digest is downloaded again", in = "kept", claims = { matches = ["the archives: [0-9]+ seeds, 0 fail", "the reach of changed: [1-9][0-9]*"] }, false = "no-recheck" },
+    { name = "an archive in the shared folder is not downloaded again", in = "kept", claims = { matches = ["the archives: [0-9]+ seeds, 0 fail", "the reach of kept: [1-9][0-9]*"] }, false = "no-reuse" },
+    { name = "a download with a different digest stops", in = "kept", claims = { matches = ["the archives: [0-9]+ seeds, 0 fail", "the reach of maker: [1-9][0-9]*"] }, false = "no-maker" },
+    { name = "a download that gets all the bytes writes the archive again", in = "kept", claims = { matches = ["the archives: [0-9]+ seeds, 0 fail", "the reach of rewrite: [1-9][0-9]*", "the reach of part: [1-9][0-9]*"] }, false = "append" },
+    { name = "a download that gives no new byte stops", in = "kept", claims = { matches = ["the archives: [0-9]+ seeds, 0 fail", "the reach of stops: [1-9][0-9]*"] }, false = "no-stop" },
+    { name = "a download with a different digest removes its part file", in = "kept", claims = { matches = ["the archives: [0-9]+ seeds, 0 fail", "the reach of maker: [1-9][0-9]*"] }, false = "keep-part" },
+    { name = "a download moves its part file to the name of the archive", in = "kept", claims = { matches = ["the archives: [0-9]+ seeds, 0 fail", "the reach of fresh: [1-9][0-9]*"] }, false = "no-rename" },
+]
+
+[[case]]
+name = "for each generated list and state of the mirrors, fetch asks the stated addresses in their order and keeps only the right archive"
+run = ["{python}", "{root}/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "mirrors"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "fetch downloads zig from a mirror", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of mirror: [1-9][0-9]*"] }, false = "no-mirrors" },
+    { name = "fetch downloads zig from its maker when no mirror gives it", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail"] }, false = "mirror-only" },
+    { name = "fetch takes the mirrors in a random order", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of order: [1-9][0-9]*"] }, false = "no-shuffle" },
+    { name = "fetch names itself to a mirror in the parameter source", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of mirror: [1-9][0-9]*"] }, false = "no-source" },
+    { name = "an archive of a mirror with a different digest is not used", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of way-bad: [1-9][0-9]*"] }, false = "mirror-trusted" },
+    { name = "after an archive with a different digest, the next address starts from byte 0", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of way-bad: [1-9][0-9]*"] }, false = "mirror-keep-bad" },
+    { name = "an error of the server of a mirror goes to the next address", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of way-error: [1-9][0-9]*"] }, false = "mirror-raises" },
+    { name = "the next address goes on from the bytes that are there", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of resume: [1-9][0-9]*"] }, false = "mirror-restart" },
+    { name = "a mirror that is too slow is left", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of way-slow: [1-9][0-9]*"] }, false = "no-rate" },
+    { name = "a mirror gets its first seconds before its speed counts", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of way-late: [1-9][0-9]*"] }, false = "no-grace" },
+    { name = "an answer that ends before its stated length is no whole download", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of way-short: [1-9][0-9]*"] }, false = "no-length" },
+    { name = "an old list of the mirrors is downloaded again", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of list-old: [1-9][0-9]*"] }, false = "no-age" },
+    { name = "a young list of the mirrors is not downloaded again", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of list-young: [1-9][0-9]*"] }, false = "always-list" },
+    { name = "a list that names no mirror does not replace the kept list", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of list-bad: [1-9][0-9]*"] }, false = "empty-list" },
+    { name = "an address that is no address goes to the next one", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of way-odd: [1-9][0-9]*"] }, false = "mirror-odd" },
+    { name = "a mirror whose bytes go on from other wrong bytes is tried again from byte 0", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of again: [1-9][0-9]*"] }, false = "mirror-once" },
+    { name = "the maker is tried again from byte 0 when its bytes go on from other wrong bytes", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of maker-again: [1-9][0-9]*"] }, false = "maker-once" },
+    { name = "a maker that gives a different archive stops fetch after 1 more try, also when its answers end early", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of wrong: [1-9][0-9]*"] }, false = "maker-ever" },
+    { name = "a mirror that refuses the range of a whole archive gives no archive", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of way-refuse: [1-9][0-9]*"] }, false = "refuse-whole" },
+    { name = "a mirror that sends more bytes than the most is left", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of way-endless: [1-9][0-9]*"] }, false = "no-size" },
+    { name = "an archive that came to its end is taken, also from a slow mirror", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of way-crawl: [1-9][0-9]*"] }, false = "end-late" },
+    { name = "a kept list that cannot be replaced stops nothing", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of list-stuck: [1-9][0-9]*"] }, false = "list-crash" },
+    { name = "a line of the list that is not ASCII names no mirror", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of list-odd: [1-9][0-9]*"] }, false = "list-odd" },
+]
+
+[[case]]
+name = "for each generated archive, unpacked writes its files into the folder, and only there"
+run = ["{python}", "{root}/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "unpack"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a zip keeps the execute bits of its programs", in = "kept", claims = { matches = ["the unpack: [0-9]+ seeds, 0 fail", "the reach of zip-exec: [1-9][0-9]*"] }, false = "no-mode" },
+    { name = "a zip gives no execute bits to a file that has none", in = "kept", claims = { matches = ["the unpack: [0-9]+ seeds, 0 fail", "the reach of zip-plain: [1-9][0-9]*"] }, false = "all-exec" },
+    { name = "a tar archive with a file or a link outside its folder stops", in = "kept", claims = { matches = ["the unpack: [0-9]+ seeds, 0 fail", "the reach of tar-outside: [1-9][0-9]*", "the reach of tar-link: [1-9][0-9]*"] }, false = "trusted" },
+    { name = "a tar archive unpacks only the files of keep", in = "kept", claims = { matches = ["the unpack: [0-9]+ seeds, 0 fail", "the reach of tar-keep: [1-9][0-9]*"] }, false = "no-keep" },
+    { name = "a tar archive unpacks into its folder", in = "kept", claims = { matches = ["the unpack: [0-9]+ seeds, 0 fail", "the reach of tar: [1-9][0-9]*"] }, false = "tar-folder" },
+]
+
+[[case]]
+name = "for each generated folder of zig and of LLVM, zig_found and llvm_found give the pinned program or nothing"
+run = ["{python}", "{root}/tests/data/fetch/rules.py", "{root}", "{seeds}", "{case}", "found"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a zig with no stamp of its digest is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of zig-none: [1-9][0-9]*"] }, false = "zig-no-stamp" },
+    { name = "a zig with the stamp of a different digest is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of zig-other: [1-9][0-9]*"] }, false = "zig-other-digest" },
+    { name = "a zig that is not in a folder of its own one level down is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of zig-place: [1-9][0-9]*"] }, false = "zig-deep" },
+    { name = "a zig with the stamp of a pinned digest and the pinned version is used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of zig-found: [1-9][0-9]*"] }, false = "zig-never" },
+    { name = "a zig that writes a different version is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of zig-version: [1-9][0-9]*"] }, false = "zig-version" },
+    { name = "an LLVM with no stamp of its digest is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of llvm-none: [1-9][0-9]*"] }, false = "llvm-no-stamp" },
+    { name = "an LLVM with the stamp of a different digest is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of llvm-other: [1-9][0-9]*"] }, false = "llvm-other-digest" },
+    { name = "an LLVM with the stamp of its pinned digest and a clang is used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of llvm-found: [1-9][0-9]*"] }, false = "llvm-never" },
+    { name = "fetch --llvm gets LLVM, and nothing more", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of start-llvm: [1-9][0-9]*"] }, false = "no-llvm" },
+    { name = "a zig that is not there is fetched before the sources", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of start-zig: [1-9][0-9]*"] }, false = "no-zig-fetch" },
+    { name = "an LLVM with no clang is not used", in = "kept", claims = { matches = ["the found: [0-9]+ seeds, 0 fail", "the reach of llvm-missing: [1-9][0-9]*"] }, false = "llvm-missing" },
+]
+
+[[case]]
+name = "for each generated folder of zig or LLVM and 1 to 3 runs, some of which die, fetch keeps a whole folder and makes each other one whole"
+run = ["{python}", "{root}/tests/data/fetch/placed.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a run never removes a whole folder of the pinned version, with 1 to 3 runs at the same time", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder whole: [1-9]"] }, false = "no-look" },
+    { name = "a run does not remove a folder first and then unpack in its place, as fetch did", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder whole: [1-9]"] }, false = "as-before" },
+    { name = "2 runs at the same time make 1 folder", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of 3 runs: [1-9]"] }, false = "no-lock" },
+    { name = "a new folder gets its name only when it is whole", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder none: [1-9]"] }, false = "in-place" },
+    { name = "a run that dies leaves work that the next run can do", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of a dead run: [1-9]"] }, false = "left-stays" },
+    { name = "a folder that a dead run left half is made again", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder half: [1-9]"] }, false = "any-folder" },
+    { name = "a folder with a file that is too short is made again", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder short: [1-9]"] }, false = "no-size" },
+    { name = "a file that [llvm] keep does not name is not missed in the folder", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the tool llvm: [1-9]"] }, false = "every-file" },
+    { name = "the entry of a folder in a zip is no file that a folder must have", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the tool zig: [1-9][0-9]*"] }, false = "zip-folders" },
+    { name = "the entry of a folder in a tar is no file that a folder must have", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the tool llvm: [1-9][0-9]*"] }, false = "tar-folders" },
+    { name = "a run that waited for a different run asks for no archive", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of 2 runs: [1-9]"] }, false = "asks-again" },
+    { name = "the folder of a different version goes away when the new one has its name", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder other: [1-9]"] }, false = "old-stays" },
+    { name = "a rename that the system refuses is done again", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of a name that comes late: [1-9]"] }, false = "one-try" },
+    { name = "a folder in use for too long stops the run with its text", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of a folder in use: [1-9]"] }, false = "goes-on" },
+    { name = "a folder with no link of the archive is made again", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the tool llvm: [1-9]"] }, false = "no-links" },
+    { name = "a folder of the right sizes with no pinned program is made again", in = "kept", claims = { matches = ["the placed tools: [0-9]+ seeds, 0 fail", "the reach of the folder broken: [1-9]"] }, false = "stamp-only" },
+]
+
+[[case]]
+name = "for each generated place of a project in a repository, archive_folder gives the folder of the stated checkout"
+run = ["{python}", "{root}/tests/data/fetch/hooks.py", "{root}", "{seeds}", "{case}", "folder"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a project in a folder of another repository keeps its own archives", in = "kept", claims = { matches = ["the folder: [0-9]+ seeds, 0 fail", "the reach of inner: [1-9][0-9]*"] }, false = "no-own" },
+    { name = "a worktree keeps its archives in the folder of its main checkout", in = "kept", claims = { matches = ["the folder: [0-9]+ seeds, 0 fail", "the reach of worktree: [1-9][0-9]*"] }, false = "no-common" },
+]
+
+[[case]]
+name = "for each generated repository, root and hook, hooked writes the hook of fetch or keeps the hook as the rule tells"
+run = ["{python}", "{root}/tests/data/fetch/hooks.py", "{root}", "{seeds}", "{case}", "hooked"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "fetch writes no hook into a core.hooksPath outside the repository", in = "kept", claims = { matches = ["the hooked: [0-9]+ seeds, 0 fail", "the reach of outside: [1-9][0-9]*"] }, false = "no-outside" },
+    { name = "fetch writes the hook commit-msg into the repository", in = "kept", claims = { matches = ["the hooked: [0-9]+ seeds, 0 fail", "the reach of written: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*"] }, false = "no-write" },
+    { name = "fetch keeps a hook commit-msg that is not its own", in = "kept", claims = { matches = ["the hooked: [0-9]+ seeds, 0 fail", "the reach of foreign: [1-9][0-9]*"] }, false = "no-foreign" },
+    { name = "a second fetch keeps the hook as it is", in = "kept", claims = { matches = ["the hooked: [0-9]+ seeds, 0 fail", "the reach of kept: [1-9][0-9]*"] }, false = "always-write" },
+    { name = "fetch writes its hook again when an older hook of fetch is there", in = "kept", claims = { matches = ["the hooked: [0-9]+ seeds, 0 fail", "the reach of rewritten: [1-9][0-9]*"] }, false = "no-rewrite" },
+    { name = "fetch writes the hook only at the top of a repository", in = "kept", claims = { matches = ["the hooked: [0-9]+ seeds, 0 fail", "the reach of sub: [1-9][0-9]*"] }, false = "no-top" },
+    { name = "the rule reads no global configuration of git of the machine", in = "kept", claims = { matches = ["the hooked: [0-9]+ seeds, 0 fail", "the reach of written: [1-9][0-9]*"] }, false = "leaky" },
+]
+
+[[case]]
+name = "for each generated project.py of the worktree, the hook of fetch passes, stops or runs it as the rule tells"
+run = ["{python}", "{root}/tests/data/fetch/hooks.py", "{root}", "{seeds}", "{case}", "script"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "the hook passes, and says so, when the worktree has no project.py", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of missing: [1-9][0-9]*"] }, false = "no-tool" },
+    { name = "the hook passes, and says so, when the project.py of the worktree has no command message", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of old: [1-9][0-9]*"] }, false = "any-project" },
+    { name = "the hook stops a commit when the Python of fetch is gone", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of gone: [1-9][0-9]*"] }, false = "no-python" },
+    { name = "the hook runs Python with -E and -s", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of hook: [1-9][0-9]*"] }, false = "no-flags" },
+    { name = "the hook ends with the status of project.py, so a good message passes", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of hook: [1-9][0-9]*"] }, false = "exit-status" },
+    { name = "the project.py of the toolchain holds the text that the hook looks for", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of hook: [1-9][0-9]*"], lacks = ["the shipped project.py"] }, false = "grep-text" },
+]
+
+[[case]]
+name = "for each generated message, way to commit and setting of git, message_of of the hook refuses a comment line only when git keeps it"
+run = ["{python}", "{root}/tests/data/fetch/hooks.py", "{root}", "{seeds}", "{case}", "messages"]
+seeds = [1, 2, 3, 4, 5, 6, 7, 8]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "the hook takes the comment lines when git edits the message, also with the editor of core.editor", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of editor: [1-9][0-9]*", "the reach of core-editor: [1-9][0-9]*", "the reach of pick-edit: [1-9][0-9]*"] }, false = "no-editor" },
+    { name = "the hook takes the comment lines of cherry-pick or revert --continue --no-edit, and misses them for commit -m or --no-edit while a pick or a revert waits", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of pick-no-edit: [1-9][0-9]*", "the reach of revert-no-edit: [1-9][0-9]*", "the reach of pick-commit: [1-9][0-9]*", "the reach of gap: [1-9][0-9]*"] }, false = "no-steps" },
+    { name = "commit.cleanup = strip takes the comment lines, and verbatim keeps them", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of cleanup-strip: [1-9][0-9]*", "the reach of cleanup-verbatim: [1-9][0-9]*"] }, false = "no-cleanup" },
+    { name = "with commit.cleanup = whitespace or scissors, the hook refuses the comment lines", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of cleanup-whitespace: [1-9][0-9]*", "the reach of cleanup-scissors: [1-9][0-9]*"] }, false = "strip-all" },
+    { name = "the hook cuts the message at the line of the scissors", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of scissors: [1-9][0-9]*"] }, false = "no-scissors" },
+    { name = "a run by hand takes the comment lines only with a line of the comment character alone", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of by-hand: [1-9][0-9]*"] }, false = "no-hooked" },
+    { name = "a comment line with a word that git keeps, as with commit -m or merge --no-edit, is a fault", in = "kept", claims = { matches = ["the messages: [0-9]+ seeds, 0 fail", "the reach of note: [1-9][0-9]*", "the reach of -m: [1-9][0-9]*", "the reach of merge-no-edit: [1-9][0-9]*"] }, false = "no-note" },
+]
+
+[[case]]
+name = "fetch.py refuses what it cannot take"
+kind = "message"
+run = ["{python}", "{root}/tests/data/refusals/refusals.py", "{root}", "{case}", "fetch"]
+claims = { status = 0 }
+rows = [
+    { name = "with a --target that the project does not have, fetch stops", in = "with a --target that the project does not have, fetch stops", claims = { has = ["stops: no target farther; the targets: "] }, false = "with a --target that the project does not have, fetch stops right" },
+    { name = "LLVM on a machine for which it has no archive", in = "LLVM on a machine for which it has no archive", claims = { line = ["stops: LLVM is pinned for x86_64-linux-gnu only"] }, false = "LLVM on a machine for which it has no archive right" },
+    { name = "an archive of LLVM with no clang", in = "an archive of LLVM with no clang", claims = { line = ["stops: the archive holds no clang 1.2.3"] }, false = "an archive of LLVM with no clang right" },
+    { name = "zig on a machine for which it has no archive", in = "zig on a machine for which it has no archive", claims = { line = ["stops: zig is fetched on a machine that runs a target"] }, false = "zig on a machine for which it has no archive right" },
+    { name = "an archive of zig with no zig", in = "an archive of zig with no zig", claims = { line = ["stops: the archive holds no zig 1.2.3"] }, false = "an archive of zig with no zig right" },
+    { name = "fetch on a machine of no target", in = "fetch on a machine of no target", claims = { line = ["stops: fetch runs on a machine of a target"] }, false = "fetch on a machine of no target right" },
+    { name = "a folder that cannot get its name", in = "a folder that cannot get its name", claims = { matches = ["stops: [^\\n]*/old cannot get the name new: a program uses a file of it, or you cannot write there[.] Stop that program or change the rights, and run fetch again"] }, false = "a folder that cannot get its name right" },
+]

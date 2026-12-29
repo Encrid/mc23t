@@ -1,4 +1,4 @@
-# .toolchain/tools/reasons.py
+# checks/project/reasons.py
 
 `reasons.py` finds the rows that a person wrote with no reason: `docs/contributing/tests.md`, *The reason of a row*. `check.py` runs it.
 
@@ -18,11 +18,6 @@ Each other row has the `kind` that it states, or the `kind` of its case. A `kind
 The `catches` of a row is its own text, or the text of its case. `reasons.py` cannot tell if the text is true: the review does.
 
 `reasons.py` does not run a program. A claim is proof only because `test` checks it.
-
-## The cases of the toolchain
-
-Only the repository `mc23t` has the folder `.toolchain/tests`. There, `reasons.py` also reads `.toolchain/tests/cases`.
-The numbers of these cases are in `[test]` of the file `settings.toml` of that folder, and not in the settings that a project takes over. With no such file, each number is 0.
 
 ## The output
 
@@ -46,12 +41,11 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*. In t
 | No such row, and the number is still there. | `<rows>, and [test] <key> states <m>: remove the key` |
 | A commit that raises a number. | `<commit>: [test] <key> goes from <n> to <m>, and it may only fall` |
 
-For a number of the toolchain, `.toolchain/tests/settings.toml: ` comes before `[test]`.
-
 ## The range
 
 With `--commits <range>`, `reasons.py` reads each merge, and each other commit that changes a file of these numbers.
-These files are `.toolchain/project.toml`, the files of `.toolchain/config`, and `settings.toml` of `.toolchain/tests`.
+These files are `.toolchain/project.toml` and the files of `.toolchain/config`. The file `settings.toml` of `.toolchain/tests`, the old place of the numbers of the toolchain, counts too.
+A commit that has no `checks/project/reasons.py` has the tool at its old place, in `.toolchain/tools`.
 
 It reads each text as TOML, so each form of a number counts, and a comment or a text does not.
 A commit with a file that is no TOML counts with the numbers of its parents, because `check` cannot read such a file.
@@ -69,8 +63,8 @@ A commit can state any number that the `reasons.py` of each of its parents does 
 | `reason_of(case, row, rows)` | Gives the reason of a row: `RULE`, `SEEDED`, a kind, `BARE` or `None`. `SEEDED` is a rule with no claim of its inputs. `BARE` is `whole` with no `catches`. |
 | `fixed_count(case, row)` | Tells if the row, or its case, claims a number of seeds in `line`, `has`, `matches` or `order`. `test --seeds` adds seeds, so such a row cannot hold then. |
 | `largest(rows)` | Gives the `<files>` of the rows. |
-| `number_faults(rows, key, stated, mark)` | Gives the faults of the rows of 1 key, with its number or `None`. `mark` is the text before `[test]`. |
-| `row_faults(found, stated, mark)` | Gives the faults of all rows of a folder, with the table `[test]` of its settings. |
+| `number_faults(rows, key, stated)` | Gives the faults of the rows of 1 key, with its number or `None`. |
+| `row_faults(found, stated)` | Gives the faults of all rows, with the table `[test]` of its settings. |
 | `run_git(root, *words, given)` | Starts git with the arguments `words` in the project, and gives the bytes that it writes. `given` is its input. |
 | `stated_in(text)` | Gives the numbers in `[test]` of a TOML text, or `None` for a text that is no TOML. |
 | `texts_at(root, commits)` | Gives the text of each file that names a number, for each commit. It starts git 2 times for all commits. |

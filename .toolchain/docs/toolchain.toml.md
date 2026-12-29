@@ -1,6 +1,6 @@
-# .toolchain/toolchain.toml
+# toolchain.toml
 
-`.toolchain/toolchain.toml` holds the values of the tools.
+`toolchain.toml` holds the values of the tools.
 It is the same in each project, and a project does not change it.
 `shared.config_of` adds `.toolchain/project.toml` to it, and refuses a key that the two files give.
 
@@ -82,7 +82,7 @@ A processor with such an instruction then gives different bits than a processor 
 Thus `float` holds `-ffp-contract=off`, so that the same source gives the same results on each processor, as the need Deterministic of `docs/contributing/needs.md` asks.
 A function that needs a fused multiply-add calls `fma` of C23, which gives the same result on each machine.
 
-Each kind of `.toolchain/toolchain.toml` that compiles C passes `{flags}` after `{float}`. A kind of a project does the same.
+Each kind of `toolchain.toml` that compiles C passes `{flags}` after `{float}`. A kind of a project does the same.
 Thus an artifact can override the default with `-ffp-contract=on` in its `flags`.
 An artifact overrides the default only for a gain that a measure shows. The document of its sources states that measure as the reason.
 
@@ -154,7 +154,7 @@ These keys are the limits of the style of the code. The check of the style reads
 | `depth` | The maximum depth of nested branches. |
 | `asserted` | The number of lines of a body above which the function needs an assertion: F8. |
 
-`[style.python]` gives the limits of the Python code: `docs/contributing/coding_style_python.md`. `.toolchain/tools/python_style.py` reads them.
+`[style.python]` gives the limits of the Python code: `docs/contributing/coding_style_python.md`. `checks/python/python_style.py` reads them.
 
 | Key | Value |
 | --- | --- |
@@ -163,7 +163,7 @@ These keys are the limits of the style of the code. The check of the style reads
 
 ## [prose]
 
-These keys are the tags and the limits of the documents. The check of the documents, `.toolchain/tools/prose.py`, reads them.
+These keys are the tags and the limits of the documents. The check of the documents, `checks/documents/prose.py`, reads them.
 
 | Key | Value |
 | --- | --- |
@@ -177,13 +177,13 @@ These keys are the tags and the limits of the documents. The check of the docume
 
 | Key | Value |
 | --- | --- |
-| `words` | The minimum number of words of a passage that `.toolchain/tools/repeats.py` reports. |
+| `words` | The minimum number of words of a passage that `checks/documents/repeats.py` reports. |
 
 ## [messages]
 
 | Key | Value |
 | --- | --- |
-| `own` | The minimum number of own characters of a format that `.toolchain/tools/messages.py` checks. |
+| `own` | The minimum number of own characters of a format that `testing/messages.py` checks. |
 
 ## [branches]
 
@@ -198,7 +198,7 @@ These keys are the tags and the limits of the documents. The check of the docume
 
 | Key | Value |
 | --- | --- |
-| `types` | The types that the line of a commit can have, for `.toolchain/tools/commits.py`. |
+| `types` | The types that the line of a commit can have, for `checks/project/commits.py`. |
 | `words` | The maximum number of words in the description of a commit. |
 | `verbs` | The verbs that can start the description of a commit, in their base form. |
 | `headings` | The headings that the description of a pull request has, in this order. |

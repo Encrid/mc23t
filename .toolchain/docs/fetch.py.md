@@ -1,4 +1,4 @@
-# .toolchain/tools/fetch.py
+# building/fetch.py
 
 `fetch.py` gets zig and the sources of the project.
 Then it takes the dependencies with `dependencies.py`, and writes the hook `commit-msg` of git: *The hook*.

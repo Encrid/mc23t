@@ -1,4 +1,4 @@
-# .toolchain/tools/shared.py
+# core/shared.py
 
 `shared.py` holds what more than one tool uses.
 The tools import it. It does not run alone.
@@ -34,7 +34,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `local(root, env)` | Gives the folder of `zig_global_cache` in the file `toolchain.local.toml` of the folder `.toolchain/config` of `root`, a whole path. The path is not the home folder, and not in a cache folder of `user_caches` with `env`. With no `env`, `user_caches` reads the environment. It does not make it. Gives none with no file or no key. It stops with a message of `.toolchain/docs/project.py.md`, *The settings of one machine*. |
 | `cache_made(folder)` | Makes the folder of the global cache. An error of the system stops the run with the path: `.toolchain/docs/project.py.md`, *The settings of one machine*. |
 | `caches(root, cache, given)` | Gives the folder of each variable of `CACHES`: `global` and `local` in `cache` of `root`. The folder `given`, from `local`, replaces the global folder. |
-| `keep_inside(root)` | Sets the variables of *The environment of a run* for the tree `root`. With no `.toolchain/toolchain.toml`, it does nothing. |
+| `keep_inside(root)` | Sets the variables of *The environment of a run* for the tree `root`. With no `toolchain.toml`, it does nothing. |
 | `die(why)` | Stops the tool with the message `<tool>: <why>`, where `<tool>` is the file name of the tool. |
 | `known(table, what, where)` | Gives `table`. It stops if `table` has a key that `KEYS[what]` does not have. |
 | `merged(into, more, name, whence, above)` | Adds the keys of `more`, the file `name`, to `into`, as the section *The configuration* tells. `whence` gives the file of each key. |
@@ -47,7 +47,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `located(text, values)` | Gives the path of `text` in the root, after it replaces the variables. |
 | `expand(text, values)` | Gives `text` with the value of each variable in place of the variable. |
 | `expanded(items, values)` | Gives the items of a list with the value of each variable. |
-| `own_places(root, patterns)` | Stops if `root` holds the tools themselves and a pattern names no file there. Else a check whose files moved would read nothing and pass. A copy of the tools with no file in `.toolchain/tests` needs none there. A file in `__pycache__` does not count. |
+| `own_places(root, patterns)` | Stops if `root` holds the tools themselves and a pattern names no file there. Else a check whose files moved would read nothing and pass. A file in `__pycache__` does not count. |
 | `files(root, patterns)` | Gives the files of `root` that match the patterns. Each file comes one time, in the order of the patterns. |
 | `status(code)` | Gives an exit status as a decimal number and as a hexadecimal number. |
 | `tool_command(tool)` | Gives the command that starts a tool in a process of its own: Python, `project.py` of `HERE`, and the name of the tool. |
@@ -67,7 +67,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `document(path)` | Gives the document of a file, as the section *The documents* tells. |
 | `repository(root)` | Tells if the root is the top folder of a git repository. With no program `git` on the path, it gives false, as `fetch.py` does. |
 | `base(root, branch)` | Gives the base of `HEAD` against a branch, as the section *The files of the project* tells. |
-| `ours(root, left_out)` | Gives the files of the project, as the section *The files of the project* tells. It leaves out the paths that start with a text of `left_out`, `tests/` and `.toolchain/tests/` by default. |
+| `ours(root, left_out)` | Gives the files of the project, as the section *The files of the project* tells. It leaves out the paths that start with a text of `left_out`, `tests/` and `tests/` by default. |
 | `ignored(root)` | Gives the folders of `[check] ignore` of the root, each with a `/` at its end. |
 | `report(faults, count, items)` | Writes the faults of a check, and ends the check, as the section *The report of a check* tells. |
 | `zig_folder(zig)` | Gives the folder of the pinned zig, from `[zig] folder` and `[zig] version`. |
@@ -84,7 +84,7 @@ The tools of `OUTSIDE` keep the variables of the user. `clean.py` is one, as it 
 
 ## The configuration
 
-`config_of` reads `.toolchain/toolchain.toml` of `HERE`, then `.toolchain/project.toml` of the root, if the root has it.
+`config_of` reads `toolchain.toml` of `HERE`, then `.toolchain/project.toml` of the root, if the root has it.
 Then it reads each `.toml` file of `.toolchain/config` and of its folders, in the order of their paths.
 `merged` adds each key of a later file to the configuration:
 
@@ -102,7 +102,7 @@ The name of a file is its path from `.toolchain`, for example `config/sources.to
 Before `merged` adds a file, `trace_places` keeps the place of each exception of the file in `ORIGIN`.
 The place is the path of the file from the root and the line of its `[[<table>.exception]]`, for example `.toolchain/config/checks.toml:6`.
 If the file writes its exceptions in a different form, the line is 1.
-`.toolchain/tools/exceptions.py` writes the faults of an exception at its place.
+`core/exceptions.py` writes the faults of an exception at its place.
 
 ## Variables
 
@@ -188,7 +188,7 @@ These are the files that git tracks, and the files that git does not ignore. A n
 
 Else, `ours` walks the folders of the root, as `.gitignore` tells: it skips `build` at the root, and each `__pycache__`.
 `ours` gives only the files that exist, as paths from the root.
-It leaves out the files of `tests`, and of `.toolchain/tests` in the repository `mc23t`. Thus no check reads the tests of the project or of the toolchain.
+It leaves out the files of `tests`. Thus no check reads the tests of the project or of the toolchain.
 It also leaves out each folder of `[check] ignore`, for example a folder of assets of a different tool: `.toolchain/docs/project.toml.md`, *[check]*.
 
 `repository` asks `git -C <root> rev-parse --show-toplevel` for the top folder of the repository of the root.

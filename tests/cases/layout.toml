@@ -1,0 +1,93 @@
+[[case]]
+name = "a full project"
+run = ["{python}", "{root}/project.py", "layout", "--root", "{case}/project"]
+kind = "whole"
+catches = "1 project that holds each file that the layout allows passes; the rules draw only parts of it"
+claims = { status = 0, line = ["no fault in 38 files"] }
+false = { files = { "{case}/project/notes.txt" = "" } }
+
+[case.files]
+"{case}/project/.github/workflows/ci.yml" = ""
+"{case}/project/.github/workflows/release.yml" = ""
+"{case}/project/.github/workflows/warm.yml" = ""
+"{case}/project/.github/workflows/pull_request.yml" = ""
+"{case}/project/.github/workflows/cla.yml" = ""
+"{case}/project/.github/workflows/toolchain.yml" = ""
+"{case}/project/.gitattributes" = ""
+"{case}/project/.gitignore" = ""
+"{case}/project/cla.md" = ""
+"{case}/project/LICENSES/AGPL-3.0-only.txt" = ""
+"{case}/project/project.py" = ""
+"{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n"
+"{case}/project/readme.md" = ""
+"{case}/project/docs/contributing/agreement.md" = ""
+"{case}/project/docs/contributing/coding_style.md" = ""
+"{case}/project/docs/contributing/coding_style_python.md" = ""
+"{case}/project/docs/contributing/commits.md" = ""
+"{case}/project/docs/contributing/decisions.md" = ""
+"{case}/project/docs/contributing/documentation_style.md" = ""
+"{case}/project/docs/contributing/needs.md" = ""
+"{case}/project/docs/contributing/pull_request.md" = ""
+"{case}/project/docs/contributing/tests.md" = ""
+"{case}/project/.toolchain/header.txt" = ""
+"{case}/project/.toolchain/docs/check.py.md" = ""
+"{case}/project/tools/release.py" = ""
+"{case}/project/docs/tools/release.py.md" = "# tools/release.py\n"
+"{case}/project/src/sample.c" = ""
+"{case}/project/src/net/socket.c" = ""
+"{case}/project/include/sample.h" = ""
+"{case}/project/third_party/sample/fix.patch" = ""
+"{case}/project/third_party/sample/license" = ""
+"{case}/project/docs/intern/sample.c.md" = "# src/sample.c\n"
+"{case}/project/docs/intern/net/socket.c.md" = "# src/net/socket.c\n"
+"{case}/project/docs/extern/sample.h.md" = "# include/sample.h\n"
+"{case}/project/include/.gitkeep" = ""
+"{case}/project/src/.gitkeep" = ""
+"{case}/project/docs/extern/.gitkeep" = ""
+"{case}/project/docs/intern/.gitkeep" = ""
+"{case}/project/tests/Any Name.txt" = ""
+
+[[case]]
+name = "a path that the layout does not allow"
+run = ["{python}", "{root}/project.py", "layout", "--root", "{case}/project"]
+files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/notes.txt" = "" }
+claims = { status = 1, line = ["notes.txt: the layout does not allow this file"] }
+false = { run = ["{python}", "{root}/project.py", "layout", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
+
+[[case]]
+name = "for each generated project and set of paths, layout.faults needs the files of the rule and allows only the paths of the rule"
+run = ["{python}", "{root}/tests/data/layout/rules.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a file that the layout needs is a fault when it is not there", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-needed" },
+    { name = "a project without cla, license or workflows needs none of their files", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-without" },
+    { name = "a file that [check] files names is needed", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-files" },
+    { name = "each part with a folder needs its readme in docs/usage", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-readmes" },
+    { name = "a folder of [check] folders is needed, and no other folder", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-folder" },
+    { name = "a part that uses a part that is not there stops with its text", in = "needs", claims = { matches = ["the needs: [0-9]+ seeds, 0 fail", "the forced needs: 0 faults", "the reach of file: [1-9][0-9]*", "the reach of folder: [1-9][0-9]*", "the reach of needed: [1-9][0-9]*", "the reach of readme: [1-9][0-9]*", "the reach of stop: [1-9][0-9]*", "the reach of switched: [1-9][0-9]*"] }, false = "needs no-parts-check" },
+    { name = "a path that the layout does not allow is a fault", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of nested page: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed no-allow" },
+    { name = "third_party holds any path", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of nested page: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed no-third" },
+    { name = "a file in a folder of [check] folders is allowed", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of nested page: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed no-inside" },
+    { name = "a guide that [check] guides names is allowed", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of nested page: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed no-guides" },
+    { name = "a page of a tool in a deeper folder is not allowed", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of nested page: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed loose-pages" },
+    { name = "an extra document in docs/contributing is not allowed, and a document elsewhere in docs is", in = "allowed", claims = { matches = ["the allowed: [0-9]+ seeds, 0 fail", "the forced allowed: 0 faults", "the reach of allowed: [1-9][0-9]*", "the reach of contributing: [1-9][0-9]*", "the reach of guide: [1-9][0-9]*", "the reach of inside: [1-9][0-9]*", "the reach of refused: [1-9][0-9]*", "the reach of nested page: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "allowed loose-docs" },
+]
+
+[[case]]
+name = "for each generated set of paths, layout.faults gives the faults of the names, of the compiled files and of the documents of the rule"
+run = ["{python}", "{root}/tests/data/layout/rules.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a name that is not in snake_case is a fault", in = "names", claims = { matches = ["the names: [0-9]+ seeds, 0 fail", "the forced names: 0 faults", "the reach of clean: [1-9][0-9]*", "the reach of dotted: [1-9][0-9]*", "the reach of reuse: [1-9][0-9]*", "the reach of snake: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "names no-snake" },
+    { name = "the dotted names of git and of the toolchain are not in snake_case, and are allowed", in = "names", claims = { matches = ["the names: [0-9]+ seeds, 0 fail", "the forced names: 0 faults", "the reach of clean: [1-9][0-9]*", "the reach of dotted: [1-9][0-9]*", "the reach of reuse: [1-9][0-9]*", "the reach of snake: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "names no-dotted" },
+    { name = "the files of REUSE keep their names", in = "names", claims = { matches = ["the names: [0-9]+ seeds, 0 fail", "the forced names: 0 faults", "the reach of clean: [1-9][0-9]*", "the reach of dotted: [1-9][0-9]*", "the reach of reuse: [1-9][0-9]*", "the reach of snake: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "names no-reuse" },
+    { name = "a name in third_party is not checked", in = "names", claims = { matches = ["the names: [0-9]+ seeds, 0 fail", "the forced names: 0 faults", "the reach of clean: [1-9][0-9]*", "the reach of dotted: [1-9][0-9]*", "the reach of reuse: [1-9][0-9]*", "the reach of snake: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "names no-third" },
+    { name = "a compiled or temporary file is a fault", in = "made", claims = { matches = ["the made: [0-9]+ seeds, 0 fail", "the reach of clean: [1-9][0-9]*", "the reach of compiled: [1-9][0-9]*", "the reach of temporary: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "made no-made" },
+    { name = "a compiled file in third_party is not a fault", in = "made", claims = { matches = ["the made: [0-9]+ seeds, 0 fail", "the reach of clean: [1-9][0-9]*", "the reach of compiled: [1-9][0-9]*", "the reach of temporary: [1-9][0-9]*", "the reach of third: [1-9][0-9]*"] }, false = "made no-third" },
+    { name = "a source, a header or a tool without its document is a fault", in = "mirror", claims = { matches = ["the mirror: [0-9]+ seeds, 0 fail", "the reach of deep: [1-9][0-9]*", "the reach of gitkeep: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of right: [1-9][0-9]*", "the reach of side: [1-9][0-9]*", "the reach of wrong: [1-9][0-9]*"] }, false = "mirror no-mirror" },
+    { name = "a document without its file is a fault", in = "mirror", claims = { matches = ["the mirror: [0-9]+ seeds, 0 fail", "the reach of deep: [1-9][0-9]*", "the reach of gitkeep: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of right: [1-9][0-9]*", "the reach of side: [1-9][0-9]*", "the reach of wrong: [1-9][0-9]*"] }, false = "mirror no-orphan" },
+    { name = "the first line of a document names its file", in = "mirror", claims = { matches = ["the mirror: [0-9]+ seeds, 0 fail", "the reach of deep: [1-9][0-9]*", "the reach of gitkeep: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of right: [1-9][0-9]*", "the reach of side: [1-9][0-9]*", "the reach of wrong: [1-9][0-9]*"] }, false = "mirror no-first" },
+    { name = "a .gitkeep needs no document", in = "mirror", claims = { matches = ["the mirror: [0-9]+ seeds, 0 fail", "the reach of deep: [1-9][0-9]*", "the reach of gitkeep: [1-9][0-9]*", "the reach of none: [1-9][0-9]*", "the reach of right: [1-9][0-9]*", "the reach of side: [1-9][0-9]*", "the reach of wrong: [1-9][0-9]*"] }, false = "mirror no-gitkeep" },
+]

@@ -1,4 +1,4 @@
-# .toolchain/tools/python_style.py
+# checks/python/python_style.py
 
 `python_style.py` checks the rules P2 to P8 of `docs/contributing/coding_style_python.md` on the Python files of the project.
 
@@ -7,7 +7,7 @@ python project.py python_style [--root <folder>]
 ```
 
 `check` runs it after `calls.py`: `.toolchain/docs/check.py.md`.
-It checks each file of `.toolchain/tools` and of `tools` whose name ends with `.py`. `content.py` checks the rule P1.
+It checks each file that a pattern of `[style.python] places` names. The default is `["tools/*.py"]`. A pattern that names no file is a fault: `[style.python] places names no file: <pattern>`. `content.py` checks the rule P1.
 
 ## The checks
 
@@ -21,7 +21,7 @@ It checks each file of `.toolchain/tools` and of `tools` whose name ends with `.
 | P7 | `except:` with no error, a call with `shell`, and a call of `open`, `read_text` or `write_text` for a text with no `encoding`. |
 | P8 | A function at the top level of a tool with no row in the table of its document, and no heading. A tool with no document gets no fault of P8. |
 
-`[style.python]` of `.toolchain/toolchain.toml` gives the limits: `columns` and `lines`: `.toolchain/docs/toolchain.toml.md`.
+`[style.python]` of `toolchain.toml` gives the limits, `columns` and `lines`, and `.toolchain/project.toml` can give `places`: `.toolchain/docs/toolchain.toml.md`.
 An import in an `if` at the top of the file is at the top, if the test of the `if` reads `os.name` or `sys.platform`.
 The order of the imports is: the modules of the standard library first, then the others. In each group, `import` comes before `from`, in the order of the names.
 

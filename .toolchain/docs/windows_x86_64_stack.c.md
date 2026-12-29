@@ -1,4 +1,4 @@
-# .toolchain/runtime/windows_x86_64_stack.c
+# building/runtime/windows_x86_64_stack.c
 
 This file gives `___chkstk_ms` to each shared library of `x86_64-windows-gnu`: `.toolchain/docs/windows_x86_64.h.md`.
 
@@ -14,7 +14,7 @@ It keeps `rax` and `rcx`, and it does not move the stack pointer, as the compile
 The function is naked: the compiler adds no code before or after its assembly, so the assembly runs as written.
 
 C cannot write this function: it runs with no frame, and keeps each register of its caller.
-Thus the file breaks A4 with `[[gnu::naked]]` and A5 with `__asm__`. Each break has an exception in `.toolchain/toolchain.toml`.
+Thus the file breaks A4 with `[[gnu::naked]]` and A5 with `__asm__`. Each break has an exception in `toolchain.toml`.
 
 ## Functions
 

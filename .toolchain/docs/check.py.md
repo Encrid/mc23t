@@ -1,4 +1,4 @@
-# .toolchain/tools/check.py
+# checks/check.py
 
 `check.py` runs every check of the project, and tells which checks failed.
 The command `check` of `project.py` runs it.
@@ -20,7 +20,7 @@ The command `check` of `project.py` runs it.
 
 `TOOLS` names the tools in the order of the first table of *The tools*.
 
-`main` runs the tools of the folder `.toolchain/tools` in `HERE`. Thus these tools check the project in the root.
+`main` runs the tools of the toolchain in `HERE`. Thus these tools check the project in the root.
 A tool that is not there fails, because Python cannot run it.
 A failure does not stop the other checks. Thus the output shows the faults of every check.
 

@@ -3,7 +3,7 @@
 - The message of a commit has 1 line: `type(scope): description`.
 - The type is `feat`, `fix`, `refactor`, `chore`, `docs`, `test`, `build`, `perf`, `style`, `ci` or `revert`.
 - The description is a command, with at most 20 words. Its first word is a verb in its base form, for example `add`, `fix` or `remove`.
-  `[commits] verbs` of `.toolchain/toolchain.toml` lists the verbs that `commits.py` accepts.
+  `[commits] verbs` of `toolchain.toml` lists the verbs that `commits.py` accepts.
 - The message has no body, no trailer and no footer.
 
 `commits.py` checks these rules, except that the description is a command. A person checks that in the review.

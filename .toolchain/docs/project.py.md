@@ -1,15 +1,15 @@
 # project.py
 
 `project.py` runs the toolchain of the project.
-Each command runs one tool of the folder `.toolchain/tools`, in the process of `project.py`.
-The tools read their values from `.toolchain/toolchain.toml` and from `.toolchain/project.toml`.
+Each command runs one tool, in the process of `project.py`. The tools are in the folders `core`, `syntax`, `building`, `checks` and `testing`.
+The tools read their values from `toolchain.toml` and from `.toolchain/project.toml`.
 `.toolchain/docs/project.toml.md` describes these values.
 Do not change `project.py` or the files of `.toolchain`.
 
 ## Requirements
 
 - Python 3.11.4 or a later version. Its `tarfile` has the filter `data`.
-- zig at the version of `[zig] version` in `.toolchain/toolchain.toml`. The command `fetch` downloads this zig.
+- zig at the version of `[zig] version` in `toolchain.toml`. The command `fetch` downloads this zig.
 
 The tools use only the zig that `fetch` puts in `[zig] folder` of the folder of `project.py`, for example `build/zig/0.17.1`.
 They do not use a zig on the path, because nothing pins its digest.
@@ -23,16 +23,16 @@ python project.py <command> [<option> ...]
 
 | Command | Tool | Result |
 | --- | --- | --- |
-| `fetch` | `.toolchain/tools/fetch.py` | Downloads zig if zig is not there. Then fetches the sources and takes the dependencies. |
-| `build` | `.toolchain/tools/build.py` | Takes the dependencies and builds all the artifacts. |
-| `pack` | `.toolchain/tools/build.py --pack` | Builds all the artifacts. Then puts the package into a zip file. |
-| `join` | `.toolchain/tools/build.py --join` | Joins the zips of all the targets of a part into one zip. It builds nothing. |
-| `test` | `.toolchain/tools/test.py` | Builds all the artifacts. Then runs all the cases. |
-| `check` | `.toolchain/tools/check.py` | Runs all the checks of the project. |
-| `clean` | `.toolchain/tools/clean.py` | Removes what the build made, but keeps zig and the sources that `fetch` downloaded. |
-| `distclean` | `.toolchain/tools/clean.py --all` | Removes the output folder, also zig and the sources that `fetch` downloaded. |
-| `cla` | `.toolchain/tools/cla.py` | Checks that the author of a pull request signed `cla.md`. |
-| `message <file>` | `.toolchain/tools/commits.py --hook` | Checks the message of a commit. The hook `commit-msg` runs it: `.toolchain/docs/fetch.py.md`, *The hook*. |
+| `fetch` | `building/fetch.py` | Downloads zig if zig is not there. Then fetches the sources and takes the dependencies. |
+| `build` | `building/build.py` | Takes the dependencies and builds all the artifacts. |
+| `pack` | `building/build.py --pack` | Builds all the artifacts. Then puts the package into a zip file. |
+| `join` | `building/build.py --join` | Joins the zips of all the targets of a part into one zip. It builds nothing. |
+| `test` | `testing/test.py` | Builds all the artifacts. Then runs all the cases. |
+| `check` | `checks/check.py` | Runs all the checks of the project. |
+| `clean` | `building/clean.py` | Removes what the build made, but keeps zig and the sources that `fetch` downloaded. |
+| `distclean` | `building/clean.py --all` | Removes the output folder, also zig and the sources that `fetch` downloaded. |
+| `cla` | `checks/project/cla.py` | Checks that the author of a pull request signed `cla.md`. |
+| `message <file>` | `checks/project/commits.py --hook` | Checks the message of a commit. The hook `commit-msg` runs it: `.toolchain/docs/fetch.py.md`, *The hook*. |
 
 `project.py` gives its options to the tool without a change.
 It ends with the exit status of the tool.
@@ -53,8 +53,8 @@ If the command is no name of a tool, `project.py` stops with the message
 | `--out <folder>` | Puts the output into this folder. The default is the folder `build` of the project. |
 | `--set <name>=<value>` | Sets a key of `[variables]` to the value. You can use this option more than one time. |
 | `--leave <name>` | Leaves the file `<name>` out of the deliverable and out of its zip: `.toolchain/docs/build.py.md`, *The deliverable*. It is an option of `build` and `pack`. |
-| `--pack` | Puts the package into a zip file. The command `pack` gives this option to `.toolchain/tools/build.py`. |
-| `--join` | Joins the zips of the targets. The command `join` gives this option to `.toolchain/tools/build.py`. |
+| `--pack` | Puts the package into a zip file. The command `pack` gives this option to `building/build.py`. |
+| `--join` | Joins the zips of the targets. The command `join` gives this option to `building/build.py`. |
 | `--break` | Runs the false variant of each case. It is an option of `test` only. |
 | `-k <text>` | Runs only the cases whose name contains `<text>`. It can come more than one time, and it picks only in the groups of `--group` and `--part`: `.toolchain/docs/test.py.md`. It is an option of `test` only. |
 | `--copies <number>` | Runs this number of copies of each case at the same time. It is an option of `test` only. |
@@ -63,7 +63,7 @@ If the command is no name of a tool, `project.py` stops with the message
 | `--branches` | Builds the project with probes, runs each case one time, and writes each branch that no case reaches. It is an option of `test` only. |
 | `--unmeasured` | Lets a run of `--branches` measure no file: `.toolchain/docs/branches.py.md`, *The files of the named groups*. It is an option of `test` only. |
 | `--leaks` | Builds the project with counts, runs each case one time, and writes each case that keeps a resource. It is an option of `test` only. |
-| `--all` | Removes all of the output folder. The command `distclean` gives this option to `.toolchain/tools/clean.py`. |
+| `--all` | Removes all of the output folder. The command `distclean` gives this option to `building/clean.py`. |
 | `--commits <range>` | Checks the messages of the commits of this range of git. It is an option of `check` only. |
 
 The command `fetch` always uses the target of this machine.
@@ -170,7 +170,7 @@ A tool stops with one of these messages. Each one comes after the path of the se
 - `: zig_global_cache names <path>, which is a file and not a folder`;
 - `: zig_global_cache names <path>, and the folder cannot be made: <error>`, from `build.py`.
 
-The cases of `.toolchain/tests/cases/shared.toml` prove each of these: `.toolchain/tests/docs/shared.toml.md`.
+The cases of `tests/cases/shared.toml` prove each of these: `tests/docs/shared.toml.md`.
 
 ## Cases
 
@@ -178,8 +178,8 @@ The cases of `.toolchain/tests/cases/shared.toml` prove each of these: `.toolcha
 
 ## The tests of the toolchain
 
-The cases of the toolchain are only in the repository `mc23t`, in `.toolchain/tests/cases`. The files that they read are in `.toolchain/tests/data`.
-`.toolchain/tests/docs` describes each group.
+The cases of the toolchain are only in the repository `mc23t`, in `tests/cases`. The files that they read are in `tests/data`.
+`tests/docs` describes each group.
 Run them in that repository after each change of the toolchain:
 
 ```sh

@@ -1,4 +1,4 @@
-# .toolchain/runtime/windows_x86_64_compare.c
+# building/runtime/windows_x86_64_compare.c
 
 This file gives `memcmp` and `strlen` to each shared library of `x86_64-windows-gnu`: `.toolchain/docs/windows_x86_64.h.md`.
 The start-up code needs them only for short texts, so each one is a plain loop.

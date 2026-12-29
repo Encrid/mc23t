@@ -1,4 +1,4 @@
-# .toolchain/tools/dependencies.py
+# building/dependencies.py
 
 `dependencies.py` takes the dependencies of the project.
 `fetch.py` and `build.py` run it. It does not run alone.

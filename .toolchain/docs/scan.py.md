@@ -1,4 +1,4 @@
-# .toolchain/tools/scan.py
+# syntax/c/scan.py
 
 `scan.py` finds the files that a compile reads, and the macros that they name, with no run of the compiler.
 `build.py` uses it for the key of a compile: `.toolchain/docs/build.py.md`, *The key of a compile*.

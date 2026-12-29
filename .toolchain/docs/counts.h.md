@@ -1,4 +1,4 @@
-# .toolchain/runtime/counts.h
+# testing/runtime/counts.h
 
 `counts.h` writes the line of the counts of 1 file into the file of the leaks of a case, for `test --leaks`.
 The writer of `rewrite.py` includes it at the end of each file of the count: `.toolchain/docs/rewrite.py.md`, *The writer*.

@@ -1,0 +1,27 @@
+[[case]]
+name = "for each generated set of documents, repeats.py names each passage of 8 words that 2 documents share"
+run = ["{python}", "{root}/tests/data/repeats/repeats_rule.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "7 shared words are no fault", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage: short: [1-9]"] }, false = "one-fewer" },
+    { name = "8 shared words are a fault", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage: shared: [1-9]"] }, false = "one-more" },
+    { name = "a passage 2 times in 1 document is no fault", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage: 1 document: [1-9]"] }, false = "one-document" },
+    { name = "a document with a part of the passage gives no fault of its own", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage: in part: [1-9]"] }, false = "each-part" },
+    { name = "a fault gives all shared words", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage: shared: [1-9]"] }, false = "first-words" },
+    { name = "a passage ends with its sentence", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage in 2 sentences: [1-9]"] }, false = "whole-unit" },
+    { name = "a fenced block holds no passage", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage in a fenced block: [1-9]"] }, false = "fences" },
+    { name = "2 different quotes can share words", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage: quotes: [1-9]"] }, false = "no-quotes" },
+    { name = "a sentence that repeats a quote is a fault", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage: a quote: [1-9]"] }, false = "any-quote" },
+    { name = "the same quote in 2 documents is a fault", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage: equal quotes: [1-9]"] }, false = "same-quote" },
+    { name = "a citation is no passage", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage in a citation: [1-9]"] }, false = "citations" },
+    { name = "a capital letter makes no other word", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage as a line with other signs: [1-9]"] }, false = "letters" },
+    { name = "a sign makes no other word", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage as a line with other signs: [1-9]"] }, false = "signs" },
+    { name = "the documents of the toolchain are a scope of their own", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage of 2 scopes: [1-9]"] }, false = "one-scope" },
+    { name = "an exception excuses a passage", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a passage that an exception excuses: [1-9]"] }, false = "no-excuse" },
+    { name = "an exception must name each document of the passage", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of an exception for a part of the documents: [1-9]"] }, false = "one-name" },
+    { name = "an exception that excuses nothing is a fault", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of an exception that excuses nothing: [1-9]"] }, false = "no-stale" },
+    { name = "an exception needs a reason", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of an exception with no reason: [1-9]"] }, false = "no-why" },
+    { name = "the faults are in the order of the documents and lines", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a project with faults: [1-9]"] }, false = "turned" },
+    { name = "check runs repeats.py 1 time", in = "kept", claims = { matches = ["the rule of repeats.py: [0-9]+ seeds, 0 fail", "the reach of a project with no fault: [1-9]"] }, false = "not-in-check" },
+]

@@ -1,4 +1,4 @@
-# .toolchain/tools/paths.py
+# checks/project/paths.py
 
 `paths.py` refuses a path of a machine in the files of the project.
 Such a path names a folder of one machine, so it tells a reader nothing, and it can tell what a public project must not.
@@ -23,7 +23,7 @@ python project.py paths [--root <folder>]
 ## The check
 
 `paths.py` reads each file that `ours` gives, with the files of `tests`, and leaves out a file with the byte 0.
-It also leaves out `.toolchain/tests`, whose inputs are made-up paths.
+A project leaves out more folders with `[check] ignore`.
 A name is a letter, a digit, `.`, `_`, `~` or `-`. A fault is one of these:
 
 - a drive letter and a colon, then a slash and a name;

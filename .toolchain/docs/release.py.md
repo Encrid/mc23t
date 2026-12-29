@@ -1,4 +1,4 @@
-# .toolchain/tools/release.py
+# building/release.py
 
 `release.py` tells the workflow `release` what it releases. It writes 1 line for `$GITHUB_OUTPUT`:
 

@@ -1,6 +1,6 @@
-# .toolchain/tools/advanced.py
+# checks/c/advanced.py
 
-`advanced.py` checks the rules A3, A4 and A5 of `docs/contributing/coding_style.md` in a file of C. `.toolchain/tools/style.py` calls `advanced_faults` for each file, and writes the faults.
+`advanced.py` checks the rules A3, A4 and A5 of `docs/contributing/coding_style.md` in a file of C. `checks/c/style.py` calls `advanced_faults` for each file, and writes the faults.
 
 ## Constants
 

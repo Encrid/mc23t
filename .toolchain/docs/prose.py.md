@@ -1,4 +1,4 @@
-# .toolchain/tools/prose.py
+# checks/documents/prose.py
 
 `prose.py` checks the rules of STE that a tool can count, the tags of the blocks of code, and the readme.
 The persons who write and review a document check the other rules. `docs/contributing/documentation_style.md` gives them.
@@ -22,7 +22,7 @@ It does not check the files of `LICENSES` and `cla.md`, because they are legal t
 
 ## The limits
 
-`[prose]` of `.toolchain/toolchain.toml` gives the limits.
+`[prose]` of `toolchain.toml` gives the limits.
 `.toolchain/docs/toolchain.toml.md`, *[prose]* describes each key.
 
 ## Sentences
@@ -50,7 +50,7 @@ The maximum of a sentence in an item of a numbered list is `step`. The maximum o
 
 A block of code starts and ends with a line that starts with three backticks.
 The text after the first three backticks is the tag of the block.
-The tag is one of `[prose] tags` of `.toolchain/toolchain.toml`, or one of `[check] tags` of the configuration.
+The tag is one of `[prose] tags` of `toolchain.toml`, or one of `[check] tags` of the configuration.
 The message is `<path>:<line>: the tag '<tag>' is not one of <tags>`. `<tags>` is the list of these tags, with a space between 2 tags.
 
 ## The readme

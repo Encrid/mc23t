@@ -1,4 +1,4 @@
-# .toolchain/tools/repository.py
+# checks/project/repository.py
 
 `repository.py` checks the settings of the repository on GitHub against the rules of `docs/contributing`.
 It reads them with `gh api`, so `gh` must be logged in.

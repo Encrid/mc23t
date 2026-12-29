@@ -1,4 +1,4 @@
-# .toolchain/runtime/windows_x86_64.h
+# building/runtime/windows_x86_64.h
 
 This header declares the runtime of the target `x86_64-windows-gnu`: 6 functions of the C library that each shared library of that target gives itself.
 `runtime` of `[targets.x86_64-windows-gnu]` adds its sources to each shared library: `.toolchain/docs/toolchain.toml.md`, *[targets.\<target\>]*.
@@ -15,10 +15,10 @@ On the other targets, compiler_rt adds almost nothing to a library, so they need
 
 | File | Functions |
 | --- | --- |
-| `.toolchain/runtime/windows_x86_64_move.c` | `memcpy` and `memmove` |
-| `.toolchain/runtime/windows_x86_64_fill.c` | `memset` |
-| `.toolchain/runtime/windows_x86_64_compare.c` | `memcmp` and `strlen` |
-| `.toolchain/runtime/windows_x86_64_stack.c` | `___chkstk_ms` |
+| `building/runtime/windows_x86_64_move.c` | `memcpy` and `memmove` |
+| `building/runtime/windows_x86_64_fill.c` | `memset` |
+| `building/runtime/windows_x86_64_compare.c` | `memcmp` and `strlen` |
+| `building/runtime/windows_x86_64_stack.c` | `___chkstk_ms` |
 
 ## The header
 

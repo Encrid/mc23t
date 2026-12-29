@@ -1,4 +1,4 @@
-# .toolchain/tools/clean.py
+# building/clean.py
 
 `clean.py` removes the files that the toolchain made in the output folder.
 The commands `clean` and `distclean` of `project.py` run it.

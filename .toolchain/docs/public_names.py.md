@@ -1,4 +1,4 @@
-# .toolchain/tools/public_names.py
+# checks/c/public_names.py
 
 `public_names.py` checks that the documents of `docs/extern` cover each public name of the project.
 

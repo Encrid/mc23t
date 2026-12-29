@@ -1,8 +1,8 @@
-# .toolchain/runtime/sweep.h
+# testing/runtime/sweep.h
 
 `sweep.h` lets a test program refuse the calls of the code one after the other, in 1 run.
 The program is in a case that states `sweep`: `docs/contributing/tests.md`, *A sweep*.
-An artifact with `test = true` gets the header with `{toolchain}/runtime` in its `include`.
+An artifact with `test = true` gets the header with `{toolchain}/testing/runtime` in its `include`.
 
 ## Functions
 
