@@ -4,6 +4,6 @@
 
 ["a list of refused names on a machine of no target"]
 args = ["--root", "{case}", "--out", "{case}/out"]
-files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-macos\"]\n\n[check]\nrefuse = [\"{root}/.toolchain/header.txt\"]\n" }
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\"]\n\n[check]\nrefuse = [\"{root}/.toolchain/header.txt\"]\n" }
 stand = { "shared.this_target" = false }
 right = { stand = { "shared.this_target" = "x86_64-linux-gnu" } }

@@ -4,7 +4,6 @@
 import os
 import platform
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -13,7 +12,6 @@ from core.memory import free_memory
 from core.report import die
 
 NAME = re.compile(r'\{([a-z_][a-z0-9_]*)(?::([^{}]*))?\}')
-UNSET = {}
 
 
 def located(text, values):
@@ -25,8 +23,6 @@ def expand(text, values):
         if m.group(1) not in values:
             die('no variable {%s} for %s' % (m.group(1), text))
         value = values[m.group(1)]
-        if value is None:
-            die(UNSET[m.group(1)])
         if not isinstance(value, list):
             return expand(str(value), values)
         if m.group(2) is None:
@@ -51,26 +47,12 @@ def this_target(targets):
     return next((name for name, row in targets.items() if row['runs_on'] == machine), None)
 
 
-def macos_sdk():
-    if platform.system() != 'Darwin':
-        return None, 'this host is not a Mac'
-    try:
-        done = subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True)
-    except OSError:
-        return None, 'xcrun did not start'
-    path = done.stdout.strip()
-    return (path, '') if done.returncode == 0 and path else (None, 'xcrun gave no path')
-
-
 def variables(config, args, target, zig):
     build = (args.out or args.root / config['build']['folder']).resolve()
     sub = target + ('-debug' if args.debug else '') + ('-sanitize' if getattr(args, 'sanitize', False) else '')
     values = {'root': args.root.as_posix(), 'build': build.as_posix(), 'home': this_target(config['targets']) or '',
               'dist': (build / sub).as_posix(), 'out': (build / sub / 'scratch').as_posix(), 'target': target,
               'python': Path(sys.executable).as_posix(), 'zig': zig, 'toolchain': HERE.as_posix()}
-    sdk, why = macos_sdk()
-    values['macos_sdk'] = sdk
-    UNSET['macos_sdk'] = '{macos_sdk} needs a macOS host with xcrun: ' + why
     values.update(config['targets'][target])
     own = config.get('variables', {})
     if set(own) & set(values):

@@ -18,7 +18,7 @@
 
 ## The start
 
-On Linux and on macOS, `started` starts the command with `subprocess.Popen`.
+On Linux, `started` starts the command with `subprocess.Popen`.
 With `ignore`, the command starts through `sh -c 'trap "" INT; exec "$0" "$@"'`. Thus the command starts with the interrupt ignored.
 
 On Windows, `started` starts a `Console` if the script sends a signal or the case has `ignore`. Else it uses `subprocess.Popen`.
@@ -30,7 +30,7 @@ A process passes to its commands a flag that ignores ctrl-c. Thus `Console` sets
 
 ## The signals
 
-| Signal | Linux and macOS | Windows |
+| Signal | Linux | Windows |
 | --- | --- | --- |
 | `interrupt` | `SIGINT` | ctrl-c, as for a termination, for each process of the console. |
 | `termination` | `SIGTERM` | ctrl-break: a Python program with no console attaches to the console of the command, and calls `GenerateConsoleCtrlEvent`. |
@@ -42,7 +42,7 @@ The program that sends ctrl-c ignores it, because it is on the same console.
 If the program that sends the event fails, `Console` tries again, 40 times at most, with 50 ms between 2 tries.
 It counts the tries and not the time, because a busy machine can need seconds to start that program.
 If the command ends before a try works, `test` writes `the command ended before its <signal>: error <number>`, and goes on. Else it ends the command and stops.
-On Linux and on macOS, a signal to a command that ended does nothing, and no line tells it.
+On Linux, a signal to a command that ended does nothing, and no line tells it.
 
 `Console` closes the console one time, also when the command ends.
 If a call of Windows fails, `test` stops: `<call> failed: error <number>`.

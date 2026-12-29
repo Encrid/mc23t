@@ -18,7 +18,6 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `KEYS` | The keys of a step, a case, a false variant, a helper, a step of a script, the claims, a source and a part. It also gives the keys of a kind of `[resource_leaks.kinds]`. |
 | `TAG` | The pattern of the tag of a release: `v<major>.<minor>.<patch>`, after an optional part in snake_case and `-`. |
 | `SIDES` | The folder of `docs` that holds the documents of a folder: `extern` for `include`, `intern` for `src`, and `tools` for `tools`. |
-| `UNSET` | The reason of each variable that the tools give with no value on this host: *Variables*. |
 | `IGNORED` | The folders of `[check] ignore` of each root, after `ignored` reads them one time. |
 | `ORIGIN` | The place of each exception of the configuration: its file and its line, for example `.toolchain/config/checks.toml:6`. |
 | `EXCEPTION` | The pattern of the line that opens an exception, for example `[[style.exception]]`. |
@@ -32,7 +31,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | --- | --- |
 | `Phases(label)` | Times the phases of a pass. `done(name)` prints `the <label> pass: <name> took <seconds> s`, the time since the last phase, and starts the next one. It prints nothing for the phase that `C23_PHASES_CUT` names: `.toolchain/docs/test.py.md`, *The leaks*. |
 | `home_folder()` | Gives the home folder of the user. It stops with a message if Python does not know it. |
-| `folded(path)` | Gives the path as a text with `/`, with no regard to case on Windows and macOS (`FOLD`). |
+| `folded(path)` | Gives the path as a text with `/`, with no regard to case on Windows (`FOLD`). |
 | `user_caches(home, env)` | Gives the cache folders of the user of the home folder `home`. It reads the variables `LOCALAPPDATA` and `XDG_CACHE_HOME` in the mapping `env`. With no `env`, it reads them in the environment. See `.toolchain/docs/project.py.md`, *The settings of one machine*. |
 | `local(root, env)` | Gives the folder of `zig_global_cache` in the file `toolchain.local.toml` of the folder `.toolchain/config` of `root`, a whole path. The path is not the home folder, and not in a cache folder of `user_caches` with `env`. With no `env`, `user_caches` reads the environment. It does not make it. Gives none with no file or no key. It stops with a message of `.toolchain/docs/project.py.md`, *The settings of one machine*. |
 | `cache_made(folder)` | Makes the folder of the global cache. An error of the system stops the run with the path: `.toolchain/docs/project.py.md`, *The settings of one machine*. |
@@ -56,7 +55,6 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `tool_command(tool)` | Gives the command that starts a tool in a process of its own: Python, `project.py` of `HERE`, and the name of the tool. |
 | `run(argv, root, env)` | Runs a command in `root`, and writes its output. It gives the command the environment `env`, or the environment of the tool. It stops the tool if the command fails. |
 | `this_target(targets)` | Gives the target whose `runs_on` is this machine, or nothing. |
-| `macos_sdk()` | Gives the path of the SDK of macOS and no reason, or no path and the reason, as the section *Variables* tells. |
 | `sha256(data)` | Gives the SHA-256 digest of the bytes, in hexadecimal. |
 | `variables(config, args, target, zig)` | Gives the variables of a build, as the section *Variables* tells. |
 | `jobs_of(config, most)` | Gives the jobs of a run, as `.toolchain/docs/toolchain.toml.md` tells in its section on the jobs. |
@@ -110,7 +108,7 @@ If the file writes its exceptions in a different form, the line is 1.
 
 `variables` gives the values in this order. A later value replaces an earlier value with the same name.
 
-1. The variables that the tools give: `root`, `build`, `home`, `dist`, `out`, `target`, `python`, `zig`, `toolchain` and `macos_sdk`.
+1. The variables that the tools give: `root`, `build`, `home`, `dist`, `out`, `target`, `python`, `zig` and `toolchain`.
 2. The keys of the target.
 3. The keys of `[variables]`. The tool stops if a key has a name of step 1 or of step 2.
 4. With `--debug`, the keys of `[debug]`.
@@ -123,24 +121,12 @@ If the file writes its exceptions in a different form, the line is 1.
 `toolchain` is the folder `.toolchain` of the tools that run, and not of the root. Thus a project of the tests, whose root holds no toolchain, still reaches the files of the toolchain.
 The messages are `[variables] names a built-in variable or a key of a target: <names>` and `--set <name>=<value>: [variables] has no <name>`.
 
-`macos_sdk` is the output of `xcrun --show-sdk-path` on a macOS host. It has no value in each other case, and `UNSET` keeps the reason:
-
-| Case | Reason |
-| --- | --- |
-| The host is not a Mac | `this host is not a Mac` |
-| `xcrun` does not start | `xcrun did not start` |
-| `xcrun` fails, or gives no path | `xcrun gave no path` |
-
-Thus a build of a macOS target on another host works, until a text uses `{macos_sdk}`.
-
 ## Expansion
 
 `expand` replaces each variable of a text with its value. If the value contains variables, `expand` replaces them too.
 A list value in a text needs a separator: `{<name>:<separator>}`. `expand` joins the items with the separator.
 `expanded` replaces a list variable that is a full item of a list with all its items.
 `expand` stops the tool if a variable has no value, or if a list value in a text has no separator.
-
-A variable that `UNSET` names stops the tool with its reason: `{macos_sdk} needs a macOS host with xcrun: <reason>`.
 
 ## The options
 
@@ -206,5 +192,5 @@ For example, the check of the commits gives `items='commits'`, and writes `no fa
 ## The free memory
 
 On Windows, `free_memory` gives the least of the free physical memory and of the free commit of `GlobalMemoryStatusEx`.
-On Linux, it gives `MemAvailable` of `/proc/meminfo`. On macOS, it gives the free, inactive, speculative and purgeable pages of `vm_stat`.
+On Linux, it gives `MemAvailable` of `/proc/meminfo`.
 It gives nothing on another system.

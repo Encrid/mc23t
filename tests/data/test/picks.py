@@ -50,7 +50,7 @@ import toolset
 # last-output reads only the last name in a text, as it did, so it drops pu.
 # Each seed also forces the program pf with test = true, which only the false variant of the first case runs. The rule:
 # built_of builds pf with --break only. false-named makes run_of give the false variant to a true run too, as it did.
-TARGETS = '["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-windows-gnu", ' \
+TARGETS = '["x86_64-linux-gnu", "aarch64-linux-gnu", "x86_64-windows-gnu", ' \
           '"aarch64-windows-gnu"]'
 PARTS = '[parts.a]\nname = "A"\nfolder = "a"\nuses = []\nthird_party = []\n\n' \
         '[parts.b]\nname = "B"\nfolder = "b"\nuses = ["a"]\nthird_party = []\n'

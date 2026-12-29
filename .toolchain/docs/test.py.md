@@ -252,7 +252,7 @@ A case that states `hold` makes 1 call of 1 file wait until another call has run
 
 `tried` runs each command in the root, with a timer of `[test] timeout` seconds. For a table, the timer starts again at each answer: the time is for one row.
 The timer stops a command that does not end in time.
-`place_files` and the steps `put` copy each file with its permissions. Thus a copy of a program can run on Linux and on macOS.
+`place_files` and the steps `put` copy each file with its permissions. Thus a copy of a program can run on Linux.
 
 `place_files` links each file of the build folder, for example an artifact or a fetched program, in place of a copy. A link is the same file, so it keeps the permissions too.
 On Windows, a new copy of a program costs a scan of the antivirus at its first load. A link costs no copy and no new scan.
@@ -478,7 +478,7 @@ An old output is a file that an artifact made before, and that no artifact makes
 `stale_removed` finds the old outputs in 2 ways:
 
 - by the name: each file with the extension of a kind, in the folder of an artifact of that kind,
-- by the list `<out>/outputs.txt` of the run before. Thus it also finds a program with no extension, on Linux and macOS.
+- by the list `<out>/outputs.txt` of the run before. Thus it also finds a program with no extension, on Linux.
 
 It removes each of these files that no artifact makes, with the line `removed <n> old outputs that no artifact makes: <names>`. It never removes a file outside `<out>`.
 Then it writes the outputs that stay into `outputs.txt`, with each file of `beside`.

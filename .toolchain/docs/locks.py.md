@@ -5,7 +5,7 @@
 A lock is the file `<use>.lock` in the folder of the locks. The variable `MC23T_LOCKS` names that folder. With no such variable, it is the folder of `machine()`: `mc23t-locks` in the temporary folder that the system states.
 The tools give each worktree a temporary folder of its own: `.toolchain/docs/shared.py.md`, *The environment of a run*. Thus the folder of the locks does not read `TMP` or `TMPDIR`, and 2 worktrees share the locks.
 
-On Linux and macOS, that folder is the same for each user. `locks.py` makes it writable by each user, and each file of a lock readable and writable by each user. Thus the runs of each user of the machine share the locks.
+On Linux, that folder is the same for each user. `locks.py` makes it writable by each user, and each file of a lock readable and writable by each user. Thus the runs of each user of the machine share the locks.
 On Windows, the temporary folder is of 1 user. Thus only the runs of that user share the locks, unless `MC23T_LOCKS` names a folder of each user.
 
 The lock of a thing of 1 build folder is in that build folder. For example, the lock of a kept tree is in `<build>/trees/locks`: `.toolchain/docs/code_rewriter.py.md`, *The dump phase*.

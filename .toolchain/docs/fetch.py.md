@@ -162,7 +162,7 @@ Thus a release with no folder for a target stops the fetch, and not the build la
 The filter refuses a file or a link outside the folder, and a device. Thus an archive cannot write outside its folder.
 
 Python keeps no mode of the files of a zip. Thus `unpacked` unpacks each file of a zip, then adds the execute bits that the zip records for it.
-So a program of a zip can run on Linux and on macOS. Windows has no execute bit, so the bits change nothing there.
+So a program of a zip can run on Linux. Windows has no execute bit, so the bits change nothing there.
 
 ## The mirrors
 

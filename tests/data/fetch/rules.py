@@ -23,7 +23,7 @@ import toolset
 MASK = (1 << 64) - 1
 WORDS = ('alpha', 'beta', 'gamma', 'delta', '', 'zeta')
 NAMES = ('run', 'tool', 'lib/core', 'note.txt', 'a b.txt', 'bin/x')
-TARGETS = ('x86_64-linux-gnu', 'aarch64-macos', 'x86_64-windows-gnu')
+TARGETS = ('x86_64-linux-gnu', 'x86_64-windows-gnu')
 MODES = (0o755, 0o644, 0o700, 0o600, 0o711, 0o744)
 STAMP = (1980, 1, 1, 0, 0, 0)
 WRONG = '1' * 64

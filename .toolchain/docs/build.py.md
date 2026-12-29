@@ -271,7 +271,7 @@ The compile looks for a header first in the folder of the source. Then it looks 
 Thus a file in an earlier folder hides a made input with the same name.
 
 For a kind that uses `{inputs}`, `planned` refuses such an input.
-It compares the names with no regard to case, as the file systems of Windows and macOS do. Thus each host gives the same result.
+It compares the names with no regard to case, as the file systems of Windows do. Thus each host gives the same result.
 The input itself does not count, for example `{out}/gen.h` when a made source is in `{out}`.
 
 | Case | Message |

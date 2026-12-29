@@ -478,7 +478,7 @@ A text of a case can contain variables, for example `{out}`. `test` replaces eac
 | `{out}` | The output folder of the target. It holds the artifacts. |
 | `{target}` | The name of the target. |
 | `{exe}` | The extension of a program on the target: `.exe` on Windows, else nothing. |
-| `{library}` | The extension of a library on the target: `.dll`, `.so` or `.dylib`. |
+| `{library}` | The extension of a library on the target: `.dll` or `.so`. |
 | `{python}` | The Python program that runs the tools. |
 | `{seeds}` | The path of the file that holds the seeds of a rule case, 1 seed on each line: *Rule cases*. Only a case with `seeds` has it. |
 
@@ -501,7 +501,7 @@ Each step of a `script` does these actions, in this order:
 
 If the output ends before the text of `wait` comes, `test` stops the steps.
 
-On Linux and on macOS, the signals are `SIGINT`, `SIGTERM` and `SIGHUP`.
+On Linux, the signals are `SIGINT`, `SIGTERM` and `SIGHUP`.
 On Windows, a command that gets a signal runs on a console of its own. The signals are ctrl-c, ctrl-break and the close of the console.
 Thus `test` refuses 2 scripts on each system:
 

@@ -88,7 +88,7 @@ An artifact overrides the default only for a gain that a measure shows. The docu
 
 ## [targets.\<target\>]
 
-There are five targets: Linux and Windows on x86_64 and on aarch64, and macOS on aarch64. Each project picks its targets with `[project] targets`: `.toolchain/docs/project.toml.md`, *[project]*.
+There are 4 targets: Linux and Windows, each on x86_64 and on aarch64. Each project picks its targets with `[project] targets`: `.toolchain/docs/project.toml.md`, *[project]*.
 
 | Key | Value |
 | --- | --- |

@@ -519,7 +519,7 @@ def rare(draw, broken):
 
 
 def files_of(setting, groups):
-    text = '[project]\nname = "p"\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", ' \
+    text = '[project]\nname = "p"\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", ' \
            '"x86_64-windows-gnu", "aarch64-windows-gnu"]\n\n[test]\n'
     text += ''.join('%s = %s\n' % (key, toml(value)) for key, value in setting.items())
     return {'.toolchain/project.toml': text, **{'tests/cases/%s.toml' % name: written(cases) for name, cases in groups}}

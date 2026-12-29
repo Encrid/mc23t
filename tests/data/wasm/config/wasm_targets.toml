@@ -8,11 +8,6 @@ wasmtime_archive = "wasmtime-v48.0.5-x86_64-linux-c-api.tar.xz"
 wasmtime_top = "wasmtime-v48.0.5-x86_64-linux-c-api"
 wasmtime_sha256 = "81fffe5fe895c7f8f84a744f4d4d165dda28793d00ee943ee71fcfb6ab5ed923"
 
-[targets.aarch64-macos]
-wasmtime_archive = "wasmtime-v48.0.5-aarch64-macos-c-api.tar.xz"
-wasmtime_top = "wasmtime-v48.0.5-aarch64-macos-c-api"
-wasmtime_sha256 = "92e74e76ef06ae699beec893cf3268d439da4d05dbca020e8f608ca3f0c1e862"
-
 [targets.aarch64-linux-gnu]
 wasmtime_archive = "wasmtime-v48.0.5-aarch64-linux-c-api.tar.xz"
 wasmtime_top = "wasmtime-v48.0.5-aarch64-linux-c-api"

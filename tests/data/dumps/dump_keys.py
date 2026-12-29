@@ -425,7 +425,7 @@ def apart(rewrite, home, broken, seeds):
     return 'a run dumps the keys that other places hold, with no wait: %s' % ('no' if wrong else 'yes')
 
 
-EACHLESS = ('[project]\nname = "eachless"\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", '
+EACHLESS = ('[project]\nname = "eachless"\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", '
             '"x86_64-windows-gnu", "aarch64-windows-gnu"]\n\n[[artifact]]\nname = "noted.txt"\n'
             'kind = "file"\nsources = ["src/a.c"]\nflags = ["a note that is no flag"]\n')
 

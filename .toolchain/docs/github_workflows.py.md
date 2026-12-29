@@ -53,7 +53,7 @@ A gate runs also when `check` or a gate before it failed, so 1 run shows the fau
 | `leaks` | With the counts of `--leaks`. | As written. |
 
 The line `gates` of a target in the matrix names the gates of its job. A target can have 2 or more lines with different gates, and then each line is a job of its own.
-Use that only for a target where 1 job ends later than 2 jobs, with the wait for a runner. A macOS runner can wait longer than its gates take, so a macOS target gets 1 job.
+Use that only for a target where 1 job ends later than 2 jobs, with the wait for a runner.
 `job_faults` checks that the jobs of each target together run each gate 1 time:
 
 - `<path>: no job of <target> runs the gate <gate>`, also for a target with no `gates`;

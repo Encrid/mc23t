@@ -15,6 +15,6 @@ right = { files = { "{case}/a.py" = "" } }
 
 ["analyze with no fetched LLVM"]
 args = ["--root", "{case}", "--out", "{case}/out"]
-files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\", \"aarch64-macos\"]\n" }
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" }
 stand = { "fetch.zig_found" = "zig", "fetch.llvm_found" = false, "analyze.tidy_jobs" = [] }
 right = { stand = { "fetch.llvm_found" = "llvm" } }

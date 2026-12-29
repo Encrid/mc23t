@@ -53,7 +53,7 @@ def read_by(root, start, folders, memo):
 
 
 def compiled(config, values, row, memo):
-    root, given, found = Path(values['root']), {**values, 'macos_sdk': '', **row}, set()
+    root, given, found = Path(values['root']), {**values, **row}, set()
     for artifact in artifacts(config):
         if 'target' in artifact or 'each' not in config['kinds'][artifact['kind']]:
             continue

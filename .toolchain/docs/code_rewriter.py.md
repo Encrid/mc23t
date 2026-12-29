@@ -102,11 +102,6 @@ It copies the counts, and gives them to `c23_counts_keep` of `testing/runtime/co
 The writer includes `counts.h` by its full path, `RUNTIME`, so the build of the copy needs no flag.
 If `C23_LEAKS` is not set, it writes nothing. A wasm module gets no writer: `.toolchain/docs/resource_leaks.py.md`, *The count in a file*.
 
-On macOS, a `[[gnu::constructor]]` of each file opens its own library again, with `RTLD_NOLOAD` and `RTLD_NODELETE`.
-Thus a closed library stays mapped, and it does not matter which code opens and closes it, for example a released library.
-Then its destructor runs at the exit of the program, with the code of the library still in place.
-The constructor finds its library with `dladdr`. It declares `dladdr` and `dlopen` with names of its own, so it includes no header.
-
 ## The area
 
 `copy_area` writes `c23b_area.c` into the folder of the copies. A kind of wasm adds it to each module of a run, with the key `probed`: `.toolchain/docs/toolchain.toml.md`, *[kinds.\<kind\>]*.
@@ -140,7 +135,7 @@ A tree that ends before the `]` of the top is not JSON.
 If the machine has no memory for a tree, it stops: `the tree of <path> needs more memory than this machine has free`.
 
 The dump sets `_FORTIFY_SOURCE` to 0. Then a call that the system would fortify, such as `snprintf`, does not read as a macro.
-Without that macro, the headers of macOS declare a function such as `sprintf` as deprecated, which the compile of the file does not see.
+Without that macro, a header can declare a function as deprecated, which the compile of the file does not see.
 Thus the dump has `-Wno-deprecated-declarations`: the dump reads the tree, and only the compile judges a deprecated function.
 
 ## The made inputs
@@ -233,7 +228,6 @@ Then a thread of `Told` writes `the trees: <done> of <trees> made` each 30 secon
 - A case that crashes, or that stops before its end, writes no line.
 - A type that a declaration spells with a different attribute, for example `vectorcall` or `noreturn`, stops the build of the copy. So does a type name that the end of the file does not know, for example a `typedef` in a block.
 - A file that 2 jobs read gets the functions that each tree uses. If a variant does not declare a function that a different variant uses, the build of the copy stops.
-- Every file of the count writes with a `[[gnu::destructor]]`. A destructor of a library that `dlclose` unmaps on macOS would run at the exit of the program with its code gone. So on macOS each file keeps its own library mapped, and the destructor runs in place.
 
 ## Functions
 

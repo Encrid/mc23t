@@ -3,9 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import ctypes
 import os
-import platform
-import re
-import subprocess
 import threading
 
 from core.folders import WAIT
@@ -22,13 +19,6 @@ def free_memory():
         if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(code)):
             return None
         return min(code.free_phys, code.free_commit)
-    if platform.system() == 'Darwin':
-        try:
-            said = subprocess.run(['vm_stat'], capture_output=True, text=True, check=True).stdout
-            size = int(re.search(r'page size of (\d+)', said).group(1))
-        except (OSError, subprocess.CalledProcessError, AttributeError):
-            return None
-        return size * sum(int(n) for n in re.findall(r'Pages (?:free|inactive|speculative|purgeable):\s+(\d+)', said))
     try:
         with open('/proc/meminfo', encoding='ascii') as info:
             return next(int(line.split()[1]) * 1024 for line in info if line.startswith('MemAvailable:'))

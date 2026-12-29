@@ -133,7 +133,7 @@ The home folder and the cache folders of the user are refused too, with each fol
 The cache folders are `LOCALAPPDATA` (else `AppData/Local` of the home folder), `XDG_CACHE_HOME` (else `.cache` of the home folder) and `Library/Caches` of the home folder.
 A project and its cache can be in the home folder, out of these folders.
 
-On Windows and macOS the compare is with no regard to case, as their file systems compare names so by default. On Linux the case counts.
+On Windows the compare is with no regard to case, as its file systems compare names so by default. On Linux the case counts.
 `home_folder` reads the home folder 1 time for each read of the settings.
 
 A folder outside the project is the purpose of the key, so it is allowed.

@@ -1,6 +1,6 @@
 [project]
 name = "loaded"
-targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "x86_64-windows-gnu", "aarch64-windows-gnu"]
 
 [failing_calls.calls]
 GetCurrentProcessId = "0"
@@ -13,8 +13,6 @@ getpid = "-1"
 [targets.x86_64-linux-gnu]
 
 [targets.aarch64-linux-gnu]
-
-[targets.aarch64-macos]
 
 [[artifact]]
 name = "loaded"

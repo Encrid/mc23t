@@ -18,7 +18,7 @@ false = { files = { "{case}/project/notes.txt" = "" } }
 "{case}/project/cla.md" = ""
 "{case}/project/LICENSES/AGPL-3.0-only.txt" = ""
 "{case}/project/project.py" = ""
-"{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n"
+"{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n"
 "{case}/project/readme.md" = ""
 "{case}/project/docs/contributing/agreement.md" = ""
 "{case}/project/docs/contributing/coding_style.md" = ""
@@ -50,9 +50,9 @@ false = { files = { "{case}/project/notes.txt" = "" } }
 [[case]]
 name = "a path that the layout does not allow"
 run = ["{python}", "{root}/project.py", "project_layout", "--root", "{case}/project"]
-files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/notes.txt" = "" }
+files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/notes.txt" = "" }
 claims = { status = 1, line = ["notes.txt: the layout does not allow this file"] }
-false = { run = ["{python}", "{root}/project.py", "project_layout", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
+false = { run = ["{python}", "{root}/project.py", "project_layout", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
 
 [[case]]
 name = "for each generated project and set of paths, layout.faults needs the files of the rule and allows only the paths of the rule"

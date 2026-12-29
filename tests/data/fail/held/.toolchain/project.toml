@@ -1,6 +1,6 @@
 [project]
 name = "held"
-targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "x86_64-windows-gnu", "aarch64-windows-gnu"]
 
 [failing_calls.calls]
 wait_turn = "-1"
@@ -23,11 +23,6 @@ release = "done"
 
 [targets.aarch64-linux-gnu]
 threads = ["-lpthread"]
-worker_file = "src/worker.c"
-release = "done"
-
-[targets.aarch64-macos]
-threads = []
 worker_file = "src/worker.c"
 release = "done"
 

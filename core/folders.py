@@ -14,7 +14,7 @@ LOCAL = 'toolchain.local.toml'
 CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
 TEMPS = ('TMP', 'TEMP', 'TMPDIR')
 OUTSIDE = ('clean.py',)
-FOLD = os.name == 'nt' or sys.platform == 'darwin'
+FOLD = os.name == 'nt'
 
 
 def home_folder():

@@ -78,7 +78,7 @@ Such a name has lower-case letters, digits and `_`, then each extension: a `.`, 
 
 A file that a build or an editor makes is a fault. Its name has one of these forms:
 
-- It ends with `.o`, `.obj`, `.a`, `.so`, `.dll`, `.dylib`, `.exe`, `.gch`, `.d` or `.pyc`.
+- It ends with `.o`, `.obj`, `.a`, `.so`, `.dll`, `.exe`, `.gch`, `.d` or `.pyc`.
 - It ends with `~`, or it starts and ends with `#`.
 - It is `a.out`.
 

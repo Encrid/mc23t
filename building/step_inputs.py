@@ -7,7 +7,7 @@ from pathlib import Path
 
 from core.files import files
 from core.report import die
-from core.variables import UNSET, expand, expanded
+from core.variables import expand, expanded
 from syntax.c import included_files
 
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
@@ -144,7 +144,7 @@ def specified(config, values, artifact, tree=None):
     spec.parent.mkdir(parents=True, exist_ok=True)
     Path(mine['output']).parent.mkdir(parents=True, exist_ok=True)
     stated = {name: value for name, value in mine.items() if name != 'jobs'}
-    text = json.dumps({'kind': kind, 'kind_name': artifact['kind'], 'values': stated, 'unset': UNSET,
+    text = json.dumps({'kind': kind, 'kind_name': artifact['kind'], 'values': stated,
                        'unstamped': artifact.get('unstamped', False), 'inputs': len(read(artifact, mine))},
                       sort_keys=True)
     if not spec.is_file() or spec.read_text(encoding='utf-8') != text:

@@ -21,14 +21,14 @@ Thus during the cases, the file of the hits has 1 way to write: the mapping of t
 
 ## The mapping
 
-On Linux and on macOS, `c23_branches_map` maps the file with `mmap`. On Windows, it maps the file with `CreateFileMappingA` and `MapViewOfFile`.
+On Linux, `c23_branches_map` maps the file with `mmap`. On Windows, it maps the file with `CreateFileMappingA` and `MapViewOfFile`.
 The header declares these 2 functions of Windows with names of its own, so `windows.h` does not come into a probed file.
 `CreateFileMappingA` takes 6 arguments and `MapViewOfFile` takes 5. Each declaration names each argument of its function, with no `...`.
 The system fixes these arguments, thus the rule F5 of `docs/contributing/coding_style.md` does not count them.
 
 On Windows, the header also declares `_open`, `_filelengthi64`, `_get_osfhandle` and `_close` with names of its own.
 Thus on Windows, `io.h` and `fcntl.h` do not come into a probed file. So a probed file can have a function with a name of `io.h`, for example `tell`.
-On Linux and on macOS, the header includes `fcntl.h`, `sys/mman.h` and `unistd.h`.
+On Linux, the header includes `fcntl.h`, `sys/mman.h` and `unistd.h`.
 `_open` takes a third argument only when it makes a file, so its declaration ends with `...`.
 
 `C23_BRANCHES_READ_WRITE` is `_O_RDWR | _O_BINARY` of Windows: 0x8002. `C23_BRANCHES_PAGE_READ_WRITE` is `PAGE_READWRITE`: 4. `C23_BRANCHES_MAP_WRITE` is `FILE_MAP_WRITE`: 2.

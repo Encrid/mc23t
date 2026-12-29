@@ -28,7 +28,7 @@ The C code of the template has no thread and no handler of a signal. Only the OS
 
 | Rejected option | Reason |
 | --- | --- |
-| cppcheck and its addon MISRA. | cppcheck has no binary to pin for Linux or macOS. Its parser does not read C23, and the texts of MISRA are not public. |
+| cppcheck and its addon MISRA. | cppcheck has no binary to pin for Linux. Its parser does not read C23, and the texts of MISRA are not public. |
 | A run of `clang_tidy.py` in `check` on each machine. | The archive of LLVM is 2 GB. One job of CI analyzes each target. |
 
 ## The targets

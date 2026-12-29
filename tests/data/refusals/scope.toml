@@ -30,5 +30,5 @@ right = { args = ["{case}/right", ["name"]] }
 
 ["affected_tests.py with no list of the changed paths"]
 args = ["--root", "{case}"]
-files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-macos\"]\n", "{case}/changed.txt" = "" }
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\"]\n", "{case}/changed.txt" = "" }
 right = { args = ["--root", "{case}", "--changed", "{case}/changed.txt"] }

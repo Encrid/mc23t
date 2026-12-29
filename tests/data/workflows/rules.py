@@ -17,7 +17,7 @@ STOPS = ('"$BASE..$HEAD"', '${{ matrix.target }}', '"$TAG"', '$groups')
 UNGATED = ('project.py fetch', 'project.py fetch --llvm', 'project.py affected_tests --changed x',
            'project.py join --out assets', 'project.py github_settings')
 NAMES = ('test', 'debug', 'break', 'branches', 'leaks')
-TARGETS = ('x86_64-linux-gnu', 'aarch64-macos', 'x86_64-windows-gnu')
+TARGETS = ('x86_64-linux-gnu', 'x86_64-windows-gnu')
 CUTS = {'no-order': ('return tuple(sorted(command.split()))', 'return tuple(command.split())'),
         'no-stop': ('''if any(char in word for char in '$"<`'):''', 'if False:'),
         'whole-doc': (r"return rest.split('\n## ')[0] if mark else ''", "return rest if mark else ''"),

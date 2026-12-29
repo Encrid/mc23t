@@ -10,7 +10,7 @@ from building.sanitizers import sanitized
 from building.step_inputs import leb, rooted, searched, wrote
 from core.report import die, known
 from core.tool_commands import run
-from core.variables import UNSET, expand, expanded, located
+from core.variables import expand, expanded, located
 
 
 def run_in(step, values):
@@ -43,7 +43,6 @@ def do(step, values, unstamped):
 def build_one(spec, paths_of_spec):
     held = json.loads(Path(spec).read_text(encoding='utf-8'))
     kind, mine = held['kind'], held['values']
-    UNSET.update(held['unset'])
     sys.stdout = open(mine['work'] + '.said', 'w', encoding='utf-8')
     count = len(mine['sources']) if 'each' in kind else 0
     linked = 0 if paths_of_spec[-2] == 'unlinked' else len(mine['link']) + len(mine['archives'])

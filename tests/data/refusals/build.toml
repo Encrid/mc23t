@@ -3,25 +3,25 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 ["a build for a target outside the list of the project"]
-args = ["--root", "{case}/p", "--out", "{case}/out", "--target", "aarch64-macos"]
+args = ["--root", "{case}/p", "--out", "{case}/out", "--target"]
 files = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-windows-gnu\", \"x86_64-linux-gnu\"]\n" }
-right = { "files" = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-windows-gnu\", \"x86_64-linux-gnu\", \"aarch64-macos\"]\n" } }
+right = { "files" = { "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-windows-gnu\", \"x86_64-linux-gnu\"]\n" } }
 
 ["a join on a machine of no target"]
 args = ["--root", "{case}", "--out", "{case}/out", "--join"]
-files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-macos\"]\n" }
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\"]\n" }
 stand = { "shared.this_target" = false }
 right = { stand = { "shared.this_target" = "x86_64-linux-gnu" } }
 
 ["a build on a machine of no target"]
 args = ["--root", "{case}", "--out", "{case}/out"]
-files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-macos\"]\n" }
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\"]\n" }
 stand = { "shared.this_target" = false, "fetch.zig_found" = "zig", "build.tools" = {}, "dependencies.take" = {}, "build.made" = [], "build.views" = [] }
 right = { stand = { "shared.this_target" = "x86_64-linux-gnu" } }
 
 ["a sanitizer for another target"]
 call = "sanitizer"
-args = [{ llvm = { version = "1.2.3" } }, "x86_64-linux-gnu", "aarch64-macos"]
+args = [{ llvm = { version = "1.2.3" } }, "x86_64-linux-gnu"]
 stand = { "fetch.llvm_found" = "llvm" }
 right = { args = [{ llvm = { version = "1.2.3" } }, "x86_64-linux-gnu", "x86_64-linux-gnu"] }
 

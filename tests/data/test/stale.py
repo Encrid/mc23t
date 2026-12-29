@@ -14,7 +14,7 @@ from runs import chance, pick, reached
 
 import guard
 
-TARGETS = {'x86_64-windows-gnu': ('.exe', '.dll'), 'x86_64-linux-gnu': ('', '.so'), 'aarch64-macos': ('', '.dylib')}
+TARGETS = {'x86_64-windows-gnu': ('.exe', '.dll'), 'x86_64-linux-gnu': ('', '.so'): ('', '.dylib')}
 FOLDERS, NAMES = ('', '', 'mods', 'pkg/x', '../beyond'), ('a', 'b', 'c', 'd', 'e', 'f')
 PLACES = itertools.count()
 CUTS = {'by-list': (' | set(before)', ''),

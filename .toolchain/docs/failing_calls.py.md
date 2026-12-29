@@ -89,7 +89,7 @@ A number of the plan is the digits after `<function>=`.
 
 ## The loaded calls
 
-A loader gives a pointer for the name of its second argument: `GetProcAddress` on Windows, and `dlsym` on Linux and macOS.
+A loader gives a pointer for the name of its second argument: `GetProcAddress` on Windows, and `dlsym` on Linux.
 A **loaded call** of a file is a listed function that the file names in a text literal, and does not call by its name.
 A file with no call of a loader has no loaded call.
 For each loaded call, the layer adds to the end of the file:

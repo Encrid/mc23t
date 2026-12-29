@@ -1,6 +1,6 @@
 [project]
 name = "held"
-targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
+targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "x86_64-windows-gnu", "aarch64-windows-gnu"]
 
 [failing_calls.calls]
 wait_turn = ""
@@ -17,9 +17,6 @@ threads = ["-lpthread"]
 
 [targets.aarch64-linux-gnu]
 threads = ["-lpthread"]
-
-[targets.aarch64-macos]
-threads = []
 
 [[artifact]]
 name = "held"

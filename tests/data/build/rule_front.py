@@ -22,7 +22,7 @@ from rule_base import FREE, ZIG, Zig, drawn, pick, report, stopped
 import digests
 
 PARSED = {}
-ORDER = ('x86_64-windows-gnu', 'x86_64-linux-gnu', 'aarch64-macos', 'aarch64-linux-gnu', 'aarch64-windows-gnu')
+ORDER = ('x86_64-windows-gnu', 'x86_64-linux-gnu', 'aarch64-linux-gnu', 'aarch64-windows-gnu')
 FIXTURE = {'src/a.c': 'int a;\n', 'src/b.c': 'int b = W;\n', 'data/a.c': 'int c;\n', 'src/shadow.h': '\n',
            'inc/inc.h': '\n', 'data/one.txt': 'one\n', 'data/gen.txt': 'gen\n', 'data/outside.c': 'int outside;\n',
            'kept/include/kept.h': 'int kept;\n', 'kept/include/sub/deep.h': 'int deep;\n',
@@ -88,7 +88,7 @@ def output_name(one, target):
 
 
 def project_of(draw, tests=False):
-    target = pick(draw, ['x86_64-linux-gnu', 'x86_64-windows-gnu', 'aarch64-windows-gnu', 'aarch64-macos'])
+    target = pick(draw, ['x86_64-linux-gnu', 'x86_64-windows-gnu', 'aarch64-windows-gnu'])
     targets = [target] + ([pick(draw, [name for name in ORDER if name != target])] if next(draw) % 2 else [])
     with_parts = next(draw) % 3 == 0
     config = {'project': {'name': 'p', 'targets': targets}, 'variables': {'word': 'one'}, 'kinds': KINDS_OF,

@@ -37,23 +37,6 @@ WRITER = r'''#ifndef __wasm__
         %(p)scounts[%(p)si] = %(p)s%(kept)s[%(p)si];
     (void)c23_counts_keep(%(p)sline, "%(name)s", %(p)scounts, %(slots)du);
 }
-#ifdef __APPLE__
-typedef struct {
-    const char *dli_fname;
-    void *dli_fbase;
-    const char *dli_sname;
-    void *dli_saddr;
-} %(p)sinfo_t;
-extern int %(p)sdladdr(const void *at, %(p)sinfo_t *info) __asm__("_dladdr");
-extern void *%(p)sdlopen(const char *path, int mode) __asm__("_dlopen");
-[[gnu::constructor]] static void %(p)skeep(void)
-{
-    %(p)sinfo_t %(p)sinfo;
-
-    if (%(p)sdladdr((const void *)%(p)s%(kept)s, &%(p)sinfo) && %(p)sinfo.dli_fname)
-        (void)%(p)sdlopen(%(p)sinfo.dli_fname, 0x1 | 0x10 | 0x80);
-}
-#endif
 #endif
 '''
 AREA = r"""[[gnu::weak]] extern unsigned char __start_c23b[];

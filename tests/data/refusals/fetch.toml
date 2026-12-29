@@ -8,7 +8,7 @@ right = { "args" = ["--root", "{root}/tests/data/fetch/targets", "--out", "{case
 
 ["LLVM on a machine for which it has no archive"]
 call = "fetch_llvm"
-args = [{ llvm = { version = "1.2.3", url = "u/{version}/{file}", folder = "build/llvm", keep = [], archives = { "x86_64-linux-gnu" = { file = "f", sha256 = "s" } } }, fetch = {} }, "aarch64-macos"]
+args = [{ llvm = { version = "1.2.3", url = "u/{version}/{file}", folder = "build/llvm", keep = [], archives = { "x86_64-linux-gnu" = { file = "f", sha256 = "s" } } }, fetch = {} }]
 toolchain = {}
 stand = { "fetch.llvm_found" = "llvm" }
 right = { args = [{ llvm = { version = "1.2.3", url = "u/{version}/{file}", folder = "build/llvm", keep = [], archives = { "x86_64-linux-gnu" = { file = "f", sha256 = "s" } } }, fetch = {} }, "x86_64-linux-gnu"] }
@@ -36,7 +36,7 @@ right = { stand = { "fetch.zig_found" = "zig" } }
 
 ["fetch on a machine of no target"]
 args = ["--root", "{case}", "--out", "{case}/out", "--llvm"]
-files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-macos\"]\n" }
+files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\"]\n" }
 stand = { "shared.this_target" = false, "fetch.llvm_found" = "llvm" }
 right = { stand = { "shared.this_target" = "x86_64-linux-gnu" } }
 

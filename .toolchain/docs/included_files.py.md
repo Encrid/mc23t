@@ -84,7 +84,7 @@ A common macro of a project, for example `DEBUG`, `VERSION` or `MA`, is also a n
 This costs trees and compiles, and never gives a wrong tree.
 
 A set of only the names on the lines of `#` is not safe. A line of code of a header that names the macro changes the text too.
-A header of the system out of zig, for example of a macOS SDK, is not in the names. Put a macro that only such a header reads in `flags`.
+A header of the system out of zig, for example of an SDK, is not in the names. Put a macro that only such a header reads in `flags`.
 
 ## Functions
 

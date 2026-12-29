@@ -242,8 +242,8 @@ def toml_of(keys, names, targets=None):
 
 
 def config_files(draw):
-    targets = pick(draw, [['x86_64-linux-gnu'], ['x86_64-linux-gnu', 'aarch64-macos'], None, ['nowhere'],
-                          ['aarch64-macos', 'aarch64-macos'], ['x86_64-linux-gnu']])
+    targets = pick(draw, [['x86_64-linux-gnu'], ['x86_64-linux-gnu'], None, ['nowhere'],
+                          ['aarch64-macos'], ['x86_64-linux-gnu']])
     files = {}
     for name in FILES:
         if name == 'project.toml' or next(draw) % 2:
