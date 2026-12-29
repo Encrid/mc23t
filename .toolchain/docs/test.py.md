@@ -1,5 +1,7 @@
 # testing/test.py
 
+The parts of `test.py` are `cases.py`, `placing.py`, `process.py`, `claims.py` and `running.py` of `testing`. This page tells the functions of all 6 files.
+
 `test.py` builds the project with `build.py`, then runs the cases of `[test] cases`, which is `tests/cases` by default.
 
 ## Functions

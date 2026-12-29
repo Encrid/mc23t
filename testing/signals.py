@@ -9,7 +9,7 @@ import sys
 import threading
 
 from core import watch
-from core.shared import die, known
+from core.report import die, known
 
 if os.name == 'nt':
     import msvcrt

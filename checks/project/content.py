@@ -8,8 +8,11 @@ import tokenize
 import tomllib
 
 from building import fetch
-from core import shared
-from core.shared import arguments, config_of, die, files, header, located, ours, report
+from core.arguments import arguments
+from core.files import files, header, ours, own_places
+from core.report import die, report
+from core.settings import config_of
+from core.values import located, this_target, variables
 
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
 QUOTED = re.compile(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\'|#')
@@ -74,8 +77,8 @@ def refused_names(args, settings):
     lists = settings.get('check', {}).get('refuse', [])
     if not lists:
         return []
-    target = args.target or shared.this_target(settings['targets']) or die('no target runs here: name one')
-    values = shared.variables(settings, args, target, '')
+    target = args.target or this_target(settings['targets']) or die('no target runs here: name one')
+    values = variables(settings, args, target, '')
     fetch.sources(settings, values, False)
     names = []
     for written in lists:
@@ -97,7 +100,7 @@ def case_files(root, settings):
     if not where.is_relative_to(root.resolve()):
         die('[test] cases names %s, which is outside the project' % folder)
     prefix = where.relative_to(root.resolve()).as_posix() + '/'
-    shared.own_places(root, [prefix + '**/*.toml'])
+    own_places(root, [prefix + '**/*.toml'])
     return sorted(path for path in ours(root, ()) if path.endswith('.toml') and path.startswith(prefix))
 
 
@@ -132,7 +135,3 @@ def main():
                    + [(path, n, what) for path in cases
                       for n, what in unparsed((root / path).read_text(encoding='utf-8', errors='replace'))])
     report(['%s:%d: %s' % fault for fault in found], len(paths) + len(cases))
-
-
-if __name__ == '__main__':
-    main()

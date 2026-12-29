@@ -5,7 +5,11 @@ import re
 import subprocess
 import tomllib
 
-from core.shared import arguments, config_of, die, files, ignored, repository, report
+from core.arguments import arguments
+from core.files import files, ignored
+from core.git import repository
+from core.report import die, report
+from core.settings import config_of
 
 EXEMPT = 'tests/shared/env_exempt.toml'
 C_NAMES = r'secure_getenv|_?w?getenv_s|_?w?getenv|_w?dupenv_s|GetEnvironment(?:Variable|Strings)[AW]?'
@@ -151,7 +155,3 @@ def main():
     lost = ['[check] env_readers names no file: %s' % one for one in check.get('env_readers', [])
             if not tracked_texts(root, [one], listed)]
     report(lost + faults(groups, where, list_of(root, where)), sum(len(texts) for texts in groups.values()))
-
-
-if __name__ == '__main__':
-    main()

@@ -4,9 +4,12 @@
 import fnmatch
 from pathlib import Path
 
-from building import build
-from core import exceptions, shared
-from testing import rewrite
+from building.dumps import each
+from building.make import prepared
+from core import exceptions
+from core.arguments import arguments
+from core.report import report
+from syntax.c.dump import project_path
 
 RULES = ('C4', 'A6')
 JUMPS = ('setjmp', 'longjmp', '_setjmp', '_longjmp', 'sigsetjmp', 'siglongjmp', '__sigsetjmp', '__builtin_setjmp',
@@ -38,7 +41,7 @@ def defined(root, tree):
     for node in tree.get('inner', []):
         if node.get('kind') != 'FunctionDecl' or node.get('isImplicit') or not has_body(node):
             continue
-        path = rewrite.project_path(node.get('loc', {}), root)
+        path = project_path(node.get('loc', {}), root)
         if path:
             functions.append((path, node['name'], node.get('storageClass') == 'static', offset_of(node),
                               references(node, [])))
@@ -147,18 +150,14 @@ def excused(listed, rule, path, function):
 
 
 def main():
-    args = shared.arguments()
-    config, values = build.prepared(args)
+    args = arguments()
+    config, values = prepared(args)
     root = Path(values['root'])
-    files = rewrite.each(config, values, lambda top, path, tree: defined(top, tree))
+    files = each(config, values, lambda top, path, tree: defined(top, tree))
     nodes, edges = graph_of(files)
     entries = [entry for entry in exceptions.entries_of(config, 'style', args.root) if entry.get('rule') in RULES]
     listed, wrong = exceptions.listed(entries, 'style', RULES)
     init = config.get('check', {}).get('init', [])
     kept = ['%s:%d: %s %s' % fault[:4] for fault in faults(root, nodes, edges, init)
             if not excused(listed, fault[2], fault[0], fault[4])]
-    shared.report(kept + wrong + exceptions.stale(listed), len({node[0] for node in nodes.values()}))
-
-
-if __name__ == '__main__':
-    main()
+    report(kept + wrong + exceptions.stale(listed), len({node[0] for node in nodes.values()}))

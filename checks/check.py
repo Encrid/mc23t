@@ -5,7 +5,11 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from core.shared import arguments, base, config_of, die, repository, tool_command
+from core.arguments import arguments
+from core.git import base, repository
+from core.programs import tool_command
+from core.report import die
+from core.settings import config_of
 
 TOOLS = ('layout', 'workflows', 'content', 'prose', 'pseudo', 'citations', 'repeats', 'public_names', 'license',
          'commits', 'reasons', 'copied', 'paths', 'style', 'calls', 'python_style', 'c23', 'parts', 'environment')
@@ -57,7 +61,3 @@ def main():
     if failed:
         die('failed: ' + ' '.join(failed))
     print('every check passes')
-
-
-if __name__ == '__main__':
-    main()

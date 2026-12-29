@@ -3,7 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from core.shared import arguments, config_of, document, ours, report
+from core.arguments import arguments
+from core.files import document, ours
+from core.report import report
+from core.settings import config_of
 
 
 def has_word(name, text):
@@ -49,7 +52,3 @@ def main():
         found += ['%s: %s is not in %s' % (path, name, doc) for name in names(source, makes) if not has_word(name,
                                                                                                              text)]
     report(found, len(headers))
-
-
-if __name__ == '__main__':
-    main()

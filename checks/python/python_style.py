@@ -7,7 +7,11 @@ import fnmatch
 import re
 import sys
 
-from core import exceptions, shared
+from core import exceptions
+from core.arguments import arguments
+from core.files import ours
+from core.report import report
+from core.settings import config_of
 
 RULES = ('P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
 ROLES = ('main', 'faults', 'excused')
@@ -151,12 +155,12 @@ def excused(listed, rule, path):
 
 
 def main():
-    args = shared.arguments()
+    args = arguments()
     root = args.root
-    config = shared.config_of(root)
+    config = config_of(root)
     limits = config['style']['python']
     places = limits.get('places', PLACES)
-    files = shared.ours(root)
+    files = ours(root)
     paths = sorted(path for path in files if any(fnmatch.fnmatchcase(path, place) for place in places))
     lost = ['[style.python] places names no file: %s' % place for place in limits.get('places', [])
             if not fnmatch.filter(files, place)]
@@ -171,8 +175,4 @@ def main():
     entries = [entry for entry in exceptions.entries_of(config, 'style', root) if entry.get('rule') in RULES]
     listed, wrong = exceptions.listed(entries, 'style', RULES)
     kept = ['%s:%d: %s %s' % fault for fault in sorted(found) if not excused(listed, fault[2], fault[0])]
-    shared.report(lost + kept + wrong + exceptions.stale(listed), len(paths))
-
-
-if __name__ == '__main__':
-    main()
+    report(lost + kept + wrong + exceptions.stale(listed), len(paths))

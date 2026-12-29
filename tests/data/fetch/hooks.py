@@ -30,8 +30,8 @@ SCENARIOS = {'-m': (':', None, 'keeps'), 'editor': ('set', None, 'strips'), 'cor
              'pick-commit': (':', 'CHERRY_PICK_HEAD', 'keeps')}
 CUTS = {
     'fetch': {
-        'no-own': ('own = top and Path(top).resolve() == shared.HERE.resolve()', 'own = bool(top)'),
-        'no-common': ('(Path(common).parent if own else shared.HERE)', '(shared.HERE if own else shared.HERE)'),
+        'no-own': ('own = top and Path(top).resolve() == HERE.resolve()', 'own = bool(top)'),
+        'no-common': ('(Path(common).parent if own else HERE)', '(HERE if own else HERE)'),
         'no-outside': ('if not folder.is_relative_to(common):', 'if False:'),
         'no-foreign': ("if hook.is_file() and MARK not in hook.read_text(encoding='utf-8', errors='replace'):",
                        'if False:'),
@@ -39,7 +39,7 @@ CUTS = {
                        'if not hook.is_file():'),
         'always-write': ("if not hook.is_file() or hook.read_text(encoding='utf-8', errors='replace') != text:",
                          'if True:'),
-        'no-top': ('    if not shared.repository(root):\n        return\n', '    if False:\n        return\n'),
+        'no-top': ('    if not repository(root):\n        return\n', '    if False:\n        return\n'),
         'no-tool': ('if ! grep -q -F -e "\'message\'" "$project" 2>/dev/null; then', 'if false; then'),
         'any-project': ('if ! grep -q -F -e "\'message\'" "$project" 2>/dev/null; then',
                         'if [ ! -f "$project" ]; then'),

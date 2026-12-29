@@ -5,8 +5,10 @@ import fnmatch
 import re
 from pathlib import Path
 
-from core import exceptions, shared
-from core.shared import die, known
+from building.dumps import each
+from core import exceptions
+from core.report import die, known
+from core.settings import tables
 from testing import fail, rewrite
 
 BUILT = {**dict.fromkeys(('malloc', 'calloc', 'aligned_alloc', 'strdup', 'strndup'), ('take', 'memory', 'result')),
@@ -40,18 +42,19 @@ static _Atomic long long %(p)skept[%(slots)d];
 }
 '''
 
+
 def counted_effects(config, values):
-    tables = shared.tables(config, values, 'leaks')
+    every = tables(config, values, 'leaks')
     names ={name: [role + (True,)] for name, role in BUILT.items()}
-    for table in tables:
+    for table in every:
         for take in table.get('memory', []):
             names[take] = [('take', 'memory', 'result', True)]
         for take, give in table.get('pairs', {}).items():
             names[take], names[give] = [('take', take, 'result', True)], [('give', take, '1', True)]
-    for table in tables:
+    for table in every:
         for kind, acts in table.get('kinds', {}).items():
             kinded(names, kind, acts)
-    return names, list(dict.fromkeys(['memory'] + [kind for table in tables
+    return names, list(dict.fromkeys(['memory'] + [kind for table in every
                                                    for kind in [*table.get('pairs', {}), *table.get('kinds', {})]]))
 
 
@@ -137,7 +140,7 @@ def counted(config, values, phases=None):
                  if any((act, place) == ('give', 'result') or (act == 'take' and place[0].isdigit())
                         for act, _, place, _ in effects)}
     root, where = Path(values['root']), rewrite.new_tree(values, 'leaks')
-    files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(
+    files = rewrite.united(each(config, values, lambda top, path, tree: rewrite.found(
         top, path, tree, {**calls, **names}, callbacks), True, mark=rewrite.mark_of({**calls, **names}, callbacks)))
     if phases:
         phases.done('the trees')

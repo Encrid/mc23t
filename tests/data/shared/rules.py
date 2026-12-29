@@ -66,7 +66,7 @@ CUTS = {'no-utf8': (SH, 'except UnicodeDecodeError as error:', 'except KeyError 
         'no-given': ('build', 'os.environ.update(caches_of(config, given))',
                      'os.environ.update(caches_of(config))'),
         'from-disk': ('build', 'name: os.path.abspath(path) for', 'name: str(Path(path).resolve()) for'),
-        'no-prepare': ('build', '    if given:\n        shared.cache_made(given)\n', ''),
+        'no-prepare': ('build', '    if given:\n        cache_made(given)\n', ''),
         'no-others': (SH, '        if path != where / LOCAL:\n            die(', '        if False:\n            die('),
         'reads-local': (SH, "for path in sorted(where.rglob('*.toml'))\n                if path != where / LOCAL]",
                         "for path in sorted(where.rglob('*.toml'))]"),
@@ -403,7 +403,8 @@ def from_text(build, config):
 
 
 def prepared(mods, group, given, seeds, work, texts):
-    shared, build, number = mods[0], mods[1].view('build'), given['number']
+    build, number = mods[1].view('build'), given['number']
+    shared = build._of('shared')
     old_argv, old_env, old_unset = sys.argv, dict(os.environ), dict(shared.UNSET)
     reals = shared.local, shared.this_target, shared.macos_sdk, build.fetch.zig_found
     config = shared.config_of(shared.HERE, False)

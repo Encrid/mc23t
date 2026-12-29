@@ -19,14 +19,14 @@ FOLDERS, NAMES = ('', '', 'mods', 'pkg/x', '../beyond'), ('a', 'b', 'c', 'd', 'e
 PLACES = itertools.count()
 CUTS = {'by-list': (' | set(before)', ''),
         'by-pattern': ('for pattern in patterns for path in pattern.parent.glob(pattern.name)', 'for path in ()'),
-        'remove-made': ('for path in found - made if', 'for path in found if'),
+        'remove-made': ('for path in found - kept if', 'for path in found if'),
         'remove-outside': ('path.startswith(inside) and ', ''),
-        'top-only': ('patterns.add(build.output_of(config, values, dict(artifact, name=\'*\'))[1])',
-                     "patterns.add(Path(values['out']) / build.output_of(config, values, dict(\n"
+        'top-only': ('patterns.add(output_of(config, values, dict(artifact, name=\'*\'))[1])',
+                     "patterns.add(Path(values['out']) / output_of(config, values, dict(\n"
                      "            artifact, name='*'))[1].name)"),
         'no-variants': ('    for artifact in build.artifacts(config):\n        mine, output = build.output_of(config, '
-                        'values, artifact)\n        made |=', "    for artifact in config.get('artifact', []):\n"
-                        '        mine, output = build.output_of(config, values, artifact)\n        made |='),
+                        'values, artifact)\n        outputs |=', "    for artifact in config.get('artifact', []):\n"
+                        '        mine, output = build.output_of(config, values, artifact)\n        outputs |='),
         'no-beside': ("for file in expanded(artifact.get('beside', []), mine)}", 'for file in ()}'),
         'every-name': ("if pattern.name != '*'}", '}'),
         'no-scope': ('every if needed is None else outputs_of(needed, values)[0]', 'every'),

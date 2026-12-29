@@ -1,6 +1,6 @@
 # tests/cases/build.toml
 
-The group `build` checks `building/build.py`, and the parts of `core/shared.py` that the tools share.
+The group `build` checks `building/build.py`, and the parts of `core` that the tools share.
 6 rule cases check the logic of the tools with generated inputs, and with no zig. The last case, on the modules of the tools, is a rule case too.
 The other cases run `build.py` or `test.py` on a project in `tests/data/build`, with the output in `{case}/out`.
 They keep 1 end-to-end build for each path that only zig shows, and 1 second build of a changed project.

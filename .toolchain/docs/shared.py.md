@@ -1,4 +1,7 @@
-# core/shared.py
+# core
+
+In this page, `shared.py` means the files of `core` that are no tool of their own.
+They are `report.py`, `places.py`, `memory.py`, `values.py`, `settings.py`, `git.py`, `files.py`, `arguments.py`, `programs.py` and `text.py`.
 
 `shared.py` holds what more than one tool uses.
 The tools import it. It does not run alone.

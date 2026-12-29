@@ -48,7 +48,7 @@ CUTS = {'tests-built': (B, 'config, values, built = build(args, tests=False)',
         'stage-twice': (B, ' and stage not in [one for one, _ in moves]\n                and (not output',
                         ' and (not output'),
         'spec-unstamped': (B, "'unstamped': artifact.get('unstamped', False)", "'unstamped': False"),
-        'spec-unset': (B, "'unset': shared.UNSET,", "'unset': {},"),
+        'spec-unset': (B, "'unset': UNSET,", "'unset': {},"),
         'stage-text': (B, 'stage not in [one for one, _ in moves]', '(stage, output) not in moves'),
         'hides-always': (B, "    if any('{flags}' in command and '{inputs}' not in command for command in commands):",
                          '    if True:')}

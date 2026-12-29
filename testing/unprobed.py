@@ -6,8 +6,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from building import build
-from core.shared import die, expanded, files
+from building.make import artifacts
+from building.shape import output_of
+from core.files import files
+from core.report import die
+from core.values import expanded
 from syntax.c import scan
 
 KEPT = ('src', 'include')
@@ -51,10 +54,10 @@ def read_by(root, start, folders, memo):
 
 def compiled(config, values, row, memo):
     root, given, found = Path(values['root']), {**values, 'macos_sdk': '', **row}, set()
-    for artifact in build.artifacts(config):
+    for artifact in artifacts(config):
         if 'target' in artifact or 'each' not in config['kinds'][artifact['kind']]:
             continue
-        mine = build.output_of(config, given, artifact)[0]
+        mine = output_of(config, given, artifact)[0]
         folders = [scan.full(root / folder) for folder in expanded(artifact.get('include', []), mine)]
         for source in files(root, expanded(artifact['sources'], mine)):
             found |= read_by(root, source, folders, memo)

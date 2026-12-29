@@ -4,9 +4,12 @@
 import os
 import shutil
 import subprocess
-from pathlib import Path
 
-from core.shared import arguments, config_of, die, report, this_target, tool_command
+from core.arguments import arguments
+from core.programs import tool_command
+from core.report import die, report
+from core.settings import config_of
+from core.values import this_target
 
 if os.name == 'nt':
     import _winapi
@@ -55,7 +58,3 @@ def main():
     if not (build / 'third_party').is_dir():
         die('%s is not there: run fetch first' % (build / 'third_party').as_posix())
     report([fault for part in parts for fault in alone(args.root, build, target, part)], len(parts), 'parts')
-
-
-if __name__ == '__main__':
-    main()

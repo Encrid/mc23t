@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from building import build
-from core.shared import LICENSE, arguments, config_of, document, ours, report
+from building.make import check_parts
+from core.arguments import arguments
+from core.files import LICENSE, document, ours
+from core.report import report
+from core.settings import config_of
 
 GUIDES = ('agreement', 'coding_style', 'coding_style_python', 'commits', 'decisions', 'documentation_style', 'needs',
           'pull_request', 'tests')
@@ -31,7 +34,7 @@ MADE = re.compile(r'.*\.(?:o|obj|a|so|dll|dylib|exe|gch|d|pyc)|.*~|#.*#|a\.out')
 
 def own(root):
     settings = config_of(root)
-    build.check_parts(settings)
+    check_parts(settings)
     check = settings.get('check', {})
     guides = tuple('docs/contributing/%s' % name for name in check.get('guides', []))
     readmes = tuple('docs/usage/%s.md' % part['folder'] for part in settings.get('parts', {}).values()
@@ -77,7 +80,3 @@ def main():
     root = arguments().root
     paths = ours(root)
     report(sorted(faults(root, set(paths))), len(paths))
-
-
-if __name__ == '__main__':
-    main()

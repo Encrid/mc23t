@@ -3,7 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from core.shared import die, expand, expanded, located, run, sha256
+from core.files import sha256
+from core.programs import run
+from core.report import die
+from core.values import expand, expanded, located
 
 DIGEST = re.compile(r'[0-9a-f]{64}')
 

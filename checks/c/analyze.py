@@ -9,10 +9,12 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from building import build, fetch
-from core import exceptions, shared
-from core.shared import die
-from testing import rewrite
+from building import fetch
+from building.dumps import dump_jobs
+from building.make import prepared
+from core import exceptions
+from core.arguments import arguments
+from core.report import die, report
 
 CHECKS = ('-*,clang-analyzer-*,cert-*,bugprone-*,readability-non-const-parameter,-bugprone-easily-swappable-parameters,'
           '-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling')
@@ -62,7 +64,7 @@ def flags_of(command, zig):
 
 def tidy_jobs(config, values, zig):
     system = system_of(zig, values)
-    return [(command[-1], system + flags_of(command, zig)) for command, _ in rewrite.dump_jobs(config, values).values()]
+    return [(command[-1], system + flags_of(command, zig)) for command, _ in dump_jobs(config, values).values()]
 
 
 def faults_of(tidy, root, source, flags):
@@ -94,8 +96,8 @@ def excused(listed, check, path):
 
 
 def main():
-    args = shared.arguments()
-    config, values = build.prepared(args)
+    args = arguments()
+    config, values = prepared(args)
     root = Path(values['root'])
     folder = fetch.llvm_found(config['llvm']) or die('LLVM %s is not fetched: run fetch --llvm'
                                                      % config['llvm']['version'])
@@ -103,7 +105,7 @@ def main():
     jobs = []
     for target in config['targets']:
         args.target = target
-        mine, chosen = build.prepared(args)
+        mine, chosen = prepared(args)
         jobs += tidy_jobs(mine, chosen, chosen['zig'])
     with concurrent.futures.ThreadPoolExecutor(values['jobs']) as pool:
         found = sorted(set(fault for faults in pool.map(lambda job: faults_of(tidy, root, *job), jobs)
@@ -113,8 +115,4 @@ def main():
     listed, wrong = exceptions.listed(entries, 'style', sorted({entry['rule'] for entry in entries}))
     kept = ['%s:%d: %s %s' % (path, line, check, what) for path, line, check, what in found
             if not excused(listed, check, path)]
-    shared.report(kept + wrong + exceptions.stale(listed), len({source for source, _ in jobs}))
-
-
-if __name__ == '__main__':
-    main()
+    report(kept + wrong + exceptions.stale(listed), len({source for source, _ in jobs}))

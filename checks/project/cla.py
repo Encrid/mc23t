@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from core.shared import die
+from core.report import die
 
 SENTENCE = 'I have read cla.md and I sign it.'
 BRANCH, RECORD, PAGE, TRIES = 'cla-signatures', 'signatures.json', 100, 3
@@ -132,7 +132,3 @@ def main():
     signed, _ = signatures()
     for pull in found:
         settle_pull(pull, event.get('comment', {}), digest, signed)
-
-
-if __name__ == '__main__':
-    main()

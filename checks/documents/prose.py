@@ -3,7 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from core.shared import arguments, config_of, ours, report
+from core.arguments import arguments
+from core.files import ours
+from core.report import report
+from core.settings import config_of
 
 ORDER = {'Table of Contents': 0, 'Security': 1, 'Background': 2, 'Install': 3, 'Usage': 4, 'API': 6, 'Maintainer': 7,
          'Maintainers': 7, 'Thanks': 8, 'Credits': 8, 'Acknowledgements': 8, 'Contributing': 9, 'License': 10}
@@ -128,7 +131,3 @@ def main():
     unnamed = [] if name or template or 'readme.md' not in dict(read) else [
         '.toolchain/project.toml: write the name of the project in [project] name']
     report(unnamed + ['%s:%d: %s' % fault for fault in sorted(found)], len(read))
-
-
-if __name__ == '__main__':
-    main()

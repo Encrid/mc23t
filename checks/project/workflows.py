@@ -3,7 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from core.shared import arguments, config_of, ours, report
+from core.arguments import arguments
+from core.files import ours
+from core.report import report
+from core.settings import config_of
 
 WORKFLOW = re.compile(r'\.github/workflows/[^/]+\.yml')
 TOOLCHAIN = '.github/workflows/toolchain.yml'
@@ -85,7 +88,3 @@ def main():
     report(faults(root, paths, set(config_of(root)['targets']), set(config_of(root, True)['targets']))
            + [fault for path, text in zip(paths, texts) for fault in job_faults(path, text)]
            + gate_faults(texts, doc), len(paths), 'workflows')
-
-
-if __name__ == '__main__':
-    main()

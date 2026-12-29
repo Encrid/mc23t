@@ -4,8 +4,11 @@
 import fnmatch
 import re
 
+from core.arguments import arguments
 from core.exceptions import TOOLCHAIN, place_of
-from core.shared import arguments, config_of, die, ours, report
+from core.files import ours
+from core.report import die, report
+from core.settings import config_of
 
 NAME = r'[A-Za-z0-9._~-]'
 FLAGS = '(?<=-[IL])|(?<=-isystem)|(?<=-iquote)|(?<=-idirafter)|'
@@ -105,7 +108,3 @@ def main():
                for exception in listed for kind in ('texts', 'keys') for pattern in exception['paths']
                for allowed in exception.get(kind, []) if (pattern, allowed) not in exception['used']]
     report(faults, len(paths))
-
-
-if __name__ == '__main__':
-    main()

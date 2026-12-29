@@ -4,7 +4,8 @@
 import re
 
 from checks.documents.prose import blocks, documents
-from core.shared import arguments, report
+from core.arguments import arguments
+from core.report import report
 
 TYPES = {'INTEGER', 'REAL', 'CHAR', 'STRING', 'BOOLEAN', 'DATE', 'U8', 'U16', 'U32', 'U64', 'I8', 'I16', 'I32',
          'I64', 'F32', 'F64'}
@@ -180,7 +181,3 @@ def main():
     found = [(path, n, what) for path, lines in read for start, end, tag in blocks(lines) if tag == 'pseudo'
              for n, what in block_faults(lines[start + 1:end], start + 2)]
     report(['%s:%d: %s' % fault for fault in sorted(found)], len(read))
-
-
-if __name__ == '__main__':
-    main()

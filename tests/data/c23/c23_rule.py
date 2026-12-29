@@ -64,7 +64,7 @@ CUTS = {
     'no-why': (ENTRIES, "NEEDED = ('rule', 'path', 'why')", "NEEDED = ('rule', 'path')"),
     'any-key': (ENTRIES, '    if unknown:', '    if False:'),
     'other-rule': (ENTRIES, "    if entry['rule'] not in rules:", '    if False:'),
-    'one-place': (ENTRIES, "return shared.ORIGIN.get(id(entry), '.toolchain/project.toml:1')", "return '.toolchain/project.toml:1'"),
+    'one-place': (ENTRIES, "return ORIGIN.get(id(entry), '.toolchain/project.toml:1')", "return '.toolchain/project.toml:1'"),
     'not-in-check': (CHECK, "'c23', ", '')}
 GOOD = ('void *p = nullptr;', 'bool b = true;', 'int a = alignof(int);', 'enum kind : uint8_t { A };', 'int a[2] = {};',
         'int a[2] = {0, 1};', '(void)call(x);', 'int NULLS;', 'int my_Bool;', '[[noreturn]] void stop(void);')

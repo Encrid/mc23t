@@ -1,0 +1,87 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+import re
+from pathlib import Path
+
+from syntax.c.source import UPPER
+
+
+def check_text_macro(src, first, last, name):
+    lines = [src.directives[n].rstrip().removesuffix('\\').rstrip() for n in range(first, last + 1)]
+    indent = len(lines[0]) - len(lines[0].lstrip())
+    items = [re.sub(r'\([^()]*\)|\[[^\[\]]*\]', '', x) for x in lines[1:-1]]
+    if not lines[0].endswith('{') or len(lines) < 3 or lines[-1] != ' ' * indent + '}' \
+            or any(len(x) - len(x.lstrip()) != indent + 4 for x in lines[1:-1]) \
+            or any(not x.strip() or x.count(';') + x.count(',') > 1 for x in items):
+        src.say('H4', first, "the macro '%s' does not put each item of its text on its own line" % name)
+
+
+def check_define(src, n, define):
+    name, takes, body = define.groups()
+    more = n
+    while src.directives[more].rstrip().endswith('\\') and more + 1 in src.directives:
+        more += 1
+        body += ' ' + src.directives[more]
+    if not UPPER.match(name):
+        src.say('V1', n, "the macro '%s' is not in UPPER_CASE" % name)
+    check_operators(src, n, name, body)
+    if not takes and (re.match(r'[-+(]*(?:\d|"|\')', body.strip()) or UPPER.fullmatch(body.strip())):
+        src.say('H3', n, "the macro '%s' is a constant" % name)
+    whole = ' '.join(body.replace('\\', ' ').split())
+    fields = not takes and whole.startswith('{') and whole.endswith('}')
+    if fields:
+        check_text_macro(src, n, more, name)
+    if ';' in re.sub(r'"[^"]*"', '', body) and not fields:
+        src.say('H3', n, "the macro '%s' is more than one statement" % name)
+    if Path(src.path).suffix == '.c':
+        src.say('H1', n, "the macro '%s' is defined in a source file" % name)
+
+
+def check_directives(src):
+    depth = 0
+    for n in sorted(src.directives):
+        line = src.directives[n]
+        word = re.match(r'\s*#\s*(\w+)', line)
+        if not word or src.directives.get(n - 1, '').rstrip().endswith('\\'):
+            continue
+        if word.group(1) in ('endif', 'else', 'elif', 'elifdef', 'elifndef'):
+            depth -= 1
+        if len(line) - len(line.lstrip()) != 4 * max(depth, 0) or line.lstrip()[1:2] == ' ':
+            src.say('G3', n, 'the directive is not indented to its level, which is %d' % max(depth, 0))
+        if word.group(1) in ('if', 'ifdef', 'ifndef', 'else', 'elif', 'elifdef', 'elifndef'):
+            depth += 1
+        if word.group(1) == 'undef':
+            src.say('H5', n, '#undef')
+        define = re.match(r'\s*#\s*define\s+(\w+)(\(?)\s*(.*)', line)
+        if define:
+            check_define(src, n, define)
+
+
+def check_guard(src):
+    if Path(src.path).suffix == '.h':
+        opened = [src.directives[n] for n in sorted(src.directives)][:2]
+        guarded = len(opened) == 2 and re.match(r'\s*#\s*ifndef\s+(\w+)', opened[0]) \
+            and re.match(r'\s*#\s*define\s+(\w+)\s*$', opened[1])
+        if not guarded:
+            src.say('H2', 1, 'the header is not protected from double inclusion with #ifndef and #define')
+    for n, line in src.directives.items():
+        if re.match(r'\s*#\s*pragma\s+once\b', line):
+            src.say('H2', n, '#pragma once: protect the header with #ifndef and #define')
+
+
+def check_includes(src):
+    code = False
+    for n, line in enumerate(src.code.split('\n'), 1):
+        bare = line.strip()
+        if re.match(r'\s*#\s*include\b', src.lines[n - 1]) and code:
+            src.say('H6', n, 'an include after code or a declaration')
+        elif bare and not bare.startswith('#'):
+            code = True
+
+
+def check_operators(src, line, name, body):
+    if '##' in body or re.search(r'(?<![#\w])#\s*[A-Za-z_]', body):
+        src.say('H5', line, "the macro '%s' uses # or ##" % name)
+    if '__VA_ARGS__' in body or re.search(r'\.\.\.', body):
+        src.say('H5', line, "the macro '%s' takes ... or uses __VA_ARGS__" % name)

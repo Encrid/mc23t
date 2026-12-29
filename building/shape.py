@@ -1,0 +1,226 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+import json
+import stat
+from pathlib import Path
+
+from core.files import files
+from core.report import die
+from core.values import UNSET, expand, expanded
+from syntax.c import scan
+
+MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
+INPUT = '\x01input\x01'
+
+
+def leb(n):
+    return bytes((n >> shift & 0x7f) | (0x80 if n >> shift + 7 else 0) for shift in range(0, max(n.bit_length(), 1), 7))
+
+
+def rooted(values):
+    root = Path(values['root'])
+    return dict(values, sources=[(root / path).as_posix() for path in values['sources']],
+                include=['-I' + (root / path[2:]).as_posix() for path in values['include']],
+                output=(root / values['output']).as_posix(),
+                objects=[(root / path).as_posix() for path in values['objects']],
+                link=[(root / path).as_posix() for path in values['link']],
+                archives=[(root / path).as_posix() for path in values['archives']])
+
+
+def copy_file(path, source):
+    data = source.read_bytes()
+    if not path.is_file() or path.read_bytes() != data:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    path.chmod(stat.S_IMODE(source.stat().st_mode) | stat.S_IWUSR)
+
+
+def moved(path, tree):
+    if tree and (path.split('/', 1)[0] in ('src', 'include') or (Path(tree) / path).exists()):
+        return (Path(tree) / path).as_posix()
+    return path
+
+
+def output_of(config, values, artifact):
+    mine = dict(values)
+    if 'target' in artifact:
+        mine.update(config['targets'][artifact['target']], target=artifact['target'])
+    mine['name'] = expand(artifact['name'], mine)
+    return mine, Path(values['out']) / artifact.get('folder', '') / expand(config['kinds'][artifact['kind']]['output'],
+                                                                           mine)
+
+
+def made_source(values, pattern):
+    root, path = Path(values['root']).resolve(), Path(values['root'], pattern).resolve()
+    if not path.is_relative_to(Path(values['out']).resolve()):
+        return None
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix()
+
+
+def planned(config, values, artifact, tree=None):
+    kind = config['kinds'][artifact['kind']]
+    mine, output = output_of(config, values, artifact)
+    name = mine['name']
+    patterns = expanded(artifact['sources'], mine)
+    built = {pattern: made_source(values, pattern) for pattern in patterns}
+    sources = (files(Path(values['root']), [item for item in patterns if not built[item]])
+               + [built[item] for item in patterns if built[item]])
+    if not sources:
+        die('no file matches the sources of %s' % name)
+    work = Path(values['out']) / 'obj' / output.relative_to(values['out'])
+    included = expanded(artifact.get('include', []), mine)
+    mine.update(sources=[moved(source, tree) for source in sources], output=output.as_posix(), work=work.as_posix(),
+                plain=sources, plain_include=['-I' + folder for folder in included],
+                defines=['-D' + define for define in expanded(artifact.get('defines', []), mine)],
+                include=['-I' + moved(folder, tree) for folder in included],
+                link=expanded(artifact.get('link', []), mine), archives=expanded(artifact.get('archives', []), mine),
+                manifest=expanded(artifact.get('manifest', []), mine),
+                objects=[])
+    looked = [Path(values['root'], folder) for folder in expanded(artifact.get('include', []), mine)]
+    if '{inputs}' in json.dumps(kind):
+        shadowed(name, read(artifact, mine), looked + [Path(values['root'], source).parent for source in sources])
+    folders = dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine))
+    mine['inputs'] = searched(folders)
+    if tree:
+        mine['tree'] = Path(tree).as_posix()
+    mine['probed'] = expanded(kind.get('probed', []), mine) if tree else []
+    mine['flags'] = expanded(kind.get('flags', []) + artifact.get('flags', []), mine)
+    flag = next((flag for flag in mine['flags'] if forced(flag)), None)
+    if read(artifact, mine) and flag:
+        headers_reached(name, artifact['kind'], kind, flag)
+    return kind, mine
+
+
+def shadowed(name, inputs, folders):
+    names = [Path(file).name.casefold() for file in inputs]
+    for file, leaf in zip(inputs, names):
+        if names.count(leaf) > 1:
+            die('%s: 2 inputs have the name %s, and the compile finds only the first' % (name, Path(file).name))
+        found = [entry for folder in dict.fromkeys(folders) for entry in named_in(folder, leaf)
+                 if entry.resolve() != Path(file).resolve()]
+        if found:
+            die('%s: the input %s has the name of %s, which the compile finds first'
+                % (name, file, found[0].as_posix()))
+
+
+def forced(flag):
+    return (flag.startswith(scan.FORCED) and not flag.startswith(scan.PRECOMPILED) or flag in scan.FORCED_LONG
+            or flag.startswith(tuple(long + '=' for long in scan.FORCED_LONG)))
+
+
+def headers_reached(name, kind_name, kind, flag):
+    commands = [kind['each']['run']] if 'each' in kind else []
+    commands += [step['run'] for key in ('steps', 'unlinked') for step in kind.get(key, []) if 'run' in step]
+    commands += [kind['dump']] if 'dump' in kind else []
+    if any('{flags}' in command and '{inputs}' not in command for command in commands):
+        die('%s: the flag %s can name a made input, and a step of the kind %s has {flags} '
+            'with no {inputs}' % (name, flag, kind_name))
+
+
+def named_in(folder, leaf):
+    if not folder.is_dir():
+        return []
+    return [entry for entry in folder.iterdir() if entry.name.casefold() == leaf and entry.is_file()]
+
+
+def searched(folders):
+    return [flag + folder for folder in folders for flag in ('-I', '--embed-dir=')]
+
+
+def read(artifact, mine):
+    return expanded(artifact.get('inputs', []), mine)
+
+
+def wrote(name, output):
+    if not Path(output).is_file():
+        die('the steps of %s wrote no %s' % (name, Path(output).name))
+
+
+def specified(config, values, artifact, tree=None):
+    kind, mine = planned(config, values, artifact, tree)
+    spec = Path(mine['work'] + '.json')
+    spec.parent.mkdir(parents=True, exist_ok=True)
+    Path(mine['output']).parent.mkdir(parents=True, exist_ok=True)
+    stated = {name: value for name, value in mine.items() if name != 'jobs'}
+    text = json.dumps({'kind': kind, 'kind_name': artifact['kind'], 'values': stated, 'unset': UNSET,
+                       'unstamped': artifact.get('unstamped', False), 'inputs': len(read(artifact, mine))},
+                      sort_keys=True)
+    if not spec.is_file() or spec.read_text(encoding='utf-8') != text:
+        spec.write_text(text, encoding='utf-8')
+    Path(mine['work'] + '.said').unlink(missing_ok=True)
+    return kind, mine, spec
+
+
+def arg(kind, value, prefix=''):
+    return {'kind': kind, 'prefix': prefix, 'value': str(value)}
+
+
+def changed_in(root, tree, memo):
+    key = ('changed', tree)
+    if key not in memo:
+        memo[key] = {path for path in tree.rglob('*') if path.is_file()
+                       and not ((root / path.relative_to(tree)).is_file()
+                                and (root / path.relative_to(tree)).read_bytes() == path.read_bytes())}
+    return memo[key]
+
+
+def reach(root, source, flags, memo):
+    dirs, kept, headers, embeds = scan.split(root, flags)
+    if not (root / source).is_file() or not all(path.is_file() for path in headers):
+        return None
+    starts = [scan.full(root / source)] + headers
+    sets = [scan.reached(one, dirs, memo, embeds) for one in starts]
+    if None in sets or scan.unscannable(starts, dirs, kept, memo, embeds):
+        return None
+    return tuple(sorted({path for one in sets for path in one}))
+
+
+def shaped(mine, number, memo):
+    root, source, plain = scan.full(mine['root']), mine['sources'][number], mine['plain'][number]
+    include = mine['include']
+    reached = None if mine['inputs'] else reach(root, source, include + mine['flags'] + mine['defines'], memo)
+    if (source, include) != (plain, mine['plain_include']) and reached is not None:
+        changed = changed_in(root, scan.full(root / mine['tree']), memo)
+        if not changed.intersection(reached):
+            source, include = plain, mine['plain_include']
+            reached = reach(root, source, include + mine['flags'] + mine['defines'], memo)
+    defines = [one for one in mine['defines']
+               if reached is None or scan.system_read(one, mine.get('zig')) or scan.macro_used(one, reached, memo)]
+    return source, include, defines
+
+
+def object_names(sources):
+    names = [Path(source).name for source in sources]
+    return [name if names.count(name) == 1 else '%d_%s' % (number, name) for number, name in enumerate(names)]
+
+
+def marked(item, source, name):
+    for mark, kind, value in (('source', 'file', source), ('object', 'output', name + '.o'), ('deps', 'deps',
+                                                                                              name + '.d')):
+        if item.endswith(MARKS[mark]):
+            return arg(kind, value, item[:-len(MARKS[mark])])
+    if INPUT in item:
+        return arg('folder', item.split(INPUT)[1], item.split(INPUT)[0])
+    return arg('text', item)
+
+
+def makers_of(artifact, mine, makers, index):
+    found = []
+    for file in read(artifact, mine):
+        maker = makers.get(Path(file).resolve())
+        if maker is None or int(maker[1:]) >= index:
+            die('%s is not there, and %s reads it' % (file, mine['name']))
+        found.append(maker)
+    return list(dict.fromkeys(found))
+
+
+def missing_of(kind, mine, makers):
+    links = [Path(file).resolve() for file in mine['link'] + mine['archives']]
+    missing = [file for file, path in zip(mine['link'] + mine['archives'], links)
+               if path not in makers and not path.is_file()]
+    if missing and 'unlinked' not in kind:
+        die('%s is not there, and %s is linked with it' % (missing[0], mine['name']))
+    if missing:
+        print('compiled, not linked: %s: %s is not there' % (mine['name'], missing[0]))
+    return links, missing

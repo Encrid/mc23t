@@ -27,7 +27,7 @@ CUTS = {'no-target-check': (B, "    if target not in config['targets']:", '    i
         'no-part-known-of': (B, "        if 'part' in table and table['part'] not in parts:", '        if False:'),
         'no-cycle': (B, "        die('the uses of the parts make a cycle: %s' % ' '.join(cycle.args[1]))",
                         '        return {}'),
-        'no-tag-project': (B, '    if args.tag and not args.part and shared.config_of(args.root).get(',
+        'no-tag-project': (B, '    if args.tag and not args.part and config_of(args.root).get(',
                               '    if False and ('),
         'no-sources-check': (B, "        die('no file matches the sources of %s' % name)", '        pass'),
         'no-link-check': (B, "    if missing and 'unlinked' not in kind:", '    if False:'),

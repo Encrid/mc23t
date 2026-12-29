@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import fnmatch
 
-from core import shared
+from core.report import ORIGIN
 
 NEEDED = ('rule', 'path', 'why')
 TOOLCHAIN = 'toolchain.toml:'
@@ -25,7 +25,7 @@ def path_found(root, entry):
 
 
 def place_of(entry):
-    return shared.ORIGIN.get(id(entry), '.toolchain/project.toml:1')
+    return ORIGIN.get(id(entry), '.toolchain/project.toml:1')
 
 
 def fault_of(entry, table, rules):

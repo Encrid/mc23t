@@ -3,9 +3,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from checks.c import style
-from checks.c.style import Source, checked_files
-from core import exceptions, shared
+from core import exceptions
+from core.arguments import arguments
+from core.report import report
+from core.settings import config_of
+from syntax.c.source import Source, c_files
 
 OLDER = {
     'N1': (r'\bNULL\b', 'nullptr'),
@@ -43,13 +45,9 @@ def excused(listed, path, rule):
 
 
 def main():
-    style.configure(shared.arguments().root)
-    paths = checked_files()
-    listed, faults = exceptions.listed(exceptions.entries_of(style.CONFIG, 'c23', style.ROOT), 'c23', OLDER)
-    found = [fault for path in paths for fault in found_in(path, (style.ROOT / path).read_text(encoding='utf-8'))]
+    root = arguments().root
+    paths = c_files(root)
+    listed, faults = exceptions.listed(exceptions.entries_of(config_of(root), 'c23', root), 'c23', OLDER)
+    found = [fault for path in paths for fault in found_in(path, (root / path).read_text(encoding='utf-8'))]
     kept = ['%s:%d: %s %s  ->  %s' % fault for fault in found if not excused(listed, fault[0], fault[2])]
-    shared.report(kept + faults + exceptions.stale(listed), len(paths))
-
-
-if __name__ == '__main__':
-    main()
+    report(kept + faults + exceptions.stale(listed), len(paths))

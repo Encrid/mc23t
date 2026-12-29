@@ -1,5 +1,7 @@
 # testing/rewrite.py
 
+The parts of `rewrite.py` are `syntax/c/dump.py`, which makes and reads the trees, and `building/dumps.py`, which lists the dumps. This page tells the functions of all 3 files.
+
 `rewrite.py` makes a changed copy of the code, for `test --branches`, for `test --leaks` and for the cases of `test` that state `fail`.
 It holds the parts that these runs share.
 `.toolchain/docs/branches.py.md`, `.toolchain/docs/leaks.py.md` and `.toolchain/docs/fail.py.md` tell what each run writes into the copy.
@@ -172,7 +174,7 @@ Most variants differ only by a `-D` that the file never reads. So `dumps` makes 
 - the path and the SHA-256 of each file that the source or a forced header includes or embeds;
 - the files of each forced header, in the order of the folders, because the order decides which file clang reads;
 - each name that the scan looks for, with the paths of the files that it finds, in order, also when it finds none;
-- the SHA-256 of `rewrite.py` and of `scan.py`, `OWN`: a change of the code that reads a tree makes each tree again.
+- the SHA-256 of `dump.py` and of `scan.py`, `OWN`: a change of the code that reads a tree makes each tree again.
 
 `.toolchain/docs/scan.py.md` tells the flags, the scan, and the macros of the headers of zig.
 A common macro of a project that these headers also name, for example `DEBUG`, thus stays in each key.
@@ -204,7 +206,9 @@ Thus the folder holds the trees of the recent runs only, also when the sources c
 `read_tree` takes a file that is no JSON, for example after a loss of power, as not there. `stored_at` writes each kept file to a file of its own, then renames it. Thus 2 jobs of 1 key never read a part of a tree.
 
 `kept_use` also keeps the result that a run takes from a tree, in `<build>/trees/<key>.<mark>.json`.
-The mark is a digest of the names and the callbacks that the run looks for, and of `shared.py`, whose `split_top` the search uses. A run with the same key and mark reads the small result, and not the tree.
+The mark is a digest of the names and the callbacks that the run looks for. It also holds the text of the search, `testing/rewrite.py` and `core/text.py`.
+
+A run with the same key and mark reads the small result, and not the tree.
 A tree with the headers of Windows can have 20 MB. A result that cannot be read or written is no error: the run takes it from the tree.
 `branches.py` gives no mark, so `kept_use` keeps no result for it.
 

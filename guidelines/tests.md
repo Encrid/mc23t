@@ -15,6 +15,20 @@ Aim: few tests that find many faults. A project never adds a test only to have o
 | False variant | A run with 1 change that makes the claim false. The false variant of a rule is a cut. |
 | Cut | 1 change of the code that breaks a rule on purpose. |
 
+## What gets a test
+
+Start from the question: what must never be wrong with nobody noticing? Each answer gets a rule.
+
+| Gets a rule | Gets no test |
+| --- | --- |
+| A wrong result that looks right, for example a run that skips a test and passes. | A fault that stops the first use with a clear error. |
+| A loss or a damage of data, for example a clean that removes the wrong folder. | The words of a message that no program reads. |
+| A promise of a document to the users. | Each option, and each combination of options, only because it exists. |
+| A result that is kept and used again, for example a cache. | A thing that a rule of another part shows already. |
+
+A check that finds nothing to check fails, and does not pass. This holds for a test, a tool and a pattern of files.
+A rework of the tests starts from this list, and not from the tests that exist: 1 new row for each old one makes nothing smaller.
+
 ## The method
 
 Test the rules, and not what the rules make together. A calculator is tested by its operations, and not by each sum that a person can type.
@@ -26,7 +40,8 @@ Test the rules, and not what the rules make together. A calculator is tested by 
 5. Each rule has a cut for each thing that it protects, and fails on it: *The false variants*.
 6. Write an outcome only for an exact contract: *The outcomes*.
 7. A chain of rules, or a staged scene, gets no test. If such a result is wrong, find the rule that is wrong, and test that rule.
-8. A test takes no input from the environment, a clock or the order of the threads. Its verdict is the same on each run and each machine.
+8. If several faults show in the same way, write 1 rule for all the parts that can have them. For example: after each reload, the world accepts its own image.
+9. A test takes no input from the environment, a clock or the order of the threads. Its verdict is the same on each run and each machine.
 
 A rule finds the inputs that a person does not think of. An outcome checks only the input that a person wrote.
 
@@ -65,6 +80,7 @@ Do not state a number of tests before this work. The rules of a part give the nu
 
 - Each test can fail, and the run of the false variants proves it.
 - A cut fails by the claim of its rule, with its message. A hang, the end of the time or a crash of another part proves nothing.
+- A cut that does not compile proves nothing. The run counts it as a fault of the test, and not as a cut that a rule noticed.
 - A false variant runs the code that does the behavior. An input that is refused before that code runs is no false variant.
 - A repair of a fault comes with its input: the test is red before the repair, and green after it.
 - Run a program with a cut only where the system refuses its writes outside of its own folder. A cut can do what the code never does, such as remove a wrong path.

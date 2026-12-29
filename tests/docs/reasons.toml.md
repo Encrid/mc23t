@@ -1,6 +1,6 @@
 # tests/cases/reasons.toml
 
-The group `reasons` checks `checks/project/reasons.py`, the keys of `core/shared.py` that it reads, and its place in `checks/check.py`.
+The group `reasons` checks `checks/project/reasons.py`, the keys of `core` that it reads, and its place in `checks/check.py`.
 It also checks the claim `inputs` in `testing/test.py`.
 
 The case is a rule case and a table: `tests/data/reasons/reasons_rule.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.

@@ -20,7 +20,7 @@ CUTS = {'no-needed': (LY, "    found = ['%s: the layout needs this file' % path 
         'no-readmes': (LY, 'for path in needed + readmes if path not in paths]',
                        'for path in needed if path not in paths]'),
         'no-folder': (LY, 'this folder\' % folder for folder in folders\n', 'this folder\' % folder for folder in ()\n'),
-        'no-parts-check': (LY, '    build.check_parts(settings)\n', ''),
+        'no-parts-check': (LY, '    check_parts(settings)\n', ''),
         'no-allow': (LY, '        if not allowed.fullmatch(path):', '        if False:'),
         'no-third': (LY, "        if path.startswith('third_party/'):\n            continue",
                      "        if False:\n            continue"),

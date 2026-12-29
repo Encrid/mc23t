@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 from pathlib import Path
 
-from core.shared import die, tables
+from building.dumps import each
+from core.report import die
+from core.settings import tables
 from testing import rewrite
 
 BUILT = {'malloc': 'nullptr', 'calloc': 'nullptr', 'realloc': 'nullptr', 'aligned_alloc': 'nullptr',
@@ -232,7 +234,7 @@ def layered(text, outer):
 def failed(config, values):
     calls = failing_calls(config, values)
     root, where = Path(values['root']), rewrite.new_tree(values, 'fail')
-    files = rewrite.united(rewrite.each(config, values, lambda top, path, tree: rewrite.found(top, path, tree, calls),
+    files = rewrite.united(each(config, values, lambda top, path, tree: rewrite.found(top, path, tree, calls),
                                         mark=rewrite.mark_of(calls)))
     rewrite.copy_area(root, where)
     for (path, used, declared, _), parts in files:

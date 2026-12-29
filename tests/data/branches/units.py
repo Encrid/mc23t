@@ -35,7 +35,7 @@ CUTS = {
                  '            at = shown'),
     'no-function': ('branches', "        self.add(path, ('function', at), ('function', at + 1, named if isinstance("
                     "named, int) else at))", '        pass'),
-    'no-edge': ('branches', "        end = self.called(path, end) if rewrite.is_macro(ends.get('end')) else end",
+    'no-edge': ('branches', "        end = self.called(path, end) if is_macro(ends.get('end')) else end",
                 '        end = end'),
     'no-partial': ('branches', "        if 'macro' in (begin, end) or (not fixed and self.partial(node)):",
                    "        if 'macro' in (begin, end):"),

@@ -1,6 +1,6 @@
 # tests/cases/calls.toml
 
-The group `calls` checks `checks/c/calls.py`, and the made inputs of the dumps in `testing/rewrite.py`.
+The group `calls` checks `checks/c/calls.py`, and the made inputs of the dumps in `building/dumps.py`.
 
 The first case is a rule case and a table: `tests/data/calls/rules.py <root> <seeds>`. Each line of its input is a mode, and each row runs 1 mode.
 It runs the code of `calls.py` and of `rewrite.py` in its own process, so an input runs no clang and no zig.

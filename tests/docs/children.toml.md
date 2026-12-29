@@ -1,6 +1,6 @@
 # tests/cases/children.toml
 
-The group `children` checks the environment that `core/shared.py` gives to each child of a tool, and the folder of the locks of `core/locks.py`.
+The group `children` checks the environment that `core` gives to each child of a tool, and the folder of the locks of `core/locks.py`.
 
 The case is a rule case and a table: `tests/data/children/children_rule.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.
 For each seed, it makes 6 pairs of trees in the folder of the case. Each tree has a drawn build folder and cache folder, and some have the settings of one machine.

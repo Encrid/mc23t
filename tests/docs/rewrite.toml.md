@@ -1,6 +1,6 @@
 # tests/cases/rewrite.toml
 
-The group `rewrite` checks how `parsed` of `testing/rewrite.py` reads a syntax tree: `.toolchain/docs/rewrite.py.md`, *The syntax tree*.
+The group `rewrite` checks how `parsed` of `syntax/c/dump.py` reads a syntax tree: `.toolchain/docs/rewrite.py.md`, *The syntax tree*.
 Each case of `parsed` writes a small tree into `{case}/tree.json` with `files`. The root of the project is `/r`.
 Each case sets the size of a part to 100 characters. Thus a node continues into the next part, and `parsed` also drops the text that it read.
 The cases of the groups `branches`, `leaks` and `fail` run `parsed` on the trees of real files, in parts of 16 MiB.

@@ -6,7 +6,9 @@ import re
 import subprocess
 from pathlib import Path
 
-from core.shared import arguments, config_of, report
+from core.arguments import arguments
+from core.report import report
+from core.settings import config_of
 
 CI, CLA, TOOLCHAIN = '.github/workflows/ci.yml', '.github/workflows/cla.yml', '.github/workflows/toolchain.yml'
 PULL_REQUEST = '.github/workflows/pull_request.yml'
@@ -99,7 +101,3 @@ def main():
     for name in unread:
         print('not read with this token: %s' % name)
     report(found, 1, 'repositories')
-
-
-if __name__ == '__main__':
-    main()

@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import sys
 
-from core.shared import arguments, config_of
+from core.arguments import arguments
+from core.settings import config_of
 
 
 def release_mode(root):
@@ -12,7 +13,3 @@ def release_mode(root):
 
 def main():
     sys.stdout.write('mode=%s\n' % release_mode(arguments().root))
-
-
-if __name__ == '__main__':
-    main()

@@ -36,7 +36,7 @@ TARGETS = {'x86_64-one': {'system': 'one'}, 'x86_64-two': {'system': 'two'}, 'x8
 KINDS = ('program', 'library', 'guest', 'bundle')
 CUTS = {'no-headers': (BRANCHES, '    if headers:\n', '    if False:\n'),
         'every-source': (BRANCHES, 'picked=unprobed.tests_reading(root, headers)', "picked=lambda *_: True"),
-        'no-tested': (BRANCHES, 'tests=rewrite.EVERY', 'tests=True'),
+        'no-tested': (BRANCHES, 'tests=EVERY', 'tests=True'),
         'every-table': (BRANCHES, "root, headers))], headers)", 'root, headers))])'),
         'only-c': (BRANCHES, "if path.endswith('.h')}\n    if", "if path.endswith('.hh')}\n    if"),
         'no-src': (TOOL, "source.startswith('tests/') and ", ''),

@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from core.shared import LICENSE, arguments, ours, report, sha256
+from core.arguments import arguments
+from core.files import LICENSE, ours, sha256
+from core.report import report
 
 PUBLISHED = '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0'
 RESERVED = re.compile(r'All\s+rights\s+reserved', re.I)
@@ -37,7 +39,3 @@ def main():
     root = arguments().root
     files = set(ours(root))
     report(faults(root, files), len(files))
-
-
-if __name__ == '__main__':
-    main()

@@ -38,7 +38,7 @@ false = { run = ["{python}", "{root}/project.py", "check", "--root", "{case}"] }
 [[case]]
 name = "a tool that is not there"
 run = ["{python}", "{case}/project.py", "check", "--root", "{case}"]
-folders = { "{case}" = ["project.py", "toolchain.toml"], "{case}/checks" = ["checks/check.py"], "{case}/core" = ["core/shared.py"] }
+folders = { "{case}" = ["project.py", "toolchain.toml"], "{case}/checks" = ["checks/check.py"], "{case}/core" = ["core/*.py"] }
 kind = "message"
 claims = { status = 1, line = ["check.py: failed: layout workflows content prose pseudo citations repeats public_names license commits reasons copied paths style calls python_style c23 parts environment"] }
 false = { run = ["{python}", "{root}/project.py", "check", "--root", "{case}"] }

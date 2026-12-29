@@ -180,32 +180,32 @@ false = { run = ["{python}", "{root}/project.py", "build", "--root", "{root}/tes
 
 [[case]]
 name = "an option with a value"
-run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv.pop(1)); from core import shared; print(shared.arguments('--commits').commits)", "{root}", "--commits", "a..b"]
+run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv.pop(1)); from core import arguments; print(arguments.arguments('--commits').commits)", "{root}", "--commits", "a..b"]
 claims = { status = 0, line = ["a..b"] }
-false = { run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv.pop(1)); from core import shared; print(shared.arguments('--commits').commits)", "{root}"] }
+false = { run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv.pop(1)); from core import arguments; print(arguments.arguments('--commits').commits)", "{root}"] }
 
 [[case]]
 name = "a report with faults"
-run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from core import shared; shared.report(['a: one', 'b: two'], 3)", "{root}"]
+run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from core import report; report.report(['a: one', 'b: two'], 3)", "{root}"]
 claims = { status = 1, line = ["a: one", "b: two", "faults: 2"] }
-false = { run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from core import shared; shared.report([], 3)", "{root}"] }
+false = { run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from core import report; report.report([], 3)", "{root}"] }
 
 [[case]]
 name = "a report with no fault"
-run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from core import shared; shared.report([], 12, 'commits')", "{root}"]
+run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from core import report; report.report([], 12, 'commits')", "{root}"]
 claims = { status = 0, line = ["no fault in 12 commits"] }
-false = { run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from core import shared; shared.report(['a: one'], 12, 'commits')", "{root}"] }
+false = { run = ["{python}", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from core import report; report.report(['a: one'], 12, 'commits')", "{root}"] }
 
 [[case]]
 name = "the files of a project, walked"
-run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from core import shared; root = Path(sys.argv[2]).resolve(); print(shared.repository(root)); print('\\n'.join(shared.ours(root)))", "{root}", "{case}/w"]
+run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from core import files, git; root = Path(sys.argv[2]).resolve(); print(git.repository(root)); print('\\n'.join(files.ours(root)))", "{root}", "{case}/w"]
 files = { "{case}/w/a.txt" = "a", "{case}/w/src/build/e.txt" = "e", "{case}/w/tests/b.txt" = "b", "{case}/w/build/c.txt" = "c", "{case}/w/tools/__pycache__/d.txt" = "d" }
 claims = { status = 0, line = ["False", "a.txt", "src/build/e.txt"], lacks = ["b.txt", "c.txt", "d.txt"] }
 false = { files = { "{case}/w/src/b.txt" = "b" } }
 
 [[case]]
 name = "the files of a project, from git"
-run = ["{python}", "-c", "import subprocess, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from core import shared; subprocess.run(['git', 'init', '-q', sys.argv[2]]); root = Path(sys.argv[2]).resolve(); print(shared.repository(root)); print('\\n'.join(shared.ours(root)))", "{root}", "{case}/g"]
+run = ["{python}", "-c", "import subprocess, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from core import files, git; subprocess.run(['git', 'init', '-q', sys.argv[2]]); root = Path(sys.argv[2]).resolve(); print(git.repository(root)); print('\\n'.join(files.ours(root)))", "{root}", "{case}/g"]
 files = { "{case}/g/a.txt" = "a", "{case}/g/.gitignore" = "skip.txt\n", "{case}/g/skip.txt" = "s", "{case}/g/tests/b.txt" = "b" }
 claims = { status = 0, line = ["True", "a.txt", ".gitignore"], lacks = ["b.txt", "skip.txt"] }
 false = { files = { "{case}/g/src/b.txt" = "b" } }

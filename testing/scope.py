@@ -6,7 +6,11 @@ import subprocess
 import sys
 import tomllib
 
-from core.shared import arguments, base, config_of, die, files, own_places, part_of, repository
+from core.arguments import arguments
+from core.files import files, own_places
+from core.git import base, repository
+from core.report import die
+from core.settings import config_of, part_of
 
 TOPS = ('src/', 'include/', 'tests/')
 CONFIG = '.toolchain/config/'
@@ -214,7 +218,3 @@ def main():
     if found:
         words = ['--group %s' % group for group in found] + ['--unmeasured'] * bare
         sys.stdout.buffer.write((' '.join(words) + '\n').encode('utf-8'))
-
-
-if __name__ == '__main__':
-    main()

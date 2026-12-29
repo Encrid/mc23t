@@ -3,7 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from core.shared import arguments, config_of, ours, report
+from core.arguments import arguments
+from core.files import ours
+from core.report import report
+from core.settings import config_of
 
 FOLDERS = ('.github', '.toolchain', 'docs', 'include', 'src', 'tests', 'third_party', 'tools')
 FENCE = re.compile(r'^```.*?^```', re.S | re.M)
@@ -53,7 +56,3 @@ def main():
     own = config_of(root).get('check', {}).get('folders', [])
     folders = tuple(folder.rstrip('/') + '/' for folder in (*FOLDERS, *own))
     report([line for doc in sorted(docs) for line in faults(root, docs, doc, folders)], len(docs))
-
-
-if __name__ == '__main__':
-    main()

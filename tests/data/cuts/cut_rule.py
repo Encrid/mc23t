@@ -190,8 +190,9 @@ def report(branches, home, trees, files):
     def each(config, values, use, tests=False, ships=None, picked=None, mark=None):
         ships += [True, False]
         return [(use(home, 'src/one.c', tree), []) for tree in trees]
-    branches.rewrite = types.SimpleNamespace(**dict(branches.rewrite._names(), each=each, found=lambda *given: None,
-                                                    united=lambda files: [], new_tree=lambda *given: home / 'tree'))
+    rewrite = branches.rewrite
+    rewrite.each, rewrite.found, rewrite.united = each, lambda *given: None, lambda files: []
+    rewrite.new_tree = lambda *given: home / 'tree'
     branches.fail = types.SimpleNamespace(failing_calls=lambda *given: {})
     probes, gaps = branches.probed({'branches': {'cuts': files}}, {'root': str(home)})
     hits = home / 'hits.bin'

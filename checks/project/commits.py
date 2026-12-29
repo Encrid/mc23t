@@ -9,7 +9,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from core.shared import arguments, config_of, die, report, repository
+from core.arguments import arguments
+from core.git import repository
+from core.report import die, report
+from core.settings import config_of
 
 SCISSORS = ' ------------------------ >8 ------------------------'
 AUTO = '#;@!$%^&|:'
@@ -170,7 +173,3 @@ def main():
     rules = settings['commits']
     report(['%s: %s' % (name, fault) for name, _, message in commits for fault in faults(message.strip(), rules)],
            len(commits), 'commits')
-
-
-if __name__ == '__main__':
-    main()

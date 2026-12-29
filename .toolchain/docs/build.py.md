@@ -1,5 +1,7 @@
 # building/build.py
 
+The parts of `build.py` are `building/make.py`, `building/shape.py` and `building/pack.py`. This page tells the functions of all 4 files.
+
 `build.py` builds the artifacts of the project into the scratch folder, and lists them in `package.txt`.
 It then composes the deliverable into the folder `dist`.
 With `--pack`, it also puts the deliverable into a zip file. With `--join`, it joins the zips of the targets of a part.

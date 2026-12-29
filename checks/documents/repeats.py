@@ -6,7 +6,9 @@ import re
 
 from checks.documents import prose
 from core import exceptions
-from core.shared import arguments, config_of, report
+from core.arguments import arguments
+from core.report import report
+from core.settings import config_of
 
 CITATION = re.compile(r'`[^`\n]*\.md`(?:,\s*\*[^*\n]+\*)?')
 PUNCTUATION = re.compile(r'[^a-z0-9]')
@@ -102,7 +104,3 @@ def main():
         faults += ['%s: %s' % (', '.join('%s:%d' % place for place in places), run)
                    for run, places in sorted(found, key=lambda item: item[1]) if not excused(places, listed)]
     report(faults + wrong + exceptions.stale(listed), len(documents), 'documents')
-
-
-if __name__ == '__main__':
-    main()

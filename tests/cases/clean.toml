@@ -1,8 +1,8 @@
 [[case]]
 name = "clean keeps the sources"
-run = ["{python}", "-c", "import os, pathlib, sys; sys.path.insert(0, sys.argv[1]); from building import clean; from core import shared; p = sys.argv[2]; shared.zig_folder = lambda zig: pathlib.Path(p, 'build/zig/1'); sys.argv[1:3] = ['--root', p]; clean.main(); print('\\n'.join(sorted(os.path.relpath(os.path.join(d, f), p).replace(os.sep, '/') for d, _, fs in os.walk(p) for f in fs)))", "{root}", "{case}/p"]
+run = ["{python}", "-c", "import os, pathlib, sys; sys.path.insert(0, sys.argv[1]); from building import clean; p = sys.argv[2]; clean.zig_folder = lambda zig: pathlib.Path(p, 'build/zig/1'); sys.argv[1:3] = ['--root', p]; clean.main(); print('\\n'.join(sorted(os.path.relpath(os.path.join(d, f), p).replace(os.sep, '/') for d, _, fs in os.walk(p) for f in fs)))", "{root}", "{case}/p"]
 claims = { status = 0, line = ["build/third_party/s/fetched.txt", "build/zig/1/zig", "build/zig/1.lock", ".toolchain/project.toml"], lacks = ["build/x/a.txt", "build/zig/2/zig", "p-x.zip"] }
-false = { run = ["{python}", "-c", "import os, pathlib, sys; sys.path.insert(0, sys.argv[1]); from building import clean; from core import shared; p = sys.argv[2]; shared.zig_folder = lambda zig: pathlib.Path(p, 'build/zig/1'); sys.argv[1:3] = ['--root', p]; clean.main(); print('\\n'.join(sorted(os.path.relpath(os.path.join(d, f), p).replace(os.sep, '/') for d, _, fs in os.walk(p) for f in fs)))", "{root}", "{case}/p", "--all"] }
+false = { run = ["{python}", "-c", "import os, pathlib, sys; sys.path.insert(0, sys.argv[1]); from building import clean; p = sys.argv[2]; clean.zig_folder = lambda zig: pathlib.Path(p, 'build/zig/1'); sys.argv[1:3] = ['--root', p]; clean.main(); print('\\n'.join(sorted(os.path.relpath(os.path.join(d, f), p).replace(os.sep, '/') for d, _, fs in os.walk(p) for f in fs)))", "{root}", "{case}/p", "--all"] }
 
 [case.files]
 "{case}/p/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n\n[[source]]\nname = \"s\"\nurl = \"s.zip\"\nsha256 = \"0\"\ninto = \"build/third_party/s\"\n"

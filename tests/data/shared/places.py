@@ -27,10 +27,10 @@ NEEDS = {'content': (CASES,), 'scope': (RUNTIME, TOOLS, *ALONE), 'reasons': (TOO
 PLACES = (CASES, RUNTIME, TOOLS, *ALONE, None)
 SAYS = ' names no file of the toolchain, so nothing checks it'
 SHARED = 'shared'
-CUTS = {'no-content': ('content', "    shared.own_places(root, [prefix + '**/*.toml'])\n", ''),
+CUTS = {'no-content': ('content', "    own_places(root, [prefix + '**/*.toml'])\n", ''),
         'no-scope': ('scope', "[*(top + '**/*' for top in BUILT[1:]), *FILES]", '[]'),
         'no-reasons': ('reasons', '    own_places(args.root, [TOOL])\n', ''),
-        'no-test': ('test', "    shared.own_places(root, [folder + '/**/*.toml'])\n", ''),
+        'no-test': ('test', "    own_places(root, [folder + '/**/*.toml'])\n", ''),
         'each-root': (SHARED, ' if HERE == Path(root).resolve() else []:', ':'),
         'any-file': (SHARED, "any('__pycache__' not in path.split('/') for path in files(root, [pattern]))", 'bool(files(root, [pattern]))')}
 

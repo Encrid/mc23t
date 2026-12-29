@@ -17,7 +17,11 @@ from pathlib import Path
 # A stand-in goes to each module that holds the name, since `from a import b` gives a module its own name b.
 
 FOLDERS = ('core', 'syntax', 'building', 'checks', 'testing')
-PARTS = {}
+PARTS = {'shared': ['core.report', 'core.places', 'core.memory', 'core.values', 'core.settings', 'core.git', 'core.files',
+                    'core.arguments', 'core.programs', 'core.text'],
+         'build': ['building.shape', 'building.make', 'building.pack', 'building.build'],
+         'rewrite': ['syntax.c.dump', 'building.dumps', 'testing.rewrite'],
+         'test': ['testing.placing', 'testing.process', 'testing.claims', 'testing.cases', 'testing.running', 'testing.test']}
 MARK = '# == %s ==\n'
 MARKED = re.compile(r'^# == ([\w.]+) ==\n', re.M)
 
@@ -160,9 +164,8 @@ class Tools(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         return View(self, tool, {name: sys.modules[name] for name in self.files if name in sys.modules})
 
     def line(self, tool):
-        # The statement that imports a tool of 1 file.
-        folder, _, name = self.parts(tool)[0].rpartition('.')
-        return 'from %s import %s' % (folder, name) if folder else 'import ' + name
+        # The statements that import the files of a tool.
+        return '\n'.join('from %s import %s' % one.rpartition('.')[::2] for one in self.parts(tool))
 
     def closure(self, *tools):
         # The files that these tools need, with their texts of now, at their places from the folder of the toolchain.
@@ -191,7 +194,7 @@ class View:
     # before a name that it imports.
     def __init__(self, tools, tool, loaded):
         self.__dict__.update(_tools=tools, _tool=tool, _loaded=loaded, _gone={},
-                             _modules=[loaded[name] for name in tools.parts(tool)])
+                             _modules=[loaded[name] for name in tools.parts(tool) if name in loaded])
 
     def _of(self, tool):
         return View(self._tools, tool, self._loaded)

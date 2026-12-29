@@ -4,7 +4,11 @@
 import re
 from pathlib import Path
 
-from core.shared import arguments, config_of, die, ours, report, this_target, variables
+from core.arguments import arguments
+from core.files import ours
+from core.report import die, report
+from core.settings import config_of
+from core.values import this_target, variables
 
 SPEC = r'%[-+ #0]*(?:\*|\d+)?(?:\.(?:\*|\d+))?(?:hh|h|ll|l|z|j|t)?[diouxXcsfgeEp]'
 TOKEN = re.compile(r'%%(?:hh|h|ll|l|z|j|t)?[diouxXcsfgeEp]|%%|' + SPEC)
@@ -78,7 +82,3 @@ def main():
     settings = config_of(args.root)
     check_messages(args.root, Path(variables(settings, args, args.target or this_target(settings['targets']),
                                              '')['out']))
-
-
-if __name__ == '__main__':
-    main()

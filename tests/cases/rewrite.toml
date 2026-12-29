@@ -1,6 +1,6 @@
 [[case]]
 name = "a syntax tree read in small parts keeps the nodes that a run reads"
-run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from testing import rewrite; rewrite.CHUNK = 100; [print(n['kind'], n.get('name'), n.get('loc', {}).get('_file'), len(n.get('inner', []))) for n in rewrite.parsed(sys.argv[2], Path('/r'))['inner']]", "{root}", "{case}/tree.json"]
+run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from syntax.c import dump; dump.CHUNK = 100; [print(n['kind'], n.get('name'), n.get('loc', {}).get('_file'), len(n.get('inner', []))) for n in dump.parsed(sys.argv[2], Path('/r'))['inner']]", "{root}", "{case}/tree.json"]
 claims = { status = 0, line = ["TypedefDecl __int128_t None 0", "FunctionDecl malloc /usr/include/stdlib.h 1", "FunctionDecl go /r/src/a.c 1", "VarDecl kept /r/src/a.c 0"], lacks = ["RecordDecl"] }
 
 [case.files]
@@ -27,7 +27,7 @@ claims = { status = 0, line = ["TypedefDecl __int128_t None 0", "FunctionDecl ma
 
 [[case]]
 name = "a syntax tree that ends too soon is not JSON"
-run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from testing import rewrite; rewrite.CHUNK = 100\ntry:\n    print(len(rewrite.parsed(sys.argv[2], Path('/r'))['inner']), 'nodes')\nexcept ValueError:\n    print('the tree ends too soon')", "{root}", "{case}/tree.json"]
+run = ["{python}", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from syntax.c import dump; dump.CHUNK = 100\ntry:\n    print(len(dump.parsed(sys.argv[2], Path('/r'))['inner']), 'nodes')\nexcept ValueError:\n    print('the tree ends too soon')", "{root}", "{case}/tree.json"]
 claims = { status = 0, line = ["the tree ends too soon"] }
 
 [case.files]

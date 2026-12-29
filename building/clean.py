@@ -7,8 +7,10 @@ import stat
 import sys
 from pathlib import Path
 
-from core import shared
-from core.shared import arguments, die, located
+from core.arguments import arguments
+from core.report import die
+from core.settings import config_of, zig_folder
+from core.values import located, this_target, variables
 
 
 def writable(func, path, _):
@@ -35,21 +37,17 @@ def removed(folder, kept):
 
 def main():
     args = arguments(everything='--all')
-    config = shared.config_of(args.root)
-    target = args.target or shared.this_target(config['targets']) or die('no target runs here: name one')
-    values = shared.variables(config, args, target, '')
+    config = config_of(args.root)
+    target = args.target or this_target(config['targets']) or die('no target runs here: name one')
+    values = variables(config, args, target, '')
     build = Path(values['build'])
     if not build.is_dir():
         return print('nothing to clean: %s is not there' % build.as_posix())
     if args.everything:
         scrub(build)
     else:
-        zig = shared.zig_folder(config['zig']).resolve()
+        zig = zig_folder(config['zig']).resolve()
         kept = {zig, zig.with_name(zig.name + '.lock')}
         kept |= {located(source['into'], values).resolve() for source in config.get('source', [])}
         removed(build, kept)
     print('cleaned %s' % build.as_posix())
-
-
-if __name__ == '__main__':
-    main()

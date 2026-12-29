@@ -163,7 +163,3 @@ def main():
         done = threading.Event()
         threading.Thread(target=lambda: (sys.stdin.readline(), done.set()), daemon=True).start()
         done.wait(float(sys.argv[2]))
-
-
-if __name__ == '__main__':
-    main()

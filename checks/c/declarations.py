@@ -1,0 +1,176 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+import re
+
+from checks.c.limits import FUNCTION_TYPES, LIMITS
+from core.text import split_top
+from syntax.c.source import (ASSIGNS, BLOCK_TYPE, DECLARES, KEYWORDS, LABELS, QUALIFIER, SNAKE, UPPER, closing,
+                             constant_in, parameters)
+
+ENUM = re.compile(r'\benum\b[^{};()]*\{([^{}]*)\}')
+CHAIN = re.compile(r'(?:->\s*\w+\s*(?:\[[^\]]*\]\s*)*){3}')
+HIDDEN = re.compile(r'\btypedef\b[^;(){}]*\*\s*\w+\s*;')
+
+
+def check_enums(src):
+    for m in ENUM.finditer(src.code):
+        items = [item for item in m.group(1).split(',') if item.strip()]
+        valued = [ASSIGNS.search(item) is not None for item in items]
+        if any(valued) and not all(valued) and valued != [True] + [False] * (len(items) - 1):
+            src.say('V5', src.line_of(m.start()), 'only some elements of the enumeration have a value')
+
+
+def check_hidden(src):
+    for m in HIDDEN.finditer(src.code):
+        src.say('V4', src.line_of(m.start()), 'a type hides a pointer')
+    for m in CHAIN.finditer(src.code):
+        src.say('V4', src.line_of(m.start()), 'more than 2 levels of dereference in one expression')
+
+
+def check_kind(src, line, text, bare, declared):
+    in_header = src.path.endswith('.h')
+    if bare.startswith('typedef'):
+        last = re.search(r'(\w+)\s*(?:\[[^\]]*\])?\Z', bare)
+        name = last if '{' in bare else re.search(r'\(\s*\*\s*(\w+)\s*\)\s*\(', bare) or last
+        if name and not name.group(1).endswith('_t'):
+            src.say('V1', line, "the type '%s' does not end with _t" % name.group(1))
+        if not in_header:
+            src.say('H1', line, 'a type is declared in a source file')
+    elif re.match(r'(?:(?:%s)\s+)*(?:struct|enum|union)\b[^=(]*\{' % QUALIFIER, bare):
+        if not in_header:
+            src.say('H1', line, 'a type is declared in a source file')
+        start = bare.index('{')
+        rest = bare[closing(bare, start) + 1:].strip()
+        if rest:
+            kind = re.sub(r'\b(?:struct|enum|union)\b(?:\s+\w+)?\s*\Z', 'int ', bare[:start])
+            check_variables(src, line, kind + rest, in_header)
+    elif re.match(r'(?:struct|enum|union)\s+\w+\Z', bare):
+        if not in_header:
+            src.say('H1', line, 'a type is declared in a source file')
+    elif re.match(r'static_assert\b', bare) or re.match(r'[A-Z_][A-Z0-9_]*\s*\(', bare):
+        pass
+    elif re.search(r'\)\s*\Z', bare) and not ASSIGNS.search(bare):
+        if not in_header:
+            src.say('H1', line, 'a function is declared in a source file')
+        check_result(src, line, text, None)
+    elif DECLARES.match(bare):
+        check_global(src, line, bare, declared)
+
+
+def check_global(src, line, bare, declared):
+    in_header = src.path.endswith('.h')
+    check_variables(src, line, bare, in_header)
+    outside = re.search(r'\b(?:static|extern)\b', bare.split('=')[0])
+    named = DECLARES.match(bare)
+    if not in_header and not outside and named.group('name') not in declared:
+        src.say('G5', line, "'%s' is used in this file alone, and is not static" % named.group('name'))
+
+
+def check_tags(src, line, bare):
+    for m in re.finditer(r'\b(?:struct|union|enum)\s+([A-Za-z_]\w*)', bare):
+        if not SNAKE.match(m.group(1)):
+            src.say('V1', line, "the tag '%s' is not in snake_case" % m.group(1))
+    for m in re.finditer(r'\b(?:struct|union)\b[^{;]*\{', bare):
+        for field in split_top(bare[m.end():closing(bare, m.end() - 1)], ';'):
+            named = re.search(r'([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?::\s*\d+\s*)?\Z', field.strip())
+            if named and '{' not in field and not SNAKE.match(named.group(1)):
+                src.say('V1', line, "the field '%s' is not in snake_case" % named.group(1))
+    for m in re.finditer(r'\benum\b[^{;]*\{([^}]*)\}', bare):
+        for item in m.group(1).split(','):
+            name = item.split('=')[0].strip()
+            if name and not UPPER.match(name):
+                src.say('V1', line, "'%s', of an enum, is not in UPPER_CASE" % name)
+
+
+def check_prototypes(src, statements):
+    code = src.code
+    for m in re.finditer(r'\(\s*\*\s*(?:(?:const|volatile)\s+)*\w+\s*\)\s*\(([^()]*)\)', code):
+        check_parameters(src, src.line_of(m.start()), m.group(1), None)
+    for begun, end in statements:
+        labels = LABELS.search(code, begun, end)
+        text = code[begun:labels.start() if labels else end]
+        foreign = bool(labels and re.search(r'\b__asm', labels.group()))
+        m = re.search(r'\b([A-Za-z_]\w*)\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*\Z', text)
+        if m and not ASSIGNS.search(text) and not re.match(r'\s*(?:typedef|static_assert)\b', text) \
+                and m.group(1) not in KEYWORDS and not UPPER.match(m.group(1)):
+            check_parameters(src, src.line_of(begun + m.start()), m.group(2), m.group(1), foreign)
+            if not SNAKE.match(m.group(1)) and not foreign:
+                src.say('F2', src.line_of(begun + m.start()), "the function '%s' is not in snake_case" % m.group(1))
+
+
+def check_defined(src, functions, declared):
+    in_header = src.path.endswith('.h')
+    for f in functions:
+        static = re.search(r'\bstatic\b', f.prefix)
+        exported = re.search(r'\b\w*(?:EXPORT|_API)\b|\bdllexport\b|\bvisibility\b', f.prefix) or f.macro
+        if in_header and not re.search(r'\bstatic\s+inline\b|\binline\s+static\b', f.prefix):
+            src.say('H1', src.line_of(f.start), "'%s' is defined in a header and is not static inline" % f.name, f.name)
+        if not in_header and re.search(r'\binline\b', f.prefix):
+            src.say('H1', src.line_of(f.start), "'%s' is static inline in a source file" % f.name, f.name)
+        if static and not f.macro:
+            check_result(src, src.line_of(f.start), f.prefix + '(' + f.params + ')', f.name)
+        if not in_header and not static and not exported and f.name != 'main' and f.name not in declared:
+            src.say('G5', src.line_of(f.start), "'%s' is used in this file alone, and is not static" % f.name, f.name)
+        for m in [] if in_header else BLOCK_TYPE.finditer(src.code, f.open_at, f.close_at):
+            src.say('H1', src.line_of(m.start()), 'a type is declared in a source file', f.name)
+
+
+def check_outside(src, statements, functions, declared):
+    code = src.code
+    for begun, end in statements:
+        text = ' '.join(code[begun:end].split())
+        line = src.line_of(begun + len(code[begun:end]) - len(code[begun:end].lstrip()))
+        if text:
+            bare = re.sub(r'\[\[[^\]]*\]\]\s*', '', text)
+            check_kind(src, line, text, bare, declared)
+            check_tags(src, line, bare)
+    check_prototypes(src, statements)
+    check_defined(src, functions, declared)
+
+
+def check_variables(src, line, text, in_header):
+    first = DECLARES.match(text)
+    prefix = re.split(r'[*(]', text[:first.start('name')], maxsplit=1)[0] if first else ''
+    for k, piece in enumerate(split_top(text, ',')):
+        declared = DECLARES.match(prefix + piece if k else piece)
+        if not declared:
+            continue
+        name = declared.group('name')
+        if in_header and ASSIGNS.search(piece) and not re.search(r'\bconstexpr\b', prefix):
+            src.say('H1', line, "'%s' is defined in a header and is not constexpr" % name)
+        if not constant_in(declared):
+            src.say('G4', line, "'%s' is a global variable that is not constant" % name)
+        elif not UPPER.match(name):
+            src.say('V1', line, "the global constant '%s' is not in UPPER_CASE" % name)
+
+
+def check_parameters(src, line, params, name, foreign=False):
+    count = parameters(params)
+    if count < 0:
+        src.say('F5', line, 'a function that takes nothing takes void', name)
+    elif count > LIMITS['arguments'] and not foreign:
+        src.say('F5', line, '%d arguments, and %d is the most' % (count, LIMITS['arguments']), name)
+    for piece in split_top(params, ',') if count > 0 else []:
+        piece = re.sub(r'\[\[[^\]]*\]\]|\[[^\]]*\]', '', piece).strip()
+        pointer = re.search(r'\(\s*\*\s*(?:(?:const|volatile)\s+)*(\w+)\s*\)', piece)
+        words = re.findall(r'[A-Za-z_]\w*', piece)
+        own = pointer.group(1) if pointer else words[-1] if len(words) > 1 else None
+        kind = [word for word in words if word not in ('const', 'volatile')][:1]
+        if not foreign and (pointer or (kind and kind[0] in FUNCTION_TYPES)):
+            src.say('V4', line, "the parameter '%s' is a pointer to a function" % own, name)
+        if own and not SNAKE.match(own) and own not in KEYWORDS:
+            src.say('V1', line, "the parameter '%s' is not in snake_case" % own, name)
+        if re.match(r'(?:(?:const|volatile)\s+)*struct\s+\w+(?:\s+\w+)?\s*\Z', piece):
+            src.say('F5', line, "the structure '%s' is a copy: give it through a pointer" % piece, name)
+
+
+def check_result(src, line, text, function):
+    bare = re.sub(r'\[\[[^\]]*\]\]', '', text)
+    named = re.search(r'([A-Za-z_]\w*)\s*\(', bare)
+    if not named or named.group(1) == 'main' or re.match(r'\(\s*\*', bare[named.end() - 1:]) or LABELS.search(text):
+        return
+    head = re.sub(r'\b(?:static|inline|extern|const|volatile|constexpr)\b', '', bare[:named.start()])
+    if head.split() == ['void'] or re.search(r'\bnodiscard\b', text):
+        return
+    src.say('F7', line, "'%s' returns a value and is not [[nodiscard]]" % named.group(1), function or named.group(1))

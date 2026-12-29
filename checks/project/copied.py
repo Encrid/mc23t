@@ -4,7 +4,9 @@
 import ast
 import hashlib
 
-from core.shared import arguments, config_of, die, report
+from core.arguments import arguments
+from core.report import die, report
+from core.settings import config_of
 
 WRITE = '[copied] %s: write the hash of the file, or a table with the hash of each name'
 GONE = '%s is not there, and [copied] lists it'
@@ -108,7 +110,3 @@ def main():
     count = sum(len(listed) if isinstance(listed, dict) else 1 for listed in table.values())
     report([fault for name, listed in sorted(table.items()) for fault in copy_faults(args.root, name, listed)], count,
            'copied parts')
-
-
-if __name__ == '__main__':
-    main()

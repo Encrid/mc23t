@@ -1,6 +1,6 @@
 # tests/cases/shared.toml
 
-The group `shared` checks `core/shared.py`, with the parts of `build.py` and `layout.py` that use the settings of one machine.
+The group `shared` checks `core`, with the parts of `build.py` and `layout.py` that use the settings of one machine.
 Each case is a rule case and a table: `tests/data/shared/rules.py <root> <seeds> <case>`.
 
 ```sh

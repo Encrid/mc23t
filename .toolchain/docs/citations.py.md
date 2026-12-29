@@ -15,7 +15,7 @@ python project.py citations [--root <folder>]
 2. Each citation names a document of the project, and a heading of that document.
 3. Each reference names a heading of its own document.
 
-A path is a code span that holds only folders and the name of a file, with `/` between them, for example `core/shared.py`.
+A path is a code span that holds only folders and the name of a file, with `/` between them, for example `core/places.py`.
 The name of the file has an extension.
 
 The first folder is a folder of the layout: `.github`, `.toolchain`, `docs`, `include`, `src`, `tests`, `third_party` or `tools`.

@@ -8,7 +8,10 @@ import shutil
 import subprocess
 import tomllib
 
-from core.shared import arguments, config_of, files, own_places, report
+from core.arguments import arguments
+from core.files import files, own_places
+from core.report import report
+from core.settings import config_of
 
 KINDS = ('message', 'format', 'wire', 'code', 'whole')
 RULE, SEEDED, BARE = ('rule',), ('seeded',), ('whole',)
@@ -157,7 +160,3 @@ def main():
     faults += row_faults([(path, row['name'], reason_of(case, row, case.get('rows', [case]))) for path, case, row
                           in rows], stated)
     report(faults + (raised(args.root, args.commits) if args.commits else []), len(rows), 'rows')
-
-
-if __name__ == '__main__':
-    main()

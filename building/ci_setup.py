@@ -3,7 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import sys
 
-from core.shared import arguments, config_of, die, expand, this_target
+from core.arguments import arguments
+from core.report import die
+from core.settings import config_of
+from core.values import expand, this_target
 
 
 def installs(needs, system, declared):
@@ -89,7 +92,3 @@ def main():
         if need not in declared:
             die('[ci] needs: %s is not a need: %s' % (need, ' '.join(sorted(declared))))
     sys.stdout.buffer.write(''.join(line + '\n' for line in commands(needs, machine, settings)).encode('utf-8'))
-
-
-if __name__ == '__main__':
-    main()
