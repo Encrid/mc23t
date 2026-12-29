@@ -20,12 +20,12 @@ rows = [
 
 [[case]]
 name = "a dependency, taken"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "pinned=sample"]
+run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "pinned=sample"]
 claims = { status = 0, line = ["taken: sample, package sample", "taken: pinned, package pinned"], files = { "{case}/out/taken/sample/greeting.txt" = "hello from a dependency", "{case}/out/taken/pinned/greeting.txt" = "hello from a dependency" } }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "pinned=sample", "--set", "sample=tampered"] }
+false = { run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "pinned=sample", "--set", "sample=tampered"] }
 
 [[case]]
 name = "a dependency that is made first"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out"]
 claims = { status = 0, line = ["taken: made, package sample"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "made=other"] }
+false = { run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/.toolchain/tests/data/dependencies", "--out", "{case}/out", "--set", "made=other"] }

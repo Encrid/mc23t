@@ -1,9 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-import functools
-import importlib.abc
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -11,9 +8,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
-LY = '.toolchain/tools/layout.py'
+LY = 'layout'
 CUTS = {'no-needed': (LY, "    found = ['%s: the layout needs this file' % path for path in needed + readmes "
                       "if path not in paths]", '    found = []'),
         'no-without': (LY, "    off = {path for name in check.get('without', []) for path in SWITCHED.get(name, ())}",
@@ -40,7 +38,7 @@ CUTS = {'no-needed': (LY, "    found = ['%s: the layout needs this file' % path 
         'no-orphan': (LY, 'if re.fullmatch(DOCUMENT, path) and path not in described]', 'if False]'),
         'no-first': (LY, "split('\\n')[0] != '# ' + described[mirror]:",
                      "split('\\n')[0] != '# ' + described[mirror] and False:"),
-        'no-gitkeep': ('.toolchain/tools/shared.py', " or path.endswith('/.gitkeep'):", ':')}
+        'no-gitkeep': ('shared', " or path.endswith('/.gitkeep'):", ':')}
 TARGETS = '[project]\nname = "p"\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", ' \
           '"x86_64-windows-gnu", "aarch64-windows-gnu"]\n'
 WORKFLOWS = tuple('.github/workflows/%s.yml' % name for name in ('ci', 'release', 'cla', 'warm', 'pull_request'))
@@ -76,42 +74,6 @@ def bit(draw, size):
 
 def pick(draw, items):
     return items[bit(draw, len(items))]
-
-
-class Tools(importlib.abc.MetaPathFinder, importlib.abc.Loader):
-    def __init__(self, folder):
-        self.folder, self.texts = folder, {}
-
-    def find_spec(self, name, path, target=None):
-        file = self.folder / (name + '.py')
-        return importlib.util.spec_from_loader(name, self, origin=str(file)) if file.is_file() else None
-
-    def create_module(self, spec):
-        return None
-
-    def exec_module(self, module):
-        file = self.folder / (module.__name__ + '.py')
-        module.__file__ = str(file)
-        text = self.texts.get(file.name) or file.read_text(encoding='utf-8')
-        exec(compiled(text, str(file)), module.__dict__)
-
-
-@functools.cache
-def compiled(text, name):
-    return compile(text, name, 'exec')
-
-
-def loaded(root, finder, mode):
-    for name in [name for name in sys.modules if (finder.folder / (name + '.py')).is_file()]:
-        del sys.modules[name]
-    finder.texts = {}
-    if mode in CUTS:
-        where, old, new = CUTS[mode]
-        text = (root / where).read_text(encoding='utf-8')
-        if old not in text:
-            print('the cut %s finds no text of %s to change' % (mode, where))
-        finder.texts[Path(where).name] = text.replace(old, new)
-    return __import__('layout')
 
 
 def stopped(call, *args):
@@ -446,8 +408,7 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     work = work.resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, given, kept, cut = Tools(root / '.toolchain' / 'tools'), {}, {}, None
-    sys.meta_path.insert(0, finder)
+    finder, given, kept, cut = toolset.Tools(root), {}, {}, None
     rules = {'needs': needs, 'allowed': allowed, 'names': names, 'made': made, 'mirror': mirrors}
     for number, line in enumerate(sys.stdin, 1):
         group, _, mode = line.strip().partition(' ')
@@ -455,7 +416,8 @@ def main():
         key = (group, mode if mode in CUTS else '')
         if key not in kept:
             if key[1] != cut:
-                layout, cut = loaded(root, finder, key[1]), key[1]
+                finder.cut(key[1], CUTS)
+                layout, cut = finder.view('layout'), key[1]
             reach, failed, faults = rules[group](layout, given, seeds, work)
             lines = ['the forced %s: %s' % (group, fault) for fault in faults or []]
             lines += ['the reach of %s: %d' % (kind, reach[kind]) for kind in sorted(reach)]

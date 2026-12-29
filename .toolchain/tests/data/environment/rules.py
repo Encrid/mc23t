@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 OWN = '.toolchain/env_exempt.toml'
@@ -491,11 +492,8 @@ def listed(text, module, tree, plain):
     return LISTED[segment]
 
 
-def checked(text, tools, seeds, fixtures, stop):
-    space = {'__name__': 'environment', '__file__': str(tools / 'environment.py')}
-    exec(compile(text, str(tools / 'environment.py'), 'exec'), space)
-    module = type(sys)('environment')
-    module.__dict__.update(space)
+def checked(text, finder, seeds, fixtures, stop):
+    module = finder.loaded('environment', text)
     (tree, plain, reach), made = fixtures
     reach = collections.Counter(reach)
     failed, forced = scanned(module, seeds, reach, stop), 0
@@ -520,11 +518,9 @@ def checked(text, tools, seeds, fixtures, stop):
 def main():
     root, seeds_file, work = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     seeds = [int(one) for one in seeds_file.read_text(encoding='utf-8').split()]
-    tools = (root / '.toolchain' / 'tools').resolve()
-    sys.path.insert(0, str(tools))
-    source, said = (tools / 'environment.py').read_text(encoding='utf-8'), {}
+    finder = toolset.Tools(root)
+    source, said = finder.text('environment'), {}
     fixtures = (listing_made(work), main_made(work))
-    __import__('shared')
     for number, line in enumerate(sys.stdin, 1):
         mode, text = line.strip(), source
         print('row %d:' % number)
@@ -536,7 +532,7 @@ def main():
         if text not in said:
             with contextlib.redirect_stdout(io.StringIO()) as kept:
                 try:
-                    checked(text, tools, seeds, fixtures, mode != 'kept')
+                    checked(text, finder, seeds, fixtures, mode != 'kept')
                 except (Exception, SystemExit) as error:
                     print('the rule stops: %s: %s' % (type(error).__name__, error))
             said[text] = kept.getvalue()

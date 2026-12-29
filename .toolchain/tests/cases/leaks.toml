@@ -57,25 +57,25 @@ rows = [
 
 [[case]]
 name = "each case of held, with its kinds, places, pairs, test sources and exemptions, gives back what it takes or gets the line of its fault"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks"]
 claims = { status = 1, line = ["two: as written", "leaks: kept keeps 1 memory", "leaks: zero calls realloc with 0 bytes", "leaks: foreign gives back 1 memory that it did not take", "leaks: boxed keeps 1 box_open", "leaks: helped keeps 1 memory", "leaks: handled keeps 1 handle_open", "leaks: copylost keeps 1 memory", "leaks: sheetlost keeps 1 part", "leaks: pointerkept keeps 1 open_thing", "leaks: keeps keeps 1 memory", "leaks: 27 cases, 16 give back what they take, 1 exempt"], lacks = ["leaks: stub keeps", "excuses nothing"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "kept"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/leaks/held", "--out", "{case}/out", "--leaks", "-k", "kept"] }
 
 [[case]]
 name = "a closed library gives its counts"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/opened", "--out", "{case}/out", "--leaks"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/leaks/opened", "--out", "{case}/out", "--leaks"]
 claims = { status = 1, line = ["leaks: kept keeps 1 memory", "leaks: 2 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/opened", "--out", "{case}/out", "--leaks", "-k", "dropped"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/leaks/opened", "--out", "{case}/out", "--leaks", "-k", "dropped"] }
 
 [[case]]
 name = "the tree of a source gets the flags of its kind"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/flagged", "--out", "{case}/out", "--leaks"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/leaks/flagged", "--out", "{case}/out", "--leaks"]
 claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/leaks/flagged", "--out", "{case}/out", "--leaks", "--set", "side=none"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/leaks/flagged", "--out", "{case}/out", "--leaks", "--set", "side=none"] }
 
 [[case]]
 name = "the phases of the leaks pass"
-run = ["{python}", "-I", "{root}/.toolchain/tests/data/leaks/phases.py", "{root}/.toolchain/tools", "{case}"]
+run = ["{python}", "-I", "{root}/.toolchain/tests/data/leaks/phases.py", "{root}", "{case}"]
 claims = { status = 0 }
 rows = [
     { name = "the leaks pass says the time of each phase, in order", in = "as is", claims = { matches = ['the leaks pass: the preparation took [0-9]+\.[0-9] s\nthe leaks pass: the trees took [0-9]+\.[0-9] s\nthe leaks pass: the rewrite took [0-9]+\.[0-9] s\nthe leaks pass: the build of the counted tree took [0-9]+\.[0-9] s\nthe leaks pass: the cases took [0-9]+\.[0-9] s\nthe leaks pass: the report took [0-9]+\.[0-9] s'] }, false = "cut" },

@@ -4,7 +4,7 @@
 The workflows `ci` and `release` write these commands to a file, and run the file with `bash`, before the step `Fetch`:
 
 ```sh
-python .toolchain/tools/ci_setup.py --target <target> > "$RUNNER_TEMP/runner.sh"
+python project.py ci_setup --target <target> > "$RUNNER_TEMP/runner.sh"
 bash -e "$RUNNER_TEMP/runner.sh"
 ```
 

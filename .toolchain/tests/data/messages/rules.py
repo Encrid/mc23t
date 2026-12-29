@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 WRITERS = ('say', 'warn', 'note')
@@ -257,24 +258,20 @@ def fault(space, case, want):
 
 
 @functools.cache
-def compiled(tools, mode):
-    text = (tools / 'messages.py').read_text(encoding='utf-8')
+def compiled(finder, mode):
+    text = finder.text('messages')
     if mode in CUTS:
         old, new = CUTS[mode]
         if old not in text:
             print('the cut %s finds no text of messages.py to change' % mode)
         text = text.replace(old, new)
-    space = {'__name__': 'messages'}
-    exec(compile(text, str(tools / 'messages.py'), 'exec'), space)
-    return space
+    return finder.loaded('messages', text)
 
 
 def main():
     root, seeds = Path(sys.argv[1]), Path(sys.argv[2])
     seeds = [int(one) for one in seeds.read_text(encoding='utf-8').split()]
-    tools = (root / '.toolchain' / 'tools').resolve()
-    sys.path.insert(0, str(tools))
-    __import__('shared')
+    finder = toolset.Tools(root)
     made, reach = [], {}
     for seed in seeds:
         draw = drawn(seed)
@@ -289,7 +286,7 @@ def main():
         if mode not in answers:
             held = io.TextIOWrapper(io.BytesIO(), encoding='utf-8')
             with contextlib.redirect_stdout(held):
-                answer(compiled(tools, mode), made, reach, seeds)
+                answer(compiled(finder, mode), made, reach, seeds)
             held.flush()
             answers[mode] = held.buffer.getvalue().decode('utf-8')
         print('row %d:' % number)

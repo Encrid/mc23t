@@ -15,10 +15,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import toolset
 import digests
 import guard
 
-REWRITE, SCAN = '.toolchain/tools/rewrite.py', '.toolchain/tools/scan.py'
+REWRITE, SCAN = 'rewrite', 'scan'
 SAID = ('src/a.c:3:1: error: no type', 'error: FileNotFound', 'lib/a.h:9:2: error: FileNotFound', 'src/a.c:4:2: note: here',
         'src/b.c:1:7: error: no name', 'zig: a warning', '')
 WORDS = ('NDEBUG', 'UNICODE', '_WIN32', 'a1', 'x', 'NOMINMAX', 'Z_9')
@@ -43,7 +44,6 @@ CUTS = {'no-bad': (REWRITE, '        top.replace(bad)\n', ''),
         'new-goes': (SCAN, '        if old != kept:', '        if True:'),
         'old-stops': (SCAN, 'suppress(OSError):\n                old', 'suppress(KeyError):\n                old'),
         'no-libc': (SCAN, "(lib / 'include', lib / 'libc' / 'include')", "(lib / 'include',)")}
-rules.CUTS = CUTS
 
 
 def tree_of(draw):
@@ -213,8 +213,7 @@ def run_mode(tools, rule, made, work):
 def main():
     root, work, rule = Path(sys.argv[1]), Path(sys.argv[3]).resolve(), sys.argv[4]
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, told, made = rules.Tools(root / '.toolchain' / 'tools'), {}, []
-    sys.meta_path.insert(0, finder)
+    finder, told, made = toolset.Tools(root), {}, []
     for seed in seeds:
         draw = rules.drawn(seed)
         made.append((seed, [(dump if rule == 'trees' else headers)(draw) for _ in range(40)]))
@@ -222,8 +221,8 @@ def main():
         mode, out = line.strip(), io.StringIO()
         print('row %d:' % number)
         if mode not in told:
-            rules.loaded(root, finder, mode)
-            tools = {name: __import__(name) for name in ('rewrite', 'scan')}
+            finder.cut(mode, CUTS)
+            tools = {name: finder.view(name) for name in ('rewrite', 'scan')}
             with contextlib.redirect_stdout(out):
                 run_mode(tools, rule, made, work / mode)
             told[mode] = out.getvalue()

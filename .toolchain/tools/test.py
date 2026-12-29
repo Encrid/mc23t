@@ -354,6 +354,19 @@ def script_stop(running, text):
     die(text)
 
 
+def removals_of(running, step, values):
+    landing = {located(path, values).resolve() for path in step.get('put', {})}
+    gone = {}
+    for path in step.get('remove', []):
+        gone.setdefault(located(path, values).resolve(), located(path, values))
+    for whole, path in gone.items():
+        if whole not in landing and not path.exists():
+            script_stop(running, 'the script removes %s, and it does not exist' % path.as_posix())
+        if whole not in landing and not path.is_file():
+            script_stop(running, 'the script removes %s, and it is not a file' % path.as_posix())
+    return list(gone.values())
+
+
 def scripted(running, script, outputs, values):
     for step in script:
         if 'wait' in step and not waited(running, expand(step['wait'], values)):
@@ -365,14 +378,13 @@ def scripted(running, script, outputs, values):
                 script_stop(running, 'the script puts %s, and it does not exist' % source.as_posix())
             if not source.is_file():
                 script_stop(running, 'the script puts %s, and it is not a file' % source.as_posix())
+        gone = removals_of(running, step, values)
         for spare, _, source in spares:
             shutil.copy(source, spare)
         for spare, path, _ in reversed(spares):
             renamed(spare, located(path, values))
-        for path in step.get('remove', []):
-            if not located(path, values).exists():
-                script_stop(running, 'the script removes %s, and it does not exist' % located(path, values).as_posix())
-            located(path, values).unlink()
+        for path in gone:
+            path.unlink()
         if 'type' in step:
             type_text(running, expand(step['type'], values) + '\n')
         if 'close' in step:

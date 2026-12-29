@@ -3,10 +3,10 @@
 `commits.py` checks the messages of the commits, as `docs/contributing/commits.md` tells.
 
 ```sh
-python .toolchain/tools/commits.py [--root <folder>] [--commits <range>]
-python .toolchain/tools/commits.py [--root <folder>] --event <file>
-python .toolchain/tools/commits.py [--root <folder>] --message <file>
-python .toolchain/tools/commits.py [--root <folder>] --hook <file>
+python project.py commits [--root <folder>] [--commits <range>]
+python project.py commits [--root <folder>] --event <file>
+python project.py commits [--root <folder>] --message <file>
+python project.py commits [--root <folder>] --hook <file>
 ```
 
 With `--commits <range>`, `commits.py` checks each commit that `git log <range>` gives, also each merge commit.
@@ -15,7 +15,7 @@ The workflow `ci` gives the range of the pull request.
 With `--event <file>`, `commits.py` checks the pull request of the event of GitHub in `<file>`, as *The pull request* tells.
 
 With `--message <file>` or `--hook <file>`, `commits.py` checks the message in `<file>`, before git makes the commit.
-The hook `commit-msg` of `fetch` gives `--hook`, or `--message` to an old `commits.py`: `.toolchain/docs/fetch.py.md`, *The hook*.
+The hook `commit-msg` of `fetch` gives `--hook`: `.toolchain/docs/fetch.py.md`, *The hook*.
 `message_of` reads the text that git records, as *The message of the hook* tells. The faults have no name of a commit.
 
 Without `--commits`, `commits.py` checks the commits of the branch, when `shared.repository` gives true and the repository has a commit.
@@ -58,7 +58,7 @@ git removes these lines only when it cleans the message as `strip`. `commit.clea
   With `scissors`, git keeps only the lines before the line of the scissors.
 - No value: git strips when it edits the message, and keeps the lines of `-m`, `-F` and `--no-edit`.
 
-With no value, the hook reads `GIT_EDITOR`. The hook of `fetch` runs `commits.py --hook <file>`, so `commits.py` knows that git runs it.
+With no value, the hook reads `GIT_EDITOR`. The hook of `fetch` gives `--hook <file>`, so `commits.py` knows that git runs it.
 git gives the hook `GIT_EDITOR` with the value `:` when it does not edit the message, also when the user exported another `GIT_EDITOR`.
 With another value, or with no `GIT_EDITOR`, git edits the message, and the hook takes the lines.
 git leaves `GIT_EDITOR` unset when the editor comes from `core.editor`, `VISUAL`, `EDITOR` or its default.

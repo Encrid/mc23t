@@ -6,10 +6,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 import rules
 
-TOOL, CHECK = '.toolchain/tools/public_names.py', '.toolchain/tools/check.py'
+TOOL, CHECK = 'public_names', 'check'
 FUNCTION = r"re.findall(r'^(?!typedef\b)[A-Za-z_][^;{}()#=\n]*?\b(\w+)\s*\(', text, re.M)"
 CUTS = {'part-of-word': (TOOL, r"r'(?<!\w)%s(?!\w)'", "r'%s'"),
         'no-pointer': (TOOL, r"\(\s*\*\s*(\w+)\s*\)|", '()'),
@@ -147,8 +147,8 @@ def project(draw, number):
             reached.append('a file that is no public header')
     faults = ['%s: %s is not in %s' % one for path in sorted(HEADERS) for one in faults if one[0] == path]
     reached.append('a project with %s' % ('faults' if faults else 'no fault'))
-    return files, checks.reported(faults, count), reached
+    return files, frame.reported(faults, count), reached
 
 
 if __name__ == '__main__':
-    checks.main('public_names', project, CUTS)
+    frame.main('public_names', project, CUTS)

@@ -6,10 +6,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 import rules
 
-TOOL, CHECK = '.toolchain/tools/prose.py', '.toolchain/tools/check.py'
+TOOL, CHECK = 'prose', 'check'
 CUTS = {'any-sentence': (TOOL, 'if words > most:', 'if words > most and kind == "step":'),
         'any-step': (TOOL, "limits['step'] if kind == 'step' else limits['sentence']", "limits['sentence']"),
         'one-more': (TOOL, 'if words > most:', 'if words > most + 1:'),
@@ -198,8 +198,8 @@ def project(draw, number):
     lines = ['.toolchain/project.toml: write the name of the project in [project] name'] * unnamed
     lines += ['%s:%d: %s' % one for one in sorted(faults)]
     reached.append('a project with %s' % ('faults' if lines else 'no fault'))
-    return files, checks.reported(lines, sum(path.endswith('.md') and path != 'notes/d.md' for path in files)), reached
+    return files, frame.reported(lines, sum(path.endswith('.md') and path != 'notes/d.md' for path in files)), reached
 
 
 if __name__ == '__main__':
-    checks.main('prose', project, CUTS)
+    frame.main('prose', project, CUTS)

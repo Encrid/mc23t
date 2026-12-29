@@ -64,19 +64,17 @@ After a push, CI runs `commits.py` on the commits: `.toolchain/docs/commits.py.m
 A folder of `core.hooksPath` outside it can be a folder that each repository of the machine uses. Then a commit in a clone that never ran `project.py fetch` would run the `commits.py` of that clone.
 Thus `hooked` writes no hook there: `the hook commit-msg is not written: core.hooksPath names a folder outside the repository, and each repository that uses that folder would run it`.
 
-The hook runs `.toolchain/tools/commits.py --hook <file>` of the worktree that makes the commit, with the Python that ran `fetch`, and with `-E -s`.
-The hook looks for the text `'--hook'` in that `commits.py`: the name of the argument in quotes.
-With no such text but with `--message`, as on an old branch, the hook runs `--message <file>`.
-Other text that holds `--hook`, such as a message, does not count.
+The hook runs `project.py message <file>` of the worktree that makes the commit, with the Python that ran `fetch`, and with `-E -s`.
+That command gives `--hook <file>` to `commits.py`.
+The hook looks for the text `'message'` in that `project.py`: the name of the command in quotes. Other text that holds the word does not count.
 
-`-E` and `-s` keep the variables and the site of the user out of Python. `-I` would also take the folder of `commits.py` out of the path, and `commits.py` needs it for its imports.
+`-E` and `-s` keep the variables and the site of the user out of Python.
 With `--hook`, `commits.py` reads `GIT_EDITOR` as git gives it: `.toolchain/docs/commits.py.md`, *The message of the hook*.
 The hook runs no other file, and it needs no network. `shlex.quote` quotes the path of Python.
 
 | Case | The hook |
 | --- | --- |
-| The worktree has no `.toolchain/tools/commits.py`. | Passes, and writes `commit message not checked: the worktree has no .toolchain/tools/commits.py`. |
-| That `commits.py` has no `--message`, for example on an old branch. | Passes, and writes `commit message not checked: the commits.py of the worktree has no --message`. |
+| The worktree has no `project.py` with the command `message`, for example on an old branch. | Passes, and writes `commit message not checked: the worktree has no project.py with the command message`. |
 | The Python of `fetch` is not there. | Stops the commit: `the Python of fetch is gone: run project.py fetch again`. |
 | `commits.py` finds a fault. | Stops the commit with the text of the fault, for example `the description starts with 'let', which is not a verb of [commits] verbs`. |
 

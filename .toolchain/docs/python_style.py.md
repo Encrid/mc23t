@@ -3,7 +3,7 @@
 `python_style.py` checks the rules P2 to P8 of `docs/contributing/coding_style_python.md` on the Python files of the project.
 
 ```sh
-python .toolchain/tools/python_style.py [--root <folder>]
+python project.py python_style [--root <folder>]
 ```
 
 `check` runs it after `calls.py`: `.toolchain/docs/check.py.md`.

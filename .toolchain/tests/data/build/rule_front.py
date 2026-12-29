@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-import ast
 import copy
 import graphlib
 import hashlib
@@ -210,20 +209,6 @@ LAST = {'places': 0}
 MODULES = []
 
 
-def tool_modules(build_py):
-    here, found, waiting = Path(build_py).parent, set(), [Path(build_py).stem]
-    while waiting:
-        name = waiting.pop()
-        path = here / (name + '.py')
-        if name in found or not path.is_file():
-            continue
-        found.add(name)
-        for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
-            waiting += [alias.name for alias in node.names] if isinstance(node, ast.Import) else []
-            waiting += [node.module] if isinstance(node, ast.ImportFrom) and node.module else []
-    return sorted((here / (name + '.py')).as_posix() for name in found - {Path(build_py).stem})
-
-
 def config_stub(shared, config, toolchain_bytes):
     def config_of(root, every=False):
         whole, whence = {}, {}
@@ -240,7 +225,7 @@ def ran(shared, build, config, args, entry, root, out):
     zig, modes, real = Zig(build.run), [], pathlib.Path.chmod
     build.run = zig.run
     build.fetch = types.SimpleNamespace(zig_found=lambda found: None if NO_ZIG[0] else ZIG,
-                                        sources=sys.modules['fetch'].sources, llvm_found=lambda found: None)
+                                        sources=build._of('fetch').sources, llvm_found=lambda found: None)
     argv = ['--root', root.as_posix(), '--out', out.as_posix()] + args
 
     def chmod(path, mode, **more):
@@ -364,7 +349,7 @@ def views_faults(config, args, rows, root, folder, said, calls, modes):
             want, got = proof_model(view, kit, root, folder, out), proofs.pop(0) if proofs else None
             faults += [] if got and proof_got(got) == want else ['the proof of %s gives %s, not %s' % (
                 view[0], got and proof_got(got), want)]
-            ran_here = target == sys.modules['shared'].this_target(toolchain_of(HERE[0])['targets'])
+            ran_here = target == rule_base.FINDER[0].view('shared').this_target(toolchain_of(HERE[0])['targets'])
             line = 'package proof: %s %s' % (view[0], 'ran' if ran_here else 'built')
             faults += [] if line in said.splitlines() else ['no line %s' % line]
     return faults
@@ -429,8 +414,9 @@ def setup(work):
     if ROOT[0] is not None:
         return ROOT[0]
     HERE[0] = Path(sys.argv[1]).resolve()
-    BUILD_PY = (HERE[0] / '.toolchain' / 'tools' / 'build.py').resolve().as_posix()
-    MODULES[:] = tool_modules(BUILD_PY)
+    finder = rule_base.FINDER[0]
+    BUILD_PY = finder.path('build').as_posix()
+    MODULES[:] = sorted({(finder.root / name).as_posix() for name in finder.closure('build')} - {BUILD_PY})
     toolchain_of(HERE[0])
     ROOT[0] = fixture(work)
     return ROOT[0]

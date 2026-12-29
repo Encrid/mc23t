@@ -34,7 +34,7 @@ def main():
     root, project, out, picked = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), sys.argv[4:]
 
     def ran(*more):
-        done = subprocess.run([sys.executable, str(root / '.toolchain' / 'tools' / 'test.py'), '--root', project,
+        done = subprocess.run([sys.executable, str(root / 'project.py'), 'test', '--root', project,
                                '--out', str(out)] + list(more), capture_output=True, text=True)
         return done.returncode, [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
 

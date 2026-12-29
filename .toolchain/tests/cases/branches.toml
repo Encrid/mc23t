@@ -109,28 +109,28 @@ rows = [
 
 [[case]]
 name = "a probed file can have a function with a name of io.h"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/named", "--out", "{case}/out", "--branches"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/branches/named", "--out", "{case}/out", "--branches"]
 claims = { status = 0, line = ["branches: 9 branches, 9 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/named", "--out", "{case}/out", "--branches", "-k", "mixed"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/branches/named", "--out", "{case}/out", "--branches", "-k", "mixed"] }
 
 [[case]]
 name = "branches of a project with no source"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/empty", "--out", "{case}/out", "--branches"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/branches/empty", "--out", "{case}/out", "--branches"]
 kind = "message"
 claims = { status = 0, line = ["branches: 0 branches, 0 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/ended", "--out", "{case}/out", "--branches"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/branches/ended", "--out", "{case}/out", "--branches"] }
 
 [[case]]
 name = "a branch stays when the program ends with _Exit or abort"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/ended", "--out", "{case}/out", "--branches"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/branches/ended", "--out", "{case}/out", "--branches"]
 claims = { status = 0, line = ["branches: conditions with no probe, because the build decides them: 2", "branches: branches left out, because the shipped build turns their cut off: 3", "branches: 11 branches, 11 reached, 1 exempt"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/ended", "--out", "{case}/out", "--branches", "-k", "plain"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/branches/ended", "--out", "{case}/out", "--branches", "-k", "plain"] }
 
 [[case]]
 name = "a closed library keeps its branches"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/loaded", "--out", "{case}/out", "--branches"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/branches/loaded", "--out", "{case}/out", "--branches"]
 claims = { status = 0, line = ["branches: 3 branches, 3 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/branches/loaded", "--out", "{case}/out", "--branches", "-k", "one"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/branches/loaded", "--out", "{case}/out", "--branches", "-k", "one"] }
 
 [[case]]
 name = "branches.py refuses what it cannot take"

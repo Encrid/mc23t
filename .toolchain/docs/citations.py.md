@@ -4,7 +4,7 @@
 A document is a file `.md` of the project that `ours` gives.
 
 ```sh
-python .toolchain/tools/citations.py [--root <folder>]
+python project.py citations [--root <folder>]
 ```
 
 ## The checks

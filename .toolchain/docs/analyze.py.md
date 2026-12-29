@@ -4,7 +4,7 @@
 
 ```sh
 python project.py fetch --llvm
-python .toolchain/tools/analyze.py [--root <folder>] [--out <folder>]
+python project.py analyze [--root <folder>] [--out <folder>]
 ```
 
 The job `sanitize` of `ci.yml` runs it on `x86_64-linux-gnu`: `.toolchain/docs/workflows.py.md`.

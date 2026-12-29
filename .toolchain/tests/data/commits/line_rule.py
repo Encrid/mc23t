@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 NEW = chr(10)
@@ -124,11 +125,9 @@ def checked(faults, rules, seeds):
 def main():
     root = Path(sys.argv[1])
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    tools = root / '.toolchain' / 'tools'
-    sys.path.insert(0, str(tools))
-    shared = __import__('shared')
-    rules = shared.config_of(root, True)['commits']
-    source = (tools / 'commits.py').read_text(encoding='utf-8')
+    finder = toolset.Tools(root)
+    rules = finder.view('shared').config_of(root, True)['commits']
+    source = finder.text('commits')
     for number, line in enumerate(sys.stdin, 1):
         mode, text = line.strip(), source
         print('row %d:' % number)
@@ -137,9 +136,7 @@ def main():
             if old not in text:
                 print('the cut %s finds no text of commits.py to change' % mode)
             text = text.replace(old, new)
-        space = {'__name__': 'commits'}
-        exec(compile(text, str(tools / 'commits.py'), 'exec'), space)
-        checked(space['faults'], rules, seeds)
+        checked(finder.loaded('commits', text).faults, rules, seeds)
         print('row %d done' % number, flush=True)
 
 

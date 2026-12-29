@@ -6,10 +6,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 import rules
 
-TOOL, CHECK = '.toolchain/tools/citations.py', '.toolchain/tools/check.py'
+TOOL, CHECK = 'citations', 'check'
 CUTS = {'fence-paths': (TOOL, 'FENCE.sub(blank, raw)', 'raw'),
         'fence-headings': (TOOL, 'FENCE.sub(blank, text), re.M', 'text, re.M'),
         'one-line': (TOOL, r"re.sub(r'\n(?=\S)', ' ', FENCE.sub(blank, raw))", 'FENCE.sub(blank, raw)'),
@@ -142,8 +142,8 @@ def project(draw, number):
         files[doc], found = document(draw, doc, files, heads, reached)
         faults += found
     reached.append('a project with %s' % ('faults' if faults else 'no fault'))
-    return files, checks.reported(faults, len(heads)), reached
+    return files, frame.reported(faults, len(heads)), reached
 
 
 if __name__ == '__main__':
-    checks.main('citations', project, CUTS)
+    frame.main('citations', project, CUTS)

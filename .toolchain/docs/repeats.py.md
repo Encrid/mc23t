@@ -4,7 +4,7 @@
 A passage in 2 documents is one fact in 2 places, and one of the 2 places can become false.
 
 ```sh
-python .toolchain/tools/repeats.py [--root <folder>]
+python project.py repeats [--root <folder>]
 ```
 
 ## The scopes

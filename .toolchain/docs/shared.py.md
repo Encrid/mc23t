@@ -50,6 +50,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `own_places(root, patterns)` | Stops if `root` holds the tools themselves and a pattern names no file there. Else a check whose files moved would read nothing and pass. A copy of the tools with no file in `.toolchain/tests` needs none there. A file in `__pycache__` does not count. |
 | `files(root, patterns)` | Gives the files of `root` that match the patterns. Each file comes one time, in the order of the patterns. |
 | `status(code)` | Gives an exit status as a decimal number and as a hexadecimal number. |
+| `tool_command(tool)` | Gives the command that starts a tool in a process of its own: Python, `project.py` of `HERE`, and the name of the tool. |
 | `run(argv, root, env)` | Runs a command in `root`, and writes its output. It gives the command the environment `env`, or the environment of the tool. It stops the tool if the command fails. |
 | `this_target(targets)` | Gives the target whose `runs_on` is this machine, or nothing. |
 | `macos_sdk()` | Gives the path of the SDK of macOS and no reason, or no path and the reason, as the section *Variables* tells. |

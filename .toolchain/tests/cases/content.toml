@@ -1,6 +1,6 @@
 [[case]]
 name = "files with no fault"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
+run = ["{python}", "{root}/project.py", "content", "--root", "{case}"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/project.toml"], "{case}" = ["project.py"] }
 files = { "{case}/a.toml" = "name = \"#1\"\n", "{case}/.github/workflows/ci.yml" = "name: \"#1\"\n", "{case}/docs/a.md" = "# a\n\nA text.\n" }
 claims = { status = 0, line = ["no fault in 5 files"] }
@@ -8,7 +8,7 @@ false = { files = { "{case}/a.toml" = "name = \"1\" # one\n" } }
 
 [[case]]
 name = "a call that [check] refuse names"
-run = ["{python}", "{root}/.toolchain/tools/content.py", "--root", "{case}"]
+run = ["{python}", "{root}/project.py", "content", "--root", "{case}"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/content/refuse/project.toml"] }
 files = { "{case}/build/third_party/gaps/fetched.txt" = "0", "{case}/build/third_party/gaps/gaps.txt" = "wgpuInstanceWaitAny\n\nwgpuBufferGetMapState\n", "{case}/src/a.c" = "void a(void)\n{\n    wgpuInstanceWaitAny(0);\n}\n", "{case}/include/a.h" = "static inline void b(void)\n{\n    wgpuBufferGetMapState (0);\n}\n" }
 claims = { status = 1, matches = ["include/a.h:3: 'wgpuBufferGetMapState' is refused by .gaps./gaps[.]txt", "src/a.c:3: 'wgpuInstanceWaitAny' is refused by .gaps./gaps[.]txt"], lacks = ["'' is refused"] }

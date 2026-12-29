@@ -15,7 +15,7 @@ The rule: `citations.py` writes exactly these faults, in the order of the docume
 
 ## The frame
 
-`checks.py` is the frame of a rule on 1 tool of `check`. A program gives it a function that makes 1 project: its files, the whole report that the tool must write, and the kinds that it holds.
+`frame.py` is the frame of a rule on 1 tool of `check`. A program gives it a function that makes 1 project: its files, the whole report that the tool must write, and the kinds that it holds.
 
 1. It writes the projects of each seed into the folder of the case 1 time, for all modes.
 2. For each mode, it loads the tool with the cut of the mode, and runs `main` of the tool on each project.

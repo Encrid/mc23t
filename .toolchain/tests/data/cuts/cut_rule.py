@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import guard
+import toolset
 
 # The branches that --branches leaves out because of a cut: cuts.py and branches.py. The program writes a project with
 # 2 headers of variables and 1 source, and reads the tree of clang for its shipped build and for its test build. No
@@ -171,22 +172,6 @@ CUTS = {
 }
 
 
-def tools(folder, mode):
-    # The 2 tools from their text, with the cut of the mode. A text that is not there 1 time gives a line.
-    made = {}
-    for name in ('cuts', 'branches'):
-        path = folder / (name + '.py')
-        text = path.read_text(encoding='utf-8')
-        if mode in CUTS and CUTS[mode][0] == name:
-            if text.count(CUTS[mode][1]) != 1:
-                print('the text of the cut %s is not 1 time in %s.py' % (mode, name))
-            text = text.replace(CUTS[mode][1], CUTS[mode][2])
-        made[name] = sys.modules[name] = types.ModuleType(name)
-        made[name].__file__ = str(path)
-        exec(compile(text, str(path), 'exec'), made[name].__dict__)
-    return made['branches']
-
-
 def project(home):
     (home / 'src').mkdir(parents=True, exist_ok=True)
     for name, text in (('named.h', NAMED), ('other.h', OTHER), ('one.c', SOURCE), ('again.inc', AGAIN)):
@@ -205,7 +190,7 @@ def report(branches, home, trees, files):
     def each(config, values, use, tests=False, ships=None, picked=None, mark=None):
         ships += [True, False]
         return [(use(home, 'src/one.c', tree), []) for tree in trees]
-    branches.rewrite = types.SimpleNamespace(**dict(vars(branches.rewrite), each=each, found=lambda *given: None,
+    branches.rewrite = types.SimpleNamespace(**dict(branches.rewrite._names(), each=each, found=lambda *given: None,
                                                     united=lambda files: [], new_tree=lambda *given: home / 'tree'))
     branches.fail = types.SimpleNamespace(failing_calls=lambda *given: {})
     probes, gaps = branches.probed({'branches': {'cuts': files}}, {'root': str(home)})
@@ -236,9 +221,9 @@ def answered(lines):
 
 def main():
     root, zig, home = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]) / 'cuts'
-    folder = root / '.toolchain' / 'tools'
-    sys.path.insert(0, str(folder))
-    import rewrite
+    # The tools set the folders of the environment when they load, so they load before the next lines.
+    finder = toolset.Tools(root)
+    rewrite = finder.view('rewrite')
     project(home)
     # The guard refuses each write out of the folder of the case. zig needs a cache, and clang a folder for its own files.
     os.environ.update(dict.fromkeys(('ZIG_GLOBAL_CACHE_DIR', 'ZIG_LOCAL_CACHE_DIR'), str(home.parent / 'zig-cache')))
@@ -251,7 +236,8 @@ def main():
         print('row %d:' % (number + 1), flush=True)
         named = {'none': [], 'missing': ['src/gone.h']}.get(mode, ['src/named.h'])
         try:
-            answered(report(tools(folder, mode), home, trees, named))
+            finder.cut(mode, CUTS)
+            answered(report(finder.view('branches'), home, trees, named))
         except SystemExit as stop:
             print('the run stops: %s' % stop)
         print('row %d done' % (number + 1))

@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
-import importlib
 import io
 import os
 import random
@@ -12,14 +11,15 @@ import sys
 import tempfile
 import threading
 import time
-import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
+PROJECT = str(Path(__file__).resolve().parents[4] / 'project.py')
 STUB = '''import os, sys, uuid
 with open('%s.%s' % (os.environ['STUB_COUNT'], uuid.uuid4().hex), 'w', encoding='utf-8') as out:
     out.write(sys.argv[-1] + '\\n')
@@ -97,7 +97,7 @@ def neutral(rewrite, home, broken):
 
 def unscanned(rewrite, home, broken):
     if broken == 'values':
-        rewrite.scan = replaced(rewrite.scan, '    return any(not set(values_of(name, path, memo)) <= own',
+        rewrite.scan = rewrite._tools.replaced(rewrite.scan, '    return any(not set(values_of(name, path, memo)) <= own',
                                 '    return False and any(not set(values_of(name, path, memo)) <= own')
     elif broken:
         kept = rewrite.kept_tree
@@ -133,7 +133,7 @@ def unset(rewrite, home, broken):
 
 def given(rewrite, home, broken):
     if broken:
-        rewrite.scan = replaced(rewrite.scan, '    if names.keys() & {one.group()',
+        rewrite.scan = rewrite._tools.replaced(rewrite.scan, '    if names.keys() & {one.group()',
                                 '    if False and names.keys() & {one.group()')
     return 'an include of a macro that a -D gives makes its tree again in each run: %s' % (
         'yes' if made_twice(rewrite, home, '-DUSER_H="a.h"') == 2 else 'no')
@@ -141,7 +141,7 @@ def given(rewrite, home, broken):
 
 def function(rewrite, home, broken):
     if broken:
-        rewrite.scan = replaced(rewrite.scan, 'given = [WORD.match(flag[2:].encode())',
+        rewrite.scan = rewrite._tools.replaced(rewrite.scan, 'given = [WORD.match(flag[2:].encode())',
                                 "given = [WORD.fullmatch(flag[2:].split('=', 1)[0].encode())")
     return 'an include of a macro that a -D with parameters gives makes its tree again in each run: %s' % (
         'yes' if made_twice(rewrite, home, '-DUSER_H(x)=x') == 2 else 'no')
@@ -167,7 +167,7 @@ def twice(rewrite, home, broken):
 
 def precompiled_again(rewrite, home, broken):
     if broken:
-        rewrite.scan = replaced(rewrite.scan, '    if any(flag.startswith(PRECOMPILED) for flag in flags):',
+        rewrite.scan = rewrite._tools.replaced(rewrite.scan, '    if any(flag.startswith(PRECOMPILED) for flag in flags):',
                                 '    if False:')
     line = command(home, 'src/a.c', '-DONE')
     jobs = [('src/a.c', line[:2] + ['-include-pch', 'a.pch'] + line[2:])]
@@ -179,7 +179,7 @@ def precompiled_again(rewrite, home, broken):
 def names(rewrite, home, broken):
     scan = rewrite.scan
     if broken:
-        scan = replaced(scan, 'with contextlib.suppress(OSError):\n            return kept.read_bytes()',
+        scan = rewrite._tools.replaced(scan, 'with contextlib.suppress(OSError):\n            return kept.read_bytes()',
                         'if True:\n            return kept.read_bytes()')
     lib = home / 'zig' / 'lib'
     (lib / 'include').mkdir(parents=True)
@@ -238,7 +238,7 @@ def again(rewrite, home, broken):
 
 
 def waits(rewrite, home, broken):
-    helper = subprocess.Popen([sys.executable, str(Path(rewrite.__file__).parent / 'locks.py'),
+    helper = subprocess.Popen([sys.executable, PROJECT, 'locks',
                                str(home / 'tmp' / 'mc23t-locks'), '60',
                                'other' if broken else 'dumps.0'],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -265,7 +265,7 @@ def keyed(rewrite, home, broken):
     line = command(home, 'src/a.c', '-DONE')
     key = rewrite.tree_key(home, line, {})
     held = 'trees.' + ('zz' if broken else key[-2:])
-    helper = subprocess.Popen([sys.executable, str(Path(rewrite.__file__).parent / 'locks.py'),
+    helper = subprocess.Popen([sys.executable, PROJECT, 'locks',
                                str(home / 'build' / 'trees' / 'locks'), '60', held],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     helper.stdout.readline()
@@ -290,7 +290,7 @@ def shared(rewrite, home, broken):
     machine = rewrite.locks.machine
     if broken:
         rewrite.locks.machine = rewrite.locks.folder
-    helper = subprocess.Popen([sys.executable, str(Path(rewrite.__file__).parent / 'locks.py'),
+    helper = subprocess.Popen([sys.executable, PROJECT, 'locks',
                                str(home / 'tmp' / 'mc23t-locks'), '60', 'dumps.0'],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     helper.stdout.readline()
@@ -316,7 +316,7 @@ def shared(rewrite, home, broken):
 
 def order(rewrite, home, broken):
     if broken:
-        rewrite = replaced(rewrite, "'\\0'.join(path.as_posix() for path in forced)", "''")
+        rewrite = rewrite._tools.replaced(rewrite, "'\\0'.join(path.as_posix() for path in forced)", "''")
     for name in ('inc', 'other'):
         (home / name / 'f.h').write_text('#define FORCED_BY_%s 1\n' % name.upper(), encoding='utf-8')
     line, more = command(home, 'src/a.c', '-DONE'), '-I' + (home / 'other').as_posix()
@@ -329,7 +329,7 @@ def order(rewrite, home, broken):
 def slots(rewrite, home, broken):
     locks = rewrite.locks
     if broken:
-        locks = replaced(locks, "os.environ.get('MC23T_MACHINE') or stated_temp()", "os.environ['TMP']")
+        locks = rewrite._tools.replaced(locks, "os.environ.get('MC23T_MACHINE') or stated_temp()", "os.environ['TMP']")
     os.environ.pop('MC23T_MACHINE')
     kept, found = {name: os.environ.get(name) for name in ('TMP', 'TEMP', 'TMPDIR')}, set()
     for name in ('one', 'two'):
@@ -339,7 +339,6 @@ def slots(rewrite, home, broken):
         found.add(locks.machine())
     for name, value in kept.items():
         os.environ.pop(name) if value is None else os.environ.update({name: value})
-    sys.modules['locks'] = rewrite.locks
     good = len(found) == 1 and not found.pop().is_relative_to(home)
     return '2 runs with 2 temporary folders share the dump slots: %s' % ('yes' if good else 'no')
 
@@ -348,7 +347,7 @@ def theirs(rewrite, home, broken):
     # A stand-in of Linux: it refuses O_CREAT for a file that is there, as for a file of a different user in /tmp.
     locks, opened = rewrite.locks, os.open
     if broken:
-        locks = replaced(locks, 'os.open(path, os.O_RDWR)', 'os.open(path, os.O_RDWR | os.O_CREAT, 0o666)')
+        locks = rewrite._tools.replaced(locks, 'os.open(path, os.O_RDWR)', 'os.open(path, os.O_RDWR | os.O_CREAT, 0o666)')
 
     def refusing(path, flags, *mode):
         if flags & os.O_CREAT and Path(path).exists():
@@ -362,7 +361,7 @@ def theirs(rewrite, home, broken):
     except PermissionError:
         said = 'no'
     finally:
-        os.open, sys.modules['locks'] = opened, rewrite.locks
+        os.open = opened
     return 'a run opens the lock that a different user made: %s' % said
 
 
@@ -386,22 +385,8 @@ def drawn_keys(rewrite, home, seed):
     return jobs, sorted({rewrite.tree_key(home, line, {}) for _, line in jobs})
 
 
-def replaced(module, old, new):
-    # A cut: the module again, from its text with 1 exact replace. A text that is not there gives a line.
-    path = Path(module.__file__)
-    text = path.read_text(encoding='utf-8')
-    if old not in text:
-        print('the cut text is not in %s: %s' % (path.name, old), flush=True)
-        return module
-    fresh = types.ModuleType(module.__name__)
-    fresh.__file__ = str(path)
-    sys.modules[module.__name__] = fresh
-    exec(compile(text.replace(old, new), str(path), 'exec'), fresh.__dict__)
-    return fresh
-
-
 def placed(rewrite, broken):
-    return replaced(rewrite, *PLACE_CUT) if broken else rewrite
+    return rewrite._tools.replaced(rewrite, *PLACE_CUT) if broken else rewrite
 
 
 def apart(rewrite, home, broken, seeds):
@@ -451,7 +436,6 @@ def eachless(rewrite, home, broken):
     (project / 'src').mkdir()
     (project / '.toolchain' / 'project.toml').write_text(EACHLESS, encoding='utf-8')
     (project / 'src' / 'a.c').write_text('int one(void) { return 1; }\n', encoding='utf-8')
-    tools = importlib.import_module('shared')
     build = rewrite.build
     planned = build.planned
     if broken:
@@ -460,7 +444,7 @@ def eachless(rewrite, home, broken):
     saved = sys.argv
     sys.argv = ['test.py', '--root', str(project)]
     try:
-        config, values = build.ready(tools.arguments(), True)
+        config, values = build.ready(build._of('shared').arguments(), True)
         jobs = rewrite.dump_jobs(config, values)
     except (Exception, SystemExit) as error:
         jobs = {('error', str(error)): None}
@@ -499,7 +483,7 @@ def removed(rewrite, home, broken):
 
 def touched(rewrite, home, broken):
     if broken:
-        rewrite = replaced(rewrite, 'os.utime(path)', 'None')
+        rewrite = rewrite._tools.replaced(rewrite, 'os.utime(path)', 'None')
     jobs = [('src/a.c', command(home, 'src/a.c', '-DONE'))]
     made(rewrite, home, jobs)
     used = next((home / 'build' / 'trees').glob('*.json'))
@@ -524,7 +508,7 @@ class Heard(io.StringIO):
 
 def ticks(rewrite, home, broken):
     if broken:
-        rewrite = replaced(rewrite, 'while not self.stop.wait(WHEN):', 'while False:')
+        rewrite = rewrite._tools.replaced(rewrite, 'while not self.stop.wait(WHEN):', 'while False:')
     rewrite.WHEN = 0.05
     said = Heard('the trees: 0 of 1 made')
     dumped = rewrite.dumped
@@ -538,7 +522,7 @@ def ticks(rewrite, home, broken):
 
 def precompiled(rewrite, home, broken):
     if broken:
-        rewrite.scan = replaced(rewrite.scan, 'if not long and not one.startswith(PRECOMPILED) else None',
+        rewrite.scan = rewrite._tools.replaced(rewrite.scan, 'if not long and not one.startswith(PRECOMPILED) else None',
                                 'if not long else None')
     line = command(home, 'src/a.c', '-DONE')
     try:
@@ -551,7 +535,7 @@ def precompiled(rewrite, home, broken):
 
 def forced(rewrite, home, broken):
     if broken:
-        rewrite.scan = replaced(rewrite.scan, *{
+        rewrite.scan = rewrite._tools.replaced(rewrite.scan, *{
             'near': ('for folder in [root] + dirs)', 'for folder in [root])'),
             'first': ('[path for path in near if path.is_file()] or', '[path for path in near if path.is_file()][:1] or'),
         }[broken])
@@ -572,7 +556,7 @@ def forced(rewrite, home, broken):
 
 def unkept(rewrite, home, broken):
     if broken:
-        rewrite = replaced(rewrite, ' for key in first if not key.startswith(UNSCANNED))', ' for key in first)')
+        rewrite = rewrite._tools.replaced(rewrite, ' for key in first if not key.startswith(UNSCANNED))', ' for key in first)')
     jobs = [('src/m.c', command(home, 'src/m.c', '-DONE'))]
     made(rewrite, home, jobs)
     said = said_by(rewrite, home, jobs)
@@ -582,7 +566,7 @@ def unkept(rewrite, home, broken):
 
 def missing(rewrite, home, broken):
     if broken:
-        rewrite = replaced(rewrite, 'missing = [one for one in starts if not one.is_file()]', 'missing = []')
+        rewrite = rewrite._tools.replaced(rewrite, 'missing = [one for one in starts if not one.is_file()]', 'missing = []')
     try:
         made(rewrite, home, [('src/none.c', command(home, 'src/none.c', '-DONE'))])
         said = 'no stop'
@@ -597,12 +581,12 @@ def missing(rewrite, home, broken):
 def modes(rewrite, home, broken):
     locks, chmod, changed = rewrite.locks, Path.chmod, []
     if broken:
-        rewrite.locks = replaced(locks, 'shared_place = place in (folder(), machine())', 'shared_place = True')
+        rewrite.locks = rewrite._tools.replaced(locks, 'shared_place = place in (folder(), machine())', 'shared_place = True')
     Path.chmod = lambda path, mode, **given: changed.append(Path(path)) or chmod(path, mode, **given)
     try:
         made(rewrite, home, [('src/a.c', command(home, 'src/a.c', '-DONE'))])
     finally:
-        Path.chmod, rewrite.locks, sys.modules['locks'] = chmod, locks, locks
+        Path.chmod, rewrite.locks = chmod, locks
     inside = [path for path in changed if path.is_relative_to(home / 'build')]
     return 'a run changes the mode of no file of its build folder: %s' % ('no' if inside else 'yes')
 
@@ -621,14 +605,13 @@ def main():
     root, case = Path(sys.argv[1]), Path(sys.argv[2])
     # The seeds are a file of 1 seed on each line, as {seeds} gives. Only the rows of SEEDED read them.
     seeds = [int(one) for one in Path(sys.argv[3]).read_text(encoding='utf-8').split()] if sys.argv[3:] else []
-    sys.path.insert(0, str(root / '.toolchain' / 'tools'))
+    finder = toolset.Tools(root)
     for number, line in enumerate(sys.stdin):
         kind, *rest = line.split()
         home = case / str(number)
         prepared(home)
-        for name in ('rewrite', 'build', 'scan'):
-            sys.modules.pop(name, None)
-        rewrite = importlib.import_module('rewrite')
+        finder.fresh()
+        rewrite = finder.view('rewrite')
         print('row %d:' % (number + 1), flush=True)
         given = (seeds,) if kind in SEEDED else ()
         found = KINDS[kind](rewrite, home, rest[0] if rest else '', *given)

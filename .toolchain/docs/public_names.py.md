@@ -3,7 +3,7 @@
 `public_names.py` checks that the documents of `docs/extern` cover each public name of the project.
 
 ```sh
-python .toolchain/tools/public_names.py [--root <folder>]
+python project.py public_names [--root <folder>]
 ```
 
 ## The public names

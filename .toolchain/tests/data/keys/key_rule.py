@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 # The rule of the key of a tree. For drawn pairs of dump commands, the compiler is the oracle: zig cc -E of the
 # 2 commands, with the line markers that the tree reads. kept_tree of rewrite.py keeps the tree of the first job, and
@@ -512,17 +513,9 @@ def cut(rewrite, scan, mode):
         rewrite.scan = replaced(scan, '    if any(flag.startswith(PRECOMPILED) for flag in flags):', '    if False:')
 
 
-def replaced(module, old, new):
-    # A cut: the module again, from its text with 1 exact replace. A text that is not there gives a line.
-    path = Path(module.__file__)
-    text = path.read_text(encoding='utf-8')
-    if old not in text:
-        print('the cut text is not in %s: %s' % (path.name, old), flush=True)
-        return module
-    fresh = types.ModuleType(module.__name__)
-    fresh.__file__ = str(path)
-    exec(compile(text.replace(old, new), str(path), 'exec'), fresh.__dict__)
-    fresh.NAMES = module.NAMES
+def replaced(scan, old, new):
+    fresh = scan._tools.replaced(scan, old, new)
+    fresh.NAMES = scan.NAMES
     return fresh
 
 
@@ -533,14 +526,12 @@ def main():
     given = Path(sys.argv[3])
     listed = given.read_text(encoding='utf-8').split() if given.is_file() else sys.argv[3].split(',')
     seeds = [int(one) for one in listed]
-    sys.path.insert(0, str(root / '.toolchain' / 'tools'))
+    finder = toolset.Tools(root)
     rows = [line.strip() for line in sys.stdin]
     modes, names = {}, None
     for mode in dict.fromkeys(rows):
-        for name in ('rewrite', 'build', 'scan'):
-            sys.modules.pop(name, None)
-        import rewrite
-        import scan
+        finder.fresh()
+        rewrite, scan = finder.view('rewrite'), finder.view('scan')
         # The names of the headers of zig are 1 set for each mode, read 1 time before the threads.
         if names is None:
             scan.system_names(zig)

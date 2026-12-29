@@ -9,11 +9,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 import line_rule
 import rules
 
-TOOL = '.toolchain/tools/commits.py'
+TOOL = 'commits'
 CUTS = {'any-title': (TOOL, "found = ['the title: %s' % fault for fault in faults(title.strip(), rules)]", 'found = []'),
         'any-heading': (TOOL, 'for head in wanted if head not in heads]', 'for head in wanted if False]'),
         'any-order': (TOOL, 'if not found and [head for head in heads if head in wanted] != wanted:', 'if False:'),
@@ -124,8 +124,8 @@ def project(draw, number):
     event = {'pull_request': {'title': title, 'body': end.join(lines)}}
     reached.append('a pull request with %s' % ('faults' if found else 'no fault'))
     files = {'event.json': json.dumps(event), '.toolchain/project.toml': '[project]\ntargets = ["x86_64-linux-gnu"]\n'}
-    return files, checks.reported(found, 1, 'pull request'), reached, ['--event', '{root}/event.json']
+    return files, frame.reported(found, 1, 'pull request'), reached, ['--event', '{root}/event.json']
 
 
 if __name__ == '__main__':
-    checks.main('commits', project, CUTS)
+    frame.main('commits', project, CUTS)

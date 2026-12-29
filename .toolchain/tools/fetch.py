@@ -363,27 +363,18 @@ def sources(config, values, fetching):
 MARK = 'mc23t: project.py fetch writes this hook, which checks the message of each commit with commits.py.'
 HOOK = """#!/bin/sh
 # %s
-# -E and -s keep the variables and the site of the user out of Python. -I would also take the folder of commits.py
-# out of the path, and commits.py needs it for its imports.
+# -E and -s keep the variables and the site of the user out of Python.
 python=%s
-tool="$(git rev-parse --show-toplevel)/.toolchain/tools/commits.py"
-if [ ! -f "$tool" ]; then
-    echo "commit message not checked: the worktree has no .toolchain/tools/commits.py" >&2
-    exit 0
-fi
-mode=--hook
-if ! grep -q -F -e "'--hook'" "$tool"; then
-    mode=--message
-fi
-if ! grep -q -e --message "$tool"; then
-    echo "commit message not checked: the commits.py of the worktree has no --message" >&2
+project="$(git rev-parse --show-toplevel)/project.py"
+if ! grep -q -F -e "'message'" "$project" 2>/dev/null; then
+    echo "commit message not checked: the worktree has no project.py with the command message" >&2
     exit 0
 fi
 if [ ! -f "$python" ]; then
     echo "the Python of fetch is gone: run project.py fetch again" >&2
     exit 1
 fi
-exec "$python" -E -s "$tool" "$mode" "$1"
+exec "$python" -E -s "$project" message "$1"
 """
 
 

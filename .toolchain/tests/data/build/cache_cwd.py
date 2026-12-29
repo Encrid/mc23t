@@ -7,6 +7,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import toolset
+
 # The caches of zig in another folder: prepared of build.py sets the variables of the caches of zig. Then zig runs a
 # compile in the folder <case>/other, as a step with cwd or a test program does. The rule: each variable of the caches
 # is a whole path, and the compile writes no cache of zig in <case>/other. The mode relative sets the local cache to
@@ -14,9 +18,8 @@ from pathlib import Path
 
 
 def main():
-    tools, root, case, mode = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
-    sys.path.insert(0, str(tools))
-    import build
+    root, case, mode = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+    build = toolset.Tools(root).view('build')
     config, values = build.prepared(argparse.Namespace(root=root, target=None, debug=False, out=None, set=[],
                                                        part=None, toolchain=True), True)
     if mode == 'relative':

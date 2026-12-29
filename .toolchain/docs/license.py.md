@@ -3,7 +3,7 @@
 `license.py` checks the licence of the project, and the notices of the code of other holders.
 
 ```sh
-python .toolchain/tools/license.py [--root <folder>]
+python project.py license [--root <folder>]
 ```
 
 ## The checks

@@ -6,10 +6,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 import rules
 
-TOOL, CHECK, LICENSE = '.toolchain/tools/license.py', '.toolchain/tools/check.py', 'LICENSES/AGPL-3.0-only.txt'
+TOOL, CHECK, LICENSE = 'license', 'check', 'LICENSES/AGPL-3.0-only.txt'
 CUTS = {'no-license': (TOOL, "found.append('%s is not there' % LICENSE)", 'pass'),
         'any-text': (TOOL, '!= PUBLISHED', 'is None'),
         'no-reserved': (TOOL, '        if reserved:', '        if False:'),
@@ -108,8 +108,8 @@ def project(draw, number):
                                          'a readme that does not name it'))
     count = sum(not path.startswith('tests/') for path in files)
     reached.append('a project with %s' % ('faults' if faults else 'no fault'))
-    return files, checks.reported(faults, count), reached
+    return files, frame.reported(faults, count), reached
 
 
 if __name__ == '__main__':
-    checks.main('license', project, CUTS)
+    frame.main('license', project, CUTS)

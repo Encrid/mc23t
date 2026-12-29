@@ -3,7 +3,7 @@
 `scope.py` gives the case groups that test the files that a pull request changes. The step `Scope` of `ci.yml` runs it, and each gate runs only for these groups: `.toolchain/docs/workflows.py.md`, *The jobs of ci.yml*.
 
 ```sh
-python .toolchain/tools/scope.py --changed <file> --into <branch>
+python project.py scope --changed <file> --into <branch>
 ```
 
 `--changed` names a file with one changed path on each line, as `git diff --name-only` writes them. `--into` names the branch that the pull request goes into.

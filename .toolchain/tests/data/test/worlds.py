@@ -4,8 +4,11 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(sys.argv[1]) / '.toolchain' / 'tools'))
-import test
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import toolset
+
+test = toolset.Tools(sys.argv[1]).view('test')
 
 RUNS = []
 

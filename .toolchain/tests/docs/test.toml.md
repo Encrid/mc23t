@@ -28,11 +28,6 @@ The other cases run `test.py` on a project in `{case}`. Their `folders` copy the
 | `own_script.toml` | The case `silent`, which states `process = "script"` with no `script` and no `stdin`. |
 | `table_own.toml` | The table of `table.toml`, which also states `process`. |
 | `alone.toml` | The case `alone`, which has no false variant. |
-| `removes.toml` | The case `removes`, whose script removes `gone.txt` of its folder. No case writes that file. |
-| `false/removes.toml` | The case `removes` of `removes.toml`, with `files` that writes `gone.txt` first. |
-| `puts.toml` | The case `puts`, whose script puts `here.txt` onto `a.txt` and `gone.txt` onto `b.txt`. Its `files` write `here.txt`, and no case writes `gone.txt`. |
-| `false/puts.toml` | The case `puts` of `puts.toml`, with `files` that writes `gone.txt` too. |
-| `puts_folder.toml` and `false/puts_folder.toml` | The case `puts`, whose script puts the folder `gone` onto `b.txt`. Its `files` write `here.txt` and `gone/x.txt`. In `false/puts_folder.toml`, the script puts `gone/x.txt`. |
 | `silent.toml` | The case `silent`, which claims nothing. |
 | `apart_value.toml` | The case `apart`, with `apart = "yes"`. |
 | `crash_value.toml` | The case `crash`, whose false variant has `crash = "yes"`. |
@@ -89,10 +84,6 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | a variable of the environment, given | `env` gives `C23_SAID` the value `port {port}`. | No `env`. |
 | a variable of the environment, taken away | `env` removes `ZIG_LOCAL_CACHE_DIR`, thus the command writes `unset`. | No `env`. |
 | a script that removes a file | The script removes `gone.txt` that `files` wrote, thus the command writes `False`. | The script removes no file. |
-| a script that removes a file that does not exist | `test.py` on the case of `removes.toml`, whose script removes `gone.txt` that no case wrote, stops: `the script removes <path>/gone.txt, and it does not exist`, with no traceback. | The case of `false/removes.toml` writes `gone.txt` first. |
-| a script that removes a file that does not exist waits for the killed program before it stops | `killed.py gone` calls `scripted` with stand-ins of the program and of its watch, which note each call. The script removes `gone.txt`, which is not there: `calls before the stop: cancel, kill, wait`, then the stop. An exit of Python before the wait can write an error of a closed handle, but only in a race, so a run of the program does not prove the wait. | `killed.py here`: the file is there, and the script removes it: `calls before the stop: none`, and `stop: no stop`. |
-| a script that puts a file that does not exist | `test.py` on the case of `puts.toml` stops before the first copy: `the script puts <path>/gone.txt, and it does not exist`, with no traceback. | The case of `false/puts.toml`. |
-| a script that puts a folder | `test.py` on the case of `puts_folder.toml` stops before the first copy: `the script puts <path>/gone, and it is not a file`, with no traceback. | The case of `false/puts_folder.toml`, which puts a file of the folder. |
 | a folder of files | `folders` copies `note.txt` into `{case}/in`. | The folder is empty. |
 | a script that sends an interrupt | The script waits for `ready`, sends an interrupt, and waits for `got`. The output has `got interrupt`, then `done`. | The script sends a hang-up. |
 | a script that sends a termination | The output has `got termination`, then `done`. | The script sends an interrupt. |
@@ -468,6 +459,31 @@ The model makes the list of the old outputs from the drawn artifacts. It calls n
 | a run that needs some artifacts finds the outputs of each kind of the project | `scope-patterns`: It takes the names only from the needed artifacts. |
 | the outputs of each part stay | `one-part`: It reads only the first artifact. |
 | the list holds each output that the run made | `no-list`: The list stays empty. |
+
+## The steps of a script
+
+`.toolchain/tests/data/test/steps.py <root> <seeds> <folder>` calls `scripted` with 1 generated step on real files, and starts no program.
+The folder of a step holds files and folders. The step puts files, and removes some of them in up to 4 spellings of a path.
+In 4 of 7 steps, 1 source or 1 remove names a folder or a file that is not there.
+
+The model states the files after the step, or the text of the refusal. After a refusal, each file is as it was.
+A stand-in of the program and of its watch notes each call. After a refusal, the calls are `cancel`, `kill`, `wait`. Else there is none.
+An exit of Python before the wait can write an error of a closed handle, but only in a race. So a run of a real program does not prove the wait.
+
+| Row | Mode of the false input |
+| --- | --- |
+| a refused step stops the program | `no-stop`: `script_stop` leaves the program alone. |
+| a refused step waits for the killed program before it stops | `no-wait`: `script_stop` does not wait. |
+| a put of a file that is not there is refused | `no-source`: The check that a source exists is gone. |
+| a put of a folder is refused | `put-folder`: The check that a source is a file is gone. |
+| a put writes its source onto its target | `no-put`: No copy gets the name of its target. |
+| a put can take the output of an artifact | `no-outputs`: The name of an output is read as a path. |
+| a remove takes the file away | `no-remove`: No file is removed. |
+| a remove of a file that is not there is refused | `no-lost`: The check that a file exists is gone. |
+| a remove of a folder is refused | `remove-folder`: The check that it is a file is gone. |
+| a remove can take away a file that the same step puts | `no-landing`: The check does not know the files of `put`. |
+| a file that a step removes 2 times, in 2 spellings, is removed 1 time | `by-spelling`: Each spelling counts as a file. |
+| a refused remove changes no file of the step | `late-check`: The check comes after the copies. |
 
 ## The needed artifacts
 

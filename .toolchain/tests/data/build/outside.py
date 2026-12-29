@@ -59,7 +59,7 @@ for path in (sys.argv[1], 'shared.txt'):
 
 
 def built(root, project, out, more=()):
-    done = subprocess.run([sys.executable, str(root / '.toolchain' / 'tools' / 'build.py'), '--root', str(project), '--out',
+    done = subprocess.run([sys.executable, str(root / 'project.py'), 'build', '--root', str(project), '--out',
                            str(project / out), *more], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if done.returncode:
         print(done.stdout.decode('utf-8', 'replace'))

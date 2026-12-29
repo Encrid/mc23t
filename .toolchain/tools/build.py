@@ -286,22 +286,33 @@ def compile_steps(kind, mine, inputs, index, values, root, memo):
     return steps, objects
 
 
+def imported_names(path):
+    try:
+        tree = ast.parse(path.read_bytes())
+    except (SyntaxError, ValueError):
+        return []
+    names = [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
+    taken = [node for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module]
+    return names + [node.module for node in taken] + [
+        '%s.%s' % (node.module, alias.name) for node in taken for alias in node.names]
+
+
+def module_files(base, name):
+    parts = name.split('.')
+    packages = [base.joinpath(*parts[:count], '__init__.py') for count in range(1, len(parts) + 1)]
+    return [path for path in [base.joinpath(*parts[:-1], parts[-1] + '.py')] + packages if path.is_file()]
+
+
 @functools.cache
-def reached_modules(start):
-    found, waiting, here = set(), [Path(start).stem], Path(start).parent
+def reached_modules(start, base=None):
+    found, waiting, base = set(), [Path(start)], Path(base or Path(start).parent)
     while waiting:
-        name = waiting.pop()
-        path = here / (name + '.py')
-        if name in found or not path.is_file():
+        path = waiting.pop()
+        if path.as_posix() in found or not path.is_file():
             continue
-        found.add(name)
-        try:
-            tree = ast.parse(path.read_bytes())
-        except (SyntaxError, ValueError):
-            continue
-        waiting += [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
-        waiting += [node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module]
-    return sorted((here / (name + '.py')).as_posix() for name in found)
+        found.add(path.as_posix())
+        waiting += [file for name in imported_names(path) for file in module_files(base, name)]
+    return sorted(found)
 
 
 def own_modules():

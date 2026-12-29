@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 WORDS = ('Ada', 'Bob', 'Eve')
@@ -356,13 +357,13 @@ FORCED = range(301, 311)
 
 
 def safe(tried, space, draw, reach):
-    kept = dict(space)
+    kept = space._saved()
     try:
         return digests.gave(tried(space, draw, reach))
     except Exception as error:
         return ['a stop by %s: %s' % (type(error).__name__, error)]
     finally:
-        space.update(kept)
+        space._back(kept)
 
 
 def checked(space, seeds, rules):
@@ -389,33 +390,27 @@ def checked(space, seeds, rules):
         print('%s: %d seeds, %d fail' % (rule, len(seeds), count))
 
 
-def answer(source, path, cut, seeds, rules):
-    text, said = source, io.StringIO()
+def answer(finder, cut, seeds, rules):
+    text, said = finder.text('test'), io.StringIO()
     with contextlib.redirect_stdout(said):
         if cut:
             if cut[0] not in text:
                 print('the cut finds no text of test.py to change')
             text = text.replace(*cut)
-        space = {'__name__': 'test', '__file__': path}
-        exec(compile(text, path, 'exec'), space)
-        checked(space, seeds, rules)
+        checked(finder.loaded('test', text), seeds, rules)
     return said.getvalue()
 
 
 def main(cuts=CUTS, rules=RULES):
     root = Path(sys.argv[1])
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    tools = (root / '.toolchain' / 'tools').resolve()
-    sys.path.insert(0, str(tools))
     sys.argv[0] = 'test.py'
-    __import__('test')
-    path, kept = str(tools / 'test.py'), {}
-    source = Path(path).read_text(encoding='utf-8')
+    finder, kept = toolset.Tools(root), {}
     for number, line in enumerate(sys.stdin, 1):
         mode = line.strip()
         print('row %d:' % number)
         if mode not in kept:
-            kept[mode] = answer(source, path, cuts.get(mode), seeds, rules)
+            kept[mode] = answer(finder, cuts.get(mode), seeds, rules)
         print(kept[mode], end='')
         print('row %d done' % number, flush=True)
 

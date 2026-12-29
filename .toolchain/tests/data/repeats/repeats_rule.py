@@ -7,11 +7,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 import rules
 
-TOOL, CHECK = '.toolchain/tools/repeats.py', '.toolchain/tools/check.py'
-ENTRIES = '.toolchain/tools/exceptions.py'
+TOOL, CHECK = 'repeats', 'check'
+ENTRIES = 'exceptions'
 CUTS = {'one-fewer': (TOOL, "settings['repeats']['words'])", "settings['repeats']['words'] - 1)"),
         'one-more': (TOOL, "settings['repeats']['words'])", "settings['repeats']['words'] + 1)"),
         'one-document': (TOOL, 'return len({name for name, _ in', 'return len({name for name in'),
@@ -171,8 +171,8 @@ def project(draw, number):
             reached.append('an exception that excuses nothing')
     reached.append('a project with %s' % ('faults' if lines else 'no fault'))
     files = {path: '\n'.join(page.lines) + '\n' for path, page in pages.items()}
-    return {**files, '.toolchain/project.toml': settings}, checks.reported(lines, len(pages), 'documents'), reached
+    return {**files, '.toolchain/project.toml': settings}, frame.reported(lines, len(pages), 'documents'), reached
 
 
 if __name__ == '__main__':
-    checks.main('repeats', project, CUTS)
+    frame.main('repeats', project, CUTS)

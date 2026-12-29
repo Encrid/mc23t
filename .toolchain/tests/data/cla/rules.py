@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 NAMES = ('ann', 'bob', 'cy', 'dee')
@@ -18,7 +19,7 @@ USAGE = 'usage: cla.py --decide <author> <signed> [<by> <said>]'
 CUTS = {'no-signed': ('if author in signed:', 'if False:'),
         'no-by': ('by == author and ', ''),
         'no-strip': ('said.strip() == SENTENCE', 'said == SENTENCE'),
-        'no-usage': ('if len(sys.argv) not in (4, 6):', 'if False:')}
+        'no-usage': ('if len(words) not in (2, 4):', 'if False:')}
 
 
 def drawn(seed):
@@ -44,13 +45,13 @@ def wanted(author, signed, by, text):
     return 'ask, fails: %s has not signed cla.md' % author
 
 
-def ran(code, argv):
+def ran(tool, argv):
     out, err, old = io.StringIO(), io.StringIO(), sys.argv
     sys.argv = ['cla.py', '--decide'] + argv
     status = 0
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            exec(code, {'__name__': '__main__'})
+            tool.main()
     except SystemExit as stop:
         status = stop.code if isinstance(stop.code, int) else 1
         err.write('' if isinstance(stop.code, int) or stop.code is None else str(stop.code))
@@ -84,18 +85,18 @@ def decision(draw):
     return author, signed, None, None
 
 
-def decided(code, author, signed, by, text):
+def decided(tool, author, signed, by, text):
     argv = [author, ','.join(signed)] + ([by, text] if by is not None else [])
-    status, out, err = ran(code, argv)
+    status, out, err = ran(tool, argv)
     want = wanted(author, signed, by, text)
     if status != 0 or out != want + '\n':
         return ['%r gives status %s and %r, not %r' % (argv, status, out + err, want)]
     return []
 
 
-def refused(code, count):
+def refused(tool, count):
     argv = list(NAMES[:count]) + ['x'] * max(0, count - len(NAMES))
-    status, out, err = ran(code, argv)
+    status, out, err = ran(tool, argv)
     if status == 0 or out or err.strip() != 'cla.py: ' + USAGE:
         return ['%d values give status %s, the output %r and the error %r, not the usage' % (count, status, out, err)]
     return []
@@ -106,7 +107,7 @@ FORCED = [('ann', ['ann'], None, None), ('ann', [], 'ann', SENTENCE), ('ann', []
 COUNTS = (0, 1, 3, 5, 6)
 
 
-def checked(code, seeds):
+def checked(tool, seeds):
     reach, failed, given = {}, {'the decisions': 0, 'the refusals': 0}, []
     for seed in seeds:
         digests.at(seed)
@@ -115,18 +116,18 @@ def checked(code, seeds):
             one = decision(draw)
             for kind in kinds_of(*one):
                 reach[kind] = reach.get(kind, 0) + 1
-            lines['the decisions'] += decided(code, *one)
+            lines['the decisions'] += decided(tool, *one)
             count = COUNTS[next(draw) % len(COUNTS)]
             given.append((seed, one, count))
             reach['usage-%d' % count] = reach.get('usage-%d' % count, 0) + 1
-            lines['the refusals'] += refused(code, count)
+            lines['the refusals'] += refused(tool, count)
         for rule, found in lines.items():
             failed[rule] += 1 if found else 0
             for line in found:
                 print('seed %d: %s: %s' % (seed, rule, line))
     digests.at(None)
-    forced = [line for one in FORCED for line in decided(code, *one)]
-    forced += [line for count in COUNTS for line in refused(code, count)]
+    forced = [line for one in FORCED for line in decided(tool, *one)]
+    forced += [line for count in COUNTS for line in refused(tool, count)]
     for line in forced:
         print('the forced inputs: %s' % line)
     kinds = sorted({kind for one in FORCED for kind in kinds_of(*one)} | {'usage-%d' % count for count in COUNTS})
@@ -141,10 +142,8 @@ def checked(code, seeds):
 def main():
     root = Path(sys.argv[1])
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    tools = root / '.toolchain' / 'tools'
-    sys.path.insert(0, str(tools))
-    __import__('shared')
-    source = (tools / 'cla.py').read_text(encoding='utf-8')
+    finder = toolset.Tools(root)
+    source = finder.text('cla')
     for number, line in enumerate(sys.stdin, 1):
         mode, text = line.strip(), source
         print('row %d:' % number)
@@ -153,7 +152,7 @@ def main():
             if old not in text:
                 print('the cut %s finds no text of cla.py to change' % mode)
             text = text.replace(old, new)
-        checked(compile(text, str(tools / 'cla.py'), 'exec'), seeds)
+        checked(finder.loaded('cla', text), seeds)
         print('row %d done' % number, flush=True)
 
 

@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 WORDS = ('alpha', 'beta', 'gamma', 'delta', '', 'zeta')
@@ -692,7 +693,8 @@ def net_called(space, net, call):
     try:
         return called(space['shared_archive'], *call)
     finally:
-        space.update(kept)
+        for name, value in kept.items():
+            space[name] = value
 
 
 def mirror_kinds(ways, asked, end, used):
@@ -902,7 +904,8 @@ def started(space, draw, number, kinds):
     try:
         _, stop, out, _ = called(space['main'])
     finally:
-        space.update(kept)
+        for name, value in kept.items():
+            space[name] = value
     tool = 'llvm' if llvm else 'zig'
     want = ['%s_found' % tool] + ['fetch_%s' % tool] * (not there)
     text, lost = want[-1] + '\n', not llvm and target == 'c'
@@ -956,27 +959,24 @@ def remembered(path, make):
     return text
 
 
-def space_of(text, tools):
-    space = {'__name__': 'fetch'}
-    exec(compile(text, str(tools / 'fetch.py'), 'exec'), space)
+def space_of(text, finder):
+    space = finder.loaded('fetch', text)
     space['archive_folder'] = lambda fetch: Path(fetch['archives'])
     return space
 
 
-def ran(text, tools, rule, seeds, work, first):
+def ran(text, finder, rule, seeds, work, first):
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        checked(space_of(text, tools), rule, seeds, fresh(work / rule), first)
+        checked(space_of(text, finder), rule, seeds, fresh(work / rule), first)
     return out.getvalue()
 
 
 def main():
     root, seeds_file, work, rule = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]).resolve(), sys.argv[4]
     seeds = [int(one) for one in seeds_file.read_text(encoding='utf-8').split()]
-    tools = (root / '.toolchain' / 'tools').resolve()
-    sys.path.insert(0, str(tools))
-    __import__('shared')
-    source, memo = (tools / 'fetch.py').read_text(encoding='utf-8'), {}
+    finder = toolset.Tools(root)
+    source, memo = finder.text('fetch'), {}
     for number, line in enumerate(sys.stdin, 1):
         mode, text = line.strip(), source
         print('row %d:' % number)
@@ -989,7 +989,7 @@ def main():
             shared = mode not in CUTS and not memo and any(part.startswith('world_') for part in work.parts[-2:])
             key = hashlib.sha256((text + repr(seeds)).encode()).hexdigest()[:16]
             memo[text] = remembered(seeds_file.parent / 'store' / ('kept_%s_%s.txt' % (rule, key)), lambda: ran(
-                text, tools, rule, seeds, work, False)) if shared else ran(text, tools, rule, seeds, work, mode in CUTS)
+                text, finder, rule, seeds, work, False)) if shared else ran(text, finder, rule, seeds, work, mode in CUTS)
         print(memo[text], end='')
         print('row %d done' % number, flush=True)
 

@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import guard
+import toolset
 
 CUTS = {'kept': ('', ''), 'own-folder': ('    out = build / FOLDER\n', '    out = build / FOLDER / part\n'),
         'left-files': ('    shutil.rmtree(out, ignore_errors=True)\n    out.mkdir(parents=True)\n',
@@ -18,15 +19,13 @@ CUTS = {'kept': ('', ''), 'own-folder': ('    out = build / FOLDER\n', '    out 
 def main():
     # The arguments: the root, the project and the folder of the case.
     root, project, case = (Path(one) for one in sys.argv[1:])
-    path = root / '.toolchain' / 'tools' / 'parts.py'
-    sys.path.insert(0, str(path.parent))
+    finder = toolset.Tools(root)
     for number, mode in enumerate(sys.stdin, 1):
         old, new = CUTS[mode.strip()]
-        text = path.read_text(encoding='utf-8')
+        text = finder.text('parts')
         if old not in text:
             print('the cut text is not in parts.py: %s' % old)
-        parts = types.ModuleType('parts')
-        exec(compile(text.replace(old, new) if old else text, str(path), 'exec'), parts.__dict__)
+        parts = finder.loaded('parts', text.replace(old, new) if old else text)
         build, seen = case / str(number), []
         (build / 'third_party').mkdir(parents=True)
         # A run that a kill ended left its file.

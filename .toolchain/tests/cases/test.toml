@@ -108,7 +108,7 @@ false = { script = [{ wait = "ready" }] }
 
 [[case]]
 name = "a program that ignores the interrupt of its script fails, at its limit or by its claim"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/late/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/deaf.toml"] }
 claims = { status_not = 0, line = ["deaf: did not end in 2 seconds", "deaf ends: differs", "test.py: not as written: deaf, deaf ends"] }
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/deaf.toml"] } }
@@ -125,125 +125,119 @@ rows = [
 
 [[case]]
 name = "--build builds each artifact and runs no case"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--build"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out", "--build"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/fails.toml"] }
 claims = { status = 0, line = ["built 0 artifacts"], lacks = ["fails:"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"] }
 
 [[case]]
 name = "a case that needs what is not linked"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/later/project.toml"] }
 claims = { status_not = 0, has = ["compiled, not linked: later: ", "the cases need what is linked: later"] }
 false = { files = { "{case}/linked.txt" = "here" } }
 
 [[case]]
-name = "a script that removes a file that does not exist waits for the killed program before it stops"
-run = ["{python}", "{root}/.toolchain/tests/data/test/killed.py", "{root}", "{case}", "gone"]
-claims = { status = 0, line = ["calls before the stop: cancel, kill, wait", "stop: killed.py: the script removes {case}/gone.txt, and it does not exist"] }
-false = { run = ["{python}", "{root}/.toolchain/tests/data/test/killed.py", "{root}", "{case}", "here"] }
-
-[[case]]
 name = "the cases whose name holds a text"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "-k", "second"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out", "-k", "second"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/two.toml"] }
 claims = { status = 0, has = ["second case: as written"], lacks = ["first case"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "-k", "first"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out", "-k", "first"] }
 
 [[case]]
 name = "a project with no copies"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/nocopies/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] }
 claims = { status_not = 0, has = [".toolchain/project.toml: write [test] copies"] }
 false = { folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"] } }
 
 [[case]]
 name = "a case that holds no port gets no port"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/port/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/unported.toml"] }
 claims = { status_not = 0, matches = ["no variable .port. for 127[.]0[.]0[.]1:.port."] }
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/unported.toml"] } }
 
 [[case]]
 name = "the groups of a part"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--part", "alpha"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--part", "alpha"]
 claims = { status = 0, line = ["alpha/alpha: 1 cases: 1 as written"], lacks = ["beta/beta"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--part", "beta"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/build/family", "--out", "{case}/out", "--part", "beta"] }
 
 [[case]]
 name = "the groups of a part in a deep folder"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--part", "beta"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--part", "beta"]
 claims = { status = 0, line = ["deep/beta/beta: 1 cases: 1 as written"], lacks = ["alpha/alpha"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--part", "alpha"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--part", "alpha"] }
 
 [[case]]
 name = "the branches of a part"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--branches", "--part", "alpha"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--branches", "--part", "alpha"]
 claims = { status = 0, line = ["branches: 3 branches, 3 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--branches"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--branches"] }
 
 [[case]]
 name = "the leaks of a part"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--leaks", "--part", "alpha"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--leaks", "--part", "alpha"]
 claims = { status = 0, line = ["leaks: 2 cases, 2 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--leaks"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--leaks"] }
 
 [[case]]
 name = "a changed run makes each part after the parts that it uses"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/ordered", "--out", "{case}/out", "--branches"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/build/ordered", "--out", "{case}/out", "--branches"]
 claims = { status = 0, line = ["branches: 0 branches, 0 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/build/unordered", "--out", "{case}/out", "--branches"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/build/unordered", "--out", "{case}/out", "--branches"] }
 
 [[case]]
 name = "a named group runs alone"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--group", "deep/beta/beta"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--group", "deep/beta/beta"]
 claims = { status = 0, line = ["deep/beta/beta: 1 cases: 1 as written"], lacks = ["alpha/alpha"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--group", "alpha/alpha"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/test/parted", "--out", "{case}/out", "--group", "alpha/alpha"] }
 
 [[case]]
 name = "-k chooses the rows of a table"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "-k", "second"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out", "-k", "second"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/table.toml"] }
 claims = { status = 0, line = ["greet writes a second name: as written", "table: 1 cases: 1 as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "-k", "greet"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out", "-k", "greet"] }
 
 [[case]]
 name = "a case runs only on the systems that it states"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/systems.toml"] }
 claims = { status = 0, has = ["on {system}: as written", "systems: 1 cases for another system: ", "systems: 1 cases: 1 as written"] }
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/systems.toml"] } }
 
 [[case]]
 name = "a group waits for the lock of its use"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 env = { MC23T_LOCKS = "{case}/locks" }
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/uses/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/uses/drawn.toml"], "{case}/src/gpu" = [".toolchain/tests/data/uses/code.c"], "{case}/src/screen" = [".toolchain/tests/data/uses/code.c"] }
-helper = { run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "20", "gpu"], wait = "held gpu", stdin = "", claims = { status = 0 } }
+helper = { run = ["{python}", "{root}/project.py", "locks", "{case}/locks", "20", "gpu"], wait = "held gpu", stdin = "", claims = { status = 0 } }
 claims = { status = 0, line = ["drawn: waits for the use gpu, which another run holds", "drawn: 1 cases: 1 as written"] }
-false = { helper = { run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "20", "display"], wait = "held display", stdin = "", claims = { status = 0 } } }
+false = { helper = { run = ["{python}", "{root}/project.py", "locks", "{case}/locks", "20", "display"], wait = "held display", stdin = "", claims = { status = 0 } } }
 
 [[case]]
 name = "a group with no use runs while a use is held"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 env = { MC23T_LOCKS = "{case}/locks" }
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/uses/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/uses/plain.toml"], "{case}/src/gpu" = [".toolchain/tests/data/uses/code.c"], "{case}/src/screen" = [".toolchain/tests/data/uses/code.c"] }
-helper = { run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "20", "gpu"], wait = "held gpu", stdin = "", claims = { status = 0 } }
+helper = { run = ["{python}", "{root}/project.py", "locks", "{case}/locks", "20", "gpu"], wait = "held gpu", stdin = "", claims = { status = 0 } }
 claims = { status = 0, line = ["plain: 1 cases: 1 as written"], lacks = ["waits for the use"] }
 false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/uses/false/plain.toml"] } }
 
 [[case]]
 name = "a group takes its uses in the order of their names"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 env = { MC23T_LOCKS = "{case}/locks" }
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/uses/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/uses/both.toml"], "{case}/src/gpu" = [".toolchain/tests/data/uses/code.c"], "{case}/src/screen" = [".toolchain/tests/data/uses/code.c"] }
-helper = { run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "20", "gpu", "display"], wait = "held display gpu", stdin = "", claims = { status = 0 } }
+helper = { run = ["{python}", "{root}/project.py", "locks", "{case}/locks", "20", "gpu", "display"], wait = "held display gpu", stdin = "", claims = { status = 0 } }
 claims = { status = 0, line = ["both: waits for the use display, which another run holds"], lacks = ["waits for the use gpu"] }
-false = { helper = { run = ["{python}", "{root}/.toolchain/tools/locks.py", "{case}/locks", "20", "gpu"], wait = "held gpu", stdin = "", claims = { status = 0 } } }
+false = { helper = { run = ["{python}", "{root}/project.py", "locks", "{case}/locks", "20", "gpu"], wait = "held gpu", stdin = "", claims = { status = 0 } } }
 
 [[case]]
 name = "a group holds the lock of its use while its cases run"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 env = { MC23T_LOCKS = "{case}/locks", MC23T_TOOLS = "{root}/.toolchain/tools" }
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/uses/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/uses/probe.toml"], "{case}/src/gpu" = [".toolchain/tests/data/uses/code.c"], "{case}/src/screen" = [".toolchain/tests/data/uses/code.c"] }
 claims = { status = 0, line = ["probe: 1 cases: 1 as written"] }
@@ -251,7 +245,7 @@ false = { folders = { "{case}/.toolchain" = [".toolchain/tests/data/uses/nouse/p
 
 [[case]]
 name = "a group gives the lock of its use back after its cases"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 env = { MC23T_LOCKS = "{case}/locks" }
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/uses/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/uses/drawn.toml", ".toolchain/tests/data/uses/both.toml"], "{case}/src/gpu" = [".toolchain/tests/data/uses/code.c"], "{case}/src/screen" = [".toolchain/tests/data/uses/code.c"] }
 claims = { status = 0, line = ["drawn: 1 cases: 1 as written", "both: 1 cases: 1 as written"] }
@@ -259,7 +253,7 @@ false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/uses/drawn.
 
 [[case]]
 name = "2 groups that share a use take turns in 1 run"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--workers", "2"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out", "--workers", "2"]
 env = { MC23T_LOCKS = "{case}/locks" }
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/uses/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/uses/apart_one.toml", ".toolchain/tests/data/uses/apart_two.toml"], "{case}" = [".toolchain/tests/data/test/met.py"], "{case}/src/gpu" = [".toolchain/tests/data/uses/code.c"], "{case}/src/screen" = [".toolchain/tests/data/uses/code.c"] }
 claims = { status = 0, line = ["apart_one: 1 cases: 1 as written", "apart_two: 1 cases: 1 as written"], lacks = ["waits for the use"] }
@@ -267,7 +261,7 @@ false = { folders = { "{case}/.toolchain" = [".toolchain/tests/data/uses/nouse/p
 
 [[case]]
 name = "a file of the build folder is placed by a link"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/linked.toml"] }
 files = { "{case}/out/prog.txt" = "p", "{case}/prog.txt" = "p" }
 claims = { status = 0, line = ["linked: as written"] }
@@ -275,7 +269,7 @@ false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/
 
 [[case]]
 name = "a file of a case does not write into a linked file"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/overwritten.toml"] }
 files = { "{case}/out/prog.txt" = "p" }
 claims = { status = 0, files = { "{case}/out/prog.txt" = "p" } }
@@ -283,7 +277,7 @@ false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/
 
 [[case]]
 name = "a case that writes into a linked build output fails"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/writer.toml"] }
 files = { "{case}/out/prog.txt" = "p" }
 claims = { status_not = 0, has = ["writer: wrote into the build output "] }
@@ -291,16 +285,16 @@ false = { folders = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/
 
 [[case]]
 name = "a case waits while the free memory is below the floor"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{case}", "--out", "{case}/out", "--workers", "2"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out", "--workers", "2"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/floored/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/uses/apart_one.toml", ".toolchain/tests/data/uses/apart_two.toml"], "{case}" = [".toolchain/tests/data/test/met.py"], "{case}/src/gpu" = [".toolchain/tests/data/uses/code.c"], "{case}/src/screen" = [".toolchain/tests/data/uses/code.c"] }
 claims = { status = 0, line = ["apart_one: 1 cases: 1 as written", "apart_two: 1 cases: 1 as written"] }
 false = { folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/unfloored/project.toml"] } }
 
 [[case]]
 name = "a run that is killed gives its lock back"
-run = ["{python}", ".toolchain/tests/data/uses/crash.py", "{root}/.toolchain/tools", "{case}/locks", "kill"]
+run = ["{python}", ".toolchain/tests/data/uses/crash.py", "{root}", "{case}/locks", "kill"]
 claims = { status = 0, line = ["free"] }
-false = { run = ["{python}", ".toolchain/tests/data/uses/crash.py", "{root}/.toolchain/tools", "{case}/locks", "keep"] }
+false = { run = ["{python}", ".toolchain/tests/data/uses/crash.py", "{root}", "{case}/locks", "keep"] }
 
 [[case]]
 name = "the refusal pattern of the template matches the lines of the sanitizers and of assert"
@@ -570,6 +564,26 @@ rows = [
 ]
 
 [[case]]
+name = "for each generated step of a script, the files after it are those that the step states, or none changes"
+run = ["{python}", "{root}/.toolchain/tests/data/test/steps.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2, 3, 4]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "a refused step stops the program", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a put of a file that is not there: [1-9][0-9]*"] }, false = "no-stop" },
+    { name = "a refused step waits for the killed program before it stops", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a put of a file that is not there: [1-9][0-9]*"] }, false = "no-wait" },
+    { name = "a put of a file that is not there is refused", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a put of a file that is not there: [1-9][0-9]*"] }, false = "no-source" },
+    { name = "a put of a folder is refused", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a put of a folder: [1-9][0-9]*"] }, false = "put-folder" },
+    { name = "a put writes its source onto its target", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a put: [1-9][0-9]*"] }, false = "no-put" },
+    { name = "a put can take the output of an artifact", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a put of an output: [1-9][0-9]*"] }, false = "no-outputs" },
+    { name = "a remove takes the file away", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a remove: [1-9][0-9]*"] }, false = "no-remove" },
+    { name = "a remove of a file that is not there is refused", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a remove of a file that is not there: [1-9][0-9]*"] }, false = "no-lost" },
+    { name = "a remove of a folder is refused", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a remove of a folder: [1-9][0-9]*"] }, false = "remove-folder" },
+    { name = "a remove can take away a file that the same step puts", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a remove of a file that the step puts: [1-9][0-9]*"] }, false = "no-landing" },
+    { name = "a file that a step removes 2 times, in 2 spellings, is removed 1 time", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a file with 2 spellings: [1-9][0-9]*"] }, false = "by-spelling" },
+    { name = "a refused remove changes no file of the step", in = "kept", claims = { matches = ["the steps: [0-9]+ seeds, 0 fail", "the forced tables: [0-9]+, 0 fail", "the reach of a refused remove beside a put: [1-9][0-9]*"] }, false = "late-check" },
+]
+
+[[case]]
 name = "for each generated graph of artifacts, a run builds the programs that its cases need, and no other"
 run = ["{python}", "{root}/.toolchain/tests/data/test/needed.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4]
@@ -606,9 +620,6 @@ rows = [
     { name = "a target that does not run here", in = "a target that does not run here", claims = { "has" = ["stops: nowhere does not run here: build it, and test it where it runs"] }, false = "a target that does not run here right" },
     { name = "--build stops when an artifact is not linked", in = "--build stops when an artifact is not linked", claims = { "has" = ["stops: the cases need what is linked: later"] }, false = "--build stops when an artifact is not linked right" },
     { name = "--build with --break stops", in = "--build with --break stops", claims = { "has" = ["stops: --build builds each artifact and runs no case: it takes no --toolchain or --break"] }, false = "--build with --break stops right" },
-    { name = "a script that removes a file that does not exist", in = "a script that removes a file that does not exist", claims = { matches = ["stops: [^\\n]*/gone[.]txt, and it does not exist"] }, false = "a script that removes a file that does not exist right" },
-    { name = "a script that puts a file that does not exist", in = "a script that puts a file that does not exist", claims = { "matches" = ["(?m)^stops: the script puts [^\\n]*/gone[.]txt, and it does not exist$"] }, false = "a script that puts a file that does not exist right" },
-    { name = "a script that puts a folder", in = "a script that puts a folder", claims = { "matches" = ["(?m)^stops: the script puts [^\\n]*/gone, and it is not a file$"] }, false = "a script that puts a folder right" },
     { name = "a text that no name holds", in = "a text that no name holds", claims = { "has" = ["stops: no case has nothing in its name"] }, false = "a text that no name holds right" },
     { name = "a part with no group", in = "a part with no group", claims = { "has" = ["stops: no case group is in the parts gamma"] }, false = "a part with no group right" },
     { name = "a named group that is not there", in = "a named group that is not there", claims = { "line" = ["stops: no case group nowhere"] }, false = "a named group that is not there right" },

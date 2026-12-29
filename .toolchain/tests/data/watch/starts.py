@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import guard
+import toolset
 
 WAITS = 8
 OLD = ("'watch': watch.limited(timeout, stop)", "'watch': timer_of(timeout, stop)")
@@ -32,20 +33,10 @@ CUTS = {'timer': ('test', *OLD),
         'worker': ('test', "with watch.starting('a worker'):", 'if True:')}
 
 
-def loaded(tools, cut):
-    sys.path.insert(0, str(tools))
-    texts = {name: (tools / (name + '.py')).read_text(encoding='utf-8') for name in ('watch', 'signals', 'rewrite', 'test')}
-    if cut:
-        name, old, new = CUTS[cut]
-        if texts[name].count(old) != 1:
-            print('the cut %s finds no text of %s.py to change' % (cut, name))
-        texts[name] = texts[name].replace(old, new)
-    made = {}
-    for name, text in texts.items():
-        module = types.ModuleType(name)
-        module.__file__ = str(tools / (name + '.py'))
-        sys.modules[name] = made[name] = module
-        exec(compile(text, module.__file__, 'exec'), module.__dict__)
+def loaded(root, cut):
+    finder = toolset.Tools(root)
+    finder.cut(cut, CUTS)
+    made = {name: finder.view(name) for name in ('watch', 'signals', 'rewrite', 'test')}
     made['watch'].START = 1
     made['test'].timer_of = timer_of
     return made
@@ -134,9 +125,9 @@ def ends_late():
     os._exit(3)
 
 
-def scene_run(tools, scene, cut):
+def scene_run(root, scene, cut):
     sys.unraisablehook = lambda _: None
-    made = loaded(tools, cut)
+    made = loaded(root, cut)
     threading.Thread(target=ends_late, daemon=True).start()
     sys.argv = ['test.py']
     try:
@@ -150,10 +141,9 @@ def scene_run(tools, scene, cut):
 
 def main():
     if sys.argv[1] == 'run':
-        return scene_run(Path(sys.argv[2]), sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else None)
-    tools = Path(sys.argv[1]) / '.toolchain' / 'tools'
+        return scene_run(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else None)
     asked = [line.split() for line in sys.stdin]
-    ran = [subprocess.Popen([sys.executable, __file__, 'run', str(tools)] + words, stdout=subprocess.PIPE,
+    ran = [subprocess.Popen([sys.executable, __file__, 'run', sys.argv[1]] + words, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True) for words in asked]
     for number, one in enumerate(ran, 1):
         said = one.communicate()[0].strip()

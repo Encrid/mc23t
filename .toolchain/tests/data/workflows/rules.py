@@ -8,22 +8,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 NEW = chr(10)
 OPTIONS = ('--debug', '--branches', '--leaks', '--break --masks all', '--build', '--sanitize', '--toolchain')
 STOPS = ('"$BASE..$HEAD"', '${{ matrix.target }}', '"$TAG"', '$groups')
-UNGATED = ('project.py fetch', 'project.py fetch --llvm', '.toolchain/tools/scope.py --changed x',
-           'project.py join --out assets', '.toolchain/tools/repository.py')
+UNGATED = ('project.py fetch', 'project.py fetch --llvm', 'project.py scope --changed x',
+           'project.py join --out assets', 'project.py repository')
 NAMES = ('test', 'debug', 'break', 'branches', 'leaks')
 TARGETS = ('x86_64-linux-gnu', 'aarch64-macos', 'x86_64-windows-gnu')
 CUTS = {'no-order': ('return tuple(sorted(command.split()))', 'return tuple(command.split())'),
         'no-stop': ('''if any(char in word for char in '$"<`'):''', 'if False:'),
         'whole-doc': (r"return rest.split('\n## ')[0] if mark else ''", "return rest if mark else ''"),
         'no-section': (r"return rest.split('\n## ')[0] if mark else ''", 'return text'),
-        'no-tool': (r'|\.toolchain/tools/analyze\.py', ''),
+        'no-tool': ('|pack|analyze)', '|pack)'),
         'no-own': (r'|%s)\b', r'|%s(?!))\b'),
-        'all-verbs': ('(?:check|test|pack)', r'\w+'),
+        'all-verbs': ('(?:check|test|pack|analyze)', r'\w+'),
         'no-lost': ('for gate in steps if gate not in gates]', 'for gate in []]'),
         'no-twice': ('if gates.count(gate) > 1]', 'if False]'),
         'no-step': ('if gate not in steps]', 'if False]'),
@@ -55,7 +56,7 @@ def shuffled(draw, items):
 
 def command(draw):
     if next(draw) % 6 == 0:
-        return ['.toolchain/tools/analyze.py']
+        return ['project.py', 'analyze']
     if next(draw) % 6 == 0:
         return [pick(draw, ('tests/twin/lock.py', 'tools/reference.py'))] + ['.', '--other'][:next(draw) % 3]
     verb = pick(draw, ('check', 'test', 'test', 'pack'))
@@ -122,7 +123,7 @@ def made(draw):
         words = command(draw)
         if not any(sorted(words) == sorted(one) for one in gated):
             gated.append(words)
-    kinds |= {'tool'} if any(words[0].startswith('.toolchain') for words in gated) else set()
+    kinds |= {'tool'} if ['project.py', 'analyze'] in gated else set()
     kinds |= {'own'} if any(words[0].startswith('t') for words in gated) else set()
     count = 1 + next(draw) % 2
     texts = [workflow(draw, gated[at::count], kinds) for at in range(count)]
@@ -232,9 +233,8 @@ def checked(faults, seeds):
 def main():
     root = Path(sys.argv[1])
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    tools = root / '.toolchain' / 'tools'
-    sys.path.insert(0, str(tools))
-    source = (tools / 'workflows.py').read_text(encoding='utf-8')
+    finder = toolset.Tools(root)
+    source = finder.text('workflows')
     for number, line in enumerate(sys.stdin, 1):
         mode, text = line.strip(), source
         print('row %d:' % number)
@@ -243,8 +243,7 @@ def main():
             if old not in text:
                 print('the cut %s finds no text of workflows.py to change' % mode)
             text = text.replace(old, new)
-        space = {'__name__': 'workflows'}
-        exec(compile(text, str(tools / 'workflows.py'), 'exec'), space)
+        space = finder.loaded('workflows', text)
         checked(space['gate_faults'], seeds)
         laid_checked(space['job_faults'], seeds)
         print('row %d done' % number, flush=True)

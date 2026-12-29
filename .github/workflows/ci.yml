@@ -60,7 +60,7 @@ jobs:
             zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-
       - name: Runner
         run: |
-          python .toolchain/tools/ci_setup.py --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
+          python project.py ci_setup --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: archive
@@ -86,7 +86,7 @@ jobs:
           GATES: ${{ matrix.gates }}
         run: |
           git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
-          groups=$(python .toolchain/tools/scope.py --changed "$RUNNER_TEMP/changed.txt" --into "$INTO")
+          groups=$(python project.py scope --changed "$RUNNER_TEMP/changed.txt" --into "$INTO")
           if [ -z "$groups" ]; then
             echo "no case group tests this change"
           else
@@ -161,7 +161,7 @@ jobs:
       - name: LLVM
         run: python project.py fetch --llvm
       - name: Analyze
-        run: python .toolchain/tools/analyze.py
+        run: python project.py analyze
       - name: Sanitize
         run: python project.py test --sanitize
   check:
@@ -187,4 +187,4 @@ jobs:
       - name: Repository
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python .toolchain/tools/repository.py
+        run: python project.py repository

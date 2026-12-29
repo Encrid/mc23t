@@ -211,7 +211,7 @@ def runs_alone(text):
 def first(text, main):
     # The guard is the first statement of the block, or of its main. A child of the program has the guard already: 'run'.
     main = re.sub(r'\A(?:    #.*\n)+', '', main)
-    if main.startswith(('    checks.main(', '    guard.guarded(')):
+    if main.startswith(('    frame.main(', '    guard.guarded(')):
         return True
     body = text.partition('\ndef main():\n')[2]
     body = re.sub(r"\A    if sys\.argv\[1\] == 'run':\n        return .*\n", '', body)

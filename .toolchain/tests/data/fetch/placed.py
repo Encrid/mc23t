@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import toolset
 import digests
 import guard
 
@@ -320,15 +321,14 @@ def tried(fetch, base, one):
     return kinds, faults
 
 
-def loaded(root, finder, mode):
-    rules.loaded(root, finder, 'kept')
-    text = (root / '.toolchain' / 'tools' / 'fetch.py').read_text(encoding='utf-8')
+def loaded(finder, mode):
+    finder.fresh()
+    text = finder.text('fetch')
     for old, new in CUTS.get(mode, ()):
         if text.count(old) != 1:
             print('the cut %s finds no text of fetch.py to change' % mode)
         text = text.replace(old, new)
-    finder.texts['fetch.py'] = text
-    return __import__('fetch')
+    return finder.loaded('fetch', text)
 
 
 def run_mode(fetch, made, work, mode):
@@ -356,8 +356,7 @@ def run_mode(fetch, made, work, mode):
 def main():
     root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, told, made = rules.Tools(root / '.toolchain' / 'tools'), {}, []
-    sys.meta_path.insert(0, finder)
+    finder, told, made = toolset.Tools(root), {}, []
     for seed in seeds:
         draw = rules.drawn(seed)
         made.append((seed, [scene(draw) for _ in range(24)]))
@@ -365,7 +364,7 @@ def main():
         mode, out = line.strip(), io.StringIO()
         print('row %d:' % number)
         if mode not in told:
-            fetch = loaded(root, finder, mode)
+            fetch = loaded(finder, mode)
             with contextlib.redirect_stdout(out):
                 run_mode(fetch, made, work / mode, mode)
             told[mode] = out.getvalue()

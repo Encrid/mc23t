@@ -11,6 +11,7 @@ from unittest import mock
 import digests
 import guard
 import rules
+import toolset
 
 # The frame of a rule on 1 tool of check: each generated project states its files, the whole report of the tool and the
 # kinds that it reached. It can also state more arguments, where {root} is its folder, and an environment.
@@ -25,7 +26,7 @@ def reported(faults, count, items='files'):
 
 
 def judged(tool, name, root, want, more=(), env=None):
-    sys.modules['shared'].repository = lambda root: False
+    tool._of('shared')._here('repository', lambda root: False)
     # A tool can write bytes too, so the output has a buffer.
     out = io.TextIOWrapper(io.BytesIO(), encoding='utf-8', newline='')
     sys.argv = [name + '.py', '--root', str(root), *(one.replace('{root}', str(root)) for one in more)]
@@ -73,13 +74,12 @@ def run_mode(name, tool, faults, made, work, cut, unproved):
 
 def main(name, project, cuts, count=24, checked=True, unproved=None, prepared=None):
     # The arguments of the program: the root, the file of the seeds and the folder of the case. A tool that no check runs
-    # gives checked=False. unproved gets the text of each tool after the run, and gives the places that no project proves.
+    # gives checked=False. unproved gets the finder of the tools after the run, and gives the places that no project proves.
     # prepared gets the loaded tool, and puts the stand-ins of the rule into it.
     guard.guarded(sys.argv[3])
     root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, told, made, rules.CUTS = rules.Tools(root / '.toolchain' / 'tools'), {}, [], cuts
-    sys.meta_path.insert(0, finder)
+    finder, told, made = toolset.Tools(root), {}, []
     for seed in seeds:
         draw, projects = rules.drawn(seed), []
         for number in range(count):
@@ -90,16 +90,16 @@ def main(name, project, cuts, count=24, checked=True, unproved=None, prepared=No
         mode, out = line.strip(), io.StringIO()
         print('row %d:' % number)
         if mode not in told:
-            rules.loaded(root, finder, mode)
+            finder.cut(mode, cuts)
             if mode != 'kept' and mode not in cuts:
                 print('no cut has the name %s' % mode)
-            tool, check = __import__(name), __import__('check')
+            tool, check = finder.view(name), finder.view('check')
             if prepared:
                 prepared(tool)
             with contextlib.redirect_stdout(out):
                 times = check.TOOLS.count(name) if checked else 1
                 faults = ['check runs %s.py %d times' % (name, times)] * (times != 1)
                 run_mode(name, tool, faults, made, work, mode != 'kept',
-                         lambda: unproved(finder.text) if unproved else [])
+                         lambda: unproved(finder) if unproved else [])
             told[mode] = out.getvalue()
         print('%srow %d done' % (told[mode], number), flush=True)

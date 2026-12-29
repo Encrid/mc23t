@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 CUTS = {'no-notify': ('            self.gate.notify()\n', ''),
@@ -96,9 +97,9 @@ def checked(space, seeds):
 
 
 def main():
-    path = Path(sys.argv[1]) / '.toolchain' / 'tools' / 'watch.py'
+    finder = toolset.Tools(sys.argv[1])
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    source = path.read_text(encoding='utf-8')
+    source = finder.text('watch')
     for number, line in enumerate(sys.stdin, 1):
         mode, text = line.strip(), source
         print('row %d:' % number)
@@ -107,8 +108,8 @@ def main():
             if text.count(old) != 1:
                 print('the cut %s finds no text of watch.py to change' % mode)
             text = text.replace(old, new)
-        space = {'__name__': 'watch', 'CUT': mode in CUTS}
-        exec(compile(text, str(path), 'exec'), space)
+        space = finder.loaded('watch', text)
+        space['CUT'] = mode in CUTS
         checked(space, seeds)
         print('row %d done' % number, flush=True)
 

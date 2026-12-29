@@ -6,10 +6,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 import rules
 
-TOOL, CHECK = '.toolchain/tools/pseudo.py', '.toolchain/tools/check.py'
+TOOL, CHECK = 'pseudo', 'check'
 CUTS = {'no-refused': (TOOL, '        if refused:', '        if False:'),
         'last-refused': (TOOL, 'REFUSED[refused[0]]', 'REFUSED[refused[-1]]'),
         'comments': (TOOL, "'//': 'comments', ", ''),
@@ -200,8 +200,8 @@ def project(draw, number):
             files[path], found = document(draw, reached, number % 4 != 0)
             faults += [(path,) + one for one in found]
     reached.append('a project with %s' % ('faults' if faults else 'no fault'))
-    return files, checks.reported(['%s:%d: %s' % one for one in sorted(faults)], len(files)), reached
+    return files, frame.reported(['%s:%d: %s' % one for one in sorted(faults)], len(files)), reached
 
 
 if __name__ == '__main__':
-    checks.main('pseudo', project, CUTS)
+    frame.main('pseudo', project, CUTS)

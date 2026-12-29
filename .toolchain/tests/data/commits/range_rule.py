@@ -7,12 +7,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 import line_rule
 import objects
 import rules
 
-TOOL, CHECK = '.toolchain/tools/commits.py', '.toolchain/tools/check.py'
+TOOL, CHECK = 'commits', 'check'
 CUTS = {'only-last': (TOOL, "return ['HEAD', '--not'] + refs if done.stdout.strip() else ['-1', 'HEAD']", "return ['-1', 'HEAD']"),
         'no-last': (TOOL, "return ['HEAD', '--not'] + refs if done.stdout.strip() else ['-1', 'HEAD']", "return ['HEAD', '--not'] + refs"),
         'each-commit': (TOOL, "    if not refs:\n        return ['-1', 'HEAD']\n", "    if not refs:\n        return ['HEAD']\n"),
@@ -114,8 +114,8 @@ def project(draw, number):
     reached += ['a message with a body'] * any('\n' in repo.commits[one][1] for one in checked)
     reached += ['a character that is not ASCII'] * any('U+2019' in one for one in found)
     reached.append('a project with %s' % ('faults' if found else 'no fault'))
-    return {**files, **repo.files}, checks.reported(found, len(checked), 'commits'), reached, more, env
+    return {**files, **repo.files}, frame.reported(found, len(checked), 'commits'), reached, more, env
 
 
 if __name__ == '__main__':
-    checks.main('commits', project, CUTS, 10)
+    frame.main('commits', project, CUTS, 10)

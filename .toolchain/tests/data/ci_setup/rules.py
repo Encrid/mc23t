@@ -11,36 +11,37 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 POOL = ('alpha', 'beta', 'gamma', 'delta', 'echo')
 CPUS = {'linux': ('x86_64', 'aarch64'), 'darwin': ('arm64',), 'windows': ('AMD64', 'ARM64')}
 WORDS = ('zulu', 'alfa', 'mike', 'kilo', 'tango', 'bravo')
-CUTS = {'no-sort': ('ci_setup.py', 'named = sorted(value for', 'named = list(value for'),
-        'no-update': ('ci_setup.py', "return ['sudo apt-get update', ", 'return ['),
-        'no-empty': ('ci_setup.py', 'if not named:', 'if False:'),
-        'no-shared': ('ci_setup.py', 'if folder not in seen:', 'if True:'),
-        'no-strip': ('ci_setup.py', "parts = ['--strip-components=%d' % depths[0]] if members and depths[0] else []",
+CUTS = {'no-sort': ('ci_setup', 'named = sorted(value for', 'named = list(value for'),
+        'no-update': ('ci_setup', "return ['sudo apt-get update', ", 'return ['),
+        'no-empty': ('ci_setup', 'if not named:', 'if False:'),
+        'no-shared': ('ci_setup', 'if folder not in seen:', 'if True:'),
+        'no-strip': ('ci_setup', "parts = ['--strip-components=%d' % depths[0]] if members and depths[0] else []",
                      'parts = []'),
-        'no-whole': ('ci_setup.py', 'if members and depths[0] else []', 'if members else []'),
-        'plain-windows': ('ci_setup.py', "if system == 'windows':\n        return ['/c/",
+        'no-whole': ('ci_setup', 'if members and depths[0] else []', 'if members else []'),
+        'plain-windows': ('ci_setup', "if system == 'windows':\n        return ['/c/",
                           "if False:\n        return ['/c/"),
-        'windows-everywhere': ('ci_setup.py', "if system == 'windows':\n        return ['/c/",
+        'windows-everywhere': ('ci_setup', "if system == 'windows':\n        return ['/c/",
                                "if True:\n        return ['/c/"),
-        'first-cpu': ('ci_setup.py', "table.get('values', {}).get(cpu, {})",
+        'first-cpu': ('ci_setup', "table.get('values', {}).get(cpu, {})",
                       "table.get('values', {}).get(next(iter(table.get('values', {})), cpu), {})"),
-        'commands-first': ('ci_setup.py', "return lines + [expand(command, values) for command in "
+        'commands-first': ('ci_setup', "return lines + [expand(command, values) for command in "
                            "table.get('commands', [])]", "return [expand(command, values) for command in "
                            "table.get('commands', [])] + lines"),
-        'sorted-needs': ('ci_setup.py', 'for name in needs:\n        lines +=',
+        'sorted-needs': ('ci_setup', 'for name in needs:\n        lines +=',
                          'for name in sorted(needs):\n        lines +='),
-        'no-loose': ('ci_setup.py', 'if loose:', 'if False:'),
-        'no-declared': ('ci_setup.py', 'if need not in declared:', 'if False:'),
-        'no-depths': ('ci_setup.py', 'if len(depths) > 1:', 'if False:'),
-        'no-machine': ('ci_setup.py', "or die('no machine runs the target %s' % target)", "or ['Linux', 'x86_64']"),
-        'no-key': ('ci_setup.py', 'if key not in archive:', 'if False:'),
-        'no-identifier': ('ci_setup.py', 'if not folder.isidentifier():', 'if False:'),
-        'no-placeholder': ('shared.py', "die('no variable {%s} for %s' % (m.group(1), text))", "return ''")}
+        'no-loose': ('ci_setup', 'if loose:', 'if False:'),
+        'no-declared': ('ci_setup', 'if need not in declared:', 'if False:'),
+        'no-depths': ('ci_setup', 'if len(depths) > 1:', 'if False:'),
+        'no-machine': ('ci_setup', "or die('no machine runs the target %s' % target)", "or ['Linux', 'x86_64']"),
+        'no-key': ('ci_setup', 'if key not in archive:', 'if False:'),
+        'no-identifier': ('ci_setup', 'if not folder.isidentifier():', 'if False:'),
+        'no-placeholder': ('shared', "die('no variable {%s} for %s' % (m.group(1), text))", "return ''")}
 REFUSALS = ('undeclared', 'loose', 'depths', 'machine', 'key', 'identifier', 'placeholder')
 
 
@@ -256,29 +257,16 @@ def inputs(seeds, rows, targets):
 
 
 @functools.cache
-def compiled(tools, mode):
-    texts = {name: (tools / name).read_text(encoding='utf-8') for name in ('ci_setup.py', 'shared.py')}
-    if mode in CUTS:
-        name, old, new = CUTS[mode]
-        if old not in texts[name]:
-            print('the cut %s finds no text of %s to change' % (mode, name))
-        texts[name] = texts[name].replace(old, new)
-    shared = type(sys)('shared')
-    shared.__file__ = str(tools / 'shared.py')
-    exec(compile(texts['shared.py'], shared.__file__, 'exec'), shared.__dict__)
-    sys.modules['shared'] = shared
-    space = {'__name__': 'ci_setup', 'shared': shared}
-    exec(compile(texts['ci_setup.py'], str(tools / 'ci_setup.py'), 'exec'), space)
-    return space
+def compiled(finder, mode):
+    finder.cut(mode, CUTS)
+    return finder.view('ci_setup')
 
 
 def main():
     root, seeds = Path(sys.argv[1]), Path(sys.argv[2])
     seeds = [int(one) for one in seeds.read_text(encoding='utf-8').split()]
-    tools = (root / '.toolchain' / 'tools').resolve()
-    sys.path.insert(0, str(tools))
-    kept = __import__('shared')
-    rows = kept.config_of(root, True)['targets']
+    finder = toolset.Tools(root)
+    rows = finder.view('shared').config_of(root, True)['targets']
     made, reach = inputs(seeds, rows, {name: row['runs_on'] for name, row in rows.items()})
     answers = {}
     for number, line in enumerate(sys.stdin, 1):
@@ -286,7 +274,7 @@ def main():
         if mode not in answers:
             held = io.TextIOWrapper(io.BytesIO(), encoding='utf-8')
             with contextlib.redirect_stdout(held):
-                answer(compiled(tools, mode), made, reach, seeds)
+                answer(compiled(finder, mode), made, reach, seeds)
             held.flush()
             answers[mode] = held.buffer.getvalue().decode('utf-8')
         print('row %d:' % number)
@@ -296,7 +284,6 @@ def main():
 
 def answer(space, made, reach, seeds):
     judges = {'the commands': commands_fault, 'the refusals': refusals_fault}
-    kept, sys.modules['shared'] = sys.modules['shared'], space['shared']
     failed = {rule: set() for rule in judges}
     for seed, rule, _, (call, settings, target), want in made:
         digests.at(seed)
@@ -305,7 +292,6 @@ def answer(space, made, reach, seeds):
         if fault:
             failed[rule].add(seed)
             print('seed %d: %s: %s' % (seed, rule, fault))
-    sys.modules['shared'] = kept
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
     print(digests.by_seed(seeds, [(one[0], one[1], one[3]) for one in made]))

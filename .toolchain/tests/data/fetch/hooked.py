@@ -26,7 +26,7 @@ def committed(repo, place, verb):
 
 
 def fetched(root, repo):
-    done = subprocess.run([sys.executable, str(root / '.toolchain' / 'tools' / 'fetch.py'), '--root', str(repo)],
+    done = subprocess.run([sys.executable, str(root / 'project.py'), 'fetch', '--root', str(repo)],
                           capture_output=True, text=True)
     print('fetch ended with %d' % done.returncode)
     for line in (done.stdout + done.stderr).splitlines():
@@ -39,6 +39,7 @@ def made(root, case):
     shutil.rmtree(repo, ignore_errors=True)
     shutil.copytree(root / '.toolchain', repo / '.toolchain', ignore=shutil.ignore_patterns('tests', 'docs',
                                                                                              '__pycache__'))
+    shutil.copy(root / 'project.py', repo / 'project.py')
     targets(root, repo)
     git(case, 'init', '-q', '-b', 'main', str(repo))
     for key, value in (('user.name', 'hook'), ('user.email', 'hook@example.invalid'), ('core.autocrlf', 'false')):

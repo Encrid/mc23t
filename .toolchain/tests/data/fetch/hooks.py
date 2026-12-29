@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 GIT = ['git', '-c', 'user.name=case', '-c', 'user.email=case@example.invalid', '-c', 'commit.gpgsign=false']
@@ -28,7 +29,7 @@ SCENARIOS = {'-m': (':', None, 'keeps'), 'editor': ('set', None, 'strips'), 'cor
              'revert-no-edit': (':', 'REVERT_HEAD', 'strips'), 'pick-edit': ('set', 'CHERRY_PICK_HEAD', 'strips'),
              'pick-commit': (':', 'CHERRY_PICK_HEAD', 'keeps')}
 CUTS = {
-    'fetch.py': {
+    'fetch': {
         'no-own': ('own = top and Path(top).resolve() == shared.HERE.resolve()', 'own = bool(top)'),
         'no-common': ('(Path(common).parent if own else shared.HERE)', '(shared.HERE if own else shared.HERE)'),
         'no-outside': ('if not folder.is_relative_to(common):', 'if False:'),
@@ -39,16 +40,16 @@ CUTS = {
         'always-write': ("if not hook.is_file() or hook.read_text(encoding='utf-8', errors='replace') != text:",
                          'if True:'),
         'no-top': ('    if not shared.repository(root):\n        return\n', '    if False:\n        return\n'),
-        'no-tool': ('if [ ! -f "$tool" ]; then', 'if false; then'),
-        'no-fallback': ('    mode=--message\n', '    mode=--hook\n'),
-        'no-message': ('if ! grep -q -e --message "$tool"; then', 'if false; then'),
+        'no-tool': ('if ! grep -q -F -e "\'message\'" "$project" 2>/dev/null; then', 'if false; then'),
+        'any-project': ('if ! grep -q -F -e "\'message\'" "$project" 2>/dev/null; then',
+                        'if [ ! -f "$project" ]; then'),
         'no-python': ('if [ ! -f "$python" ]; then', 'if false; then'),
-        'no-flags': ('exec "$python" -E -s "$tool"', 'exec "$python" "$tool"'),
-        'exit-status': ('exec "$python" -E -s "$tool" "$mode" "$1"', '"$python" -E -s "$tool" "$mode" "$1"\nexit 1'),
+        'no-flags': ('exec "$python" -E -s "$project"', 'exec "$python" "$project"'),
+        'exit-status': ('exec "$python" -E -s "$project" message "$1"', '"$python" -E -s "$project" message "$1"\nexit 1'),
         'no-write': ("hook.write_text(text, encoding='utf-8', newline='\\n')", 'pass'),
-        'grep-text': ('grep -q -F -e "\'--hook\'"', 'grep -q -F -e "\'--hook=\'"'),
+        'grep-text': ('grep -q -F -e "\'message\'"', 'grep -q -F -e "\'messages\'"'),
     },
-    'commits.py': {
+    'commits': {
         'no-editor': ("if os.environ.get('GIT_EDITOR') != ':':\n        return True", 'if False:\n        return True'),
         'no-steps': ('return bool(folder) and any((folder / name).is_file() for name in STEPS)', 'return False'),
         'no-cleanup': ("if cleanup != 'default':\n        return cleanup == 'strip'",
@@ -60,20 +61,19 @@ CUTS = {
         'no-note': ('noted = worded and not cleaned_by_git(root, lines, char, hooked)', 'noted = False'),
     },
 }
-TOOLS = {'folder': 'fetch.py', 'hooked': 'fetch.py', 'script': 'fetch.py', 'messages': 'commits.py'}
-SAMPLES = {'folder': 4, 'hooked': 6, 'script': 5, 'messages': 32}
+TOOLS = {'folder': 'fetch', 'hooked': 'fetch', 'script': 'fetch', 'messages': 'commits'}
+SAMPLES = {'folder': 4, 'hooked': 6, 'script': 4, 'messages': 32}
 FAKE = '''import sys
 # %s
 name = sys.argv[2].replace(chr(92), '/').rsplit('/', 1)[-1]
 print('ran %%s %%s E=%%d s=%%d' %% (sys.argv[1], name, sys.flags.ignore_environment, sys.flags.no_user_site))
 sys.exit(%d)
 '''
-STATES = ('missing', 'hook', 'fallback', 'old', 'gone')
-CHANGED = {'no-tool': ('missing',), 'no-fallback': ('fallback',), 'no-message': ('old',), 'no-python': ('gone',),
-           'no-flags': ('hook',), 'exit-status': ('hook', 'fallback'), 'grep-text': ('hook',)}
+STATES = ('missing', 'hook', 'old', 'gone')
+CHANGED = {'no-tool': ('missing',), 'any-project': ('old',), 'no-python': ('gone',), 'no-flags': ('hook',),
+           'exit-status': ('hook',), 'grep-text': ('hook',)}
 WANTED = list(STATES)
-MARKS = {'hook': "'--hook' and --message", 'decoy': '"--hook" and --message', 'prose': 'the flag --hook, --message',
-         'message': '--message only', 'old': "'--hook' and no other flag"}
+MARKS = {'hook': "'message'", 'decoy': '"message"', 'prose': 'the message of a commit', 'none': 'no command'}
 
 
 class Remembered:
@@ -148,7 +148,7 @@ def folder(space, draw, work, number):
     place, base = places[name]
     setting = pick(draw, ('build/archives', 'cache', 'a/b/c'))
     digests.seen(name, setting)
-    sys.modules['shared'].HERE = place
+    space._of('shared').HERE = place
     got, stop, _ = called(space['archive_folder'], {'archives': setting})
     want = (base / setting).resolve()
     kinds = {'worktree'} if name == 'tree' else {'inner'} if name != 'main' else set()
@@ -233,7 +233,7 @@ def hook_repo(work):
 
 
 def script_state(draw, top, kinds, number):
-    tool = top / '.toolchain' / 'tools' / 'commits.py'
+    tool = top / 'project.py'
     if number == 0:
         Remembered.start = next(draw)
     state = STATES[(Remembered.start + number) % len(STATES)]
@@ -241,21 +241,18 @@ def script_state(draw, top, kinds, number):
     if tool.exists():
         tool.unlink()
     if state != 'missing':
-        tool.parent.mkdir(parents=True, exist_ok=True)
-        mark = pick(draw, ('decoy', 'prose', 'message')) if state == 'fallback' else state
+        mark = pick(draw, ('decoy', 'prose', 'none')) if state == 'old' else state
         tool.write_text(FAKE % (MARKS.get(mark, MARKS['hook']), status), encoding='utf-8', newline='\n')
     kinds.add(state)
     return state, status
 
 
 def script_want(state, status):
-    if state == 'missing':
-        return 0, 'commit message not checked: the worktree has no .toolchain/tools/commits.py'
-    if state == 'old':
-        return 0, 'commit message not checked: the commits.py of the worktree has no --message'
+    if state in ('missing', 'old'):
+        return 0, 'commit message not checked: the worktree has no project.py with the command message'
     if state == 'gone':
         return 1, 'the Python of fetch is gone: run project.py fetch again'
-    return status, 'ran %s msg.txt E=1 s=1' % ('--hook' if state == 'hook' else '--message')
+    return status, 'ran message msg.txt E=1 s=1'
 
 
 def shell_of(work):
@@ -297,12 +294,10 @@ def script(space, draw, work, number):
     return [], kinds
 
 
-def shipped(space, tools):
-    text = (tools / 'commits.py').read_text(encoding='utf-8')
-    hook = space['HOOK']
-    start = hook.index('grep -q -F -e "') + len('grep -q -F -e "')
-    wanted = hook[start:hook.index('"', start)]
-    return [] if wanted in text else ['the hook looks for %s, and the commits.py of mc23t does not hold it' % wanted]
+def shipped(space):
+    text = (space._tools.root / 'project.py').read_text(encoding='utf-8')
+    wanted = space['HOOK'].partition('grep -q -F -e "')[2].partition('"')[0]
+    return [] if wanted in text else ['the hook looks for %s, and the project.py of the toolchain does not hold it' % wanted]
 
 
 def message_lines(draw, char, edited, kinds):
@@ -385,8 +380,8 @@ def messages(space, draw, work, number):
 RULES = {'folder': folder, 'hooked': hooked, 'script': script, 'messages': messages}
 
 
-def checked(space, rule, seeds, work, tools, first=False):
-    shared, reach, failed, ran, given = sys.modules['shared'], {}, 0, 0, []
+def checked(space, rule, seeds, work, first=False):
+    shared, reach, failed, ran, given = space._of('shared'), {}, 0, 0, []
     here = shared.HERE
     if rule in ('folder', 'hooked'):
         space['subprocess'] = shared.subprocess = Remembered
@@ -409,8 +404,8 @@ def checked(space, rule, seeds, work, tools, first=False):
             print(('seed %d: the %s: %s' % (seed, rule, line)).encode('ascii', 'backslashreplace').decode())
     shared.HERE, shared.subprocess = here, subprocess
     if rule == 'script':
-        for line in shipped(space, tools):
-            print('the shipped commits.py: %s' % line)
+        for line in shipped(space):
+            print('the shipped project.py: %s' % line)
     print(digests.line_of(given))
     for kind in sorted(reach):
         print('the reach of %s: %d' % (kind, reach[kind]))
@@ -443,24 +438,21 @@ def isolated(work, mode):
     os.environ['GIT_CONFIG_NOSYSTEM'] = '1'
 
 
-def ran(text, tools, name, rule, seeds, work, mode, cut):
+def ran(text, finder, name, rule, seeds, work, mode, cut):
     isolated(work, mode)
     WANTED[:] = CHANGED.get(mode, STATES)
-    space, out = {'__name__': name[:-3]}, io.StringIO()
-    exec(compile(text, str(tools / name), 'exec'), space)
+    space, out = finder.loaded(name, text), io.StringIO()
     with contextlib.redirect_stdout(out):
-        checked(space, rule, seeds, work / ('leaky' if mode == 'leaky' else 'kept'), tools, cut)
+        checked(space, rule, seeds, work / ('leaky' if mode == 'leaky' else 'kept'), cut)
     return out.getvalue()
 
 
 def main():
     root, seeds_file, work, rule = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]).resolve() / 'work', sys.argv[4]
     seeds = [int(one) for one in seeds_file.read_text(encoding='utf-8').split()]
-    tools = (root / '.toolchain' / 'tools').resolve()
-    sys.path.insert(0, str(tools))
-    __import__('shared')
+    finder = toolset.Tools(root)
     name = TOOLS[rule]
-    source, memo = (tools / name).read_text(encoding='utf-8'), {}
+    source, memo = finder.text(name), {}
     if work.exists():
         shutil.rmtree(work, onexc=writable)
     work.mkdir(parents=True)
@@ -470,13 +462,13 @@ def main():
         if mode in CUTS[name]:
             old, new = CUTS[name][mode]
             if text.count(old) != 1:
-                print('the cut %s finds no text of %s to change' % (mode, name))
+                print('the cut %s finds no text of %s.py to change' % (mode, name))
             text = text.replace(old, new)
         if (mode == 'leaky', text) not in memo:
             cut = mode in CUTS[name]
             shared = mode == 'kept' and not memo and any(part.startswith('world_') for part in work.parts[-3:])
             key = hashlib.sha256((text + repr(seeds)).encode()).hexdigest()[:16]
-            make = functools.partial(ran, text, tools, name, rule, seeds, work, mode, cut)
+            make = functools.partial(ran, text, finder, name, rule, seeds, work, mode, cut)
             memo[mode == 'leaky', text] = remembered(seeds_file.parent / 'store' / ('kept_%s_%s.txt' % (rule, key)), make) \
                 if shared else make()
         print(memo[mode == 'leaky', text], end='')

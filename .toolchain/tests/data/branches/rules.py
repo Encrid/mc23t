@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 TOOLS = ('exceptions', 'scope', 'rewrite', 'unprobed', 'branches', 'test')
@@ -118,44 +119,10 @@ def escaped(text):
     return text.encode('ascii', 'backslashreplace').decode()
 
 
-def dependent(base):
-    found, grown = set(TOOLS), True
-    while grown:
-        grown = False
-        for name, module in list(sys.modules.items()):
-            if name not in base and name not in found and any(
-                    getattr(value, '__name__' if isinstance(value, types.ModuleType) else '__module__', None) in found
-                    for value in vars(module).values()):
-                found.add(name)
-                grown = True
-    return found
-
-
-def loaded(tools, mode, base, codes):
-    for name in dependent(base) & set(sys.modules):
-        del sys.modules[name]
-    texts = {name: (tools / (name + '.py')).read_text(encoding='utf-8') for name in TOOLS}
-    if mode in CUTS:
-        tool, old, new = CUTS[mode]
-        if old not in texts[tool]:
-            print('the cut %s finds no text of %s.py to change' % (mode, tool))
-        texts[tool] = texts[tool].replace(old, new)
-    found = {}
-    for name in TOOLS:
-        module = types.ModuleType(name)
-        module.__file__ = str(tools / (name + '.py'))
-        sys.modules[name] = module
-        if (name, texts[name]) not in codes:
-            codes[(name, texts[name])] = compile(texts[name], module.__file__, 'exec')
-        exec(codes[(name, texts[name])], module.__dict__)
-        found[name] = module
-    return found
-
-
-def cuts_checked(tools, name):
+def cuts_checked(finder, name):
     stale = 0
     for mode, (tool, old, _) in sorted(CUTS.items()):
-        count = (tools / (tool + '.py')).read_text(encoding='utf-8').count(old)
+        count = finder.text(tool).count(old)
         if count != 1:
             stale += 1
             print('the cut %s finds %d texts of %s.py to change, not 1' % (mode, count, tool))
@@ -417,7 +384,7 @@ class Held:
 
 def report_ran(mods, one, folder):
     hits = Held(one['hits'])
-    entries, origin = copy.deepcopy(one['entries']), sys.modules['shared'].ORIGIN
+    entries, origin = copy.deepcopy(one['entries']), mods['branches']._of('shared').ORIGIN
     for number, entry in enumerate(entries):
         origin[id(entry)] = place_of(number)
     try:
@@ -476,7 +443,7 @@ def refusal_ran(mods, one, folder):
     hits = Held(one['hits'])
     entry = {key: value for key, value in one['entry'].items() if key != 'held'}
     before = copy.deepcopy((one['probes'], entry))
-    origin = sys.modules['shared'].ORIGIN
+    origin = mods['branches']._of('shared').ORIGIN
     origin[id(entry)] = place_of(0)
     try:
         status, lines, stop = ran(lambda: mods['branches'].report_branches(one['probes'], {}, hits, [entry], SYSTEM))
@@ -742,13 +709,15 @@ def glue_compared(mods, folder, one, want):
              'branches': types.SimpleNamespace(parts=mods['branches'].parts, said_groups=mods['branches'].said_groups,
                                                report_branches=lambda *argv: calls.append(argv))}
     kept = {name: getattr(test, name) for name in stubs}
-    vars(test).update(stubs)
+    for name, value in stubs.items():
+        test[name] = value
     args = types.SimpleNamespace(broken=False, toolchain=False, copies=None, rounds=None, workers=1,
                                  part=one['part'], group=one['group'], unmeasured=one['bare'])
     try:
         status, lines, stop = ran(lambda: test.measured(args))
     finally:
-        vars(test).update(kept)
+        for name, value in kept.items():
+            test[name] = value
         os.environ.pop('C23_BRANCHES', None) if was is None else os.environ.update(C23_BRANCHES=was)
     entries, wanted_lines, size = want
     hits = (folder / 'hits.bin').as_posix()
@@ -894,11 +863,7 @@ RULES = {
 def main():
     root, name, case = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
     seeds = [int(one) for one in Path(sys.argv[4]).read_text(encoding='utf-8').split()]
-    tools = root / '.toolchain' / 'tools'
-    base = set(sys.modules)
-    sys.path.insert(0, str(tools))
-    __import__('shared')
-    codes, said = {}, {}
+    finder, said = toolset.Tools(root), {}
     inputs = inputs_of(dict(RULES[name], name=name), seeds)
     for number, line in enumerate(sys.stdin, 1):
         mode = line.strip()
@@ -906,19 +871,19 @@ def main():
         if mode not in said:
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                row_ran(tools, name, mode, case / ('row%d' % number), (base, codes, inputs))
+                row_ran(finder, name, mode, case / ('row%d' % number), inputs)
             said[mode] = out.getvalue()
         print(said[mode], end='')
         print('row %d done' % number, flush=True)
 
 
-def row_ran(tools, name, mode, folder, held):
-    base, codes, inputs = held
+def row_ran(finder, name, mode, folder, inputs):
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
-    mods = loaded(tools, mode, base, codes)
+    finder.cut(mode, CUTS)
+    mods = {name: finder.view(name) for name in TOOLS}
     if mode == 'kept':
-        cuts_checked(tools, name)
+        cuts_checked(finder, name)
     rule = dict(RULES[name], name=name)
     rule['compared'] = rule['compared'](mods, folder)
     judged(rule, inputs)

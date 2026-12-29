@@ -3,7 +3,7 @@
 `calls.py` checks the rules C4 and A6 of `docs/contributing/coding_style.md` on the graph of the calls of the project.
 
 ```sh
-python .toolchain/tools/calls.py [--root <folder>] [--target <target>] [--out <folder>]
+python project.py calls [--root <folder>] [--target <target>] [--out <folder>]
 ```
 
 `check` runs it after `style.py`: `.toolchain/docs/check.py.md`.

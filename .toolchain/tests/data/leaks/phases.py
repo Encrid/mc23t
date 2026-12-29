@@ -10,12 +10,15 @@ from pathlib import Path
 # The input cut names the last phase in C23_PHASES_CUT, so the pass does not say it.
 # The input outside does the same with no C23_TEST, as a run outside test.py, so the pass refuses it.
 # With the word stops, the stand-in of the report stops the run, as a report with a fault does.
+SHARED = str(Path(__file__).resolve().parent.parent / 'shared')
 PASS = '''
 import argparse
 import sys
 from pathlib import Path
-sys.path.insert(0, sys.argv[1])
-import build, fail, leaks, rewrite, shared, test
+sys.path.insert(0, sys.argv[4])
+import toolset
+finder = toolset.Tools(sys.argv[1])
+build, fail, leaks, rewrite, shared, test = map(finder.view, ('build', 'fail', 'leaks', 'rewrite', 'shared', 'test'))
 case = Path(sys.argv[2])
 values = {'root': str(case), 'build': str(case / 'build'), 'target': 'here', 'system': 'here'}
 config = {'test': {}}
@@ -36,7 +39,7 @@ test.tallied(argparse.Namespace(broken=False, toolchain=False, copies=None, roun
 '''
 
 
-def answer(tools, home, words):
+def answer(root, home, words):
     home.mkdir(parents=True, exist_ok=True)
     env = {name: value for name, value in os.environ.items() if name != 'C23_PHASES_CUT'}
     if 'cut' in words or 'outside' in words:
@@ -44,16 +47,16 @@ def answer(tools, home, words):
     if 'outside' in words:
         env.pop('C23_TEST', None)
     stops = 'stops' if 'stops' in words else ''
-    done = subprocess.run([sys.executable, '-I', '-c', PASS, tools, str(home), stops], capture_output=True,
+    done = subprocess.run([sys.executable, '-I', '-c', PASS, root, str(home), stops, SHARED], capture_output=True,
                           text=True, errors='replace', env=env)
     return (done.stdout + done.stderr).rstrip('\n')
 
 
 def main():
-    tools, case = sys.argv[1], Path(sys.argv[2])
+    root, case = sys.argv[1], Path(sys.argv[2])
     for at, line in enumerate(sys.stdin, 1):
         print('row %d:' % at, flush=True)
-        print(answer(tools, case / str(at), line.split()), flush=True)
+        print(answer(root, case / str(at), line.split()), flush=True)
         print('row %d done' % at, flush=True)
 
 

@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 # The rule of the key of a compile: for a drawn project of sources, headers, macros and -D flags, and a drawn copy
 # of it in a tree with a changed source, and in half of the seeds a changed header too, the command that shaped of
@@ -166,9 +167,8 @@ def cut(build, scan, mode):
 def main():
     root, zig, work = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[4])
     seeds = [int(one) for one in Path(sys.argv[3]).read_text(encoding='utf-8').split()]
-    sys.path.insert(0, str(root / '.toolchain' / 'tools'))
-    import build
-    import scan
+    finder = toolset.Tools(root)
+    build, scan = finder.view('build'), finder.view('scan')
     kept = (scan.macro_used, build.changed_in, scan.system_read, build.shaped, build.reach)
     store, memo = oracle.opened(zig, Path(sys.argv[5]) / 'shape' / 'oracle'), {}
     for number, line in enumerate(sys.stdin):

@@ -54,7 +54,7 @@ The workflow `release` then checks the tag, and makes the release. `.toolchain/d
 ## Before you open a pull request
 
 1. Make sure that `python project.py check` passes.
-2. Make sure that `python project.py test` passes for the case groups that test the change. `python .toolchain/tools/scope.py --changed <file> --into dev` reads the list of the changed paths in `<file>`, and writes `--group <group>` for each such group. Give these options to the command.
+2. Make sure that `python project.py test` passes for the case groups that test the change. `python project.py scope --changed <file> --into dev` reads the list of the changed paths in `<file>`, and writes `--group <group>` for each such group. Give these options to the command.
 3. If the change has no file of code, run no case. Each file of code has a group: `docs/contributing/tests.md`.
 4. In a project, run `python project.py fetch --target <target>` and `python project.py test --target <target> --build` for each target of `[project] targets` that does not run here.
    It builds each artifact and its trees, so a fault of a different target shows before CI.

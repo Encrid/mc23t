@@ -12,14 +12,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 from rules import pick
 
 # Each project has groups of cases, tables and rule cases, and a command line of test.py. main of test.py runs on it.
 # Only the start of a command is a stand-in: a program of this file writes into the pipes, and its time is a count.
 # The model gives the whole report, the text of said.txt, the folders of the runs and the files of the seeds.
 
-TE, LIMIT = '.toolchain/tools/test.py', 60
+TE, LIMIT = 'test', 60
 ALONE = '    workers = 1\n'
 CUTS = {
     # The judge of an end.
@@ -885,7 +885,7 @@ def prepared(test):
     test.RUN, test.check_messages, test.failing_of = 'now', lambda *_: None, lambda *_: None
     test.fetch.zig_found = lambda zig: 'zig'
     test.build.tools = lambda *_: {}
-    sys.modules['dependencies'].take = lambda *_: {}
+    test._of('dependencies').take = lambda *_: {}
     test.build.made = lambda *_: []
 
     def main():
@@ -916,4 +916,4 @@ def left(out):
 
 
 if __name__ == '__main__':
-    checks.main('test', project, CUTS, LAST + 2, checked=False, prepared=prepared)
+    frame.main('test', project, CUTS, LAST + 2, checked=False, prepared=prepared)

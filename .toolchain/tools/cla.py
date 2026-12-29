@@ -114,7 +114,16 @@ def settle_pull(pull, comment, digest, signed):
     print('#%d: %s' % (number, why))
 
 
+def decided(words):
+    if len(words) not in (2, 4):
+        die('usage: cla.py --decide <author> <signed> [<by> <said>]')
+    what, passes, why = decide(words[0], [name for name in words[1].split(',') if name], *words[2:])
+    print('%s, %s: %s' % (what, 'passes' if passes else 'fails', why))
+
+
 def main():
+    if sys.argv[1:2] == ['--decide']:
+        return decided(sys.argv[2:])
     event = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8'))
     found = pulls(event)
     if not found:
@@ -126,10 +135,4 @@ def main():
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--decide']:
-        if len(sys.argv) not in (4, 6):
-            die('usage: cla.py --decide <author> <signed> [<by> <said>]')
-        what, passes, why = decide(sys.argv[2], [name for name in sys.argv[3].split(',') if name], *sys.argv[4:6])
-        print('%s, %s: %s' % (what, 'passes' if passes else 'fails', why))
-    else:
-        main()
+    main()

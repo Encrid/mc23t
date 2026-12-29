@@ -3,7 +3,7 @@
 The group `locks` checks `.toolchain/tools/locks.py`, through its command:
 
 ```sh
-python .toolchain/tools/locks.py <folder> <seconds> <use> ...
+python project.py locks <folder> <seconds> <use> ...
 ```
 
 The command takes the lock of each use in `<folder>`, writes `held <uses>`, and holds them for `<seconds>` or until its input ends.

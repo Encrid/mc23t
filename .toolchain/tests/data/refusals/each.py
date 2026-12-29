@@ -9,6 +9,10 @@ import sys
 import tomllib
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
+
+import toolset
+
 # each.py <root>: each refusal in the code of the tools needs a test that states its text: a claim of a case, or a text
 # of a rule program. So a new refusal with no test fails. Each line of the standard input is a change of the tools.
 STOPS, HOLE, EDGE = ('die', 'exit', 'SystemExit'), '\0', '\0 \n:,.'
@@ -183,7 +187,7 @@ def told(tools, tests, change):
 def main():
     root = Path(sys.argv[1]).resolve()
     tests = stated(root)
-    tools = {path.name: path.read_text(encoding='utf-8') for path in sorted((root / '.toolchain' / 'tools').glob('*.py'))}
+    tools = {name + '.py': text for name, text in sorted(toolset.Tools(root).whole().items())}
     for number, line in enumerate(sys.stdin, 1):
         count, lines = told(tools, tests, MODES[line.strip()])
         print('row %d:\n%s\nthe refusals: %d\n%d faults\nrow %d done' % (number, '\n'.join(lines), count, len(lines), number),

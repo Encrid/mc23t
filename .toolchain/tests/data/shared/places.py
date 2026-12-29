@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import digests
 import guard
 import rules
+import toolset
 
 # A check that takes its files by a pattern must stop when the files of the tools moved away from the pattern.
 
@@ -26,17 +27,16 @@ NEEDS = {'python_style': (TOOLS,), 'content': (CASES,), 'environment': (RUNTIME,
          'scope': (RUNTIME, TOOLS, *ALONE), 'reasons': (TOOLS, SETTINGS), 'test': (CASES,)}
 PLACES = (CASES, SETTINGS, RUNTIME, TOOLS, *ALONE, TESTS, None)
 SAYS = ' names no file of the toolchain, so nothing checks it'
-SHARED = TOOLS + 'shared.py'
-CUTS = {'no-python-style': (TOOLS + 'python_style.py', '    shared.own_places(root, PLACES[1:])\n', ''),
-        'no-content': (TOOLS + 'content.py', "    shared.own_places(root, ['.toolchain/tests/cases/**/*.toml'])\n", ''),
-        'no-environment': (TOOLS + 'environment.py', '[*RUNTIME, *TOOLS, OWN_CASES[0], OWN_CASES[2]]', '[]'),
-        'no-scope': (TOOLS + 'scope.py', "[*(top + '**/*' for top in BUILT[1:]), *FILES]", '[]'),
-        'no-reasons': (TOOLS + 'reasons.py', '    own_places(args.root, [TOOL, OWN])\n', ''),
-        'no-test': (TOOLS + 'test.py', "[folder + '/**/*.toml'] * folder", "[] * folder"),
+SHARED = 'shared'
+CUTS = {'no-python-style': ('python_style', '    shared.own_places(root, PLACES[1:])\n', ''),
+        'no-content': ('content', "    shared.own_places(root, ['.toolchain/tests/cases/**/*.toml'])\n", ''),
+        'no-environment': ('environment', '[*RUNTIME, *TOOLS, OWN_CASES[0], OWN_CASES[2]]', '[]'),
+        'no-scope': ('scope', "[*(top + '**/*' for top in BUILT[1:]), *FILES]", '[]'),
+        'no-reasons': ('reasons', '    own_places(args.root, [TOOL, OWN])\n', ''),
+        'no-test': ('test', "[folder + '/**/*.toml'] * folder", "[] * folder"),
         'each-root': (SHARED, '    if HERE != Path(root).resolve():\n        return\n', ''),
         'each-copy': (SHARED, " and (not pattern.startswith(tests) or held(tests + '**/*')):", ':'),
         'any-file': (SHARED, "any('__pycache__' not in path.split('/') for path in files(root, [pattern]))", 'bool(files(root, [pattern]))')}
-rules.CUTS = CUTS
 
 
 def scene(draw, number):
@@ -45,12 +45,12 @@ def scene(draw, number):
             'left': next(draw) % 2 == 0}
 
 
-def tools_of(root, finder, mode, here):
+def tools_of(finder, mode, here):
     # The tools read HERE when they load, so each folder of the tools has modules of its own. No tree is a repository.
-    rules.loaded(root, finder, mode)
-    shared = __import__('shared')
+    finder.cut(mode, CUTS)
+    shared = finder.view('shared')
     shared.HERE, shared.repository = here, lambda root: False
-    return {name: __import__(name) for name in ('shared', *NEEDS)}
+    return {name: finder.view(name) for name in ('shared', *NEEDS)}
 
 
 def answered(root, tools, base, one):
@@ -100,7 +100,7 @@ def kinds_of(one):
 
 def run_mode(root, finder, made, work, mode):
     reach, failed, seeds = {}, set(), list(dict.fromkeys(seed for seed, *_ in made))
-    loaded = {own: tools_of(root, finder, mode, work / ('one' if own else 'other')) for own in (True, False)}
+    loaded = {own: tools_of(finder, mode, work / ('one' if own else 'other')) for own in (True, False)}
     for seed, _, one in made:
         digests.at(seed)
         rules.counted(reach, kinds_of(one))
@@ -118,8 +118,7 @@ def run_mode(root, finder, made, work, mode):
 def main():
     root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, made = rules.Tools(root / '.toolchain' / 'tools'), []
-    sys.meta_path.insert(0, finder)
+    finder, made = toolset.Tools(root), []
     for seed in seeds:
         draw = rules.drawn(seed)
         made += [(seed, number, scene(draw, number)) for number in range(len(NEEDS) * len(PLACES))]

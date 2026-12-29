@@ -10,10 +10,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import toolset
 import digests
 import guard
 
-TOOL, CHECK = '.toolchain/tools/paths.py', '.toolchain/tools/check.py'
+TOOL, CHECK = 'paths', 'check'
 TAR = '.toolchain/tools/ci_setup.py'
 CONFIG = '.toolchain/config/paths.toml'
 SHAPE = '[[paths.exception]]: each exception states a list of paths, a list of texts or of keys, and why'
@@ -64,7 +65,6 @@ CUTS = {'no-lower': (TOOL, "[A-Za-z]:(?:/", "[A-Z]:(?:/"),
         'toolchain-idle': (TOOL, 'if not place_of(one).startswith(TOOLCHAIN)', 'if True'),
         'no-toolchain': (TOOL, "or any(fits(path, pattern) for path in paths for pattern in one['paths'])", ''),
         'not-in-check': (CHECK, "'copied', 'paths', ", "'copied', ")}
-rules.CUTS = CUTS
 
 
 def plain(draw, reached):
@@ -274,7 +274,7 @@ def project(draw, number):
 
 
 def judged(tool, root, want):
-    sys.modules['shared'].repository = lambda root: False
+    tool._of('shared')._here('repository', lambda root: False)
     out, sys.argv = io.StringIO(), ['paths.py', '--root', str(root)]
     with contextlib.redirect_stdout(out):
         verdict, said = rules.stopped(tool.main)
@@ -305,8 +305,7 @@ def run_mode(tool, check, made):
 def main():
     root, work = Path(sys.argv[1]), Path(sys.argv[3])
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, told, made = rules.Tools(root / '.toolchain' / 'tools'), {}, []
-    sys.meta_path.insert(0, finder)
+    finder, told, made = toolset.Tools(root), {}, []
     for seed in seeds:
         draw, projects = rules.drawn(seed), []
         for number in range(24):
@@ -317,8 +316,8 @@ def main():
         mode, out = line.strip(), io.StringIO()
         print('row %d:' % number)
         if mode not in told:
-            rules.loaded(root, finder, mode)
-            tools = [__import__(name) for name in ('paths', 'check')]
+            finder.cut(mode, CUTS)
+            tools = [finder.view(name) for name in ('paths', 'check')]
             with contextlib.redirect_stdout(out):
                 run_mode(*tools, made)
             told[mode] = out.getvalue()

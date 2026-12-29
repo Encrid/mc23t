@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 import digests
 import guard
 import rules
+import toolset
 
 PROGRAM = '''
 import ctypes, os, signal, sys
@@ -194,20 +195,17 @@ def mixed(draw, items):
     return [item for _, item in sorted([(next(draw), item) for item in items])]
 
 
-def tool(tools, mode):
-    path = tools / 'signals.py'
-    text = path.read_text(encoding='utf-8')
+def tool(finder, mode):
+    text = finder.text('signals')
     if mode in CUTS:
         if CUTS[mode][0] not in text:
             print('the cut finds no text of signals.py to change')
         text = text.replace(*CUTS[mode])
-    module = types.ModuleType('signals')
-    exec(compile(text, str(path), 'exec'), module.__dict__)
-    return module
+    return finder.loaded('signals', text)
 
 
-def answer(root, folder, seeds, mode):
-    signals, failed, sent, given, lines = tool(root / '.toolchain' / 'tools', mode), 0, 0, [], []
+def answer(finder, folder, seeds, mode):
+    signals, failed, sent, given, lines = tool(finder, mode), 0, 0, [], []
     for seed in seeds:
         draw = rules.drawn(seed)
         made, order = programs_of(draw)
@@ -227,12 +225,12 @@ def answer(root, folder, seeds, mode):
 def main():
     root, folder, answers, mine = Path(sys.argv[1]), Path(sys.argv[3]), {}, []
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    sys.path.insert(0, str(root / '.toolchain' / 'tools'))
+    finder = toolset.Tools(root)
     signal.signal(signal.SIGINT, lambda *_: mine.append(1))
     for row, line in enumerate(sys.stdin, 1):
         mode = line.strip()
         print('row %d:' % row, flush=True)
-        answers[mode] = answers.get(mode) or answer(root, folder, seeds, mode)
+        answers[mode] = answers.get(mode) or answer(finder, folder, seeds, mode)
         print('\n'.join(answers[mode]))
         print('the interrupts that the rule itself hears: %d' % len(mine))
         print('row %d done' % row, flush=True)

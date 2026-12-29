@@ -3,7 +3,7 @@
 `environment.py` checks that no test takes an input from a variable of the environment.
 
 ```sh
-python .toolchain/tools/environment.py [--root <folder>]
+python project.py environment [--root <folder>]
 ```
 
 ## The rule

@@ -265,8 +265,9 @@ Thus each machine checks a file that holds a path of its machine without the fix
 ## The modules of the tools
 
 The last case is a rule case and a table: `.toolchain/tests/data/build/modules.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.
-For each seed, it makes 2 folders of tools with xorshift: `build.py` and 2 to 6 other modules, each with imports of some others.
-An import is `import <module>` or `from <module> import x`, at the top or inside a function. Each module also imports a module of the library and a module that is not there.
+For each seed, it makes 6 folders of tools with xorshift: `build.py` and 2 to 6 other modules, each with imports of some others.
+Each of them is in the folder of the tools, or in the package `p0`, `p0.p1` or `p2`. A package can have an `__init__.py`, which imports modules too.
+An import is `import <module>`, `from <module> import x` or `from <package> import <module>`, at the top or inside a function. Each module also imports a module of the library and a module that is not there.
 
 For each seed, it also makes a kind with steps, in 3 forms. In the first, the artifact links nothing, and `build_one` does `steps`. In the second, a link is missing, and `build_one` does `unlinked`.
 In the third, `{sources}` holds a script that imports `h1`, and a step names `{sources}`. Thus the script is an input already, and its imports must be inputs too. `{sources}` also holds `out/gen.py`, which imports `outmod` in `{out}`, and `outmod` must not be an input.
@@ -278,7 +279,7 @@ Another step has only `{tool}`, a list variable of the program and a script. The
 Each module `m<n>.py` with an odd `<n>` starts with a byte order mark.
 A named script `s<n>.py` imports some of 4 modules `h0` to `h3` next to it, at the top or inside a function, and these modules import some of the others.
 
-The rule `the modules`: `own_modules`, run with `__file__` in that folder, gives `build.py` and each module that `build.py` reaches through imports, and no other.
+The rule `the modules`: `reached_modules`, run with that file and that folder, gives `build.py` and each module that `build.py` reaches through imports, and no other.
 The rule `the step of an artifact`: for each form, the step of `build.py --one` takes the real `build.py` as an argument of the kind `file`, and each other module of `own_modules` as an input.
 Its other inputs are the files that an argument of a step that `build_one` does names, after the program, and no file in `{out}`.
 Each module that a named `.py` file reaches through imports, from the folder of that file, is an input too. A stop of the step is a fault of the seed.
@@ -294,6 +295,10 @@ The output of a row is the same for the same text of `build.py`, so `modules.py`
 | --- | --- |
 | `no-from` | `own_modules` does not follow `from <module> import`. |
 | `no-depth` | `own_modules` follows only the imports of `build.py`. |
+| `no-packed` | `own_modules` takes `from a import b` for the module `a` only. |
+| `no-dotted` | `own_modules` looks for the last word of a name next to the first file. |
+| `no-package` | `own_modules` takes no `__init__.py`. |
+| `no-base` | `own_modules` looks for each module in the folder of the first file. |
 | `top-only` | `own_modules` reads only the top statements of a module, not the body of a function. |
 | `text-read` | `own_modules` reads each module as text. A module that starts with a byte order mark does not parse, and its imports are lost. |
 | `text-tool` | The step takes `build.py` as text, so zig does not hash its bytes. |

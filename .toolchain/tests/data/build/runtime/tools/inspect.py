@@ -7,7 +7,7 @@ TARGET = 'x86_64-windows-gnu'
 
 
 def built(root, out, project):
-    done = subprocess.run([sys.executable, str(Path(root) / '.toolchain' / 'tools' / 'build.py'), '--root', project,
+    done = subprocess.run([sys.executable, str(Path(root) / 'project.py'), 'build', '--root', project,
                            '--out', out, '--target', TARGET], capture_output=True, text=True)
     if done.returncode:
         raise SystemExit(done.stdout + done.stderr)

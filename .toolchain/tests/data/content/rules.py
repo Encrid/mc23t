@@ -1,9 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-import functools
-import importlib.abc
-import importlib.util
 import sys
 import tomllib
 from pathlib import Path
@@ -12,10 +9,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
-CO = '.toolchain/tools/content.py'
-SH = '.toolchain/tools/shared.py'
+CO = 'content'
+SH = 'shared'
 CUTS = {'no-ascii': (CO, "    found = [] if unicode else [(n, 'a character that is not ASCII')",
                      "    found = [] and [(n, 'a character that is not ASCII')"),
         'no-unicode-flag': (CO, '    found = [] if unicode else [(n,', '    found = [(n,'),
@@ -61,7 +59,7 @@ CUTS = {'no-ascii': (CO, "    found = [] if unicode else [(n, 'a character that 
         'no-ignore': (SH, '    skipped = tuple(left_out) + ignored(root)', '    skipped = tuple(left_out)'),
         'no-tests': (SH, "def ours(root, left_out=('tests/', '.toolchain/tests/')):",
                      "def ours(root, left_out=('.toolchain/tests/',)):"),
-        'no-fetched': ('.toolchain/tools/fetch.py', '        if not fetching:\n            die(',
+        'no-fetched': ('fetch', '        if not fetching:\n            die(',
                        '        if not fetching:\n            continue\n            die(')}
 TARGETS = '[project]\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", ' \
           '"x86_64-windows-gnu", "aarch64-windows-gnu"]\n'
@@ -88,42 +86,6 @@ def bit(draw, size):
 
 def pick(draw, items):
     return items[bit(draw, len(items))]
-
-
-class Tools(importlib.abc.MetaPathFinder, importlib.abc.Loader):
-    def __init__(self, folder):
-        self.folder, self.texts = folder, {}
-
-    def find_spec(self, name, path, target=None):
-        file = self.folder / (name + '.py')
-        return importlib.util.spec_from_loader(name, self, origin=str(file)) if file.is_file() else None
-
-    def create_module(self, spec):
-        return None
-
-    def exec_module(self, module):
-        file = self.folder / (module.__name__ + '.py')
-        module.__file__ = str(file)
-        text = self.texts.get(file.name) or file.read_text(encoding='utf-8')
-        exec(compiled(text, str(file)), module.__dict__)
-
-
-@functools.cache
-def compiled(text, name):
-    return compile(text, name, 'exec')
-
-
-def loaded(root, finder, mode):
-    for name in [name for name in sys.modules if (finder.folder / (name + '.py')).is_file()]:
-        del sys.modules[name]
-    finder.texts = {}
-    if mode in CUTS:
-        where, old, new = CUTS[mode]
-        text = (root / where).read_text(encoding='utf-8')
-        if old not in text:
-            print('the cut %s finds no text of %s to change' % (mode, where))
-        finder.texts[Path(where).name] = text.replace(old, new)
-    return __import__('content')
 
 
 def stopped(call, *args):
@@ -555,8 +517,7 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     work = work.resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, given, kept, cut = Tools(root / '.toolchain' / 'tools'), {'work': work}, {}, None
-    sys.meta_path.insert(0, finder)
+    finder, given, kept, cut = toolset.Tools(root), {'work': work}, {}, None
     rules = {'ascii': asciis, 'notice': notices, 'python': pythons, 'markup': markups, 'retired': retireds,
              'calls': calls, 'project': projects}
     for number, line in enumerate(sys.stdin, 1):
@@ -565,8 +526,8 @@ def main():
         key = (group, mode if mode in CUTS else '')
         if key not in kept:
             if key[1] != cut:
-                content, cut = loaded(root, finder, key[1]), key[1]
-                mods = content, sys.modules['shared'], sys.modules['fetch']
+                finder.cut(key[1], CUTS)
+                cut, mods = key[1], [finder.view(name) for name in ('content', 'shared', 'fetch')]
             given['drawn'] = []
             reach, failed, faults = rules[group](mods, given, seeds)
             lines = ['the forced %s: %s' % (group, fault) for fault in faults or []]

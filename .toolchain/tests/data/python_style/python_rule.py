@@ -7,10 +7,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 import rules
 
-TOOL, CHECK = '.toolchain/tools/python_style.py', '.toolchain/tools/check.py'
+TOOL, CHECK = 'python_style', 'check'
 CUTS = {'longer': (TOOL, "if len(line) > limits['columns']]", "if len(line) > limits['columns'] + 1]"),
         'more-lines': (TOOL, "+ 1 > limits['lines']]", "> limits['lines']]"),
         'after-code': (TOOL, "[(node.lineno, 'P4', 'an import after the code')] if code else []", '[]'),
@@ -248,8 +248,8 @@ def project(draw, number):
     held['.toolchain/project.toml'], lines = excused(draw, faults, reached, wrong)
     reached += ['a file out of the folders'] * ('src/four.py' in files)
     reached.append('a project with %s' % ('faults' if lines else 'no fault'))
-    return held, checks.reported(lines, len(judged)), reached
+    return held, frame.reported(lines, len(judged)), reached
 
 
 if __name__ == '__main__':
-    checks.main('python_style', project, CUTS)
+    frame.main('python_style', project, CUTS)

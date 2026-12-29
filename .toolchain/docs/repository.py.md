@@ -4,7 +4,7 @@
 It reads them with `gh api`, so `gh` must be logged in.
 
 ```sh
-python .toolchain/tools/repository.py [--root <folder>] [--answers <file>]
+python project.py repository [--root <folder>] [--answers <file>]
 python project.py check --remote
 ```
 

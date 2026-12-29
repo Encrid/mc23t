@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 ROOT = 'D:/w/p'
@@ -23,28 +24,28 @@ HEADER = 'include/g.h'
 FORCED = (['src/a.c', 'src/b.c'], [('src/a.c', 'make', False, ['grow']), ('src/a.c', 'grow', False, ['malloc']),
                                     ('src/b.c', 'walk', False, ['make', 'grow', 'free'])], ['src/a.c'])
 GLOBS = ([], ['src/a.c'], ['src/[ab].c'], ['src/*'], [HEADER], ['src/b.c', HEADER])
-CUTS = {'no-self': ('calls.py', 'if len(group) > 1 or any(callee == key for', 'if len(group) > 1 or any(False for'),
-        'no-mutual': ('calls.py', 'if len(group) > 1 or any(', 'if any('),
-        'no-static': ('calls.py', "return '%s:%s' % (path, name) if static else name", 'return name'),
-        'no-jumps': ('calls.py', 'if called in JUMPS:', 'if False:'),
-        'no-direct': ('calls.py', 'elif not started and called in ALLOCATES:', 'elif False:'),
-        'no-indirect': ('calls.py', 'elif not started and callee in reach and', 'elif False and'),
-        'no-depth': ('calls.py', 'while grown:', 'while False:'),
-        'no-init': ('calls.py', 'started = any(fnmatch.fnmatch(path, glob) for glob in init)', 'started = False'),
-        'no-expansion': ('calls.py', "(begin.get('expansionLoc') or begin)", 'begin'),
-        'no-body': ('calls.py', ' or not has_body(node):', ':'),
-        'no-tops': ('calls.py', "rewrite.project_path(node.get('loc', {}), root)",
+CUTS = {'no-self': ('calls', 'if len(group) > 1 or any(callee == key for', 'if len(group) > 1 or any(False for'),
+        'no-mutual': ('calls', 'if len(group) > 1 or any(', 'if any('),
+        'no-static': ('calls', "return '%s:%s' % (path, name) if static else name", 'return name'),
+        'no-jumps': ('calls', 'if called in JUMPS:', 'if False:'),
+        'no-direct': ('calls', 'elif not started and called in ALLOCATES:', 'elif False:'),
+        'no-indirect': ('calls', 'elif not started and callee in reach and', 'elif False and'),
+        'no-depth': ('calls', 'while grown:', 'while False:'),
+        'no-init': ('calls', 'started = any(fnmatch.fnmatch(path, glob) for glob in init)', 'started = False'),
+        'no-expansion': ('calls', "(begin.get('expansionLoc') or begin)", 'begin'),
+        'no-body': ('calls', ' or not has_body(node):', ':'),
+        'no-tops': ('calls', "rewrite.project_path(node.get('loc', {}), root)",
                     "rewrite.project_path(node.get('loc', {}), root, None)"),
-        'line-from-0': ('calls.py', "count(b'\\n', 0, at) + 1", "count(b'\\n', 0, at)"),
-        'no-unmade': ('rewrite.py', 'if file not in outputs:', 'if False:'),
-        'open-cycle': ('rewrite.py', 'path[path.index(index):] + [index]', 'path[path.index(index):]'),
-        'no-transitive': ('rewrite.py', 'stack += [(index, True)] + [(after, False) for after in edges[index]]',
+        'line-from-0': ('calls', "count(b'\\n', 0, at) + 1", "count(b'\\n', 0, at)"),
+        'no-unmade': ('rewrite', 'if file not in outputs:', 'if False:'),
+        'open-cycle': ('rewrite', 'path[path.index(index):] + [index]', 'path[path.index(index):]'),
+        'no-transitive': ('rewrite', 'stack += [(index, True)] + [(after, False) for after in edges[index]]',
                           'stack += [(index, True)]'),
-        'no-stopped': ('rewrite.py', 'except SystemExit:', 'except ZeroDivisionError:'),
-        'no-set': ('calls.py', 'return sorted(set(found))', 'return sorted(found)'),
-        'no-direct-makers': ('rewrite.py', 'for start in {index for artifact in needing for index in edges[',
+        'no-stopped': ('rewrite', 'except SystemExit:', 'except ZeroDivisionError:'),
+        'no-set': ('calls', 'return sorted(set(found))', 'return sorted(found)'),
+        'no-direct-makers': ('rewrite', 'for start in {index for artifact in needing for index in edges[',
                              'for start in {index for artifact in [] for index in edges['),
-        'all-makers': ('rewrite.py', 'return [rows[index] for index in sorted(chosen)]', 'return rows')}
+        'all-makers': ('rewrite', 'return [rows[index] for index in sorted(chosen)]', 'return rows')}
 
 
 def drawn(seed):
@@ -303,7 +304,7 @@ def ran(call):
 
 def graph_fault(spaces, data, want):
     root, trees, init = data
-    calls = spaces['calls.py']
+    calls = spaces['calls']
 
     def graphed():
         nodes, edges = calls['graph_of']([(calls['defined'](root, tree), []) for tree in trees])
@@ -316,7 +317,7 @@ def graph_fault(spaces, data, want):
 
 def makers_fault(spaces, data, want):
     rows, needing, stop = data
-    rewrite, asked = spaces['rewrite.py'], []
+    rewrite, asked = spaces['rewrite'], []
     names = {row['name']: row for row in rows}
 
     def graphed(config, values, makers):
@@ -347,18 +348,9 @@ def makers_fault(spaces, data, want):
 
 
 @functools.cache
-def compiled(tools, mode):
-    texts = {name: (tools / name).read_text(encoding='utf-8') for name in ('calls.py', 'rewrite.py')}
-    if mode in CUTS:
-        name, old, new = CUTS[mode]
-        if old not in texts[name]:
-            print('the cut %s finds no text of %s to change' % (mode, name))
-        texts[name] = texts[name].replace(old, new)
-    spaces = {}
-    for name, text in texts.items():
-        spaces[name] = {'__name__': name[:-3], '__file__': str(tools / name)}
-        exec(compile(text, str(tools / name), 'exec'), spaces[name])
-    return spaces
+def compiled(finder, mode):
+    finder.cut(mode, CUTS)
+    return {name: finder.view(name) for name in ('calls', 'rewrite')}
 
 
 def inputs(seeds):
@@ -377,10 +369,7 @@ def inputs(seeds):
 def main():
     root, seeds = Path(sys.argv[1]), Path(sys.argv[2])
     seeds = [int(one) for one in seeds.read_text(encoding='utf-8').split()]
-    tools = (root / '.toolchain' / 'tools').resolve()
-    sys.path.insert(0, str(tools))
-    for name in ('shared', 'build', 'exceptions', 'rewrite'):
-        __import__(name)
+    finder = toolset.Tools(root)
     made, reach = inputs(seeds)
     answers = {}
     for number, line in enumerate(sys.stdin, 1):
@@ -388,7 +377,7 @@ def main():
         if mode not in answers:
             held = io.TextIOWrapper(io.BytesIO(), encoding='utf-8')
             with contextlib.redirect_stdout(held):
-                answer(tools, mode, made, reach, seeds)
+                answer(finder, mode, made, reach, seeds)
             held.flush()
             answers[mode] = held.buffer.getvalue().decode('utf-8')
         print('row %d:' % number)
@@ -396,9 +385,9 @@ def main():
         print('row %d done' % number, flush=True)
 
 
-def answer(tools, mode, made, reach, seeds):
+def answer(finder, mode, made, reach, seeds):
     judges = {'the graph': graph_fault, 'the made inputs': makers_fault}
-    spaces = compiled(tools, mode)
+    spaces = compiled(finder, mode)
     failed = {rule: set() for rule in judges}
     for seed, rule, _, data, want in made:
         digests.at(seed)

@@ -13,13 +13,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[1] / 'shared'))
 import rules
+import toolset
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
 
-TOOL, SHARED, CHECK, TEST = ('.toolchain/tools/%s.py' % name for name in ('reasons', 'shared', 'check', 'test'))
+TOOL, SHARED, CHECK, TEST = ('reasons', 'shared', 'check', 'test')
 PROJECT, MORE, OWN = '.toolchain/project.toml', '.toolchain/config/m\u00f6re.toml', '.toolchain/tests/settings.toml'
 HEAD = '[project]\nname = "p"\ntargets = ["x86_64-linux-gnu"]\n'
 KINDS = ('message', 'format', 'wire', 'code', 'whole')
@@ -114,7 +115,6 @@ CUTS = {'no-seeds': (TOOL, "if 'seeds' in case or names", 'if names'),
 HISTORY = ('no-raise', 'no-start', 'no-own-start', 'no-absent', 'no-config', 'no-merge', 'no-full',
            'first-parent', 'last-parent', 'no-quote', 'no-table-text', 'every-table', 'no-git')
 FIXED = (2, 9, 10, None, 1)
-rules.CUTS = CUTS
 
 
 def row_of(draw, kind, number, back):
@@ -333,7 +333,7 @@ def table_text(draw, stated, inline):
 
 def files_of(draw, step, numbers, support):
     files = {PROJECT: HEAD, MORE: '# %d\n' % step, OWN: '# %d\n' % step,
-             TOOL: ''.join('%s\n' % ' '.join(name) for name in support)}
+             '.toolchain/tools/reasons.py': ''.join('%s\n' % ' '.join(name) for name in support)}
     for mark in ('', OWN):
         stated = {key: one for (where, key), one in numbers.items() if where == mark and one}
         name = mark or rules.pick(draw, (PROJECT, MORE))
@@ -498,13 +498,13 @@ def spans(check, draw):
     done = types.SimpleNamespace(returncode=0)
     check.subprocess = types.SimpleNamespace(run=lambda words: asked.append(words) or done)
     check.scope = lambda *given: True
-    for words, want in (([], []), (['--commits', span], ['commits.py', 'reasons.py'])):
+    for words, want in (([], []), (['--commits', span], ['commits', 'reasons'])):
         asked.clear()
         said_by(check, '--root', HERE.parents[4], *words)
-        given = [Path(one[1]).name for one in asked if '--commits' in one and one[-1] == span]
-        ran = [Path(one[1]).name for one in asked].count('reasons.py')
+        given = [one[2] for one in asked if '--commits' in one and one[-1] == span]
+        ran = [one[2] for one in asked].count('reasons')
         if given != want or ran != 1:
-            yield 'check %s gives the span to %s, not %s, and runs reasons.py %d times' % (words, given, want, ran)
+            yield 'check %s gives the span to %s, not %s, and runs reasons %d times' % (words, given, want, ran)
 
 
 def judged(tool, shared, item, more):
@@ -549,8 +549,7 @@ def run_mode(tool, shared, check, test, mode, made, work):
 def main():
     root, work = Path(sys.argv[1]), Path(sys.argv[3])
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, told, made = rules.Tools(root / '.toolchain' / 'tools'), {}, []
-    sys.meta_path.insert(0, finder)
+    finder, told, made = toolset.Tools(root), {}, []
     for seed in seeds:
         draw = rules.drawn(seed)
         made.append((seed, [project(draw, work / ('%d-%d' % (seed, one)), one) for one in range(10)],
@@ -559,8 +558,8 @@ def main():
         mode, out = line.strip(), io.StringIO()
         print('row %d:' % number)
         if mode not in told:
-            rules.loaded(root, finder, mode)
-            tools = [__import__(name) for name in ('reasons', 'shared', 'check', 'test')]
+            finder.cut(mode, CUTS)
+            tools = [finder.view(name) for name in ('reasons', 'shared', 'check', 'test')]
             with contextlib.redirect_stdout(out):
                 run_mode(*tools, mode, made, work)
             told[mode] = out.getvalue()

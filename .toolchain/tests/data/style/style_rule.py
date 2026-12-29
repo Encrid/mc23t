@@ -12,11 +12,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import blocks
-import checks
+import frame
 import rules
 
-TOOL, MORE, CHECK = '.toolchain/tools/style.py', '.toolchain/tools/advanced.py', '.toolchain/tools/check.py'
-ENTRIES = '.toolchain/tools/exceptions.py'
+TOOL, MORE, CHECK = 'style', 'advanced', 'check'
+ENTRIES = 'exceptions'
 CUTS = {
     'longer-line': (TOOL, 'if len(line.expandtabs(8)) > COLUMNS:', 'if len(line.expandtabs(8)) > COLUMNS + 1:'),
     'more-functions': (TOOL, 'if len(functions) > FUNCTIONS:', 'if len(functions) > FUNCTIONS + 1:'),
@@ -193,11 +193,11 @@ def prepared(style):
     style.Source.say = noted
 
 
-def unproved(text_of):
+def unproved(finder):
     # Each place of the code that says a fault must run in a project, so a new fault with no block fails.
     lost = []
     for name in ('style', 'advanced'):
-        tree = ast.parse(text_of(name + '.py'))
+        tree = ast.parse(finder.source(finder.parts(name)[0]))
         takes = {one.name: [arg.arg for arg in one.args.args] for one in ast.walk(tree) if isinstance(one, ast.FunctionDef)}
         calls = [one for one in ast.walk(tree) if isinstance(one, ast.Call)]
         called = {one.func for one in calls}
@@ -363,9 +363,9 @@ def project(draw, number):
     reached += ['each block with a fault'] * (DECKS['wrong'].turns > 0)
     reached += ['each clean block'] * (DECKS['clean'].turns > 0)
     reached.append('a project with %s' % ('faults' if lines else 'no fault'))
-    return {**files, SETTINGS: text}, checks.reported(lines, read), reached
+    return {**files, SETTINGS: text}, frame.reported(lines, read), reached
 
 
 TOOLCHAIN = (Path(sys.argv[1]) / '.toolchain' / 'toolchain.toml').read_text(encoding='utf-8')
 if __name__ == '__main__':
-    checks.main('style', project, CUTS, 48, unproved=unproved, prepared=prepared)
+    frame.main('style', project, CUTS, 48, unproved=unproved, prepared=prepared)

@@ -2,11 +2,10 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
-from shared import HERE, arguments, base, config_of, die, repository
+from shared import arguments, base, config_of, die, repository, tool_command
 
 TOOLS = ('layout', 'workflows', 'content', 'prose', 'pseudo', 'citations', 'repeats', 'public_names', 'license',
          'commits', 'reasons', 'copied', 'paths', 'style', 'calls', 'python_style', 'c23', 'parts', 'environment')
@@ -31,9 +30,8 @@ def scope(root, into):
     with tempfile.TemporaryDirectory() as folder:
         listed = Path(folder) / 'changed.txt'
         listed.write_text(changed.stdout, encoding='utf-8')
-        program = HERE / '.toolchain' / 'tools' / 'scope.py'
-        done = subprocess.run([sys.executable, str(program), '--root', str(root), '--changed', str(listed),
-                               '--into', into], stdout=subprocess.DEVNULL)
+        done = subprocess.run(tool_command('scope') + ['--root', str(root), '--changed', str(listed), '--into', into],
+                              stdout=subprocess.DEVNULL)
     return done.returncode == 0
 
 
@@ -45,14 +43,12 @@ def main():
     for tool in (tool for tool in TOOLS if tool not in off):
         print(tool + '.py', flush=True)
         more = ['--commits', args.commits] if tool in ('commits', 'reasons') and args.commits else []
-        program = HERE / '.toolchain' / 'tools' / (tool + '.py')
-        done = subprocess.run([sys.executable, str(program), '--root', str(args.root)] + more)
+        done = subprocess.run(tool_command(tool) + ['--root', str(args.root)] + more)
         if done.returncode:
             failed.append(tool)
     if args.remote:
         print('repository.py', flush=True)
-        done = subprocess.run([sys.executable, str(HERE / '.toolchain' / 'tools' / 'repository.py'), '--root',
-                               str(args.root)])
+        done = subprocess.run(tool_command('repository') + ['--root', str(args.root)])
         if done.returncode:
             failed.append('repository')
     print('scope.py', flush=True)

@@ -7,11 +7,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 import rules
 
-TOOL, STYLE, CHECK = '.toolchain/tools/c23.py', '.toolchain/tools/style.py', '.toolchain/tools/check.py'
-ENTRIES = '.toolchain/tools/exceptions.py'
+TOOL, STYLE, CHECK = 'c23', 'style', 'check'
+ENTRIES = 'exceptions'
 # For each rule, the text that takes the place, and then the older spellings: as code, and as the fault names them.
 OLDER = {
     'N1': ('nullptr', ('void *p = NULL;', 'NULL')),
@@ -137,8 +137,8 @@ def project(draw, number):
     reached += ['an exception that excuses nothing'] * bool(stale)
     reached += ['an exception of a file of the configuration'] * any('config' in one['place'] for one in stale)
     reached.append('a project with %s' % ('faults' if found else 'no fault'))
-    return files, checks.reported(found, read), reached
+    return files, frame.reported(found, read), reached
 
 
 if __name__ == '__main__':
-    checks.main('c23', project, CUTS, 40)
+    frame.main('c23', project, CUTS, 40)

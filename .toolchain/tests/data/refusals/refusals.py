@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import toolset
 
 # refusals.py <root> <folder of the case> <tool> [<zig>]: each line of the standard input names an entry of <tool>.toml,
 # or the entry with the word right after it. The entry states a small project and the arguments that the tool refuses. right
@@ -66,12 +67,12 @@ def entry_of(table, line):
     return entry
 
 
-def stands(entry, values):
+def stands(finder, entry, values):
     # stand gives the answer of a function that this run does not need, or the value of a constant. toolchain gives the
     # lines of toolchain.toml that are different here.
     for name, answer in entry.get('stand', {}).items():
         module, _, function = name.partition('.')
-        setattr(sys.modules[module], function, answer if function.isupper() else lambda *_, answer=answer, **__: answer)
+        setattr(finder.view(module), function, answer if function.isupper() else lambda *_, answer=answer, **__: answer)
     if 'toolchain' in entry:
         text = (Path(values['root']) / '.toolchain' / 'toolchain.toml').read_text(encoding='utf-8')
         for key, value in entry['toolchain'].items():
@@ -79,15 +80,15 @@ def stands(entry, values):
         at = Path(values['case']) / '.toolchain' / 'toolchain.toml'
         at.parent.mkdir(parents=True, exist_ok=True)
         at.write_text(text, encoding='utf-8', newline='\n')
-        sys.modules['shared'].HERE = Path(values['case'])
+        finder.view('shared').HERE = Path(values['case'])
 
 
-def failing(entry):
+def failing(finder, entry):
     # fails names a function, as <module>.<name>, and the error that it ends with.
     every = contextlib.ExitStack()
     for name, error in entry.get('fails', {}).items():
         module, *path, last = name.split('.')
-        holder = functools.reduce(getattr, path, sys.modules[module])
+        holder = functools.reduce(getattr, path, finder.view(module) if finder.knows(module) else sys.modules[module])
         if error:
             every.enter_context(mock.patch.object(holder, last, side_effect=FAILS[error]))
     return every
@@ -102,23 +103,23 @@ def given(value, values):
     return Path(filled(value, values)) if value.startswith('{case}') else filled(value, values)
 
 
-def called(module, entry, values):
+def called(tool, module, entry, values):
     # The main of the tool, or with call a function that main reaches only with a network or a compiler.
     if 'call' in entry:
         return lambda: getattr(module, entry['call'])(*(given(one, values) for one in entry['args']))
-    sys.argv = [module.__name__ + '.py', *(filled(one, values) for one in entry['args'])]
+    sys.argv = [tool + '.py', *(filled(one, values) for one in entry['args'])]
     return module.main
 
 
-def ran(root, finder, tool, entry, values):
-    rules.loaded(root, finder, 'kept')
-    module, out = __import__(tool), io.TextIOWrapper(io.BytesIO(), encoding='utf-8', newline='')
-    stands(entry, values)
+def ran(finder, tool, entry, values):
+    finder.fresh()
+    module, out = finder.view(tool), io.TextIOWrapper(io.BytesIO(), encoding='utf-8', newline='')
+    stands(finder, entry, values)
     # The settings of the user change what git gives.
     env = {'GIT_CONFIG_GLOBAL': '{case}/none', 'GIT_CONFIG_NOSYSTEM': '1', **entry.get('env', {})}
     env = {key: filled(value, values) for key, value in env.items()}
-    with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, env), failing(entry):
-        verdict, said = rules.stopped(called(module, entry, values))
+    with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, env), failing(finder, entry):
+        verdict, said = rules.stopped(called(tool, module, entry, values))
     out.flush()
     return '%s%s: %s' % (out.buffer.getvalue().decode('utf-8'), verdict, said)
 
@@ -127,8 +128,7 @@ def main():
     # A run that crashes is no answer of the tool, so it ends the program with status 1.
     root, case, tool = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), sys.argv[3]
     table = tomllib.loads((HERE / (tool + '.toml')).read_text(encoding='utf-8'))
-    finder = rules.Tools(root / '.toolchain' / 'tools')
-    sys.meta_path.insert(0, finder)
+    finder = toolset.Tools(root)
     told = {}
     for number, line in enumerate(sys.stdin, 1):
         entry, values = entry_of(table, line.strip()), {'case': (case / str(number)).as_posix(), 'root': root.as_posix()}
@@ -137,7 +137,7 @@ def main():
         key = json.dumps(entry, sort_keys=True)
         if key not in told:
             placed(entry, values)
-            told[key] = ran(root, finder, tool, entry, values)
+            told[key] = ran(finder, tool, entry, values)
         print('row %d:\n%s\nrow %d done' % (number, told[key], number), flush=True)
     return int(any(re.search(r'^crashes: ', one, re.M) for one in told.values()))
 

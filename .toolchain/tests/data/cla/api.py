@@ -17,7 +17,7 @@ PREFIX = '/repos/owner/repo'
 here = Path(__file__).resolve().parent
 answers = json.loads((here / sys.argv[1]).read_text(encoding='utf-8'))
 event = here / sys.argv[2]
-cla = sys.argv[3]
+project = sys.argv[3]
 digest = hashlib.sha256((here / 'cla.md').read_bytes()).hexdigest()
 if 'signed' in answers:
     record = [dict(one, cla=digest) for one in answers.pop('signed')]
@@ -57,7 +57,7 @@ server = Server(('127.0.0.1', 0), Answer)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 env = dict(os.environ, GITHUB_API_URL='http://127.0.0.1:%d' % server.server_address[1],
            GITHUB_REPOSITORY='owner/repo', GITHUB_TOKEN='token', GITHUB_EVENT_PATH=str(event))
-done = subprocess.run([sys.executable, cla], cwd=here, env=env, capture_output=True, text=True)
+done = subprocess.run([sys.executable, project, 'cla'], cwd=here, env=env, capture_output=True, text=True)
 server.shutdown()
 sys.stdout.write(done.stdout + done.stderr)
 for line in asked:

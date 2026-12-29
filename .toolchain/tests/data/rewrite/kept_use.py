@@ -13,10 +13,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import toolset
 import digests
 import guard
 
-REWRITE = '.toolchain/tools/rewrite.py'
+REWRITE = 'rewrite'
 NAMES = ('open_it', 'close_it', 'read_it', 'write_it', 'told')
 MOVES = ('nothing', 'nothing', 'the names', 'the callbacks', 'the source', 'the tool', 'the shared tool', 'a cut result', 'a result in use', 'a full disk',
          'no trees')
@@ -41,7 +42,6 @@ CUTS = {'any-mark': (REWRITE, KEY, "folder / ('%s.%s.json' % (key, 'one'))"),
         'part-stays': (REWRITE, '        os.unlink(out.name)\n        raise', '        raise'),
         'raw': (REWRITE, 'json.loads(json.dumps(use(root, job[0], kept_tree(root, folder, key, job[1]))))',
                 'use(root, job[0], kept_tree(root, folder, key, job[1]))')}
-rules.CUTS = CUTS
 
 
 def some(draw, items):
@@ -195,8 +195,7 @@ def main():
     root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
     os.environ.update(MC23T_LOCKS=str(work / 'locks'), MC23T_MACHINE=str(work / 'machine'))
-    finder, told, made = rules.Tools(root / '.toolchain' / 'tools'), {}, []
-    sys.meta_path.insert(0, finder)
+    finder, told, made = toolset.Tools(root), {}, []
     for seed in seeds:
         draw = rules.drawn(seed)
         made.append((seed, [scene(draw) for _ in range(12)]))
@@ -204,8 +203,8 @@ def main():
         mode, out = line.strip(), io.StringIO()
         print('row %d:' % number)
         if mode not in told:
-            rules.loaded(root, finder, mode)
-            rewrite = __import__('rewrite')
+            finder.cut(mode, CUTS)
+            rewrite = finder.view('rewrite')
             with contextlib.redirect_stdout(out):
                 run_mode(rewrite, made, work / mode, mode)
             told[mode] = out.getvalue()

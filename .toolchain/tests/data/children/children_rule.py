@@ -14,10 +14,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import toolset
 import digests
 import guard
 
-SHARED, LOCKS = '.toolchain/tools/shared.py', '.toolchain/tools/locks.py'
+SHARED, LOCKS = 'shared', 'locks'
 NAMES = ('TMP', 'TEMP', 'TMPDIR', 'ZIG_GLOBAL_CACHE_DIR', 'ZIG_LOCAL_CACHE_DIR')
 PLACES = ('MC23T_LOCKS', 'MC23T_MACHINE')
 CHILD = 'import json, os, sys, tempfile\n' \
@@ -30,18 +31,20 @@ import sys
 import locks
 import shared
 
-given = json.loads(sys.argv[1])
-if given['unstated'] and locks.os.name == 'nt':
-    locks.winreg.HKEY_CURRENT_USER = -1
-subprocess.run([sys.executable, '-c', given['child']])
-print('LOCKS ' + json.dumps(locks.folder().as_posix()), flush=True)
-if given['take']:
-    handle = locks.opened('gpu')
-    print('TOOK ' + json.dumps(locks.took(handle)), flush=True)
-if given['next']:
-    subprocess.run(given['next'], env=given['env'])
+
+def main():
+    given = json.loads(sys.argv[1])
+    if given['unstated'] and locks.os.name == 'nt':
+        locks.winreg.HKEY_CURRENT_USER = -1
+    subprocess.run([sys.executable, '-c', given['child']])
+    print('LOCKS ' + json.dumps(locks.folder().as_posix()), flush=True)
+    if given['take']:
+        handle = locks.opened('gpu')
+        print('TOOK ' + json.dumps(locks.took(handle)), flush=True)
+    if given['next']:
+        subprocess.run(given['next'], env=given['env'])
 '''
-TOOL = {'project': ('cla.py', 'cla'), 'alone': ('cla.py', None), 'clean': ('clean.py', 'clean')}
+TOOL = {'project': 'cla', 'clean': 'clean'}
 CUTS = {'no-tmp': (SHARED, "TEMPS = ('TMP', 'TEMP', 'TMPDIR')", "TEMPS = ('TEMP', 'TMPDIR')"),
         'no-temp': (SHARED, "TEMPS = ('TMP', 'TEMP', 'TMPDIR')", "TEMPS = ('TMP', 'TMPDIR')"),
         'no-tmpdir': (SHARED, "TEMPS = ('TMP', 'TEMP', 'TMPDIR')", "TEMPS = ('TMP', 'TEMP')"),
@@ -56,8 +59,6 @@ CUTS = {'no-tmp': (SHARED, "TEMPS = ('TMP', 'TEMP', 'TMPDIR')", "TEMPS = ('TEMP'
         'temp-of-the-run': (LOCKS, '    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SYSTEM) as key:\n',
                             "    return os.environ['TMP']\n    with winreg.OpenKey(0, '') as key:\n"),
         'no-stated-place': (LOCKS, "os.environ.get('MC23T_LOCKS') or machine()", 'machine()')}
-rules.CUTS = CUTS
-
 
 def tree(draw, base, name, user, reached):
     build = rules.pick(draw, ('build', 'out', 'made/here'))
@@ -77,7 +78,7 @@ def tree(draw, base, name, user, reached):
         reached.append('%s: %s' % (one, kind))
         if kind != 'unset':
             env[one] = str(user if kind == 'the folder of the user' else user / 'gone')
-    way = rules.pick(draw, ('project', 'project', 'alone', 'clean'))
+    way = rules.pick(draw, ('project', 'project', 'project', 'clean'))
     reached.append('the way ' + way)
     return {'files': files, 'root': root, 'want': want, 'env': env, 'way': way, 'build': build}
 
@@ -97,9 +98,7 @@ def world(draw, base):
 
 
 def command(one, given):
-    tool, name = TOOL[one['way']]
-    program = [str(one['root'] / 'project.py'), name] if name else [str(one['root'] / '.toolchain' / 'tools' / tool)]
-    return [sys.executable] + program + [json.dumps(given)]
+    return [sys.executable, str(one['root'] / 'project.py'), TOOL[one['way']], json.dumps(given)]
 
 
 def environment_of(one, item):
@@ -108,14 +107,14 @@ def environment_of(one, item):
     return dict(kept, HOME=home, USERPROFILE=home, **item['places'], **one['env'])
 
 
-def installed(root, item, texts):
+def installed(finder, item):
     # Python takes the last folder when no variable names a folder that is there. Without it, it writes into Windows.
     for name in ('user', 'home', 'home/AppData/Local/Temp'):
         (item['base'] / name).mkdir(parents=True, exist_ok=True)
     for one in item['trees']:
-        files = {name: texts.get(name) or (root / name).read_text(encoding='utf-8')
-                 for name in ('project.py', SHARED, LOCKS)}
-        tools = {'.toolchain/tools/%s' % tool: PROBE for tool, _ in TOOL.values()}
+        files = {'project.py': (finder.root / 'project.py').read_bytes(), **finder.closure('shared', 'locks')}
+        probe = PROBE.replace('import locks\nimport shared\n', '%s\n%s\n' % (finder.line('locks'), finder.line('shared')))
+        tools = {finder.path(tool).relative_to(finder.root).as_posix(): probe for tool in TOOL.values()}
         rules.written(one['root'], {**files, **tools, **one['files']})
 
 
@@ -161,11 +160,11 @@ def judged(item):
     return faults
 
 
-def run_mode(made, root, texts, folder):
+def run_mode(made, finder, folder):
     reach, failed = {}, 0
     items = [(seed, item) for seed, worlds in made(folder) for item in worlds]
     for _, item in items:
-        installed(root, item, texts)
+        installed(finder, item)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         found = list(pool.map(judged, [item for _, item in items]))
     for (seed, item), faults in zip(items, found):
@@ -196,20 +195,14 @@ def main():
             draw = rules.drawn(seed)
             yield seed, [dict(world(draw, folder / ('%d-%d' % (seed, number))), kept=kept) for number in range(6)]
 
-    told = {}
+    told, finder = {}, toolset.Tools(root)
     for number, line in enumerate(sys.stdin, 1):
         mode, out = line.strip(), io.StringIO()
         print('row %d:' % number)
         if mode not in told:
-            texts = {}
             with contextlib.redirect_stdout(out):
-                if mode in CUTS:
-                    where, old, new = CUTS[mode]
-                    text = (root / where).read_text(encoding='utf-8')
-                    if text.count(old) != 1:
-                        print('the cut %s finds no text of %s to change' % (mode, where))
-                    texts[where] = text.replace(old, new)
-                run_mode(made, root, texts, work / ('m%d' % len(told)))
+                finder.cut(mode, CUTS)
+                run_mode(made, finder, work / ('m%d' % len(told)))
             told[mode] = out.getvalue()
         print('%srow %d done' % (told[mode], number), flush=True)
 

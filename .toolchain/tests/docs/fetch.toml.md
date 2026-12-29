@@ -299,33 +299,32 @@ A hook that has that text keeps its bytes and its time. On Linux and on macOS, i
 ### script
 
 `hooks.py` makes 1 repository with no commit. For each input, it writes the hook of `fetch` into it, with the text of `HOOK` of the code of the row.
-It makes 5 inputs for each seed, 1 for each state of the `commits.py` of the worktree, from a place that the seed gives.
-The gate has 2 seeds, as each input starts the shell, git and Python. The states:
+It makes 4 inputs for each seed, 1 for each state of the `project.py` of the worktree, from a place that the seed gives.
+The gate has 2 seeds, as each input starts the shell, git and Python.
 On Windows, it copies the shell of git and its `grep` into the folder of the case. The shells of 1 folder share an object, and a program with the guard cannot open that of git.
+The states:
 
-- `missing`: no `commits.py`;
-- `hook`: a `commits.py` with `'--hook'` and `--message`;
-- `fallback`: a `commits.py` with `--message`, and with `"--hook"`, `--hook` in a sentence, or no `--hook`, as the seed gives;
-- `old`: a `commits.py` with `'--hook'` and no `--message`;
-- `gone`: a `commits.py` with `'--hook'`, and a hook that names a Python that is not there.
+- `missing`: no `project.py`;
+- `hook`: a `project.py` with `'message'`;
+- `old`: a `project.py` with `"message"`, with the word in a sentence, or with no such word, as the seed gives;
+- `gone`: a `project.py` with `'message'`, and a hook that names a Python that is not there.
 
-That `commits.py` writes `ran <mode> <file> E=<n> s=<n>` with the flags of Python, and ends with the status 0 or 3.
+That `project.py` writes `ran <command> <file> E=<n> s=<n>` with the flags of Python, and ends with the status 0 or 3.
 `hooks.py` runs the hook with `sh <hook> msg.txt` in the top of the repository, as git does.
 With no `sh` on the path, it runs `git hook run commit-msg -- msg.txt`.
-The rule, as the table of *The hook* tells: no `commits.py`, and no `--message`, each pass and write their line. A Python that is not there stops with its line.
-Else the hook runs `commits.py` with `--hook` if it holds `'--hook'`, else with `--message`, with `-E -s`, and ends with its status.
-Then the rule takes the text that the hook looks for from `HOOK`. It writes `the shipped commits.py: ...` if the `commits.py` of mc23t does not hold it.
+The rule, as the table of *The hook* tells: with no `'message'` in a `project.py`, the hook passes and writes its line. A Python that is not there stops with its line.
+Else the hook runs `project.py message`, with `-E -s`, and ends with its status.
+Then the rule takes the text that the hook looks for from `HOOK`. It writes `the shipped project.py: ...` if the `project.py` of the toolchain does not hold it.
 A run with a cut runs the hook only for the states of its kinds in the table, as these states show its fault in each seed.
 
 | Mode of the false input | Cut | Kinds |
 | --- | --- | --- |
-| `no-tool` | No check of `commits.py`. | `missing` |
-| `no-fallback` | No fall back to `--message`. | `fallback` |
-| `no-message` | No check of `--message`. | `old` |
+| `no-tool` | No check of `project.py`. | `missing` |
+| `any-project` | Each `project.py` counts. | `old` |
 | `no-python` | No check of the Python of `fetch`. | `gone` |
 | `no-flags` | No `-E` and no `-s`. | `hook` |
-| `exit-status` | The hook runs `commits.py`, and then ends with the status 1. | `hook`, `fallback` |
-| `grep-text` | The hook looks for `'--hook='`. | `hook` |
+| `exit-status` | The hook runs `project.py`, and then ends with the status 1. | `hook` |
+| `grep-text` | The hook looks for `'messages'`. | `hook` |
 
 ### messages
 

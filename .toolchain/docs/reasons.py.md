@@ -3,7 +3,7 @@
 `reasons.py` finds the rows that a person wrote with no reason: `docs/contributing/tests.md`, *The reason of a row*. `check.py` runs it.
 
 ```sh
-python .toolchain/tools/reasons.py [--root <folder>] [--commits <range>]
+python project.py reasons [--root <folder>] [--commits <range>]
 ```
 
 ## The rows

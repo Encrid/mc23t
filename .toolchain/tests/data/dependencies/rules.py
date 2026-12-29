@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 FILES = ('a.txt', 'b.bin', 'sub/c.txt')
@@ -268,23 +269,20 @@ def fault(space, config, files, want):
 
 
 @functools.cache
-def compiled(tools, mode):
-    text = (tools / 'dependencies.py').read_text(encoding='utf-8')
+def compiled(finder, mode):
+    text = finder.text('dependencies')
     if mode in CUTS:
         old, new = CUTS[mode]
         if old not in text:
             print('the cut %s finds no text of dependencies.py to change' % mode)
         text = text.replace(old, new)
-    space = {'__name__': 'dependencies'}
-    exec(compile(text, str(tools / 'dependencies.py'), 'exec'), space)
-    return space
+    return finder.loaded('dependencies', text)
 
 
 def main():
     root, seeds = Path(sys.argv[1]), Path(sys.argv[2])
     seeds = [int(one) for one in seeds.read_text(encoding='utf-8').split()]
-    tools = (root / '.toolchain' / 'tools').resolve()
-    sys.path.insert(0, str(tools))
+    finder = toolset.Tools(root)
     made, reach = [], {}
     for seed in seeds:
         draw = drawn(seed)
@@ -299,7 +297,7 @@ def main():
         if mode not in answers:
             held = io.TextIOWrapper(io.BytesIO(), encoding='utf-8')
             with contextlib.redirect_stdout(held):
-                answer(tools, mode, made, reach, seeds)
+                answer(finder, mode, made, reach, seeds)
             held.flush()
             answers[mode] = held.buffer.getvalue().decode('utf-8')
         print('row %d:' % number)
@@ -307,8 +305,8 @@ def main():
         print('row %d done' % number, flush=True)
 
 
-def answer(tools, mode, made, reach, seeds):
-    space, failed = compiled(tools, mode), set()
+def answer(finder, mode, made, reach, seeds):
+    space, failed = compiled(finder, mode), set()
     for seed, config, files, want in made:
         digests.at(seed)
         found = fault(space, config, files, want)

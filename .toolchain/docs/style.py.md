@@ -4,7 +4,7 @@
 `docs/contributing/coding_style.md` gives the rules. `.toolchain/tools/c23.py` checks the spellings of C23.
 
 ```sh
-python .toolchain/tools/style.py [--root <folder>]
+python project.py style [--root <folder>]
 ```
 
 ## The files

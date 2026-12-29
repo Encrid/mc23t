@@ -12,10 +12,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import toolset
 import digests
 import guard
 
-TOOL, CHECK = '.toolchain/tools/copied.py', '.toolchain/tools/check.py'
+TOOL, CHECK = 'copied', 'check'
 HEAD = '# The header of a copy, year %d\n#\n# Its license.\n'
 CHANGED = '%s is not the text that the toolchain tests: take that text back, or bring the change to the toolchain'
 GONE = '%s is not there, and [copied] lists it'
@@ -70,7 +71,6 @@ CUTS = {'no-changed': (TOOL, ' or sum_of(parts[part]) != stated', ''),
                           "if path.is_file() else ''"),
         'no-start': (TOOL, 'name if name == START else ', ''),
         'not-in-check': (CHECK, "'reasons', 'copied', ", "'reasons', ")}
-rules.CUTS = CUTS
 
 
 def digest(text):
@@ -258,8 +258,7 @@ def run_mode(tool, check, made):
 def main():
     root, work = Path(sys.argv[1]), Path(sys.argv[3])
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, told, made = rules.Tools(root / '.toolchain' / 'tools'), {}, []
-    sys.meta_path.insert(0, finder)
+    finder, told, made = toolset.Tools(root), {}, []
     for seed in seeds:
         draw, projects = rules.drawn(seed), []
         for number in range(48):
@@ -271,8 +270,8 @@ def main():
         mode, out = line.strip(), io.StringIO()
         print('row %d:' % number)
         if mode not in told:
-            rules.loaded(root, finder, mode)
-            tools = [__import__(name) for name in ('copied', 'check')]
+            finder.cut(mode, CUTS)
+            tools = [finder.view(name) for name in ('copied', 'check')]
             with contextlib.redirect_stdout(out):
                 run_mode(*tools, made)
             told[mode] = out.getvalue()

@@ -4,7 +4,7 @@
 Such a path names a folder of one machine, so it tells a reader nothing, and it can tell what a public project must not.
 
 ```sh
-python .toolchain/tools/paths.py [--root <folder>]
+python project.py paths [--root <folder>]
 ```
 
 ## Functions

@@ -4,8 +4,8 @@
 It keeps the record of the authors who signed.
 
 ```sh
-python .toolchain/tools/cla.py
-python .toolchain/tools/cla.py --decide <author> <signed> [<by> <said>]
+python project.py cla
+python project.py cla --decide <author> <signed> [<by> <said>]
 ```
 
 The workflow `cla` runs `python project.py cla` on 2 events:
@@ -109,6 +109,7 @@ With a different number of values, `cla.py` stops: `usage: cla.py --decide <auth
 
 | Function | Result |
 | --- | --- |
+| `decided(words)` | Writes the action of `--decide` for the words of the command. |
 | `decide(author, signed, by, said)` | Gives the action, if the pull request passes, and the reason. |
 | `call(method, path, body, empty)` | Sends one request to the API of GitHub for the repository. It gives nothing for an error of `empty`, by default 404: the thing is not there. |
 | `agreement()` | Gives the SHA-256 digest of `cla.md` of the checkout, which is the default branch. |

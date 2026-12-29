@@ -8,7 +8,7 @@ from pathlib import Path
 
 def main():
     root, project, out, more = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), sys.argv[4:]
-    done = subprocess.run([sys.executable, str(root / '.toolchain' / 'tools' / 'test.py'), '--root', project, '--out',
+    done = subprocess.run([sys.executable, str(root / 'project.py'), 'test', '--root', project, '--out',
                            str(out)] + more, capture_output=True, text=True)
     lines = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
     print('the build ended with %d: %s' % (done.returncode, lines[-1] if lines else 'no line'))

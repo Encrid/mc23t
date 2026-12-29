@@ -39,11 +39,11 @@ jobs:
           python-version: '3.13'
       - name: Mode
         id: mode
-        run: python .toolchain/tools/release.py >> "$GITHUB_OUTPUT"
+        run: python project.py release >> "$GITHUB_OUTPUT"
       - name: Runner
         if: steps.mode.outputs.mode == 'project'
         run: |
-          python .toolchain/tools/ci_setup.py --target x86_64-linux-gnu > "$RUNNER_TEMP/runner.sh"
+          python project.py ci_setup --target x86_64-linux-gnu > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -100,7 +100,7 @@ jobs:
           architecture: ${{ matrix.architecture }}
       - name: Runner
         run: |
-          python .toolchain/tools/ci_setup.py --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
+          python project.py ci_setup --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
           bash -e "$RUNNER_TEMP/runner.sh"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:

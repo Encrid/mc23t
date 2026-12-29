@@ -495,7 +495,9 @@ Each step of a `script` does these actions, in this order:
 
 1. `wait` waits for a line of the output that contains its text. A step with no `wait` does its actions at once.
 2. `put` copies files. The key is the path, and the value is an artifact or a file. Each copy is made, and reads its source, before a file lands. Then the first file lands last, and of 2 keys for 1 file, the first wins. A missing source stops `test`: `the script puts <path>, and it does not exist`. So does a folder: `..., and it is not a file`.
-3. `remove` removes the files of the list. If a file of the list does not exist, `test` stops the command and stops: `the script removes <path>, and it does not exist`.
+3. `remove` removes the files of the list, each file 1 time, also in 2 spellings. A file that a key of `put` names is there, since `put` comes first.
+   `test` checks the list before the first copy of `put`. So a stop changes no file of the step.
+   A missing file stops the command and `test`: `the script removes <path>, and it does not exist`. So does a folder: `..., and it is not a file`.
 4. `type` writes this line to the command.
 5. `close` closes the output of the command. Its only value is `"output"`. After it, a write of the command to its output fails.
 6. `signal` sends a signal to the command: `interrupt`, `termination` or `hang-up`.
@@ -718,7 +720,7 @@ Thus the pull request of a release finds no new fault. `workflows.py` checks tha
 | `python project.py test --build --target <target>` | On each target, in `warm.yml`. |
 | `python project.py test --build --branches --leaks --target <target>` | The trees of the gates `--branches` and `--leaks` on each target. |
 | `python project.py test --sanitize` | Only on `x86_64-linux-gnu`, on each pull request. |
-| `python .toolchain/tools/analyze.py` | Only on `x86_64-linux-gnu`, on each pull request. |
+| `python project.py analyze` | Only on `x86_64-linux-gnu`, on each pull request. |
 | `python project.py test --toolchain` | Only in `mc23t`, on each target of the toolchain. |
 | `python project.py test --toolchain --break --masks all` | Only in `mc23t`, on a pull request into `main`. |
 

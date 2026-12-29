@@ -12,10 +12,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
-CUTS = {'no-from': ('if isinstance(node, ast.ImportFrom) and node.module]', 'if False]'),
+CUTS = {'no-from': ('names + [node.module for node in taken] + [', 'names + ['),
         'no-depth': ('        waiting += [', '        waiting += [] if len(found) > 1 else ['),
+        'no-packed': ("+ [\n        '%s.%s' %", "+ [] and [\n        '%s.%s' %"),
+        'no-dotted': ("base.joinpath(*parts[:-1], parts[-1] + '.py')", "base / (parts[-1] + '.py')"),
+        'no-package': ('range(1, len(parts) + 1)', 'range(0)'),
+        'no-base': ('Path(base or Path(start).parent)', 'Path(start).parent'),
         'top-only': ('node in ast.walk(tree)', 'node in tree.body'),
         'text-tool': ("args = [arg('file', tool)", "args = [arg('text', tool)"),
         'no-inputs': ("args += [arg('input', module) for module in own_modules() if module != tool]", "args += []"),
@@ -34,9 +39,12 @@ CUTS = {'no-from': ('if isinstance(node, ast.ImportFrom) and node.module]', 'if 
         'program-first': ("filled_items(step['run'][1:], values)", "filled_items(step['run'], values)[1:]"),
         'program-dropped': ("filled_items(step['run'][:1], values)[1:] + ", '')}
 STDLIB = ('os', 'sys', 'json', 'pathlib')
-KINDS = ('depth', 'from', 'nested', 'bom', 'tools', 'scripts', 'out', 'script-imports', 'unlinked', 'cwd', 'lists',
+MODULES = ('depth', 'from', 'nested', 'bom', 'packed', 'dotted', 'package', 'base')
+KINDS = MODULES + ('tools', 'scripts', 'out', 'script-imports', 'unlinked', 'cwd', 'lists',
          'unset', 'inner', 'cycle', 'sourced', 'out-imports', 'program', 'listed')
-PICKS = 11
+PICKS, ROUNDS = 11, 6
+# The form of an import that Python does by itself: a package on the way to a module.
+PACKAGE = 10
 
 
 def drawn(seed):
@@ -49,8 +57,10 @@ def drawn(seed):
 
 
 def import_line(form, name):
-    line = 'import %s' % name if form % 2 else 'from %s import x' % name
-    return 'def f_%s():\n    %s' % (name, line) if form > 1 else line
+    # The 3 ways to import, each at the top or in a function.
+    package, _, last = name.rpartition('.')
+    line = ['from %s import x' % name, 'import %s' % name, 'from %s import %s' % (package or name, last)][form % 3]
+    return 'def f_%s():\n    %s' % (name.replace('.', '_'), line) if form > 2 else line
 
 
 def reached_by(edges, start, follow):
@@ -64,30 +74,49 @@ def reached_by(edges, start, follow):
 
 
 def marked(name):
-    return name[1:].isdigit() and int(name[1:]) % 2 == 1
+    return name[-1].isdigit() and int(name[-1]) % 2 == 1
+
+
+def placed(draw, name):
+    return pick(draw, ('', '', 'p0.', 'p0.p1.', 'p2.')) + name
+
+
+def pick(draw, items):
+    return items[next(draw) % len(items)]
+
+
+def packages(names):
+    # The file of each package that is in the way of a name.
+    return {'.'.join(name.split('.')[:count] + ['__init__']) for name in names for count in range(1, name.count('.') + 1)}
 
 
 def tools(draw, where):
-    count = 3 + next(draw) % 5
-    names = ['build'] + ['m%d' % index for index in range(1, count)]
-    edges = {name: {} for name in names}
+    names = [placed(draw, 'build')] + [placed(draw, 'm%d' % index) for index in range(1, 3 + next(draw) % 5)]
+    inits = sorted(one for one in packages(names) if next(draw) % 2)
+    edges = {name: {} for name in names + inits}
     shutil.rmtree(where, ignore_errors=True)
-    where.mkdir(parents=True)
-    for name in names:
+    for name in edges:
         lines = []
         for other in names[1:]:
             if other != name and next(draw) % 3 == 0:
-                edges[name][other] = next(draw) % 4
+                edges[name][other] = next(draw) % 6
                 lines.append(import_line(edges[name][other], other))
-        lines += ['import %s' % STDLIB[next(draw) % len(STDLIB)], 'from missing_%s import y' % name]
-        (where / (name + '.py')).write_text('\n'.join(lines) + '\n', encoding='utf-8-sig' if marked(name) else 'utf-8')
-    reached = reached_by(edges, ['build'], lambda name, form: True)
-    lost = {'from': reached - reached_by(edges, ['build'], lambda name, form: form % 2),
-            'nested': reached - reached_by(edges, ['build'], lambda name, form: form < 2),
-            'depth': reached - reached_by(edges, ['build'], lambda name, form: name == 'build'),
-            'bom': reached - reached_by(edges, ['build'], lambda name, form: not marked(name))}
+                edges[name].update(dict.fromkeys(packages([other]) & set(inits), PACKAGE))
+        lines += ['import %s' % STDLIB[next(draw) % len(STDLIB)], 'from missing_%s import y' % name.replace('.', '_')]
+        path = where / (name.replace('.', '/') + '.py')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('\n'.join(lines) + '\n', encoding='utf-8-sig' if marked(name) else 'utf-8')
+    start = names[0]
+    reached = reached_by(edges, [start], lambda name, form: True)
+    kept = {'from': lambda name, form: form % 3, 'nested': lambda name, form: form < 3 or form == PACKAGE,
+            'depth': lambda name, form: name == start, 'bom': lambda name, form: not marked(name)}
+    lost = {kind: len(reached - reached_by(edges, [start], follow)) for kind, follow in kept.items()}
+    lost['packed'] = sum(form % 3 == 2 and '.' in name for one in reached for name, form in edges[one].items()
+                         if form != PACKAGE)
+    lost.update(dotted=sum('.' in one for one in reached - {start}), package=len(reached & set(inits)),
+                base=int('.' in start and len(reached) > 1))
     base = where.resolve()
-    return {(base / (name + '.py')).as_posix() for name in reached}, edges, {k: len(v) for k, v in lost.items()}
+    return {(base / (name.replace('.', '/') + '.py')).as_posix() for name in reached}, edges, lost, start
 
 
 def touched(path, text='x\n'):
@@ -99,7 +128,7 @@ def touched(path, text='x\n'):
 def helpers(draw, folder):
     edges = {}
     for name in ('h0', 'h1', 'h2', 'h3'):
-        edges[name] = {other: next(draw) % 4 for other in ('h0', 'h1', 'h2', 'h3')
+        edges[name] = {other: next(draw) % 6 for other in ('h0', 'h1', 'h2', 'h3')
                        if other != name and next(draw) % 3 == 0}
         lines = [import_line(form, other) for other, form in sorted(edges[name].items())]
         touched(folder / (name + '.py'), '\n'.join(lines + ['import json', 'from missing import y']) + '\n')
@@ -108,7 +137,7 @@ def helpers(draw, folder):
 
 def script(draw, path, edges):
     imports = [name for name in sorted(edges) if next(draw) % 2] or ['h0']
-    touched(path, '\n'.join([import_line(next(draw) % 4, name) for name in imports] + ['import os']) + '\n')
+    touched(path, '\n'.join([import_line(next(draw) % 6, name) for name in imports] + ['import os']) + '\n')
     reached = reached_by(dict(edges, **{path.stem: {}}), imports, lambda name, form: True)
     return {(path.parent / (name + '.py')).resolve().as_posix() for name in reached}
 
@@ -208,15 +237,16 @@ def script_reach(edges, path, start):
 @functools.cache
 def compiled(text):
     head = text[:text.index('def ')]
-    start = text.index('@functools.cache\ndef reached_modules(start):')
-    end = text.index('\ndef ', text.index('def own_modules():') + 10)
+    start, end = text.index('def imported_names(path):'), text.index('def own_modules():')
     return compile(head + text[start:end], 'build.py', 'exec')
 
 
-def modules_of(text, where):
-    space = {'__file__': str(where / 'build.py'), '__name__': 'built'}
+def modules_of(text, where, start):
+    space = {'__name__': 'built'}
     exec(compiled(text), space)
-    return digests.gave(set(space['own_modules']()))
+    base = where.resolve()
+    path = base / (start.replace('.', '/') + '.py')
+    return digests.gave(set(space['reached_modules'](path.as_posix(), base.as_posix())))
 
 
 def steps_of(build, folder, kind, mine):
@@ -233,7 +263,7 @@ def folders(seeds, work):
     made = {'inputs': [], 'work': work}
     for seed in seeds:
         draw = drawn(seed)
-        for round_ in range(2):
+        for round_ in range(ROUNDS):
             where = work / ('seed%d' % seed) / str(round_)
             made[seed, round_] = (where,) + tools(draw, where)
         made[seed] = (work / ('seed%d' % seed) / 'step',) + scripts(draw, work / ('seed%d' % seed) / 'step')
@@ -248,12 +278,12 @@ def stopped(error):
 
 def modules_faults(text, made, seed, reach):
     found = []
-    for round_ in range(2):
-        where, wanted, edges, lost = made[seed, round_]
+    for round_ in range(ROUNDS):
+        where, wanted, edges, lost, start = made[seed, round_]
         for kind, count in lost.items():
             reach[kind] = reach.get(kind, 0) + count
         try:
-            got = modules_of(text, where)
+            got = modules_of(text, where, start)
         except (Exception, SystemExit) as error:
             got = stopped(error)
         if got != wanted:
@@ -263,7 +293,7 @@ def modules_faults(text, made, seed, reach):
 
 def step_faults(build, tool, own, made, seed, reach):
     folder, variants, counts = made[seed]
-    for kind in KINDS[5:]:
+    for kind in KINDS[len(MODULES) + 1:]:
         reach[kind] = reach.get(kind, 0) + (1 if kind == 'unlinked' else counts.get(kind, 0))
     lines = []
     for name, (kind, mine, wanted) in variants.items():
@@ -284,7 +314,7 @@ def step_faults(build, tool, own, made, seed, reach):
     return lines
 
 
-def checked(text, tools_folder, made, seeds):
+def checked(text, finder, made, seeds):
     reach, failed, faults = {}, 0, 0
     for seed in seeds:
         digests.at(seed)
@@ -292,12 +322,9 @@ def checked(text, tools_folder, made, seeds):
         failed += 1 if found else 0
         for line in found:
             print('seed %d: the modules: %s' % (seed, line))
-    space = {'__name__': 'build', '__file__': str(tools_folder / 'build.py')}
     try:
-        exec(compile(text, str(tools_folder / 'build.py'), 'exec'), space)
-        build = type(sys)('build')
-        build.__dict__.update(space)
-        own, tool = set(space['own_modules']()), (tools_folder / 'build.py').resolve().as_posix()
+        build = finder.loaded('build', text)
+        own, tool = set(build.own_modules()), finder.path('build').as_posix()
         reach['tools'] = len(own - {tool})
         for seed in seeds:
             digests.at(seed)
@@ -318,22 +345,21 @@ def checked(text, tools_folder, made, seeds):
 def main():
     root, seeds_file, work = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     seeds = [int(one) for one in seeds_file.read_text(encoding='utf-8').split()]
-    tools_folder = (root / '.toolchain' / 'tools').resolve()
-    sys.path.insert(0, str(tools_folder))
-    __import__('shared').UNSET['gone'] = '{gone} is unset'
-    source = (tools_folder / 'build.py').read_text(encoding='utf-8')
+    finder = toolset.Tools(root)
+    finder.view('shared').UNSET['gone'] = '{gone} is unset'
+    source = finder.text('build')
     made, said = folders(seeds, work / 'tools'), {}
     for number, line in enumerate(sys.stdin, 1):
         mode, text = line.strip(), source
         print('row %d:' % number)
         for cut in CUTS if mode == 'kept' else [mode] if mode in CUTS else []:
-            if source.count(CUTS[cut][0]) != (2 if cut in ('no-depth', 'top-only') else 1):
+            if source.count(CUTS[cut][0]) != (2 if cut == 'top-only' else 1):
                 print('the cut %s finds no text of build.py to change' % cut)
         if mode in CUTS:
             text = text.replace(*CUTS[mode])
         if text not in said:
             with contextlib.redirect_stdout(io.StringIO()) as kept:
-                checked(text, tools_folder, made, seeds)
+                checked(text, finder, made, seeds)
             said[text] = kept.getvalue()
         print(said[text], end='')
         print('row %d done' % number, flush=True)

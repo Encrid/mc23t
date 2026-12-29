@@ -5,7 +5,7 @@ A message is the format of a call of a writer, in a file `.c` or `.h` of `src` o
 `[test] writers` of `.toolchain/project.toml` names the writers, for example `fprintf` or a function of the project.
 
 ```sh
-python .toolchain/tools/messages.py [--root <folder>] [--target <target>] [--debug] [--out <folder>]
+python project.py messages [--root <folder>] [--target <target>] [--debug] [--out <folder>]
 ```
 
 At the end of a run with no `--break`, `--toolchain` or `-k`, `test.py` calls `check_messages` of `messages.py`, if each case passed.

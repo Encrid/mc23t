@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import functools
-import importlib.abc
-import importlib.util
 import os
 import shutil
 import subprocess
@@ -14,6 +12,7 @@ from pathlib import Path
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 LOCAL = '.toolchain/config/toolchain.local.toml'
@@ -24,7 +23,7 @@ NOHOME = 'the home folder of the user is not known (Could not determine home dir
          'on Windows'
 TARGETS = '[project]\ntargets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", ' \
           '"x86_64-windows-gnu", "aarch64-windows-gnu"]\n'
-SH = '.toolchain/tools/shared.py'
+SH = 'shared'
 CUTS = {'no-utf8': (SH, 'except UnicodeDecodeError as error:', 'except KeyError as error:'),
         'no-read': (SH, "    except OSError as error:\n        die('%s cannot be read",
                     "    except KeyError as error:\n        die('%s cannot be read"),
@@ -64,10 +63,10 @@ CUTS = {'no-utf8': (SH, 'except UnicodeDecodeError as error:', 'except KeyError 
         'no-made': (SH, "    except OSError as error:\n        die('.toolchain/config/%s: zig_global",
                     "    except KeyError as error:\n        die('.toolchain/config/%s: zig_global"),
         'no-exist': (SH, 'folder.mkdir(parents=True, exist_ok=True)', 'folder.mkdir(parents=True)'),
-        'no-given': ('.toolchain/tools/build.py', 'os.environ.update(caches_of(config, given))',
+        'no-given': ('build', 'os.environ.update(caches_of(config, given))',
                      'os.environ.update(caches_of(config))'),
-        'from-disk': ('.toolchain/tools/build.py', 'name: os.path.abspath(path) for', 'name: str(Path(path).resolve()) for'),
-        'no-prepare': ('.toolchain/tools/build.py', '    if given:\n        shared.cache_made(given)\n', ''),
+        'from-disk': ('build', 'name: os.path.abspath(path) for', 'name: str(Path(path).resolve()) for'),
+        'no-prepare': ('build', '    if given:\n        shared.cache_made(given)\n', ''),
         'no-others': (SH, '        if path != where / LOCAL:\n            die(', '        if False:\n            die('),
         'reads-local': (SH, "for path in sorted(where.rglob('*.toml'))\n                if path != where / LOCAL]",
                         "for path in sorted(where.rglob('*.toml'))]"),
@@ -76,7 +75,7 @@ CUTS = {'no-utf8': (SH, 'except UnicodeDecodeError as error:', 'except KeyError 
         'git-names': (SH, "encoding='utf-8').stdout.split('\\0')", "encoding='latin-1').stdout.split('\\0')"),
         'walks-build': (SH, " and not (name == 'build' and Path(folder) == root)", ''),
         'every-targets': (SH, 'if own.is_file() and not every:', 'if own.is_file():'),
-        'no-fault': ('.toolchain/tools/layout.py', '        if path.endswith(LOCAL):', '        if False:'),
+        'no-fault': ('layout', '        if path.endswith(LOCAL):', '        if False:'),
         'no-ignore': ('.gitignore', '/.toolchain/config/*.local.toml\n', ''),
         'no-collide': (SH, '        elif key in into:', '        elif False:'),
         'no-deep': (SH, '        if isinstance(into.get(key), dict) and isinstance(value, dict):', '        if False:'),
@@ -109,45 +108,6 @@ def drawn(seed):
 
 def pick(draw, items):
     return items[next(draw) % len(items)]
-
-
-class Tools(importlib.abc.MetaPathFinder, importlib.abc.Loader):
-    def __init__(self, folder):
-        self.folder, self.texts = folder, {}
-
-    def find_spec(self, name, path, target=None):
-        file = self.folder / (name + '.py')
-        return importlib.util.spec_from_loader(name, self, origin=str(file)) if file.is_file() else None
-
-    def create_module(self, spec):
-        return None
-
-    def exec_module(self, module):
-        module.__file__ = str(self.folder / (module.__name__ + '.py'))
-        exec(compiled(self.text(module.__name__ + '.py'), module.__file__), module.__dict__)
-
-    def text(self, name):
-        # The text of a tool, with the cut of this mode.
-        return self.texts.get(name) or (self.folder / name).read_text(encoding='utf-8')
-
-
-@functools.cache
-def compiled(text, name):
-    return compile(text, name, 'exec')
-
-
-def loaded(root, finder, mode):
-    for name in [name for name in sys.modules if (finder.folder / (name + '.py')).is_file()]:
-        del sys.modules[name]
-    finder.texts, texts = {}, {}
-    if mode in CUTS:
-        where, old, new = CUTS[mode]
-        text = (root / where).read_text(encoding='utf-8')
-        if text.count(old) != 1:
-            print('the cut %s finds no text of %s to change' % (mode, where))
-        texts[where] = text.replace(old, new)
-        finder.texts[Path(where).name] = texts[where]
-    return texts
 
 
 def stopped(call, *args):
@@ -443,7 +403,7 @@ def from_text(build, config):
 
 
 def prepared(mods, group, given, seeds, work, texts):
-    shared, build, number = mods[0], __import__('build'), given['number']
+    shared, build, number = mods[0], mods[1].view('build'), given['number']
     old_argv, old_env, old_unset = sys.argv, dict(os.environ), dict(shared.UNSET)
     reals = shared.local, shared.this_target, shared.macos_sdk, build.fetch.zig_found
     config = shared.config_of(shared.HERE, False)
@@ -601,7 +561,7 @@ def lines_of(mods, group, given, seeds, work, texts, root):
         ignored = set(done.stdout.decode('utf-8').split()) if done.returncode < 2 else None
     else:
         every = sorted({path for _, paths in drawn_paths for path in paths})
-        layout = __import__('layout')
+        layout = mods[1].view('layout')
         found = stopped(lambda: [fault for fault in layout.faults(shared.HERE, every) if 'one machine' in fault])
     for seed, paths in drawn_paths:
         digests.at(seed)
@@ -884,18 +844,16 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     work = work.resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, given, kept, cut = Tools(root / '.toolchain' / 'tools'), {}, {}, None
-    sys.meta_path.insert(0, finder)
+    finder, given, kept, cut = toolset.Tools(root), {}, {}, None
     for number, line in enumerate(sys.stdin, 1):
         group, _, mode = line.strip().partition(' ')
         print('row %d:' % number)
         key = (group, mode if mode in CUTS else '')
         if key not in kept:
             if key[1] != cut:
-                texts, cut = loaded(root, finder, key[1]), key[1]
-                shared = __import__('shared')
-                given['fold'] = shared.FOLD
-                mods = shared,
+                texts, cut = finder.cut(key[1], CUTS), key[1]
+                mods = finder.view('shared'), finder
+                given['fold'] = mods[0].FOLD
             given['number'] = number
             reach, failed, faults = answered(root, texts, mods, group, given, seeds, work)
             lines = ['the forced %s: %s' % (group, fault) for fault in faults or []]

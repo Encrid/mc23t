@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 PLACES = ('src', 'src/x', 'include', 'include/y')
@@ -115,8 +116,7 @@ def main():
     root, mode = Path(sys.argv[1]), sys.argv[2]
     seeds = [int(one) for one in Path(sys.argv[3]).read_text(encoding='utf-8').split()]
     work = Path(sys.argv[4])
-    sys.path.insert(0, str(root / '.toolchain' / 'tools'))
-    import rewrite
+    rewrite = toolset.Tools(root).view('rewrite')
     if mode == 'no-replace':
         os.replace = lambda old, new: None
     if mode == 'no-unlink':

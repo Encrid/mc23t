@@ -1,6 +1,6 @@
 [[case]]
 name = "a full project"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
+run = ["{python}", "{root}/project.py", "layout", "--root", "{case}/project"]
 kind = "whole"
 catches = "1 project that holds each file that the layout allows passes; the rules draw only parts of it"
 claims = { status = 0, line = ["no fault in 42 files"] }
@@ -54,10 +54,10 @@ false = { files = { "{case}/project/notes.txt" = "" } }
 
 [[case]]
 name = "a path that the layout does not allow"
-run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/project"]
+run = ["{python}", "{root}/project.py", "layout", "--root", "{case}/project"]
 files = { "{case}/project/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n", "{case}/project/notes.txt" = "" }
 claims = { status = 1, line = ["notes.txt: the layout does not allow this file"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/layout.py", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
+false = { run = ["{python}", "{root}/project.py", "layout", "--root", "{case}/fixed"], files = { "{case}/fixed/.toolchain/project.toml" = "[project]\ntargets = [\"x86_64-linux-gnu\", \"aarch64-linux-gnu\", \"aarch64-macos\", \"x86_64-windows-gnu\", \"aarch64-windows-gnu\"]\n" } }
 
 [[case]]
 name = "for each generated project and set of paths, layout.faults needs the files of the rule and allows only the paths of the rule"

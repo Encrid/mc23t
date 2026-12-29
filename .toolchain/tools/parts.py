@@ -4,10 +4,9 @@
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
-from shared import HERE, arguments, config_of, die, report, this_target
+from shared import arguments, config_of, die, report, this_target, tool_command
 
 if os.name == 'nt':
     import _winapi
@@ -34,10 +33,9 @@ def alone(root, build, target, part):
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     link(build / 'third_party', out / 'third_party')
-    program = HERE / '.toolchain' / 'tools' / 'build.py'
-    done = subprocess.run([sys.executable, str(program), '--pack', '--root', str(root), '--target', target, '--part',
-                           part,
-                           '--out', str(out)], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    done = subprocess.run(tool_command('build') + ['--pack', '--root', str(root), '--target', target, '--part', part,
+                                              '--out', str(out)],
+                          capture_output=True, text=True, encoding='utf-8', errors='replace')
     unlink(out / 'third_party')
     shutil.rmtree(out, ignore_errors=True)
     lines = (done.stdout + done.stderr).strip().splitlines() or ['no output']

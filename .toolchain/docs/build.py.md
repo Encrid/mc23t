@@ -64,7 +64,9 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `makers_of(artifact, mine, makers, index)` | Gives the earlier step that makes each file that an artifact reads. It stops if no earlier step makes one. |
 | `missing_of(kind, mine, makers)` | Gives the files that an artifact links, and the ones that are not there. It stops if the kind has no `unlinked` steps. |
 | `compile_steps(kind, mine, inputs, index, values, root, memo)` | Gives the step of the graph that compiles each source of an artifact, with the command of `shaped`, and the objects of the steps. |
-| `reached_modules(start)` | Gives the path of a Python file and of each module next to it that it imports, and that they import in turn. An import inside a function counts too. It looks only for `<name>.py` next to the file: *The graph*. |
+| `imported_names(path)` | Gives the name of each module that a Python file can import. An import inside a function counts too. |
+| `module_files(base, name)` | Gives the files of a module in the folder `base`: `<name>.py`, and the `__init__.py` of each package in its name. |
+| `reached_modules(start, base)` | Gives a Python file, each module that it imports from the folder `base`, and the modules that they import in turn: *The graph*. With no `base`, it is the folder of the file. |
 | `own_modules()` | Gives `reached_modules` of `build.py`. |
 | `filled(text, values)` | Tells if each variable of a text, and of its values in turn, has a value that is not unset. It is false for a list in a text with no separator, and for a variable that holds itself. |
 | `filled_items(items, values)` | Replaces the variables of each filled item, as `expanded` does, and drops each other item. |
@@ -143,7 +145,8 @@ Each file of `named_files` for the steps that `build_one` does is an input of th
 Thus a step of 2 runs again, also with a kept local cache of zig, when one of these files changes.
 
 A file that a script opens by a path that no argument and no import names is not an input. The program of a step is not an input either.
-`reached_modules` does not follow a package, `import a.b`, `from . import <name>` or `python -m`. It does not read the imports of a file that does not parse.
+`reached_modules` follows `import a.b`, `from a.b import c` and `from a import b`, also when `a` is a package.
+It does not follow `from . import <name>` or `python -m`. It does not read the imports of a file that does not parse.
 It parses the bytes of each file, so a byte order mark or a coding line does not stop it.
 
 A step must write only in `{out}`. A file that it writes in a different folder, and that an argument or an import names, is an input of the next build. Then the step can run again on each build.

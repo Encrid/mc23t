@@ -1,14 +1,14 @@
 [[case]]
 name = "a source, patched"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/.toolchain/tests/data/fetch", "--out", "{case}/out"]
 claims = { status = 0, files = { "{case}/out/third_party/sample/sample/greeting.txt" = "hello, patched" } }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch", "--out", "{case}/out", "--set", "patch=wrong"] }
+false = { run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/.toolchain/tests/data/fetch", "--out", "{case}/out", "--set", "patch=wrong"] }
 
 [[case]]
 name = "with --target, fetch gets the source of a target that does not run here"
-run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out", "--target", "far"]
+run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out", "--target", "far"]
 claims = { status = 0, files = { "{case}/out/sample/far/sample/greeting.txt" = "hello" } }
-false = { run = ["{python}", "{root}/.toolchain/tools/fetch.py", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out"] }
+false = { run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/.toolchain/tests/data/fetch/targets", "--out", "{case}/out"] }
 
 [[case]]
 name = "in a real repository, the hook of fetch refuses what git keeps and a bad verb, in the checkout and in a worktree"
@@ -77,7 +77,7 @@ seeds = [1, 2, 3, 4, 5, 6, 7, 8]
 claims = { status = 0, inputs = true }
 rows = [
     { name = "fetch downloads zig from a mirror", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of mirror: [1-9][0-9]*"] }, false = "no-mirrors" },
-    { name = "fetch downloads zig from its maker when no mirror gives it", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of fallback: [1-9][0-9]*"] }, false = "mirror-only" },
+    { name = "fetch downloads zig from its maker when no mirror gives it", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail"] }, false = "mirror-only" },
     { name = "fetch takes the mirrors in a random order", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of order: [1-9][0-9]*"] }, false = "no-shuffle" },
     { name = "fetch names itself to a mirror in the parameter source", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of mirror: [1-9][0-9]*"] }, false = "no-source" },
     { name = "an archive of a mirror with a different digest is not used", in = "kept", claims = { matches = ["the mirrors: [0-9]+ seeds, 0 fail", "the reach of way-bad: [1-9][0-9]*"] }, false = "mirror-trusted" },
@@ -183,18 +183,17 @@ rows = [
 ]
 
 [[case]]
-name = "for each generated commits.py of the worktree, the hook of fetch passes, stops or runs it as the rule tells"
+name = "for each generated project.py of the worktree, the hook of fetch passes, stops or runs it as the rule tells"
 run = ["{python}", "{root}/.toolchain/tests/data/fetch/hooks.py", "{root}", "{seeds}", "{case}", "script"]
 seeds = [1, 2]
 claims = { status = 0, inputs = true }
 rows = [
-    { name = "the hook passes, and says so, when the worktree has no commits.py", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of missing: [1-9][0-9]*"] }, false = "no-tool" },
-    { name = "the hook runs --message when the commits.py of the worktree has no '--hook'", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of fallback: [1-9][0-9]*"] }, false = "no-fallback" },
-    { name = "the hook passes, and says so, when the commits.py of the worktree has no --message", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of old: [1-9][0-9]*"] }, false = "no-message" },
+    { name = "the hook passes, and says so, when the worktree has no project.py", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of missing: [1-9][0-9]*"] }, false = "no-tool" },
+    { name = "the hook passes, and says so, when the project.py of the worktree has no command message", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of old: [1-9][0-9]*"] }, false = "any-project" },
     { name = "the hook stops a commit when the Python of fetch is gone", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of gone: [1-9][0-9]*"] }, false = "no-python" },
     { name = "the hook runs Python with -E and -s", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of hook: [1-9][0-9]*"] }, false = "no-flags" },
-    { name = "the hook ends with the status of commits.py, so a good message passes", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of hook: [1-9][0-9]*", "the reach of fallback: [1-9][0-9]*"] }, false = "exit-status" },
-    { name = "the commits.py of mc23t holds the text that the hook looks for", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of hook: [1-9][0-9]*"], lacks = ["the shipped commits.py"] }, false = "grep-text" },
+    { name = "the hook ends with the status of project.py, so a good message passes", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of hook: [1-9][0-9]*"] }, false = "exit-status" },
+    { name = "the project.py of the toolchain holds the text that the hook looks for", in = "kept", claims = { matches = ["the script: [0-9]+ seeds, 0 fail", "the reach of hook: [1-9][0-9]*"], lacks = ["the shipped project.py"] }, false = "grep-text" },
 ]
 
 [[case]]

@@ -1,220 +1,220 @@
 [[case]]
 name = "a listed call fails in a case, and the files of a program share one count"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"]
 claims = { status = 0, line = ["second: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--break"] }
 
 [[case]]
 name = "a false variant makes a different call fail"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--break"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--break"]
 claims = { status = 0, line = ["second, made false: fails, as it must"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"] }
 
 [[case]]
 name = "calloc and realloc fail with nullptr"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "lost"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "lost"]
 claims = { status = 0, line = ["lost calloc: as written", "lost realloc: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "lost", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "lost", "--break"] }
 
 [[case]]
 name = "a call of a different project fails with its own value"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "door"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "door"]
 claims = { status = 0, line = ["door: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "door", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "door", "--break"] }
 
 [[case]]
 name = "a listed call that the code does not make fails nothing"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "nowhere"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "nowhere"]
 claims = { status = 0, line = ["nowhere: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "nowhere", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "nowhere", "--break"] }
 
 [[case]]
 name = "cases with and without failed calls in one run"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out"]
 claims = { status = 0, line = ["whole: as written", "failed: 8 cases: 8 as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--break"] }
 
 [[case]]
 name = "a case that states fail prepares the build one time"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second"]
 claims = { status = 0, line = ["taken: door, package door"], matches_not = ["taken: door.*taken: door"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--set", "lists=tests/kept"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "-k", "second", "--set", "lists=tests/kept"] }
 
 [[case]]
 name = "a listed call whose callback is a typedef with a calling convention fails"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "first"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "first"]
 kind = "code"
 claims = { status = 0, line = ["first: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "first", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "first", "--break"] }
 
 [[case]]
 name = "a listed call whose types hold nullability marks fails"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "second"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "second"]
 kind = "code"
 claims = { status = 0, line = ["second: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "second", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "second", "--break"] }
 
 [[case]]
 name = "the thread call of each system fails"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "third"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "third"]
 kind = "code"
 claims = { status = 0, line = ["third: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "third", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/typed", "--out", "{case}/out", "-k", "third", "--break"] }
 
 [[case]]
 name = "a listed fread fails, and its result of size_t builds"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "read"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "read"]
 kind = "code"
 claims = { status = 0, line = ["read: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "read", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "read", "--break"] }
 
 [[case]]
 name = "a listed memchr fails, also where a macro of its header has its name"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "byte"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "byte"]
 kind = "code"
 claims = { status = 0, line = ["byte: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "byte", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "byte", "--break"] }
 
 [[case]]
 name = "a listed bsearch fails, also where its declaration writes a calling convention"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "key"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "key"]
 kind = "code"
 claims = { status = 0, line = ["key: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "key", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "key", "--break"] }
 
 [[case]]
 name = "an aligned allocation fails, also where its declaration checks the alignment"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "aligned"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "aligned"]
 kind = "code"
 claims = { status = 0, line = ["aligned: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "aligned", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "aligned", "--break"] }
 
 [[case]]
 name = "strdup and strndup fail with nullptr"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "copy"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "copy"]
 kind = "code"
 claims = { status = 0, line = ["copy: as written", "copy of a part: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "copy", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/library", "--out", "{case}/out", "-k", "copy", "--break"] }
 
 [[case]]
 name = "test --branches reaches the branch of each failed call"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--branches"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--branches"]
 claims = { status = 0, line = ["branches: 19 branches, 19 reached"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--branches", "-k", "whole"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--branches", "-k", "whole"] }
 
 [[case]]
 name = "test --leaks counts the path of a failed call"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--leaks", "-k", "leaky"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--leaks", "-k", "leaky"]
 claims = { status = 1, line = ["leaks: leaky keeps 1 memory"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--leaks", "-k", "second"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--leaks", "-k", "second"] }
 
 [[case]]
 name = "a failed call takes nothing in test --leaks"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--leaks", "-k", "second"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--leaks", "-k", "second"]
 claims = { status = 0, line = ["second: as written", "leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--leaks", "-k", "leaky"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/failed", "--out", "{case}/out", "--leaks", "-k", "leaky"] }
 
 [[case]]
 name = "a loaded call fails at its number, through its pointer"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "loaded"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "loaded"]
 claims = { status = 0, line = ["loaded: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "loaded", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "loaded", "--break"] }
 
 [[case]]
 name = "a loader that fails gives no pointer, and the loaded call is not made"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "loader"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "loader"]
 claims = { status = 0, line = ["loader: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "loader", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "loader", "--break"] }
 
 [[case]]
 name = "a loaded call with no number calls its function"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "one"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "one"]
 claims = { status = 0, line = ["one: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "one", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/loaded", "--out", "{case}/out", "-k", "one", "--break"] }
 
 [[case]]
 name = "a listed call through a pointer variable fails at its number"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/pointed", "--out", "{case}/out", "-k", "pointed"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/pointed", "--out", "{case}/out", "-k", "pointed"]
 claims = { status = 0, line = ["pointed: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/pointed", "--out", "{case}/out", "-k", "pointed", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/pointed", "--out", "{case}/out", "-k", "pointed", "--break"] }
 
 [[case]]
 name = "a listed call through a pointer variable with no number calls its function"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/pointed", "--out", "{case}/out", "-k", "whole"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/pointed", "--out", "{case}/out", "-k", "whole"]
 claims = { status = 0, line = ["whole: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/pointed", "--out", "{case}/out", "-k", "whole", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/pointed", "--out", "{case}/out", "-k", "whole", "--break"] }
 
 [[case]]
 name = "a full run refuses a call only in the programs of the part of the case"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out"]
 claims = { status = 0, line = ["other part: as written", "own part: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "--break"] }
 
 [[case]]
 name = "a run of a part gives what a full run gives"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "--part", "alpha"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "--part", "alpha"]
 claims = { status = 0, line = ["other part: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "--part", "alpha", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "--part", "alpha", "--break"] }
 
 [[case]]
 name = "the run of branches refuses a call only in the part of the case"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "--branches"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "--branches"]
 claims = { status = 0, line = ["other part: as written", "own part: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "-k", "own", "--branches"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "-k", "own", "--branches"] }
 
 [[case]]
 name = "the run of leaks refuses a call only in the part of the case"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "--leaks"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "--leaks"]
 claims = { status = 0, line = ["other part: as written", "own part: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "-k", "own", "--leaks"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "-k", "own", "--leaks"] }
 
 [[case]]
 name = "a sweep refuses each call in turn, in 1 run of the command"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out"]
 claims = { status = 0, line = ["each refused malloc of take_two gives nothing: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out", "--break"] }
 
 [[case]]
 name = "the break run of a sweep runs its false variant on the build that can fail"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out", "--break"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out", "--break"]
 claims = { status = 0, line = ["each refused malloc of take_two gives nothing, made false: fails, as it must"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out"] }
 
 [[case]]
 name = "a sweep gives back what the code takes in each turn"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out", "--leaks"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out", "--leaks"]
 claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/swept", "--out", "{case}/out", "--break"] }
 
 [[case]]
 name = "a program of rows runs each line as a command, with its marks and its status"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out"]
 claims = { status = 0, line = ["a row gives its words to the entry: as written", "a row can refuse a call: as written", "a row can give an empty word: as written", "a word with + that is no mark goes to the entry: as written", "the status of a row is what the entry gives: as written", "rowed: 5 cases: 5 as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--break"] }
 
 [[case]]
 name = "each row of a program of rows fails with its false input"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--break"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--break"]
 claims = { status = 0, line = ["rowed: 5 claims made false: 5 cases failed"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out"] }
 
 [[case]]
 name = "a program of rows gives back what it takes"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--leaks"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--leaks"]
 claims = { status = 0, line = ["leaks: 1 cases, 1 give back what they take"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/rowed", "--out", "{case}/out", "--break"] }
 
 [[case]]
 name = "a case refuses the calls of the parts that it names"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "-k", "named parts"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "-k", "named parts"]
 claims = { status = 0, line = ["named parts: as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "-k", "named parts", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/parted", "--out", "{case}/out", "-k", "named parts", "--break"] }
 
 [[case]]
 name = "a hold makes one thread wait for a call of another, so the order of 2 threads is the same in each run"
-run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/held", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/held", "--out", "{case}/out"]
 claims = { status = 0, line = ["held: 3 cases: 3 as written"] }
-false = { run = ["{python}", "{root}/.toolchain/tools/test.py", "--root", "{root}/.toolchain/tests/data/fail/held", "--out", "{case}/out", "--break"] }
+false = { run = ["{python}", "{root}/project.py", "test", "--root", "{root}/.toolchain/tests/data/fail/held", "--out", "{case}/out", "--break"] }
 
 [[case]]
 name = "test.py refuses what it cannot take"

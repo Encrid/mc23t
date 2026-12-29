@@ -3,7 +3,7 @@
 `parts.py` packs each part of the project alone, for the target of this machine. Thus a part that links an archive of a part that its `uses` does not name fails here, before a tag. `check.py` runs it.
 
 ```sh
-python .toolchain/tools/parts.py --root <root>
+python project.py parts --root <root>
 ```
 
 A pack of the whole project builds the archives of every part. Thus it does not find a part that needs an archive of a part that it does not use. The release packs each part alone: `.toolchain/docs/workflows.py.md`, *The release*. `parts.py` does the same.

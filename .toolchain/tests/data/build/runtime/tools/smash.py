@@ -6,7 +6,7 @@ FAIL_FAST = 0xC0000602
 
 
 def built(root, out, project, target):
-    done = subprocess.run([sys.executable, str(Path(root) / '.toolchain' / 'tools' / 'build.py'), '--root', project,
+    done = subprocess.run([sys.executable, str(Path(root) / 'project.py'), 'build', '--root', project,
                            '--out', out, '--target', target], capture_output=True, text=True)
     if done.returncode:
         raise SystemExit(done.stdout + done.stderr)

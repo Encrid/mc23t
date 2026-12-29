@@ -1,22 +1,26 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-import subprocess
+import importlib
+import re
 import sys
 from pathlib import Path
 
-COMMANDS = {'fetch': ['fetch.py'], 'build': ['build.py'], 'pack': ['build.py', '--pack'], 'join': ['build.py', '--join'],
-            'test': ['test.py'], 'check': ['check.py'], 'clean': ['clean.py'], 'distclean': ['clean.py', '--all'],
-            'cla': ['cla.py']}
+COMMANDS = {'fetch': ['fetch'], 'build': ['build'], 'pack': ['build', '--pack'], 'join': ['build', '--join'],
+            'test': ['test'], 'check': ['check'], 'clean': ['clean'], 'distclean': ['clean', '--all'], 'cla': ['cla'],
+            'message': ['commits', '--hook']}
+TOOLS = Path(__file__).resolve().parent / '.toolchain' / 'tools'
 
 
 def main():
     command = sys.argv[1] if len(sys.argv) > 1 else ''
-    if command not in COMMANDS:
+    tool, *first = COMMANDS.get(command, [command])
+    path = TOOLS / (tool + '.py')
+    if not re.fullmatch('[a-z0-9_]+', tool) or not path.is_file():
         sys.exit('project.py: name a command: ' + ' '.join(COMMANDS))
-    tool, *first = COMMANDS[command]
-    toolchain = Path(__file__).resolve().parent / '.toolchain' / 'tools'
-    sys.exit(subprocess.run([sys.executable, str(toolchain / tool)] + first + sys.argv[2:]).returncode)
+    sys.argv = [str(path)] + first + sys.argv[2:]
+    sys.path.insert(0, str(TOOLS))
+    importlib.import_module(tool).main()
 
 
 if __name__ == '__main__':

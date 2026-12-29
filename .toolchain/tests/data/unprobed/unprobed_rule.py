@@ -12,10 +12,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'shared'))
 
 import rules
+import toolset
 import digests
 import guard
 
-TOOL, BRANCHES, SCAN = ('.toolchain/tools/%s.py' % name for name in ('unprobed', 'branches', 'scan'))
+TOOL, BRANCHES, SCAN = ('unprobed', 'branches', 'scan')
 IF, BRANCH = 'int f%d(int x) { if (x) { return 1; } return 0; }\n', '(func (block local.get 0 %s))\n'
 CONDITIONS = {'if': IF, 'while': 'int f%d(int x) { while (x) { x--; } return 0; }\n',
               'for': 'int f%d(int x) { for (;x;) { x--; } return 0; }\n',
@@ -74,7 +75,6 @@ CUTS = {'no-headers': (BRANCHES, '    if headers:\n', '    if False:\n'),
         'no-and': (TOOL, r'|&&|\|\||\?', r'|\|\||\?'), 'no-or': (TOOL, r'|&&|\|\||\?', r'|&&|\?'),
         'no-ternary': (TOOL, r'|&&|\|\||\?', r'|&&|\|\|'), 'no-wat-if': (TOOL, r'|\(if\b', ''),
         'no-br-if': (TOOL, 'br_(?:if|table)', 'br_table'), 'no-br-table': (TOOL, 'br_(?:if|table)', 'br_if')}
-rules.CUTS = CUTS
 
 
 def text_of(draw, forms, reached):
@@ -274,8 +274,7 @@ def run_mode(branches, made, work):
 def main():
     root, work = Path(sys.argv[1]), Path(sys.argv[3]).resolve()
     seeds = [int(one) for one in Path(sys.argv[2]).read_text(encoding='utf-8').split()]
-    finder, told, made = rules.Tools(root / '.toolchain' / 'tools'), {}, []
-    sys.meta_path.insert(0, finder)
+    finder, told, made = toolset.Tools(root), {}, []
     for seed in seeds:
         draw, projects = rules.drawn(seed), []
         for number in range(24):
@@ -286,8 +285,8 @@ def main():
         mode, out = line.strip(), io.StringIO()
         print('row %d:' % number)
         if mode not in told:
-            rules.loaded(root, finder, mode)
-            branches = __import__('branches')
+            finder.cut(mode, CUTS)
+            branches = finder.view('branches')
             with contextlib.redirect_stdout(out):
                 run_mode(branches, made, work)
             told[mode] = out.getvalue()

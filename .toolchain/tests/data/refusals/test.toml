@@ -92,24 +92,6 @@ args = ["--root", "{case}", "--out", "{case}/out", "--build", "--break"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/passes.toml"] }
 right = { "args" = ["--root", "{case}", "--out", "{case}/out", "--build"] }
 
-["a script that removes a file that does not exist"]
-stand = { "build.made" = [], "test.check_messages" = [] }
-args = ["--root", "{case}", "--out", "{case}/out"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/removes.toml"] }
-right = { "folders" = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/removes.toml"] } }
-
-["a script that puts a file that does not exist"]
-stand = { "build.made" = [], "test.check_messages" = [] }
-args = ["--root", "{case}", "--out", "{case}/out"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/puts.toml"] }
-right = { "folders" = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/puts.toml"] } }
-
-["a script that puts a folder"]
-stand = { "build.made" = [], "test.check_messages" = [] }
-args = ["--root", "{case}", "--out", "{case}/out"]
-folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/puts_folder.toml"] }
-right = { "folders" = { "{case}/tests/cases" = [".toolchain/tests/data/test/false/puts_folder.toml"] } }
-
 ["a text that no name holds"]
 args = ["--root", "{case}", "--out", "{case}/out", "-k", "nothing"]
 folders = { "{case}/.toolchain" = [".toolchain/tests/data/test/project.toml"], "{case}/tests/cases" = [".toolchain/tests/data/test/two.toml"] }

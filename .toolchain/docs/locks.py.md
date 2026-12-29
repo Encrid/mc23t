@@ -18,7 +18,7 @@ A lock is a lock of the system: `msvcrt.locking` on Windows, and `fcntl.flock` o
 Only an answer of the system that another run holds the lock makes a run wait. Each other error of the system stops the run.
 
 ```sh
-python .toolchain/tools/locks.py <folder> <seconds> <use> ...
+python project.py locks <folder> <seconds> <use> ...
 ```
 
 The command takes the locks of the uses in the folder, and writes `held <uses>`. It gives them back when its input ends, or after the seconds. A case uses it to hold a use while another run waits.

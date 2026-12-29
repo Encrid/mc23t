@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import contextlib
-import importlib
 import io
 import random
 import sys
@@ -13,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 # The dump rule. Each seed draws a project of 2 parts: programs with sources from 1 pool, and 1 archive. It draws the
 # programs that the picked cases run. changed of test.py, with the uses of the picked cases, gives the configuration
@@ -58,53 +58,36 @@ TOOL = '\n[kinds.tool]\noutput = "t_{name}{exe}"\n' \
        'each = { run = ["{zig}", "cc", "-c", "{source}", "-o", "{object}"] }\n' \
        'steps = [{ run = ["{zig}", "cc", "{objects}", "-o", "{output}"] }]\n'
 CUTS = {
-    'whole': ('test.py', '    written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else '
+    'whole': ('test', '    written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else '
                          'scoped, values)\n', '    written = write(scoped, values)\n'),
-    'parts': ('rewrite.py', "dumped_rows(config, values, tests) if 'dumped' in config else []", '[]'),
-    'first': ('test.py', 'narrowed(case, texts) for case in cases', 'narrowed(case, texts[:1]) for case in cases'),
-    'stored': ('test.py', "shared.arguments(('-k', str, 'append'),", "shared.arguments('-k',"),
-    'wide': ('test.py', '        groups = [(group, cases) for group, cases in groups if group in args.group]\n',
+    'parts': ('rewrite', "dumped_rows(config, values, tests) if 'dumped' in config else []", '[]'),
+    'first': ('test', 'narrowed(case, texts) for case in cases', 'narrowed(case, texts[:1]) for case in cases'),
+    'stored': ('test', "shared.arguments(('-k', str, 'append'),", "shared.arguments('-k',"),
+    'wide': ('test', '        groups = [(group, cases) for group, cases in groups if group in args.group]\n',
              '        groups = groups if args.k else [(group, cases) for group, cases in groups '
              'if group in args.group]\n'),
-    'quiet': ('test.py', "            die('no case has %s in its name' % text)\n", '            pass\n'),
-    'made': ('test.py', '    made = build.made(needed_only(config, values, uses) if uses else config, values, ',
+    'quiet': ('test', "            die('no case has %s in its name' % text)\n", '            pass\n'),
+    'made': ('test', '    made = build.made(needed_only(config, values, uses) if uses else config, values, ',
              '    made = build.made(config, values, '),
-    'every': ('test.py', '    needed = config if args.built else needed_only(config, values, cases_of(config, values, '
+    'every': ('test', '    needed = config if args.built else needed_only(config, values, cases_of(config, values, '
                          'args), True)\n', '    needed = config\n'),
-    'unshipped': ('test.py', 'needed_only(config, values, cases_of(config, values, args), True)',
+    'unshipped': ('test', 'needed_only(config, values, cases_of(config, values, args), True)',
                   'needed_only(config, values, cases_of(config, values, args))'),
-    'stem': ('test.py', "        for name in dict.fromkeys([stem(output.name), mine['name']]):\n",
+    'stem': ('test', "        for name in dict.fromkeys([stem(output.name), mine['name']]):\n",
              "        for name in [stem(output.name)]:\n"),
-    'twin': ('test.py', '    todo = [artifact for artifact, droppable in order if not droppable]\n',
+    'twin': ('test', '    todo = [artifact for artifact, droppable in order if not droppable]\n',
              '    todo = [one for artifact, droppable in order if not droppable\n'
              '            for one in named[stem(build.output_of(config, values, artifact)[1].name)]]\n'),
-    'last-output': ('test.py', 'return list(dict.fromkeys([stem(text)] + [stem(part) for part in parts]))',
+    'last-output': ('test', 'return list(dict.fromkeys([stem(text)] + [stem(part) for part in parts]))',
                     'return [stem(text)]'),
-    'false-named': ('test.py', '    if broken:\n        return made_false(case)\n    rows = [',
+    'false-named': ('test', '    if broken:\n        return made_false(case)\n    rows = [',
                     '    if True:\n        return made_false(case) if broken else case\n    rows = ['),
-    'false-row': ('test.py', "for key, value in row.items() if key != 'false'}", 'for key, value in row.items()}'),
+    'false-row': ('test', "for key, value in row.items() if key != 'false'}", 'for key, value in row.items()}'),
 }
 PICKS = {'picks', 'first', 'stored', 'wide', 'quiet'}
 BUILT = {'built', 'made', 'every', 'unshipped', 'stem', 'twin', 'last-output', 'false-named', 'false-row'}
 UNRUN = ('pd', 'pf')
 WORDS = ('red', 'blue', 'green', 'tall', 'wide', 'flat')
-
-
-def loaded(tools, mode):
-    for name, module in list(sys.modules.items()):
-        if Path(getattr(module, '__file__', None) or '-').parent == tools:
-            del sys.modules[name]
-    if mode in CUTS:
-        name, old, new = CUTS[mode]
-        text = (tools / name).read_text(encoding='utf-8')
-        if old not in text:
-            print('the cut text is not in %s: %s' % (name, old.strip()), flush=True)
-        else:
-            module = types.ModuleType(name[:-3])
-            module.__file__ = str(tools / name)
-            sys.modules[name[:-3]] = module
-            exec(compile(text.replace(old, new), str(tools / name), 'exec'), module.__dict__)
-    return importlib.import_module('test')
 
 
 def drawn_project(draw, home):
@@ -136,7 +119,7 @@ def drawn_project(draw, home):
 
 def dumped_of(test, home, picked):
     saved = sys.argv
-    sys.argv = ['test.py', '--root', str(home)]
+    sys.argv = ['test', '--root', str(home)]
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             config, values = test.build.ready(test.shared.arguments(), True)
@@ -168,7 +151,7 @@ def told(reach, drawn):
 
 def built_of(test, home, picked):
     saved, given = sys.argv, {}
-    sys.argv = ['test.py', '--root', str(home)]
+    sys.argv = ['test', '--root', str(home)]
 
     def made(config, values, tree=None, tests=True):
         given.setdefault('runs', []).append(sorted((artifact['name'], artifact['kind'])
@@ -365,12 +348,12 @@ def build_row(test, seeds, work):
 def main():
     root, seeds, work = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     seeds = [int(one) for one in seeds.read_text(encoding='utf-8').split()]
-    tools = root / '.toolchain' / 'tools'
-    sys.path.insert(0, str(tools))
+    finder = toolset.Tools(root)
     for number, line in enumerate(sys.stdin):
         mode = line.strip()
         print('row %d:' % (number + 1), flush=True)
-        test = loaded(tools, mode)
+        finder.cut(mode, CUTS)
+        test = finder.view('test')
         if mode in PICKS:
             picks_row(test, seeds)
         elif mode in BUILT:

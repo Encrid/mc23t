@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
 import digests
 import guard
+import toolset
 
 MASK = (1 << 64) - 1
 INPUTS = 8
@@ -120,27 +121,18 @@ def value_drawn(draw):
     return 0 if next(draw) % 2 else 1 + next(draw) % 255
 
 
-def loaded(tools, name, mode, links):
-    file, swaps = CUTS.get(mode, ('', []))
-    text = (tools / (name + '.py')).read_text(encoding='utf-8')
-    for old, new in swaps if file == name else []:
+def tool_of(finder, mode, rule):
+    file, swaps = CUTS.get(mode, ('leaks', []))
+    text = finder.text(file)
+    for old, new in swaps:
         if old not in text:
-            print('the cut %s finds no text of %s.py to change' % (mode, name))
+            print('the cut %s finds no text of %s.py to change' % (mode, file))
         text = text.replace(old, new)
-    module = type(sys)(name)
-    module.__file__ = str(tools / (name + '.py'))
-    exec(compile(text, module.__file__, 'exec'), module.__dict__)
-    module.__dict__.update(links)
-    return module
-
-
-def tool_of(tools, mode, rule):
-    file = CUTS.get(mode, ('', []))[0]
-    shared = loaded(tools, 'shared', mode, {}) if file == 'shared' else sys.modules['shared']
-    rewrite = loaded(tools, 'rewrite', mode, {}) if file == 'rewrite' else sys.modules['rewrite']
-    leaks = loaded(tools, 'leaks', mode, {'shared': shared, 'rewrite': rewrite})
+    finder.fresh()
+    finder.loaded(file, text)
+    leaks = finder.view('leaks')
     if rule in ('flags', 'refusals'):
-        test = loaded(tools, 'test', mode, {'leaks': leaks})
+        test = finder.view('test')
         test.counted_tree = reached
         return (leaks, test) if rule == 'refusals' else test
     return leaks
@@ -744,7 +736,7 @@ def report_judged(leaks, made, work, reach):
     kinds, files, cases, entries, real = made
     paths = [case_written(work, index, lines, ending, real, reach) for index, (_, _, lines, ending)
              in enumerate(cases)]
-    origins = sys.modules['shared'].ORIGIN
+    origins = leaks._of('shared').ORIGIN
     for entry, place in entries:
         origins[id(entry)] = place
     listed = [(name, file, path) for (name, file, _, _), path in zip(cases, paths)]
@@ -877,11 +869,11 @@ def forced_run(rule, tool, work, reach):
     return len(forced()), lines
 
 
-def checked(tools, words, seeds, work):
+def checked(finder, words, seeds, work):
     rule, mode = (words + ['', ''])[:2]
     if rule not in RULES and rule != 'refusals':
         return print('no rule %r: the rules are %s, refusals' % (rule, ', '.join(RULES)))
-    tool, reach, failed, given = tool_of(tools, mode, rule), Reach(), 0, []
+    tool, reach, failed, given = tool_of(finder, mode, rule), Reach(), 0, []
     digests.fresh()
     for seed in seeds if rule in RULES else []:
         make, judge, _ = RULES[rule]
@@ -911,13 +903,10 @@ def checked(tools, words, seeds, work):
 def main():
     root, seeds_file, work = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     seeds = [int(one) for one in seeds_file.read_text(encoding='utf-8').split()] if seeds_file.is_file() else []
-    tools = (root / '.toolchain' / 'tools').resolve()
-    sys.path.insert(0, str(tools))
-    for name in ('shared', 'rewrite', 'leaks'):
-        __import__(name)
+    finder = toolset.Tools(root)
     for number, line in enumerate(sys.stdin, 1):
         print('row %d:' % number)
-        checked(tools, line.split(), seeds, work / ('row%d' % number))
+        checked(finder, line.split(), seeds, work / ('row%d' % number))
         print('row %d done' % number, flush=True)
 
 

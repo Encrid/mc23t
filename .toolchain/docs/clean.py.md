@@ -4,7 +4,7 @@
 The commands `clean` and `distclean` of `project.py` run it.
 
 ```sh
-python .toolchain/tools/clean.py [--root <folder>] [--out <folder>] [--all]
+python project.py clean [--root <folder>] [--out <folder>] [--all]
 ```
 
 ## The output folder

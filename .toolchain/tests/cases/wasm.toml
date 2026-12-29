@@ -1,6 +1,6 @@
 [[case]]
 name = "the probes of a wasm module"
-run = ["{python}", "{root}/.toolchain/tests/data/wasm/tools/drive.py", "{root}/.toolchain/tools", "{case}/proj", "{case}/out"]
+run = ["{python}", "{root}/.toolchain/tests/data/wasm/tools/drive.py", "{root}/project.py", "{case}/proj", "{case}/out"]
 folders = { "{case}/proj/.toolchain" = [".toolchain/tests/data/wasm/project.toml"], "{case}/proj/.toolchain/config" = [".toolchain/tests/data/wasm/config/wasm_sources.toml", ".toolchain/tests/data/wasm/config/wasm_targets.toml", ".toolchain/tests/data/wasm/config/wasm_kinds.toml"], "{case}/proj/src" = [".toolchain/tests/data/wasm/src/heap.c", ".toolchain/tests/data/wasm/src/heap.h", ".toolchain/tests/data/wasm/src/probe.c"], "{case}/proj/tests" = [".toolchain/tests/data/wasm/tests/stand_in.c"], "{case}/proj/tests/cases" = [".toolchain/tests/data/wasm/tests/cases/stand_in.toml"] }
 kind = "code"
 claims = { status = 0 }
@@ -18,7 +18,7 @@ rows = [
 
 [[case]]
 name = "a wasm module exports its stack pointer"
-run = ["{python}", "{root}/.toolchain/tests/data/wasm/tools/drive.py", "{root}/.toolchain/tools", "{case}/proj", "{case}/out"]
+run = ["{python}", "{root}/.toolchain/tests/data/wasm/tools/drive.py", "{root}/project.py", "{case}/proj", "{case}/out"]
 folders = { "{case}/proj/.toolchain" = [".toolchain/tests/data/wasm/project.toml"], "{case}/proj/.toolchain/config" = [".toolchain/tests/data/wasm/config/wasm_sources.toml", ".toolchain/tests/data/wasm/config/wasm_targets.toml", ".toolchain/tests/data/wasm/config/wasm_kinds.toml"], "{case}/proj/src" = [".toolchain/tests/data/wasm/src/heap.c", ".toolchain/tests/data/wasm/src/heap.h", ".toolchain/tests/data/wasm/src/probe.c"], "{case}/proj/tests" = [".toolchain/tests/data/wasm/tests/stand_in.c"], "{case}/proj/tests/cases" = [".toolchain/tests/data/wasm/tests/cases/stand_in.toml"] }
 stdin = "build\n"
 kind = "code"

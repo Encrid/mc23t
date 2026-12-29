@@ -5,7 +5,6 @@ import contextlib
 import io
 import json
 import sys
-import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
@@ -15,6 +14,7 @@ import digests
 MASK = (1 << 64) - 1
 ZIG = 'Z:/zig/zig'
 FREE = 6 << 30
+FINDER = []
 
 
 def drawn(seed):
@@ -30,29 +30,16 @@ def pick(draw, items):
     return items[next(draw) % len(items)]
 
 
-def module(name, path, text):
-    made = types.ModuleType(name)
-    made.__file__ = str(path)
-    exec(compile(text, str(path), 'exec'), made.__dict__)
-    return made
-
-
-def loaded(tools, cut):
-    texts = {name: (tools / (name + '.py')).read_text(encoding='utf-8') for name in ('shared', 'build')}
-    found = True
+def loaded(finder, cut):
     if cut:
         tool, old, new = cut
-        found = texts[tool].count(old) == 1
-        texts[tool] = texts[tool].replace(old, new)
-    for name in ('shared', 'dependencies', 'fetch'):
-        __import__(name)
-    old_shared = sys.modules['shared']
-    shared = module('shared', tools / 'shared.py', texts['shared'])
-    sys.modules['shared'] = shared
-    try:
-        build = module('build', tools / 'build.py', texts['build'])
-    finally:
-        sys.modules['shared'] = old_shared
+        found = finder.text(tool).count(old) == 1
+        finder.fresh()
+        finder.loaded(tool, finder.text(tool).replace(old, new))
+    else:
+        found = True
+        finder.fresh()
+    shared, build = finder.view('shared'), finder.view('build')
     shared.REAL = {'macos_sdk': shared.macos_sdk, 'free_memory': shared.free_memory, 'local': shared.local}
     shared.macos_sdk = lambda: (None, 'this host is not a Mac')
     shared.local = lambda root=None: None

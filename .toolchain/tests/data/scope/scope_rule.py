@@ -6,13 +6,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'shared'))
 
-import checks
+import frame
 import objects
 import rules
 
-TOOL = '.toolchain/tools/scope.py'
+TOOL = 'scope'
 CUTS = {'each-part': (TOOL, "return built and part_of_path(settings, root, path) == group['part']", 'return built'),
-        'short-folder': ('.toolchain/tools/shared.py', 'return max(found)[1] if found else None', 'return min(found)[1] if found else None'),
+        'short-folder': ('shared', 'return max(found)[1] if found else None', 'return min(found)[1] if found else None'),
         'no-config': (TOOL, '    if path.startswith(CONFIG):\n        return stated(root, path)\n', ''),
         'first-part': (TOOL, 'return next(iter(found)) if len(found) == 1 else None', 'return next(iter(found), None)'),
         'case-as-code': (TOOL, "    if path in [other['file'] for other in found]:\n        return path == group['file']\n", ''),
@@ -368,4 +368,4 @@ def project(draw, number):
 
 
 if __name__ == '__main__':
-    checks.main('scope', project, CUTS, COUNT + 17, False)
+    frame.main('scope', project, CUTS, COUNT + 17, False)

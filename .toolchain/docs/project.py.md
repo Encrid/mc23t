@@ -1,7 +1,7 @@
 # project.py
 
 `project.py` runs the toolchain of the project.
-Each command runs one tool of the folder `.toolchain/tools`.
+Each command runs one tool of the folder `.toolchain/tools`, in the process of `project.py`.
 The tools read their values from `.toolchain/toolchain.toml` and from `.toolchain/project.toml`.
 `.toolchain/docs/project.toml.md` describes these values.
 Do not change `project.py` or the files of `.toolchain`.
@@ -32,12 +32,13 @@ python project.py <command> [<option> ...]
 | `clean` | `.toolchain/tools/clean.py` | Removes what the build made, but keeps zig and the sources that `fetch` downloaded. |
 | `distclean` | `.toolchain/tools/clean.py --all` | Removes the output folder, also zig and the sources that `fetch` downloaded. |
 | `cla` | `.toolchain/tools/cla.py` | Checks that the author of a pull request signed `cla.md`. |
+| `message <file>` | `.toolchain/tools/commits.py --hook` | Checks the message of a commit. The hook `commit-msg` runs it: `.toolchain/docs/fetch.py.md`, *The hook*. |
 
 `project.py` gives its options to the tool without a change.
 It ends with the exit status of the tool.
-You can also run a tool alone, for example `python .toolchain/tools/build.py --debug`.
-If the command is not in the table, `project.py` stops with the message
-`project.py: name a command: fetch build pack join test check clean distclean cla`.
+It also takes the name of a tool with no command, for example `python project.py scope --changed <file> --into dev`.
+If the command is no name of a tool, `project.py` stops with the message
+`project.py: name a command: fetch build pack join test check clean distclean cla message`.
 
 ## Options
 
