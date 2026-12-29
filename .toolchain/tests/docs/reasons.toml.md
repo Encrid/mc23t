@@ -52,6 +52,11 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 | `no-text` | A `catches` that is a number is a text. |
 | `no-table-catches` | The `catches` of the table is not read. |
 | `no-reason` | With no number, a row with no reason passes. |
+| `any-count` | A row written by hand cannot name a number of seeds. |
+| `zero-seeds` | `0 seeds` is a number of the seeds. |
+| `no-row-count` | A row of a rule can claim the number of its seeds. |
+| `no-table-count` | A table of rules can claim the number of its seeds. |
+| `no-line-count`, `no-has-count`, `no-matches-count`, `no-order-count` | A number of seeds in this claim is no fault. |
 | `no-more` | 1 row more than the number passes. |
 | `no-fewer` | 1 row fewer than the number passes. |
 | `no-zero` | The number 0 is a number of rows. |

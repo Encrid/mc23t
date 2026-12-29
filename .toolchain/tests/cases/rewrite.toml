@@ -72,15 +72,15 @@ run = ["{python}", "{root}/.toolchain/tests/data/rewrite/kept_files.py", "{root}
 seeds = [1, 2]
 claims = { status = 0, inputs = true }
 rows = [
-    { name = "an output that is not JSON stays in a file with the suffix .bad", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of no JSON: [1-9]"] }, false = "no-bad" },
-    { name = "the stop on an output that is not JSON tells the status of zig", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of no JSON: [1-9]"] }, false = "no-status" },
-    { name = "the stop on an output that is not JSON tells its size", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of no JSON: [1-9]"] }, false = "no-size" },
-    { name = "the stop on an output that is not JSON tells the last 5 lines of zig", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of no JSON: [1-9]"] }, false = "every-line" },
-    { name = "an output that is not JSON stops the dump with its text", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of the output empty: [1-9]"] }, false = "no-json" },
-    { name = "the file of each other output goes away", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of a tree: [1-9]"] }, false = "no-unlink" },
-    { name = "an error FileNotFound of zig does not stop the dump", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of a tree: [1-9]"] }, false = "every-error" },
-    { name = "each other error of zig stops the dump", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of an error: [1-9]"] }, false = "no-error" },
-    { name = "a tree with no memory for it stops the dump with its text", in = "kept", claims = { line = ["the kept trees: 2 seeds, 0 fail"], matches = ["the reach of no memory: [1-9]"] }, false = "no-memory" },
+    { name = "an output that is not JSON stays in a file with the suffix .bad", in = "kept", claims = { matches = ["the kept trees: [0-9]+ seeds, 0 fail", "the reach of no JSON: [1-9]"] }, false = "no-bad" },
+    { name = "the stop on an output that is not JSON tells the status of zig", in = "kept", claims = { matches = ["the kept trees: [0-9]+ seeds, 0 fail", "the reach of no JSON: [1-9]"] }, false = "no-status" },
+    { name = "the stop on an output that is not JSON tells its size", in = "kept", claims = { matches = ["the kept trees: [0-9]+ seeds, 0 fail", "the reach of no JSON: [1-9]"] }, false = "no-size" },
+    { name = "the stop on an output that is not JSON tells the last 5 lines of zig", in = "kept", claims = { matches = ["the kept trees: [0-9]+ seeds, 0 fail", "the reach of no JSON: [1-9]"] }, false = "every-line" },
+    { name = "an output that is not JSON stops the dump with its text", in = "kept", claims = { matches = ["the kept trees: [0-9]+ seeds, 0 fail", "the reach of the output empty: [1-9]"] }, false = "no-json" },
+    { name = "the file of each other output goes away", in = "kept", claims = { matches = ["the kept trees: [0-9]+ seeds, 0 fail", "the reach of a tree: [1-9]"] }, false = "no-unlink" },
+    { name = "an error FileNotFound of zig does not stop the dump", in = "kept", claims = { matches = ["the kept trees: [0-9]+ seeds, 0 fail", "the reach of a tree: [1-9]"] }, false = "every-error" },
+    { name = "each other error of zig stops the dump", in = "kept", claims = { matches = ["the kept trees: [0-9]+ seeds, 0 fail", "the reach of an error: [1-9]"] }, false = "no-error" },
+    { name = "a tree with no memory for it stops the dump with its text", in = "kept", claims = { matches = ["the kept trees: [0-9]+ seeds, 0 fail", "the reach of no memory: [1-9]"] }, false = "no-memory" },
 ]
 
 [[case]]
@@ -89,16 +89,16 @@ run = ["{python}", "{root}/.toolchain/tests/data/rewrite/kept_files.py", "{root}
 seeds = [1, 2]
 claims = { status = 0, inputs = true }
 rows = [
-    { name = "a folder that refuses the file gives the names", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of the folder refuses: [1-9]"] }, false = "no-guard" },
-    { name = "a full disk gives the names", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of the disk is full: [1-9]"] }, false = "rename-only" },
-    { name = "a failed write or rename leaves no temporary file", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of the rename fails: [1-9]"] }, false = "part-stays" },
-    { name = "a run keeps the names in their file", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of no failure: [1-9]"] }, false = "no-rename" },
-    { name = "kept names are read and not scanned", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of names that are read: [1-9]"] }, false = "no-read" },
-    { name = "kept names that cannot be read are scanned", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of names that are held: [1-9]"] }, false = "read-stops" },
-    { name = "the names of an older scan go away", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of old names: [1-9]"] }, false = "old-stays" },
-    { name = "the new names stay when the older ones go away", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of no failure: [1-9]"] }, false = "new-goes" },
-    { name = "an older file that is in use does not stop the run", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of old names in use: [1-9]"] }, false = "old-stops" },
-    { name = "the headers of libc give names too", in = "kept", claims = { line = ["the kept names: 2 seeds, 0 fail"], matches = ["the reach of no failure: [1-9]"] }, false = "no-libc" },
+    { name = "a folder that refuses the file gives the names", in = "kept", claims = { matches = ["the kept names: [0-9]+ seeds, 0 fail", "the reach of the folder refuses: [1-9]"] }, false = "no-guard" },
+    { name = "a full disk gives the names", in = "kept", claims = { matches = ["the kept names: [0-9]+ seeds, 0 fail", "the reach of the disk is full: [1-9]"] }, false = "rename-only" },
+    { name = "a failed write or rename leaves no temporary file", in = "kept", claims = { matches = ["the kept names: [0-9]+ seeds, 0 fail", "the reach of the rename fails: [1-9]"] }, false = "part-stays" },
+    { name = "a run keeps the names in their file", in = "kept", claims = { matches = ["the kept names: [0-9]+ seeds, 0 fail", "the reach of no failure: [1-9]"] }, false = "no-rename" },
+    { name = "kept names are read and not scanned", in = "kept", claims = { matches = ["the kept names: [0-9]+ seeds, 0 fail", "the reach of names that are read: [1-9]"] }, false = "no-read" },
+    { name = "kept names that cannot be read are scanned", in = "kept", claims = { matches = ["the kept names: [0-9]+ seeds, 0 fail", "the reach of names that are held: [1-9]"] }, false = "read-stops" },
+    { name = "the names of an older scan go away", in = "kept", claims = { matches = ["the kept names: [0-9]+ seeds, 0 fail", "the reach of old names: [1-9]"] }, false = "old-stays" },
+    { name = "the new names stay when the older ones go away", in = "kept", claims = { matches = ["the kept names: [0-9]+ seeds, 0 fail", "the reach of no failure: [1-9]"] }, false = "new-goes" },
+    { name = "an older file that is in use does not stop the run", in = "kept", claims = { matches = ["the kept names: [0-9]+ seeds, 0 fail", "the reach of old names in use: [1-9]"] }, false = "old-stops" },
+    { name = "the headers of libc give names too", in = "kept", claims = { matches = ["the kept names: [0-9]+ seeds, 0 fail", "the reach of no failure: [1-9]"] }, false = "no-libc" },
 ]
 
 [[case]]
@@ -107,19 +107,19 @@ run = ["{python}", "{root}/.toolchain/tests/data/rewrite/kept_use.py", "{root}",
 seeds = [1, 2]
 claims = { status = 0, inputs = true }
 rows = [
-    { name = "a run after a change of the names reads the tree again", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the names: [1-9]"] }, false = "any-mark" },
-    { name = "the mark holds the names", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the names: [1-9]"] }, false = "no-names" },
-    { name = "the mark holds the callbacks", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the callbacks: [1-9]"] }, false = "no-callbacks" },
-    { name = "a run after a change of the source reads no old result", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the source: [1-9]"] }, false = "any-key" },
-    { name = "a run with no change reads no tree", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a kept result: [1-9]"] }, false = "no-keep" },
-    { name = "a source with no key of its headers keeps no result", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of no kept key: [1-9]"] }, false = "keeps-unscanned" },
-    { name = "a result that a different run uses is taken from the tree", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a result in use: [1-9]"] }, false = "read-stops" },
-    { name = "a result that cannot be written stops no run", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a full disk: [1-9]"] }, false = "write-stops" },
-    { name = "a write that fails leaves no part of a file", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a full disk: [1-9]"] }, false = "part-stays" },
-    { name = "the first result has the same types as the kept one", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the first run: [1-9]"] }, false = "raw" },
-    { name = "a change of shared.py reads no old result", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after the shared tool: [1-9]"] }, false = "no-shared" },
-    { name = "a kept file that is cut is made again", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a cut result: [1-9]"] }, false = "cut-stops" },
-    { name = "a disk that is full during the write gets no part of a file", in = "kept", claims = { line = ["the kept results: 2 seeds, 0 fail"], matches = ["the reach of a run after a full disk: [1-9]"] }, false = "write-outside" },
+    { name = "a run after a change of the names reads the tree again", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a run after the names: [1-9]"] }, false = "any-mark" },
+    { name = "the mark holds the names", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a run after the names: [1-9]"] }, false = "no-names" },
+    { name = "the mark holds the callbacks", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a run after the callbacks: [1-9]"] }, false = "no-callbacks" },
+    { name = "a run after a change of the source reads no old result", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a run after the source: [1-9]"] }, false = "any-key" },
+    { name = "a run with no change reads no tree", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a kept result: [1-9]"] }, false = "no-keep" },
+    { name = "a source with no key of its headers keeps no result", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of no kept key: [1-9]"] }, false = "keeps-unscanned" },
+    { name = "a result that a different run uses is taken from the tree", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a run after a result in use: [1-9]"] }, false = "read-stops" },
+    { name = "a result that cannot be written stops no run", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a run after a full disk: [1-9]"] }, false = "write-stops" },
+    { name = "a write that fails leaves no part of a file", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a run after a full disk: [1-9]"] }, false = "part-stays" },
+    { name = "the first result has the same types as the kept one", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a run after the first run: [1-9]"] }, false = "raw" },
+    { name = "a change of shared.py reads no old result", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a run after the shared tool: [1-9]"] }, false = "no-shared" },
+    { name = "a kept file that is cut is made again", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a run after a cut result: [1-9]"] }, false = "cut-stops" },
+    { name = "a disk that is full during the write gets no part of a file", in = "kept", claims = { matches = ["the kept results: [0-9]+ seeds, 0 fail", "the reach of a run after a full disk: [1-9]"] }, false = "write-outside" },
 ]
 
 [[case]]
