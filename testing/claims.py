@@ -5,6 +5,8 @@
 
 unclaimed  A program that refuses its input can also make a claim false. So a
            refusal that no claim names is a fault, also of a false variant.
+unproved   A command that did not start, or that did not know its input, makes
+           each claim false. So it is no proof, though the claim fails.
 crashed    A crash proves nothing about a claim, so it never counts as the
            answer that a false variant must give.
 answered   Gives each row its own verdict. The first row with no answer is the
@@ -29,7 +31,11 @@ SHELL_CRASHES = tuple(128 + signal for signal in (4, 5, 6, 7, 8, 10, 11, 31))
 FATAL_EXIT = 0x40000015
 PANIC_EXIT = 3
 PANIC = re.compile(r'thread \d+ panic: ')
+UNSTARTED_ENDS = (126, 127, 0xC000007B, 0xC0000135, 0xC0000139)
+UNSTARTED = re.compile(r"error while loading shared libraries:|can't open file .+: \[Errno ")
+USAGE = 2
 NONE = 'has no result'
+UNENDED = 'did not end in '
 
 
 def ordered(wanted, lines):
@@ -110,6 +116,24 @@ def crashed(code, said):
         or code == PANIC_EXIT and bool(PANIC.search(said))
 
 
+def unstarted(code, said):
+    return code in UNSTARTED_ENDS or code != 0 and bool(UNSTARTED.search(said))
+
+
+def absent(ends):
+    found = [status(code) for code, said in ends if unstarted(code, said)]
+    return 'proves no claim: a command did not start, and ended with %s' % ', '.join(found) if found else None
+
+
+def unproved(ends, claims, crashes):
+    code = ends[0][0]
+    if code == USAGE and claims.get('status') != USAGE:
+        return UNKNOWN
+    if code and not crashes and not any(said.strip() for _, said in ends):
+        return 'proves no claim: the command ended with %s and wrote nothing' % status(code)
+    return None
+
+
 def crash_of(run):
     ends, claims, mine = run
     for at, (name, claim, (code, said)) in enumerate(zip(mine[RAN], claims, ends)):
@@ -167,7 +191,7 @@ def run_refusal(config, run):
     if mine[WROTE]:
         return 'wrote into the build output %s' % ', '.join(mine[WROTE])
     if any(code is None for code, _ in ends):
-        return 'did not end in %d seconds' % config['test']['timeout']
+        return UNENDED + '%d seconds' % config['test']['timeout']
     return None
 
 
@@ -198,13 +222,16 @@ def judged(config, group, broken, run):
     code = ends[0][0]
     if killed_by(code) and not end_claimed(claims[0], code):
         return False, '%s: the command ended with %s' % (NONE, status(code)), ends
-    crash = crash_of(run)
-    if crash:
-        return False, crash, ends
+    why = broken and absent(ends) or crash_of(run)
+    if why:
+        return False, why, ends
     held = all(holds(claim, code, said, mine) for claim, (code, said) in zip(claims, ends))
     refused = unclaimed(config, '\n'.join(said for _, said in ends), named_of(claims, mine) + mine[MEANT])
     if refused and not (broken and held):
         return False, (ONLY if broken else UNNAMED) % refused[0], ends
+    why = broken and not held and unproved(ends, claims[0], mine[CRASHES])
+    if why:
+        return False, why, ends
     return varied(held, broken, claims[:1], ends[0][1], mine.get('seeds')) + (ends,)
 
 
@@ -246,11 +273,18 @@ def answered(config, group, broken, run, rows, order):
         if place == len(blocks):
             found[at] = (False, 'has no answer: ' + (early or 'the command ended at this row'))
             continue
-        held = claims_hold(rows[at]['claims'], code, blocks[place], mine)
-        found[at] = (False, (ONLY if flipped_of(broken, at) else UNNAMED) % own[at][0]) \
-            if own[at] and not (flipped_of(broken, at) and held) \
-            else varied(held, flipped_of(broken, at), [claims[0], rows[at]['claims']], blocks[place], mine.get('seeds'))
+        found[at] = row_verdict(rows[at]['claims'], flipped_of(broken, at), own[at], (code, blocks[place]), run)
     return found, tail
+
+
+def row_verdict(row, false, refused, end, run):
+    (code, answer), (_, claims, mine) = end, run
+    held, usage = claims_hold(row, code, answer, mine), 'status %d' % USAGE
+    if false and not held and usage in answer.split('\n') and usage not in str(row):
+        return False, UNKNOWN
+    if refused and not (false and held):
+        return False, (ONLY if false else UNNAMED) % refused[0]
+    return varied(held, false, [claims[0], row], answer, mine.get('seeds'))
 
 
 def owned(found, tail, owner, flipped):
@@ -281,4 +315,5 @@ MEANT = 'the refusals that the false inputs of a run cause'
 RAN = 'the programs of a run'
 CRASHES = 'if the false variant of a run states a crash'
 ONLY = 'fails only by a refusal, not by its claim: %s'
+UNKNOWN = 'proves no claim: the command ended with status 2, so it did not know its input'
 UNNAMED = 'refused, and no claim names it: %s'

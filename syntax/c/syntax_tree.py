@@ -23,6 +23,8 @@ dumped          clang can end with an error of zig although the tree is good,
 tree_key        The sha256 of the source, of each file and of each flag that
                 can change the tree.
 kept_tree       2 runs that need the same tree make it 1 time.
+stored_at       Windows replaces no file that another run reads. The tree is in
+                memory, so this run goes on, and a later one keeps it.
 kept_use        Keeps the small result that a tool takes from a large tree.
 """
 import concurrent.futures
@@ -205,7 +207,7 @@ def read_tree(path, key):
     try:
         stored = json.loads(path.read_text(encoding='utf-8'))
         os.utime(path)
-    except (FileNotFoundError, ValueError):
+    except (FileNotFoundError, PermissionError, ValueError):
         return None
     return stored
 
@@ -244,9 +246,10 @@ def stored_at(path, value):
         with out:
             json.dump(value, out)
         os.replace(out.name, path)
-    except OSError:
+    except OSError as error:
         os.unlink(out.name)
-        raise
+        if not isinstance(error, PermissionError):
+            raise
 
 
 def kept_use(root, folder, key, job, use, mark):

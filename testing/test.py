@@ -20,18 +20,19 @@ from building.build_setup import prepared, ready
 from building.project_parts import artifacts, parts_config
 from building.step_inputs import output_of
 from core.arguments import arguments
+from core.process_groups import own_group
 from core.report import Phases, die
 from core.settings import config_of
 from core.variables import expanded
 from testing import (affected_tests, branch_coverage, branch_writer, code_rewriter, failing_calls, resource_leaks,
                      unreached)
-from testing.case_seeds import seeds_added, swept
-from testing.cases import (GIVEN, OUTPUTS, cased, cases_of, chosen_groups, groups_of, made_false, masks_of, needed_only,
-                           run_of)
+from testing.case_files import made_false
+from testing.case_seeds import seeds_added, seeds_told, swept
+from testing.cases import GIVEN, OUTPUTS, cased, cases_of, chosen_groups, groups_of, masks_of, needed_only, run_of
 from testing.claims import refusal_of
 from testing.test_files import cleared
 from testing.test_lanes import workers_of
-from testing.test_runner import test
+from testing.test_runner import report_possible, test
 
 
 def outputs_of(config, values):
@@ -77,7 +78,7 @@ def changed(args, run, write, start=None, phases=None, uses=None):
     if unlinked:
         die('the cases need what is linked: ' + ' '.join(unlinked))
     stale_removed(values, needed_only(config, values, uses) if uses else None)
-    groups = groups_of(config, values, config.get('test', {}).get('cases', 'tests/cases'))
+    groups = groups_of(config, values, args.broken)
     groups = chosen_groups(config, groups, args) if groups else groups
     return config, values, written, {name: paths[0] for name, paths in built}, groups
 
@@ -90,7 +91,9 @@ def measured(args):
     hits = Path(values['out']) / 'hits.bin'
     hits.write_bytes(bytes(branch_writer.parts(probes)[1]))
     os.environ['C23_BRANCHES'] = str(hits)
-    swept(values, test(config, values, outputs, groups, False, 1, workers=workers_of(args, config)))
+    wrong = test(config, values, outputs, groups, False, 1, workers=workers_of(args, config))
+    swept(values, wrong)
+    report_possible('--branches', wrong)
     if args.group:
         unreached.said_groups(args.group, [*probes, *gaps], left, args.unmeasured)
     unreached.report_branches(probes, gaps, hits, named)
@@ -115,7 +118,7 @@ def counted_tree(args, phases=None):
 
 def trees_built(args, config, values):
     names = []
-    groups = groups_of(config, values, config.get('test', {}).get('cases', 'tests/cases'))
+    groups = groups_of(config, values, True)
     if failing_of(args, config, values, chosen_groups(config, groups, args) if groups else groups, True):
         names.append('fail')
     for flag, name, tree in ((args.branches, 'branches', probed_tree), (args.leaks, 'leaks', counted_tree)):
@@ -132,7 +135,9 @@ def tallied(args):
     config, values, (paths, kinds), outputs, groups = counted_tree(args, phases)
     folder = Path(values['out']) / 'cases'
     cleared(folder)
-    swept(values, test(config, values, outputs, groups, False, 1, True, workers=workers_of(args, config)))
+    wrong = test(config, values, outputs, groups, False, 1, True, workers=workers_of(args, config))
+    swept(values, wrong)
+    report_possible('--leaks', wrong)
     phases.done('the cases')
     cases = [(case['name'], folder / group / ('%d.leaks' % index))
              for group, listed in groups for index, case in enumerate(listed)]
@@ -140,6 +145,12 @@ def tallied(args):
         resource_leaks.report_leaks(paths, kinds, cases)
     finally:
         phases.done('the report')
+    differed(wrong, False)
+
+
+def differed(wrong, broken):
+    if wrong:
+        die(('still as written with their claims made false: ' if broken else 'not as written: ') + ', '.join(wrong))
 
 
 def built_of(args):
@@ -192,6 +203,7 @@ def options():
 
 
 def main():
+    own_group()
     args = options()
     given(args)
     if args.leaks and not args.built:
@@ -203,11 +215,11 @@ def main():
     refusal_of(config)
     if args.built:
         return print('built %d artifacts%s' % (len(built), trees_built(args, config, values)))
-    folder = config.get('test', {}).get('cases', 'tests/cases')
-    groups = groups_of(config, values, folder)
+    groups = groups_of(config, values, args.broken)
     if not groups:
-        return print('no case: %s holds no case' % folder)
-    groups = seeds_added(chosen_groups(config, groups, args), args.seeds)
+        return print('no case: %s holds no case' % config.get('test', {}).get('cases', 'tests/cases'))
+    groups = chosen_groups(config, groups, args)
+    groups = groups if args.broken else seeds_added(values, groups, args.seeds)
     copies = args.copies or config['test'].get('copies') or die('.toolchain/project.toml: write [test] copies')
     rounds, failing = args.rounds or 1, failing_of(args, config, values, groups)
     for done in range(rounds):
@@ -215,7 +227,7 @@ def main():
             print('round %d of %d' % (done + 1, rounds))
         wrong = test(config, values, {name: paths[0] for name, paths in built}, groups, args.broken, copies,
                      failing=failing, workers=workers_of(args, config))
-        if wrong:
-            die(('still as written with their claims made false: ' if args.broken else 'not as written: ')
-                + ', '.join(wrong))
+        if wrong or done + 1 == rounds:
+            seeds_told()
+        differed(wrong, args.broken)
     swept(values, [])

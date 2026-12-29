@@ -1,11 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""cases reads the files of the cases, and stops at each case that cannot prove
-what it claims.
+"""cases chooses the cases of a run, and what each one needs.
 
-made_false      Gives the false variant: the case with 1 part made wrong. The
-                claims must then be false.
 flipped_of      Gives the false input to some rows of a table, and the true one
                 to the others.
 masks_of        The bits of the number of a row decide in which runs it is
@@ -16,56 +13,23 @@ ready_cases     Leaves out a case for another system, and writes its name.
 """
 import os
 import re
-import tomllib
 from pathlib import Path
 
 from building import fetch
 from building.project_parts import artifacts
 from building.step_inputs import output_of
-from core.files import files, own_places
-from core.report import die, known
+from core.report import die
 from core.settings import in_part, part_of
 from core.variables import expand
-from testing import failing_calls, process_signals
+from testing.case_files import expanded_hold, made_false, read_cases
+from testing.case_seeds import NARROWED
 
-NEEDS = ('llvm', 'sanitize')
 SANITIZED = 'x86_64-linux-gnu'
-
-
-def expanded_hold(hold, values):
-    return dict(hold, **{key: expand(hold[key], values) for key in ('file', 'call', 'until') if isinstance(hold[key],
-                                                                                                           str)})
 
 
 def hold_text(hold, values):
     return ' hold@%(file)s@%(call)s=%(at)d until@%(until)s=1 @times=%(times)d' % expanded_hold(hold,
                                                                                                values) if hold else ''
-
-
-def hold_checked(hold, name, path, calls, values):
-    if not isinstance(hold, dict) or set(hold) != {'file', 'call', 'at', 'until', 'times'}:
-        die('%s: the case %s states hold, and a hold has exactly the keys file, call, at, until and times' % (path,
-                                                                                                              name))
-    hold, root = expanded_hold(hold, values), Path(values['root'])
-    for key in ('call', 'until'):
-        if hold[key] not in calls:
-            die('%s: the case %s holds at %s %s, and [fail.calls] does not list it'
-                % (path, name, key, hold[key]))
-    if not (isinstance(hold['file'], str) and hold['file'].endswith('.c') and ' ' not in hold['file']
-            and (root / hold['file']).is_file()):
-        die('%s: the case %s holds in %s, and the file of a hold is a C file of the project' % (path, name,
-                                                                                                hold['file']))
-    for key in ('at', 'times'):
-        if not (isinstance(hold[key], int) and not isinstance(hold[key], bool) and hold[key] >= 1):
-            die('%s: the case %s states the hold %s %s, and it is a count of 1 or more' % (path, name, key, hold[key]))
-
-
-def made_false(case):
-    false = case.get('false', {})
-    merged = dict(case, **false)
-    for key in ('files', 'folders'):
-        merged[key] = dict(case.get(key, {}), **false.get(key, {}))
-    return merged
 
 
 def run_of(case, broken):
@@ -86,8 +50,6 @@ def typed_rows(use, broken, order, values):
 
 OUTPUTS, PARTED = 'outputs.txt', re.compile(r'''[\s'",\[\]]+''')
 GIVEN = {'masks': None, 'seeds': None}
-TOP = 1 << 63
-SEED = re.compile(r'^seed (\d+): ', re.M)
 
 
 def masks_of(config):
@@ -99,122 +61,6 @@ def masks_of(config):
     if isinstance(masks, bool) or not isinstance(masks, int) or not 1 <= masks <= 16:
         die('[test] masks and --masks are a count from 1 to 16, or all')
     return masks
-
-
-def seeds_checked(case, path):
-    seeds = case['seeds']
-    if not (isinstance(seeds, list) and seeds and all(isinstance(one, int) and not isinstance(one, bool)
-                                                       and 0 <= one < TOP for one in seeds)):
-        die('%s: the case %s states seeds, and seeds is a list of 1 or more whole numbers from 0 to 2^63 - 1'
-            % (path, case['name']))
-    if '{seeds}' not in str(case.get('run')):
-        die('%s: the case %s states seeds, and its run does not hold {seeds}' % (path, case['name']))
-    rest = {key: value for key, value in case.items() if key not in ('seeds', 'run', 'false')}
-    rest['false'] = {key: value for key, value in case.get('false', {}).items() if key != 'run'}
-    if '{seeds}' in str(rest):
-        die('%s: the case %s holds {seeds} outside its run and the run of its false variant' % (path, case['name']))
-
-
-def rowed(case, path):
-    for key in ('false', 'stdin', 'script'):
-        if key in case:
-            die('%s: the table %s has rows, and a table has no key %s' % (path, case['name'], key))
-    if not case['rows']:
-        die('%s: the table %s has no row' % (path, case['name']))
-    for row in case['rows']:
-        known(row, 'row', path)
-        missing = [key for key in ('name', 'in', 'claims', 'false') if key not in row]
-        if missing:
-            die('%s: a row of the table %s has no key %s' % (path, case['name'], missing[0]))
-        if not known(row['claims'], 'claim of a row', path):
-            die('%s: the row %s claims nothing' % (path, row['name']))
-
-
-PROCESS = ('status', 'signal', 'helper', 'command', 'state', 'script')
-
-
-def ruled(path, cases):
-    by_hand = {}
-    for case in cases:
-        if 'rows' in case and 'process' in case:
-            die('%s: the table %s states process, and only a case with no rows has its own process'
-                % (path, case['name']))
-        if 'rows' not in case and 'process' not in case:
-            die('%s: the case %s has its own process and states no reason: write process, or make it a row of a table'
-                % (path, case['name']))
-        if len(case.get('fail', {})) == 1:
-            by_hand.setdefault((tuple(case['run']), *case['fail']), []).append(case['name'])
-    for (_, call), names in by_hand.items():
-        if len(names) > 2:
-            die('%s: %d cases refuse the calls of %s one after the other, from the case %s: write a sweep'
-                % (path, len(names), call, names[0]))
-
-
-def refusals_checked(case, path):
-    uses = [case, case.get('false', {}), case.get('helper', {})] + case.get('rows', [])
-    texts = [text for use in uses for claims in (use, use.get('claims', {})) for text in claims.get('refused', [])]
-    if not all(isinstance(text, str) and text.strip() for text in texts):
-        die('%s: the case %s has a refused text that is empty, and an empty text names each line'
-            % (path, case['name']))
-
-
-def case_checked(case, path, config):
-    known(case, 'case', path)
-    known(case.get('false', {}), 'false', path)
-    known(case.get('helper', {}), 'helper', path)
-    for use in (case, case.get('false', {})):
-        known(use.get('helper', {}).get('claims', {}), 'claim of a helper', path)
-    process_signals.allowed(case, path)
-    process_signals.allowed(made_false(case), path)
-    if not case.get('claims'):
-        die('%s: the case %s claims nothing' % (path, case['name']))
-    for key in ('alone', 'apart'):
-        if not isinstance(case.get(key, False), bool):
-            die('%s: the case %s states %s %r, and it must be true or false' % (path, case['name'], key, case[key]))
-    if not isinstance(case.get('false', {}).get('crash', False), bool):
-        die('%s: the false variant of the case %s states crash, and it must be true or false' % (path, case['name']))
-    if 'apart' in case and 'rows' not in case:
-        die('%s: the case %s states apart, and it has no rows' % (path, case['name']))
-    if 'rows' in case:
-        rowed(case, path)
-    elif 'false' not in case:
-        die('%s: the case %s has no false variant' % (path, case['name']))
-    if 'seeds' in case:
-        seeds_checked(case, path)
-    refusals_checked(case, path)
-    if case.get('process', PROCESS[0]) not in PROCESS:
-        die('%s: the case %s states the process %s, and a process is %s'
-            % (path, case['name'], case['process'], ', '.join(PROCESS)))
-    if case.get('process') == 'script' and 'script' not in case and 'stdin' not in case:
-        die('%s: the case %s states the process script, and it has no script and no stdin' % (path, case['name']))
-    for named in (case.get('fail_parts'), case.get('false', {}).get('fail_parts')):
-        if named is not None and (not named or any(name not in config.get('parts', {}) for name in named)):
-            die('%s: the case %s states fail_parts %s, and each must name a part of the project'
-                % (path, case['name'], ' '.join(named) or 'with no part'))
-
-
-def case_needs_checked(case, path, calls, values, systems):
-    for word in [*case.get('fail', {}), *case.get('false', {}).get('fail', {}), *case.get('sweep', [])]:
-        call = word.split(':')[0]
-        if call not in calls:
-            die('%s: the case %s makes %s fail, and [fail.calls] does not list it'
-                % (path, case['name'], call))
-        sides = [side for side, _ in failing_calls.named_results(call, calls[call])]
-        if word not in sides and word not in case.get('sweep', []):
-            die('%s: the case %s makes %s fail, and its results are: %s' % (path, case['name'], word, ' '.join(sides)))
-        if calls[call] == '':
-            die('%s: the case %s makes %s fail, and %s gives no result, so no case can make it fail'
-                % (path, case['name'], call, call))
-    for hold in (case.get('hold'), case.get('false', {}).get('hold')):
-        if hold is not None:
-            hold_checked(hold, case['name'], path, calls, values)
-    if not isinstance(case.get('needs', []), list) or set(case.get('needs', [])) - set(NEEDS):
-        die('%s: the case %s states needs %s, and each need is %s'
-            % (path, case['name'], case.get('needs'), ', '.join(NEEDS)))
-    if 'systems' in case and not (isinstance(case['systems'], list) and case['systems']
-                                  and all(system in systems for system in case['systems'])):
-        die('%s: the case %s states systems %s, and each must be the system of a target: %s'
-            % (path, case['name'], case['systems'], ' '.join(sorted(systems))))
 
 
 def ready_cases(config, values, group, cases):
@@ -229,19 +75,9 @@ def ready_cases(config, values, group, cases):
     return ready
 
 
-def groups_of(config, values, folder):
-    root, found, calls = Path(values['root']), [], failing_calls.failing_calls(config, values)
-    systems = {target.get('system') for target in config['targets'].values()}
-    own_places(root, [folder + '/**/*.toml'])
-    for path in files(root, [folder + '/**/*.toml']):
-        cases = tomllib.loads((root / path).read_text(encoding='utf-8')).get('case', [])
-        for case in cases:
-            case_checked(case, path, config)
-            case_needs_checked(case, path, calls, values, systems)
-        if config.get('test', {}).get('tables'):
-            ruled(path, cases)
-        group = Path(path).relative_to(folder).with_suffix('').as_posix()
-        found.append((group, ready_cases(config, values, group, cases)))
+def groups_of(config, values, broken=False):
+    found = [(group, ready_cases(config, values, group, cases)) for group, cases in read_cases(
+        config, values, config.get('test', {}).get('cases', 'tests/cases'), broken)]
     return [(group, cases) for group, cases in found if cases]
 
 
@@ -254,7 +90,7 @@ def narrowed(case, texts):
     if any(text in case['name'] for text in texts):
         return case
     rows = [row for row in case.get('rows', []) if any(text in row['name'] for text in texts)]
-    return dict(case, rows=rows) if rows else None
+    return dict(case, rows=rows, **{NARROWED: True}) if rows else None
 
 
 def chosen(groups, texts):
@@ -328,7 +164,7 @@ def needed_only(config, values, uses, shipped=False):
 
 
 def cases_of(config, values, args):
-    groups = groups_of(config, values, config.get('test', {}).get('cases', 'tests/cases'))
+    groups = groups_of(config, values, args.broken)
     return [run_of(case, args.broken) for _, cases in (chosen_groups(config, groups, args) if groups else [])
             for case in cases]
 

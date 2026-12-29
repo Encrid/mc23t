@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """clean removes what the tools made in the output folder.
 
-clean       Keeps zig and the sources, so the next build downloads nothing.
+clean       Keeps zig and the sources, so the next build downloads nothing. It
+            keeps the seeds that failed too, since nobody can make them again.
 all         Removes the whole folder, as after a new copy of the project.
 writable    A git object is read only, and Windows does not remove it so.
 removed     Keeps a folder that holds a kept folder, and removes the rest.
@@ -56,5 +57,6 @@ def main():
         zig = zig_folder(config['zig']).resolve()
         kept = {zig, zig.with_name(zig.name + '.lock')}
         kept |= {located(source['into'], values).resolve() for source in config.get('source', [])}
+        kept |= {build / 'tmp' / 'seeds' / 'failed'}
         removed(build, kept)
     print('cleaned %s' % build.as_posix())

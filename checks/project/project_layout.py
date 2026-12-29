@@ -26,11 +26,11 @@ NEEDED = ('.gitattributes', '.gitignore', 'project.py', '.toolchain/project.toml
 FLOWS = ('ci', 'release', 'warm', 'pull_request')
 AGREED = ('.github/workflows/cla.yml', 'cla.md')
 PAGE = r'docs/.+\.(?:h|hpp)\.md'
-ALLOWED = (r'cla\.md|license_exception|docs/.+|include/.+\.(?:h|hpp)|include/\.gitkeep|src/.+|tools/.+'
+ALLOWED = (r'cla\.md|license_exception|docs/.+|include/.+\.(?:h|hpp)|src/.+|tools/.+'
            r'|\.github/workflows/(?:cla|toolchain)\.yml|\.toolchain/config/.+\.toml')
 TOOLS = r'|toolchain\.toml|(?:guidelines|core|syntax|building|checks|testing)/.+'
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
-DOTTED = ('.github', '.gitattributes', '.gitignore', '.gitkeep', '.toolchain')
+DOTTED = ('.github', '.gitattributes', '.gitignore', '.toolchain')
 LOCAL = '.local.toml'
 PLACE = re.compile(r' \(at line (\d+), column \d+\)$')
 MADE = re.compile(r'.*\.(?:o|obj|a|so|dll|exe|gch|d|pyc)|.*~|#.*#|a\.out')

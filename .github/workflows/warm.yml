@@ -44,15 +44,15 @@ jobs:
           path: |
             build/zig-cache
             build/trees
-          key: zig-${{ hashFiles('toolchain.toml', 'building/graph.zig', '.toolchain/config/**', 'building/runtime/**', 'testing/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('core/**', 'syntax/**', 'building/**', 'checks/**', 'testing/**') }}-${{ github.sha }}
+          key: zig-${{ hashFiles('toolchain.toml', 'building/graph.zig', 'building/runtime/**', 'testing/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('core/**', 'syntax/**', 'building/**', 'checks/**', 'testing/**') }}-${{ github.sha }}
           restore-keys: |
-            zig-${{ hashFiles('toolchain.toml', 'building/graph.zig', '.toolchain/config/**', 'building/runtime/**', 'testing/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('core/**', 'syntax/**', 'building/**', 'checks/**', 'testing/**') }}-
-            zig-${{ hashFiles('toolchain.toml', 'building/graph.zig', '.toolchain/config/**', 'building/runtime/**', 'testing/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-
+            zig-${{ hashFiles('toolchain.toml', 'building/graph.zig', 'building/runtime/**', 'testing/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('core/**', 'syntax/**', 'building/**', 'checks/**', 'testing/**') }}-
+            zig-${{ hashFiles('toolchain.toml', 'building/graph.zig', 'building/runtime/**', 'testing/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: archive
         with:
           path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-${{ hashFiles('.toolchain/project.toml', '.toolchain/config/**') }}
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
           restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-
       - name: Fetch
         run: python project.py fetch
@@ -60,6 +60,6 @@ jobs:
         if: steps.archive.outputs.cache-hit != 'true'
         with:
           path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-${{ hashFiles('.toolchain/project.toml', '.toolchain/config/**') }}
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
       - name: Build
         run: python project.py test --build --target ${{ matrix.target }}

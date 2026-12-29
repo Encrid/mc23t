@@ -14,8 +14,8 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `pack` | Builds, makes the zip and proves that a program can use it. |
 | `join` | Makes 1 zip of the zips of all targets of a part. |
 | `test` | Builds, and runs the cases. |
-| `check` | Runs each check. Then it names the groups to run for the change. |
-| `clean` | Removes the outputs, and keeps what `fetch` got. |
+| `check` | Runs each check, and reads the case files as `test` does. Then it names the groups to run for the change. |
+| `clean` | Removes the outputs. It keeps what `fetch` got, and the seeds that failed. |
 | `distclean` | Removes the whole output folder. |
 | `new <folder>` | Makes a project with a license, a readme, 1 program and its case. |
 | `message <file>` | Checks the message of a commit. The hook runs it. |
@@ -47,8 +47,8 @@ These options are for `test`:
 | `-k <text>` | Runs the cases with this text in their name. |
 | `--break` | Runs the false variants. Each one must fail. |
 | `--masks <n>` | Mixes the false rows of a table in more ways. |
-| `--branches` | Fails if a branch of the code did not run. |
-| `--leaks` | Fails if a case keeps what the code took. |
+| `--branches` | Fails if a branch of the code did not run. It gives no report if the time limit ended a case. |
+| `--leaks` | Fails if a case keeps what the code took, or is not as written. |
 | `--seeds <n>` | Adds new seeds to the rules. |
 | `--rounds <n>`, `--copies <n>`, `--workers <n>` | How often and how many at the same time. |
 | `--build` | Builds all that the tests need, and runs no case. |
@@ -100,6 +100,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `forbidden_text`, `machine_paths`, `license` | What no file can hold, and what each file must hold. |
 | `style`, `atomics_and_extensions`, `call_graph`, `clang_tidy` | The C code. |
 | `python_style` | The tools. |
+| `layers` | That no file uses a layer above it. |
 | `environment_variables`, `handwritten_tests` | The tests. |
 | `compiler_flags` | That no flag hides a fault. |
 | `commit_messages`, `contributor_agreement` | The commits and the pull request. |

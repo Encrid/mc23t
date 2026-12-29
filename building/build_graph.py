@@ -33,8 +33,8 @@ from pathlib import Path
 
 from building.project_parts import artifacts
 from building.sanitizers import sanitized
-from building.step_inputs import (INPUT, MARKS, arg, copy_file, makers_of, marked, missing_of, object_names, output_of,
-                                  rooted, searched, shaped, specified)
+from building.step_inputs import (INPUT, MARKS, arg, copy_file, files_beside, makers_of, marked, missing_of,
+                                  object_names, output_of, rooted, searched, shaped, specified)
 from core.files import sha256
 from core.folders import HERE
 from core.report import die
@@ -54,7 +54,8 @@ def compile_steps(kind, mine, inputs, index, values, root, memo):
         source, include, defines = shaped(mine, number, memo)
         argv = sanitized(expanded(kind['each']['run'], dict(marks, include=include, defines=defines)), values)
         steps.append({'name': 'c%d_%d' % (index, number), 'program': argv[0], 'cwd': root.as_posix(),
-                      'args': [marked(item, source, names[number]) for item in argv[1:]]})
+                      'args': [marked(item, source, names[number]) for item in argv[1:]]
+                      + [arg('input', path) for path in files_beside(mine, [source], include, memo)]})
         objects.append('c%d_%d' % (index, number))
     return steps, [arg('list', ' '.join(objects))] if objects else []
 
@@ -130,6 +131,7 @@ def artifact_step(plan, index, makers, values, staging, memo):
     args += [arg('folder', maker) for maker in inputs]
     read_files = [(root / source).as_posix() for source in mine['sources']]
     read_files += runtime_files(mine)
+    read_files += [] if 'each' in kind else files_beside(mine, mine['sources'], mine['include'], memo)
     args += [arg('input', Path(root / item).as_posix()) for item in read_files]
     key = 'unlinked' if missing else 'steps'
     given = {item['value'] for item in args}
@@ -168,7 +170,7 @@ def results_of(done):
             found.append((mine['name'], []))
             continue
         output = Path(mine['output'])
-        besides = [Path(file) for file in expanded(artifact.get('beside', []), mine)]
+        besides = [Path(mine['root'], file) for file in expanded(artifact.get('beside', []), mine)]
         for file in besides:
             copy_file(output.parent / file.name, file)
         found.append((mine['name'], [output] + [output.parent / file.name for file in besides]))

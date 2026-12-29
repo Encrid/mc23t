@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """test_runner runs all groups of cases, and writes what failed.
 
-test   Writes the groups in their order, also when a later one ends first.
-told   Writes the output of a failed case only.
+test    Writes the groups in their order, also when a later one ends first.
+told    Writes the output of a failed case only.
+report_possible
+        A case that its time limit ended ran only a part of the code. So a
+        report would blame the other cases.
 """
 import concurrent.futures
 import threading
@@ -12,11 +15,12 @@ import time
 
 from core import locks, time_limits
 from core.memory import Room, floor_of
+from core.process_groups import end_all
 from core.report import die
 from core.tool_commands import status
 from testing.case_runs import run_copies
 from testing.case_seeds import seeded, seeds_file
-from testing.claims import NONE, judged
+from testing.claims import NONE, UNENDED, judged
 from testing.table_runs import tabled
 from testing.test_lanes import SLOTS, lanes_of, uses_of
 
@@ -42,14 +46,20 @@ def group_results(group, mine, broken, lists):
         told(named, ends, broken)
         right += sum(ok for _, ok, _ in named)
         count += len(named)
-        wrong += [name for name, ok, _ in named if not ok]
+        wrong.update((name, how) for name, ok, how in named if not ok)
     print('%s: %d claims made false: %d cases failed' % (group, count, right) if broken else
           '%s: %d cases: %d as written' % (group, count, right))
     print('%s: its cases took %.1f s' % (group, spent), flush=True)
 
 
+def report_possible(flag, wrong):
+    late = [name for name, how in wrong.items() if how.startswith(UNENDED)]
+    if late:
+        die('%s: no report, because the time limit ended these cases: %s' % (flag, ', '.join(late)))
+
+
 def test(config, values, outputs, groups, broken, copies, counted=False, failing=None, workers=1):
-    wrong, uses = [], uses_of(config, values, {group for group, _ in groups})
+    wrong, uses = {}, uses_of(config, values, {group for group, _ in groups})
     jobs = [[(group, index, case, concurrent.futures.Future()) for index, case in enumerate(cases)]
             for group, cases in groups]
     lanes, stop, room = lanes_of(jobs, uses), threading.Event(), Room(floor_of(config))
@@ -79,6 +89,7 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
                 group_results(group, mine, broken, (took, wrong))
         except BaseException:
             stop.set()
+            end_all()
             raise
     timed(slow, took, time.monotonic() - begun)
     return wrong
@@ -110,7 +121,7 @@ def timed(slow, took, seconds):
 
 
 def run_one(config, values, outputs, group, index, case, broken, copies, counted, failing):
-    values, path = seeds_file(values, group, index, case)
+    values = seeds_file(values, group, index, case)
     if 'rows' in case:
         found, ends = tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)
         named = [(row['name'], ok, how) for row, (ok, how) in zip(case['rows'], found)]
@@ -120,7 +131,8 @@ def run_one(config, values, outputs, group, index, case, broken, copies, counted
     else:
         ok, how, ends = verdict(config, values, outputs, group, index, case, broken, copies, counted, failing)
         named = [(case['name'], ok, how)]
-    return seeded(path, named, ends, broken), ends
+    file = '%s/%s.toml' % (config['test'].get('cases', 'tests/cases'), group)
+    return seeded(values, group, file, case, named, ends, broken), ends
 
 
 def told(named, ends, broken):

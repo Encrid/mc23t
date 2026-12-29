@@ -8,8 +8,8 @@ COMMANDS  The words that a person types. Each other tool has its own name as
           the command.
 started   Runs the tool in this process. A tool that ends with a text writes it
           to the errors and gives 1, as Python does.
-main      After check, it names the groups of cases that test the change. A
-          person then runs only those.
+main      check also reads the case files, as test does. Then it names the
+          groups of cases that test the change. A person runs only those.
 """
 import argparse
 import importlib
@@ -47,7 +47,9 @@ def main():
     if command == 'check':
         rooted = argparse.ArgumentParser(allow_abbrev=False, add_help=False)
         rooted.add_argument('--root', default=str(HERE))
-        status = started('affected_tests', ['--root', rooted.parse_known_args(given)[0].root]) or status
+        for tool in ('case_files', 'affected_tests'):
+            print(tool + '.py', flush=True)
+            status = started(tool, ['--root', rooted.parse_known_args(given)[0].root]) or status
     sys.exit(status)
 
 

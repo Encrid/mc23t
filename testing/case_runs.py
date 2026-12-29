@@ -12,7 +12,8 @@ from pathlib import Path
 
 from core import time_limits
 from core.variables import expand, expanded
-from testing.cases import hold_text, made_false, part_of_group, typed_rows
+from testing.case_files import made_false
+from testing.cases import hold_text, part_of_group, typed_rows
 from testing.claims import CRASHES, MEANT, RAN, WROTE, meant_of
 from testing.test_files import cleared, place_files, stamp
 from testing.test_process import ended, environment, free_port, scripted, timed_start, waited

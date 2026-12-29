@@ -203,7 +203,7 @@ A repository can hold parts that build, test and release apart: `[parts.<part>]`
 | Key | Value |
 | --- | --- |
 | `cases` | Optional. The folder of the cases. The default is `tests/cases`. |
-| `timeout` | The seconds that a case can take. For a table, it is the time of 1 row. |
+| `timeout` | The seconds that a case can take. For a table, it is the time of 1 row. After it, each program that the case started ends too. |
 | `copies` | How many copies of a case run at the same time. |
 | `workers` | Optional. How many cases run at the same time. The default is the count of the processors. |
 | `memory_floor` | Optional. The bytes of memory that must be free when a case starts. The default is 2 GiB. |
@@ -223,11 +223,21 @@ A repository can hold parts that build, test and release apart: `[parts.<part>]`
 
 | Key | Value |
 | --- | --- |
+| `layers` | Needed if `src` has 2 folders or more. The levels of the code from the lowest one, each with its folders. A file uses only its own folder and the levels below: *Layers*. |
 | `init` | Optional. The files that can take memory: the start of a program. Rule A6 of the C guide. |
 | `refuse` | Optional. Files with the names of the calls that the code cannot make, 1 on each line. |
 | `retired` | Optional. A table of words that the project no longer uses, each with the word to write, or an empty text. |
 | `tags` | Optional. More tags for the blocks of code in the documents. |
 | `ignore` | Optional. Folders that no check reads. |
+
+### Layers
+
+```toml
+[check]
+layers = [["src/core"], ["src/storage", "src/schedule"], ["src/bridge", "include"]]
+```
+
+2 folders of 1 level do not use each other. Each file of the code is in a level, but not the tests, the tools and the code of others.
 
 ## [branch_coverage]
 

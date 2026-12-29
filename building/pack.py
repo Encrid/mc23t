@@ -88,8 +88,7 @@ def composed(config, values, leave):
         if artifact.get('test'):
             continue
         _, mine = planned(config, values, artifact)
-        outs = [Path(mine['output'])] + [Path(file) for file in expanded(artifact.get('beside', []), mine)]
-        for path in outs:
+        for path in [Path(mine['output'])] + [root / file for file in expanded(artifact.get('beside', []), mine)]:
             kit[path.name] = path
     for table in config.get('compose', {}).values():
         if not isinstance(table, dict):

@@ -35,7 +35,7 @@ If no group names a file of the code, the run stops.
 | `name` | The behavior that the case checks. |
 | `run` | The command, as a list. |
 | `claims` | What must be true: *Claims*. |
-| `false` | The false variant: the keys that replace the ones of the case. |
+| `false` | The false variant: the keys that replace the ones of the case. A list gives several, each with a `name`. Each one must fail. |
 | `rows` | The rows of a table: *Tables*. |
 | `seeds` | The fixed seeds of a rule: *Rules*. |
 | `kind`, `catches` | Why a result is written by hand: *The reason of a row*. |
@@ -94,7 +94,13 @@ A refusal is a line that tells of a crash, a failed assertion, a sanitizer or an
 A refusal that no `refused` names fails the case. So an error that nobody expects never passes in silence.
 The text must hold the part that makes the line a refusal, for example `runtime error: signed integer overflow`, and not only the reason.
 
-A false variant that fails only by a refusal proves nothing, so it fails the run. If the refusal is the plan, name it in `refused` of `false`.
+A false variant must fail by its claim. These ends prove nothing, so they fail the run:
+
+- The command did not start, or Python did not find its script.
+- The command ended with 2, or a row answered `status 2`. This status says that the program does not know its input. If 2 is the right result, claim it.
+- The command wrote nothing, and its status is not 0.
+
+A false variant that fails only by a refusal proves nothing too. If the refusal is the plan, name it in `refused` of `false`.
 
 ## Rules
 
@@ -111,8 +117,10 @@ false = { run = ["{out}/greet-rules{exe}", "round-cut", "{seeds}"] }
 
 - For a seed that breaks the rule, the program writes `seed <n>: <fault>`.
 - It also writes `inputs: ` with 1 digest for each seed, each of 8 hexadecimal digits or more.
-- `test --seeds <count>` adds new seeds to the fixed ones. If one fails, `test` names it. Write it into `seeds`, then repair the code.
-- If a rule fails and no line names the seed, the file of the seeds stays, and `test` tells its path.
+- `test --seeds <count>` adds new seeds to the fixed ones.
+- If a seed fails, `test` ends with the line for the case file. Write it there, then repair the code.
+- Each later `test` runs the failed seeds first, until the case passes. They are in `build/tmp/seeds/failed`, and only `distclean` removes them.
+- If a rule fails and no line names the seed, all seeds of the run count as failed.
 
 The digest shows that the seeds make different inputs. Hash the input and the answer at the tested code, and never in the generator.
 Never hash the seed itself, a time, an address or the folder of the case. Such a digest differs when the inputs are the same.
@@ -137,6 +145,7 @@ rows = [
 - Before an answer, the program writes `row <n>:`, with the number of the line from 1. After it, `row <n> done`. Then it flushes its output.
 - `testing/runtime/rows.h` does that for a program in C that takes arguments.
 - The program ends when its input ends. An answer with no end line is no answer, so a crash cannot look like a good row.
+- `false` of a row can be a list of inputs. Each one must fail.
 - A row claims only what its answer can show. The claims of the table are for the whole run.
 - The rows of a good table run again from the last to the first. A row that needs the state of another one fails then. A table with `apart = true` has no such run.
 - The time of `[test] timeout` starts again at each answer.

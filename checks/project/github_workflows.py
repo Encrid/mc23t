@@ -5,13 +5,15 @@
 
 job_faults    A target can have 2 jobs, if 1 job takes too long. Together they
               run each gate 1 time.
+hashed_faults  A key with a path of no file never changes, so CI keeps an old
+              cache.
 gate_faults   A person must be able to run on the PC all that CI runs. So the
               page of the tools names each command.
 """
 import re
 
 from core.arguments import arguments
-from core.files import ours
+from core.files import files, ours
 from core.folders import HERE
 from core.report import report
 from core.settings import config_of
@@ -24,6 +26,7 @@ COMMAND = re.compile(r'\bpython (project\.py (?:check|test|pack|clang_tidy)\b[^\
 ROW = re.compile(r'^( *)- .*(?:\n(?:\1  .*|[ \t]*(?:#.*)?$))*', re.M)
 KEY = r'^%s(?:- |  )(target|gates): *([^\s#].*?)\s*(?:\s#.*)?$'
 STEP = re.compile(r"contains\(steps\.scope\.outputs\.gates, '([^']+)'\)")
+HASHED = re.compile(r'hashFiles\(([^)]*)\)')
 SPAN = re.compile(r'`python ([^`\n]+)`')
 
 
@@ -56,6 +59,12 @@ def job_faults(path, text):
         found += ['%s: %s runs the gate %s %d times' % (path, target, gate, gates.count(gate)) for gate in steps
                   if gates.count(gate) > 1]
     return found
+
+
+def hashed_faults(root, path, text):
+    names = dict.fromkeys(name for given in HASHED.findall(text) for name in re.findall(r"'([^']*)'", given))
+    return ['%s: hashFiles names %s, which is no file, so the key never changes' % (path, name) for name in names
+            if not files(root, [name])]
 
 
 def command_of(text):
@@ -95,5 +104,6 @@ def main():
     texts = [(root / path).read_text(encoding='utf-8') for path in paths]
     page = (root / DOC).read_text(encoding='utf-8') if root == HERE else None
     report(faults(root, paths, set(config_of(root)['targets']), set(config_of(root, True)['targets']))
-           + [fault for path, text in zip(paths, texts) for fault in job_faults(path, text)]
+           + [fault for path, text in zip(paths, texts)
+              for fault in job_faults(path, text) + hashed_faults(root, path, text)]
            + gate_faults(texts, page), len(paths), 'workflows')

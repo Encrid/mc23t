@@ -17,7 +17,7 @@ from core.tool_commands import tool_command
 TOOLS = ('project_layout', 'github_workflows', 'forbidden_text', 'simplified_english', 'pseudo_code', 'document_links',
          'repeated_text', 'file_headers', 'documented_names', 'license', 'commit_messages', 'handwritten_tests',
          'copied', 'machine_paths', 'style', 'call_graph', 'python_style', 'standalone_parts', 'environment_variables',
-         'compiler_flags')
+         'compiler_flags', 'layers')
 
 
 def main():

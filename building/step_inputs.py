@@ -22,6 +22,9 @@ headers_reached Refuses a forced header that a step cannot find.
 changed_in      The files of a changed copy with other bytes than in the
                 project. A source that reads none of them compiles from the
                 project, and its object is there already.
+files_beside    Each file that an include can mean, also a hidden one. Else a
+                new header in an earlier folder changes no input, and the old
+                object stays.
 reach           The files that a source includes. If the scan cannot tell
                 them, the source gets the whole command.
 shaped          The command of 1 source: a -D goes only to a source that can
@@ -160,7 +163,7 @@ def searched(folders):
 
 
 def read(artifact, mine):
-    return expanded(artifact.get('inputs', []), mine)
+    return [Path(mine['root'], file).as_posix() for file in expanded(artifact.get('inputs', []), mine)]
 
 
 def wrote(name, output):
@@ -207,6 +210,23 @@ def reach(root, source, flags, memo):
     return tuple(sorted({path for one in sets for path in one}))
 
 
+def files_beside(mine, sources, include, memo):
+    root = included_files.full(mine['root'])
+    dirs, _, headers, embeds = included_files.split(root, include + mine['flags'] + mine['defines'])
+    own, found = [included_files.full(root / source) for source in sources], set()
+    for start in [path for path in own + headers if path.is_file()]:
+        if included_files.reached(start, dirs, memo, embeds) is None:
+            found.update(path for folder in {start.parent, *dirs, *embeds} for path in folder_files(folder, memo))
+        found.update(path for _, paths in memo.get(('looked', start, tuple(dirs), tuple(embeds)), ()) for path in paths)
+    return sorted(path.as_posix() for path in found.union(headers) - set(own) if path.is_file())
+
+
+def folder_files(folder, memo):
+    if ('files', folder) not in memo:
+        memo[('files', folder)] = [included_files.full(path) for path in folder.glob('**/*') if path.is_file()]
+    return memo[('files', folder)]
+
+
 def shaped(mine, number, memo):
     root, source, plain = included_files.full(mine['root']), mine['sources'][number], mine['plain'][number]
     include = mine['include']
@@ -240,7 +260,7 @@ def marked(item, source, name):
 def makers_of(artifact, mine, makers, index):
     found = []
     for file in read(artifact, mine):
-        maker = makers.get(Path(file).resolve())
+        maker = makers.get(Path(mine['root'], file).resolve())
         if maker is None or int(maker[1:]) >= index:
             die('%s is not there, and %s reads it' % (file, mine['name']))
         found.append(maker)
@@ -248,7 +268,7 @@ def makers_of(artifact, mine, makers, index):
 
 
 def missing_of(kind, mine, makers):
-    links = [Path(file).resolve() for file in mine['link'] + mine['archives']]
+    links = [Path(mine['root'], file).resolve() for file in mine['link'] + mine['archives']]
     missing = [file for file, path in zip(mine['link'] + mine['archives'], links)
                if path not in makers and not path.is_file()]
     if missing and 'unlinked' not in kind:

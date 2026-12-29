@@ -3,31 +3,46 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """case_seeds gives the seeds to a rule case, and keeps the seeds that failed.
 
-seeds_added  Adds random seeds to the fixed ones, so each run looks at inputs
-             that no run had before.
 RUN          2 runs at the same time must not write 1 file of seeds.
 swept        Removes the seeds of a run only if all its cases passed.
+failed_file  The seeds that failed. Each later run takes them first, until the
+             whole case passes. clean keeps them.
+seeds_told   The lines for the case files, at the end of the run. No run writes
+             into a file of the project.
 """
 import os
 import random
+import re
 import shutil
 import time
 from pathlib import Path
 
+from core.files import sha256
 from core.report import die
-from testing.cases import SEED, TOP
+from testing.case_files import TOP
 
+SEED = re.compile(r'^seed (\d+): ', re.M)
+NARROWED, STATED = 'some rows of a table', 'the seeds of the case file'
+NOTES = []
 RUN = time.strftime('%Y%m%d-%H%M%S') + '-%d-%s' % (os.getpid(), os.urandom(4).hex())
 
 
-def seeds_added(groups, count):
-    if not count:
-        return groups
-    if not any('seeds' in case for _, cases in groups for case in cases):
+def failed_file(values, group, case):
+    return Path(values['build']) / 'tmp' / 'seeds' / 'failed' / group / (sha256(case['name'].encode())[:16] + '.txt')
+
+
+def failed_before(values, group, case):
+    path = failed_file(values, group, case)
+    return [int(line) for line in path.read_text(encoding='utf-8').split()] if path.is_file() else []
+
+
+def seeds_added(values, groups, count):
+    if count and not any('seeds' in case for _, cases in groups for case in cases):
         die('--seeds adds seeds to the rule cases, and no case of the run states seeds')
     more = random.SystemRandom()
-    return [(group, [dict(case, seeds=case['seeds'] + [more.randrange(TOP) for _ in range(count)])
-                     if 'seeds' in case else case for case in cases]) for group, cases in groups]
+    return [(group, [dict(case, seeds=list(dict.fromkeys(
+        failed_before(values, group, case) + case['seeds'] + [more.randrange(TOP) for _ in range(count or 0)])),
+        **{STATED: case['seeds']}) if 'seeds' in case else case for case in cases]) for group, cases in groups]
 
 
 def swept(values, wrong):
@@ -37,18 +52,53 @@ def swept(values, wrong):
 
 def seeds_file(values, group, index, case):
     if 'seeds' not in case:
-        return values, None
+        return values
     path = Path(values['build']) / 'tmp' / 'seeds' / RUN / group / ('%d.txt' % index)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(''.join('%d\n' % seed for seed in case['seeds']), encoding='utf-8', newline='\n')
-    return dict(values, seeds=path.as_posix()), path
+    return dict(values, seeds=path.as_posix())
 
 
-def seeded(path, named, ends, broken):
-    if path is None or all(ok for _, ok, _ in named):
+def noted(file, case, failed):
+    stated = case.get(STATED, case['seeds'])
+    more = [seed for seed in failed if seed not in stated]
+    line = '%s: the case %s: seeds = %s' % (file, case['name'], list(stated) + more)
+    return line if more else None
+
+
+def seeds_failed(values, group, file, case, ends):
+    named = [int(seed) for seed in SEED.findall('\n'.join(said for _, said in ends))]
+    path, failed = failed_file(values, group, case), list(dict.fromkeys(named)) or case['seeds']
+    path.parent.mkdir(parents=True, exist_ok=True)
+    kept = dict.fromkeys(failed_before(values, group, case) + failed)
+    path.write_text(''.join('%d\n' % seed for seed in kept), encoding='utf-8', newline='\n')
+    line = noted(file, case, failed)
+    NOTES.extend(['a seed failed. Write this line into the case file: ' + line] if line and named else [])
+    return ': the seeds that fail are %s' % ', '.join(map(str, failed)) if named \
+        else ', and no line seed <n>: names the seed of the fault'
+
+
+def seeds_passed(values, group, file, case):
+    failed = failed_before(values, group, case)
+    if not failed or STATED not in case or NARROWED in case:
+        return
+    line = noted(file, case, failed)
+    NOTES.extend(['a seed that failed before passes now. Add it, then it stays: ' + line] if line else [])
+    failed_file(values, group, case).unlink()
+
+
+def seeds_told():
+    for line in NOTES:
+        print(line)
+
+
+def seeded(values, group, file, case, named, ends, broken):
+    if 'seeds' not in case:
         return named
-    failed = list(dict.fromkeys(SEED.findall('\n'.join(said for _, said in ends))))
-    tail = '' if broken else ': the seeds that fail are %s: write them in the seeds of the case' % ', '.join(
-        failed) if failed else ', and no line seed <n>: names the seed of the fault'
-    tail += '; the seeds of the run are in %s' % path.as_posix()
+    if all(ok for _, ok, _ in named):
+        if not broken:
+            seeds_passed(values, group, file, case)
+        return named
+    tail = '' if broken else seeds_failed(values, group, file, case, ends)
+    tail += '; the seeds of the run are in %s' % values['seeds']
     return [(name, ok, how if ok else how + tail) for name, ok, how in named]

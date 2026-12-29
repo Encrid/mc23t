@@ -19,6 +19,7 @@ import sys
 import threading
 
 from core import time_limits
+from core.process_groups import SUSPENDED, Group, Program
 from core.report import die, known
 
 if os.name == 'nt':
@@ -67,8 +68,7 @@ def started(argv, root, env, use):
         return Console(argv, root, env, ignored or 'termination' in names)
     if ignored:
         argv = ['sh', '-c', IGNORED] + list(argv)
-    return subprocess.Popen(argv, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, env=env)
+    return Program(argv, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
 
 
 def sent(proc, name):
@@ -113,7 +113,7 @@ def kernel(coord):
     k.CreateProcessW.argtypes = [w.LPCWSTR, w.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, w.BOOL, w.DWORD,
                                  ctypes.c_void_p, w.LPCWSTR, ctypes.c_void_p, ctypes.c_void_p]
     k.CloseHandle.argtypes = [w.HANDLE]
-    k.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
+    k.ResumeThread.argtypes = [w.HANDLE]
     k.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
     k.WaitForSingleObject.restype = w.DWORD
     k.GetExitCodeProcess.argtypes = [w.HANDLE, ctypes.POINTER(w.DWORD)]
@@ -149,9 +149,12 @@ class Console:
                            errors=out_write, attributes=ctypes.cast(attributes, ctypes.c_void_p))
         info = process_type()
         line = ctypes.create_unicode_buffer(subprocess.list2cmdline(argv))
-        self.check(k.CreateProcessW(None, line, None, None, True, 0x80000 | 0x400 | (0x200 if grouped else 0),
-                                    environment_block(env), str(root), ctypes.byref(start), ctypes.byref(info)),
-                   'CreateProcessW')
+        self.check(k.CreateProcessW(None, line, None, None, True,
+                                    0x80000 | 0x400 | SUSPENDED | (0x200 if grouped else 0), environment_block(env),
+                                    str(root), ctypes.byref(start), ctypes.byref(info)), 'CreateProcessW')
+        self.group = Group()
+        self.group.take(info.pid, info.process)
+        k.ResumeThread(info.thread)
         for handle in (tty_read, screen_write, in_read, out_write, info.thread):
             k.CloseHandle(handle)
         self.pid, self.process = info.pid, info.process
@@ -210,11 +213,12 @@ class Console:
                 self.closing.start()
 
     def kill(self):
-        self.k.TerminateProcess(self.process, 1)
+        self.group.kill()
 
     def wait(self):
         code = ctypes.c_ulong()
         self.k.WaitForSingleObject(self.process, 0xFFFFFFFF)
         self.k.GetExitCodeProcess(self.process, ctypes.byref(code))
+        self.group.close()
         self.close()
         return code.value
