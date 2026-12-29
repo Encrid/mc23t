@@ -31,7 +31,7 @@ WRITER = r'''#ifndef __wasm__
 [[gnu::destructor]] static void %(p)swrite(void)
 {
     static char %(p)sline[C23_COUNTS_ROOM(%(length)du, %(slots)du)];
-    long long %(p)scounts[%(slots)d];
+    int64_t %(p)scounts[%(slots)d];
 
     for (unsigned %(p)si = 0; %(p)si < %(slots)du; %(p)si++)
         %(p)scounts[%(p)si] = %(p)s%(kept)s[%(p)si];

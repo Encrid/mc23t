@@ -63,9 +63,9 @@ rpath = []
 soname = []
 stack = "-Wl,--stack,16777216"
 errno = "-fmath-errno"
-runtime = ["{toolchain}/building/runtime/windows_x86_64_move.c", "{toolchain}/building/runtime/windows_x86_64_fill.c", "{toolchain}/building/runtime/windows_x86_64_compare.c", "{toolchain}/building/runtime/windows_x86_64_stack.c"]
+imports = ["{zig}", "dlltool", "-m", "i386:x86-64", "-d", "{toolchain}/building/runtime/windows_x86_64.def", "-l", "{work}.imports.a"]
+runtime = ["{toolchain}/building/runtime/windows_x86_64_move.c", "{toolchain}/building/runtime/windows_x86_64_fill.c", "{work}.imports.a"]
 guard = ["{toolchain}/building/runtime/windows_guard.c"]
-guard_libraries = ["-lbcryptprimitives"]
 
 [targets.x86_64-linux-gnu]
 runs_on = ["Linux", "x86_64"]
@@ -80,9 +80,9 @@ rpath = ["-Wl,-rpath,$ORIGIN"]
 soname = ["-Wl,-soname,{name}{library}"]
 stack = "-Wl,-z,stack-size=16777216"
 errno = "-fmath-errno"
+imports = []
 runtime = []
 guard = []
-guard_libraries = []
 
 [targets.aarch64-linux-gnu]
 runs_on = ["Linux", "aarch64"]
@@ -97,9 +97,9 @@ rpath = ["-Wl,-rpath,$ORIGIN"]
 soname = ["-Wl,-soname,{name}{library}"]
 stack = "-Wl,-z,stack-size=16777216"
 errno = "-fmath-errno"
+imports = []
 runtime = []
 guard = []
-guard_libraries = []
 
 [targets.aarch64-windows-gnu]
 runs_on = ["Windows", "ARM64"]
@@ -114,22 +114,23 @@ rpath = []
 soname = []
 stack = "-Wl,--stack,16777216"
 errno = "-fmath-errno"
+imports = []
 runtime = []
 guard = ["{toolchain}/building/runtime/windows_guard.c"]
-guard_libraries = ["-lbcryptprimitives"]
 
 [kinds.program]
 output = "{name}{exe}"
 each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{guard_libraries}", "{flags}", "{rpath}", "-o", "{output}", "{stack}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{flags}", "{rpath}", "-o", "{output}", "{stack}"] },
 ]
 
 [kinds.library]
 output = "{name}{library}"
 each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{pic}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{guard_libraries}", "{flags}", "-o", "{output}"] },
+    { run = ["{imports}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{flags}", "-o", "{output}"] },
 ]
 
 [kinds.archive]
@@ -190,80 +191,3 @@ verbs = ["accept", "add", "adjust", "allow", "apply", "avoid", "build", "bump", 
 headings = ["Change", "Reason", "Cases"]
 attribution = ["Generated with [", "Generated with Claude", "Co-Authored-By", "Claude-Session"]
 attribution_anywhere = ["claude.ai/code/", "claude.com/claude-code", "noreply@anthropic.com"]
-
-
-[[style.exception]]
-rule = "A2"
-path = "testing/runtime/counts.h"
-why = "The counts are long long, the type of the arrays that resource_leaks.py and code_rewriter.py write. int64_t is long on Linux, so its pointer is of a different type. A file descriptor is the int of the system."
-
-[[style.exception]]
-rule = "A2"
-path = "testing/runtime/branches.h"
-why = "The calls of Windows and of POSIX, and their constants, keep the types that the system gives them."
-
-[[style.exception]]
-rule = "A2"
-path = "testing/runtime/rows.h"
-why = "rows_run calls the function of the row of a test program, which has the form of main: int run(int count, char **words)."
-
-[[style.exception]]
-rule = "A2"
-path = "testing/runtime/sweep.h"
-why = "putenv is the function of POSIX, which returns an int."
-
-[[style.exception]]
-rule = "A2"
-path = "building/runtime/windows_x86_64*"
-why = "memset and memcmp have the types that ISO C gives them."
-
-[[style.exception]]
-rule = "A4"
-path = "building/runtime/windows_x86_64.h"
-why = "The words of the copies read memory of each alignment and each type, as memcpy must, and the calls of the system are imports of a DLL."
-
-[[style.exception]]
-rule = "A4"
-path = "building/runtime/windows_x86_64_[cfm]*.c"
-why = "With no clang::no_builtin, the compiler turns the loop of memcpy, memset or memcmp into a call of itself."
-
-[[style.exception]]
-rule = "A4"
-path = "building/runtime/windows_x86_64_stack.c"
-why = "___chkstk_ms has no frame and keeps each register, so the function is naked."
-
-[[style.exception]]
-rule = "A4"
-path = "building/runtime/windows_guard.[ch]"
-why = "The calls of the system are imports of a DLL, the guard is filled when the binary loads, and the function that fills it has no guard."
-
-[[style.exception]]
-rule = "G4"
-path = "building/runtime/windows_guard.[ch]"
-why = "__stack_chk_guard is the variable that the compiler reads in each function with a guard, and the guard gets its value when the binary loads."
-
-[[style.exception]]
-rule = "A5"
-path = "building/runtime/windows_x86_64_stack.c"
-why = "___chkstk_ms probes each page of the stack with the registers of its caller, which C cannot write."
-
-[[style.exception]]
-rule = "F7"
-path = "building/runtime/windows_x86_64.h"
-why = "The header declares memcpy, memmove, memset, memcmp and strlen of the C library, as ISO C declares them."
-
-[[style.exception]]
-rule = "F7"
-path = "testing/runtime/sweep.h:putenv"
-why = "putenv is the function of POSIX, which the header of the system declares only for some standards."
-
-[[style.exception]]
-rule = "F8"
-path = "building/runtime/windows_x86_64_[fms]*.c"
-why = "The copies of memory and the probe of the stack replace the C library, so they cannot call assert, which is in that library."
-
-[[style.exception]]
-rule = "V4"
-path = "testing/runtime/rows.h:rows_run"
-why = "rows_run is the loop of each test program of rows. Each program gives the function of its own row."
-

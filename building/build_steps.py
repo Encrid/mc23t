@@ -60,7 +60,9 @@ def do(step, values, unstamped):
     if 'run' in step and 'cwd' in step:
         run_in(step, values)
     elif 'run' in step:
-        run(shortened(sanitized(expanded(step['run'], values), values), values), values['root'])
+        argv = sanitized(expanded(step['run'], values), values)
+        if argv:
+            run(shortened(argv, values), values['root'])
     if 'section' in step and not unstamped:
         name = step['section'].encode('utf-8')
         content = leb(len(name)) + name + expand(step['text'], values).encode('utf-8')

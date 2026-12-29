@@ -98,14 +98,14 @@ The function of a new name calls its function as `(name)(a0, a1)`. Thus a macro 
 The probes of `branch_coverage.py` need no writer: `.toolchain/docs/branch_coverage.py.md`, *The hits*.
 
 A `[[gnu::destructor]]` writes one line for the file, at the exit of the program and at the close of a library.
-It copies the counts, and gives them to `c23_counts_keep` of `testing/runtime/counts.h`, which writes the line: `.toolchain/docs/counts.h.md`.
+It copies the counts, and gives them to `c23_counts_keep` of `testing/runtime/counts.h`, which writes the line.
 The writer includes `counts.h` by its full path, `RUNTIME`, so the build of the copy needs no flag.
 If `C23_LEAKS` is not set, it writes nothing. A wasm module gets no writer: `.toolchain/docs/resource_leaks.py.md`, *The count in a file*.
 
 ## The area
 
 `copy_area` writes `c23b_area.c` into the folder of the copies. A kind of wasm adds it to each module of a run, with the key `probed`: `.toolchain/docs/toolchain.toml.md`, *[kinds.\<kind\>]*.
-It defines `c23b_branches`, the area that a host reads, and `c23b_plan`, the plan of `fail` that a host writes: `.toolchain/docs/branches.h.md`, *The area*.
+It defines `c23b_branches`, the area that a host reads, and `c23b_plan`, the plan of `fail` that a host writes: `testing/runtime/branches.h`.
 The area holds the addresses of the sections `c23b` and `c23l`, which the linker gives as `__start_c23b`, `__stop_c23b`, `__start_c23l` and `__stop_c23l`.
 These 4 names are `[[gnu::weak]]`. Thus a module with no chunk in a section gets the address 0 for that section, and links.
 

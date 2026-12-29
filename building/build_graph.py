@@ -7,6 +7,8 @@ do not wait for each other at the same time.
 
 own_modules     The files of the tools that a step reads. Each is an input of
                 the step, so a change of a tool runs the step again.
+runtime_files   The sources that the toolchain gives a binary, and each header
+                beside them. They are compiled in the step that links.
 named_files     The files that a step names, and the files of Python that they
                 import. A file that a script opens by a path of its own is not
                 here, so its change runs no step again.
@@ -83,6 +85,11 @@ def filled_items(items, values):
     return out
 
 
+def runtime_files(mine):
+    found = [Path(one) for one in expanded(mine.get('runtime', []) + mine.get('guard', []), mine) if one.endswith('.c')]
+    return [path.as_posix() for one in found for path in [one, *sorted(one.parent.glob('*.h'))]]
+
+
 def named_files(steps, mine, root, out, given):
     found = []
     for step in steps:
@@ -122,7 +129,7 @@ def artifact_step(plan, index, makers, values, staging, memo):
              for path in ([] if missing else links)]
     args += [arg('folder', maker) for maker in inputs]
     read_files = [(root / source).as_posix() for source in mine['sources']]
-    read_files += expanded(mine.get('runtime', []) + mine.get('guard', []), mine)
+    read_files += runtime_files(mine)
     args += [arg('input', Path(root / item).as_posix()) for item in read_files]
     key = 'unlinked' if missing else 'steps'
     given = {item['value'] for item in args}

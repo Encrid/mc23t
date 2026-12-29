@@ -104,7 +104,7 @@ The file of the hits holds one byte for each branch of each file, in the order o
 
 The constructor of a file calls `c23_branches_keep` of `testing/runtime/branches.h` with its bytes, its first byte and its number of bytes.
 `c23_branches_keep` maps the file of the hits into memory, and sets the byte of each branch that the probes set before the constructor ran.
-Then the pointer of the probes points to the mapped part: `.toolchain/docs/branches.h.md`.
+Then the pointer of the probes points to the mapped part: `testing/runtime/branches.h`.
 A probe sets the byte of its branch to 1 only the first time that the branch is reached. After that, the probe only reads the byte.
 
 The system keeps the bytes of a mapped file when the program ends. Thus a branch stays, also when the program ends with `_Exit` or `abort`.
@@ -131,7 +131,7 @@ The tree of a wasm source comes from the command `dump` of its kind, with the fl
 - The end of the file has no constructor and includes no header.
 - The kind adds `c23b_area.c` of the tree to the module, and exports its address as the global `c23b_branches`: `.toolchain/docs/code_rewriter.py.md`, *The area*.
 
-At the end of each instance, a host of the module gives each chunk to `c23_branches_keep`: `.toolchain/docs/branches.h.md`, *A host of wasm modules*.
+At the end of each instance, a host of the module gives each chunk to `c23_branches_keep`: `testing/runtime/branches.h`.
 A module holds only the chunks of its own files, so its memory grows only with its own branches.
 
 ## Macros

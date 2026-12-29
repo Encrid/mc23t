@@ -27,7 +27,7 @@ Start from the question: what must never be wrong with nobody noticing? Each ans
 | A result that is kept and used again, for example a cache. | A thing that a rule of another part shows already. |
 
 A check that finds nothing to check fails, and does not pass. This holds for a test, a tool and a pattern of files.
-A rework of the tests starts from this list, and not from the tests that exist: 1 new row for each old one makes nothing smaller.
+A rework of the tests starts from this list, and not from the tests that exist. 1 new row for each old one makes nothing smaller.
 
 ## The method
 
@@ -127,7 +127,7 @@ A measure of time is no test. It has a budget and is told, in a run of its own.
 ## The branches
 
 A run on a build with probes lists each branch that no test reaches.
-A project chooses what the list does. In a library in C, each branch must run, and a branch that cannot run has an exception with its reason. In a game, the list is read by a person.
+A project chooses what the list does. In a library in C, each branch must run. A state that cannot occur has no branch: `require` or `assert` states it, F9 of `coding_style_c.md`. In a game, the list is read by a person.
 
 - For a branch in the list, find the inputs that reach it, and make a generator draw them.
 - If no input can reach it, remove it.

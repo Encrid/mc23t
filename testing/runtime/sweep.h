@@ -3,6 +3,38 @@
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
+
+/*
+===============================================================================
+
+sweep.h lets a test program refuse the calls of its code one after the other,
+in 1 run. The first turn refuses the first call of a function, the second turn
+the second one:
+
+    uint32_t at = 0;
+
+    do {
+        at++;
+        sweep_refuse("malloc", at);
+        run_the_code();
+    } while (sweep_is_refused());
+
+The loop ends when the code makes fewer calls than at. Then no call failed.
+
+The plan is a variable of the environment, because the environment reaches
+each shared library of the program. So a wasm module cannot have a sweep. No
+other thread may run the code while the plan changes.
+
+sweep_put           putenv keeps the text that it gets, and copies nothing.
+sweep_plan          Starts a turn, in which each call of the text fails. The
+                    text is <function>=<number>, with a space between 2 of
+                    them. An empty text refuses nothing. The number of the
+                    turn is in 1 source file, so only 1 file may call it.
+sweep_refuse        Starts a turn for 1 function.
+sweep_is_refused    The layer of failing_calls.py writes told=1 into the plan.
+
+===============================================================================
+*/
 #ifndef SWEEP_H
     #define SWEEP_H
 
@@ -12,9 +44,13 @@
     #include <stdlib.h>
     #include <string.h>
 
-    #ifndef _WIN32
+    #ifdef _WIN32
 
-int putenv(char *text);
+int32_t sweep_put(char *text) __asm__("_putenv");
+
+    #else
+
+int32_t sweep_put(char *text) __asm__("putenv");
 
     #endif
 
@@ -27,11 +63,7 @@ static inline void sweep_plan(const char *calls)
     turn++;
     (void)snprintf(plan, sizeof(plan), "C23_FAIL= turn=%u %s told=0", turn,
         calls);
-    #ifdef _WIN32
-    _putenv(plan);
-    #else
-    putenv(plan);
-    #endif
+    (void)sweep_put(plan);
 }
 
 static inline void sweep_refuse(const char *call, uint32_t at)

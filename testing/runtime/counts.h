@@ -3,12 +3,34 @@
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
+
+/*
+===============================================================================
+
+counts.h writes the counts of 1 file of the code into the file of the leaks of
+a case. test --leaks puts it into the code, and a host of wasm modules calls it
+for each chunk of counts.
+
+C23_COUNTS_ROOM         The size of the line, for the length of the path and
+                        the number of counts. A count has 20 characters at
+                        most.
+c23_counts_put_number   It gives the place after the number.
+c23_counts_append       It gives false, and writes nothing, if C23_LEAKS is
+                        not set. The line goes out with 1 write, so programs
+                        that end at the same time do not mix their lines. An
+                        append of Windows is a seek and a write. So there it
+                        waits until no other program holds the file.
+c23_counts_keep         The line is the path, then each count after a space.
+
+===============================================================================
+*/
 #ifndef C23_COUNTS_H
     #define C23_COUNTS_H
 
     #include <assert.h>
     #include <fcntl.h>
     #include <stddef.h>
+    #include <stdint.h>
     #include <stdlib.h>
     #include <string.h>
 
@@ -24,11 +46,10 @@
     #define C23_COUNTS_ROOM(length, slots) ((length) + 2 + 22 * (slots))
 
 [[nodiscard]] static inline size_t c23_counts_put_number(char *line, size_t at,
-    long long n)
+    int64_t n)
 {
     char digits[24];
-    unsigned long long left = n < 0 ? 0ull - (unsigned long long)n
-        : (unsigned long long)n;
+    uint64_t left = n < 0 ? 0ull - (uint64_t)n : (uint64_t)n;
     size_t count = 0;
 
     assert(line != nullptr);
@@ -49,7 +70,7 @@
     size_t length)
 {
     const char *path = getenv("C23_LEAKS");
-    int fd = -1;
+    int32_t fd = -1;
     bool written;
 
     assert(line != nullptr);
@@ -61,7 +82,7 @@
     while (fd < 0 && errno == EACCES);
     if (fd < 0)
         return (false);
-    written = _write(fd, line, (unsigned)length) == (int)length;
+    written = _write(fd, line, (uint32_t)length) == (int32_t)length;
     _close(fd);
     return (written);
 }
@@ -72,7 +93,7 @@
     size_t length)
 {
     const char *path = getenv("C23_LEAKS");
-    int fd = path ? open(path, O_WRONLY | O_CREAT | O_APPEND, 0644) : -1;
+    int32_t fd = path ? open(path, O_WRONLY | O_CREAT | O_APPEND, 0644) : -1;
     bool written;
 
     if (fd < 0)
@@ -85,7 +106,7 @@
     #endif
 
 [[nodiscard]] static inline bool c23_counts_keep(char *line, const char *path,
-    const long long *counts, size_t slots)
+    const int64_t *counts, size_t slots)
 {
     size_t at = strlen(path);
 

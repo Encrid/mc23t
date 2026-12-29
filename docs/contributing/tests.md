@@ -308,7 +308,7 @@ rows = [
 - `test` runs the copies of a table at the same time, as it does for a case: *Run the tests*. Each copy has a folder of its own, and a row must pass in each copy. The run in the reverse order has one copy.
 
 `test` writes one line for each row, as for a case: `<row>: <verdict>`. It counts each row as a case.
-A test program that reads its arguments becomes a program of a table with `rows.h`: `.toolchain/docs/rows.h.md`.
+A test program that reads its arguments becomes a program of a table with `testing/runtime/rows.h`.
 `-k` chooses the rows whose name contains its text. `test` then gives only their inputs to the command.
 
 ### The masks of a table
@@ -652,7 +652,7 @@ do {
 - `test --leaks` counts the whole run. Thus the code gives back what it took in each turn.
 
 Use a sweep for the calls that fail for one reason, such as no memory. Use `fail` for one call whose failure is a behavior of its own.
-`.toolchain/docs/sweep.h.md` tells how a sweep works.
+`testing/runtime/sweep.h` tells how a sweep works.
 
 ## A hold
 

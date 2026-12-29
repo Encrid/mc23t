@@ -48,7 +48,7 @@ class Source:
         self.lines = text.split('\n')
         self.comments = []
         self.code = self.silenced()
-        self.found = []
+        self.found, self.public = [], ()
 
     def silenced(self):
         out = []

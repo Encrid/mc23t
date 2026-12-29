@@ -46,7 +46,7 @@ It also stops where `signed` of `code_rewriter.py` stops: `.toolchain/docs/code_
 
 ## The turn
 
-A test program can change the calls that fail during its run: `.toolchain/docs/sweep.h.md`.
+A test program can change the calls that fail during its run: `testing/runtime/sweep.h`.
 For that, `C23_FAIL` can hold a space, then `turn=<number>`. With no turn, the turn is 0.
 
 At each call of a listed function, the layer reads the turn.
@@ -79,8 +79,8 @@ If the releases never reach `<times>`, the case waits until its timeout, and fai
 A wasm module has no environment. Thus under `__wasm__` the layer reads its plan from the area of the module: `.toolchain/docs/code_rewriter.py.md`, *The area*.
 wasm-ld calls the constructors at the start of each export of a module with no entry. Thus under `__wasm__` the function that reads the numbers is not a constructor.
 
-- The plan holds the value of `C23_FAIL`, a byte 0, the value of `C23_FAIL_PART`, and a byte 0: `.toolchain/docs/branches.h.md`, *The plan*.
-- The host of the module writes the plan before `init`: `.toolchain/docs/branches.h.md`, *A host of wasm modules*.
+- The plan holds the value of `C23_FAIL`, a byte 0, the value of `C23_FAIL_PART`, and a byte 0: `testing/runtime/branches.h`.
+- The host of the module writes the plan before `init`: `testing/runtime/branches.h`.
 - With no plan, the area holds only bytes 0. Thus no call fails. A wasm source can call a listed function, such as `malloc`, also with a host that writes no plan.
 - The layer reads the plan at the first call of a listed function, and at each new turn.
 - It reads the texts with loops of its own, and includes no header but `stddef.h`. Thus it needs no library of C.
@@ -121,7 +121,7 @@ A loaded call that no case states calls its function as always.
 - A listed function that no file of `src` calls never fails. Thus a case can state the functions of each system, for example `CreateThread` and `pthread_create`.
 - A call of a wasm module fails only with a host that writes the plan into the area of the module.
 - A wasm module cannot run a sweep. The layer writes ` told=1` only into the plan in the memory of the module.
-  The steps of the host do not read the plan back: `.toolchain/docs/branches.h.md`, *The steps of the host*. Thus `.toolchain/docs/sweep.h.md` cannot see a failed call.
+  The steps of the host do not read the plan back: `testing/runtime/branches.h`. Thus `testing/runtime/sweep.h` cannot see a failed call.
 
 ## Functions
 

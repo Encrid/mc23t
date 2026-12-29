@@ -139,7 +139,7 @@ Keep 1 array of rows, and not 1 array for each field.
 
 Reason: a `Span` is a view with no copy, and a test can make one from any array.
 In the table above, 1 array for each field is not faster than small rows when the loop reads all the fields.
-It wins when the loop reads few of the fields, or uses the wide vector instructions. Then an exception holds the measure.
+It wins when the loop reads few of the fields, or uses the wide vector instructions. Then the header of the file gives the measure of both forms.
 Check: a person.
 
 ### D6 - The reference to a row
@@ -254,7 +254,8 @@ for ( int at = table.Rows.Length - 1; at >= 0; at-- )
 
 A function that runs in each frame takes no memory.
 Thus it has no new object, no new array, no collection, no LINQ, and no function that keeps a variable.
-A function that such a function calls obeys the rule too. Take the memory at the start. The framework takes more memory when its data grows: each such function is an exception with a measure.
+A function that such a function calls obeys the rule too. Take the memory at the start.
+Only a function whose name starts with `Make` or `Grow` takes memory. It runs when an object is new or when a table is full, and never for each object of each frame.
 
 Reason: the collector stops the game to free this memory.
 Check: `csharp.calls`. It does not see the memory that a library or a text takes.
@@ -262,7 +263,7 @@ Check: `csharp.calls`. It does not see the memory that a library or a text takes
 ### D14 - The threads
 
 The code runs on 1 thread. The framework can give 2 ways to other threads. The first is 1 long job, from 1 step to the next. The second gives the rows of a walk to several threads.
-Each use of them needs a measure. Each other thread needs an exception with a measure in its reason.
+Each use of them needs a measure, in the header of the file. Only the framework starts a thread.
 
 Reason: with 100 objects, threads were 15 times slower than 1 thread. They were faster from 10000 objects.
 Check: `csharp.style` finds the start of a thread.
@@ -278,7 +279,7 @@ Check: S1.
 
 ### D16 - No base of our own
 
-No member is `virtual` or `abstract`, and each class is `sealed`. A class that wraps a base of an engine is the only exception, and has no such member.
+No member is `virtual` or `abstract`, and each class is `sealed`. A class can wrap a base of an engine, and has no such member of its own.
 
 Reason: a call then always names the code that runs. Different kinds of object are different tables.
 Check: `csharp.style`.
@@ -536,15 +537,13 @@ The decisions `Changed` and `Rejected` give the reason.
 ## The other analyzers
 
 `csharp.analyze` also reports each rule `CA` of the .NET SDK, and the rules `IDE` that the settings of the toolchain name.
-The settings also name each rule that is off, with its reason. No rule is off in any other place.
+The settings of the toolchain also name each rule that is off, with its reason. No rule is off in any other place, and no project adds one.
 
-## Exceptions
+## No exception
 
-A file can break a rule only if an exception names the rule and the file, and gives a full and correct reason.
-A good reason looks at the long term: clean code, easy reading, or a speed that you measured.
-The settings of the project hold the exceptions. Each one has the rule, the path of the file, with the name of a function if it is for 1 function, and the reason.
-
-The check refuses an exception that excuses no fault. Thus no exception stays after its reason goes.
+No file can break a rule, and no setting can excuse a file.
+If a rule does not fit a place, look for the case that the rule misses. The rule then states that case, for each project, and the check knows it.
+If only that place has it, the code changes.
 
 ## Attribution
 

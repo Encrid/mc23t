@@ -104,18 +104,25 @@ There are 4 targets: Linux and Windows, each on x86_64 and on aarch64. Each proj
 | `soname` | The flags that give a shared library its name, without its folder. |
 | `stack` | The flag of the linker for the size of the stack. |
 | `errno` | The flag that tells if a function of the math library sets `errno`. |
-| `runtime` | The sources that each shared library of the target adds to its own: `.toolchain/docs/windows_x86_64.h.md`. Only `x86_64-windows-gnu` has them. Each other target states an empty list. |
-| `guard` | The sources that give each program and each shared library of the target its guard of the stack: `.toolchain/docs/windows_guard.c.md`. Only the 2 targets of Windows have them. Each other target states an empty list. |
-| `guard_libraries` | The libraries of the system that `guard` imports from. Only the 2 targets of Windows have them. |
+| `imports` | The command that makes a library of imports for the shared libraries of the target. Only `x86_64-windows-gnu` has one. |
+| `runtime` | The files that each shared library of the target links before the library of the compiler. |
+| `guard` | The sources that give each program and each shared library its guard of the stack. Only the 2 targets of Windows have them. |
 
-`.toolchain/docs/windows_x86_64.h.md`, *Why*, tells why only `x86_64-windows-gnu` needs a runtime.
+On `x86_64-windows-gnu`, the start of a shared library needs 6 functions of memory and of the stack.
+The library of the compiler has them in 1 object of 225 functions.
+So each shared library took about 60 KB of code that it does not use.
+`ntdll.dll` is in each process and has these functions. `building/runtime/windows_x86_64.def` names them, and `zig dlltool` makes the library of imports.
+
+Up to 64 bytes, a call of `ntdll.dll` is slower than a copy in the library. So `windows_x86_64_move.c` and `windows_x86_64_fill.c` do the short copies.
+
+A library that needs another function of the compiler, for example a division of 128 bits, still takes the whole object.
 
 ## [kinds.\<kind\>]
 
 | Kind | Output | Steps |
 | --- | --- | --- |
 | `program` | `{name}{exe}` | `each`: `zig cc -c` compiles one source. Then `zig cc` links the objects with the files of `link`, and compiles `guard`. |
-| `library` | `{name}{library}` | `each`: `zig cc -c` compiles one source, with `{pic}`. Then `zig cc -shared` links the objects, and compiles `runtime` and `guard`, into a shared library. A program gets no `runtime`. |
+| `library` | `{name}{library}` | `each`: `zig cc -c` compiles one source, with `{pic}`. Then `zig cc -shared` links the objects, links `runtime` and compiles `guard`, into a shared library. The first step makes `imports`. A program gets no `runtime`. |
 | `archive` | `{name}.a` | `each`: `zig cc -c` compiles one source. Then `zig build-lib -static` puts the objects into a static library, with `{strip}`. Without `-fstrip`, zig asks the compiler for CodeView, and each object of a Windows archive holds its own path. |
 
 Each step `each` passes `-MD -MF {deps}`, so zig knows the headers of each source.

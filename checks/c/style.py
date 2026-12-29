@@ -21,6 +21,8 @@ RULES = ('O1', 'O2', 'O3', 'O4', 'G2', 'G3', 'G4', 'G5', 'F1', 'F2', 'F3', 'F4',
          'A5', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', *OLDER)
 ELSEWHERE = ('G1', 'C4', 'A6', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
 CHECKED = re.compile(r'[a-z]+(?:-[A-Za-z0-9_.]+)+\Z')
+OUTSIDE = re.compile(r'\bextern\b[^;(]*?\b([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?:__asm__\s*\([^)]*\)\s*)?;')
+PROTOTYPE = re.compile(r'\A\s*(?!typedef\b|static_assert\b)[^(={]*?\b([A-Za-z_]\w*)\s*\(')
 
 
 def check_layout(src, functions):
@@ -49,8 +51,9 @@ def check_file(src, functions):
     check_includes(src)
 
 
-def file_faults(path, text, declared, limits, types):
+def file_faults(path, text, declared, limits, types, public):
     src = Source(path, text, limits, types)
+    src.public = public
     types.update(TYPED_POINTER.findall(src.code))
     functions, statements = file_scope(src)
     check_lines(src)
@@ -63,27 +66,37 @@ def file_faults(path, text, declared, limits, types):
     return src.found
 
 
+def prototyped(src):
+    for begun, end in file_scope(src)[1]:
+        named = PROTOTYPE.search(re.sub(r'\[\[[^\]]*\]\]', '', src.code[begun:end]))
+        if named:
+            yield named.group(1)
+
+
 def prototypes(root, paths):
-    names, types = set(), set()
+    names, types, public = set(), set(), set()
     for path in paths:
         if path.endswith('.h'):
             src = Source(path, (root / path).read_text(encoding='utf-8'))
             names.update(re.findall(r'\b([A-Za-z_]\w*)\s*\(', src.code))
             types.update(TYPED_POINTER.findall(src.code))
-            names.update(re.findall(r'\bextern\b[^;(]*?\b([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;', src.code))
-    return names, types
+            names.update(OUTSIDE.findall(src.code))
+            if path.startswith('include/'):
+                public.update(prototyped(src))
+    return names, types, public
 
 
 def main():
     root = arguments().root
     config = config_of(root)
     paths = c_files(root)
-    declared, types = prototypes(root, paths)
+    declared, types, public = prototypes(root, paths)
     listed, faults = check_exceptions.listed(style_exceptions(check_exceptions.entries_of(config, 'style', root)),
                                              'style', RULES)
     found = []
     for path in paths:
-        found += file_faults(path, (root / path).read_text(encoding='utf-8'), declared, config['style'], types)
+        found += file_faults(path, (root / path).read_text(encoding='utf-8'), declared, config['style'], types,
+                             public)
     found.sort(key=lambda fault: fault[:4])
     kept = ['%s:%d: %s %s' % (path, line, rule, what) for path, line, rule, what, function in found
             if not check_exceptions.excused(listed, rule, path, function)]

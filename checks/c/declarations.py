@@ -156,7 +156,7 @@ def check_parameters(src, line, params, name, foreign=False):
         words = re.findall(r'[A-Za-z_]\w*', piece)
         own = pointer.group(1) if pointer else words[-1] if len(words) > 1 else None
         kind = [word for word in words if word not in ('const', 'volatile')][:1]
-        if not foreign and (pointer or (kind and kind[0] in src.function_types)):
+        if not foreign and name not in src.public and (pointer or (kind and kind[0] in src.function_types)):
             src.say('V4', line, "the parameter '%s' is a pointer to a function" % own, name)
         if own and not SNAKE.match(own) and own not in KEYWORDS:
             src.say('V1', line, "the parameter '%s' is not in snake_case" % own, name)

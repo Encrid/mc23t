@@ -6,6 +6,10 @@ from pathlib import Path
 
 from syntax.c.c_source import UPPER, closing
 
+DEFINE = re.compile(r'\s*#\s*define\s+(\w+)(\(?)\s*(.*)')
+TYPES = re.compile(r'typedef (?:struct|union|enum) \w+(?: ?: ?\w+)? __VA_ARGS__ \w+')
+DESCRIBES = re.compile(r'static const(?:expr)? char \w+##\w+\[\] =(?: (?:#\w+|"[^"]*"|[A-Z]\w*\(\w+\)))+')
+
 
 def check_text_macro(src, first, last, name):
     lines = [src.directives[n].rstrip().removesuffix('\\').rstrip() for n in range(first, last + 1)]
@@ -23,15 +27,38 @@ def is_type(text):
         and not re.search(r'\)\s*\{', text)
 
 
-def check_define(src, n, define):
-    name, takes, body = define.groups()
+def macro_text(src, n, body):
     more = n
     while src.directives[more].rstrip().endswith('\\') and more + 1 in src.directives:
         more += 1
         body += ' ' + src.directives[more]
+    return more, body
+
+
+def described(src):
+    if not src.path.startswith('include/'):
+        return set()
+    texts = {}
+    for n, line in src.directives.items():
+        define = DEFINE.match(line)
+        if define and define.group(2):
+            body = macro_text(src, n, define.group(3))[1]
+            texts[define.group(1)] = ' '.join(body.replace('\\', ' ').partition(')')[2].split())
+    types = {name.removesuffix('_TYPE') for name, text in texts.items() if TYPES.fullmatch(text)
+             and name.endswith('_TYPE')}
+    pairs = {name for name, text in texts.items() if DESCRIBES.fullmatch(text)
+             and name.partition('_DESC')[0] in types and '_DESC' in name}
+    whole = {name for name, text in texts.items() if text == '#__VA_ARGS__'}
+    return pairs | (whole if pairs else set()) | {name + '_TYPE' for name in types if name + '_DESC' in pairs}
+
+
+def check_define(src, n, define, pairs):
+    name, takes, body = define.groups()
+    more, body = macro_text(src, n, body)
     if not UPPER.match(name):
         src.say('V1', n, "the macro '%s' is not in UPPER_CASE" % name)
-    check_operators(src, n, name, body)
+    if name not in pairs:
+        check_operators(src, n, name, body)
     if not takes and (re.match(r'[-+(]*(?:\d|"|\')', body.strip()) or UPPER.fullmatch(body.strip())):
         src.say('H3', n, "the macro '%s' is a constant" % name)
     whole = ' '.join(body.replace('\\', ' ').split())
@@ -46,7 +73,7 @@ def check_define(src, n, define):
 
 
 def check_directives(src):
-    depth = 0
+    depth, pairs = 0, described(src)
     for n in sorted(src.directives):
         line = src.directives[n]
         word = re.match(r'\s*#\s*(\w+)', line)
@@ -60,9 +87,11 @@ def check_directives(src):
             depth += 1
         if word.group(1) == 'undef':
             src.say('H5', n, '#undef')
-        define = re.match(r'\s*#\s*define\s+(\w+)(\(?)\s*(.*)', line)
+        if word.group(1) == 'pragma' and re.search(r'\bdiagnostic\b', line):
+            src.say('A4', n, 'a #pragma turns a warning off')
+        define = DEFINE.match(line)
         if define:
-            check_define(src, n, define)
+            check_define(src, n, define, pairs)
 
 
 def check_guard(src):

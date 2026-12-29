@@ -110,10 +110,13 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `check_parameters(src, line, params, name, foreign)` | Checks the parameters of a function: F5, V1 and V4. With `foreign`, the declaration names a symbol of the system, and the check does not count the parameters. |
 | `check_function(src, f)` | Checks the body of a function: F2, F4, F5, F8, L1, L2, L4, L5, L6, V1, V4, C1, C2, C3 and C5. |
 | `file_faults(path, text, declared, limits, types)` | Gives the faults of one file. `declared` holds the names that the headers of the project declare, `limits` the table `[style]`, and `types` the names of the pointers to a function. |
-| `prototypes(root, paths)` | Gives the names that the headers of the project declare, and the name of each `typedef` of a pointer to a function. |
+| `prototyped(src)` | Gives the names of the functions that a header declares. |
+| `prototypes(root, paths)` | Gives the names that the headers declare, the types of a pointer to a function, and the functions of `include/`. |
 | `main()` | Reads the options, checks the files, and writes the faults. |
 | `check_layout(src, functions)` | Checks the rules F6, O3 and G2 of a file. |
-| `check_define(src, n, define)` | Checks a macro: the rules V1, H5, H3 and H1. |
+| `macro_text(src, n, body)` | Gives the last line of a macro, and its whole text. |
+| `described(src)` | Gives the macros of a public header that make a type and its description: H5. |
+| `check_define(src, n, define, pairs)` | Checks a macro: the rules V1, H5, H3 and H1. |
 | `check_directives(src)` | Checks the indentation of each directive, `#undef`, and each macro. |
 | `check_older(src)` | Checks each older spelling of C: the rules N1 to N13. |
 | `check_guard(src)` | Checks the include guard of a header: the rule H2. |

@@ -3,12 +3,69 @@
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
+
+/*
+===============================================================================
+
+branches.h writes the branches that a program reached into the file that
+C23_BRANCHES names. The probes of test --branches add it to each file, and a
+host of wasm modules includes it. The file is mapped, so a branch stays also
+after abort. A program calls it from 1 thread at a time.
+
+The calls of Windows have names of their own here, so that windows.h and io.h
+bring no name into a file with probes.
+
+C23_BRANCHES_READ_WRITE       _O_RDWR and _O_BINARY.
+c23_branches_file_t           Each file with probes has its own mapping.
+c23_branches_get_file         It maps the file once, and tries no second time.
+c23_branches_keep             It sets a byte of the file, from start on, for
+                              each byte that is not 0. If the range passes the
+                              end of the file, it gives nullptr. So a host can
+                              give it the bytes of a module it does not trust.
+
+What a host of wasm modules does:
+
+A wasm module has no file and no environment. So a module of a test build keeps
+its results in an area of its memory. The constant global c23b_branches is the
+address of the area in the exported memory. The host runs no code of the module
+to read it. A module of a normal build has no such global.
+
+The area is 7 words of 4 bytes, the low byte first:
+
+    version         1. For another version the host does nothing.
+    branches        The first chunk of branches, or 0.
+    branches_end    The end of the last one, or 0.
+    counts          The first chunk of counts, or 0.
+    counts_end      The end of the last one, or 0.
+    plan            The place for the calls that must fail.
+    room            Its size in bytes.
+
+A chunk of branches starts at a multiple of 4. It is the word bits, the word
+start, then as many bytes as bits tells. A chunk of counts starts at a multiple
+of 8. It is the word slots, the word length, then as many signed integers of 8
+bytes as slots tells. The path of length bytes and a byte 0 follow. A word 0 in
+the place of a chunk is padding of the linker, and the next word can be the
+chunk.
+
+1. After the start of an instance and before its init, the host writes the
+   plan. It is the value of C23_FAIL and a byte 0, then the value of
+   C23_FAIL_PART and a byte 0. If they are larger than room, the host writes
+   nothing and tells it.
+2. Before the memory of an instance goes, the host gives each chunk to
+   c23_branches_keep or c23_counts_keep. It does so also after a trap and at a
+   reload.
+3. The host checks each address and each size against the size of the memory.
+   It stops to read the area at the first one that is outside.
+
+===============================================================================
+*/
 #ifndef C23_BRANCHES_H
     #define C23_BRANCHES_H
 
     #include <assert.h>
     #include <stdatomic.h>
     #include <stddef.h>
+    #include <stdint.h>
     #include <stdlib.h>
 
     #ifndef _WIN32
@@ -19,20 +76,21 @@
 
     #ifdef _WIN32
 
-int c23_branches_open(const char *path, int flags, ...) __asm__("_open");
-long long c23_branches_get_length(int fd) __asm__("_filelengthi64");
-long long c23_branches_get_handle(int fd) __asm__("_get_osfhandle");
-int c23_branches_close(int fd) __asm__("_close");
+int32_t c23_branches_open(const char *path, int32_t flags, ...)
+    __asm__("_open");
+int64_t c23_branches_get_length(int32_t fd) __asm__("_filelengthi64");
+int64_t c23_branches_get_handle(int32_t fd) __asm__("_get_osfhandle");
+int32_t c23_branches_close(int32_t fd) __asm__("_close");
 
-static constexpr int C23_BRANCHES_READ_WRITE = 0x8002;
-static constexpr unsigned long C23_BRANCHES_PAGE_READ_WRITE = 4ul;
-static constexpr unsigned long C23_BRANCHES_MAP_WRITE = 2ul;
+static constexpr int32_t C23_BRANCHES_READ_WRITE = 0x8002;
+static constexpr uint32_t C23_BRANCHES_PAGE_READ_WRITE = 4u;
+static constexpr uint32_t C23_BRANCHES_MAP_WRITE = 2u;
 
 void *c23_branches_create_mapping(void *file, void *security,
-    unsigned long protect, unsigned long size_high, unsigned long size_low,
+    uint32_t protect, uint32_t size_high, uint32_t size_low,
     const char *name) __asm__("CreateFileMappingA");
-void *c23_branches_map_view(void *mapping, unsigned long access,
-    unsigned long offset_high, unsigned long offset_low, size_t size)
+void *c23_branches_map_view(void *mapping, uint32_t access,
+    uint32_t offset_high, uint32_t offset_low, size_t size)
     __asm__("MapViewOfFile");
     #endif
 
@@ -46,21 +104,21 @@ typedef struct {
 [[nodiscard]] static inline atomic_uchar *c23_branches_map(const char *path,
     size_t *size)
 {
-    int fd = c23_branches_open(path, C23_BRANCHES_READ_WRITE);
-    long long length = fd < 0 ? 0 : c23_branches_get_length(fd);
+    int32_t fd = c23_branches_open(path, C23_BRANCHES_READ_WRITE);
+    int64_t length = fd < 0 ? 0 : c23_branches_get_length(fd);
     void *mapping = nullptr;
 
     assert(size != nullptr);
     if (length > 0)
         mapping = c23_branches_create_mapping(
             (void *)c23_branches_get_handle(fd), nullptr,
-            C23_BRANCHES_PAGE_READ_WRITE, 0ul, 0ul, nullptr);
+            C23_BRANCHES_PAGE_READ_WRITE, 0u, 0u, nullptr);
     if (fd >= 0)
         (void)c23_branches_close(fd);
     *size = length > 0 ? (size_t)length : 0;
     if (!mapping)
         return (nullptr);
-    return (c23_branches_map_view(mapping, C23_BRANCHES_MAP_WRITE, 0ul, 0ul,
+    return (c23_branches_map_view(mapping, C23_BRANCHES_MAP_WRITE, 0u, 0u,
         0));
 }
 
@@ -69,7 +127,7 @@ typedef struct {
 [[nodiscard]] static inline atomic_uchar *c23_branches_map(const char *path,
     size_t *size)
 {
-    int fd = open(path, O_RDWR);
+    int32_t fd = open(path, O_RDWR);
     off_t length = fd < 0 ? 0 : lseek(fd, 0, SEEK_END);
     void *all = MAP_FAILED;
 

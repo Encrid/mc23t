@@ -93,10 +93,10 @@ At the end of the file, the count writes these parts:
 
 Each program writes one line `<path> <counts>` for each file into the file of the variable `C23_LEAKS`.
 The line has a count for each kind, in the order of `counted_effects`, and then the count of the calls of `realloc` with 0 bytes.
-`c23_counts_keep` of `testing/runtime/counts.h` writes the line: `.toolchain/docs/counts.h.md`.
+`c23_counts_keep` of `testing/runtime/counts.h` writes the line.
 
 Under `__wasm__`, the counts are in a chunk in the section `c23l`, with their number and the path of the file.
-The file has no writer. The host of the module writes the line of each chunk at the end of each instance: `.toolchain/docs/branches.h.md`, *A host of wasm modules*.
+The file has no writer. The host of the module writes the line of each chunk at the end of each instance: `testing/runtime/branches.h`.
 `c23b_l_held` reads the bytes with a loop, so the count needs no library of C.
 
 `counted` stops if a counted function does not fit its kind:
