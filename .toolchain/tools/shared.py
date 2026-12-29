@@ -281,6 +281,18 @@ def files(root, patterns):
     return list(dict.fromkeys(found))
 
 
+def own_places(root, patterns):
+    tests = '.toolchain/tests/'
+
+    def held(pattern):
+        return any('__pycache__' not in path.split('/') for path in files(root, [pattern]))
+    if HERE != Path(root).resolve():
+        return
+    for pattern in patterns:
+        if not held(pattern) and (not pattern.startswith(tests) or held(tests + '**/*')):
+            die('%s names no file of the toolchain, so nothing checks it' % pattern)
+
+
 def status(code):
     return '%d (0x%08X)' % (code, code & 0xFFFFFFFF)
 

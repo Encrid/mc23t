@@ -122,6 +122,7 @@ def main():
     names = refused_names(args, settings)
     code = [path for path in paths if path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))]
     legal = notice()
+    shared.own_places(root, ['.toolchain/tests/cases/**/*.toml'])
     cases = case_files(root, settings)
     found = sorted([(path, n, what) for path in paths
                     for n, what in faults(path, (root / path).read_bytes(), legal, path in unicode)]

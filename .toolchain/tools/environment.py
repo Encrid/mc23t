@@ -5,7 +5,7 @@ import re
 import subprocess
 import tomllib
 
-from shared import arguments, config_of, die, files, ignored, repository, report
+from shared import arguments, config_of, die, files, ignored, own_places, repository, report
 
 OWN = '.toolchain/env_exempt.toml'
 OWN_TESTS = '.toolchain/tests/'
@@ -157,6 +157,7 @@ def main():
     cases = settings.get('test', {}).get('cases', 'tests/cases').rstrip('/')
     patterns = {'sources': SOURCES, 'drivers': DRIVERS, 'runtime': RUNTIME, 'tools': TOOLS, 'own_cases': OWN_CASES,
                 'cases': [cases + '/**/*.toml'] + CASES}
+    own_places(root, [*RUNTIME, *TOOLS, OWN_CASES[0], OWN_CASES[2]])
     listed = tracked_names(root)
     groups = {name: tracked_texts(root, one, listed) for name, one in patterns.items()}
     lists = ((OWN, list_of(root, OWN)), (where, list_of(root, where)))

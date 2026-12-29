@@ -96,3 +96,20 @@ rows = [
     { name = "the files of git can have names with each character", in = "walk", claims = { matches = ["the walk: [0-9]+ seeds, 0 fail", "the reach of build: [1-9][0-9]*", "the reach of git: [1-9][0-9]*", "the reach of every: [1-9][0-9]*", "the reach of machine: [1-9][0-9]*", "the reach of other: [1-9][0-9]*", "the reach of walk: [1-9][0-9]*"] }, false = "walk git-names" },
     { name = "the configuration of the toolchain keeps each target of the toolchain", in = "walk", claims = { matches = ["the walk: [0-9]+ seeds, 0 fail", "the reach of build: [1-9][0-9]*", "the reach of every: [1-9][0-9]*", "the reach of machine: [1-9][0-9]*", "the reach of other: [1-9][0-9]*", "the reach of walk: [1-9][0-9]*"] }, false = "walk every-targets" },
 ]
+
+[[case]]
+name = "for each place of the files of the toolchain, a check whose pattern names no file stops in the repository of the toolchain"
+run = ["{python}", "{root}/.toolchain/tests/data/shared/places.py", "{root}", "{seeds}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true }
+rows = [
+    { name = "python_style.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of python_style: [1-9]"] }, false = "no-python-style" },
+    { name = "content.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of content: [1-9]"] }, false = "no-content" },
+    { name = "environment.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of environment: [1-9]"] }, false = "no-environment" },
+    { name = "scope.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of scope: [1-9]"] }, false = "no-scope" },
+    { name = "reasons.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of reasons: [1-9]"] }, false = "no-reasons" },
+    { name = "test.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of test: [1-9]"] }, false = "no-test" },
+    { name = "a project that other tools check needs no file of the toolchain", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a project with other tools: [1-9]"] }, false = "each-root" },
+    { name = "a copy of the tools with no tests needs none of their files", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a copy with no tests: [1-9]"] }, false = "each-copy" },
+    { name = "a folder with only __pycache__ holds no file of the toolchain", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a folder with only __pycache__: [1-9]"] }, false = "any-file" },
+]
