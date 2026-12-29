@@ -40,6 +40,7 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*. In t
 | A row with no reason, with no `[test] no_reason`. | `<file>: the row <name> is written by hand with no reason: make it a rule, or state its kind: message, format, wire, code, whole` |
 | A rule with no claim of its inputs, with no `[test] no_inputs`. | `<file>: the row <name> is a rule that does not claim its inputs: write inputs = true in its claims` |
 | A number that is no whole number of 1 or more. | `[test] <key> is <value>, and it is a whole number of 1 or more: at 0, remove the key` |
+| A row of a case with `seeds` whose `line`, `has`, `matches` or `order` holds a number of seeds, as in `2 seeds, 0 fail`. `0 seeds` is no such number. | `<file>: the row <name> claims the number of its seeds, so --seeds cannot add seeds: write the number as [0-9]+ in matches` |
 | More rows than the number. | `<rows>, and [test] <key> states <m>: <more>. The largest files: <files>` |
 | Fewer rows than the number. | `<rows>, and [test] <key> states <m>: write <n>. The largest files: <files>` |
 | No such row, and the number is still there. | `<rows>, and [test] <key> states <m>: remove the key` |
@@ -66,6 +67,7 @@ A commit can state any number that the `reasons.py` of each of its parents does 
 | --- | --- |
 | `names_seeds(given, claims)` | Tells if the text `given` holds `--seeds <count>`, and a claim names the seeds and this count. |
 | `reason_of(case, row, rows)` | Gives the reason of a row: `RULE`, `SEEDED`, a kind, `BARE` or `None`. `SEEDED` is a rule with no claim of its inputs. `BARE` is `whole` with no `catches`. |
+| `fixed_count(case, row)` | Tells if the row, or its case, claims a number of seeds in `line`, `has`, `matches` or `order`. `test --seeds` adds seeds, so such a row cannot hold then. |
 | `largest(rows)` | Gives the `<files>` of the rows. |
 | `number_faults(rows, key, stated, mark)` | Gives the faults of the rows of 1 key, with its number or `None`. `mark` is the text before `[test]`. |
 | `row_faults(found, stated, mark)` | Gives the faults of all rows of a folder, with the table `[test]` of its settings. |

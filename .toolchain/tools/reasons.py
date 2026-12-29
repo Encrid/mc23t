@@ -15,6 +15,8 @@ RULE, SEEDED, BARE = ('rule',), ('seeded',), ('whole',)
 SHOWN = 5
 FLAG = re.compile(r'(?:^|\s)--seeds ([1-9][0-9]*)(?=\s|$)')
 STEPS = ('order', 'output')
+SHOWS = ('line', 'has', 'matches', 'order')
+COUNTED = re.compile(r'\b[1-9][0-9]* seeds\b')
 TOOL, OWN = '.toolchain/tools/reasons.py', '.toolchain/tests/settings.toml'
 PLACES = ('.toolchain/project.toml', '.toolchain/config')
 LEFT = {'no_reason': (None, 'are written by hand with no reason', 'make the new rows rules',
@@ -43,6 +45,11 @@ def reason_of(case, row, rows):
     if 'seeds' in case or names_seeds(given, mine + twins):
         return RULE if shown else SEEDED
     return BARE if kind == 'whole' and not (isinstance(text, str) and text.strip()) else kind
+
+
+def fixed_count(case, row):
+    lines = [text for one in (case, row) for key in SHOWS for text in one.get('claims', {}).get(key, [])]
+    return 'seeds' in case and any(map(COUNTED.search, lines))
 
 
 def largest(rows):
@@ -148,10 +155,13 @@ def main():
         sets.append((OWN + ': ', '.toolchain/tests/cases', tomllib.loads(text).get('test', {})))
     faults, count = [], 0
     for mark, folder, stated in sets:
-        found = [(path, row['name'], reason_of(case, row, case.get('rows', [case])))
-                 for path in files(args.root, [folder + '/**/*.toml'])
-                 for case in tomllib.loads((args.root / path).read_text(encoding='utf-8')).get('case', [])
-                 for row in case.get('rows', [case])]
+        rows = [(path, case, row) for path in files(args.root, [folder + '/**/*.toml'])
+                for case in tomllib.loads((args.root / path).read_text(encoding='utf-8')).get('case', [])
+                for row in case.get('rows', [case])]
+        faults += ['%s: the row %s claims the number of its seeds, so --seeds cannot add seeds: write the number '
+                   'as [0-9]+ in matches' % (path, row['name'])
+                   for path, case, row in rows if fixed_count(case, row)]
+        found = [(path, row['name'], reason_of(case, row, case.get('rows', [case]))) for path, case, row in rows]
         faults, count = faults + row_faults(found, stated, mark), count + len(found)
     report(faults + (raised(args.root, args.commits) if args.commits else []), count, 'rows')
 
