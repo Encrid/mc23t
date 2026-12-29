@@ -6,12 +6,14 @@ its script.
 
 free_port    Asks the system for a port that nobody uses.
 timed_start  The time of a table starts again at each answer, so it is the time
-             of 1 row.
+             of 1 row. A case whose own run waits for a lock gets its
+             time again.
 scripted     Copies all files of a step first, and then renames them. So a
              program sees them change close together.
 MARK         The first line of the answer of a row.
 """
 import collections
+import contextlib
 import os
 import re
 import shutil
@@ -27,6 +29,7 @@ from testing import process_signals
 from testing.test_files import renamed, source_of
 
 MARK = re.compile(rb'row \d+:')
+WAITING = 2
 
 
 def environment(changes, values):
@@ -59,13 +62,20 @@ def free_port():
 
 def timed_start(argv, root, timeout, env=None, use=None):
     proc = process_signals.started(argv, root, env, use or {})
-    late = threading.Event()
+    running, waits = {'proc': proc, 'late': threading.Event(), 'said': []}, Path((env or {}).get('C23_WAITS', ''))
 
     def stop():
-        late.set()
-        proc.kill()
-    return {'proc': proc, 'late': late, 'watch': time_limits.limited(timeout, stop), 'said': [],
-            'again': lambda: time_limits.limited(timeout, stop)}
+        with contextlib.suppress(OSError):
+            if waits.is_file() and time.time() - waits.stat().st_mtime < WAITING:
+                return again()
+        running['late'].set()
+        return proc.kill()
+
+    def again():
+        running['watch'] = time_limits.limited(timeout, stop)
+    running['again'] = again
+    again()
+    return running
 
 
 def waited(running, text):
@@ -97,7 +107,7 @@ def paced(running):
         running['said'].append(line)
         if MARK.fullmatch(line.strip()):
             running['watch'].cancel()
-            running['watch'] = running['again']()
+            running['again']()
 
 
 def ended(running, text, rows=False):

@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from core.arguments import arguments
+from core.locks import folder_free
 from core.report import die
 from core.settings import config_of, zig_folder
 from core.variables import located, this_target, variables
@@ -51,12 +52,18 @@ def main():
     build = Path(values['build'])
     if not build.is_dir():
         return print('nothing to clean: %s is not there' % build.as_posix())
+    lock = folder_free(build)
+    if lock is None:
+        die('another run uses %s' % build.as_posix())
     if args.everything:
+        os.close(lock)
         scrub(build)
     else:
         zig = zig_folder(config['zig']).resolve()
         kept = {zig, zig.with_name(zig.name + '.lock')}
         kept |= {located(source['into'], values).resolve() for source in config.get('source', [])}
         kept |= {build / 'tmp' / 'seeds' / 'failed'}
+        kept |= {build / 'folder.lock'}
         removed(build, kept)
+        os.close(lock)
     print('cleaned %s' % build.as_posix())

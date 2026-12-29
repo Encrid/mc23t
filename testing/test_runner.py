@@ -4,14 +4,19 @@
 """test_runner runs all groups of cases, and writes what failed.
 
 test    Writes the groups in their order, also when a later one ends first.
-told    Writes the output of a failed case only.
+Times   The seconds of each case in the last run, for the order of the next.
+told    Writes the output of a failed case, and each claim that a program could
+        not make here.
 report_possible
         A case that its time limit ended ran only a part of the code. So a
         report would blame the other cases.
 """
 import concurrent.futures
+import contextlib
+import json
 import threading
 import time
+from pathlib import Path
 
 from core import locks, time_limits
 from core.memory import Room, floor_of
@@ -20,9 +25,9 @@ from core.report import die
 from core.tool_commands import status
 from testing.case_runs import run_copies
 from testing.case_seeds import seeded, seeds_file
-from testing.claims import NONE, UNENDED, judged
+from testing.claims import NONE, UNENDED, UNMADE, judged
 from testing.table_runs import tabled
-from testing.test_lanes import SLOTS, lanes_of, uses_of
+from testing.test_lanes import SLOTS, Seats, lanes_of, uses_of
 
 
 def verdict(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
@@ -62,16 +67,18 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
     wrong, uses = {}, uses_of(config, values, {group for group, _ in groups})
     jobs = [[(group, index, case, concurrent.futures.Future()) for index, case in enumerate(cases)]
             for group, cases in groups]
-    lanes, stop, room = lanes_of(jobs, uses), threading.Event(), Room(floor_of(config))
-    slot = threading.BoundedSemaphore(workers)
-    SLOTS.update(free=slot, count=workers)
+    times = Times(values, broken)
+    lanes, stop, room = lanes_of(jobs, uses, times.known), threading.Event(), Room(floor_of(config))
+    seats = Seats(workers)
+    SLOTS.update(free=seats, count=workers)
 
     def ran(lane):
         for group, index, case, future in lane:
             if stop.is_set():
                 return
             try:
-                with room, locks.uses_locked(uses.get(group, []), group), slot:
+                with room, locks.uses_locked(uses.get(group, []), group), \
+                        seats.taken(1 if case.get('alone') else copies):
                     start = time.monotonic()
                     found = run_one(config, values, outputs, group, index, case, broken, copies, counted, failing)
                     future.set_result((found, time.monotonic() - start))
@@ -91,8 +98,22 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
             stop.set()
             end_all()
             raise
+    times.stored(took)
     timed(slow, took, time.monotonic() - begun)
     return wrong
+
+
+class Times:
+    def __init__(self, values, broken):
+        self.path, self.known = Path(values['out']) / ('times_broken.json' if broken else 'times.json'), {}
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            self.known = {name: float(seconds) for name, seconds in json.loads(
+                self.path.read_text(encoding='utf-8')).items()}
+
+    def stored(self, took):
+        self.known.update({'%s: %s' % (group, name): round(seconds, 3) for seconds, group, name in took})
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(self.known, sort_keys=True, indent=1), encoding='utf-8', newline='\n')
 
 
 def start_of(config):
@@ -142,3 +163,5 @@ def told(named, ends, broken):
         for whose, (code, said) in zip(('', 'the helper '), ends):
             print('  %sended with %s, and printed:\n%s' % (whose, 'no status' if code is None else status(code),
                                                           said.rstrip()))
+    for line in dict.fromkeys(line for _, said in ends for line in said.splitlines() if UNMADE in line):
+        print('  ' + line)

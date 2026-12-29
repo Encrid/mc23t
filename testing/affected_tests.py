@@ -11,6 +11,8 @@ scope_groups  A change of the tools or of a setting can change each artifact,
 checked_only  A change of a table that only check reads gives no group.
 failed_only   A changed entry of [fail.calls] acts only on the code that calls
               that function.
+deleted       A deleted file that no group names now gives the groups of the
+              whole project, since another part can still need it.
 beside        Into the branch of the releases, the branches are measured. A
               file is measured only when each group that tests it runs.
 """
@@ -201,7 +203,7 @@ def scope_groups(settings, root, paths, into):
         mine = testers_of(settings, root, found, path)
         if not mine and path.startswith(CODE) and not deleted(root, path, into):
             die('%s: no case group tests this file' % path)
-        if not mine and (path.startswith(BUILT) or path in FILES):
+        if not mine and (path.startswith(CODE + BUILT) or path in FILES):
             mine = wholes
         names = failed_only(root, path, into) if mine else None
         if names is not None:

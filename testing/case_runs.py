@@ -32,7 +32,8 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
         mine['seeds'] = seeds
     if '{port}' in str(use):
         mine['port'] = free_port()
-    counting = {'C23_LEAKS': folder.as_posix() + '.leaks'} if counted else {}
+    counting = {'C23_WAITS': folder.as_posix() + '.waits'}
+    counting.update({'C23_LEAKS': folder.as_posix() + '.leaks'} if counted else {})
     plan = ''.join(' %s=%s' % pair for pair in use.get('fail', {}).items()) + hold_text(use.get('hold'), mine) or False
     part = ''.join(' %s ' % name for name in use['fail_parts']) if 'fail_parts' in use else part
     mine[CRASHES] = use.get('crash', False)

@@ -95,7 +95,7 @@ A kind gives the steps that make an artifact. my_toolchain has `program`, `libra
 | Key | Value |
 | --- | --- |
 | `output` | The name of the file. |
-| `each` | Optional. The step that compiles 1 source. A change of a file then compiles only what reads it. |
+| `each` | Optional. The step that compiles 1 source. A change of a file then compiles only what reads it. On Windows, its `PATH` holds only the folder of the system. |
 | `steps` | The steps that make the artifact. |
 | `always` | Optional. `true` runs `steps` on each build. A step needs it if it writes a file that the build does not know, for example through another build tool. |
 | `unlinked` | Optional. The steps for a target that has a file of `link` missing. |

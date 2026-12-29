@@ -4,11 +4,16 @@
 """tool_commands starts other programs and other tools.
 
 tool_command  A tool runs in a process of its own, so it reads its own options.
+compiler_env  On Windows, each start of clang looks for gcc in each folder of
+              PATH. With 27 folders, that is half of its time. So it gets the
+              folder of the system only.
+whole_path    Gives a step of the build the PATH of the user again.
 status        Windows gives a crash as a large number. Its hexadecimal form is
               the one that its documents name.
 run           Ends the tool with the full command and its output, if the
               command fails. Windows starts no command of 32,768 characters.
 """
+import os
 import subprocess
 import sys
 
@@ -18,6 +23,22 @@ from core.report import die
 
 def status(code):
     return '%d (0x%08X)' % (code, code & 0xFFFFFFFF)
+
+
+WHOLE_PATH = 'C23_WHOLE_PATH'
+
+
+def compiler_env():
+    env = dict(os.environ)
+    if os.name == 'nt':
+        env.setdefault(WHOLE_PATH, env.get('PATH', ''))
+        env['PATH'] = os.path.join(env.get('SYSTEMROOT', ''), 'System32')
+    return env
+
+
+def whole_path():
+    if WHOLE_PATH in os.environ:
+        os.environ['PATH'] = os.environ.pop(WHOLE_PATH)
 
 
 def tool_command(tool):

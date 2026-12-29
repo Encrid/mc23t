@@ -22,6 +22,13 @@ uses_locked Takes the uses in the order of their names, so 2 runs never wait
             run, so a thread takes a lock of its own run first.
 one_of      Takes 1 of count slots, for example of the compilers that make a
             syntax tree.
+at_gate     Only 1 run at a time waits for a thing, and the others wait at its
+            gate. So a run that gives a thing back and takes it again at once
+            cannot pass the one that waits.
+paused      The wait of a run that a case started does not count for the time
+            limit of the case. The file C23_WAITS shows that it waits.
+folder_held Only 1 run at a time uses an output folder. A run that a case of
+            this run started can use it too: C23_FOLDER names the folder.
 WAITED      The seconds that this run waited for other runs.
 """
 import contextlib
@@ -100,12 +107,62 @@ def opened(name, place=None):
     return handle
 
 
-MINE, GUARD, WAITED = {}, threading.Lock(), [0.0]
+MINE, GUARD, WAITED, HELD = {}, threading.Lock(), [0.0], []
 
 
 def run_lock(name):
     with GUARD:
         return MINE.setdefault(name, threading.Lock())
+
+
+def paused():
+    if os.environ.get('C23_WAITS'):
+        with contextlib.suppress(OSError):
+            Path(os.environ['C23_WAITS']).touch()
+    time.sleep(WAIT)
+
+
+def waited_for(handle):
+    start = time.monotonic()
+    while not took(handle):
+        paused()
+    add_wait(time.monotonic() - start)
+
+
+@contextlib.contextmanager
+def at_gate(name, place=None):
+    inner = run_lock('gate %s %s' % (name, place))
+    with inner:
+        handle = opened(name + '.gate', place)
+        try:
+            if not took(handle):
+                waited_for(handle)
+        except BaseException:
+            os.close(handle)
+            raise
+        try:
+            yield
+        finally:
+            gave(handle)
+
+
+def folder_free(place):
+    handle = opened('folder', Path(place))
+    if os.environ.get('C23_FOLDER') == str(place) or took(handle):
+        return handle
+    os.close(handle)
+    return None
+
+
+def folder_held(place):
+    if os.environ.get('C23_FOLDER') == str(place):
+        return
+    handle = opened('folder', Path(place))
+    if not took(handle):
+        print('waits for another run in %s' % place, flush=True)
+        waited_for(handle)
+    HELD.append(handle)
+    os.environ['C23_FOLDER'] = str(place)
 
 
 @contextlib.contextmanager
@@ -118,12 +175,10 @@ def uses_locked(names, group, place=None):
             taken.append((inner, None))
             handle = opened(name, place)
             try:
-                if not took(handle):
-                    print('%s: waits for the use %s, which another run holds' % (group, name), flush=True)
-                    start = time.monotonic()
-                    while not took(handle):
-                        time.sleep(WAIT)
-                    add_wait(time.monotonic() - start)
+                with at_gate(name, place):
+                    if not took(handle):
+                        print('%s: waits for the use %s, which another run holds' % (group, name), flush=True)
+                        waited_for(handle)
             except BaseException:
                 os.close(handle)
                 raise
@@ -161,12 +216,14 @@ def free_one(name, count):
 
 @contextlib.contextmanager
 def one_of(name, count, group):
-    found, start = free_one(name, count), time.monotonic()
-    if not found:
-        print('%s: waits for a use %s, which other runs hold' % (group, name), flush=True)
-    while not found:
-        time.sleep(WAIT)
+    start = time.monotonic()
+    with at_gate(name, machine()):
         found = free_one(name, count)
+        if not found:
+            print('%s: waits for a use %s, which other runs hold' % (group, name), flush=True)
+        while not found:
+            paused()
+            found = free_one(name, count)
     if time.monotonic() - start > WAIT:
         add_wait(time.monotonic() - start)
     try:

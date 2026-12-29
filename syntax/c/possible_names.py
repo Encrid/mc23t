@@ -1,0 +1,105 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""possible_names tells if a source can name one of some functions, with no run
+of the compiler. A source that cannot needs no syntax tree.
+
+It can say yes for a source that names none. That costs a tree, and never
+hides a call.
+
+can_name      The names of the source, with those of each macro that it can
+              expand, also through other macros.
+joins         A macro can make a name from parts with ##.
+unknown_header
+              A header that is neither found here nor a header of zig. Nobody
+              knows its macros, so the answer is yes.
+system_folders
+              The headers of zig for the system of the target. If none has its
+              name, all of them count.
+"""
+import re
+import threading
+from pathlib import Path
+
+from syntax.c import included_files
+
+SPLICED = re.compile(rb'\\[ \t]*\r?\n')
+TOKEN = re.compile(rb'[A-Za-z0-9_]+')
+BODY = re.compile(rb'(?:#|%:)(?:[ \t]|/\*.*?\*/)*define(?:[ \t]|/\*.*?\*/)+([A-Za-z_]\w*)'
+                  rb'((?:/\*.*?\*/|[^\n/]+|/)*)', re.S)
+PASTED = (b'##', b'%:%:')
+SYSTEM, GATE = {}, threading.Lock()
+
+
+def bodies_of(texts):
+    found = {}
+    for text in texts:
+        for match in BODY.finditer(SPLICED.sub(b'', text)):
+            found.setdefault(match.group(1), []).append(match.group(2))
+    return found
+
+
+def system_folders(lib, target):
+    system = (target.split('-') + [''])[1].split('.')[0]
+    every = sorted(path for path in (lib / 'libc' / 'include').glob('*') if path.is_dir())
+    mine = [path for path in every if (path.name.split('-') + [''])[1] == system]
+    general = [path for path in every if path.name.startswith('generic-')]
+    return [lib / 'include'] + (sorted({*mine, *general}) if mine else every)
+
+
+def system_macros(zig, target):
+    lib = Path(zig).parent / 'lib'
+    if Path(zig).stem != 'zig' or not (lib / 'include').is_dir():
+        return None
+    with GATE:
+        if (lib, target) not in SYSTEM:
+            folders = system_folders(lib, target)
+            SYSTEM[lib, target] = bodies_of(path.read_bytes() for top in folders for path in top.rglob('*')
+                                            if path.is_file()), {path.relative_to(top).as_posix() for top in folders
+                                                                 for path in top.rglob('*') if path.is_file()}
+    return SYSTEM[lib, target]
+
+
+def unknown_header(files, headers, memo):
+    ends = ['/' + path.as_posix() for path in files]
+    names = {hit.group(2).decode('utf-8', 'replace') for path in files
+             for hit in included_files.INCLUDE.finditer(SPLICED.sub(b'', included_files.facts(path, memo)[0]))
+             if hit.group(2)}
+    return any(not any(end.endswith('/' + name) for end in ends) for name in names - headers)
+
+
+def reached_names(source, files, flags, macros, memo):
+    for path in files:
+        if ('bodies', path) not in memo:
+            memo['bodies', path] = bodies_of([included_files.facts(path, memo)[0]])
+    given = bodies_of(b'#define ' + flag[2:].replace('=', ' ', 1).encode() for flag in flags if flag.startswith('-D'))
+    tables = [given, macros] + [memo['bodies', path] for path in files]
+    text = SPLICED.sub(b'', included_files.facts(source, memo)[0])
+    todo, seen, pasted = set(TOKEN.findall(text)), set(), any(mark in text for mark in PASTED)
+    while todo:
+        one = todo.pop()
+        seen.add(one)
+        for body in (body for table in tables for body in table.get(one, ())):
+            todo |= set(TOKEN.findall(body)) - seen
+            pasted = pasted or any(mark in body for mark in PASTED)
+    return seen, pasted
+
+
+def joins(name, tokens):
+    ends = {0}
+    for end in range(1, len(name) + 1):
+        if any(name[start:end] in tokens for start in ends):
+            ends.add(end)
+    return len(name) in ends
+
+
+def can_name(root, command, names, memo):
+    dirs, flags, forced, embeds = included_files.split(root, command[:command.index('-o')])
+    source = included_files.full(root / command[-1])
+    files = included_files.read_files([source] + forced, dirs, memo, embeds)
+    system = system_macros(command[0], command[command.index('-target') + 1] if '-target' in command else '')
+    if system is None or unknown_header(files, system[1], memo):
+        return True
+    found, pasted = reached_names(source, files, flags, system[0], memo)
+    wanted = {name.encode() for name in names}
+    return not found.isdisjoint(wanted) or pasted and any(joins(name, found) for name in wanted)

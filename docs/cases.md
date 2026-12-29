@@ -89,6 +89,7 @@ The other variables of `docs/settings.md` are there too.
 | `refused` | the output refuses something with each of these texts. |
 
 The output is what the command writes to its output and to its errors.
+If a program cannot make a claim on a target, it writes `<name>: not claimed: <reason>`. `test` shows this line, also when the case passes.
 
 A refusal is a line that tells of a crash, a failed assertion, a sanitizer or an error of the project: `[test] refusal`.
 A refusal that no `refused` names fails the case. So an error that nobody expects never passes in silence.

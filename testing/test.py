@@ -63,15 +63,17 @@ def stale_removed(values, needed=None):
     return removed
 
 
-def changed(args, run, write, start=None, phases=None, uses=None):
-    config, values = start or ready(args, not getattr(args, 'built', False))
+def changed(args, run, write, begun=None, phases=None, uses=None):
+    config, values = begun or ready(args, not getattr(args, 'built', False))
     if phases:
         phases.done('the preparation')
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
     scoped = parts_config(config, set(args.part)) if args.part else config
     written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else scoped, values)
     code_rewriter.settled(values, run)
+    start = time.monotonic()
     built = made(needed_only(config, values, uses) if uses else config, values, code_rewriter.tree(values, run))
+    print('the build of the tree %s took %.1f s' % (run, time.monotonic() - start), flush=True)
     if phases:
         phases.done('the build of the counted tree')
     unlinked = [name for name, paths in built if not paths]
@@ -161,7 +163,8 @@ def built_of(args):
         return config, values, []
     start = time.monotonic()
     config, values = ready(args, not args.built)
-    needed = config if args.built else needed_only(config, values, cases_of(config, values, args), True)
+    every = args.built and not (args.k or args.group)
+    needed = config if every else needed_only(config, values, cases_of(config, values, args), True)
     built = made(needed, values)
     print('the build took %.1f s' % (time.monotonic() - start))
     unlinked = [name for name, paths in built if not paths]

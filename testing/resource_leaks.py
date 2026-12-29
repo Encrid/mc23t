@@ -153,7 +153,8 @@ def counted(config, values, phases=None):
     root, where = Path(values['root']), code_rewriter.new_tree(values, 'leaks')
     files = code_rewriter.united(each(config, values, lambda top, path, tree: code_rewriter.found(
         top, path, tree, {**calls, **names}, callbacks), True,
-                                      mark=code_rewriter.mark_of({**calls, **names}, callbacks)))
+                                      mark=code_rewriter.mark_of({**calls, **names}, callbacks),
+                                      names={**calls, **names}))
     if phases:
         phases.done('the trees')
     code_rewriter.copy_area(root, where, [path for (path, _, _, _), _ in files])

@@ -4,14 +4,21 @@
 """test_lanes gives each case a place to run, and keeps apart the cases that use 1
 thing.
 
+Seats   Each copy of a case takes 1 place. The last case can take more than are
+        free, else a case with more copies than places would never start.
+lanes_of
+        The longest cases of the last run start first, and new ones before
+        them. So the run does not end with 1 long case.
 spread  Gives the results in the order of the cases, so the output is the same
         each time. The case lends its place to its own runs while it waits.
         Else each place could wait for another one.
 """
 import concurrent.futures
+import contextlib
 import fnmatch
 import os
 import re
+import threading
 from pathlib import Path
 
 from core import time_limits
@@ -20,29 +27,53 @@ from core.report import die
 from testing import affected_tests
 
 
-def slotted(free, task, at):
+class Seats:
+    def __init__(self, most):
+        self.free, self.gate = most, threading.Condition()
+
+    def take(self, count):
+        with self.gate:
+            self.gate.wait_for(lambda: self.free > 0)
+            self.free -= count
+
+    def give(self, count):
+        with self.gate:
+            self.free += count
+            self.gate.notify_all()
+
+    @contextlib.contextmanager
+    def taken(self, count):
+        self.take(count)
+        try:
+            yield
+        finally:
+            self.give(count)
+
+
+def slotted(free, task, at, each):
     if not free:
         return task(at)
-    with free:
+    with free.taken(each):
         return task(at)
 
 
-def spread(task, count, alone=False):
+def spread(task, count, alone=False, each=1):
     if alone or count < 2:
         return [task(at) for at in range(count)]
     free = SLOTS['free']
     if free:
-        free.release()
+        free.give(each)
     try:
         with concurrent.futures.ThreadPoolExecutor(min(count, SLOTS['count'])) as pool:
             with time_limits.starting('a world of a table'):
-                found = pool.map(lambda at: slotted(free, task, at), range(count))
+                found = pool.map(lambda at: slotted(free, task, at, each), range(count))
             return list(found)
     finally:
         if free:
-            free.acquire()
+            free.take(each)
 
 
+LONG = 3600.0
 USE = re.compile(r'[A-Za-z0-9_-]+')
 SLOTS = {'free': None, 'count': os.cpu_count() or 1}
 
@@ -76,7 +107,7 @@ def uses_of(config, values, running):
     return named
 
 
-def lanes_of(jobs, uses):
+def lanes_of(jobs, uses, times):
     in_common, free = {}, []
     for job in (job for mine in jobs for job in mine):
         key = tuple(sorted(uses.get(job[0], [])))
@@ -84,7 +115,10 @@ def lanes_of(jobs, uses):
             in_common.setdefault(key, []).append(job)
         else:
             free.append([job])
-    return list(in_common.values()) + free
+
+    def expected(lane):
+        return -sum(times.get('%s: %s' % (group, case['name']), LONG) for group, _, case, _ in lane)
+    return sorted(list(in_common.values()) + free, key=expected)
 
 
 def workers_of(args, config):

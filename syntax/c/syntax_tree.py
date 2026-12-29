@@ -41,8 +41,9 @@ from pathlib import Path
 
 from core import locks, time_limits
 from core.report import die
-from core.tool_commands import status
+from core.tool_commands import compiler_env, status
 from syntax.c import included_files
+from syntax.c.possible_names import can_name
 
 TOPS = ('src/', 'include/')
 KEPT = TOPS + ('tests/',)
@@ -132,7 +133,7 @@ def dumped(command, root):
     folder = (Path(root) / command[command.index('-o') + 1]).parent
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=folder, suffix='.tree', delete=False) as out:
-        done = subprocess.run(command, cwd=root, stdout=out, stderr=subprocess.PIPE)
+        done = subprocess.run(command, cwd=root, stdout=out, stderr=subprocess.PIPE, env=compiler_env())
     top, said = Path(out.name), done.stderr.decode('utf-8', 'replace').splitlines()
     errors = [line for line in said if ' error: ' in line and not line.endswith('FileNotFound')]
     try:
@@ -281,16 +282,28 @@ def dumping(jobs, told, kept, width):
     print('the trees: waited %.1f s for other runs' % (locks.WAITED[0] - before), flush=True)
 
 
-def dumps(root, jobs, width, folder, use, mark=None):
+def nameless(root, folder, job, mark, names, memo):
+    key, (_, command) = job
+    stored = [folder / (key + '.json'), folder / ('%s.%s.json' % (key, mark))]
+    return names is not None and not key.startswith(UNSCANNED) and not any(path.is_file() for path in stored) \
+        and not can_name(root, command, names, memo)
+
+
+def dumps(root, jobs, width, folder, use, mark=None, names=None):
     memo = {}
     keys = [tree_key(root, command, memo) for _, command in jobs]
     first = dict(reversed(list(zip(keys, jobs))))
-    told = Told(len(first))
+    bare = {key for key in first if nameless(root, folder, (key, first[key]), mark, names, memo)}
+    told = Told(len(first) - len(bare))
 
     def made(key):
+        if key in bare:
+            return key, use(root, first[key][0], {})
         hits = kept_use(root, folder, key, first[key], use, mark)
         told.one()
         return key, hits
+    if bare:
+        print('the trees: %d sources can name no call, and need no tree' % len(bare), flush=True)
     kept = sum((folder / (key + '.json')).is_file() for key in first if not key.startswith(UNSCANNED))
     with dumping(len(jobs), told, kept, width), concurrent.futures.ThreadPoolExecutor(width) as pool:
         with time_limits.starting('a tree'):

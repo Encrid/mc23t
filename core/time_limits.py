@@ -10,7 +10,7 @@ then waits for it with no end. Thus the start of each thread has a limit too.
 START       Seconds. [test] thread_start replaces it.
 limited     The limit of a command. Its stop ends the command.
 starting    The limit of the start of a thread. After it, the run ends.
-over        Ends each command that has a limit, then the process, without the
+over        Ends each program of a case, then the process, without the
             end of Python: the thread that hangs cannot end. The system frees
             the locks.
 """
@@ -21,12 +21,14 @@ import sys
 import threading
 import time
 
+from core.process_groups import end_all
+
 START = 60
 
 
 class Limit:
-    def __init__(self, seconds, stop, program):
-        self.end, self.stop, self.program = time.monotonic() + seconds, stop, program
+    def __init__(self, seconds, stop):
+        self.end, self.stop = time.monotonic() + seconds, stop
 
     def cancel(self):
         with WATCH.gate:
@@ -70,9 +72,7 @@ class Watcher:
 
     def over(self, why):
         try:
-            for limit in [one for one in self.limits if one.program]:
-                with contextlib.suppress(BaseException):
-                    limit.stop()
+            end_all()
             os.write(2, ('%s: %s\n' % (os.path.basename(sys.argv[0]), why)).encode('ascii', 'replace'))
         finally:
             os._exit(1)
@@ -82,13 +82,12 @@ WATCH = Watcher()
 
 
 def limited(seconds, stop):
-    return WATCH.add(Limit(seconds, stop, True))
+    return WATCH.add(Limit(seconds, stop))
 
 
 @contextlib.contextmanager
 def starting(what):
-    limit = WATCH.add(Limit(START, lambda: WATCH.over('the thread of %s did not start in %g seconds' % (what, START)),
-                            False))
+    limit = WATCH.add(Limit(START, lambda: WATCH.over('the thread of %s did not start in %g seconds' % (what, START))))
     try:
         yield
     finally:

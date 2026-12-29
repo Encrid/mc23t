@@ -35,6 +35,7 @@ UNSTARTED_ENDS = (126, 127, 0xC000007B, 0xC0000135, 0xC0000139)
 UNSTARTED = re.compile(r"error while loading shared libraries:|can't open file .+: \[Errno ")
 USAGE = 2
 NONE = 'has no result'
+UNMADE = ': not claimed: '
 UNENDED = 'did not end in '
 
 

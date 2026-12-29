@@ -51,7 +51,7 @@ These options are for `test`:
 | `--leaks` | Fails if a case keeps what the code took, or is not as written. |
 | `--seeds <n>` | Adds new seeds to the rules. |
 | `--rounds <n>`, `--copies <n>`, `--workers <n>` | How often and how many at the same time. |
-| `--build` | Builds all that the tests need, and runs no case. |
+| `--build` | Builds all that the tests need, and runs no case. With `-k` or `--group`, it builds what those cases need. |
 
 ## The outputs
 
@@ -64,6 +64,8 @@ These options are for `test`:
 | `build/branches`, `build/leaks`, `build/fail` | The changed copies of the code, and their builds. |
 
 `--debug` and `--sanitize` have folders of their own, so no build removes the output of another.
+
+Only 1 run at a time uses `build`. A second one waits, and `clean` stops. A run that a case started goes on, since its parent holds the folder.
 
 A package holds no path of the machine that built it. `pack` reads each file, and stops at such a path.
 

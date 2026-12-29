@@ -297,7 +297,7 @@ def failed(config, values):
     calls = failing_calls(config, values)
     root, where = Path(values['root']), code_rewriter.new_tree(values, 'fail')
     files = code_rewriter.united(each(config, values, lambda top, path, tree: code_rewriter.found(
-        top, path, tree, calls), mark=code_rewriter.mark_of(calls)))
+        top, path, tree, calls), mark=code_rewriter.mark_of(calls), names=calls))
     code_rewriter.copy_area(root, where)
     for (path, used, declared, _), parts in files:
         if not used:

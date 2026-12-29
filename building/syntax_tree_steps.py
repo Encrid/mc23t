@@ -11,7 +11,8 @@ copied_inputs   A copy of the made inputs, so a later build cannot change them
                 while a tree is read.
 dump_jobs       1 job for each source and each set of flags. 2 artifacts that
                 compile a source alike share the job.
-each            Gives each tree to use, with the source and its flags.
+each            Gives each tree to use, with the source and its flags. With
+                names, a source that can name none of them gives an empty one.
 """
 import hashlib
 import shutil
@@ -124,12 +125,12 @@ def dump_jobs(config, values, tests=False, shipped=None):
     return jobs
 
 
-def each(config, values, use, tests=False, ships=None, picked=None, mark=None):
+def each(config, values, use, tests=False, ships=None, picked=None, mark=None, names=None):
     root, shipped = Path(values['root']), set()
     jobs = [job for job in dump_jobs(config, values, tests, shipped).items()
             if picked is None or picked(job[0][0], job[1][0])]
     if ships is not None:
         ships += [job in shipped for job, _ in jobs]
     keys, trees = dumps(root, [(source, command) for (source, _), (command, _) in jobs], values['jobs'],
-                        Path(values['build']) / 'trees', use, mark)
+                        Path(values['build']) / 'trees', use, mark, names)
     return [(trees[key], sorted(parts)) for key, (_, (_, parts)) in zip(keys, jobs)]

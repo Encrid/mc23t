@@ -39,7 +39,7 @@ from core.files import sha256
 from core.folders import HERE
 from core.report import die
 from core.settings import project_name
-from core.tool_commands import run
+from core.tool_commands import compiler_env, run
 from core.variables import NAME, expand, expanded
 from syntax.python.imports import reached_modules
 
@@ -157,7 +157,7 @@ def run_graph(values, steps, out):
         graph.write_text(text, encoding='utf-8')
     run([values['zig'], 'build', '-j%d' % values['jobs'], '--build-file',
          (HERE / 'building' / 'graph.zig').as_posix(), '--prefix', out.as_posix(),
-         '-Dgraph=' + graph.as_posix()], values['root'], dict(os.environ))
+         '-Dgraph=' + graph.as_posix()], values['root'], compiler_env())
 
 
 def results_of(done):

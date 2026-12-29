@@ -7,6 +7,7 @@ ASCII, a comment where none is allowed, and what the project itself refuses.
 python         The first text of a file is its header. Any other string that
                stands alone is a comment with a different form.
 QUOTED         A # in a string starts no comment.
+CONTROL        git can take a file with one as binary, and shows no difference.
 retired        A word that the project no longer uses. It reads the tests too.
 refused_calls  The names can come from a file of a dependency, for example the
                functions that it does not have.
@@ -24,6 +25,7 @@ from core.settings import config_of
 from core.variables import located, this_target, variables
 
 QUOTED = re.compile(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\'|#')
+CONTROL = re.compile(r'[\x00-\x08\x0b-\x1f\x7f]')
 LEADING = re.compile(r'(?:#.*\n)*')
 
 
@@ -42,6 +44,8 @@ def faults(path, data):
     text = data.decode('utf-8', 'replace').replace('\r\n', '\n')
     found = [(n, 'a character that is not ASCII') for n, line in enumerate(data.split(b'\n'), 1)
              if not line.isascii()]
+    found += [(text.count('\n', 0, m.start()) + 1, 'a control character, U+%04X' % ord(m.group()))
+              for m in CONTROL.finditer(text)]
     if path.endswith('.py'):
         found += python(text)
     if path.endswith(('.toml', '.yml')):

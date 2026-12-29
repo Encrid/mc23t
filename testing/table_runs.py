@@ -4,6 +4,9 @@
 """table_runs runs a table of cases in 1 process, and gives each row a verdict.
 
 raced      Runs copies of the table at the same time. A row must pass in each.
+ran_once   Equal true rows run 1 time in a world. A true row that met each
+           false row in earlier worlds does not run again. The false rows come
+           first, so each true row comes after them.
 worlds_of  With --break, each run makes some rows false. A true row must stay
            true beside them.
 culprit    Finds the false row that took the answer of a true one, with half of
@@ -55,24 +58,46 @@ def with_killed(found, shown, kept):
     return [(False, killed[0][0]) if ok else (ok, how) for ok, how in found], shown or killed[0][1]
 
 
+def same_input(row):
+    return repr((row['in'], row['claims']))
+
+
+def spared_of(rows, flipped, met):
+    trues = {at: same_input(row) for at, row in enumerate(rows) if at not in flipped}
+    needed = {given for given in trues.values() if any((one, given) not in met for one in flipped)}
+    met.update((one, given) for one in flipped for given in needed)
+    return frozenset(at for at, given in trues.items() if given not in needed)
+
+
+def ran_once(run, rows, flipped, spared):
+    first = {}
+    twins = [at if at in flipped else first.setdefault(same_input(row), at) for at, row in enumerate(rows)]
+    taken = sorted(flipped) + sorted(set(twins) - flipped - spared)
+    found, ends, tail = run([rows[at] for at in taken], frozenset(range(len(flipped))))
+    return ([(True, 'ran in another world') if at in spared else found[taken.index(at)] for at in twins], ends,
+            [(line, frozenset(taken[at] for at in named)) for line, named in tail])
+
+
 def masked(config, values, outputs, group, where, case, copies, counted, failing):
-    rows, forward, kept = case['rows'], list(range(len(case['rows']))), {}
+    rows, kept, met = case['rows'], {}, set()
     count = 1 if case.get('alone') else copies
-    first = list(dict.fromkeys(worlds_of(len(rows), masks_of(config))))
+    first = [(flipped, spared_of(rows, flipped, met))
+             for flipped in dict.fromkeys(worlds_of(len(rows), masks_of(config)))]
 
-    def run(flipped, at):
-        return raced(config, values, outputs, group, '%s/world_%d' % (where, at), case, flipped, count, counted,
-                     failing, forward)
+    def run(flipped, spared, at):
+        return ran_once(lambda mine, false: raced(
+            config, values, outputs, group, '%s/world_%d' % (where, at), dict(case, rows=mine), false, count, counted,
+            failing, list(range(len(mine)))), rows, flipped, spared)
 
-    def world(flipped):
-        if flipped not in kept:
-            kept[flipped] = run(flipped, len(kept))
-        return kept[flipped]
+    def world(flipped, spared=frozenset()):
+        if (flipped, spared) not in kept:
+            kept[flipped, spared] = run(flipped, spared, len(kept))
+        return kept[flipped, spared]
 
-    kept.update(zip(first, spread(lambda at: run(first[at], at), len(first), case.get('alone'))))
+    kept.update(zip(first, spread(lambda at: run(*first[at], at), len(first), case.get('alone'), count)))
     found, shown = [(True, 'fails, as it must')] * len(rows), None
-    for flipped in first:
-        verdicts, ends, tail = world(flipped)
+    for flipped, spared in first:
+        verdicts, ends, tail = world(flipped, spared)
         lost = [at for at, (ok, how) in enumerate(verdicts) if not ok and at not in flipped and how.startswith(LOST)]
         guilty = culprit(world, losing(lost[0]), flipped) if lost else None
         for at, (ok, how) in enumerate(verdicts):

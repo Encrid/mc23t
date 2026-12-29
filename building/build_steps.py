@@ -24,7 +24,7 @@ from pathlib import Path
 from building.sanitizers import sanitized
 from building.step_inputs import leb, rooted, searched, wrote
 from core.report import die, known
-from core.tool_commands import run
+from core.tool_commands import compiler_env, run, whole_path
 from core.variables import expand, expanded, located
 
 LONGEST = 30000
@@ -48,11 +48,16 @@ def shortened(argv, values):
     return argv[:start] + ['@' + file.as_posix()] + argv[start + size - 1:]
 
 
+def env_of(argv, values):
+    return compiler_env() if argv[:1] == [values['zig']] else None
+
+
 def run_in(step, values):
     folder = located(step['cwd'], values)
     if not folder.is_dir():
         die('%s is not there, and a step of %s runs in it' % (folder.as_posix(), values['name']))
-    run(shortened(sanitized(expanded(step['run'], rooted(values)), values), values), folder)
+    argv = sanitized(expanded(step['run'], rooted(values)), values)
+    run(shortened(argv, values), folder, env_of(argv, values))
 
 
 def do(step, values, unstamped):
@@ -62,7 +67,7 @@ def do(step, values, unstamped):
     elif 'run' in step:
         argv = sanitized(expanded(step['run'], values), values)
         if argv:
-            run(shortened(argv, values), values['root'])
+            run(shortened(argv, values), values['root'], env_of(argv, values))
     if 'section' in step and not unstamped:
         name = step['section'].encode('utf-8')
         content = leb(len(name)) + name + expand(step['text'], values).encode('utf-8')
@@ -80,6 +85,7 @@ def do(step, values, unstamped):
 def build_one(spec, paths_of_spec):
     held = json.loads(Path(spec).read_text(encoding='utf-8'))
     kind, mine = held['kind'], held['values']
+    whole_path()
     sys.stdout = open(mine['work'] + '.said', 'w', encoding='utf-8')
     count = 1 if 'each' in kind and mine['sources'] else 0
     linked = 0 if paths_of_spec[-2] == 'unlinked' else len(mine['link']) + len(mine['archives'])

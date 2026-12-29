@@ -8,6 +8,9 @@ settled    Moves only the files that changed. zig sees a new file as a change,
            also if its bytes are the same.
 placing    Gives a function a new name after the last #include, so no header
            sees it.
+GIVES_POINTER
+           A function whose result is a pointer to a function, as signal. The
+           text before its first ( is not the result.
 POINTER    A library can load its calls at the start, and keeps each one in a
            variable. Such a variable counts as the function.
 signed     Copies the types as the declaration spells them, so a typedef keeps
@@ -30,6 +33,7 @@ SHARED = hashlib.sha256(b''.join(path.read_bytes() for path in (
     Path(__file__), Path(__file__).parents[1] / 'core' / 'text_splitting.py'))).hexdigest()
 OPENS = ('if', 'ifdef', 'ifndef')
 DIRECTIVE = re.compile(rb'[ \t]*#[ \t]*(\w+)')
+GIVES_POINTER = re.compile(r'[^(]*\(\s*\*')
 POINTER = re.compile(r'(.+?)\(\s*\*\s*\)\s*\((.*)\)')
 NULLABILITY = re.compile(r'\b_(?:Nonnull|Nullable_result|Nullable|Null_unspecified)\b'
                          r'|__attribute__\(\((?:cdecl|stdcall|fastcall|thiscall)\)\)')
@@ -132,7 +136,7 @@ def spelled(text):
 
 def declaration(node, typedefs):
     whole = plain(node.get('type', {}))
-    returned = whole.split('(', 1)[0].strip()
+    returned = whole.split('(', 1)[0].strip() + (' (*)' if GIVES_POINTER.match(whole) else '')
     parameters = [one.get('type', {}) for one in node.get('inner', [])
                   if isinstance(one, dict) and one.get('kind') == 'ParmVarDecl']
     return (typedefs.get(returned, returned), [plain(one) for one in parameters], '...' in whole,

@@ -165,8 +165,8 @@ def needed_only(config, values, uses, shipped=False):
 
 def cases_of(config, values, args):
     groups = groups_of(config, values, args.broken)
-    return [run_of(case, args.broken) for _, cases in (chosen_groups(config, groups, args) if groups else [])
-            for case in cases]
+    return [case if args.built else run_of(case, args.broken)
+            for _, cases in (chosen_groups(config, groups, args) if groups else []) for case in cases]
 
 
 def cased(path):
