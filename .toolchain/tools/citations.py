@@ -26,12 +26,17 @@ def absent(root, path):
     return not (root / path).is_file() and (not path.startswith(CASES + '/') or (root / CASES).is_dir())
 
 
+def meant(root, doc, path):
+    beside = doc.rpartition('/')[0] + '/' + path
+    return beside if '/' not in path and '/' in doc and (root / beside).is_file() else path
+
+
 def faults(root, docs, doc):
     raw = (root / doc).read_text(encoding='utf-8')
     text = re.sub(r'\n(?=\S)', ' ', FENCE.sub(blank, raw))
     found = []
     for m in CITED.finditer(text):
-        path, heading = m.groups()
+        path, heading = meant(root, doc, m.group(1)), m.group(2)
         if absent(root, path):
             found.append((m.start(), '%s is not a file of the project' % path))
         elif heading not in docs.get(path, ()):

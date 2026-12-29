@@ -6,7 +6,7 @@ The case is a rule case and a table: `.toolchain/tests/data/citations/citations_
 
 ## The projects
 
-For each seed, the program makes 24 projects. A project has up to 5 documents, and files in each folder of the layout. Each second project has the folder `.toolchain/tests`.
+For each seed, the program makes 24 projects. A project has up to 6 documents, and files in each folder of the layout. Each second project has the folder `.toolchain/tests`.
 The program draws the headings of each document first. Then it writes the text of a document from pieces: a path, a citation, a reference, or a text that is none of them.
 A piece can continue on the next line, and more than 1 piece can be on a line. Between the pieces, some documents have a fenced block with a heading, a path and a reference.
 
@@ -36,6 +36,9 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part.
 | `own-tests` | A project with no `.toolchain/tests` needs its files. |
 | `no-own-tests` | No path into `.toolchain/tests` is checked. |
 | `any-document` | A citation of a document that is gone names its heading. |
+| `no-beside` | A name with no folder is always a file of the root. |
+| `root-first` | A name with no folder is the page beside the document only if the root has no such file. |
+| `beside-lost` | A name with no folder is the page beside the document, also when no such page is there. |
 | `any-heading` | A citation can name each heading. |
 | `read-twice` | The path of a citation is checked again as a path. |
 | `one-line` | A citation and a reference end with their line. |

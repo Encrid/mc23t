@@ -16,6 +16,9 @@ CUTS = {'fence-paths': (TOOL, 'FENCE.sub(blank, raw)', 'raw'),
         'all-lines': (TOOL, r"r'\n(?=\S)'", r"r'\n'"),
         'any-document': (TOOL, "        if absent(root, path):\n            found.append((m.start(), '%s is not a file of the "
                          "project' % path))\n        elif", '        if'),
+        'no-beside': (TOOL, 'meant(root, doc, m.group(1))', 'm.group(1)'),
+        'root-first': (TOOL, ' and (root / beside).is_file() else path', ' and (root / beside).is_file() and not (root / path).is_file() else path'),
+        'beside-lost': (TOOL, ' and (root / beside).is_file() else path', ' else path'),
         'any-heading': (TOOL, 'elif heading not in docs.get(path, ()):', 'elif False:'),
         'read-twice': (TOOL, '    text = CITED.sub(blank, text)\n', ''),
         'one-folder': (TOOL, "FOLDERS = ('.github', '.toolchain', 'docs', 'include', 'src', 'tests', 'third_party', "
@@ -40,7 +43,7 @@ CUTS = {'fence-paths': (TOOL, 'FENCE.sub(blank, raw)', 'raw'),
         'no-own-tests': (TOOL, " or (root / CASES).is_dir())", ')'),
         'not-in-check': (CHECK, "'citations', ", '')}
 FOLDERS = ('.github', '.toolchain', 'docs', 'include', 'src', 'tests', 'third_party', 'tools')
-DOCS = ('.toolchain/docs/t.md', 'docs/a.md', 'docs/b.md', 'docs/sub/c.md', 'readme.md')
+DOCS = ('.toolchain/docs/t.md', 'docs/a.md', 'docs/b.md', 'docs/readme.md', 'docs/sub/c.md', 'readme.md')
 HEADS = ('Use', 'Usage', 'The checks', '[check]', 'A long name of a part')
 FILES = ('a.c', 'b-1.tar.gz', 'sub/c.h', 'sub/x_y.toml')
 OWN = '.toolchain/tests/'
@@ -73,11 +76,21 @@ def path_span(draw, files, reached):
     return '`%s`' % path, [] if known else [GONE % path]
 
 
-def citation(draw, files, heads, reached):
-    path = rules.pick(draw, DOCS + ('docs/gone.md', 'notes.md', 'src/a.c', 'tests/n.md'))
+def beside(doc, path, files, reached):
+    # A name with no folder is the file beside the document, if it is there.
+    near = doc.rpartition('/')[0] + '/' + path
+    if '/' in path or '/' not in doc or near not in files:
+        return path
+    reached.append('a citation of a page beside %s' % ('one of the root' if path in files else 'the document'))
+    return near
+
+
+def citation(draw, doc, files, heads, reached):
+    path = rules.pick(draw, DOCS + ('docs/gone.md', 'notes.md', 'src/a.c', 'tests/n.md', 'a.md', 'b.md', 'readme.md'))
     head = rules.pick(draw, HEADS)
     split = next(draw) % 3 == 0
     text = '`%s`,%s*%s*' % (path, '\n' if split else ' ', head)
+    path = beside(doc, path, files, reached)
     kind = 'a file that is gone' if path not in files else 'a heading that is %s' % (
         'there' if head in heads.get(path, ()) else 'gone')
     reached += ['a citation of ' + kind] + ['a citation on 2 lines'] * split
@@ -106,7 +119,7 @@ def document(draw, doc, files, heads, reached):
         elif kind < 4:
             piece, found = path_span(draw, files, reached)
         else:
-            piece, found = citation(draw, files, heads, reached)
+            piece, found = citation(draw, doc, files, heads, reached)
         faults += ['%s:%d: %s' % (doc, text.count('\n') + 1, one) for one in found]
         text += piece + rules.pick(draw, (' too.', '.', ' and more', ').\n', '.\n\n', '.\n'))
         if next(draw) % 5 == 0:

@@ -19,6 +19,8 @@ A path is a code span that holds only folders and the name of a file, with `/` b
 The name of the file has an extension.
 The first folder is a folder of the layout: `.github`, `.toolchain`, `docs`, `include`, `src`, `tests`, `third_party` or `tools`.
 Thus `citations.py` does not check a folder, a path in `build`, a name with no folder, or a pattern with `*` or `<`.
+In a citation, a name with no folder is first the file beside the document, and then a file of the root.
+Thus the pages of a folder can cite each other, and stay correct in another folder.
 
 `citations.py` looks for the file of a path or of a citation on the disk. Thus a path can name a file of `tests`.
 A project without the folder `.toolchain/tests` gets no fault for a path into it.
@@ -65,5 +67,6 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `blank(match)` | Gives the text of a match with a space in place of each character. The line ends stay. |
 | `headings(text)` | Gives the headings of a document, but not the lines of its fenced blocks. |
 | `absent(root, path)` | Tells if no file has the path. A path into `.toolchain/tests` is absent only in a project with this folder. |
+| `meant(root, doc, path)` | Gives the path that a citation means. A name with no folder is the file beside the document `doc`, if that file is there. |
 | `faults(root, docs, doc)` | Gives the faults of the document `doc`. `docs` gives the headings of each document. |
 | `main()` | Reads the options, checks each document, and writes the faults. |
