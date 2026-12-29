@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tomllib
 
-from shared import arguments, base, config_of, die, files, part_of, repository
+from shared import arguments, base, config_of, die, files, own_places, part_of, repository
 
 TOPS = ('src/', 'include/', 'tests/')
 CONFIG = '.toolchain/config/'
@@ -209,6 +209,7 @@ def main():
     except OSError:
         die('cannot read the list %s' % args.changed)
     paths = [line.strip().replace('\\', '/') for line in text.splitlines() if line.strip()]
+    own_places(args.root, [*(top + '**/*' for top in BUILT[1:]), *FILES])
     found, bare = scope_groups(config_of(args.root), args.root, paths, args.into)
     if found:
         words = ['--group %s' % group for group in found] + ['--unmeasured'] * bare

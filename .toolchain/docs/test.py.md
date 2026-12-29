@@ -141,7 +141,7 @@ Else `main` does these steps:
    Then `stale_removed` removes the old outputs: *Old outputs*.
    `--build` stops with `--toolchain` or `--break`: `--build builds each artifact and runs no case: it takes no --toolchain or --break`.
 3. It reads the groups of `[test] cases` (the default is `tests/cases`). With `--toolchain`, it reads `.toolchain/tests/cases` of the repository `mc23t`.
-4. If there is no case, it writes `no case: <folder> holds no case`, and ends.
+4. If there is no case, it writes `no case: <folder> holds no case`, and ends. In the repository of the tools, `--toolchain` with no case is a fault: `own_places` of `.toolchain/docs/shared.py.md`.
 5. With `--part`, it keeps only the groups of the named parts. With `--group`, it keeps only the named groups. With `-k`, it keeps only the cases whose name contains the text.
    `-k` picks only in the groups that `--part` and `--group` keep. A text that no case of these groups has stops the run.
 

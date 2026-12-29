@@ -47,6 +47,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `located(text, values)` | Gives the path of `text` in the root, after it replaces the variables. |
 | `expand(text, values)` | Gives `text` with the value of each variable in place of the variable. |
 | `expanded(items, values)` | Gives the items of a list with the value of each variable. |
+| `own_places(root, patterns)` | Stops if `root` holds the tools themselves and a pattern names no file there. Else a check whose files moved would read nothing and pass. A copy of the tools with no file in `.toolchain/tests` needs none there. A file in `__pycache__` does not count. |
 | `files(root, patterns)` | Gives the files of `root` that match the patterns. Each file comes one time, in the order of the patterns. |
 | `status(code)` | Gives an exit status as a decimal number and as a hexadecimal number. |
 | `run(argv, root, env)` | Runs a command in `root`, and writes its output. It gives the command the environment `env`, or the environment of the tool. It stops the tool if the command fails. |

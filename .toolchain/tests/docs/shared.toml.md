@@ -99,3 +99,18 @@ The mode `git-names` reads the names of git as Latin-1. The classes `walk` and `
 | `repository` | For each seed, the root of a written repository, or a folder 1 level deep in it. `repository` runs 1 time for each folder. The root is a repository, and a folder in it is not one. With a stand-in of `shutil.which` that finds no `git`, no folder is a repository. | `root`, `inner` | `no-which`, `no-top` | No check of `git` on the path, or no check of the root. |
 
 `folded` gets a stand-in of a path that keeps its last slash, as `Path` removes it.
+
+## The places of the files of the toolchain
+
+The case runs `.toolchain/tests/data/shared/places.py <root> <seeds> <case>`. Each line of the input is a mode, and each row runs 1 mode.
+For each seed, it tries each of 6 checks with each of 9 places: 7 files or folders of the toolchain, the whole folder `.toolchain/tests`, and none.
+It makes a small tree with the files of a toolchain, without the files of that place, and starts the check there. Mostly, `HERE` of `shared.py` is that tree. At times it is a different one.
+The rule: a check stops with `<pattern> names no file of the toolchain, so nothing checks it` only if the tree holds the tools and the check needs that place.
+A copy of the tools can have no `.toolchain/tests`. This is no fault. Half of the folders that are lost still hold a `__pycache__`, which counts as no file.
+
+| Mode of the false input | Cut |
+| --- | --- |
+| `no-python-style`, `no-content`, `no-environment`, `no-scope`, `no-reasons`, `no-test` | This check does not call `own_places` for its patterns. |
+| `each-root` | A project that other tools check must have the files too. |
+| `each-copy` | A copy of the tools with no tests stops. |
+| `any-file` | A file in `__pycache__` counts. |

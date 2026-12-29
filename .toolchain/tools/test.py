@@ -1068,6 +1068,7 @@ def ready_cases(config, values, group, cases):
 def groups_of(config, values, folder):
     root, found, calls = Path(values['root']), [], fail.failing_calls(config, values)
     systems = {target.get('system') for target in config['targets'].values()}
+    shared.own_places(root, [folder + '/**/*.toml'] * folder.startswith('.toolchain/'))
     for path in files(root, [folder + '/**/*.toml']):
         cases = tomllib.loads((root / path).read_text(encoding='utf-8')).get('case', [])
         for case in cases:
