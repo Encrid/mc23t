@@ -66,7 +66,7 @@ def parents_of(top):
 class Probing:
     def __init__(self, root, cut_files=()):
         self.root = root
-        self.cuts = fault_switches.Marks(cut_files)
+        self.cuts = fault_switches.Marks(cut_files, self.spelled)
         self.edits = {}
         self.skips = {}
         self.texts = {}
@@ -75,6 +75,10 @@ class Probing:
         self.constants = set()
         self.decided = {}
         self.written = 0
+
+    def spelled(self, node):
+        loc = node.get('range', {}).get('begin')
+        return project_path(loc.get('spellingLoc', {}), self.root) if is_macro(loc) else None
 
     def add(self, path, key, edit):
         self.edits.setdefault(path, {})[key] = edit
@@ -92,6 +96,10 @@ class Probing:
             self.constants.add(node.get('id'))
         if kind == 'VarDecl' and self.cuts.headers and not inside:
             self.cuts.declared(node, byte_of(node.get('loc'), False, self.root)[1])
+        if kind == 'FunctionDecl' and self.cuts.headers:
+            self.cuts.asked(node, byte_of(node.get('loc'), False, self.root)[1])
+        if inside and self.cuts.headers:
+            self.cuts.watched(node)
         stored = node.get('storageClass') == 'static' or node.get('constexpr')
         if kind in UNMEASURED or (kind == 'VarDecl' and stored):
             return

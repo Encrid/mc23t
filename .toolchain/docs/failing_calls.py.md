@@ -10,6 +10,13 @@ The two loaders `GetProcAddress` and `dlsym` are always in the list too, with `n
 `[fail.calls]` adds more functions, and each file of `[fail] with` adds more: `.toolchain/docs/project.toml.md`, *[fail]*.
 A failure value is a text of C, for example `nullptr`, `-1` or `false`. Each file that calls the function must compile it.
 
+A function can fail in more than 1 way. Then its value is a table of names.
+For example: `sendto = { full = "(errno = EAGAIN, -1)", broken = "(errno = EPIPE, -1)" }`.
+A case writes `sendto:full` in place of `sendto`, in `fail`, in a row and in a sweep. The results of a function share 1 count of its calls.
+The value can use the arguments of the call: `a0` is the first one.
+
+A plan can name the function alone, or a result that is not in the table. The program then ends with a text that gives the results.
+
 A function with no result has the empty text as its value. No case can make it fail, and a case can hold it or wait for it: *The hold*.
 
 Each function is in the list one time. `failing_calls` stops if a table names a function of the list again: `[fail.calls] lists <name> two times`.
@@ -128,6 +135,9 @@ A loaded call that no case states calls its function as always.
 | Function | Result |
 | --- | --- |
 | `failing_calls(config, values)` | Gives each function that can fail, with its failure value. It reads the files of `[fail] with`. |
+| `named_results(name, value)` | Gives each result of a function, with the word that names it in a plan. |
+| `given_of(name, value)` | Gives the lines that return the results of a function. |
+| `read_of(name, value, path)` | Gives the lines that read the numbers of a function, and end the program on a wrong name. |
 | `loaded_calls(calls, used, source, declared)` | Gives the loaded calls of a file: the listed functions that the text `source` names, and that the file does not call. |
 | `layered(text, outer)` | Gives the bytes of a file with its layer: the block at its byte, and the end after the text. |
 | `layer(text, used, declared, calls, parts)` | Gives the layer of a file: the byte where its block starts, the block, and the end of the file. `used` names the functions of `calls` that the file uses, and `declared` gives their declarations. `parts` names the parts of the file. |

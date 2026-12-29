@@ -10,6 +10,8 @@ from syntax.c.c_source import (ASSIGNS, BLOCK_TYPE, DECLARES, KEYWORDS, LABELS, 
 ENUM = re.compile(r'\benum\b[^{};()]*\{([^{}]*)\}')
 CHAIN = re.compile(r'(?:->\s*\w+\s*(?:\[[^\]]*\]\s*)*){3}')
 HIDDEN = re.compile(r'\btypedef\b[^;(){}]*\*\s*\w+\s*;')
+CALL_MARK = re.compile(r'\s*(?=[^=]*\bstatic\b)(?=[^=]*\bthread_local\b)(?:[^=(\[]*\*|(?:static|thread_local|\s)+'
+                       r'(?:u?int(?:8|16|32|64)_t|size_t))\s*\w+\s*(?:=[^=]|;|\Z)')
 
 
 def check_enums(src):
@@ -139,7 +141,8 @@ def check_variables(src, line, text, in_header):
         if in_header and ASSIGNS.search(piece) and not re.search(r'\bconstexpr\b', prefix):
             src.say('H1', line, "'%s' is defined in a header and is not constexpr" % name)
         if not constant_in(declared):
-            src.say('G4', line, "'%s' is a global variable that is not constant" % name)
+            if not CALL_MARK.match(prefix + piece if k else piece):
+                src.say('G4', line, "'%s' is a global variable that is not constant" % name)
         elif not UPPER.match(name):
             src.say('V1', line, "the global constant '%s' is not in UPPER_CASE" % name)
 

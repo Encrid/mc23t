@@ -181,10 +181,14 @@ def case_checked(case, path, config):
 
 
 def case_needs_checked(case, path, calls, values, systems):
-    for call in [*case.get('fail', {}), *case.get('false', {}).get('fail', {}), *case.get('sweep', [])]:
+    for word in [*case.get('fail', {}), *case.get('false', {}).get('fail', {}), *case.get('sweep', [])]:
+        call = word.split(':')[0]
         if call not in calls:
             die('%s: the case %s makes %s fail, and [fail.calls] does not list it'
                 % (path, case['name'], call))
+        sides = [side for side, _ in failing_calls.named_results(call, calls[call])]
+        if word not in sides and word not in case.get('sweep', []):
+            die('%s: the case %s makes %s fail, and its results are: %s' % (path, case['name'], word, ' '.join(sides)))
         if calls[call] == '':
             die('%s: the case %s makes %s fail, and %s gives no result, so no case can make it fail'
                 % (path, case['name'], call, call))

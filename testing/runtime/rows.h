@@ -13,7 +13,9 @@ defines rows_run_row, which has the arguments and the result of main.
 
 rows_run_row    The program defines it. Each row starts from a clean state, so
                 it sets again each variable that a row before it changed. If
-                it calls exit, no row after it has an answer.
+                it calls exit, no row after it has an answer. held is the
+                pointer that main gave to rows_run, so the state of the program
+                needs no global variable.
 ROWS_WORDS      A row has at most 61 words of its own.
 rows_split      The word "" is an empty argument.
 rows_refuse     The calls of 1 mark have a comma between them.
@@ -35,7 +37,8 @@ rows_run        Writes "row <n>:" before a row, then "status <result>" and
 constexpr int32_t ROWS_WORDS = 64;
 constexpr int32_t ROWS_LINE = 16'384;
 
-[[nodiscard]] int32_t rows_run_row(int32_t count, char **words);
+[[nodiscard]] int32_t rows_run_row(void *held, int32_t count,
+    char **words);
 
 [[nodiscard]] static inline int32_t rows_split(char *line, char **words)
 {
@@ -77,7 +80,7 @@ static inline void rows_refuse(char *calls, bool on)
     return (count - at + 1);
 }
 
-[[nodiscard]] static inline int32_t rows_run(void)
+[[nodiscard]] static inline int32_t rows_run(void *held)
 {
     static char line[ROWS_LINE];
     char *words[ROWS_WORDS];
@@ -92,8 +95,8 @@ static inline void rows_refuse(char *calls, bool on)
         if (!strchr(line, '\n') && !feof(stdin))
             return (printf("a row is too long\n"), 1);
         count = rows_split(line, words);
-        printf("status %d\n",
-            rows_run_row(rows_mark(words, count, true, given), given));
+        printf("status %d\n", rows_run_row(held,
+            rows_mark(words, count, true, given), given));
         printf("row %d done\n", row);
         (void)rows_mark(words, count, false, nullptr);
         (void)fflush(stdout);

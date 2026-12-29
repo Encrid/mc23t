@@ -8,7 +8,8 @@ from core.text_splitting import split_top
 from syntax.c.c_source import ASSIGNS, CONTROL, DECLARES, SNAKE, UPPER, closing, constant_in, tokens_of, top_level
 
 ENDLESS = re.compile(r'\(\s*(?:true|0*[1-9]\d*[uUlL]*)\s*\)\Z')
-ASSERTION = re.compile(r'\b(?:assert|static_assert)\s*\(')
+ASSERTION = re.compile(r'\b(?:assert|static_assert|(?:[a-z]\w*_)?require)\s*\(')
+REQUIRE = re.compile(r'\b(?:[a-z]\w*_)?require\s*\(')
 
 
 def blank_lines(src, first, last):
@@ -33,6 +34,8 @@ def check_assertions(src, f, lines):
         held = code[m.end():closing(code, m.end() - 1)]
         if ASSIGNS.search(held) or re.search(r'\+\+|--', held):
             src.say('F8', src.line_of(m.start()), 'an assertion with a side effect', f.name)
+        if REQUIRE.match(code, m.start()) and re.search(r'&&|\|\||\?', held):
+            src.say('F9', src.line_of(m.start()), 'require takes 1 condition: write 1 call for each', f.name)
 
 
 class Walk:

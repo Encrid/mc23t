@@ -34,7 +34,8 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | F5 | `void` in a declaration with no argument, and the number of the arguments. A `...` is one argument. A declaration counts its arguments too when `__attribute__((...))` follows them. A declaration with `__asm__(...)` or `__asm(...)` after its arguments names a symbol of the system, and `style.py` does not count its arguments. Each argument whose type is `struct <tag>` with no `*`, which is a copy. A person checks a copy through a name of `typedef`. |
 | F6 | Each comment but the one at the start of the file, which is the legal notice: `.toolchain/docs/license.py.md`. |
 | F7 | Each declaration of a function that gives a value with no `[[nodiscard]]`: a declaration with no body, and a `static` function. `main` and a declaration with `__asm__` are no faults. |
-| F8 | Each function whose body has more lines than `asserted` and no `assert` or `static_assert`. Each assertion with `=`, `++` or `--`. |
+| F8 | Each function whose body has more lines than `asserted` and no `assert`, `static_assert` or `require`. Each assertion with `=`, `++` or `--`. |
+| F9 | Each `require` with `&&`, `\|\|` or `?:` in its condition. |
 | L1 | Each line with more than one statement or assignment, an assignment in a condition, and a condition with its statement. |
 | L2, L3, L4, L6 | Each rule. |
 | L5 | Each declaration after a statement of its block, and each declaration in the block of a `switch`. |
@@ -105,7 +106,7 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `check_operators(src, line, name, body)` | Checks the text of a macro: H5. |
 | `check_result(src, line, text, function)` | Checks that a declaration of a function that gives a value has `[[nodiscard]]`: F7. |
 | `check_bound(say, kind, head, line)` | Checks the condition of a loop: C5. |
-| `check_assertions(src, f, lines)` | Checks the assertions of a function: F8. |
+| `check_assertions(src, f, lines)` | Checks the assertions of a function: F8 and F9. |
 | `check_outside(src, statements, functions, declared)` | Checks the file scope: V1, H1, G4, F5, F7 and G5. |
 | `check_parameters(src, line, params, name, foreign)` | Checks the parameters of a function: F5, V1 and V4. With `foreign`, the declaration names a symbol of the system, and the check does not count the parameters. |
 | `check_function(src, f)` | Checks the body of a function: F2, F4, F5, F8, L1, L2, L4, L5, L6, V1, V4, C1, C2, C3 and C5. |

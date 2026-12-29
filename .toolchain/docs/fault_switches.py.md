@@ -23,6 +23,13 @@ A variable of such a file, outside each function, is a cut if both of these are 
 - each shipped build that declares it gives it the same `constexpr` value, `true` or `false`. An artifact with no `test = true` is a shipped build;
 - a test build declares it as a variable that is not `constexpr`.
 
+A file of `cuts` can also define a macro in place of the variables, for example `CUT("name")`:
+
+- in the test build, it calls a function that the file declares as `bool cut_is(const char *name)`;
+- in the shipped build, its text is `false`.
+
+The value of the macro can go into a local variable. If the code changes that variable or takes its address, each branch of it stays in the report.
+
 The name of a variable is no reason to take it as a cut. With no `cuts`, the report leaves out nothing.
 
 ## The branches that the report leaves out
@@ -66,6 +73,11 @@ The probes do not change. If a case as written reaches such a branch, it counts 
 | Function of `Marks` | Result |
 | --- | --- |
 | `declared(node, path)` | Keeps the name and the value of a variable that a file of `cuts` declares. |
+| `asked(node, path)` | Keeps a function of a file of `cuts` that takes the name of a cut. |
+| `watched(node)` | Keeps the first value of each local variable, and each variable that the code changes. |
+| `macro_sense(node)` | Gives the cut of a macro: its call in a test build, or its literal in the shipped build. |
+| `named_sense(node)` | Gives the cut that a name stands for. |
+| `settled(sense)` | Takes out each local variable that the code changes. |
 | `sense(node)` | Gives the cuts of a condition with their `!`, `&&` and `\|\|`, or `None` if it has no cut. |
 | `joined(kind, inner)` | Gives the sense of the operands of 1 operator. |
 | `arms(node, raw)` | Gives the condition that each child of `node` needs, if a cut is in it. |

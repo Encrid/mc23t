@@ -130,6 +130,27 @@ A variable is constant only if `const` or `constexpr` marks it. Be careful: the 
 constexpr double GOLDEN_RATIO = 1.61803398875;
 ```
 
+A `static thread_local` pointer or count can name the call that runs on this thread. The start of the call sets it, and the end of the call sets it back.
+Use it only for a callback that has no argument for its user, since the thread is then the only link. It works as a value on the stack.
+The state of a module of Bridge is no such call. It goes into the world, since the workers of a split system share a static variable or each have their own.
+
+This code obeys the rule:
+
+```c
+static thread_local struct call *latest;
+
+void start_call(struct call *call)
+{
+    call->outer = latest;
+    latest = call;
+}
+
+void end_call(const struct call *call)
+{
+    latest = call->outer;
+}
+```
+
 ### G5 - static
 
 Mark a global variable or a function with `static` if no other compilation unit uses it.

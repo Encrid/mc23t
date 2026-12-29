@@ -28,8 +28,11 @@ other thread may run the code while the plan changes.
 sweep_put           putenv keeps the text that it gets, and copies nothing.
 sweep_plan          Starts a turn, in which each call of the text fails. The
                     text is <function>=<number>, with a space between 2 of
-                    them. An empty text refuses nothing. The number of the
-                    turn is in 1 source file, so only 1 file may call it.
+                    them. A function whose results have names takes
+                    <function>:<result>=<number>. An empty text refuses
+                    nothing. A text that is too long ends the program.
+                    The number of the turn is in 1 source file, so only 1
+                    file may call it.
 sweep_refuse        Starts a turn for 1 function.
 sweep_is_refused    The layer of failing_calls.py writes told=1 into the plan.
 
@@ -56,19 +59,24 @@ int32_t sweep_put(char *text) __asm__("putenv");
 
 static inline void sweep_plan(const char *calls)
 {
-    static char plan[256];
+    static char plan[1024];
     static uint32_t turn;
+    int32_t len;
 
     assert(calls);
     turn++;
-    (void)snprintf(plan, sizeof(plan), "C23_FAIL= turn=%u %s told=0", turn,
+    len = snprintf(plan, sizeof(plan), "C23_FAIL= turn=%u %s told=0", turn,
         calls);
+    if (len < 0 || (size_t)len >= sizeof(plan)) {
+        printf("the plan of the refused calls is too long\n");
+        exit(1);
+    }
     (void)sweep_put(plan);
 }
 
 static inline void sweep_refuse(const char *call, uint32_t at)
 {
-    char calls[128];
+    char calls[1024];
 
     (void)snprintf(calls, sizeof(calls), "%s=%u", call, at);
     sweep_plan(calls);

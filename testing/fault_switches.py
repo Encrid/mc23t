@@ -7,6 +7,8 @@ JUMPS = ('ReturnStmt', 'BreakStmt', 'ContinueStmt', 'GotoStmt')
 ARMS = {'IfStmt': (0, {1: True, 2: False}), 'ConditionalOperator': (0, {1: True, 2: False}),
         'WhileStmt': (0, {1: True}), 'ForStmt': (2, {3: True, 4: True})}
 VARIES = 'varies'
+WRITES = {'BinaryOperator': ('=',), 'UnaryOperator': ('&', '++', '--')}
+CALLED = 'bool (const char *)'
 
 
 def bare(node):
@@ -30,6 +32,8 @@ def truth(sense, values):
     kind, *given = sense
     if kind == 'cut':
         return values.get(given[0])
+    if kind == 'local':
+        return truth(given[1], values)
     sides = [truth(one, values) for one in given]
     if kind == 'not':
         return None if sides[0] is None else not sides[0]
@@ -51,9 +55,10 @@ def jumps(node):
 
 
 class Marks:
-    def __init__(self, headers):
+    def __init__(self, headers, written_in=lambda node: None):
         self.headers, self.names, self.values = set(headers), {}, {}
         self.held, self.needs = [], {}
+        self.written_in, self.asks, self.locals, self.changed = written_in, {}, {}, set()
 
     def declared(self, node, path):
         if path not in self.headers:
@@ -63,12 +68,49 @@ class Marks:
         self.names[node.get('id')] = name
         self.values[name] = constant_of(inner[0]) if node.get('constexpr') and inner else VARIES
 
+    def asked(self, node, path):
+        if path in self.headers and node.get('type', {}).get('qualType') == CALLED:
+            self.asks[node.get('id')] = path
+
+    def watched(self, node):
+        kind, inner = node.get('kind'), node.get('inner', [])
+        if kind == 'VarDecl' and inner and not node.get('storageClass'):
+            self.locals[node.get('id')] = self.sense(inner[0])
+        elif inner and (kind == 'CompoundAssignOperator' or node.get('opcode') in WRITES.get(kind, ())):
+            self.changed.add(bare(inner[0]).get('referencedDecl', {}).get('id'))
+
+    def macro_sense(self, node):
+        path, value = self.written_in(node), VARIES
+        if node.get('kind') == 'CallExpr':
+            path = self.asks.get(bare(node.get('inner', [{}])[0]).get('referencedDecl', {}).get('id'))
+        elif path in self.headers:
+            value = constant_of(node)
+        if path not in self.headers or value is None:
+            return None
+        name = path + '()'
+        self.values[name] = value if self.values.get(name, value) == value else VARIES
+        return 'cut', name
+
+    def named_sense(self, node):
+        at = node.get('referencedDecl', {}).get('id')
+        if self.names.get(at):
+            return 'cut', self.names[at]
+        return ('local', at, self.locals[at]) if self.locals.get(at) else None
+
+    def settled(self, sense):
+        if sense is None or sense[0] == 'cut':
+            return sense
+        if sense[0] == 'local':
+            return None if sense[1] in self.changed else ('local', sense[1], self.settled(sense[2]))
+        return (sense[0], *[self.settled(one) for one in sense[1:]])
+
     def sense(self, node):
         node = bare(node)
         inner, sign = node.get('inner', []), node.get('opcode')
         if node.get('kind') == 'DeclRefExpr':
-            name = self.names.get(node.get('referencedDecl', {}).get('id'))
-            return ('cut', name) if name else None
+            return self.named_sense(node)
+        if node.get('kind') in ('CallExpr', 'CXXBoolLiteralExpr'):
+            return self.macro_sense(node)
         if node.get('kind') == 'UnaryOperator' and sign == '!':
             return self.joined('not', inner)
         if node.get('kind') == 'BinaryOperator' and sign in ('&&', '||'):
@@ -140,7 +182,7 @@ def left_out(trees):
         for path, table in marks.needs.items():
             for key, places in table.items():
                 gone = {side for side in places[0]
-                        if all(any(truth(sense, values) is (not want) for sense, want in sides[side])
+                        if all(any(truth(marks.settled(sense), values) is (not want) for sense, want in sides[side])
                                for sides in places)}
                 kept = found.setdefault(path, {})
                 kept[key] = kept[key] & gone if key in kept else gone

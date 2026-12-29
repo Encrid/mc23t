@@ -14,6 +14,8 @@ BUILTINS = ('__builtin_align_up', '__builtin_align_down', '__builtin_convertvect
             '__builtin_ctzg')
 ATTRIBUTES = ('gnu::cold', 'gnu::hot', 'gnu::noinline', 'gnu::always_inline', 'gnu::format', 'gnu::nonnull',
               'gnu::visibility', 'clang::ext_vector_type', 'clang::matrix_type')
+REQUIRED = {'__builtin_trap', 'clang::nomerge'}
+REQUIRES = re.compile(r'(?:\w+_)?require\Z')
 ASM = re.compile(r'\b(?:asm|__asm|__asm__)\b')
 PROCESSORS = re.compile(r'\b(?:__x86_64__|__i386__|__aarch64__|__arm__|__arm64__|_M_X64|_M_IX86|_M_ARM64|_M_ARM|'
                         r'__riscv|__powerpc__|__powerpc64__|__wasm__|__wasm32__|__wasm64__)\b')
@@ -41,15 +43,18 @@ def check_atomics(src):
                         "an operator on the atomic value '%s': call a function of <stdatomic.h>" % name)
 
 
-def check_extensions(src):
+def check_extensions(src, functions):
     code = src.code
+    allowed = [(f.open_at, f.close_at) for f in functions if REQUIRES.match(f.name)]
     for m in re.finditer(r'\b__builtin_\w+', code):
-        if m.group() not in BUILTINS:
+        own = m.group() in REQUIRED and any(a < m.start() < b for a, b in allowed)
+        if m.group() not in BUILTINS and not own:
             src.say('A4', src.line_of(m.start()), 'the extension %s is not in the list of A4' % m.group())
     for m in re.finditer(r'\[\[(.*?)\]\]', code, re.S):
         for name in re.findall(r'\b(\w+\s*::\s*\w+)', m.group(1)):
             name = re.sub(r'\s+', '', name).replace('__gnu__', 'gnu').replace('__clang__', 'clang')
-            if name not in ATTRIBUTES:
+            own = name in REQUIRED and any(a < m.start() < b for a, b in allowed)
+            if name not in ATTRIBUTES and not own:
                 src.say('A4', src.line_of(m.start()), 'the attribute %s is not in the list of A4' % name)
 
 
@@ -91,6 +96,6 @@ def check_processors(src):
 
 def advanced_faults(src, functions, statements):
     check_atomics(src)
-    check_extensions(src)
+    check_extensions(src, functions)
     check_asm(src, functions, statements)
     check_processors(src)

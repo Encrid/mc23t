@@ -16,9 +16,9 @@ from core.report import report
 from core.settings import config_of
 from syntax.c.c_source import Source, TYPED_POINTER, c_files, file_scope
 
-RULES = ('O1', 'O2', 'O3', 'O4', 'G2', 'G3', 'G4', 'G5', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'L1',
-         'L2', 'L3', 'L4', 'L5', 'L6', 'V1', 'V2', 'V3', 'V4', 'V5', 'C1', 'C2', 'C3', 'C5', 'A1', 'A2', 'A3', 'A4',
-         'A5', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', *OLDER)
+RULES = ('O1', 'O2', 'O3', 'O4', 'G2', 'G3', 'G4', 'G5', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9',
+         'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'V1', 'V2', 'V3', 'V4', 'V5', 'C1', 'C2', 'C3', 'C5', 'A1', 'A2', 'A3',
+         'A4', 'A5', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', *OLDER)
 ELSEWHERE = ('G1', 'C4', 'A6', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
 CHECKED = re.compile(r'[a-z]+(?:-[A-Za-z0-9_.]+)+\Z')
 OUTSIDE = re.compile(r'\bextern\b[^;(]*?\b([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?:__asm__\s*\([^)]*\)\s*)?;')
