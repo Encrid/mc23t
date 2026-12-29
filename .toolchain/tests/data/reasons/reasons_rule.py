@@ -29,6 +29,7 @@ BY_SEEDS = ('flag', 'matches', 'twin')
 WRONG = ('rule', 'seeded', 'other', '', True, 3, ['message'])
 TEXTS = (None, '', '  ', 3, 'a fault of 2 parts', 'a lost frame')
 STATED = ('none', 'none-left', 'equal', 'fewer', 'more', 'left-0', 'zero', 'below', 'text', 'true')
+SHOWS = ('line', 'has', 'matches', 'order')
 GOOD, SEEDED, NO_TEXT = '<rule>', '<seeded>', '<no text>'
 SAYS = {'no_reason': (None, 'are written by hand with no reason', 'make the new rows rules',
                       'is written by hand with no reason: make it a rule, or state its kind: ' + LISTED),
@@ -59,6 +60,13 @@ CUTS = {'no-seeds': (TOOL, "if 'seeds' in case or names", 'if names'),
         'blank': (TOOL, ' and text.strip())', ')'),
         'no-text': (TOOL, 'isinstance(text, str) and text.strip()', 'text and str(text).strip()'),
         'no-table-catches': (TOOL, KIND, "row.get(key, case.get(key) if key == 'kind' else None)"),
+        'any-count': (TOOL, "return 'seeds' in case and any(map(", 'return any(map('),
+        'zero-seeds': (TOOL, r"re.compile(r'\b[1-9][0-9]* seeds\b')", r"re.compile(r'\b[0-9]+ seeds\b')"),
+        'no-row-count': (TOOL, 'for one in (case, row) for', 'for one in (case,) for'),
+        'no-table-count': (TOOL, 'for one in (case, row) for', 'for one in (row,) for'),
+        **{'no-%s-count' % key: (TOOL, "SHOWS = ('line', 'has', 'matches', 'order')", 'SHOWS = %r' % (
+            tuple(one for one in ('line', 'has', 'matches', 'order') if one != key),))
+           for key in ('line', 'has', 'matches', 'order')},
         'no-reason': (TOOL, 'for path, name, _ in rows]', 'for path, name, _ in rows[:0]]'),
         'no-more': (TOOL, 'if len(rows) == stated:', 'if len(rows) in (stated, stated + 1):'),
         'no-fewer': (TOOL, 'if len(rows) == stated:', 'if len(rows) in (stated, stated - 1):'),
@@ -172,6 +180,11 @@ def table_of(draw, case, number, whole, reached):
         claimed(draw, row['claims'])
         flags += [row['in']] * (kind in ('flag', 'matches'))
         reached.append(kind)
+        if next(draw) % 4 == 0:
+            key = rules.pick(draw, SHOWS)
+            zero = next(draw) % 4 == 0
+            row['claims'].setdefault(key, []).append('fails in 0 seeds' if zero else 'the 99 seeds pass')
+            reached.append('no seeds in a claim' if zero else 'a number of seeds in %s, %s' % (key, 'a rule' if 'seeds' in case else 'no rule'))
         if next(draw) % 3 == 0:
             reached.append('a kind of a row')
             reasoned(draw, row, reached)
@@ -187,6 +200,9 @@ def case_of(draw, number, reached):
     claimed(draw, case['claims'])
     if shape == 'seeds':
         case['seeds'] = [1, 2]
+        if next(draw) % 3 == 0:
+            case['claims']['line'] = ['12 seeds, 0 fail']
+            reached.append('a number of seeds in a table')
     if shape == 'sweep':
         case['sweep'] = ['malloc']
         case['claims'].update({'order': ['a', 'b']} if next(draw) % 4 == 0 else {})
@@ -206,6 +222,16 @@ def toml(value):
     if isinstance(value, dict):
         return '{ %s }' % ', '.join('%s = %s' % (json.dumps(key), toml(one)) for key, one in value.items())
     return '[%s]' % ', '.join(map(toml, value)) if isinstance(value, list) else json.dumps(value)
+
+
+def fixed_in(path, case):
+    # The rows that state how many seeds run. The model takes the 2 texts of the generator, and no pattern.
+    if 'seeds' not in case:
+        return []
+    texts = {'12 seeds, 0 fail', *('the %d seeds pass' % count for count in range(100))}
+    return ['%s: the row %s claims the number of its seeds, so --seeds cannot add seeds: write the number as [0-9]+ in '
+            'matches' % (path, row['name']) for row in case.get('rows', [case])
+            if any(texts & set(claims.get(key, [])) for claims in (case['claims'], row['claims']) for key in SHOWS)]
 
 
 def by_size(rows):
@@ -281,7 +307,8 @@ def project(draw, work, index):
             texts[OWN if mark else PROJECT] = text if mark else '%s%scases = "%s"\n' % (HEAD, text, folder)
         reached.append('the cases of the toolchain' if mark else 'the cases of the project')
         cases += [case for made in files.values() for case in made]
-        lines, count = lines + wanted(rows, numbers, mark), count + len(rows)
+        fixed = [line for path in sorted(files, key=Path) for case in files[path] for line in fixed_in(path, case)]
+        lines, count = lines + fixed + wanted(rows, numbers, mark), count + len(rows)
     return rules.written(work, texts), cases, ended(lines, count), reached
 
 
