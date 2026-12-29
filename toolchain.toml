@@ -189,9 +189,6 @@ description = 119
 [repeats]
 words = 8
 
-[messages]
-own = 6
-
 [commits]
 types = ["feat", "fix", "refactor", "chore", "docs", "test", "build", "perf", "style", "ci", "revert"]
 words = 20
@@ -288,7 +285,3 @@ rule = "V4"
 path = "testing/runtime/rows.h:rows_run"
 why = "rows_run is the loop of each test program of rows. Each program gives the function of its own row."
 
-[[paths.exception]]
-paths = ["building/ci_setup.py"]
-texts = ["\u002Fc/Windows/System32"]
-why = "The step of the CI names the tar of Windows by its whole path, because the tar of Git Bash reads no drive."

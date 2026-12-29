@@ -4,7 +4,6 @@
 import re
 
 from checks.c.declarations import check_parameters
-from checks.c.limits import FUNCTION_TYPES, LIMITS
 from core.text import split_top
 from syntax.c.source import ASSIGNS, CONTROL, DECLARES, SNAKE, UPPER, closing, constant_in, tokens_of, top_level
 
@@ -28,7 +27,7 @@ def check_bound(say, kind, head, line):
 def check_assertions(src, f, lines):
     code = src.code
     found = list(ASSERTION.finditer(code, f.open_at, f.close_at))
-    if lines > LIMITS['asserted'] and not found:
+    if lines > src.limits['asserted'] and not found:
         src.say('F8', src.line_of(f.open_at), 'the body is %d lines, and holds no assertion' % lines, f.name)
     for m in found:
         held = code[m.end():closing(code, m.end() - 1)]
@@ -132,11 +131,11 @@ class Walk:
             self.chain[own] = 1
         elif word == 'else':
             self.chain[own] = self.chain.get(own, 1) + 1
-            if self.chain[own] == LIMITS['branches'] + 1:
-                self.say('C1', n, 'more than %d branchings in one if' % LIMITS['branches'])
-        if word != 'else' and self.nested() + 1 > LIMITS['depth']:
+            if self.chain[own] == self.src.limits['branches'] + 1:
+                self.say('C1', n, 'more than %d branchings in one if' % self.src.limits['branches'])
+        if word != 'else' and self.nested() + 1 > self.src.limits['depth']:
             self.say('C1', n, 'conditional branchings nested %d deep, and %d is the most'
-                     % (self.nested() + 1, LIMITS['depth']))
+                     % (self.nested() + 1, self.src.limits['depth']))
 
     def control(self, word, at):
         own = self.level()
@@ -192,7 +191,7 @@ class Walk:
         else:
             self.blocks[-1]['last'] = self.src.line_of(end)
         kind = [word for word in re.findall(r'[A-Za-z_]\w*', text) if word not in ('const', 'volatile', 'static')][:1]
-        if re.search(r'\(\s*\*', text.split('=')[0]) or (kind and kind[0] in FUNCTION_TYPES):
+        if re.search(r'\(\s*\*', text.split('=')[0]) or (kind and kind[0] in self.src.function_types):
             self.say('V4', n, "the local variable '%s' is a pointer to a function" % declares.group('name'))
         if top_level(text, ','):
             self.say('L5', n, 'more than one variable declared on a line')
@@ -254,8 +253,9 @@ def check_function(src, f):
         src.say('F2', first, "the function '%s' is not in snake_case" % f.name, f.name)
     if not f.macro:
         check_parameters(src, first, f.params, f.name)
-    if closes - opens - 1 > LIMITS['lines']:
-        src.say('F4', opens, 'the body is %d lines, and %d is the most' % (closes - opens - 1, LIMITS['lines']), f.name)
+    if closes - opens - 1 > src.limits['lines']:
+        src.say('F4', opens, 'the body is %d lines, and %d is the most' % (closes - opens - 1, src.limits['lines']),
+                f.name)
     check_assertions(src, f, closes - opens - 1)
     if src.lines[opens - 1].strip() != '{':
         src.say('L4', opens, "a function's opening bracket is alone on its line", f.name)

@@ -50,5 +50,5 @@ Report a bug or ask for a change in an issue: https://github.com/Encrid/mc23t/is
 
 ## License
 
-The GNU Affero General Public License, version 3 only. The file `LICENSES/AGPL-3.0-only.txt` holds the text.
+The GNU Affero General Public License, version 3 only. The file `license` holds the text.
 Each source of third-party code has its notice in `third_party/<source>/license`.

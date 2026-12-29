@@ -2,40 +2,71 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
+from pathlib import Path
 
 from core.arguments import arguments
-from core.files import LICENSE, ours, sha256
-from core.report import report
+from core.files import LICENSE, ours
+from core.places import HERE
+from core.report import die, report
+from core.settings import config_of
 
-PUBLISHED = '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0'
+TEXTS = HERE / 'building' / 'licenses'
+C = (r'/\*\n', '**', r'\*/\n')
+MARKS = {'.c': C, '.h': C, '.py': ('', '#', '(?!#)'), '.zig': ('', '//', '(?!//)')}
 RESERVED = re.compile(r'All\s+rights\s+reserved', re.I)
 
 
-def faults(root, files):
+def header(config, mark):
+    pattern = ''
+    for line in required_of(config, 'notice', list):
+        text = re.escape((mark + ' ' + line).rstrip())
+        text = text.replace('<year>', r'\d{4}(?:-\d{4})?').replace('<holder>', r'[^\n]+')
+        pattern += '(?:%s\n)+' % text if '<holder>' in line else text + '\n'
+    return pattern
+
+
+def required_of(config, key, kind):
+    value = config.get('project', {}).get(key)
+    return value if value and isinstance(value, kind) else die('.toolchain/project.toml: write [project] ' + key)
+
+
+def notices(config):
+    return {end: re.compile(first + header(config, mark) + last) for end, (first, mark, last) in MARKS.items()}
+
+
+def published(name):
+    path = TEXTS / (re.sub(r'\W', '_', name.lower()) + '.txt')
+    return path.read_bytes() if path.is_file() else die('[project] license: the toolchain has no text of %s' % name)
+
+
+def faults(root, config, files):
     readme = (root / 'readme.md').read_text(encoding='utf-8') if 'readme.md' in files else ''
     sources = sorted({path.split('/')[1] for path in files if path.startswith('third_party/') and path.count('/') > 1})
-    notices = ['third_party/%s/license' % source for source in sources]
-    found = []
+    others = ['third_party/%s/license' % source for source in sources]
+    found, legal, signed = [], notices(config), 'cla' not in config.get('check', {}).get('without', [])
     if LICENSE not in files:
         found.append('%s is not there' % LICENSE)
-    elif sha256((root / LICENSE).read_bytes()) != PUBLISHED:
+    elif (root / LICENSE).read_bytes() != published(required_of(config, 'license', str)):
         found.append('%s is not the published text of the licence' % LICENSE)
     for path in sorted(files):
         raw = (root / path).read_bytes()
-        if path.startswith(('LICENSES/', 'third_party/')) or b'\0' in raw[:4096]:
+        if path == LICENSE or path.startswith('third_party/') or b'\0' in raw[:4096]:
             continue
-        text = raw.decode('utf-8', 'replace')
+        text = raw.decode('utf-8', 'replace').replace('\r\n', '\n')
+        if (end := Path(path).suffix) in legal and not legal[end].match(text):
+            found.append('%s:1: the file does not start with the legal notice' % path)
         reserved = RESERVED.search(text)
         if reserved:
             found.append('%s:%d: says that all rights are reserved' % (path, text.count('\n', 0, reserved.start()) + 1))
-    found += ['%s is not there' % notice for notice in notices if notice not in files]
-    if 'cla.md' not in files:
+    found += ['%s is not there' % notice for notice in others if notice not in files]
+    if signed and 'cla.md' not in files:
         found.append('cla.md is not there')
-    found += ['readme.md does not name %s' % name for name in ['cla.md'] + notices if '`%s`' % name not in readme]
+    found += ['readme.md does not name %s' % name for name in ['cla.md'] * signed + others
+              if '`%s`' % name not in readme]
     return found
 
 
 def main():
     root = arguments().root
     files = set(ours(root))
-    report(faults(root, files), len(files))
+    report(faults(root, config_of(root), files), len(files))

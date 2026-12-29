@@ -64,7 +64,6 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `floor_of(config)` | Gives `[test] memory_floor`, or 2 GiB. It stops if the value is not a count of bytes: `[test] memory_floor is a count of bytes, 0 or more`. |
 | `Room(floor)` | Lets a job start only when the free memory is at least the floor, or when no other job of the room runs. |
 | `arguments(*valued, **flags)` | Reads the options of the command line. Each item of `valued` adds an option that has a value. An item can be a pair of the option and the type of its value, for example `('--copies', int)`. A third item is the action of `argparse`: with `('-k', str, 'append')`, the option can come more than 1 time, and its value is a list. Each item of `flags` adds an option that has no value. |
-| `header(mark)` | Gives a pattern for the lines of `.toolchain/header.txt`, each one after `mark`, as the section *The legal notice* tells. |
 | `split_top(text, what)` | Cuts the text at each character `what` that no parentheses, brackets or braces hold, and gives the pieces. |
 | `project_name(config)` | Gives `[project] name`, as the section *The name of the project* tells. |
 | `document(path)` | Gives the document of a file, as the section *The documents* tells. |
@@ -157,16 +156,6 @@ The default of `--root` is `HERE`. `arguments` makes the root an absolute path.
 `--tag <tag>` takes the tag of a release, and matches it with `TAG`.
 A tag `<part>-v<major>.<minor>.<patch>` adds `<part>` to `args.part`. A tag `v<major>.<minor>.<patch>` adds no part.
 `arguments` stops on a different tag: `the tag <tag> is not v<major>.<minor>.<patch> or <part>-v<major>.<minor>.<patch>`.
-
-## The legal notice
-
-`header` reads `.toolchain/header.txt` of `HERE`, and gives a pattern for each line of it:
-
-1. It writes `mark`, a space and the line. For an empty line, it writes `mark` only.
-2. `<year>` matches a year as `.toolchain/docs/header.txt.md` gives it.
-3. `<holder>` matches any text. A line with `<holder>` matches one time or more.
-
-`content.py` gives the mark `#`. `style.py` gives the mark `**`, and adds `/*` before the notice and `*/` after it.
 
 ## The name of the project
 

@@ -12,7 +12,7 @@ from core.report import die
 from core.settings import config_of
 
 TOOLS = ('layout', 'workflows', 'content', 'prose', 'pseudo', 'citations', 'repeats', 'public_names', 'license',
-         'commits', 'reasons', 'copied', 'paths', 'style', 'calls', 'python_style', 'c23', 'parts', 'environment')
+         'commits', 'reasons', 'copied', 'paths', 'style', 'calls', 'python_style', 'parts', 'environment')
 SWITCHES = ('cla', 'license', 'workflows')
 
 

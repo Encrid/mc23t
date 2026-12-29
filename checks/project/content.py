@@ -9,18 +9,15 @@ import tomllib
 
 from building import fetch
 from core.arguments import arguments
-from core.files import files, header, ours, own_places
+from core.files import files, ours, own_places
 from core.report import die, report
 from core.settings import config_of
 from core.values import located, this_target, variables
 
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
 QUOTED = re.compile(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\'|#')
+LEADING = re.compile(r'(?:#.*\n)*')
 PLACE = re.compile(r' \(at line (\d+), column \d+\)$')
-
-
-def notice():
-    return re.compile(header('#'))
 
 
 def again(tree):
@@ -37,11 +34,9 @@ def again(tree):
     return found
 
 
-def python(text, pattern):
-    start = pattern.match(text)
-    last = text.count('\n', 0, start.end()) if start else 0
-    found = [] if start else [(1, 'the file does not start with the legal notice')]
-    found += [(token.start[0], 'a comment') for token in tokenize.generate_tokens(io.StringIO(text).readline)
+def python(text):
+    last = LEADING.match(text).group().count('\n')
+    found = [(token.start[0], 'a comment') for token in tokenize.generate_tokens(io.StringIO(text).readline)
               if token.type == tokenize.COMMENT and token.start[0] > last]
     tree = ast.parse(text)
     return found + again(tree) + [(node.lineno, 'a string statement') for node in ast.walk(tree)
@@ -49,14 +44,12 @@ def python(text, pattern):
                                   and isinstance(node.value.value, str)]
 
 
-def faults(path, data, pattern, unicode):
+def faults(path, data, unicode):
     text = data.decode('utf-8', 'replace').replace('\r\n', '\n')
     found = [] if unicode else [(n, 'a character that is not ASCII')
                                 for n, line in enumerate(data.split(b'\n'), 1) if not line.isascii()]
     if path.endswith('.py'):
-        found += python(text, pattern)
-    if path.endswith('.zig') and not re.compile(header('//')).match(text):
-        found.append((1, 'the file does not start with the legal notice'))
+        found += python(text)
     if path.endswith(('.toml', '.yml')):
         found += [(text.count('\n', 0, m.start()) + 1, 'a comment') for m in QUOTED.finditer(text) if m.group() == '#']
     if path.endswith('.md'):
@@ -124,10 +117,9 @@ def main():
     worded = ours(root, ('.toolchain/',))
     names = refused_names(args, settings)
     code = [path for path in paths if path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))]
-    legal = notice()
     cases = case_files(root, settings)
     found = sorted([(path, n, what) for path in paths
-                    for n, what in faults(path, (root / path).read_bytes(), legal, path in unicode)]
+                    for n, what in faults(path, (root / path).read_bytes(), path in unicode)]
                    + [(path, n, what) for path in worded
                       for n, what in retired((root / path).read_text(encoding='utf-8', errors='replace'), words)]
                    + [(path, n, what) for path in code

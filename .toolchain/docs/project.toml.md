@@ -65,6 +65,8 @@ They also stop if a list variable is a part of a text, and has no separator.
 | --- | --- |
 | `name` | The name of the project. The title of `readme.md`, `package.txt` and the zip of `pack` take it. |
 | `template` | Optional. Only the template states `true`. A project that copies the template removes the key. |
+| `license` | The SPDX name of the license, for example `AGPL-3.0-only`. The file `license` holds its text: `.toolchain/docs/license.py.md`. |
+| `notice` | The lines of the legal notice: *The legal notice*. |
 | `targets` | The targets of the project: a list of names of `[targets]` of `toolchain.toml`, for example `["x86_64-windows-gnu", "x86_64-linux-gnu"]`. A target that the project adds is named in the list too. |
 
 If `name` is empty, the tools that need it stop: `.toolchain/project.toml: write the name of the project in [project] name`.
@@ -82,6 +84,23 @@ The tools stop with these faults:
 - `[project] targets: <name> comes 2 times`, for a name 2 times in the list.
 
 `test --toolchain` and `fetch --toolchain` see each target of `toolchain.toml`, because they test the toolchain itself.
+
+### The legal notice
+
+`notice` holds the lines that start each file of code. `content.py` and `style.py` check each file against them.
+
+```toml
+notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: AGPL-3.0-only"]
+```
+
+- `<year>` is the year of the first version of the file: four digits, or two years with a `-` between them.
+- `<holder>` is a holder of the rights in the file.
+- The line of the copyright can come more than one time, one line for each holder.
+- The other lines are the same in each file.
+
+A file of Python writes each line after `# `, and an empty line as `#`.
+A file of C writes the lines between `/*` and `*/`, each line after `** `, and an empty line as `**`.
+The license of the code of another holder stays in `third_party/<source>/license`, beside its code.
 
 ## [variables]
 
@@ -401,13 +420,13 @@ A project with no `[parts]` states no part, and each command acts on the full pr
 
 | Key | Value |
 | --- | --- |
-| `needs` | Optional. The needs of the cases of a runner of the workflows, for example a display. Each name is a need that the project declares. The default is an empty list. `.toolchain/docs/ci_setup.py.md`, *The needs*, tells the tables of a need. |
+| `packages` | Optional. The packages of `apt` that a runner of Linux needs for the cases, each with its version: `<package>=<version>`. The default is an empty list. |
 
-For example, the cases of a module that opens a window and draws with Vulkan need these:
+For example:
 
 ```toml
 [ci]
-needs = ["display", "vulkan"]
+packages = ["xvfb=2:21.1.12-1ubuntu1.4"]
 ```
 
 ## [check]
@@ -424,8 +443,6 @@ needs = ["display", "vulkan"]
 | `files` | Optional. The paths of the files that the layout of the project needs, beside the files of `.toolchain/docs/layout.py.md`, *The paths*. |
 | `folders` | Optional. The folders whose files the layout allows, for example `content`. Each one must hold a file. The names of their files are still in snake_case. |
 | `ignore` | Optional. The folders that no check reads, for example the assets of a different tool. `.toolchain/docs/shared.py.md`, *The files of the project*. |
-| `env_exempt` | Optional. The exempt list: the variables that the files of `env_readers` may read and the cases may set. The default is `tests/shared/env_exempt.toml`. `.toolchain/docs/environment.py.md` tells the check. |
-| `env_readers` | Optional. The patterns of the files that can read a variable of the environment, each with an entry of the exempt list. The default is `["tests/**/*.py"]`. |
 | `without` | Optional. The parts of the template that the project does not have: `cla`, `license` or `workflows`. `.toolchain/docs/check.py.md`, *Without* tells what each one removes. |
 
 For example:
@@ -485,10 +502,10 @@ Each exception has the 3 keys `rule`, `path` and `why`. A table can take more ke
 | Table | Its rules | Its paths | Its other keys |
 | --- | --- | --- | --- |
 | `[[style.exception]]` | A rule of `docs/contributing/coding_style.md`, for example `F4`. | A file of C. It can end with `:` and the name of a function. | None. |
-| `[[c23.exception]]` | A rule of `docs/contributing/coding_style.md`, *C23*, for example `N1`. | A file of C. | None. |
 | `[[repeats.exception]]` | `repeats`: `docs/contributing/documentation_style.md`, *Each fact in one place*. | The documents that can share passages. | None. |
 | `[[branches.exception]]` | `branches`: `docs/contributing/tests.md`, *The branches*. | A file of `src` or `include`. | `line`, `col` and `side` name the branch. With the side `macro` and no `line` or `col`, it names each branch of the file in a macro. With the side `file`, it names the file itself. `system` and `may_reach` are optional. |
 | `[[leaks.exception]]` | `leaks`: `docs/contributing/tests.md`, *The leaks*. | A file of cases. | `kind` names the kind of the resource. `case` and `system` are optional. |
+| `[[environment.exception]]` | `environment`: `docs/contributing/tests.md`, *The environment*. | A file of `tests` that reads a variable, or a file that sets one. | `sets` lists the variables that the file sets. With no `sets`, the exception is for the reads. |
 
 | Key | Value |
 | --- | --- |
@@ -501,6 +518,7 @@ Each exception has the 3 keys `rule`, `path` and `why`. A table can take more ke
 | `system` | The system that the exception applies on, for a branch or a resource that only one platform has. With no `system`, the exception applies on each system. |
 | `may_reach` | `true` or `false`. `true` for a branch that some runs reach, by an order outside the code: `.toolchain/docs/branches.py.md`, *Exemptions*. |
 | `kind` | The kind of the resource: `memory`, the function that takes the resource of a pair, or a kind of `kinds`. |
+| `sets` | A list of names of variables: `.toolchain/docs/environment.py.md`, *Exceptions*. |
 | `case` | The name of the case. It can contain `*`. With no `case`, the exception applies to each case of the file. |
 
 For example:
@@ -511,7 +529,7 @@ rule = "F4"
 path = "src/parse.c:parse"
 why = "The table of the grammar is one long function."
 
-[[c23.exception]]
+[[style.exception]]
 rule = "N1"
 path = "src/sdl/*.c"
 why = "SDL builds it with -std=gnu11."
@@ -535,6 +553,12 @@ path = "tests/cases/os.toml"
 case = "a library with no unload stays open"
 kind = "os_lib_open"
 why = "A backend library that cannot unload stays open, and the next world uses it."
+
+[[environment.exception]]
+rule = "environment"
+path = "tests/cases/render.toml"
+sets = ["VK_INSTANCE_LAYERS"]
+why = "The loader of Vulkan takes its layers only from the environment."
 ```
 
 The check of each table reports each fault of its exceptions at the file and the line of the exception, for example `.toolchain/config/checks.toml:6`:
@@ -549,6 +573,19 @@ An exception with a fault excuses nothing. An exception with a `system` is check
 
 `toolchain.toml` holds the exceptions of the code of the toolchain, for example of `testing/runtime`.
 Each such exception applies only to a root that holds a file of its path. Thus a case with a small project does not report it as stale.
+
+### The entries of `env_exempt.toml`
+
+Before `[[environment.exception]]`, the file `env_exempt.toml` of `tests/shared` held these exceptions. Move each entry when the project moves to `my_toolchain`, then delete the file:
+
+| The old entry | What it becomes |
+| --- | --- |
+| `[[read]]` with the `name` of a variable that only the tools read, for example `C23_LEAKS` or `GITHUB_TOKEN` | Nothing. The tools are no files of the project, so its check does not read them. |
+| `[[read]]` with the `name` of a variable that a file of `tests` reads | 1 `[[environment.exception]]` for each file that reads it. `path` is the file, and `why` stays. |
+| `[[read]]` with a `file` of `tests` | 1 `[[environment.exception]]`. `path` is the `file`, and `why` stays. |
+| `[[set]]` with the `name` of a variable | 1 `[[environment.exception]]` for each file of cases that sets it. `path` is the file, `sets` holds the `name`, and `why` stays. |
+
+Run `python project.py environment`. It names each read and each set that has no exception, and each exception that excuses nothing.
 
 ## [branches]
 

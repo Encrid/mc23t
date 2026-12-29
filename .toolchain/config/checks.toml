@@ -2,3 +2,21 @@
 rule = "repeats"
 path = "docs/contributing/coding_style*.md"
 why = "Each coding guide states each of its rules in full, for a reader of one language."
+
+[[environment.exception]]
+rule = "environment"
+path = "tests/cases/check.toml"
+sets = ["PATH"]
+why = "A case of a machine with no git gives a PATH with no git, and a program finds git only by PATH."
+
+[[environment.exception]]
+rule = "environment"
+path = "tests/cases/test.toml"
+sets = ["MC23T_LOCKS", "MC23T_TOOLS"]
+why = "A case of the locks keeps its locks apart from the locks of the machine, and tells its probe where the tools are."
+
+[[environment.exception]]
+rule = "environment"
+path = "tests/cases/test.toml"
+sets = ["C23_SAID", "ZIG_LOCAL_CACHE_DIR"]
+why = "The cases of the key env check that a case can give a variable, and take one away."

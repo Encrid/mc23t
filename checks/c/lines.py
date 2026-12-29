@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from checks.c.limits import LIMITS
 from syntax.c.source import BASE, KEYWORDS, QUALIFIER
 
 THREE_LEVELS = re.compile(r'[\w)]\s*(?:\*\s*(?:(?:const|restrict|volatile)\b\s*)*){3}')
@@ -14,9 +13,9 @@ MAIN = re.compile(r'\s*(?:\[\[[^\]]*\]\]\s*)?int\s+main\s*\(')
 def check_lines(src):
     code_lines = src.code.split('\n')
     for n, line in enumerate(src.lines, 1):
-        if len(line.expandtabs(8)) > LIMITS['columns']:
+        if len(line.expandtabs(8)) > src.limits['columns']:
             src.say('F3', n, 'the line is %d columns, and %d is the most'
-                    % (len(line.expandtabs(8)), LIMITS['columns']))
+                    % (len(line.expandtabs(8)), src.limits['columns']))
         if '\t' in line[:len(line) - len(line.lstrip())]:
             src.say('L2', n, 'a tabulation is used for indentation')
         if line != line.rstrip():

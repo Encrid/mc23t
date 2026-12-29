@@ -29,8 +29,8 @@ LABELS = re.compile(r'(?:\s*(?:\b__asm(?:__)?\s*\([^()]*\)'
 
 
 class Source:
-    def __init__(self, path, text):
-        self.path, self.text = path, text
+    def __init__(self, path, text, limits=None, function_types=()):
+        self.path, self.text, self.limits, self.function_types = path, text, limits, function_types
         self.lines = text.split('\n')
         self.comments = []
         self.code = self.silenced()

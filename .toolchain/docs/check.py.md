@@ -32,13 +32,13 @@ The document of a tool is `.toolchain/docs/<tool>.py.md`. It gives each message 
 | --- | --- |
 | `layout` | A wrong place or name of a file, or a file that is needed and is not there. |
 | `workflows` | A workflow that leaves out a target or a gate, and a command that the section of the full gate does not name. |
-| `content` | A character, a word or a call that the project refuses. A comment in the wrong form, and a file with no notice. A name that a body defines 2 times, and a case file that is no TOML. |
+| `content` | A character, a word or a call that the project refuses. A comment in the wrong form. A name that a body defines 2 times, and a case file that is no TOML. |
 | `prose` | A sentence that breaks a counted rule of STE, and a wrong readme. |
 | `pseudo` | A block of pseudo code in the wrong form. |
 | `citations` | A path or a section that a document names and that is not there. |
 | `repeats` | 1 passage in 2 documents. |
 | `public_names` | A public name that no document of `docs/extern` tells. |
-| `license` | A changed or missing text of the licence, a file that keeps all rights, and code of another holder with no notice. A missing `cla.md`, and a readme that does not name it or a notice. |
+| `license` | A changed or missing text of the license, and a file that keeps all rights. A file of code with no notice, and code of another holder with no license. A missing `cla.md`, and a readme that does not name a legal file. |
 | `commits` | A wrong message of a commit. |
 | `reasons` | A hand-written row with no reason, a rule whose inputs no claim names, and a commit that raises 1 of the 2 numbers. |
 | `copied` | A changed copy of a tool of the toolchain. |
@@ -46,7 +46,6 @@ The document of a tool is `.toolchain/docs/<tool>.py.md`. It gives each message 
 | `style` | C code that breaks a counted rule of the style. |
 | `calls` | A cycle in the graph of the calls, a call of `setjmp`, and memory that is taken or freed outside of the start. |
 | `python_style` | Python code that breaks a counted rule of the style. |
-| `c23` | An older spelling of C. |
 | `parts` | A part that does not pack alone. |
 | `environment` | A test that takes an input from the environment. |
 
@@ -56,7 +55,6 @@ These tools also find faults, or help a command that does:
 | --- | --- | --- |
 | `scope` | `check`, CI | Gives the groups that test a changed file, and refuses a changed file of code that no group tests. |
 | `repository` | `check --remote` | Compares the settings of GitHub with the rules. |
-| `messages` | `test` | Finds a message of the code that no case writes or that no document quotes. It runs only if `[test] writers` names functions. |
 | `branches` | `test --branches` | Finds a branch that no case runs. |
 | `cuts` | `test --branches` | Gives the branches that a cut leaves out. It finds no fault. |
 | `unprobed` | `test --branches` | Finds a file with a condition and no probe. |
@@ -70,7 +68,7 @@ These tools also find faults, or help a command that does:
 | Name | What `check.py` and `layout.py` remove |
 | --- | --- |
 | `cla` | The files `cla.md`, `.github/workflows/cla.yml` and `docs/contributing/agreement.md` are not needed. |
-| `license` | `license.py` does not run, and the file `LICENSES/AGPL-3.0-only.txt` is not needed. |
+| `license` | `license.py` does not run, and the file `license` is not needed. |
 | `workflows` | `workflows.py` does not run, and the 4 workflows of `.github/workflows` are not needed. |
 
 A different name stops the check: `[check] without names <name>, and it takes cla, license, workflows`.

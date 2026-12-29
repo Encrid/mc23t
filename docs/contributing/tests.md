@@ -401,13 +401,10 @@ Each case starts in an empty folder, `{case}`. The command runs in the folder of
 A test takes no input from a variable of the environment. A row states each input in its own text, and a setting states each other input.
 `python project.py check` runs `checks/project/environment.py`, which refuses these:
 
-- a source of `tests` that reads a variable;
-- a read of a Python file of `tests` that the list of the project does not name;
-- a read of the toolchain that the list of the toolchain does not name;
-- a case that sets a variable that its list does not name: with `env`, the `env` of `false`, `[test] env` or a row word `+env`.
+- a file of `tests` that reads a variable;
+- a case that sets a variable: with `env`, the `env` of `false`, `[test] env` or a row word `+env`.
 
-`[check] env_exempt` of `.toolchain/project.toml` gives the path of the exempt list. The default is `tests/shared/env_exempt.toml`.
-Each entry names a variable with its reason. An entry that nothing uses fails.
+`[[environment.exception]]` excuses a file, with its reason. An exception that excuses nothing fails.
 
 `.toolchain/docs/environment.py.md` tells the check.
 
@@ -741,7 +738,6 @@ A machine of a different system than `x86_64-linux-gnu` cannot run `test --sanit
 | `thread_start` | Optional. The seconds that a thread of the tests can take to start. Then the run stops. The default is 60: `.toolchain/docs/watch.py.md`. |
 | `slow` | Optional. The seconds above which a case is slow, and `test` writes its line. The default is 10: `.toolchain/docs/test.py.md`, *The times*. |
 | `rule` | The rules of the groups. Each `[[test.rule]]` has `lacks` and `exempt`. |
-| `writers` | The functions that write the messages of the code, for example `fprintf`. |
 | `refusal` | Optional. A regular expression that matches each line of output that names a refusal: *Refusals*. The default is none. |
 | `masks` | Optional. The count of bits of the worlds of a table with `--break`, from 1 to 16, or `all`. The default is 1. `--masks` replaces it: *The masks of a table*. |
 | `tables` | Optional. `true` makes `test` refuse a case that breaks a rule of *Its own process*. The default is `false`. |
@@ -751,10 +747,3 @@ A machine of a different system than `x86_64-linux-gnu` cannot run `test --sanit
 
 A rule adds a claim to each case: the output does not contain the text `lacks`.
 The rule does not apply to the groups of `exempt`.
-
-## The messages of the code
-
-If `[test] writers` names functions, `test` also checks the messages of the code after each case passed.
-A message is the format of a call of a writer, in a file `.c` or `.h` of `src` or `include`.
-A case must write each message, and a document must quote it.
-`docs/contributing/documentation_style.md`, *The messages of the code* tells how a document quotes a message.

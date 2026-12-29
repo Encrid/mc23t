@@ -21,8 +21,7 @@ The layout allows only the paths of this table.
 | --- | --- |
 | `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/cla.yml`, `.github/workflows/warm.yml`, `.github/workflows/pull_request.yml` | Needed, unless `[check] without` names `workflows`. `.github/workflows/cla.yml` is also not needed if it names `cla`. `.toolchain/docs/workflows.py.md` tells what they run. |
 | `.gitattributes`, `.gitignore` | Needed. |
-| `cla.md` | Needed, unless `[check] without` names `cla`. |
-| `LICENSES/AGPL-3.0-only.txt` | Needed, unless `[check] without` names `license`. The REUSE specification names the folder `LICENSES` and the file. |
+| `cla.md`, `license` | `license.py` tells when they are needed. |
 | `project.py`, `.toolchain/project.toml`, `readme.md` | Needed. |
 | `architecture.md` | The map of the project. |
 | `toolchain.yml` in `.github/workflows` | The workflow of the template, which runs the cases of the toolchain. A project does not need it, so this document names no path of it. |
@@ -38,7 +37,6 @@ The layout allows only the paths of this table.
 | `tools/**` | The tools of the project. |
 | `docs/contributing/coding_style_cxx.md` | The guide of C++, which no tool checks yet. |
 | `third_party/**` | Any file. |
-| `.toolchain/header.txt` | The legal notice of the project. |
 | `.toolchain/config/<path>.toml` | A file of the configuration of the project, also in a folder of `.toolchain/config`. |
 | `.toolchain/docs/<name>.md` | A document of the toolchain. |
 | `testing/runtime/<name>.c`, `testing/runtime/<name>.h` | A source or a header that the toolchain adds to the shared libraries of a target: `.toolchain/docs/toolchain.toml.md`, *[targets.\<target\>]*. |
@@ -75,7 +73,6 @@ The messages are:
 Each name of a path is in snake_case.
 Such a name has lower-case letters, digits and `_`, then each extension: a `.`, then lower-case letters and digits.
 `.github`, `.gitattributes`, `.gitignore` and `.gitkeep` are exceptions.
-The REUSE specification names `REUSE.toml` and `LICENSES/<SPDX name>.txt`, so these paths are exceptions too.
 
 A file that a build or an editor makes is a fault. Its name has one of these forms:
 

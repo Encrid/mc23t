@@ -7,10 +7,11 @@ from core.report import ORIGIN
 
 NEEDED = ('rule', 'path', 'why')
 TOOLCHAIN = 'toolchain.toml:'
-KINDS = {'line': int, 'col': int, 'may_reach': bool, 'side': str, 'system': str, 'case': str, 'kind': str}
-NAMES = {int: 'a whole number', bool: 'true or false', str: 'a text'}
-MORE = {'style': (), 'c23': (), 'repeats': (), 'branches': ('line', 'col', 'side', 'system', 'may_reach'),
-        'leaks': ('case', 'kind', 'system')}
+KINDS = {'line': int, 'col': int, 'may_reach': bool, 'side': str, 'system': str, 'case': str, 'kind': str,
+         'sets': list}
+NAMES = {int: 'a whole number', bool: 'true or false', str: 'a text', list: 'a list'}
+MORE = {'style': (), 'repeats': (), 'branches': ('line', 'col', 'side', 'system', 'may_reach'),
+        'leaks': ('case', 'kind', 'system'), 'environment': ('sets',)}
 
 
 def entries_of(settings, table, root=None):

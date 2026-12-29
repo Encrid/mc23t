@@ -7,7 +7,7 @@ from pathlib import Path
 
 from building.make import artifacts, graphed, part_table
 from building.shape import copy_file, planned
-from core.files import files
+from core.files import LICENSE, files
 from core.programs import run
 from core.report import die
 from core.settings import config_of, project_name
@@ -89,7 +89,7 @@ def composed(config, values, leave):
     missing = [name for name in named if '*' not in name and not (root / name).is_file()]
     if missing:
         die('%s is not there, and the deliverable needs it' % missing[0])
-    for name in files(root, ['LICENSES/*.txt'] + named):
+    for name in files(root, [LICENSE] + named):
         kit[name] = root / name
     if config.get('readme') and (root / config['readme']).is_file():
         kit['readme.md'] = root / config['readme']

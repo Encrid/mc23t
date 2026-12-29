@@ -6,7 +6,7 @@ The persons who write and review a document check the other rules. `docs/contrib
 ## The documents
 
 `prose.py` checks `readme.md`, each file `docs/**.md` and each file `.toolchain/docs/**.md`.
-It does not check the files of `LICENSES` and `cla.md`, because they are legal texts.
+It does not check `cla.md`, because it is a legal text.
 
 ## Functions
 

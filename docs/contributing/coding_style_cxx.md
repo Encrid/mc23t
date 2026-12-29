@@ -54,7 +54,7 @@ You can use an abbreviation if it makes the name much shorter and keeps its mean
 
 ### G1 - The legal notice
 
-Each file of code starts with the legal notice of `.toolchain/header.txt`.
+Each file of code starts with the legal notice of the project.
 A file of C++ writes the notice between `/*` and `*/`, with each line after `** `:
 
 ```text

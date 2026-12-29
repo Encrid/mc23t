@@ -1,6 +1,6 @@
 # checks/project/content.py
 
-`content.py` checks the characters, the legal notices and the comments of the project.
+`content.py` checks the characters and the comments of the project.
 It also checks the words and the calls that the project refuses.
 It reads the files that `ours` gives.
 It reads the line ends of Windows and of Linux.
@@ -9,10 +9,9 @@ It reads the line ends of Windows and of Linux.
 
 | Function | Result |
 | --- | --- |
-| `notice()` | Gives the pattern of the legal notice of a Python file, from `shared.header`. |
 | `again(tree)` | Gives a fault for each function or class that a body of `tree` defines again. |
-| `python(text, notice)` | Gives the faults of a Python file: its notice, its comments, its string statements, and the faults of `again`. |
-| `faults(path, data, notice, unicode)` | Gives the faults of one file. `unicode` is true if the file can hold characters that are not ASCII. |
+| `python(text)` | Gives the faults of a Python file: its comments, its string statements, and the faults of `again`. |
+| `faults(path, data, unicode)` | Gives the faults of one file. `unicode` is true if the file can hold characters that are not ASCII. |
 | `retired(text, words)` | Gives a fault for each retired word of `words` in `text`. |
 | `refused_names(args, settings)` | Gives each name of the files of `[check] refuse`, with the file as the configuration writes it. |
 | `refused_calls(text, names)` | Gives a fault for each call of a refused name in `text`. |
@@ -30,23 +29,9 @@ The default of `[check] unicode` is an empty list.
 The message is `<path>:<line>: a character that is not ASCII`.
 `content.py` writes it one time for each line that has such a character.
 
-## The Zig files
-
-A file `.zig` starts with the legal notice of `.toolchain/header.txt`, with `// ` before each line, and `//` for the empty line.
-
 ## The Python files
 
-A file `.py` starts with the legal notice of `.toolchain/header.txt`, each line after `# `:
-
-```text
-# SPDX-FileCopyrightText: <year> <holder>
-#
-# SPDX-License-Identifier: AGPL-3.0-only
-```
-
-`.toolchain/docs/header.txt.md` gives the values of `<year>` and `<holder>`.
-More lines of the copyright can follow the first line, one line for each holder.
-
+The comment at the start of a file `.py` is the legal notice: `.toolchain/docs/license.py.md`.
 A Python file has no other comment, and no string statement.
 A string statement is a statement that is only a string, for example a docstring.
 `content.py` finds the comments with the module `tokenize`, and the string statements with the module `ast`.
@@ -54,7 +39,6 @@ Thus a `#` in a string is not a comment.
 
 The messages are:
 
-- `<path>:1: the file does not start with the legal notice`
 - `<path>:<line>: a comment`
 - `<path>:<line>: a string statement`
 

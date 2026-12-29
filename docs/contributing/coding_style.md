@@ -52,7 +52,7 @@ You can use an abbreviation if it makes the name much shorter and keeps its mean
 
 ### G1 - The legal notice
 
-Each file of code starts with the legal notice of `.toolchain/header.txt`.
+Each file of code starts with the legal notice of the project.
 A file of C writes the notice between `/*` and `*/`, with each line after `** `:
 
 ```text
@@ -78,7 +78,7 @@ If a file holds code of a different holder, add a line of the copyright for that
 ```
 
 The legal notice gives no path and no description of the file.
-No file says that all rights are reserved. The text of the licence is `LICENSES/AGPL-3.0-only.txt`, as published.
+No file says that all rights are reserved. The text of the licence is `license`, as published.
 The code of another holder in `third_party/<source>` keeps its licence in `third_party/<source>/license`, and `readme.md` names that file.
 A file of Python writes each line of the notice after `# `, and an empty line as `#`. A file of Zig writes them after `// `, and an empty line as `//`.
 
@@ -913,7 +913,7 @@ Its rules 6 to 9 are for tasks. The OS layer of a project gives the tasks, and i
 A file can break a rule only if an exception names the rule and the file, and gives a full and correct reason.
 A good reason looks at the long term: clean code, easy reading, flexibility, or a speed that you measured.
 Write the reason in the exception, and not in a comment of the code.
-Write each exception as a table `[[style.exception]]`, or `[[c23.exception]]` for a rule of *C23*, in `.toolchain/project.toml` or in a file of `.toolchain/config`:
+Write each exception as a table `[[style.exception]]` in `.toolchain/project.toml` or in a file of `.toolchain/config`:
 
 ```toml
 [[style.exception]]
@@ -938,7 +938,7 @@ A program checks each rule or part of a rule that it can decide. A person checks
 | O1 | The needed and the allowed files. | That each file is necessary. | Only a person knows the need of a file. |
 | O3 | The number of the functions. | One logical entity in a file. | An entity is a choice of design. |
 | O4 | The snake case. | The English. | The check has no dictionary. |
-| G1 | The notice of C, Python and Zig. | No other file: `REUSE.toml` gives their notice. | Other files can have no comment. |
+| G1 | The notice of C, Python and Zig. | The notice of each other file. | Other files can have no comment. |
 | G5 | A name that no header declares. | A name before `(` that is no declaration. | The check reads the text, and not the types. |
 | F1, V2 | Nothing. | Each rule. | Each one is a choice of design. |
 | F2 | The snake case. | The verb, `is_`, `has_` and `get_`. | A name can hold its verb at any place. |

@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import hashlib
 import os
-import re
 import subprocess
 from pathlib import Path
 
@@ -12,7 +11,7 @@ from core.places import HERE, LOCAL
 from core.report import die
 from core.settings import config_of
 
-LICENSE = 'LICENSES/AGPL-3.0-only.txt'
+LICENSE = 'license'
 SIDES = {'include': 'docs/extern', 'src': 'docs/intern', 'tools': 'docs/tools'}
 IGNORED = {}
 
@@ -31,15 +30,6 @@ def own_places(root, patterns):
 
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
-
-
-def header(mark):
-    pattern = ''
-    for line in (HERE / '.toolchain' / 'header.txt').read_text(encoding='utf-8').splitlines():
-        text = re.escape((mark + ' ' + line).rstrip())
-        text = text.replace('<year>', r'\d{4}(?:-\d{4})?').replace('<holder>', r'[^\n]+')
-        pattern += '(?:%s\n)+' % text if '<holder>' in line else text + '\n'
-    return pattern
 
 
 def document(path):

@@ -118,7 +118,6 @@ A coding guide can also cite one of its rules by the identifier of the rule, for
 ## The messages of the code
 
 The readme of the project, the readme of a part in `docs/usage`, or a document of `docs/extern` quotes each message of the code.
-`docs/contributing/tests.md`, *The messages of the code*, names the functions that write them.
 In a quote, write `<name>` in place of a conversion such as `%s`.
 
 ## Each fact in one place

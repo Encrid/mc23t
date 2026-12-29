@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from checks.c.limits import FUNCTION_TYPES, LIMITS
 from core.text import split_top
 from syntax.c.source import (ASSIGNS, BLOCK_TYPE, DECLARES, KEYWORDS, LABELS, QUALIFIER, SNAKE, UPPER, closing,
                              constant_in, parameters)
@@ -149,15 +148,15 @@ def check_parameters(src, line, params, name, foreign=False):
     count = parameters(params)
     if count < 0:
         src.say('F5', line, 'a function that takes nothing takes void', name)
-    elif count > LIMITS['arguments'] and not foreign:
-        src.say('F5', line, '%d arguments, and %d is the most' % (count, LIMITS['arguments']), name)
+    elif count > src.limits['arguments'] and not foreign:
+        src.say('F5', line, '%d arguments, and %d is the most' % (count, src.limits['arguments']), name)
     for piece in split_top(params, ',') if count > 0 else []:
         piece = re.sub(r'\[\[[^\]]*\]\]|\[[^\]]*\]', '', piece).strip()
         pointer = re.search(r'\(\s*\*\s*(?:(?:const|volatile)\s+)*(\w+)\s*\)', piece)
         words = re.findall(r'[A-Za-z_]\w*', piece)
         own = pointer.group(1) if pointer else words[-1] if len(words) > 1 else None
         kind = [word for word in words if word not in ('const', 'volatile')][:1]
-        if not foreign and (pointer or (kind and kind[0] in FUNCTION_TYPES)):
+        if not foreign and (pointer or (kind and kind[0] in src.function_types)):
             src.say('V4', line, "the parameter '%s' is a pointer to a function" % own, name)
         if own and not SNAKE.match(own) and own not in KEYWORDS:
             src.say('V1', line, "the parameter '%s' is not in snake_case" % own, name)

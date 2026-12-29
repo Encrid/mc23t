@@ -17,7 +17,6 @@ from testing import branches, fail, leaks, rewrite, scope, unreached
 from testing.cases import (GIVEN, OUTPUTS, cased, cases_of, chosen_groups, groups_of, made_false, masks_of, needed_only,
                            run_of)
 from testing.claims import refusal_of
-from testing.messages import check_messages
 from testing.placing import cleared
 from testing.running import seeds_added, swept, test, workers_of
 
@@ -84,7 +83,7 @@ def measured(args):
     hits = Path(values['out']) / 'hits.bin'
     hits.write_bytes(bytes(branches.parts(probes)[1]))
     os.environ['C23_BRANCHES'] = str(hits)
-    swept(values, test(config, values, outputs, groups, False, False, 1, workers=workers_of(args, config)))
+    swept(values, test(config, values, outputs, groups, False, 1, workers=workers_of(args, config)))
     excepted = scoped_exemptions(args, config.get('branches', {}).get('exception', []), 'path',
                                  [*probes, *gaps])
     if args.group:
@@ -128,7 +127,7 @@ def tallied(args):
     config, values, (paths, kinds), outputs, groups = counted_tree(args, phases)
     folder = Path(values['out']) / 'cases'
     cleared(folder)
-    swept(values, test(config, values, outputs, groups, False, False, 1, True, workers=workers_of(args, config)))
+    swept(values, test(config, values, outputs, groups, False, 1, True, workers=workers_of(args, config)))
     phases.done('the cases')
     where = config.get('test', {}).get('cases', 'tests/cases')
     cases = [(case['name'], '%s/%s.toml' % (where, group), folder / group / ('%d.leaks' % index))
@@ -208,19 +207,13 @@ def main():
         return print('no case: %s holds no case' % folder)
     groups = seeds_added(chosen_groups(config, groups, args), args.seeds)
     copies = args.copies or config['test'].get('copies') or die('.toolchain/project.toml: write [test] copies')
-    own, rounds, failing = not (args.broken or args.toolchain or args.k), args.rounds or 1, failing_of(
-        args, config, values, groups)
+    rounds, failing = args.rounds or 1, failing_of(args, config, values, groups)
     for done in range(rounds):
         if rounds > 1:
             print('round %d of %d' % (done + 1, rounds))
-        wrong = test(config, values, {name: paths[0] for name, paths in built}, groups, args.broken, own, copies,
+        wrong = test(config, values, {name: paths[0] for name, paths in built}, groups, args.broken, copies,
                      failing=failing, workers=workers_of(args, config))
         if wrong:
             die(('still as written with their claims made false: ' if args.broken else 'not as written: ')
                 + ', '.join(wrong))
     swept(values, [])
-    if own:
-        root = Path(values['root'])
-        mine = scope.group_filter(config, root, [group for group, _ in groups], {}) if (
-            args.part or args.group) else None
-        check_messages(root, Path(values['out']), mine)

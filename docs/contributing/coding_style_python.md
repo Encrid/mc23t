@@ -9,7 +9,7 @@ The tools run on each machine of a target, with the Python of that machine. Thus
 
 ## P1 - The legal notice and the comments
 
-Each file starts with the legal notice of `.toolchain/header.txt`, with `#` before each line.
+Each file starts with the legal notice of the project, with `#` before each line.
 A file has no other comment, no docstring and no other string statement. The documents of `.toolchain/docs` tell what the code does.
 A function or a class is defined only one time in a block.
 `content.py` checks this rule: `.toolchain/docs/content.py.md`.
@@ -62,7 +62,6 @@ The tools that check the rules of a coding guide keep their exceptions in `[[sty
 `python_style.py` checks this guide. It reads `[style.python]`, and its exceptions name the rules P2 to P8.
 
 `analyze.py` reads `[[style.exception]]` too, and its exceptions name a check of `clang-tidy`.
-`c23.py` checks the rules N1 to N13 of `docs/contributing/coding_style.md`, *C23*, but keeps its exceptions in `[[c23.exception]]`.
 
 Some tables do not take the name of a tool: `[[dependency]]` and `[[agree]]` of `dependencies.py`, and `[ci]` of `ci_setup.py`.
 Many tools read the other tables of the build, such as `[zig]` and `[targets]`.

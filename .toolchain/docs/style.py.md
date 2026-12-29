@@ -1,7 +1,7 @@
 # checks/c/style.py
 
 `style.py` checks the style of the C code of the project.
-`docs/contributing/coding_style.md` gives the rules. `checks/c/c23.py` checks the spellings of C23.
+`docs/contributing/coding_style.md` gives the rules. `docs/contributing/coding_style.md`, *C23*, gives each older spelling of C and its newer spelling.
 
 ```sh
 python project.py style [--root <folder>]
@@ -23,7 +23,6 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | O1, O4 | `checks/project/layout.py` checks them, because they apply to each file of the project. |
 | O2 | `style.py` reads only the files `.c` and `.h`, and none of `third_party`, whose code has its own style. A person checks the other files of `src`. |
 | O3 | The number of the functions of a file. |
-| G1 | The legal notice of `.toolchain/header.txt`, between `/*` and `*/`, with each line after `** `. |
 | G2 | One empty line after each function that is not at the end of the file. |
 | G3 | The level of each directive, and no space after `#`. |
 | G4 | Each global variable that `const` or `constexpr` does not mark. For a pointer, the `const` of the variable is after the last `*` before its name. |
@@ -33,7 +32,7 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | F3 | The columns of each line. A tab moves the next character to the next multiple of 8 columns. |
 | F4 | The lines between the line of the opening bracket and the line of the closing bracket. |
 | F5 | `void` in a declaration with no argument, and the number of the arguments. A `...` is one argument. A declaration counts its arguments too when `__attribute__((...))` follows them. A declaration with `__asm__(...)` or `__asm(...)` after its arguments names a symbol of the system, and `style.py` does not count its arguments. Each argument whose type is `struct <tag>` with no `*`, which is a copy. A person checks a copy through a name of `typedef`. |
-| F6 | Each comment that is not the legal notice. |
+| F6 | Each comment but the one at the start of the file, which is the legal notice: `.toolchain/docs/license.py.md`. |
 | F7 | Each declaration of a function that gives a value with no `[[nodiscard]]`: a declaration with no body, and a `static` function. `main` and a declaration with `__asm__` are no faults. |
 | F8 | Each function whose body has more lines than `asserted` and no `assert` or `static_assert`. Each assertion with `=`, `++` or `--`. |
 | L1 | Each line with more than one statement or assignment, an assignment in a condition, and a condition with its statement. |
@@ -44,7 +43,7 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | A1 | `checks/c/analyze.py` checks the parameters with `readability-non-const-parameter`. A person checks the variables. |
 | A2 | Each `int`, `short`, `long`, `signed` and `unsigned`, except in `signed char`, `unsigned char` and the line of `int main(`. |
 | A3 | The keyword `_Atomic`, `<threads.h>`, each call that has an `_explicit` form, and each operator on an atomic value: `.toolchain/docs/advanced.py.md`, *The atomics*. |
-| A4 | Each `__builtin_` and each attribute with `::` that the table of A4 does not allow. `__attribute__` and `__declspec` are faults of `checks/c/c23.py`. |
+| A4 | Each `__builtin_` and each attribute with `::` that the table of A4 does not allow. `__attribute__` and `__declspec` are faults of N9. |
 | A5 | Each `asm` in a function or as a statement, and each `#if` on a processor whose code has no `#else`: `.toolchain/docs/advanced.py.md`, *The processors*. A label `__asm__("symbol")` after a declaration is no fault. |
 | V3 | The `*` of each pointer. |
 | V4 | Each line with 3 `*` after a name. Each parameter and each local variable that is a pointer to a function, also through a `typedef` of such a pointer. Each `typedef` of a pointer to an object. Each chain of 3 `->` or more. |
@@ -58,6 +57,7 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | H4 | Each rule. |
 | H5 | Each `#undef`, and each macro whose text holds `#`, `##`, `__VA_ARGS__` or `...`. |
 | H6 | Each `#include` after a line of code or of a declaration. |
+| N1 to N13 | Each older spelling of the table `OLDER`: `<older>  ->  <newer>`. The check leaves out the comments and the strings, and reads the directives. |
 
 For C1, `if`, `while`, `for`, `switch` and `do` are levels, and an `else if` is not a new level.
 For L1, a comma that joins two statements makes a line with more than one statement.
@@ -101,7 +101,7 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `check_lines(src)` | Checks each line: F3, L2 and L3, then `check_types`. |
 | `check_types(src, n, code)` | Checks the types of the line `n`: V3, V4 and A2. |
 | `check_text_macro(src, first, last, name)` | Checks the lines `first` to `last` of a macro of a text: H4. |
-| `check_file(src, functions)` | Checks the file: G1, F6, O3, G2, G3, V1, V4, V5, H1, H2, H3, H4, H5 and H6. |
+| `check_file(src, functions)` | Checks the file: F6, O3, G2, G3, V1, V4, V5, H1, H2, H3, H4, H5 and H6. |
 | `check_operators(src, line, name, body)` | Checks the text of a macro: H5. |
 | `check_result(src, line, text, function)` | Checks that a declaration of a function that gives a value has `[[nodiscard]]`: F7. |
 | `check_bound(say, kind, head, line)` | Checks the condition of a loop: C5. |
@@ -109,15 +109,14 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `check_outside(src, statements, functions, declared)` | Checks the file scope: V1, H1, G4, F5, F7 and G5. |
 | `check_parameters(src, line, params, name, foreign)` | Checks the parameters of a function: F5, V1 and V4. With `foreign`, the declaration names a symbol of the system, and the check does not count the parameters. |
 | `check_function(src, f)` | Checks the body of a function: F2, F4, F5, F8, L1, L2, L4, L5, L6, V1, V4, C1, C2, C3 and C5. |
-| `file_faults(path, text, declared)` | Gives the faults of one file. `declared` holds the names that the headers of the project declare. |
-| `checked_files()` | Gives the files that `style.py` checks. |
-| `prototypes()` | Gives the names that the headers of the project declare. It adds each `typedef` of a pointer to a function to `FUNCTION_TYPES`. |
-| `configure(root)` | Reads the configuration of the project in `root`, and sets the limits of `[style]`. `main` of `style.py` and of `c23.py` call it, so an import of `style` reads no option. |
+| `file_faults(path, text, declared, limits, types)` | Gives the faults of one file. `declared` holds the names that the headers of the project declare, `limits` the table `[style]`, and `types` the names of the pointers to a function. |
+| `prototypes(root, paths)` | Gives the names that the headers of the project declare, and the name of each `typedef` of a pointer to a function. |
 | `main()` | Reads the options, checks the files, and writes the faults. |
 | `excused(listed, rule, path, function)` | Tells if an exception excuses the fault of `rule` in the file `path` and the function `function`. It counts each match. |
-| `check_layout(src, functions)` | Checks the rules G1, F6, O3 and G2 of a file. |
+| `check_layout(src, functions)` | Checks the rules F6, O3 and G2 of a file. |
 | `check_define(src, n, define)` | Checks a macro: the rules V1, H5, H3 and H1. |
 | `check_directives(src)` | Checks the indentation of each directive, `#undef`, and each macro. |
+| `check_older(src)` | Checks each older spelling of C: the rules N1 to N13. |
 | `check_guard(src)` | Checks the include guard of a header: the rule H2. |
 | `check_enums(src)` | Checks the values of each enumeration: the rule V5. |
 | `check_hidden(src)` | Checks each `typedef` of a pointer to an object, and each chain of `->`: the rule V4. |

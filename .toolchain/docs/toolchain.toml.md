@@ -179,12 +179,6 @@ These keys are the tags and the limits of the documents. The check of the docume
 | --- | --- |
 | `words` | The minimum number of words of a passage that `checks/documents/repeats.py` reports. |
 
-## [messages]
-
-| Key | Value |
-| --- | --- |
-| `own` | The minimum number of own characters of a format that `testing/messages.py` checks. |
-
 ## [branches]
 
 | Key | Value |

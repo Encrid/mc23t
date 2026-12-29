@@ -85,7 +85,7 @@ The parts of `test.py` are `cases.py`, `placing.py`, `process.py`, `claims.py` a
 | `swept(values, wrong)` | Removes `<build>/tmp/seeds/<run>` when `wrong` names no case. `main`, `measured` and `tallied` call it after `test`. |
 | `seeded(path, named, ends, broken)` | For a rule case that failed, adds to the verdict the seeds that fail and the path of the file: *Rule cases*. |
 | `uses_of(config, values, running)` | Gives the uses of each group of `running`, as *The uses* tells. It stops for each fault of *The uses*. |
-| `test(config, values, outputs, groups, broken, said, copies, counted, failing, workers)` | Runs the cases of all the groups with `workers` threads and `workers` slots, as *The workers* tells, and writes each verdict. With `said`, it writes `said.txt`. It gives the names of the cases that failed. |
+| `test(config, values, outputs, groups, broken, copies, counted, failing, workers)` | Runs the cases of all the groups with `workers` threads and `workers` slots, as *The workers* tells, and writes each verdict. It gives the names of the cases that failed. |
 | `start_of(config)` | Gives `[test] thread_start`, or 60 seconds: `.toolchain/docs/watch.py.md`. Another value stops the run: `[test] thread_start is a count of seconds above 0`. |
 | `slow_of(config)` | Gives `[test] slow`, or 10. A value below 0, or one that is no number, stops the run: `[test] slow is a count of seconds, 0 or more`. |
 | `timed(slow, took, seconds)` | Writes the slowest cases, the line of each slow case, and the time of the run, as *The times* tells. |
@@ -153,14 +153,12 @@ Else `main` does these steps:
    With `--seeds`, it adds the random seeds to each rule case: *Rule cases*.
 6. If a case states `fail` or `sweep`, it makes the run `fail`: *A changed run*, with `failed` of `fail.py`.
 7. It runs the groups, one time for each round of `--rounds`. Before each round of 2 rounds or more, it writes `round <n> of <rounds>`.
-8. With no `--break`, `--toolchain` or `-k`, it checks the messages of the code with `check_messages` of `messages.py`.
 
 With `--break`, the false variant of a case tells if the case states `fail` or `sweep` at step 6.
 The number of copies is `--copies`, or `[test] copies`. If neither gives it, `main` stops: `.toolchain/project.toml: write [test] copies`.
 The number of workers is `--workers`, or `[test] workers`, or the count of the processors: *The workers*.
 
-`main` stops at step 7 if a case failed. Thus step 8 runs only if each case passed.
-`.toolchain/docs/messages.py.md` gives the checks of step 8.
+`main` stops at step 7 if a case failed.
 
 `.toolchain/docs/workflows.py.md`, *The workflows*, tells which workflow runs the cases of the toolchain on each target.
 
@@ -418,10 +416,7 @@ The case passes only if each copy passes. If copies fail, the verdict of the fir
 For a case that fails, it writes the status and the output of each command.
 After each group, it writes the number of its cases and the number of the cases that passed.
 
-Unless the options of the run are `--break`, `--toolchain` or `-k`, `test` then writes `<out>/said.txt`.
-The file holds the output of each command and of each helper, in the order of the cases.
-`messages.py` reads it. A run with `--break` writes no `said.txt`, because a false variant does not run as the project runs.
-If a case failed, `test` stops with the names of the cases that failed, after it writes `said.txt`.
+If a case failed, `test` stops with the names of the cases that failed.
 
 ## Claims
 

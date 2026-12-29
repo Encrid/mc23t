@@ -103,7 +103,6 @@ The workflow `release.yml` gives `--tag` in place of `--part`: `.toolchain/docs/
   In a project with parts, `pack` writes `<build>/<name>-<target>.zip` for each part, where `<name>` is the name of the part.
 - `join` writes `<build>/<name>.zip` for each part of `--part`, with a folder for each target.
 - Each case runs in its own empty folder, `<build>/<target>/cases/<group>/<number>`.
-- `test` writes the output of the commands of all the cases into `<build>/<target>/said.txt`, but not with `--break`.
 - `test --branches` puts the sources with the probes into `<build>/branches/tree`, through `<build>/branches/tree.new`, and its build, its cases and the
   file of the hits `hits.bin` into `<build>/branches/<target>`.
 - `test --leaks` puts the sources with the counts into `<build>/leaks/tree`, through `<build>/leaks/tree.new`, and its build and its cases into

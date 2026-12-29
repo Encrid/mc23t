@@ -5,7 +5,7 @@ import re
 
 from building.make import check_parts
 from core.arguments import arguments
-from core.files import LICENSE, document, ours
+from core.files import document, ours
 from core.report import report
 from core.settings import config_of
 
@@ -13,20 +13,18 @@ GUIDES = ('agreement', 'coding_style', 'coding_style_python', 'commits', 'decisi
           'pull_request', 'tests')
 NEEDED = (('.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/cla.yml',
            '.github/workflows/warm.yml', '.github/workflows/pull_request.yml', '.gitattributes',
-           '.gitignore', 'cla.md', LICENSE, 'project.py', '.toolchain/project.toml', 'readme.md')
+           '.gitignore', 'project.py', '.toolchain/project.toml', 'readme.md')
           + tuple('docs/contributing/%s.md' % guide for guide in GUIDES))
 DOCUMENT = r'docs/(?:extern|intern|tools)/.+\.md'
-ALLOWED = (r'architecture\.md|docs/contributing/coding_style_cxx\.md|REUSE\.toml|LICENSES/[A-Za-z0-9.+-]+\.txt'
-           r'|\.github/workflows/toolchain\.yml|' + DOCUMENT + r'|include/.+\.(h|hpp)|src/.+|tools/.+'
-           r'|\.toolchain/config/.+\.toml|\.toolchain/header\.txt|\.toolchain/docs/[^/]+\.md'
+ALLOWED = (r'architecture\.md|cla\.md|license|docs/contributing/coding_style_cxx\.md|\.github/workflows/toolchain\.yml'
+           r'|' + DOCUMENT + r'|include/.+\.(h|hpp)|src/.+|tools/.+'
+           r'|\.toolchain/config/.+\.toml|\.toolchain/docs/[^/]+\.md'
            r'|(?:docs/extern|docs/intern|include)/\.gitkeep'
            r'|docs/(?!contributing/|extern/|intern/|tools/).+')
-SWITCHED = {'cla': ('.github/workflows/cla.yml', 'cla.md', 'docs/contributing/agreement.md'),
-            'license': (LICENSE,),
+SWITCHED = {'cla': ('.github/workflows/cla.yml', 'docs/contributing/agreement.md'),
             'workflows': ('.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/cla.yml',
                           '.github/workflows/warm.yml', '.github/workflows/pull_request.yml')}
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
-REUSE = re.compile(r'REUSE\.toml|LICENSES/[A-Za-z0-9.+-]+\.txt')
 DOTTED = ('.github', '.gitattributes', '.gitignore', '.gitkeep', '.toolchain')
 LOCAL = '.local.toml'
 MADE = re.compile(r'.*\.(?:o|obj|a|so|dll|dylib|exe|gch|d|pyc)|.*~|#.*#|a\.out')
@@ -62,7 +60,7 @@ def faults(root, paths):
         if path.endswith(LOCAL):
             found.append('%s: the settings of one machine: git must ignore this file' % path)
         found += ["%s: '%s' is not in snake_case" % (path, name) for name in path.split('/')
-                  if name not in DOTTED and not SNAKE.fullmatch(name) and not REUSE.fullmatch(path)]
+                  if name not in DOTTED and not SNAKE.fullmatch(name)]
         mirror = document(path)
         if mirror:
             described[mirror] = path

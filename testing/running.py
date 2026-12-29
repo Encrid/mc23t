@@ -270,13 +270,12 @@ def uses_of(config, values, running):
 
 
 def group_results(group, mine, broken, lists):
-    took, texts, wrong = lists
+    took, wrong = lists
     right, count, spent = 0, 0, 0.0
     for _, _, case, future in mine:
         (named, ends), seconds = future.result()
         took.append((seconds, group, case['name']))
         spent += seconds
-        texts += [said for _, said in ends]
         told(named, ends, broken)
         right += sum(ok for _, ok, _ in named)
         count += len(named)
@@ -286,8 +285,8 @@ def group_results(group, mine, broken, lists):
     print('%s: its cases took %.1f s' % (group, spent), flush=True)
 
 
-def test(config, values, outputs, groups, broken, said, copies, counted=False, failing=None, workers=1):
-    wrong, texts, uses = [], [], uses_of(config, values, {group for group, _ in groups})
+def test(config, values, outputs, groups, broken, copies, counted=False, failing=None, workers=1):
+    wrong, uses = [], uses_of(config, values, {group for group, _ in groups})
     jobs = [[(group, index, case, concurrent.futures.Future()) for index, case in enumerate(cases)]
             for group, cases in groups]
     lanes, stop, room = lanes_of(jobs, uses), threading.Event(), Room(floor_of(config))
@@ -315,13 +314,11 @@ def test(config, values, outputs, groups, broken, said, copies, counted=False, f
                 pool.submit(ran, lane)
         try:
             for (group, _), mine in zip(groups, jobs):
-                group_results(group, mine, broken, (took, texts, wrong))
+                group_results(group, mine, broken, (took, wrong))
         except BaseException:
             stop.set()
             raise
     timed(slow, took, time.monotonic() - begun)
-    if said:
-        (Path(values['out']) / 'said.txt').write_text('\n'.join(texts), encoding='utf-8', newline='\n')
     return wrong
 
 
