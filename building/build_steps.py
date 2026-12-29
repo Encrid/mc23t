@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""build_steps does the steps of 1 artifact, in a process that zig build starts.
+
+LONGEST         Windows starts no command of more than 32,767 characters.
+object_paths    The paths of the objects, from the file that graph.zig wrote.
+                It stops if it reads a different count than it was given.
+UNQUOTED        An argument that the file for zig cannot hold as it is.
+shortened       Moves the longest row of arguments of a long command of zig
+                into a file.
+do              The actions of a step, always in the order run, section,
+                contains, copy, rename.
+build_one       A step must write {output}, or the build stops.
+"""
 import ast
 import json
 import re
@@ -17,6 +29,7 @@ from core.variables import expand, expanded, located
 
 LONGEST = 30000
 PATH = re.compile(r'"((?:\\.|[^"\\])*)";')
+UNQUOTED = re.compile(r'["\'\n]|\\\Z')
 
 
 def object_paths(path, count):
@@ -26,22 +39,20 @@ def object_paths(path, count):
 
 
 def shortened(argv, values):
-    objects = values.get('objects', [])
-    if argv[0] != values['zig'] or len(subprocess.list2cmdline(argv)) < LONGEST or not objects:
+    if argv[0] != values['zig'] or len(subprocess.list2cmdline(argv)) < LONGEST:
         return argv
-    first = next((n for n in range(len(argv)) if argv[n:n + len(objects)] == objects), None)
-    if first is None:
-        return argv
+    ends = [1] + [n for n, one in enumerate(argv) if n > 1 and UNQUOTED.search(one)] + [len(argv)]
+    size, start = max((end - start, start + 1) for start, end in zip(ends, ends[1:]))
     file = Path(values['work'] + '.rsp')
-    file.write_text(''.join('"%s"\n' % one for one in objects), encoding='utf-8')
-    return argv[:first] + ['@' + file.as_posix()] + argv[first + len(objects):]
+    file.write_text(''.join('"%s"\n' % one for one in argv[start:start + size - 1]), encoding='utf-8')
+    return argv[:start] + ['@' + file.as_posix()] + argv[start + size - 1:]
 
 
 def run_in(step, values):
     folder = located(step['cwd'], values)
     if not folder.is_dir():
         die('%s is not there, and a step of %s runs in it' % (folder.as_posix(), values['name']))
-    run(sanitized(expanded(step['run'], rooted(values)), values), folder)
+    run(shortened(sanitized(expanded(step['run'], rooted(values)), values), values), folder)
 
 
 def do(step, values, unstamped):

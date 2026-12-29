@@ -75,11 +75,27 @@ If a file holds code of a different holder, add a line of the copyright for that
 ```
 
 The legal notice gives no path and no description of the file.
-The header of the file comes after it, in a comment of its own: `documentation_style.md`, *The header of a file*.
+The header of the file comes after the notice, in a comment of its own: `documentation_style.md`, *The header of a file*.
+Its text has no indentation and no `** `. The first line and the last line of the text are 79 `=`, with an empty line between them and the text:
+
+```text
+/*
+===============================================================================
+
+rows reads a table of text into a store of words, so a row costs no
+allocation.
+
+ROWS_WORDS  The most words of 1 row. A longer row is refused.
+rows_open   The caller frees the store with rows_close.
+
+===============================================================================
+*/
+```
+
 No file says that all rights are reserved. The project holds the text of its license, as published.
 The code of another holder in `third_party/<source>` keeps its license in `third_party/<source>/license`, and `readme.md` names that file.
 
-A file of Python writes each line of the notice after `# `, and an empty line as `#`. A file of Zig writes them after `// `, and an empty line as `//`.
+A file of Python writes each line of the notice after `# `, and an empty line as `#`. A file of Zig writes them after `// `, and an empty line as `//`. It writes the header in the same way, after 1 empty line.
 
 ### G2 - The separation of the functions
 
@@ -117,6 +133,7 @@ constexpr double GOLDEN_RATIO = 1.61803398875;
 
 Mark a global variable or a function with `static` if no other compilation unit uses it.
 Be careful: `static` has more than one use.
+A `constexpr` is private to its file, so it needs no `static`.
 
 ## F - The functions
 
@@ -810,7 +827,7 @@ The first two directives are `#ifndef` and `#define` of the same name. `#pragma 
 ### H3 - The macros
 
 Do not use a macro for a constant. Use a typed `constexpr`.
-A macro holds one statement only.
+A macro holds one statement only, or it gives one type, for example a `struct` with a field of each type that it gets.
 A macro with no arguments can give the text between the braces of a type: its fields or its values.
 Thus a type and the text that describes it are the same text.
 
@@ -891,7 +908,7 @@ Each row is a rule, and an exception names it by its identifier.
 | N11 | `enum kind {`, an `enum` with no width | The `enum` with its width |
 | N12 | `(void)name;` | `[[maybe_unused]]` on the declaration of the parameter |
 | N13 | `= {0};` or `= {0},` | `= {};` |
-| H3 | `#define NAME 4`, a macro for a number | A typed `constexpr`, for example `constexpr int NAME = 4;` |
+| H3 | `#define NAME 4`, a macro for a number | A typed `constexpr`, for example `constexpr int32_t NAME = 4;` |
 
 ## The coverage of JPL C
 

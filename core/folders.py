@@ -1,6 +1,20 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""folders holds the places of the tools, and keeps each run inside its tree.
+
+Each tool gets a temporary folder and the 2 caches of zig below the build
+folder. Thus 2 worktrees share no such file, and nothing goes into the folders
+of the user. A child of a tool gets the same variables.
+
+HERE        The folder of the tools. It is not always the root of a project.
+WAIT        Seconds between 2 looks at a thing that another run holds.
+FOLD        True where 2 paths that differ only in their case are 1 file.
+OUTSIDE     clean.py removes the build folder, so it makes none.
+INSIDE      Holds the call that runs when a tool loads this file.
+local       Reads the settings of 1 machine. It refuses the home folder and
+            the caches of the user, since clean removes what is in it.
+"""
 import os
 import sys
 import tomllib

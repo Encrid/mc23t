@@ -1,6 +1,20 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""build_setup makes the configuration and the variables that each build, check
+and test starts from.
+
+path_defines    A macro with the path of each library of the tests, so a case
+                opens the library that this build made.
+caches_of       Each cache of zig is a whole path, because a step can run in a
+                different folder. It comes from the text of the path: on
+                Windows, resolve can answer in a different form while another
+                process makes the folder.
+prepared        The configuration and the variables, with no source and no
+                tool. A tool that reads the code of the project needs ready,
+                because a flag can name the folder of a source.
+ready           prepared, then the sources, the tools and the dependencies.
+"""
 import os
 import platform
 import shutil

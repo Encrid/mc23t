@@ -1,6 +1,23 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""download gets an archive 1 time for all the worktrees of a checkout, and gives
+it only after a check of its sha256.
+
+archive_folder  The folder of the archives, in the main checkout. A project
+                inside a different repository keeps its own.
+shared_archive  A download that stopped goes on from its bytes. If the sha256
+                is then wrong, it starts again from byte 0, 1 time, since the
+                old bytes can be the fault.
+mirrors_of      The mirrors of zig in a random order, so that no mirror gets
+                the load of each run. The project of zig asks a tool to use
+                them: https://ziglang.org/download/community-mirrors/
+mirrored        A slow or broken mirror ends its try, and the next one goes on
+                from the bytes that are there.
+copied          The limit of the speed starts after grace seconds. It does not
+                count the head of the answer, so a mirror that sends its head
+                1 byte at a time holds the run.
+"""
 import hashlib
 import http.client
 import os

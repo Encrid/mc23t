@@ -1,6 +1,28 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""build_graph writes the graph of the steps of a build, and runs it with zig
+build. zig runs a step only when its inputs changed, and runs the steps that
+do not wait for each other at the same time.
+
+own_modules     The files of the tools that a step reads. Each is an input of
+                the step, so a change of a tool runs the step again.
+named_files     The files that a step names, and the files of Python that they
+                import. A file that a script opens by a path of its own is not
+                here, so its change runs no step again.
+always_of       A kind whose steps write outside {out} runs on each build. zig
+                cannot see that the result of a different folder is there now.
+artifact_step   The step that makes 1 artifact from its objects. The files of
+                {sources} are inputs and no arguments, for the reason of
+                LONGEST in build_steps.
+graphed         Writes the graph only if its text changed, since zig reads the
+                time of a file too.
+staged          Moves the outputs into {out} after the last step. A host that
+                loads a module again sees all of them within milliseconds.
+packaged        package.txt, with the sha256 of each output.
+clashed         2 artifacts must not make the same file. 2 parts can, because
+                each part has a package of its own.
+"""
 import json
 import os
 import sys

@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""fetch gets zig, the sources and the dependencies of the project, and writes
+the hook of git.
+
+zig_found   The zig of the folder counts only if its stamp, its files and its
+            version are right. A zig on the path of the machine never counts.
+llvm_found  LLVM is only for clang_tidy and for --sanitize.
+sources     The stamp of a source has the sha256 of the archive and of each
+            patch, so a changed patch gets the source again. Without fetching,
+            a source that is not there stops the tool.
+"""
 import subprocess
 
 from building import dependencies
@@ -90,9 +100,11 @@ def main():
     config = config_of(args.root, args.toolchain)
     home = this_target(config['targets']) or die('fetch runs on a machine of a target')
     if args.llvm:
-        return print(llvm_found(config['llvm']) or fetch_llvm(config, home))
+        print(llvm_found(config['llvm']) or fetch_llvm(config, home))
     zig = zig_found(config['zig']) or fetch_zig(config, home)
     print(zig)
+    for one in config['targets'] if args.llvm else []:
+        sources(config, variables(config, args, one, zig), True)
     target = args.target or home
     if target not in config['targets']:
         die('no target %s; the targets: %s' % (target, ' '.join(config['targets'])))

@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""files gives the files of a project, as git sees them.
+
+ours        The files that git tracks or does not ignore. Without git, it walks
+            the folders. The tests, and what [check] ignore names, are left
+            out, so no check reads them.
+own_places  Stops if a pattern names no file of the tools. Else a check whose
+            files moved would read nothing and pass.
+document    The page of a public header, or of a source of an older project.
+SIDES       The folder of the pages of each folder of code.
+"""
 import hashlib
 import os
 import subprocess

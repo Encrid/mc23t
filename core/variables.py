@@ -1,6 +1,22 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""variables gives the variables of a build, and puts them in the texts of the
+settings.
+
+A later source wins: the tools, the target, the project, the debug build, then
+the command line. A project cannot take a name of the first 2, because a
+path of the tools must mean the same in each project.
+
+located     A path below the root of the project.
+expanded    A list that is a full item gives each of its items. Inside a text,
+            a list needs a separator: {name:separator}.
+this_target None: no target of the project runs on this machine.
+dist        The deliverable of 1 target.
+out         The scratch of 1 target: each artifact, and what the tests make.
+jobs_of     At most 1 job for each processor, and for each job_memory of free
+            memory. The default is 1.5 GiB.
+"""
 import os
 import platform
 import re

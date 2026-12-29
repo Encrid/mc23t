@@ -1,6 +1,26 @@
 // SPDX-FileCopyrightText: 2026 Enkrid
 //
 // SPDX-License-Identifier: AGPL-3.0-only
+
+// ===============================================================================
+//
+// graph.zig makes a step of zig for each step of the graph that build_graph
+// writes. It has no logic of its own. It is the same for each project, so a
+// machine builds it 1 time for each version of zig.
+//
+// An argument has a kind, a value, and a prefix before the value:
+//
+// text    A text, as it is.
+// file    The path of an input.
+// input   The path of an input that is no argument of the program.
+// made    The output of an earlier step, which this step waits for.
+// folder  The folder of the output of an earlier step.
+// list    A file that names the output of each of these steps. A command with
+//         each of them as an argument can be too long for Windows.
+// output  The output of this step, in the cache of zig.
+// deps    The file in which the compiler names the headers that it read.
+//
+// ===============================================================================
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {

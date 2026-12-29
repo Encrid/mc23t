@@ -1,6 +1,23 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""settings reads toolchain.toml, then the settings of the project, as 1 table.
+
+2 files never state 1 key, or the reader could not tell which one wins. Only
+tables and lists of tables grow together. The files of .toolchain/config come
+in the order of their paths.
+
+config_of   Keeps only the targets that the project names. With every, it
+            keeps each target of the tools.
+trace_places Keeps the line of each exception, so that a fault of it names
+            the place to repair.
+part_of     The part whose folder holds the path. The longest folder wins.
+tables      Gives the table of the project, then the same table of each file
+            of its key with. Such a file comes from a released package, so
+            the names in it can never change. A file with no such table stops
+            the run, since it would count nothing.
+zig_folder  Below the folder of the tools, and not of the project.
+"""
 import re
 import tomllib
 

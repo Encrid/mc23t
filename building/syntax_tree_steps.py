@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""syntax_tree_steps gives the command of each source whose syntax tree a tool
+reads, and gives the trees to the tool.
+
+TESTED          The kinds whose trees the tests read.
+makers_needed   The artifacts that make a header or a source of these trees.
+inputs_made     Builds only those, since a tree needs its headers.
+copied_inputs   A copy of the made inputs, so a later build cannot change them
+                while a tree is read.
+dump_jobs       1 job for each source and each set of flags. 2 artifacts that
+                compile a source alike share the job.
+each            Gives each tree to use, with the source and its flags.
+"""
 import hashlib
 import shutil
 import sys

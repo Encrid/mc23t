@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""unpack makes a folder from an archive, also while other runs use the folder.
+
+A folder that is whole stays, since the zig in it can run at this moment. A
+new folder gets its name in 1 rename, so no run sees a half of it.
+
+STAMP       The file with the sha256 of the archive that made the folder.
+RENAMING    The seconds to wait for a program that uses a file of the folder.
+is_whole    Reads names and sizes only. A file of the right size with other
+            bytes stays if the program still answers.
+unpacked    The filter data refuses a path outside the folder. Python drops
+            the execute bits of a zip, so they are set again here.
+"""
 import contextlib
 import fnmatch
 import os

@@ -1,6 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""ci_setup writes the commands that install the packages of the system on a
+machine of the CI. Write them to a file, then run the file:
+
+    python project.py ci_setup --target <target> > runner.sh
+    bash -e runner.sh
+
+A pipe into bash is not safe: a command that reads its input takes the
+commands after it, and they never run.
+"""
 import sys
 
 from core.arguments import arguments

@@ -1,6 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""patches changes the files of a source with a patch of git diff.
+
+hunk_lines  A hunk that ends before its counts stops the tool. The line
+            "No newline at end of file" speaks of the line before it.
+patched     A hunk applies only at its own line, moved by the lines that the
+            hunks before it added. A file is written only if each of its hunks
+            applies.
+"""
 import re
 
 from core.report import die

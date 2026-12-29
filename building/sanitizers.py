@@ -1,6 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""sanitizers makes a build with --sanitize use the pinned clang in place of zig,
+because zig has no runtime of AddressSanitizer.
+
+That build links with the C library of the machine, so it is only for the
+target SANITIZED on a machine of the same target.
+"""
 from building import fetch
 from core.report import die
 

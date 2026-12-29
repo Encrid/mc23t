@@ -1,6 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""build makes the artifacts of the project, then composes and packs what the
+project ships.
+
+build   Makes each artifact. The commands build and pack leave out the
+        artifacts of the tests, and only test asks for them.
+main    A project with parts releases each part alone, so a tag that names no
+        part stops it.
+"""
 import sys
 
 from building.build_graph import made

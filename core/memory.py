@@ -1,6 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""memory lets a job wait until the machine has memory for it.
+
+A compiler that gets no memory ends with an error that looks like a fault of
+the code.
+
+free_memory The bytes that the machine can still give. On Windows it is the
+            smaller one of the free memory and the free commit. None: this
+            system does not tell.
+floor_of    The bytes that must stay free, 2 GiB by default. 0: no wait.
+Room        The first job always starts, so a small machine goes on too.
+"""
 import ctypes
 import os
 import threading

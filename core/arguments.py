@@ -1,6 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""arguments reads the options that all tools share, and those of 1 tool.
+
+part    --tag adds the part of the tag, so a release acts on that part only.
+valued  Each option with a value, as a name, or as a name, a type and an
+        action.
+flags   Each option with no value.
+"""
 import argparse
 import sys
 from pathlib import Path

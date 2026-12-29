@@ -26,7 +26,7 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | G2 | One empty line after each function that is not at the end of the file. |
 | G3 | The level of each directive, and no space after `#`. |
 | G4 | Each global variable that `const` or `constexpr` does not mark. For a pointer, the `const` of the variable is after the last `*` before its name. |
-| G5 | Each function and each global variable of a file `.c` that is not `static`, if no header of the project declares it. A header declares a variable with `extern`. *G5* gives the exceptions. |
+| G5 | Each function and each global variable of a file `.c` that is not `static` or `constexpr`, if no header of the project declares it. A header declares a variable with `extern`. *G5* gives the exceptions. |
 | F1 | No program checks it. A person checks it. |
 | F2 | The snake case of each function, also of a declaration with no body. A person checks the verb, and `is_`, `has_` and `get_`. |
 | F3 | The columns of each line. A tab moves the next character to the next multiple of 8 columns. |
@@ -53,7 +53,7 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | C5 | Each `for` with no condition, and each `while` or `do` whose condition is `true` or a number that is not 0. |
 | H1 | The items of a header. Each variable that a header gives a value to has `constexpr`. Each type that a file `.c` declares, also with a variable, and also after a qualifier, a storage class or `alignas`, for example `static const struct {`. This includes a declaration with no body, such as `struct p;`, and a type in a function, such as `sizeof(struct { int a; })`. A variable of a named type declares no type. A person checks the includes. |
 | H2 | The first 2 directives of a header, and each `#pragma once`. |
-| H3 | Each constant macro: its text is a number, a string, a character or one name in upper case. Each macro with more than one statement. |
+| H3 | Each constant macro: its text is a number, a string, a character or one name in upper case. Each macro with more than one statement, but not a macro that gives one `struct`, `union` or `enum`. |
 | H4 | Each rule. |
 | H5 | Each `#undef`, and each macro whose text holds `#`, `##`, `__VA_ARGS__` or `...`. |
 | H6 | Each `#include` after a line of code or of a declaration. |

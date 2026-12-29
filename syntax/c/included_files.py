@@ -1,6 +1,34 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""included_files finds the files that a compile reads and the macros that they
+name, with no run of the compiler. The key of a compile and of a syntax tree
+come from it.
+
+It can find more files than the compile reads, since it follows each branch of
+#if. That costs a compile, and never gives an old result. When it cannot know
+a file, it says so, and the caller keeps the whole command.
+
+PRECOMPILED     A precompiled header names its own files, which no scan sees.
+FORCED          These flags start like those of PRECOMPILED. Look for the
+                longer ones first.
+split           Gives 2 spellings of a flag 1 form, so they have 1 key. It
+                drops --embed-dir, since the found files are in the key.
+pastes          A name can come from 2 parts with ##. If both parts are
+                parameters, each name is possible, and it gives nothing.
+reached         For each name it takes the file in each folder. So the order
+                of the folders cannot give a file that the key does not hold.
+macro_files     #include NAME reads the values of NAME in the same file.
+unscannable     The compile can read a file that the scan did not find.
+read_files      The scanned files, without those that are only embedded.
+system_names    Each name in the headers of zig. A -D of such a name stays in
+                the key, because the scan does not read these headers.
+names_kept      The first scan reads 127 MB in about 4 seconds, so the names
+                stay in a file beside the headers.
+SYSTEM_READ     The names to keep when the compiler is not zig.
+OWN             The sha256 of this file. A change of the scan makes each kept
+                result old.
+"""
 import contextlib
 import hashlib
 import os

@@ -1,6 +1,20 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""c_source gives the code of a file of C and its functions to the checks that
+read the text and not a syntax tree.
+
+DECLARES        A declaration of a variable, with its name in the group name.
+LABELS          A name for the linker, or an attribute, after a declaration.
+silenced        Spaces take the place of each comment and directive, and the
+                letter s that of each character of a literal. So a place in the
+                code is the same place in the file.
+say             Keeps 1 fault, with its rule and its line.
+file_scope      Divides the file into its functions and its statements.
+constant_in     A pointer to a constant is not a constant itself.
+parameters      The count of the parameters, or -1 for an empty list.
+c_files         The files of C of the project, but not those of its tests.
+"""
 import re
 
 from core.files import ours

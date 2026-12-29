@@ -1,6 +1,19 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""report holds what each tool says: its faults, its stops, and the keys that it
+takes from a settings file.
+
+It sets the output of each tool to UTF-8, so a tool that reads the output of
+another one reads each character on each system.
+
+KEYS    The keys of each table of the cases and of the build. A key with a
+        wrong name stops the run, since a key that nobody reads tests nothing.
+ORIGIN  The file and the line of each exception, by the id of its table.
+Phases  Writes the time of each part of a pass. C23_PHASES_CUT leaves out 1
+        part, and only a case of the tools can set it.
+die     Ends the tool, with its name before the reason.
+"""
 import os
 import sys
 import time

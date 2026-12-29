@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from building import fetch
-from building.build_setup import prepared
+from building.build_setup import prepared, ready
 from building.syntax_tree_steps import dump_jobs
 from core import check_exceptions
 from core.arguments import arguments
@@ -96,7 +96,7 @@ def main():
     jobs = []
     for target in config['targets']:
         args.target = target
-        mine, chosen = prepared(args)
+        mine, chosen = ready(args)
         jobs += tidy_jobs(mine, chosen, chosen['zig'])
     with concurrent.futures.ThreadPoolExecutor(values['jobs']) as pool:
         found = sorted(set(fault for faults in pool.map(lambda job: faults_of(tidy, root, *job), jobs)

@@ -1,6 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""imports finds the modules of Python that a file imports, and what they import
+in turn. A build step that runs a script has them as inputs.
+
+imported_names  It parses the bytes, so a coding line does no harm. A file that
+                does not parse imports nothing.
+reached_modules It follows import a.b and from a import b. It does not follow
+                from . import b, or python -m.
+"""
 import ast
 import functools
 from pathlib import Path

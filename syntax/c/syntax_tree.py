@@ -1,6 +1,30 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""syntax_tree makes the syntax trees of the sources with clang, keeps them, and
+gives each tree to the tool that asks.
+
+Most variants of a file differ by a -D that the file never reads. So 1 tree
+serves all the commands with the same key.
+
+CODE_ONLY       Flags that change the code, and never the tree.
+MACROS          Flags that define a macro. They count only if a file names it.
+PROBES          If a file asks for a header with these, each folder counts.
+UNSCANNED       The mark of a key that cannot name all its files. Its tree is
+                made again in each run.
+SLIM            The fields that stay in a kept tree. A tree with the headers
+                of Windows has 20 MB.
+CHUNK           The bytes of 1 read. A tree can be larger than the memory.
+WHEN            The seconds between 2 lines of the progress.
+UNREAD_DAYS     A tree that no run read for so many days goes.
+SLOTS           The trees that the whole machine makes at the same time.
+dumped          clang can end with an error of zig although the tree is good,
+                so the errors of its text decide, and not its status.
+tree_key        The sha256 of the source, of each file and of each flag that
+                can change the tree.
+kept_tree       2 runs that need the same tree make it 1 time.
+kept_use        Keeps the small result that a tool takes from a large tree.
+"""
 import concurrent.futures
 import contextlib
 import hashlib

@@ -1,6 +1,36 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""step_inputs plans an artifact: its sources, its flags, and the inputs of each
+of its steps.
+
+zig finds a compile in its cache by the text of the command. So a command has
+only what its source reads, and 2 artifacts share the object of a source.
+
+leb             A number as an unsigned LEB128, the form of the numbers of
+                WebAssembly.
+copy_file       The owner can write the copy, so that a later build replaces
+                it. The execute bits stay.
+moved           The path of a file in a changed copy of the sources.
+made_source     A source that a command made before the build. An artifact of
+                the same build cannot make it.
+shadowed        A made header that a compile cannot reach, because a header
+                with the same name comes first. The case of the letters does
+                not count, as on Windows, so each machine answers the same.
+forced          A flag that includes a header before the source.
+headers_reached Refuses a forced header that a step cannot find.
+changed_in      The files of a changed copy with other bytes than in the
+                project. A source that reads none of them compiles from the
+                project, and its object is there already.
+reach           The files that a source includes. If the scan cannot tell
+                them, the source gets the whole command.
+shaped          The command of 1 source: a -D goes only to a source that can
+                read its macro.
+object_names    An object has the name of its source, so it has the same name
+                in each artifact.
+missing_of      A file to link that is not there. A kind with the steps
+                unlinked goes on without it.
+"""
 import json
 import stat
 from pathlib import Path

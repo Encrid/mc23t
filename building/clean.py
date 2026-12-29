@@ -1,6 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""clean removes what the tools made in the output folder.
+
+clean       Keeps zig and the sources, so the next build downloads nothing.
+all         Removes the whole folder, as after a new copy of the project.
+writable    A git object is read only, and Windows does not remove it so.
+removed     Keeps a folder that holds a kept folder, and removes the rest.
+"""
 import os
 import shutil
 import stat

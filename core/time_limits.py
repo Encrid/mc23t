@@ -1,6 +1,19 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""time_limits ends a command, or the run, when it takes too long.
+
+1 thread holds all limits. A thread for each command failed on a machine with
+no free memory. A new thread can end before it tells that it runs, and Python
+then waits for it with no end. Thus the start of each thread has a limit too.
+
+START       Seconds. [test] thread_start replaces it.
+limited     The limit of a command. Its stop ends the command.
+starting    The limit of the start of a thread. After it, the run ends.
+over        Ends each command that has a limit, then the process, without the
+            end of Python: the thread that hangs cannot end. The system frees
+            the locks.
+"""
 import _thread
 import contextlib
 import os

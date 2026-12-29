@@ -48,7 +48,7 @@ Then it takes the dependencies with `dependencies.py`, and writes the hook `comm
 1. It reads the options and the configuration. With `--toolchain`, it fetches for each target of the toolchain: `.toolchain/docs/project.toml.md`, *[project]*.
 2. It stops if no target of the project runs on this machine: `fetch runs on a machine of a target`.
 3. If the pinned zig is not there, it downloads zig. Then it writes the path of zig.
-   With `--llvm`, it fetches only the pinned LLVM, writes the folder of `clang`, and stops.
+   With `--llvm`, it first fetches the pinned LLVM and writes the folder of `clang`. It then fetches the sources of each target of the project, since `clang_tidy` reads the code of each target.
 4. It makes the variables, with the target of `--target`, or else of this machine. A target that the project does not have stops it: `no target <name>; the targets: <the targets>`.
 5. It fetches each source of that target.
 6. It takes the dependencies with `dependencies.py`.

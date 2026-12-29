@@ -60,7 +60,7 @@ def check_kind(src, line, text, bare, declared):
 def check_global(src, line, bare, declared):
     in_header = src.path.endswith('.h')
     check_variables(src, line, bare, in_header)
-    outside = re.search(r'\b(?:static|extern)\b', bare.split('=')[0])
+    outside = re.search(r'\b(?:static|extern|constexpr)\b', bare.split('=')[0])
     named = DECLARES.match(bare)
     if not in_header and not outside and named.group('name') not in declared:
         src.say('G5', line, "'%s' is used in this file alone, and is not static" % named.group('name'))
@@ -170,6 +170,6 @@ def check_result(src, line, text, function):
     if not named or named.group(1) == 'main' or re.match(r'\(\s*\*', bare[named.end() - 1:]) or LABELS.search(text):
         return
     head = re.sub(r'\b(?:static|inline|extern|const|volatile|constexpr)\b', '', bare[:named.start()])
-    if head.split() == ['void'] or re.search(r'\bnodiscard\b', text):
+    if head.split()[-1:] == ['void'] or re.search(r'\bnodiscard\b', text):
         return
     src.say('F7', line, "'%s' returns a value and is not [[nodiscard]]" % named.group(1), function or named.group(1))

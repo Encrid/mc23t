@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""project_parts divides a project into the parts that it releases apart.
+
+ranked          The parts in the order of their uses, so a part can link a
+                library of a part that it uses.
+needed          The named parts, and each part that they use.
+parts_config    The configuration with only these parts. Each variant keeps
+                the part of its own row.
+viewed          The configuration of 1 part as the configuration of a project,
+                so the package of a part and of a project have 1 code.
+"""
 import graphlib
 
 from core.report import die, known

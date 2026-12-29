@@ -1,6 +1,19 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""pack composes what a project ships, packs it, and proves that the package is
+enough.
+
+leaked              A path of the machine in a file. A package with such a
+                    path works only on the machine that made it.
+shipped_archives    The archives that the proof links.
+prove               Builds a program with only the package, in a folder with
+                    nothing of the project, and runs it if this machine can.
+composed            Copies the outputs, the headers, the assets and the
+                    licenses into dist. A folder of third_party with no
+                    license stops it.
+join                Puts the zips of the targets of a part into 1 zip.
+"""
 import shutil
 import zipfile
 from pathlib import Path

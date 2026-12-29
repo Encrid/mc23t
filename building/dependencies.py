@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""dependencies copies the files of a different project into this one, after a
+check of the sha256 of each against the list of that project.
+
+list_digests    A line of the list is a digest and a file, or a key and a
+                value, for example the version of the project.
+copies          Checks all the files before take writes 1 of them, so a
+                refusal changes nothing.
+take            The keys of [[agree]] must be the same in the lists, for
+                example when 2 projects hold the same third project.
+"""
 import re
 
 from core.files import sha256

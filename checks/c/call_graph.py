@@ -4,7 +4,7 @@
 import fnmatch
 from pathlib import Path
 
-from building.build_setup import prepared
+from building.build_setup import ready
 from building.syntax_tree_steps import each
 from core import check_exceptions
 from core.arguments import arguments
@@ -142,7 +142,7 @@ def faults(root, nodes, edges, init):
 
 def main():
     args = arguments()
-    config, values = prepared(args)
+    config, values = ready(args)
     root = Path(values['root'])
     files = each(config, values, lambda top, path, tree: defined(top, tree))
     nodes, edges = graph_of(files)

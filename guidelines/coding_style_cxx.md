@@ -78,6 +78,22 @@ If a file holds code of a different holder, add a line of the copyright for that
 ```
 
 The legal notice gives no path and no description of the file.
+The header of the file comes after the notice, in a comment of its own: `documentation_style.md`, *The header of a file*.
+Its text has no indentation and no `** `. The first line and the last line of the text are 79 `=`, with an empty line between them and the text:
+
+```text
+/*
+===============================================================================
+
+rows reads a table of text into a store of words, so a row costs no
+allocation.
+
+ROWS_WORDS  The most words of 1 row. A longer row is refused.
+rows_open   The caller frees the store with rows_close.
+
+===============================================================================
+*/
+```
 
 ### G2 - The separation of the functions
 
@@ -127,6 +143,7 @@ static uint32_t count_frame(void)
 
 Mark a global variable or a function with `static` if no other compilation unit uses it.
 Be careful: `static` has more than one use.
+A `constexpr` is private to its file, so it needs no `static`.
 
 A named namespace is allowed. Write its qualifier at each use of its names, also inside the namespace, for example `storage::is_alive(r)`.
 Thus no call reaches a function through the namespace of an argument.
@@ -1049,7 +1066,7 @@ The first two directives are `#ifndef` and `#define` of the same name. Do not wr
 ### H3 - The macros
 
 Do not use a macro for a constant. Use a typed `constexpr`.
-A macro holds one statement only.
+A macro holds one statement only, or it gives one type, for example a `struct` with a field of each type that it gets.
 A macro with no arguments can give the text between the braces of a type: its fields or its values.
 Thus a type and the text that describes it are the same text.
 

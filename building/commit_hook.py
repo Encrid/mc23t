@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""commit_hook writes the hook that checks each commit message when git makes the
+commit, and not only in the CI.
+
+MARK    The hook with this text is ours. A hook without it is of the user, and
+        stays. A changed text makes a stranger of each installed hook.
+HOOK    Runs the tools of the worktree that makes the commit. An old branch
+        without them passes, with a message.
+hooked  Writes no hook into a folder outside the repository. Each repository
+        of the machine can use that folder, and would run this code.
+"""
 import shlex
 import subprocess
 import sys

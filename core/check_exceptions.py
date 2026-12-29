@@ -1,6 +1,22 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""check_exceptions reads the exceptions of all checks in 1 way, and finds the
+ones that excuse nothing.
+
+An old exception hides the next fault at its place, so it is a fault too.
+
+NEEDED      Each exception states why it is there.
+MORE        The keys that only 1 check takes, by its table.
+entries_of  With a root, it leaves out an exception of toolchain.toml whose
+            file this project does not have.
+listed      Gives the good exceptions, each with a count of its uses, and the
+            faults of the others.
+excused     The test of the checks of a style. Other checks match by other
+            keys, and then count with used.
+stale       The exceptions with no use. An exception of a different system is
+            left out.
+"""
 import fnmatch
 
 from core.report import ORIGIN

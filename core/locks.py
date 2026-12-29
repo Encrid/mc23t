@@ -1,6 +1,29 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""locks lets only 1 run of the machine use a thing at a time, also between
+worktrees and between projects.
+
+Each lock is a lock of the system on an open file, so a run that crashes gives
+it back. Its folder comes from the system and not from TMP, because each
+worktree has a TMP of its own. The name of the folder stays: older copies of
+the tools look there too.
+
+MC23T_LOCKS     A different folder for the uses. A case of the tools sets it.
+MC23T_MACHINE   A different folder for the slots of the machine.
+BUSY        Only these errors mean that another run holds the lock. Each other
+            error stops the run.
+stated_temp TEMP of the user in the registry, or of the system. /tmp on Linux.
+opened      On Linux, each user can open the lock. It asks to make the file
+            only if it is not there. Linux can refuse that flag in /tmp for a
+            file of a different user.
+uses_locked Takes the uses in the order of their names, so 2 runs never wait
+            for each other. A lock of the system stops no thread of the same
+            run, so a thread takes a lock of its own run first.
+one_of      Takes 1 of count slots, for example of the compilers that make a
+            syntax tree.
+WAITED      The seconds that this run waited for other runs.
+"""
 import contextlib
 import errno
 import os

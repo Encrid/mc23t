@@ -4,7 +4,7 @@
 import re
 from pathlib import Path
 
-from syntax.c.c_source import UPPER
+from syntax.c.c_source import UPPER, closing
 
 
 def check_text_macro(src, first, last, name):
@@ -15,6 +15,12 @@ def check_text_macro(src, first, last, name):
             or any(len(x) - len(x.lstrip()) != indent + 4 for x in lines[1:-1]) \
             or any(not x.strip() or x.count(';') + x.count(',') > 1 for x in items):
         src.say('H4', first, "the macro '%s' does not put each item of its text on its own line" % name)
+
+
+def is_type(text):
+    begun = re.match(r'(?:struct|union|enum)\b[^{}();]*\{', text)
+    return bool(begun) and text.endswith('}') and closing(text, begun.end() - 1) == len(text) - 1 \
+        and not re.search(r'\)\s*\{', text)
 
 
 def check_define(src, n, define):
@@ -32,7 +38,8 @@ def check_define(src, n, define):
     fields = not takes and whole.startswith('{') and whole.endswith('}')
     if fields:
         check_text_macro(src, n, more, name)
-    if ';' in re.sub(r'"[^"]*"', '', body) and not fields:
+    given = whole.partition(')')[2].strip() if takes else whole
+    if ';' in re.sub(r'"[^"]*"', '', body) and not fields and not is_type(given):
         src.say('H3', n, "the macro '%s' is more than one statement" % name)
     if Path(src.path).suffix == '.c':
         src.say('H1', n, "the macro '%s' is defined in a source file" % name)
