@@ -159,6 +159,7 @@ def main():
     root = args.root
     config = shared.config_of(root)
     limits = config['style']['python']
+    shared.own_places(root, PLACES[1:])
     paths = sorted(path for path in shared.ours(root) if any(fnmatch.fnmatchcase(path, place) for place in PLACES))
     trees, found = {}, []
     for path in paths:

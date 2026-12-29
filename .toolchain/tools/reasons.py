@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tomllib
 
-from shared import arguments, config_of, files, report
+from shared import arguments, config_of, files, own_places, report
 
 KINDS = ('message', 'format', 'wire', 'code', 'whole')
 RULE, SEEDED, BARE = ('rule',), ('seeded',), ('whole',)
@@ -148,6 +148,7 @@ def raised(root, span):
 
 def main():
     args = arguments('--commits')
+    own_places(args.root, [TOOL, OWN])
     settings, own = config_of(args.root).get('test', {}), args.root / OWN
     sets = [('', settings.get('cases', 'tests/cases'), settings)]
     if own.parent.is_dir():
