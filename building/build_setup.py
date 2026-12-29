@@ -24,7 +24,6 @@ from building import fetch
 from building.project_parts import artifacts, check_parts, needed, parts_config
 from building.sanitizers import sanitizer
 from core.folders import HERE, cache_made, caches, local
-from core.locks import folder_held
 from core.report import die
 from core.settings import config_of
 from core.variables import expand, located, this_target, variables
@@ -62,7 +61,6 @@ def prepared(args, here=False):
         die('%s does not run here: build it, and test it where it runs' % target)
     given = local(HERE)
     os.environ.update(caches_of(config, given))
-    folder_held((args.out or args.root / config['build']['folder']).resolve())
     if given:
         cache_made(given)
     zig = fetch.zig_found(config['zig']) or die('zig %s is not fetched: run fetch' % config['zig']['version'])

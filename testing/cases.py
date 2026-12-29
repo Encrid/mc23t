@@ -13,7 +13,6 @@ ready_cases     Leaves out a case for another system, and writes its name.
 """
 import os
 import re
-from pathlib import Path
 
 from building import fetch
 from building.project_parts import artifacts

@@ -10,6 +10,7 @@ main    A project with parts releases each part alone, so a tag that names no
         part stops it.
 """
 import sys
+from pathlib import Path
 
 from building.build_graph import made
 from building.build_setup import ready
@@ -17,12 +18,14 @@ from building.build_steps import build_one
 from building.pack import composed, join, packed, prove
 from building.project_parts import views
 from core.arguments import arguments
+from core.locks import folder_held
 from core.report import die
 from core.settings import config_of
 
 
 def build(args, here=False, tests=True):
     config, values = ready(args, here)
+    folder_held(Path(values['build']).resolve())
     return config, values, made(config, values, tests=tests)
 
 

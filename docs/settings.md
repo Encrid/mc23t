@@ -209,7 +209,7 @@ A repository can hold parts that build, test and release apart: `[parts.<part>]`
 | `memory_floor` | Optional. The bytes of memory that must be free when a case starts. The default is 2 GiB. |
 | `thread_start` | Optional. The seconds that a thread can take to start, 60 by default. |
 | `slow` | Optional. The seconds above which `test` names a case as slow, 10 by default. |
-| `uses` | Optional. What 2 runs of the machine cannot share, for example the GPU, with the patterns of the code that uses it. |
+| `uses` | Optional. What 2 runs of the machine cannot share, for example the GPU, with the patterns of the code that uses it. `{ files = [...], slots = 4 }` lets 4 cases of the machine use it at the same time. A case with `alone` takes all slots. |
 | `refusal` | Optional. A pattern of a line with which the program refuses its input. It adds to the texts that `test` knows. |
 | `masks` | Optional. How many different mixes of true and false rows `--break` runs, from 1 to 16, or `all`. |
 | `tables` | Optional. `true` refuses a process for 1 case when a table can hold it. |
@@ -228,6 +228,7 @@ A repository can hold parts that build, test and release apart: `[parts.<part>]`
 | `refuse` | Optional. Files with the names of the calls that the code cannot make, 1 on each line. |
 | `retired` | Optional. A table of words that the project no longer uses, each with the word to write, or an empty text. |
 | `tags` | Optional. More tags for the blocks of code in the documents. |
+| `more` | Optional. The own checks of the project, as paths in `tools/`. `check` starts each one with `--root <folder>`, and it fails if its status is not 0. |
 | `ignore` | Optional. Folders that no check reads. |
 
 ### Layers

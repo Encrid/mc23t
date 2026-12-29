@@ -49,7 +49,7 @@ def main():
     config = config_of(args.root)
     target = args.target or this_target(config['targets']) or die('no target runs here: name one')
     values = variables(config, args, target, '')
-    build = Path(values['build'])
+    build = Path(values['build']).resolve()
     if not build.is_dir():
         return print('nothing to clean: %s is not there' % build.as_posix())
     lock = folder_free(build)

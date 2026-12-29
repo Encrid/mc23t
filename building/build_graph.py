@@ -17,7 +17,8 @@ always_of       A kind whose steps write outside {out} runs on each build. zig
 artifact_step   The step that makes 1 artifact from its objects. The files of
                 {sources} are inputs and no arguments, for the reason of
                 LONGEST in build_steps.
-graphed         Writes the graph only if its text changed, since zig reads the
+graphed         Holds the folder of the outputs until the process ends.
+                Writes the graph only if its text changed, since zig reads the
                 time of a file too.
 staged          Moves the outputs into {out} after the last step. A host that
                 loads a module again sees all of them within milliseconds.
@@ -37,6 +38,7 @@ from building.step_inputs import (INPUT, MARKS, arg, copy_file, files_beside, ma
                                   object_names, output_of, rooted, searched, shaped, specified)
 from core.files import sha256
 from core.folders import HERE
+from core.locks import folder_held
 from core.report import die
 from core.settings import project_name
 from core.tool_commands import compiler_env, run
@@ -180,6 +182,7 @@ def results_of(done):
 def graphed(config, values, chosen, tree=None):
     if not chosen:
         return []
+    folder_held(Path(values['build']).resolve())
     root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
     staging = config['build'].get('staged', False)
     plans = [(artifact,) + specified(config, values, artifact, tree) for artifact in chosen]

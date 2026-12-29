@@ -44,7 +44,7 @@ def main():
     (tool, *first), given = COMMANDS.get(command, [command]), sys.argv[2:]
     sys.path.insert(0, str(HERE))
     status = started(tool, first + given)
-    if command == 'check':
+    if command == 'check' and '--only' not in given:
         rooted = argparse.ArgumentParser(allow_abbrev=False, add_help=False)
         rooted.add_argument('--root', default=str(HERE))
         for tool in ('case_files', 'affected_tests'):

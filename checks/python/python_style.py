@@ -6,6 +6,8 @@ the rule.
 
 again_of         The second definition of a name hides the first, and Python
                  says nothing.
+undefined_of     Python looks for a name only when it runs the line.
+missing_imports  An import of a name that its module does not have.
 unique_of        A name that 2 tools have means 2 things to a reader.
 shadows_of       A variable with the name of a function hides it.
 calls_of         A file that is opened with no encoding has another text on
@@ -14,9 +16,11 @@ is_system_test   An import can stand in an if that asks for the system.
 OWN              The folders of my_toolchain. A project has its tools in tools.
 """
 import ast
+import builtins
 import collections
 import fnmatch
 import re
+import symtable
 import sys
 
 from core.arguments import arguments
@@ -95,6 +99,50 @@ def names_of(tree):
         for target in node.targets if isinstance(node, ast.Assign) else []:
             found += [(node.lineno, 'P5', "the name '%s' of the module is not in uppercase words" % name.id)
                       for name in ast.walk(target) if isinstance(name, ast.Name) and not UPPER.match(name.id)]
+    return found
+
+
+def scopes(table):
+    return [table] + [one for child in table.get_children() for one in scopes(child)]
+
+
+def used_names(text, tree):
+    top = symtable.symtable(text, 'tool', 'exec')
+    lines = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            lines.setdefault(node.id, node.lineno)
+    used = {one.get_name() for scope in scopes(top) for one in scope.get_symbols()
+            if one.is_referenced() and (scope is top or one.is_global())}
+    return used, {one.get_name() for one in top.get_symbols() if one.is_assigned() or one.is_imported()
+                  or one.is_namespace()}, lines
+
+
+def undefined_of(text, tree):
+    used, defined, lines = used_names(text, tree)
+    known = defined | set(dir(builtins)) | {'__file__', '__name__', '__doc__'}
+    found = [(lines.get(name, 1), 'P6', "the name '%s' is not defined" % name) for name in used - known]
+    for node in ast.walk(tree):
+        for alias in node.names if isinstance(node, (ast.Import, ast.ImportFrom)) else []:
+            name = (alias.asname or alias.name).split('.')[0]
+            found += [] if name in used else [(node.lineno, 'P4', "nothing uses the import '%s'" % name)]
+    return found
+
+
+def module_names(tree):
+    return own_names(tree) | {name.id for node in ast.walk(tree) if isinstance(node, (ast.Assign, ast.For, ast.If))
+                              for name in ast.walk(node) if isinstance(name, ast.Name)
+                              and isinstance(name.ctx, ast.Store)}
+
+
+def missing_imports(trees):
+    found = []
+    for path, tree in trees.items():
+        for node in (one for one in ast.walk(tree) if isinstance(one, ast.ImportFrom) and one.module):
+            whence = node.module.replace('.', '/')
+            for alias in node.names:
+                if whence + '.py' in trees and alias.name not in module_names(trees[whence + '.py']):
+                    found.append((path, node.lineno, 'P4', '%s has no %s' % (node.module, alias.name)))
     return found
 
 
@@ -179,6 +227,7 @@ def main():
         text = (root / path).read_text(encoding='utf-8').replace('\r\n', '\n')
         tree = trees[path] = ast.parse(text)
         found += [(path,) + fault for fault in lines_of(text, limits) + sizes_of(tree, limits)
-                  + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)]
-    found += unique_of(trees)
+                  + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)
+                  + undefined_of(text, tree)]
+    found += unique_of(trees) + missing_imports(trees)
     report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths))

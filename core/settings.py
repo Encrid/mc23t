@@ -35,7 +35,7 @@ OWN = 'own'
 FREE = ('variables', 'debug', 'targets', 'kinds', 'tools', 'parts', 'module', 'compose', OWN)
 LISTS = ('artifact', 'modules', 'source')
 KEYS = {'project': ('name', 'license', 'notice', 'targets'),
-        'check': ('layers', 'init', 'refuse', 'retired', 'tags', 'ignore'),
+        'check': ('layers', 'init', 'refuse', 'retired', 'tags', 'more', 'ignore'),
         'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'slow', 'uses', 'refusal',
                  'masks', 'tables', 'no_reason', 'no_inputs'),
         'fail': ('calls', 'with'), 'leaks': ('memory', 'pairs', 'kinds', 'with'), 'branch_coverage': ('cuts',),
