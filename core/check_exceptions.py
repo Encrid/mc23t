@@ -69,6 +69,15 @@ def used(entry):
     return True
 
 
+def excused(entries, rule, path, function=None):
+    found = False
+    for entry in entries:
+        where, _, name = entry['path'].partition(':')
+        if entry['rule'] == rule and fnmatch.fnmatch(path, where) and name in ('', function or ''):
+            found = used(entry)
+    return found
+
+
 def stale(kept, system=None):
     return ["%s: %s the exception for '%s' excuses nothing" % (entry['place'], entry['rule'], entry['path'])
             for entry in kept if not entry['hits'] and is_system(entry, system)]

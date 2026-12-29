@@ -4,7 +4,7 @@
 import fnmatch
 from pathlib import Path
 
-from building.build_steps import prepared
+from building.build_setup import prepared
 from building.syntax_tree_steps import each
 from core import check_exceptions
 from core.arguments import arguments
@@ -140,15 +140,6 @@ def faults(root, nodes, edges, init):
     return sorted(set(found))
 
 
-def excused(listed, rule, path, function):
-    hit = False
-    for entry in listed:
-        where, _, name = entry['path'].partition(':')
-        if entry['rule'] == rule and fnmatch.fnmatch(path, where) and name in ('', function):
-            hit = check_exceptions.used(entry)
-    return hit
-
-
 def main():
     args = arguments()
     config, values = prepared(args)
@@ -159,5 +150,5 @@ def main():
     listed, wrong = check_exceptions.listed(entries, 'style', RULES)
     init = config.get('check', {}).get('init', [])
     kept = ['%s:%d: %s %s' % fault[:4] for fault in faults(root, nodes, edges, init)
-            if not excused(listed, fault[2], fault[0], fault[4])]
+            if not check_exceptions.excused(listed, fault[2], fault[0], fault[4])]
     report(kept + wrong + check_exceptions.stale(listed), len({node[0] for node in nodes.values()}))

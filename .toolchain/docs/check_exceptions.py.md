@@ -38,4 +38,5 @@ The checks `style.py`, `repeated_text.py`, `branch_coverage.py`, `resource_leaks
 | `is_path(entry, path)` | Tells if `path` of the exception matches the path. |
 | `is_system(entry, system)` | Tells if the exception applies on the system. |
 | `used(entry)` | Counts a match of the exception, and gives true. |
+| `excused(entries, rule, path, function)` | Tells if an exception excuses the fault of `rule` in the file `path` and the function `function`. It counts each match. The checks of a style use it. |
 | `stale(kept, system)` | Gives a fault for each exception that excuses nothing, on the system. |

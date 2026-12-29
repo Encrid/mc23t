@@ -5,33 +5,16 @@ import ast
 import io
 import re
 import tokenize
-import tomllib
 
 from building import fetch
 from core.arguments import arguments
-from core.files import files, ours, own_places
+from core.files import files, ours
 from core.report import die, report
 from core.settings import config_of
 from core.variables import located, this_target, variables
 
-DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
 QUOTED = re.compile(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\'|#')
 LEADING = re.compile(r'(?:#.*\n)*')
-PLACE = re.compile(r' \(at line (\d+), column \d+\)$')
-
-
-def again(tree):
-    found = []
-    for node in ast.walk(tree):
-        for body in (getattr(node, field, None) for field in ('body', 'orelse', 'finalbody')):
-            first = {}
-            for child in body if isinstance(body, list) else []:
-                if type(child) in DEFINED and child.name in first:
-                    found.append((child.lineno, 'the %s %s is defined again, first at line %d'
-                                  % (DEFINED[type(child)], child.name, first[child.name])))
-                if type(child) in DEFINED:
-                    first.setdefault(child.name, child.lineno)
-    return found
 
 
 def python(text):
@@ -39,7 +22,7 @@ def python(text):
     found = [(token.start[0], 'a comment') for token in tokenize.generate_tokens(io.StringIO(text).readline)
               if token.type == tokenize.COMMENT and token.start[0] > last]
     tree = ast.parse(text)
-    return found + again(tree) + [(node.lineno, 'a string statement') for node in ast.walk(tree)
+    return found + [(node.lineno, 'a string statement') for node in ast.walk(tree)
                                   if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
                                   and isinstance(node.value.value, str)]
 
@@ -87,26 +70,6 @@ def refused_calls(text, names):
             for name, written in names for m in re.finditer(r'(?<!\w)%s *\(' % re.escape(name), text)]
 
 
-def case_files(root, settings):
-    folder = settings.get('test', {}).get('cases', 'tests/cases')
-    where = (root / folder).resolve()
-    if not where.is_relative_to(root.resolve()):
-        die('[test] cases names %s, which is outside the project' % folder)
-    prefix = where.relative_to(root.resolve()).as_posix() + '/'
-    own_places(root, [prefix + '**/*.toml'])
-    return sorted(path for path in ours(root, ()) if path.endswith('.toml') and path.startswith(prefix))
-
-
-def unparsed(text):
-    try:
-        tomllib.loads(text)
-    except tomllib.TOMLDecodeError as error:
-        place = PLACE.search(str(error))
-        line = getattr(error, 'lineno', None) or (int(place.group(1)) if place else 1)
-        return [(line, 'the case file is not TOML: %s' % PLACE.sub('', str(error)))]
-    return []
-
-
 def main():
     args = arguments()
     root = args.root
@@ -117,13 +80,10 @@ def main():
     worded = ours(root, ('.toolchain/',))
     names = refused_names(args, settings)
     code = [path for path in paths if path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))]
-    cases = case_files(root, settings)
     found = sorted([(path, n, what) for path in paths
                     for n, what in faults(path, (root / path).read_bytes(), path in unicode)]
                    + [(path, n, what) for path in worded
                       for n, what in retired((root / path).read_text(encoding='utf-8', errors='replace'), words)]
                    + [(path, n, what) for path in code
-                      for n, what in refused_calls((root / path).read_text(encoding='utf-8', errors='replace'), names)]
-                   + [(path, n, what) for path in cases
-                      for n, what in unparsed((root / path).read_text(encoding='utf-8', errors='replace'))])
-    report(['%s:%d: %s' % fault for fault in found], len(paths) + len(cases))
+                      for n, what in refused_calls((root / path).read_text(encoding='utf-8', errors='replace'), names)])
+    report(['%s:%d: %s' % fault for fault in found], len(paths))

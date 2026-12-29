@@ -7,18 +7,23 @@ import os
 import time
 from pathlib import Path
 
-from building.build_steps import artifacts, made, parts_config, prepared, ready
+from building.build_graph import made
+from building.build_setup import prepared, ready
+from building.project_parts import artifacts, parts_config
 from building.step_inputs import output_of
 from core.arguments import arguments
 from core.report import Phases, die
 from core.settings import config_of
 from core.variables import expanded
-from testing import affected_tests, branch_coverage, code_rewriter, failing_calls, resource_leaks, unreached
+from testing import (affected_tests, branch_coverage, branch_writer, code_rewriter, failing_calls, resource_leaks,
+                     unreached)
+from testing.case_seeds import seeds_added, swept
 from testing.cases import (GIVEN, OUTPUTS, cased, cases_of, chosen_groups, groups_of, made_false, masks_of, needed_only,
                            run_of)
 from testing.claims import refusal_of
 from testing.test_files import cleared
-from testing.test_runner import seeds_added, swept, test, workers_of
+from testing.test_lanes import workers_of
+from testing.test_runner import test
 
 
 def outputs_of(config, values):
@@ -81,7 +86,7 @@ def measured(args):
     named = args.part or []
     config, values, (probes, gaps, left), outputs, groups = probed_tree(args)
     hits = Path(values['out']) / 'hits.bin'
-    hits.write_bytes(bytes(branch_coverage.parts(probes)[1]))
+    hits.write_bytes(bytes(branch_writer.parts(probes)[1]))
     os.environ['C23_BRANCHES'] = str(hits)
     swept(values, test(config, values, outputs, groups, False, 1, workers=workers_of(args, config)))
     excepted = scoped_exemptions(args, config.get('branch_coverage', {}).get('exception', []), 'path',

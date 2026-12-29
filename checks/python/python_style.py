@@ -14,6 +14,7 @@ from core.report import report
 from core.settings import config_of
 
 RULES = ('P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
+DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
 ROLES = ('main', 'faults', 'excused')
 LOWER = re.compile(r'(?:_?[a-z][a-z0-9_]*|_)\Z')
 UPPER = re.compile(r'_?[A-Z][A-Z0-9_]*\Z')
@@ -128,6 +129,20 @@ def calls_of(tree):
     return found
 
 
+def again_of(tree):
+    found = []
+    for node in ast.walk(tree):
+        for body in (getattr(node, field, None) for field in ('body', 'orelse', 'finalbody')):
+            first = {}
+            for child in body if isinstance(body, list) else []:
+                if type(child) in DEFINED and child.name in first:
+                    found.append((child.lineno, 'P6', 'the %s %s is defined again, first at line %d'
+                                  % (DEFINED[type(child)], child.name, first[child.name])))
+                if type(child) in DEFINED:
+                    first.setdefault(child.name, child.lineno)
+    return found
+
+
 def unique_of(trees):
     where = collections.defaultdict(list)
     for path, tree in trees.items():
@@ -135,7 +150,7 @@ def unique_of(trees):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name not in ROLES:
                 where[node.name].append((path, node.lineno))
     return [(path, line, 'P6', "the function '%s' is also a function of %s" % (name, ', '.join(
-        other for other, _ in places if other != path))) for name, places in where.items() if len(places) > 1
+        other for other, _ in places if other != path))) for name, places in where.items() if len(dict(places)) > 1
         for path, line in places]
 
 
@@ -147,11 +162,6 @@ def documented(root, path, tree):
     return [(node.lineno, 'P8', "'%s' has no row in %s" % (node.name, doc.relative_to(root).as_posix()))
             for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
             and node.name not in rows]
-
-
-def excused(listed, rule, path):
-    return any(entry['rule'] == rule and check_exceptions.is_path(entry, path) and check_exceptions.used(entry)
-               for entry in listed)
 
 
 def main():
@@ -169,10 +179,11 @@ def main():
         text = (root / path).read_text(encoding='utf-8').replace('\r\n', '\n')
         tree = trees[path] = ast.parse(text)
         found += [(path,) + fault for fault in lines_of(text, limits) + sizes_of(tree, limits)
-                  + imports_of(tree) + names_of(tree) + shadows_of(tree) + calls_of(tree)
+                  + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)
                   + documented(root, path, tree)]
     found += unique_of(trees)
     entries = [entry for entry in check_exceptions.entries_of(config, 'style', root) if entry.get('rule') in RULES]
     listed, wrong = check_exceptions.listed(entries, 'style', RULES)
-    kept = ['%s:%d: %s %s' % fault for fault in sorted(found) if not excused(listed, fault[2], fault[0])]
+    kept = ['%s:%d: %s %s' % fault for fault in sorted(found)
+            if not check_exceptions.excused(listed, fault[2], fault[0])]
     report(lost + kept + wrong + check_exceptions.stale(listed), len(paths))

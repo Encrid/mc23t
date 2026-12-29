@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from building.build_steps import artifacts
+from building.project_parts import artifacts
 from building.step_inputs import output_of
 from core.files import files
 from core.report import die

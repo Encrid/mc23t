@@ -4,7 +4,7 @@
 from core import check_exceptions
 from core.report import die
 from testing import unmeasured_files
-from testing.branch_coverage import DECIDES, SIDES, parts
+from testing.branch_writer import DECIDES, SIDES, parts
 
 UNREACHED = {'true': 'no case makes this condition true',
             'false': 'no case makes this condition false',

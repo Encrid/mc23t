@@ -2,11 +2,12 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
+import tomllib
 
-from building.build_steps import check_parts
+from building.project_parts import check_parts
 from core.arguments import arguments
-from core.files import document, ours
-from core.report import report
+from core.files import document, ours, own_places
+from core.report import die, report
 from core.settings import config_of
 
 GUIDES = ('agreement', 'coding_style', 'coding_style_python', 'commits', 'decisions', 'documentation_style', 'needs',
@@ -28,6 +29,7 @@ SWITCHED = {'contributor_agreement': ('.github/workflows/cla.yml', 'docs/contrib
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
 DOTTED = ('.github', '.gitattributes', '.gitignore', '.gitkeep', '.toolchain')
 LOCAL = '.local.toml'
+PLACE = re.compile(r' \(at line (\d+), column \d+\)$')
 MADE = re.compile(r'.*\.(?:o|obj|a|so|dll|dylib|exe|gch|d|pyc)|.*~|#.*#|a\.out')
 
 
@@ -75,7 +77,30 @@ def faults(root, paths):
     return found
 
 
+def case_files(root, settings):
+    folder = settings.get('test', {}).get('cases', 'tests/cases')
+    where = (root / folder).resolve()
+    if not where.is_relative_to(root.resolve()):
+        die('[test] cases names %s, which is outside the project' % folder)
+    prefix = where.relative_to(root.resolve()).as_posix() + '/'
+    own_places(root, [prefix + '**/*.toml'])
+    return sorted(path for path in ours(root, ()) if path.endswith('.toml') and path.startswith(prefix))
+
+
+def unparsed(text):
+    try:
+        tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        place = PLACE.search(str(error))
+        line = getattr(error, 'lineno', None) or (int(place.group(1)) if place else 1)
+        return [(line, 'the case file is not TOML: %s' % PLACE.sub('', str(error)))]
+    return []
+
+
 def main():
     root = arguments().root
     paths = ours(root)
-    report(sorted(faults(root, set(paths))), len(paths))
+    cases = case_files(root, config_of(root))
+    broken = ['%s:%d: %s' % (path, n, what) for path in cases
+              for n, what in unparsed((root / path).read_text(encoding='utf-8', errors='replace'))]
+    report(sorted(faults(root, set(paths))) + broken, len(paths) + len(cases))

@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import sys
 
-from building.build_steps import build_one, made, ready, views
+from building.build_graph import made
+from building.build_setup import ready
+from building.build_steps import build_one
 from building.pack import composed, join, packed, prove
+from building.project_parts import views
 from core.arguments import arguments
 from core.report import die
 from core.settings import config_of

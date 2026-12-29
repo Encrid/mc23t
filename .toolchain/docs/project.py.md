@@ -28,7 +28,7 @@ python project.py <command> [<option> ...]
 | `pack` | `building/build.py --pack` | Builds all the artifacts. Then puts the package into a zip file. |
 | `join` | `building/build.py --join` | Joins the zips of all the targets of a part into one zip. It builds nothing. |
 | `test` | `testing/test.py` | Builds all the artifacts. Then runs all the cases. |
-| `check` | `checks/check.py` | Runs all the checks of the project. |
+| `check` | `checks/check.py`, then `testing/affected_tests.py` | Runs all the checks of the project. The second tool gets only `--root`. |
 | `clean` | `building/clean.py` | Removes what the build made, but keeps zig and the sources that `fetch` downloaded. |
 | `distclean` | `building/clean.py --all` | Removes the output folder, also zig and the sources that `fetch` downloaded. |
 | `cla` | `checks/project/contributor_agreement.py` | Checks that the author of a pull request signed `cla.md`. |

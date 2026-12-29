@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+import ast
+import functools
+from pathlib import Path
+
+
+def imported_names(path):
+    try:
+        tree = ast.parse(path.read_bytes())
+    except (SyntaxError, ValueError):
+        return []
+    names = [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
+    taken = [node for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module]
+    return names + [node.module for node in taken] + [
+        '%s.%s' % (node.module, alias.name) for node in taken for alias in node.names]
+
+
+def module_files(base, name):
+    parts = name.split('.')
+    packages = [base.joinpath(*parts[:count], '__init__.py') for count in range(1, len(parts) + 1)]
+    return [path for path in [base.joinpath(*parts[:-1], parts[-1] + '.py')] + packages if path.is_file()]
+
+
+@functools.cache
+def reached_modules(start, base=None):
+    found, waiting, base = set(), [Path(start)], Path(base or Path(start).parent)
+    while waiting:
+        path = waiting.pop()
+        if path.as_posix() in found or not path.is_file():
+            continue
+        found.add(path.as_posix())
+        waiting += [file for name in imported_names(path) for file in module_files(base, name)]
+    return sorted(found)

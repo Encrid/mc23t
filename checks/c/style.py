@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-import fnmatch
 import re
 
 from checks.c import atomics_and_extensions
@@ -85,19 +84,10 @@ def main():
         found += file_faults(path, (root / path).read_text(encoding='utf-8'), declared, config['style'], types)
     found.sort(key=lambda fault: fault[:4])
     kept = ['%s:%d: %s %s' % (path, line, rule, what) for path, line, rule, what, function in found
-            if not excused(listed, rule, path, function)]
+            if not check_exceptions.excused(listed, rule, path, function)]
     report(kept + faults + check_exceptions.stale(listed), len(paths))
 
 
 def style_exceptions(entries):
     return [entry for entry in entries
             if entry.get('rule') not in ELSEWHERE and not CHECKED.match(str(entry.get('rule')))]
-
-
-def excused(listed, rule, path, function):
-    found = False
-    for entry in listed:
-        where, _, name = entry['path'].partition(':')
-        if entry['rule'] == rule and fnmatch.fnmatch(path, where) and name in ('', function or ''):
-            found = check_exceptions.used(entry)
-    return found

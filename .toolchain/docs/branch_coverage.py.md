@@ -1,6 +1,7 @@
 # testing/branch_coverage.py
 
 `branch_coverage.py` measures the branches of the code that the cases run, for `test --branches`.
+`branch_probes.py` finds the place of each probe in the syntax trees, and `branch_writer.py` writes the files with the probes. Their functions are in the table of this page too.
 Each branch of the code must run in a case: `docs/contributing/tests.md`, *The branches*.
 
 ## What it measures

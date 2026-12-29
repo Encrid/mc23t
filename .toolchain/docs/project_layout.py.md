@@ -9,6 +9,8 @@ It reads the files that `ours` gives, so no rule of `project_layout.py` applies 
 | --- | --- |
 | `own(root)` | Checks the parts with `check_parts` of `build.py`. Gives the guides of `[check] guides`, the readme of each part, the needed files, and the folders of `[check] folders`. |
 | `faults(root, paths)` | Gives the faults of the tree. |
+| `case_files(root, settings)` | Gives each file `.toml` of `ours` in the folder of `[test] cases`: *The case files*. |
+| `unparsed(text)` | Gives the fault of a text that `tomllib` does not read, with its line. |
 | `main()` | Runs the check. |
 
 ## The paths
@@ -42,7 +44,7 @@ The layout allows only the paths of this table.
 | `testing/runtime/<name>.c`, `testing/runtime/<name>.h` | A source or a header that the toolchain adds to the shared libraries of a target: `.toolchain/docs/toolchain.toml.md`, *[targets.\<target\>]*. |
 | `<folder>/.gitkeep`, in `docs/extern`, `docs/intern`, `include` or `src` | An empty file that keeps an empty folder in git. |
 
-`project_layout.py` does not read `tests`. Thus it can hold any file.
+`project_layout.py` allows any file in `tests`, and reads only the case files: *The case files*.
 `project_layout.py` makes no check on a file under `third_party`. So `third_party` holds any file, with any name.
 
 The messages are:
@@ -95,7 +97,18 @@ Before it reads the tree, `project_layout.py` checks `[parts]` and the key `part
 Thus `python project.py check` stops for each message of `.toolchain/docs/project.toml.md`, *[parts]*, before a build does.
 For example, it stops with `project_layout.py: no part <part>; the parts: <parts>` for a part in `uses` that the project does not state.
 
+## The case files
+
+`project_layout.py` also reads each file `.toml` of the folder of `[test] cases`, `tests/cases` by default, with `tomllib`.
+It takes the files of `ours` with no folder left out, so it skips a file that git ignores.
+`project_layout.py` only parses these files.
+If `[test] cases` names a folder outside the project, `project_layout.py` stops: `[test] cases names <folder>, which is outside the project`.
+
+A case file that `tomllib` does not read, for example with a key 2 times in one table, makes `test` stop. Thus `check` finds it first.
+The message is `<path>:<line>: the case file is not TOML: <error>`. The error is the text of `tomllib`, and it can change with the version of Python.
+The line is `lineno` of the error. A Python before 3.14 has no `lineno`, so `project_layout.py` takes the line from the text of the error.
+
 ## Output
 
-A fault of `project_layout.py` has no line, so its faults follow the paths only.
+Only a fault of a case file has a line. The other faults follow the paths only.
 The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.

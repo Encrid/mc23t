@@ -3,10 +3,13 @@
 `affected_tests.py` gives the case groups that test the files that a pull request changes. The step `Scope` of `ci.yml` runs it, and each gate runs only for these groups: `.toolchain/docs/github_workflows.py.md`, *The jobs of ci.yml*.
 
 ```sh
-python project.py affected_tests --changed <file> --into <branch>
+python project.py affected_tests [--changed <file>] [--into <branch>]
 ```
 
-`--changed` names a file with one changed path on each line, as `git diff --name-only` writes them. `--into` names the branch that the pull request goes into.
+`--changed` names a file with one changed path on each line, as `git diff --name-only` writes them. `--into` names the branch that the pull request goes into. The default is `[branches] work`.
+With no `--changed`, the tool takes the paths that differ from the commit that `HEAD` shares with that branch. These are the commits of the branch and the changes not yet committed. It then writes `case groups that test the change: <count>`.
+
+With no repository or no such commit, it takes no path. `python project.py check` runs this form. Thus a path that no case group tests fails here, before CI.
 The tool writes one line with `--group <group>` for each group, in the order of the names. If no group tests the change, it writes nothing.
 The line can end with `--unmeasured`: *The groups of the whole*.
 
@@ -78,7 +81,6 @@ A part that uses a changed part gives no group. Its groups test its own code.
 
 The tool stops with these faults:
 
-- `name the list of the changed paths with --changed`.
 - `cannot read the list <path>`.
 - `<group file>: code is a list of patterns`.
 - `<group file>: whole is true or false`.
@@ -92,6 +94,8 @@ A project with no case group gives nothing.
 
 | Function | Result |
 | --- | --- |
+| `given_text(path)` | Gives the text of the list of `--changed`. |
+| `changed_text(root, into)` | Gives the paths that the branch changes, 1 on each line. |
 | `main()` | Reads the options and the list, and writes the line. |
 | `scope_groups(settings, root, paths, into)` | Gives the sorted names of the groups of the scope, and tells if the pull request changes only documents. |
 | `groups(settings, root)` | Gives each group of `[test] cases` that has a case: its name, its file, its `code`, its `whole` and its part. |

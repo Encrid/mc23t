@@ -2,11 +2,8 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import subprocess
-import tempfile
-from pathlib import Path
 
 from core.arguments import arguments
-from core.git import base, repository
 from core.report import die
 from core.settings import config_of
 from core.tool_commands import tool_command
@@ -25,21 +22,6 @@ def without(settings):
     return set(off)
 
 
-def scope(root, into):
-    since = repository(root) and base(root, into)
-    if not since:
-        return True
-    changed = subprocess.run(['git', '-C', str(root), 'diff', '--name-only', since], capture_output=True, text=True)
-    if changed.returncode:
-        die('git diff %s: %s' % (since, changed.stderr.strip()))
-    with tempfile.TemporaryDirectory() as folder:
-        listed = Path(folder) / 'changed.txt'
-        listed.write_text(changed.stdout, encoding='utf-8')
-        done = subprocess.run(tool_command('affected_tests') + ['--root', str(root), '--changed', str(listed),
-                                                               '--into', into], stdout=subprocess.DEVNULL)
-    return done.returncode == 0
-
-
 def main():
     args = arguments('--commits', remote='--remote')
     settings = config_of(args.root)
@@ -56,9 +38,6 @@ def main():
         done = subprocess.run(tool_command('github_settings') + ['--root', str(args.root)])
         if done.returncode:
             failed.append('github_settings')
-    print('affected_tests.py', flush=True)
-    if not scope(args.root, settings['branches']['work']):
-        failed.append('affected_tests')
     if failed:
         die('failed: ' + ' '.join(failed))
     print('every check passes')

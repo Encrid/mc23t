@@ -7,7 +7,7 @@ import tomllib
 from pathlib import Path
 
 from building import fetch
-from building.build_steps import artifacts
+from building.project_parts import artifacts
 from building.step_inputs import output_of
 from core.files import files, own_places
 from core.report import die, known

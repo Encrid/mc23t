@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import concurrent.futures
-import fnmatch
 import os
 import re
 import subprocess
@@ -10,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from building import fetch
-from building.build_steps import prepared
+from building.build_setup import prepared
 from building.syntax_tree_steps import dump_jobs
 from core import check_exceptions
 from core.arguments import arguments
@@ -87,14 +86,6 @@ def faults_of(tidy, root, source, flags):
     return found
 
 
-def excused(listed, check, path):
-    hit = False
-    for entry in listed:
-        if entry['rule'] == check and fnmatch.fnmatch(path, entry['path']):
-            hit = check_exceptions.used(entry)
-    return hit
-
-
 def main():
     args = arguments()
     config, values = prepared(args)
@@ -114,5 +105,5 @@ def main():
                if CHECKED.match(str(entry.get('rule')))]
     listed, wrong = check_exceptions.listed(entries, 'style', sorted({entry['rule'] for entry in entries}))
     kept = ['%s:%d: %s %s' % (path, line, check, what) for path, line, check, what in found
-            if not excused(listed, check, path)]
+            if not check_exceptions.excused(listed, check, path)]
     report(kept + wrong + check_exceptions.stale(listed), len({source for source, _ in jobs}))

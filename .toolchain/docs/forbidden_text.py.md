@@ -9,14 +9,11 @@ It reads the line ends of Windows and of Linux.
 
 | Function | Result |
 | --- | --- |
-| `again(tree)` | Gives a fault for each function or class that a body of `tree` defines again. |
-| `python(text)` | Gives the faults of a Python file: its comments, its string statements, and the faults of `again`. |
+| `python(text)` | Gives the faults of a Python file: its comments and its string statements. |
 | `faults(path, data, unicode)` | Gives the faults of one file. `unicode` is true if the file can hold characters that are not ASCII. |
 | `retired(text, words)` | Gives a fault for each retired word of `words` in `text`. |
 | `refused_names(args, settings)` | Gives each name of the files of `[check] refuse`, with the file as the configuration writes it. |
 | `refused_calls(text, names)` | Gives a fault for each call of a refused name in `text`. |
-| `case_files(root, settings)` | Gives each file `.toml` of `ours` in the folder of `[test] cases`: *The case files*. |
-| `unparsed(text)` | Gives the fault of a text that `tomllib` does not read, with its line. |
 | `main()` | Runs the check. |
 
 ## The characters
@@ -42,16 +39,6 @@ The messages are:
 - `<path>:<line>: a comment`
 - `<path>:<line>: a string statement`
 
-A body of a Python file defines each function and each class at most 1 time.
-A body is the module, or the body of a class or of a function.
-Each branch of a statement is a body too, for example the `else` of an `if`.
-Thus a file can define a function in each branch of an `if`, for example 1 for each system.
-A second definition hides the first, so a call can run code that its author did not read.
-`<line>` is the line of the second definition, and `<first>` is the line of the first:
-
-- `<path>:<line>: the function <name> is defined again, first at line <first>`
-- `<path>:<line>: the class <name> is defined again, first at line <first>`
-
 ## The TOML and YAML files
 
 A file `.toml` or `.yml` has no comment.
@@ -59,17 +46,6 @@ A comment starts with a `#` that is not in a string.
 A string starts and ends with `"`, `'`, `"""` or `'''`.
 In a string between two `"`, a `\` escapes the next character.
 The message is `<path>:<line>: a comment`.
-
-## The case files
-
-`forbidden_text.py` also reads each file `.toml` of the folder of `[test] cases`, `tests/cases` by default, with `tomllib`.
-It takes the files of `ours` with no folder left out, so it skips a file that git ignores.
-`forbidden_text.py` only parses these files. Only this rule and the rule of the retired words read a file of `tests`.
-If `[test] cases` names a folder outside the project, `forbidden_text.py` stops: `[test] cases names <folder>, which is outside the project`.
-
-A case file that `tomllib` does not read, for example with a key 2 times in one table, makes `test` stop. Thus `check` finds it first.
-The message is `<path>:<line>: the case file is not TOML: <error>`. The error is the text of `tomllib`, and it can change with the version of Python.
-The line is `lineno` of the error. A Python before 3.14 has no `lineno`, so `forbidden_text.py` takes the line from the text of the error.
 
 ## The Markdown files
 

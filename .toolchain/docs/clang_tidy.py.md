@@ -53,5 +53,4 @@ A fault is `<path>:<line>: <check> <what>`, for a file of `src` or `include`. A 
 | `flags_of(command, zig)` | Gives the flags of a command of zig, without the target, the processor, the output and the source. |
 | `tidy_jobs(config, values, zig)` | Gives each source of the target, with the flags of `clang-tidy`. |
 | `faults_of(tidy, root, source, flags)` | Runs `clang-tidy` on a source, and gives its faults. |
-| `excused(listed, check, path)` | Tells if an exception excuses a fault. |
 | `main()` | Runs the checks for each target. |

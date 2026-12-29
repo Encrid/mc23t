@@ -79,6 +79,7 @@ These names are the exception, because each tool has the same job for them:
 | `excused` | Tells if an exception excuses a fault. |
 
 A variable or an argument does not take the name of a function of its module, or of an imported name.
+A body of a file defines each function and each class at most 1 time.
 
 ## P7 - The calls to the system
 

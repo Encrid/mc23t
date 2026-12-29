@@ -5,7 +5,8 @@ import shutil
 import zipfile
 from pathlib import Path
 
-from building.build_steps import artifacts, graphed, part_table
+from building.build_graph import graphed
+from building.project_parts import artifacts, part_table
 from building.step_inputs import copy_file, planned
 from core.files import LICENSE, files
 from core.report import die

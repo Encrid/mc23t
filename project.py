@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+import argparse
 import importlib
 import re
 import sys
@@ -13,16 +14,31 @@ HERE = Path(__file__).resolve().parent
 FOLDERS = ('core', 'syntax', 'building', 'checks', 'testing')
 
 
-def main():
-    command = sys.argv[1] if len(sys.argv) > 1 else ''
-    tool, *first = COMMANDS.get(command, [command])
-    named = re.fullmatch('[a-z0-9_]+', tool)
-    path = next((path for folder in FOLDERS for path in (HERE / folder).rglob(tool + '.py')), None) if named else None
+def started(tool, given):
+    path = next((path for folder in FOLDERS for path in (HERE / folder).rglob(tool + '.py')), None) \
+        if re.fullmatch('[a-z0-9_]+', tool) else None
     if not path:
         sys.exit('project.py: name a command: ' + ' '.join(COMMANDS))
-    sys.argv = [str(path)] + first + sys.argv[2:]
+    sys.argv = [str(path)] + given
+    try:
+        importlib.import_module('.'.join(path.relative_to(HERE).with_suffix('').parts)).main()
+    except SystemExit as end:
+        if isinstance(end.code, str):
+            print(end.code, file=sys.stderr, flush=True)
+        return 1 if isinstance(end.code, str) else end.code or 0
+    return 0
+
+
+def main():
+    command = sys.argv[1] if len(sys.argv) > 1 else ''
+    (tool, *first), given = COMMANDS.get(command, [command]), sys.argv[2:]
     sys.path.insert(0, str(HERE))
-    importlib.import_module('.'.join(path.relative_to(HERE).with_suffix('').parts)).main()
+    status = started(tool, first + given)
+    if command == 'check':
+        rooted = argparse.ArgumentParser(allow_abbrev=False, add_help=False)
+        rooted.add_argument('--root', default=str(HERE))
+        status = started('affected_tests', ['--root', rooted.parse_known_args(given)[0].root]) or status
+    sys.exit(status)
 
 
 if __name__ == '__main__':

@@ -46,5 +46,4 @@ A fault is `<path>:<line>: <rule> <what>`. The line of C4 is the line of the fun
 | `allocating(nodes, edges)` | Gives each function that takes memory, directly or through its calls. |
 | `line_of(root, path, at, texts)` | Gives the line of a byte of a file. |
 | `faults(root, nodes, edges, init)` | Gives the faults of C4 and A6. |
-| `excused(listed, rule, path, function)` | Tells if an exception excuses a fault. |
 | `main()` | Runs the check. |

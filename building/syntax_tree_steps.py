@@ -6,7 +6,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from building.build_steps import artifacts, graphed
+from building.build_graph import graphed
+from building.project_parts import artifacts
 from building.step_inputs import output_of, planned, read, searched
 from core.report import die
 from core.variables import expanded

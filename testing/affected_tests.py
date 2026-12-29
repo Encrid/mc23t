@@ -5,6 +5,7 @@ import fnmatch
 import subprocess
 import sys
 import tomllib
+from pathlib import Path
 
 from core.arguments import arguments
 from core.files import files, own_places
@@ -205,17 +206,33 @@ def scope_groups(settings, root, paths, into):
     return sorted(picked | more), release and not rest
 
 
+def given_text(path):
+    try:
+        return Path(path).read_text(encoding='utf-8')
+    except OSError:
+        die('cannot read the list %s' % path)
+
+
+def changed_text(root, into):
+    since = repository(root) and base(root, into)
+    if not since:
+        return ''
+    done = subprocess.run(['git', '-C', str(root), 'diff', '--name-only', since], capture_output=True, encoding='utf-8')
+    if done.returncode:
+        die('git diff %s: %s' % (since, done.stderr.strip()))
+    return done.stdout
+
+
 def main():
     args = arguments('--changed', '--into')
-    if not args.changed:
-        die('name the list of the changed paths with --changed')
-    try:
-        text = open(args.changed, encoding='utf-8').read()
-    except OSError:
-        die('cannot read the list %s' % args.changed)
+    settings = config_of(args.root)
+    into = args.into or settings['branches']['work']
+    text = given_text(args.changed) if args.changed else changed_text(args.root, into)
     paths = [line.strip().replace('\\', '/') for line in text.splitlines() if line.strip()]
     own_places(args.root, [*(top + '**/*' for top in BUILT[1:]), *FILES])
-    found, bare = scope_groups(config_of(args.root), args.root, paths, args.into)
-    if found:
+    found, bare = scope_groups(settings, args.root, paths, into) if paths else ([], False)
+    if not args.changed:
+        print('case groups that test the change: %d' % len(found))
+    elif found:
         words = ['--group %s' % group for group in found] + ['--unmeasured'] * bare
         sys.stdout.buffer.write((' '.join(words) + '\n').encode('utf-8'))

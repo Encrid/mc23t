@@ -1,6 +1,18 @@
 # building/build.py
 
-The parts of `build.py` are `building/build_steps.py`, `building/step_inputs.py` and `building/pack.py`. This page tells the functions of all 4 files.
+This page tells the functions of these files:
+
+| File | Its job |
+| --- | --- |
+| `building/build.py` | The command. |
+| `building/build_setup.py` | The configuration, the tools and the variables of a build. |
+| `building/project_parts.py` | The parts of a project and their artifacts. |
+| `building/build_graph.py` | The graph of the steps, and its run with `zig build`. |
+| `building/step_inputs.py` | The inputs of a step. |
+| `building/build_steps.py` | The steps of 1 artifact, which `zig build` starts. |
+| `building/sanitizers.py` | The compiler and the flags of `--sanitize`. |
+| `building/pack.py` | The deliverable and its zips. |
+| `syntax/python/imports.py` | The files of Python that a file of Python imports. |
 
 `build.py` builds the artifacts of the project into the scratch folder, and lists them in `package.txt`.
 It then composes the deliverable into the folder `dist`.

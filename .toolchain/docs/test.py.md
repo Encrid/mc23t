@@ -1,6 +1,19 @@
 # testing/test.py
 
-The parts of `test.py` are `cases.py`, `test_files.py`, `test_process.py`, `claims.py` and `test_runner.py` of `testing`. This page tells the functions of all 6 files.
+`test.py` has its functions in these files of `testing`, and the section *Functions* tells each one:
+
+| File | Its job |
+| --- | --- |
+| `test.py` | The command. |
+| `cases.py` | The cases: their files, their keys and their false variants. |
+| `test_files.py` | The files in the folder of a case. |
+| `test_process.py` | The process of a command. |
+| `case_runs.py` | 1 run of a case, and its copies. |
+| `case_seeds.py` | The seeds of the rule cases. |
+| `claims.py` | The claims of a case against its output. |
+| `table_runs.py` | The verdict of each row of a table. |
+| `test_lanes.py` | The workers, and the cases that cannot run at the same time. |
+| `test_runner.py` | The run of all the groups, and its report. |
 
 `test.py` builds the project with `build.py`, then runs the cases of `[test] cases`, which is `tests/cases` by default.
 

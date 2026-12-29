@@ -112,7 +112,6 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `file_faults(path, text, declared, limits, types)` | Gives the faults of one file. `declared` holds the names that the headers of the project declare, `limits` the table `[style]`, and `types` the names of the pointers to a function. |
 | `prototypes(root, paths)` | Gives the names that the headers of the project declare, and the name of each `typedef` of a pointer to a function. |
 | `main()` | Reads the options, checks the files, and writes the faults. |
-| `excused(listed, rule, path, function)` | Tells if an exception excuses the fault of `rule` in the file `path` and the function `function`. It counts each match. |
 | `check_layout(src, functions)` | Checks the rules F6, O3 and G2 of a file. |
 | `check_define(src, n, define)` | Checks a macro: the rules V1, H5, H3 and H1. |
 | `check_directives(src)` | Checks the indentation of each directive, `#undef`, and each macro. |
