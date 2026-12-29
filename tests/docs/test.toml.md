@@ -33,9 +33,9 @@ The other cases run `test.py` on a project in `{case}`. Their `folders` copy the
 | `crash_value.toml` | The case `crash`, whose false variant has `crash = "yes"`. |
 | `apart_rows.toml` | The case `apart`, with `apart = true` and no `rows`. |
 | `colour.toml` | The case `colour`, which has the key `colour`. |
-| `signals.py` | A program that writes `ready`, reads a line, and writes `done`. It writes `paused` before `done` if 1 second went by after `ready`. It writes each line with no buffer, so a signal that comes during a write cannot make a write inside a write. |
-| `signals.py`, the signals | For each signal, `signals.py` writes `got <signal>`. After a hang-up it ends with 0. If it cannot write `done`, it ends with 3. |
-| `signals.py`, the wait for the line | On a system other than Windows, `signals.py` waits with `select` on the input and on the wakeup fd of `signal.set_wakeup_fd`, before it reads the line. A signal can come after the last check of the flags of Python and before `read` starts. Then `read` blocks, and the handler does not run until the line comes. The cause is in Python: "the low-level signal handler sets a flag which tells the virtual machine to execute the corresponding Python signal handler at a later point (for example, at the next bytecode instruction)", https://github.com/python/cpython/blob/3.13/Doc/library/signal.rst. A call checks the flags only after it returns: "macro(CALL) = _SPECIALIZE_CALL + unused/2 + _CALL + _CHECK_PERIODIC;", https://github.com/python/cpython/blob/3.13/Python/bytecodes.c. The low-level handler writes the wakeup fd, so `select` returns, and the check after it runs the handler: "This can be used by a library to wakeup a poll or select call, allowing the signal to be fully processed", https://github.com/python/cpython/blob/3.13/Doc/library/signal.rst. On Windows, the handler of the console runs on its own thread, so it has no such wait. |
+| `process_signals.py` | A program that writes `ready`, reads a line, and writes `done`. It writes `paused` before `done` if 1 second went by after `ready`. It writes each line with no buffer, so a signal that comes during a write cannot make a write inside a write. |
+| `process_signals.py`, the signals | For each signal, `process_signals.py` writes `got <signal>`. After a hang-up it ends with 0. If it cannot write `done`, it ends with 3. |
+| `process_signals.py`, the wait for the line | On a system other than Windows, `process_signals.py` waits with `select` on the input and on the wakeup fd of `signal.set_wakeup_fd`, before it reads the line. A signal can come after the last check of the flags of Python and before `read` starts. Then `read` blocks, and the handler does not run until the line comes. The cause is in Python: "the low-level signal handler sets a flag which tells the virtual machine to execute the corresponding Python signal handler at a later point (for example, at the next bytecode instruction)", https://github.com/python/cpython/blob/3.13/Doc/library/signal.rst. A call checks the flags only after it returns: "macro(CALL) = _SPECIALIZE_CALL + unused/2 + _CALL + _CHECK_PERIODIC;", https://github.com/python/cpython/blob/3.13/Python/bytecodes.c. The low-level handler writes the wakeup fd, so `select` returns, and the check after it runs the handler: "This can be used by a library to wakeup a poll or select call, allowing the signal to be fully processed", https://github.com/python/cpython/blob/3.13/Doc/library/signal.rst. On Windows, the handler of the console runs on its own thread, so it has no such wait. |
 | `unknown_signal.toml`, `closed_input.toml`, `zero_pause.toml` and `ignored_termination.toml` | Each has one case with a value that a script or `ignore` does not allow. |
 | `interrupt_termination.toml`, `after_hang_up.toml` and `wait_after_close.toml` | Each has one case with a script that cannot run the same way on each system. |
 | `deaf.toml` and `late/project.toml` | The case `deaf`, which ignores its interrupt and waits 9 seconds, the case `deaf ends`, which ignores it and ends by itself, and a timeout of 2 seconds. |
@@ -89,7 +89,7 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | a script that sends a termination | The output has `got termination`, then `done`. | The script sends an interrupt. |
 | a script that sends a hang-up | The output has `got hang-up`, and no `done`. | The script sends an interrupt. |
 | an interrupt that the command ignores | `ignore` is `["interrupt"]`, so the output has no `got interrupt`. | `ignore` is empty. |
-| a script that closes the output | The script closes the output after `ready`, thus `signals.py` ends with 3. | The script closes nothing. |
+| a script that closes the output | The script closes the output after `ready`, thus `process_signals.py` ends with 3. | The script closes nothing. |
 | a step with no wait that pauses | The second step has no `wait`, and pauses 2 seconds. The output has `paused`. | No second step. |
 | a case with no false variant | `test` stops: `the case alone has no false variant`. | `false/alone.toml`: `alone` has a false variant. |
 | a case whose apart is not true or false | `test` stops: `the case apart states apart 'yes', and it must be true or false`. | `false/apart_value.toml`: `apart` has no `apart`. |
@@ -176,11 +176,11 @@ The project exempts that side and that block, so a run of `alpha` meets two exem
 | --build with -k builds the fail tree for a case that states fail only in its false variant | The same with `-k flipped`: `and the trees fail`, and the fail tree is there. | `-k plain`. |
 
 The table `the picks of a run` runs `picks.py`, a rule case with the seeds 1 to 4. Each row names a mode, and each mode other than `dumped`, `built` and `picks` cuts 1 text of a tool.
-A cut is a text replace in the source of `test.py` or `rewrite.py`, which the program then runs. If the text is not there, the program writes a line that says so, and the claim fails.
+A cut is a text replace in the source of `test.py` or `code_rewriter.py`, which the program then runs. If the text is not there, the program writes a line that says so, and the claim fails.
 
 The dump rule: each seed draws a project of 2 parts, with programs that take their sources from 1 pool, and 1 archive.
 It draws the programs that the picked cases run, and forces 2 programs that no case runs: 1 with a source of its own, and 1 of the other part with a source of a picked program.
-`changed` of `test.py` gets the uses of the picked cases, and its `write` gives the jobs of `dump_jobs` of `rewrite.py`. `build.made` and `settled` are stubs, so nothing compiles.
+`changed` of `test.py` gets the uses of the picked cases, and its `write` gives the jobs of `dump_jobs` of `code_rewriter.py`. `build.made` and `settled` are stubs, so nothing compiles.
 The jobs must dump each source of the picked programs and of the archive, and no other source. Each source must have the parts of each artifact of the whole project that compiles it.
 The reach is the count of the dropped sources, and of the sources that get a part from a program that no case runs.
 

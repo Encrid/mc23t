@@ -33,11 +33,11 @@ Thus 1 run of the program reaches the path of the error of each `malloc` of the 
 ## How it works
 
 `sweep_plan` writes the variable `C23_FAIL` of the environment: ` turn=<turn> <calls> told=0`.
-The layer of `fail.py` reads the turn at each call. A new turn makes it read the numbers again, and start its counts again: `.toolchain/docs/fail.py.md`, *The turn*.
+The layer of `failing_calls.py` reads the turn at each call. A new turn makes it read the numbers again, and start its counts again: `.toolchain/docs/failing_calls.py.md`, *The turn*.
 `sweep_is_refused` tells if the text holds ` told=1`, which the layer writes for a failed call of the turn.
 
 The variables of the environment reach each library of the program. Thus a sweep also refuses the calls of a shared library.
 A program calls `sweep_plan` and `sweep_refuse` from 1 source file only: the count of the turns is in that file.
 It calls them only when no other thread runs the code, because the call changes the environment.
 On a build with no layer, no call fails, and the loop ends after its first turn.
-A sweep needs the environment, so it cannot run in a wasm module: `.toolchain/docs/fail.py.md`, *Limits*.
+A sweep needs the environment, so it cannot run in a wasm module: `.toolchain/docs/failing_calls.py.md`, *Limits*.

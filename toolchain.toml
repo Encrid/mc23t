@@ -163,7 +163,7 @@ steps = [
     { copy = ["{sources}", "{output}"] },
 ]
 
-[rewrite]
+[code_rewriter]
 dump =["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "-U_FORTIFY_SOURCE", "-D_FORTIFY_SOURCE=0", "-Wno-deprecated-declarations", "-fsyntax-only", "-Xclang", "-ast-dump=json", "-o", "{work}.dump", "{source}"]
 
 [style]
@@ -179,17 +179,17 @@ asserted = 10
 columns = 120
 lines = 40
 
-[prose]
+[simplified_english]
 tags = ["pseudo", "c", "cpp", "toml", "sh", "text", "mermaid"]
 sentence = 25
 step = 20
 paragraph = 6
 description = 119
 
-[repeats]
+[repeated_text]
 words = 8
 
-[commits]
+[commit_messages]
 types = ["feat", "fix", "refactor", "chore", "docs", "test", "build", "perf", "style", "ci", "revert"]
 words = 20
 verbs = ["accept", "add", "adjust", "allow", "apply", "avoid", "build", "bump", "cache", "call", "cast", "catch",
@@ -213,7 +213,7 @@ attribution_anywhere = ["claude.ai/code/", "claude.com/claude-code", "noreply@an
 [[style.exception]]
 rule = "A2"
 path = "testing/runtime/counts.h"
-why = "The counts are long long, the type of the arrays that leaks.py and rewrite.py write. int64_t is long on Linux, so its pointer is of a different type. A file descriptor is the int of the system."
+why = "The counts are long long, the type of the arrays that resource_leaks.py and code_rewriter.py write. int64_t is long on Linux, so its pointer is of a different type. A file descriptor is the int of the system."
 
 [[style.exception]]
 rule = "A2"

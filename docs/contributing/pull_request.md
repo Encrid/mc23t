@@ -13,7 +13,7 @@ When `dev` is ready for a release, a pull request from `dev` into `main` adds it
 The rulesets of the repository protect `main` and `dev`: a change comes only through a pull request, after its required checks pass.
 
 The required checks are `check` of the workflow `ci`, `description` of the workflow `pull_request`, and `cla`. In `mc23t`, each job of the workflow `toolchain` is required too.
-`checks/project/repository.py` checks that the rulesets ask for these checks.
+`checks/project/github_settings.py` checks that the rulesets ask for these checks.
 
 ## The release
 
@@ -49,12 +49,12 @@ git tag -a video-v0.1.1 -F notes.txt <commit>
 git push origin video-v0.1.1
 ```
 
-The workflow `release` then checks the tag, and makes the release. `.toolchain/docs/workflows.py.md`, *The release*, tells its steps.
+The workflow `release` then checks the tag, and makes the release. `.toolchain/docs/github_workflows.py.md`, *The release*, tells its steps.
 
 ## Before you open a pull request
 
 1. Make sure that `python project.py check` passes.
-2. Make sure that `python project.py test` passes for the case groups that test the change. `python project.py scope --changed <file> --into dev` reads the list of the changed paths in `<file>`, and writes `--group <group>` for each such group. Give these options to the command.
+2. Make sure that `python project.py test` passes for the case groups that test the change. `python project.py affected_tests --changed <file> --into dev` reads the list of the changed paths in `<file>`, and writes `--group <group>` for each such group. Give these options to the command.
 3. If the change has no file of code, run no case. Each file of code has a group: `docs/contributing/tests.md`.
 4. In a project, run `python project.py fetch --target <target>` and `python project.py test --target <target> --build` for each target of `[project] targets` that does not run here.
    It builds each artifact and its trees, so a fault of a different target shows before CI.
@@ -67,7 +67,7 @@ The workflow `release` then checks the tag, and makes the release. `.toolchain/d
 
 A test belongs to the code that it tests. A change does not run the cases of the code that it uses, or of the code that uses it.
 The workflow `ci` runs `check` and `test` again on a machine of each target of the project: `[project] targets` of `.toolchain/project.toml`.
-It runs `test` and `test --debug` only for the groups that `scope.py` gives: `.toolchain/docs/scope.py.md`.
+It runs `test` and `test --debug` only for the groups that `affected_tests.py` gives: `.toolchain/docs/affected_tests.py.md`.
 
 When `dev` goes into `main`, it runs the 5 test commands. They run for the groups of each path that changed since `main`, and for the groups of the whole:
 
@@ -89,7 +89,7 @@ If a change becomes large, divide it into smaller pull requests, each with one p
 
 The title tells the change in one line, in the form of a commit: `type(scope): description`.
 `docs/contributing/commits.md` gives the types, and the rules of the description.
-The workflow `pull_request` checks the title and the headings of the description: `.toolchain/docs/commits.py.md`, *The pull request*.
+The workflow `pull_request` checks the title and the headings of the description: `.toolchain/docs/commit_messages.py.md`, *The pull request*.
 
 ## The description
 

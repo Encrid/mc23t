@@ -1,15 +1,15 @@
 # tests/cases/calls.toml
 
-The group `calls` checks `checks/c/calls.py`, and the made inputs of the dumps in `building/dumps.py`.
+The group `calls` checks `checks/c/call_graph.py`, and the made inputs of the dumps in `building/syntax_tree_steps.py`.
 
 The first case is a rule case and a table: `tests/data/calls/rules.py <root> <seeds>`. Each line of its input is a mode, and each row runs 1 mode.
-It runs the code of `calls.py` and of `rewrite.py` in its own process, so an input runs no clang and no zig.
+It runs the code of `call_graph.py` and of `code_rewriter.py` in its own process, so an input runs no clang and no zig.
 
 The rule of the graph: for each seed, it makes 16 projects with xorshift, and the last one is forced. A project has 1 to 3 sources of `src` and at times `include/g.h`, each with 1 to 3 functions.
 A function is `static` or not, and it calls 0 to 3 names: the functions of the project, `setjmp` or `longjmp`, `malloc` or `free`, or `printf`. At times it calls its last name again, at times on the same line.
 `[check] init` is a random list of globs.
 `rules.py` writes the text of each file, and the tree of clang for each source: the functions with their places, a call at times in a macro, a declaration with no body, and a function outside `src` and `include`.
-It gives the trees to `defined`, `graph_of` and `faults`, with a root that holds the texts. `faults` must give the faults of `.toolchain/docs/calls.py.md`, *The checks*, at their lines, and no other fault.
+It gives the trees to `defined`, `graph_of` and `faults`, with a root that holds the texts. `faults` must give the faults of `.toolchain/docs/call_graph.py.md`, *The checks*, at their lines, and no other fault.
 The forced project has `make` and `grow` in `src/a.c`, the file of init, and `walk` in `src/b.c`, which calls both. Thus each seed has an A6 fault through other calls.
 
 The rule of the made inputs: for each seed, it makes 16 sets of 2 to 6 artifacts, and the last 2 are forced chains of 3: the first artifact reads no file, and the last one needs the dumps. The build of the first chain stops. Each artifact makes a file, and reads 0 to 2 files of other artifacts, mostly of the artifacts before it.
@@ -18,7 +18,7 @@ Some artifacts need the dumps, at times with an input that no artifact makes, an
 
 For each mode, it writes `seed <n>: <rule>: <fault>` for each input that breaks a rule. Then it writes `the reach of <kind>: <n>`, the count of the inputs of each kind, and `<rule>: <n> seeds, <n> fail`. It also writes the line `inputs:`.
 A row claims 0 faults for the 2 rules, and a reach of 1 or more for each kind of its part. Thus a cut that the seeds do not reach fails its row too.
-The input of each row is `kept`, and its false input is a mode that cuts 1 part of `calls.py` or of `rewrite.py`. The rule writes `the cut <mode> finds no text of <file> to change` if the file no longer holds that part.
+The input of each row is `kept`, and its false input is a mode that cuts 1 part of `call_graph.py` or of `code_rewriter.py`. The rule writes `the cut <mode> finds no text of <file> to change` if the file no longer holds that part.
 
 | Kind | The inputs |
 | --- | --- |
@@ -54,7 +54,7 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part 
 | `no-direct-makers` | The dumps build no maker. |
 | `all-makers` | The dumps build each artifact. |
 
-The other cases run `calls.py` with clang and zig.
+The other cases run `call_graph.py` with clang and zig.
 
 | Project | Content |
 | --- | --- |

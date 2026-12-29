@@ -10,7 +10,7 @@ from pathlib import Path
 from core.arguments import arguments
 from core.report import die
 from core.settings import config_of, zig_folder
-from core.values import located, this_target, variables
+from core.variables import located, this_target, variables
 
 
 def writable(func, path, _):

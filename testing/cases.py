@@ -7,13 +7,13 @@ import tomllib
 from pathlib import Path
 
 from building import fetch
-from building.make import artifacts
-from building.shape import output_of
+from building.build_steps import artifacts
+from building.step_inputs import output_of
 from core.files import files, own_places
 from core.report import die, known
 from core.settings import in_part, part_of
-from core.values import expand
-from testing import fail, signals
+from core.variables import expand
+from testing import failing_calls, process_signals
 
 NEEDS = ('llvm', 'sanitize')
 SANITIZED = 'x86_64-linux-gnu'
@@ -36,7 +36,8 @@ def hold_checked(hold, name, path, calls, values):
     hold, root = expanded_hold(hold, values), Path(values['root'])
     for key in ('call', 'until'):
         if hold[key] not in calls:
-            die('%s: the case %s holds at %s %s, and [fail.calls] does not list it' % (path, name, key, hold[key]))
+            die('%s: the case %s holds at %s %s, and [failing_calls.calls] does not list it'
+                % (path, name, key, hold[key]))
     if not (isinstance(hold['file'], str) and hold['file'].endswith('.c') and ' ' not in hold['file']
             and (root / hold['file']).is_file()):
         die('%s: the case %s holds in %s, and the file of a hold is a C file of the project' % (path, name,
@@ -150,8 +151,8 @@ def case_checked(case, path, config):
     known(case.get('helper', {}), 'helper', path)
     for use in (case, case.get('false', {})):
         known(use.get('helper', {}).get('claims', {}), 'claim of a helper', path)
-    signals.allowed(case, path)
-    signals.allowed(made_false(case), path)
+    process_signals.allowed(case, path)
+    process_signals.allowed(made_false(case), path)
     if not case.get('claims'):
         die('%s: the case %s claims nothing' % (path, case['name']))
     for key in ('alone', 'apart'):
@@ -182,7 +183,8 @@ def case_checked(case, path, config):
 def case_needs_checked(case, path, calls, values, systems):
     for call in [*case.get('fail', {}), *case.get('false', {}).get('fail', {}), *case.get('sweep', [])]:
         if call not in calls:
-            die('%s: the case %s makes %s fail, and [fail.calls] does not list it' % (path, case['name'], call))
+            die('%s: the case %s makes %s fail, and [failing_calls.calls] does not list it'
+                % (path, case['name'], call))
         if calls[call] == '':
             die('%s: the case %s makes %s fail, and %s gives no result, so no case can make it fail'
                 % (path, case['name'], call, call))
@@ -211,7 +213,7 @@ def ready_cases(config, values, group, cases):
 
 
 def groups_of(config, values, folder):
-    root, found, calls = Path(values['root']), [], fail.failing_calls(config, values)
+    root, found, calls = Path(values['root']), [], failing_calls.failing_calls(config, values)
     systems = {target.get('system') for target in config['targets'].values()}
     own_places(root, [folder + '/**/*.toml'])
     for path in files(root, [folder + '/**/*.toml']):

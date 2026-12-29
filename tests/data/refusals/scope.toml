@@ -28,7 +28,7 @@ args = ["{case}", ["name"]]
 files = { "{case}/.git" = "gitdir: none\n", "{case}/right/.git/HEAD" = "ref: refs/heads/side\n", "{case}/right/.git/objects/none" = "", "{case}/right/.git/refs/none" = "" }
 right = { args = ["{case}/right", ["name"]] }
 
-["scope.py with no list of the changed paths"]
+["affected_tests.py with no list of the changed paths"]
 args = ["--root", "{case}"]
 files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\", \"x86_64-windows-gnu\", \"aarch64-macos\"]\n", "{case}/changed.txt" = "" }
 right = { args = ["--root", "{case}", "--changed", "{case}/changed.txt"] }

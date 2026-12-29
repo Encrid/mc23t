@@ -1,14 +1,14 @@
 # tests/cases/branches.toml
 
-The group `branches` checks `testing/branches.py`, and the parts of `test.py`, `scope.py` and `rewrite.py` that `test --branches` uses.
+The group `branches` checks `testing/branch_coverage.py`, and the parts of `test.py`, `affected_tests.py` and `code_rewriter.py` that `test --branches` uses.
 The first 5 cases are rule cases and tables. They run in the process of Python, and build nothing with zig.
 The last 4 cases run `test --branches` on a project of `tests/data/branches`, with the output in `{case}/out`.
 
 ## The rule cases
 
 Each rule case runs `tests/data/branches/rules.py <root> <rule> <case> <seeds>`. Each line of its input is a mode, and each row runs 1 mode.
-For each row, `rules.py` loads `exceptions.py`, `scope.py`, `rewrite.py`, `branches.py` and `test.py` again from their text.
-Before the load, it drops each module that uses one of these 5 modules, such as `fail.py` and `leaks.py`. Thus no row uses a module of a different row.
+For each row, `rules.py` loads `check_exceptions.py`, `affected_tests.py`, `code_rewriter.py`, `branch_coverage.py` and `test.py` again from their text.
+Before the load, it drops each module that uses one of these 5 modules, such as `failing_calls.py` and `resource_leaks.py`. Thus no row uses a module of a different row.
 The mode `kept` loads the text as it is. Each other mode is a cut: it replaces 1 exact text of 1 tool before the load.
 If the tool no longer holds that text, `rules.py` writes `the cut <mode> finds no text of <tool>.py to change`.
 The row `kept` also counts the text of each cut in its tool, and writes `the cuts of <rule>: <n>, <k> stale`. Each row claims 0 stale cuts.
@@ -27,7 +27,7 @@ The input of each row is `kept`, and its false input is a cut. Each table below 
 For each seed, `report` makes 32 inputs: up to 4 files with up to 4 probes each, the bits of the hits, branches in macros, up to 3 exemptions, and the named parts.
 A file can have no probe, or belong to a different target.
 An exemption names an unreached branch, a file with no probe, a branch in a macro, each branch in a macro of a file, a reached branch with `may_reach = true`, or no branch. It can name a pattern of paths, or a system.
-The rule: `report_branches` writes the lines of `.toolchain/docs/branches.py.md`, *The report*, and *Exemptions*, in order, and no other line. It stops with `branches not reached: <m>; branches not measured: <g>`, and with the count of the files with no probe, only when a line names a fault.
+The rule: `report_branches` writes the lines of `.toolchain/docs/branch_coverage.py.md`, *The report*, and *Exemptions*, in order, and no other line. It stops with `branches not reached: <m>; branches not measured: <g>`, and with the count of the files with no probe, only when a line names a fault.
 The first exemption that matches an unreached branch or a branch in a macro excuses it. An exemption that excuses nothing is a fault.
 
 | Kind | Input |
@@ -92,8 +92,8 @@ With no flag, `measured` of `test.py` goes on to build the tree. A stand-in of `
 
 | Mode of the false input | Cut |
 | --- | --- |
-| `no-why` | `exceptions.py` does not need a `why`. |
-| `no-kinds` | `exceptions.py` does not check the types of the keys. |
+| `no-why` | `check_exceptions.py` does not need a `why`. |
+| `no-kinds` | `check_exceptions.py` does not check the types of the keys. |
 | `no-wrong` | The report does not write the faults of the exemptions. |
 | `no-stale` | The report does not write an exemption that excuses nothing. |
 | `no-flags` | `measured` takes the 4 flags. |
@@ -106,7 +106,7 @@ For each seed, `walk` makes 12 translation units with `tests/data/branches/units
 The functions hold `if`, `while`, `do`, `for`, `switch`, assignments, local and `static` variables, `sizeof`, calls and blocks. The conditions hold `&&`, `||`, `!`, parentheses, `?:` and calls of the macros.
 The unit also holds prototypes, a global variable, a function of `/usr/include/sys.h`, and calls of `MAKE` and `HBODY` that write functions.
 
-The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
+The rule, from the stated measure of `.toolchain/docs/branch_coverage.py.md`:
 - `walked` gives a probe for each function of `src`, each label, each call of `MAKE`, and each condition. A condition is the test of a decision, or an operand of `&&` or `||` that is not itself such a test.
 - A condition gets no probe if each of its leaves is a literal, `EFLAG` or `CFLAG`. `walked` keeps its place. A condition with `KFLAG`, `RFLAG`, `AFLAG` or `x0` in it keeps its probe.
 - A condition that holds each token of each call of a macro that it touches gets a probe. Its probe starts at the name of a call, and ends after the `)` of the call, or after the name of `LIMIT`.
@@ -157,7 +157,7 @@ The rule, from the stated measure of `.toolchain/docs/branches.py.md`:
 
 For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it is 1 input in 10, and each other sort is 3 in 10:
 - `gets_probes`, with generated parts, paths, named parts and a function of the claimed files. The rule: a file gets probes only if it is claimed, and, with named parts, if it is a file of `src` or `include` of a named part.
-- `probed_of` of `test.py` with `group_filter` of `scope.py`, for generated groups, their `code` and the named ones. Stand-ins give the groups and the files. The rule: a file is measured only if a group tests it and each group that tests it is named. The run stops with the names of the missing groups if it measures no file and needs other groups. With `--unmeasured` it goes on.
+- `probed_of` of `test.py` with `group_filter` of `affected_tests.py`, for generated groups, their `code` and the named ones. Stand-ins give the groups and the files. The rule: a file is measured only if a group tests it and each group that tests it is named. The run stops with the names of the missing groups if it measures no file and needs other groups. With `--unmeasured` it goes on.
 - `written`, on the 4 files of `{case}/row<n>/root`, with generated probes and layers. The row writes these files 1 time. The rule: a probed file holds its probes, its part of the hits and its layer. A file with a layer and no probes holds its layer, and each other file is a copy. 2 probed files never share the names of their probes. A condition that has a probe is not in the list of the conditions that the build decides.
 - `measured` of `test.py`, with stand-ins of `probed_tree`, `test`, `swept` and `report_branches`. The rule: the file of the hits has 2 zero bytes for each probe, and 2 for a probed file with no probe. `C23_BRANCHES` names the file while the cases run, and the stand-in of `test` reads both. With `--group`, the run writes the count of the measured files, and of the files that need more groups. With `--part` or `--group`, it keeps only the exemptions of the probed files and of the files with no probe.
 
@@ -196,7 +196,7 @@ For each seed, `scope` makes 16 inputs of 4 sorts. `written` writes files, so it
 ### dumps
 
 For each seed, `dumps` makes 4 sets of artifacts. Each artifact compiles some of `src/one.c`, `src/two.c`, `src/three.h` and `tests/four.c`, with its flags, its part and the made inputs `made0` and `made1`.
-`dump_jobs` of `rewrite.py` runs with a stand-in of `build`, whose dump is `zig cc {flags} {inputs} -o {work}.dump {source}`.
+`dump_jobs` of `code_rewriter.py` runs with a stand-in of `build`, whose dump is `zig cc {flags} {inputs} -o {work}.dump {source}`.
 The rule: each source `.c` of `src` gets 1 dump for each pair of flags and inputs. After its flags, each dump has `-I` and `--embed-dir` for each input of its artifact.
 Each of these folders holds a copy of its input. Each dump has the parts of each artifact that compiles its source.
 
@@ -227,7 +227,7 @@ Each of these folders holds a copy of its input. Each dump has the parts of each
 | --- | --- | --- |
 | a probed file can have a function with a name of io.h | `test` on `named` builds the C and the C++ program with probes, and writes `branches: 9 branches, 9 reached`. With the header of `main` before this fix, the build of `told` stops on `tell` on Windows. | `-k mixed`, thus only the C++ case runs. |
 | branches of a project with no source | `test` writes `branches: 0 branches, 0 reached`, and ends with 0. | `--root` of `ended`, which has 11 branches. |
-| a branch stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 11 branches, 11 reached, 1 exempt`, and ends with 0. It leaves out the 3 branches that need `NO_ABORT` on, which only `rewrite.each` with the real artifacts shows. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
+| a branch stays when the program ends with _Exit or abort | `test` on `ended` writes `branches: 11 branches, 11 reached, 1 exempt`, and ends with 0. It leaves out the 3 branches that need `NO_ABORT` on, which only `code_rewriter.each` with the real artifacts shows. The probed text of `MAKE` compiles. | `-k plain`, thus no case ends with `_Exit` or `abort`. |
 | a closed library keeps its branches | `test` writes `branches: 3 branches, 3 reached`, and ends with 0. On macOS this needs the constructor that keeps the library mapped. The dump and the build of `chooser` find `limit.txt`. | `-k one`, thus the condition is never false. |
 
 ## The refusals
@@ -236,4 +236,4 @@ Each of these folders holds a copy of its input. Each dump has the parts of each
 
 | Case | Claim | False variant |
 | --- | --- | --- |
-| a file of cuts that is not there | `[branches] cuts` names `cuts/none.toml`: `.toolchain/project.toml: [branches] cuts names no file: cuts/none.toml`. | The file is there. |
+| a file of cuts that is not there | `[branch_coverage] cuts` names `cuts/none.toml`: `.toolchain/project.toml: [branch_coverage] cuts names no file: cuts/none.toml`. | The file is there. |

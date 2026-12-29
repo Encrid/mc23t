@@ -19,7 +19,7 @@ import toolset
 TESTS, TOOLS = 'tests/', 'checks/project/'
 CASES, RUNTIME = TESTS + 'cases/one.toml', 'testing/runtime/one.c'
 ALONE = ('project.py', 'syntax/one.py', '.toolchain/project.toml')
-FILES = {CASES: '', RUNTIME: '', TOOLS + 'reasons.py': '"""One."""\n', TOOLS + 'one.py': '"""One."""\n',
+FILES = {CASES: '', RUNTIME: '', TOOLS + 'handwritten_tests.py': '"""One."""\n', TOOLS + 'one.py': '"""One."""\n',
          'core/one.py': '', 'building/one.py': '', 'project.py': '', 'syntax/one.py': ''}
 REAL = ('.toolchain/project.toml', 'toolchain.toml', '.toolchain/header.txt')
 # The files that each check cannot do without. The folder of the tools is a pattern, so it is lost with its last file.

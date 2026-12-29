@@ -5,13 +5,13 @@ import shutil
 import zipfile
 from pathlib import Path
 
-from building.make import artifacts, graphed, part_table
-from building.shape import copy_file, planned
+from building.build_steps import artifacts, graphed, part_table
+from building.step_inputs import copy_file, planned
 from core.files import LICENSE, files
-from core.programs import run
 from core.report import die
 from core.settings import config_of, project_name
-from core.values import expand, expanded, located, this_target, variables
+from core.tool_commands import run
+from core.variables import expand, expanded, located, this_target, variables
 
 
 def leaked(values, kit):

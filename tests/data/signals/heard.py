@@ -199,7 +199,7 @@ def tool(finder, mode):
     text = finder.text('signals')
     if mode in CUTS:
         if CUTS[mode][0] not in text:
-            print('the cut finds no text of signals.py to change')
+            print('the cut finds no text of process_signals.py to change')
         text = text.replace(*CUTS[mode])
     return finder.loaded('signals', text)
 

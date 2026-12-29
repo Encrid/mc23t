@@ -134,7 +134,7 @@ def main():
         if mode in CUTS:
             old, new = CUTS[mode]
             if old not in text:
-                print('the cut %s finds no text of commits.py to change' % mode)
+                print('the cut %s finds no text of commit_messages.py to change' % mode)
             text = text.replace(old, new)
         checked(finder.loaded('commits', text).faults, rules, seeds)
         print('row %d done' % number, flush=True)

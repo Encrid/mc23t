@@ -20,7 +20,7 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 
 | Rule | The check |
 | --- | --- |
-| O1, O4 | `checks/project/layout.py` checks them, because they apply to each file of the project. |
+| O1, O4 | `checks/project/project_layout.py` checks them, because they apply to each file of the project. |
 | O2 | `style.py` reads only the files `.c` and `.h`, and none of `third_party`, whose code has its own style. A person checks the other files of `src`. |
 | O3 | The number of the functions of a file. |
 | G2 | One empty line after each function that is not at the end of the file. |
@@ -40,11 +40,11 @@ A `'` after a digit or a letter is a digit separator of C23, as in `1'000` and `
 | L5 | Each declaration after a statement of its block, and each declaration in the block of a `switch`. |
 | V1 | The case of each identifier, also of each argument, each tag, and each field of a type at the level of the file, and `_t`. A person checks the English. |
 | V2 | No program checks it. A person checks it. |
-| A1 | `checks/c/analyze.py` checks the parameters with `readability-non-const-parameter`. A person checks the variables. |
+| A1 | `checks/c/clang_tidy.py` checks the parameters with `readability-non-const-parameter`. A person checks the variables. |
 | A2 | Each `int`, `short`, `long`, `signed` and `unsigned`, except in `signed char`, `unsigned char` and the line of `int main(`. |
-| A3 | The keyword `_Atomic`, `<threads.h>`, each call that has an `_explicit` form, and each operator on an atomic value: `.toolchain/docs/advanced.py.md`, *The atomics*. |
+| A3 | The keyword `_Atomic`, `<threads.h>`, each call that has an `_explicit` form, and each operator on an atomic value: `.toolchain/docs/atomics_and_extensions.py.md`, *The atomics*. |
 | A4 | Each `__builtin_` and each attribute with `::` that the table of A4 does not allow. `__attribute__` and `__declspec` are faults of N9. |
-| A5 | Each `asm` in a function or as a statement, and each `#if` on a processor whose code has no `#else`: `.toolchain/docs/advanced.py.md`, *The processors*. A label `__asm__("symbol")` after a declaration is no fault. |
+| A5 | Each `asm` in a function or as a statement, and each `#if` on a processor whose code has no `#else`: `.toolchain/docs/atomics_and_extensions.py.md`, *The processors*. A label `__asm__("symbol")` after a declaration is no fault. |
 | V3 | The `*` of each pointer. |
 | V4 | Each line with 3 `*` after a name. Each parameter and each local variable that is a pointer to a function, also through a `typedef` of such a pointer. Each `typedef` of a pointer to an object. Each chain of 3 `->` or more. |
 | V5 | Each enumeration in which some elements have a value, and not only the first. |
@@ -75,7 +75,7 @@ For G4, V1 and H1, `style.py` checks each variable of a declaration. This includ
 ## Exceptions
 
 `[[style.exception]]` gives the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
-`style.py` reads only the exceptions of its own rules. `calls.py` reads the exceptions of C4 and A6, `python_style.py` the exceptions of the rules P, and `analyze.py` the exceptions that name a check of `clang-tidy`.
+`style.py` reads only the exceptions of its own rules. `call_graph.py` reads the exceptions of C4 and A6, `python_style.py` the exceptions of the rules P, and `clang_tidy.py` the exceptions that name a check of `clang-tidy`.
 `style.py` reports each fault that no exception excuses, and each exception that excuses no fault.
 An exception whose path matches no file excuses no fault too.
 

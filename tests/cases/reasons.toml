@@ -1,5 +1,5 @@
 [[case]]
-name = "for each generated project and history, reasons.py names each row with no reason, each wrong kind and each raised number, and only those"
+name = "for each generated project and history, handwritten_tests.py names each row with no reason, each wrong kind and each raised number, and only those"
 run = ["{python}", "{root}/tests/data/reasons/reasons_rule.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2]
 claims = { status = 0, inputs = true }
@@ -44,8 +44,8 @@ rows = [
     { name = "the number of the settings of the toolchain counts at its old place too", in = "kept", claims = { matches = ["the reasons: [0-9]+ seeds, 0 fail", "the reach of raised by a line: [1-9]"] }, false = "no-old" },
     { name = "the tool gives its keys at its old place too", in = "kept", claims = { matches = ["the reasons: [0-9]+ seeds, 0 fail", "the reach of raised by a line: [1-9]"] }, false = "no-old-tool" },
     { name = "with no program git, no commit is read", in = "kept", claims = { matches = ["the reasons: [0-9]+ seeds, 0 fail", "the reach of raised by a line: [1-9]"] }, false = "no-git" },
-    { name = "check.py gives the range of the commits to reasons.py", in = "kept", claims = { matches = ["the reasons: [0-9]+ seeds, 0 fail", "the reach of raised by a line: [1-9]"] }, false = "no-span" },
-    { name = "check.py runs reasons.py", in = "kept", claims = { matches = ["the reasons: [0-9]+ seeds, 0 fail", "the reach of table: [1-9]"] }, false = "no-tool" },
+    { name = "check.py gives the range of the commits to handwritten_tests.py", in = "kept", claims = { matches = ["the reasons: [0-9]+ seeds, 0 fail", "the reach of raised by a line: [1-9]"] }, false = "no-span" },
+    { name = "check.py runs handwritten_tests.py", in = "kept", claims = { matches = ["the reasons: [0-9]+ seeds, 0 fail", "the reach of table: [1-9]"] }, false = "no-tool" },
     { name = "a rule that does not claim its inputs is counted apart", in = "kept", claims = { matches = ["the reasons: [0-9]+ seeds, 0 fail", "the reach of a rule with no inputs: [1-9]"] }, false = "no-inputs" },
     { name = "a row takes the claim inputs of its table", in = "kept", claims = { matches = ["the reasons: [0-9]+ seeds, 0 fail", "the reach of a rule with inputs of the case: [1-9]"] }, false = "no-case-inputs" },
     { name = "inputs = false is no claim of the inputs", in = "kept", claims = { matches = ["the reasons: [0-9]+ seeds, 0 fail", "the reach of a rule with no inputs: [1-9]"] }, false = "false-inputs" },

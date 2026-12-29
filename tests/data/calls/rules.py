@@ -258,7 +258,7 @@ def makers_wanted(rows, needing, stop):
     for row in needing:
         for file in row['inputs']:
             if file not in outputs:
-                return 'unmade', 'calls.py: the dumps of %s need %s, and no step of the build makes it' % (
+                return 'unmade', 'call_graph.py: the dumps of %s need %s, and no step of the build makes it' % (
                     row['name'], file)
     edges = [[outputs[file] for file in row['inputs'] if file in outputs] for row in rows]
     first = {after for row in needing for after in edges[rows.index(row)]}
@@ -286,7 +286,7 @@ def makers_wanted(rows, needing, stop):
 
 def ran(call):
     out, err, old = io.StringIO(), io.StringIO(), sys.argv
-    sys.argv, status, got = ['calls.py'], 0, None
+    sys.argv, status, got = ['call_graph.py'], 0, None
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             got = call()
@@ -331,7 +331,7 @@ def makers_fault(spaces, data, want):
     status, _, said = ran(lambda: rewrite['inputs_made']({}, {}, needing))
     kind, text = want
     if kind == 'cycle':
-        lead = 'calls.py: the made inputs of the dumps form a cycle: '
+        lead = 'call_graph.py: the made inputs of the dumps form a cycle: '
         named = said.strip()[len(lead):].split(', ') if said.startswith(lead) else []
         ring = len(named) > 1 and named[0] == named[-1] and all(
             one in text and after in text[one] for one, after in zip(named, named[1:]))

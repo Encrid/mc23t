@@ -1,6 +1,6 @@
 [[case]]
 name = "files with no fault"
-run = ["{python}", "{root}/project.py", "content", "--root", "{case}"]
+run = ["{python}", "{root}/project.py", "forbidden_text", "--root", "{case}"]
 folders = { "{case}/.toolchain" = ["tests/data/content/project.toml"], "{case}" = ["project.py"] }
 files = { "{case}/a.toml" = "name = \"#1\"\n", "{case}/.github/workflows/ci.yml" = "name: \"#1\"\n", "{case}/docs/a.md" = "# a\n\nA text.\n" }
 claims = { status = 0, line = ["no fault in 5 files"] }
@@ -8,14 +8,14 @@ false = { files = { "{case}/a.toml" = "name = \"1\" # one\n" } }
 
 [[case]]
 name = "a call that [check] refuse names"
-run = ["{python}", "{root}/project.py", "content", "--root", "{case}"]
+run = ["{python}", "{root}/project.py", "forbidden_text", "--root", "{case}"]
 folders = { "{case}/.toolchain" = ["tests/data/content/refuse/project.toml"] }
 files = { "{case}/build/third_party/gaps/fetched.txt" = "0", "{case}/build/third_party/gaps/gaps.txt" = "wgpuInstanceWaitAny\n\nwgpuBufferGetMapState\n", "{case}/src/a.c" = "void a(void)\n{\n    wgpuInstanceWaitAny(0);\n}\n", "{case}/include/a.h" = "static inline void b(void)\n{\n    wgpuBufferGetMapState (0);\n}\n" }
 claims = { status = 1, matches = ["include/a.h:3: 'wgpuBufferGetMapState' is refused by .gaps./gaps[.]txt", "src/a.c:3: 'wgpuInstanceWaitAny' is refused by .gaps./gaps[.]txt"], lacks = ["'' is refused"] }
 false = { files = { "{case}/src/a.c" = "void a(void)\n{\n    wgpuInstanceWaitAnyLater(0);\n}\n", "{case}/include/a.h" = "static inline void b(void)\n{\n    my_wgpuBufferGetMapState (0);\n}\n" } }
 
 [[case]]
-name = "for each generated text, the checks of content.py give the faults of the rule"
+name = "for each generated text, the checks of forbidden_text.py give the faults of the rule"
 run = ["{python}", "{root}/tests/data/content/rules.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4]
 claims = { status = 0, inputs = true }
@@ -46,7 +46,7 @@ rows = [
 ]
 
 [[case]]
-name = "for each generated project, content.py checks the files of the project, its case files and its refused calls"
+name = "for each generated project, forbidden_text.py checks the files of the project, its case files and its refused calls"
 run = ["{python}", "{root}/tests/data/content/rules.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4]
 claims = { status = 0, inputs = true }
@@ -64,7 +64,7 @@ rows = [
 ]
 
 [[case]]
-name = "content.py refuses what it cannot take"
+name = "forbidden_text.py refuses what it cannot take"
 kind = "message"
 run = ["{python}", "{root}/tests/data/refusals/refusals.py", "{root}", "{case}", "content"]
 claims = { status = 0 }

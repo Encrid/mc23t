@@ -6,7 +6,7 @@ targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-win
 listed = "tests/fail.toml"
 lists = "tests"
 
-[fail]
+[failing_calls]
 with = ["{listed}"]
 
 [[dependency]]

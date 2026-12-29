@@ -4,17 +4,17 @@
 import fnmatch
 import re
 
-from checks.c import advanced
-from checks.c.bodies import check_function
+from checks.c import atomics_and_extensions
 from checks.c.declarations import check_enums, check_hidden, check_outside
 from checks.c.directives import check_directives, check_guard, check_includes
-from checks.c.lines import check_lines
+from checks.c.function_bodies import check_function
+from checks.c.line_layout import check_lines
 from checks.c.older_spellings import OLDER, check_older
-from core import exceptions
+from core import check_exceptions
 from core.arguments import arguments
 from core.report import report
 from core.settings import config_of
-from syntax.c.source import TYPED_POINTER, Source, c_files, file_scope
+from syntax.c.c_source import Source, TYPED_POINTER, c_files, file_scope
 
 RULES = ('O1', 'O2', 'O3', 'O4', 'G2', 'G3', 'G4', 'G5', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'L1',
          'L2', 'L3', 'L4', 'L5', 'L6', 'V1', 'V2', 'V3', 'V4', 'V5', 'C1', 'C2', 'C3', 'C5', 'A1', 'A2', 'A3', 'A4',
@@ -55,7 +55,7 @@ def file_faults(path, text, declared, limits, types):
     check_lines(src)
     check_file(src, functions)
     check_outside(src, statements, functions, declared)
-    advanced.advanced_faults(src, functions, statements)
+    atomics_and_extensions.advanced_faults(src, functions, statements)
     check_older(src)
     for f in functions:
         check_function(src, f)
@@ -78,14 +78,15 @@ def main():
     config = config_of(root)
     paths = c_files(root)
     declared, types = prototypes(root, paths)
-    listed, faults = exceptions.listed(style_exceptions(exceptions.entries_of(config, 'style', root)), 'style', RULES)
+    listed, faults = check_exceptions.listed(style_exceptions(check_exceptions.entries_of(config, 'style', root)),
+                                             'style', RULES)
     found = []
     for path in paths:
         found += file_faults(path, (root / path).read_text(encoding='utf-8'), declared, config['style'], types)
     found.sort(key=lambda fault: fault[:4])
     kept = ['%s:%d: %s %s' % (path, line, rule, what) for path, line, rule, what, function in found
             if not excused(listed, rule, path, function)]
-    report(kept + faults + exceptions.stale(listed), len(paths))
+    report(kept + faults + check_exceptions.stale(listed), len(paths))
 
 
 def style_exceptions(entries):
@@ -98,5 +99,5 @@ def excused(listed, rule, path, function):
     for entry in listed:
         where, _, name = entry['path'].partition(':')
         if entry['rule'] == rule and fnmatch.fnmatch(path, where) and name in ('', function or ''):
-            found = exceptions.used(entry)
+            found = check_exceptions.used(entry)
     return found

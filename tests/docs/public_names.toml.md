@@ -1,6 +1,6 @@
 # tests/cases/public_names.toml
 
-The group `public_names` checks `checks/c/public_names.py`.
+The group `public_names` checks `checks/c/documented_names.py`.
 
 The case is a rule case and a table: `tests/data/public_names/names_rule.py <root> <seeds> <case>`. *The frame* of `tests/docs/citations.toml.md` gives what each run does.
 
@@ -10,9 +10,9 @@ A project has up to 3 headers in `include`, and `[check.makes]` with 2 macros. T
 Each declaration has more than 1 form. For example, a layout has a tag, a name of `typedef`, or the 2 together, and a macro can continue on the next line.
 Between them are lines that give no public name, such as an include or a macro with a plain value.
 
-The program makes each name, so it knows the names of a header with no expression of `public_names.py`.
+The program makes each name, so it knows the names of a header with no expression of `documented_names.py`.
 Then it draws for each name how the document has it: in a code span, in no code span, as a part of a longer word, or not at all. In 1 of 4 projects, all names are there.
-The rule: `public_names.py` writes a line for each name that is in no code span of its document. The kinds of declaration give the order of the lines of a header.
+The rule: `documented_names.py` writes a line for each name that is in no code span of its document. The kinds of declaration give the order of the lines of a header.
 
 ## The cuts
 
@@ -43,4 +43,4 @@ The rule: `public_names.py` writes a line for each name that is in no code span 
 | `each-file` | Each file of `include` is a header. |
 | `each-folder` | A header of each folder is public. |
 | `turned` | The headers are read in the opposite order. |
-| `not-in-check` | `check` does not run `public_names.py`. |
+| `not-in-check` | `check` does not run `documented_names.py`. |

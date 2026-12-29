@@ -2,13 +2,13 @@
 name = "library"
 targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-macos", "x86_64-windows-gnu", "aarch64-windows-gnu"]
 
-[fail.calls]
+[failing_calls.calls]
 fread = "0"
 memchr = "nullptr"
 bsearch = "nullptr"
 _aligned_malloc = "nullptr"
 
-[leaks.pairs]
+[resource_leaks.pairs]
 _aligned_malloc = "_aligned_free"
 
 [[artifact]]

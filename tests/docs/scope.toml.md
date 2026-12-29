@@ -1,6 +1,6 @@
 # tests/cases/scope.toml
 
-The group `scope` checks `testing/scope.py`.
+The group `scope` checks `testing/affected_tests.py`.
 
 ## The rule
 
@@ -23,7 +23,7 @@ Each third project is a repository, which the program writes with no call of git
 There, the project file changes in a table of the checks or in a different one, the file of the failed calls changes, and 1 file is removed.
 
 The program knows the part and the kind of each group, so it knows which group tests which path.
-The rule: `scope.py` gives exactly the groups that test 1 of the paths, or it stops at a source that no group tests.
+The rule: `affected_tests.py` gives exactly the groups that test 1 of the paths, or it stops at a source that no group tests.
 Into `main`, it also gives the groups that share code with those of a path that is no source. For the toolchain and the settings it gives all groups.
 Only documents alone give `--unmeasured`. The program also claims that the groups of each other list are all groups of 1 source or more.
 
@@ -72,8 +72,8 @@ Only documents alone give `--unmeasured`. The program also claims that the group
 
 ## The refusals
 
-Each case writes the list of the changed paths into `{case}/changed.txt` with `files`, and gives it to `scope.py` with `--changed`.
-The paths of the lists need not be there, since `scope.py` reads only their text.
+Each case writes the list of the changed paths into `{case}/changed.txt` with `files`, and gives it to `affected_tests.py` with `--changed`.
+The paths of the lists need not be there, since `affected_tests.py` reads only their text.
 
 | Data | Content |
 | --- | --- |
@@ -90,4 +90,4 @@ The paths of the lists need not be there, since `scope.py` reads only their text
 | a whole that is not true or false | In `miswhole`, the tool stops: `tests/cases/x.toml: whole is true or false`. | The project `mono`. |
 | a list that is not there stops the tool | `cannot read the list <path>`. | The list is there. |
 | a folder in which git grep fails | `git grep fails in <folder>:` and the text of git. | A repository that git reads. |
-| scope.py with no list of the changed paths | `name the list of the changed paths with --changed`. | The list is empty. |
+| affected_tests.py with no list of the changed paths | `name the list of the changed paths with --changed`. | The list is empty. |

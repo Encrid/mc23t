@@ -4,7 +4,7 @@
 import re
 from pathlib import Path
 
-from syntax.c.source import UPPER
+from syntax.c.c_source import UPPER
 
 
 def check_text_macro(src, first, last, name):

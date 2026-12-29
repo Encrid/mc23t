@@ -1,7 +1,7 @@
 # core
 
 In this page, `shared.py` means the files of `core` that are no tool of their own.
-They are `report.py`, `places.py`, `memory.py`, `values.py`, `settings.py`, `git.py`, `files.py`, `arguments.py`, `programs.py` and `text.py`.
+They are `report.py`, `folders.py`, `memory.py`, `variables.py`, `settings.py`, `git.py`, `files.py`, `arguments.py`, `tool_commands.py` and `text_splitting.py`.
 
 `shared.py` holds what more than one tool uses.
 The tools import it. It does not run alone.
@@ -15,7 +15,7 @@ A tool that reads the output of a tool reads it as UTF-8.
 | --- | --- |
 | `HERE` | The folder of `project.py`, which holds `.toolchain`, zig and the caches of zig. It is the default root. |
 | `NAME` | The pattern of a variable: a name in braces, with an optional separator after a colon. |
-| `KEYS` | The keys of a step, a case, a false variant, a helper, a step of a script, the claims, a source and a part. It also gives the keys of a kind of `[leaks.kinds]`. |
+| `KEYS` | The keys of a step, a case, a false variant, a helper, a step of a script, the claims, a source and a part. It also gives the keys of a kind of `[resource_leaks.kinds]`. |
 | `TAG` | The pattern of the tag of a release: `v<major>.<minor>.<patch>`, after an optional part in snake_case and `-`. |
 | `SIDES` | The folder of `docs` that holds the documents of a folder: `extern` for `include`, `intern` for `src`, and `tools` for `tools`. |
 | `UNSET` | The reason of each variable that the tools give with no value on this host: *Variables*. |
@@ -104,7 +104,7 @@ The name of a file is its path from `.toolchain`, for example `config/sources.to
 Before `merged` adds a file, `trace_places` keeps the place of each exception of the file in `ORIGIN`.
 The place is the path of the file from the root and the line of its `[[<table>.exception]]`, for example `.toolchain/config/checks.toml:6`.
 If the file writes its exceptions in a different form, the line is 1.
-`core/exceptions.py` writes the faults of an exception at its place.
+`core/check_exceptions.py` writes the faults of an exception at its place.
 
 ## Variables
 

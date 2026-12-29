@@ -6,8 +6,8 @@
 python project.py python_style [--root <folder>]
 ```
 
-`check` runs it after `calls.py`: `.toolchain/docs/check.py.md`.
-It checks each file that a pattern of `[style.python] places` names. The default is `["tools/*.py"]`. A pattern that names no file is a fault: `[style.python] places names no file: <pattern>`. `content.py` checks the rule P1.
+`check` runs it after `call_graph.py`: `.toolchain/docs/check.py.md`.
+It checks each file that a pattern of `[style.python] places` names. The default is `["tools/*.py"]`. A pattern that names no file is a fault: `[style.python] places names no file: <pattern>`. `forbidden_text.py` checks the rule P1.
 
 ## The checks
 

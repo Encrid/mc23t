@@ -59,7 +59,7 @@ Write each document in Simplified Technical English (STE).
 The reference is ASD-STE100 Simplified Technical English, Issue 9, of 2025-01-15.
 You can get a copy free of charge: https://www.asd-ste100.org/STE_downloads.html.
 
-The check counts these rules. `[prose]` of `toolchain.toml` gives the limits.
+The check counts these rules. `[simplified_english]` of `toolchain.toml` gives the limits.
 
 - A sentence of a procedure has at most 20 words. A procedure is a numbered list.
 - Each other sentence has at most 25 words.
@@ -123,7 +123,7 @@ In a quote, write `<name>` in place of a conversion such as `%s`.
 ## Each fact in one place
 
 A document states each fact one time. Another document cites it: *Citations*.
-The check refuses a run of `[repeats] words` words or more that 2 documents share, as `.toolchain/docs/repeats.py.md` tells.
+The check refuses a run of `[repeated_text] words` words or more that 2 documents share, as `.toolchain/docs/repeated_text.py.md` tells.
 An exception with the rule `repeats` lets a group of documents share passages: `.toolchain/docs/project.toml.md`, *Exceptions*.
 
 ## Characters

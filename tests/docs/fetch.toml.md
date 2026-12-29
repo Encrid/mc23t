@@ -1,6 +1,6 @@
 # tests/cases/fetch.toml
 
-The group `fetch` checks `building/fetch.py`, and the part of `checks/project/commits.py` that the hook of `fetch` runs.
+The group `fetch` checks `building/fetch.py`, and the part of `checks/project/commit_messages.py` that the hook of `fetch` runs.
 It has 4 cases of the whole path, then 10 rule cases. No case uses the network: an address is a `file:` address of the folder of the case.
 
 ## The cases of the whole path
@@ -33,7 +33,7 @@ Then it does these steps in the same repository, and writes whether git refused 
 2. It does a cherry-pick of the side, which gives a conflict, and then `git cherry-pick --continue --no-edit`.
    git strips the lines `# Conflicts:` here, so the hook makes the commit. The case also claims that the message has no comment line.
 3. It makes a worktree in `{case}/other`, and commits with the verb `let` there and in the checkout.
-   git refuses each: `the description starts with 'let', which is not a verb of [commits] verbs`.
+   git refuses each: `the description starts with 'let', which is not a verb of [commit_messages] verbs`.
 
 Another mode stops it: `hooked.py: no mode <mode>`. The case starts git about 30 times, and can take more than `[test] slow` of 10 seconds.
 
@@ -328,7 +328,7 @@ A run with a cut runs the hook only for the states of its kinds in the table, as
 
 ### messages
 
-`hooks.py` makes 32 inputs for each seed, and runs `message_of` of `commits.py`.
+`hooks.py` makes 32 inputs for each seed, and runs `message_of` of `commit_messages.py`.
 A stub of `git_setting` gives the settings of the input, and a stub of `subprocess.run` gives the folder of git of the case.
 Each input is a way to commit, and `GIT_EDITOR` and the folder of git are as git makes them for that way:
 
@@ -353,7 +353,7 @@ A way that edits the message has at times the line of the scissors, as with `-v`
 The comment character is `#` or `;`. `commit.cleanup` is not set, or is `strip`, `verbatim`, `whitespace` or `scissors`.
 `strip` strips the comment lines, and `verbatim`, `whitespace` and `scissors` keep them above the scissors.
 
-The rule, as *The message of the hook* of `.toolchain/docs/commits.py.md` tells, after the cut at the line of the scissors:
+The rule, as *The message of the hook* of `.toolchain/docs/commit_messages.py.md` tells, after the cut at the line of the scissors:
 a comment line with a word is a fault, unless git strips it, as the table and `commit.cleanup` tell.
 In a run by hand with no `commit.cleanup`, the rule takes the comment lines only with a line of the comment character alone.
 The kept message has no comment line. A way counts as a kind only when the message has a comment line with a word.

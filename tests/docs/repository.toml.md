@@ -1,6 +1,6 @@
 # tests/cases/repository.toml
 
-The group `repository` checks `checks/project/repository.py`.
+The group `repository` checks `checks/project/github_settings.py`.
 Each case runs it on the template with `--answers`, so no case asks GitHub.
 `tests/data/repository` holds the answers: each file maps a path of `gh api` to its answer.
 
@@ -18,6 +18,6 @@ Each case runs it on the template with `--answers`, so no case asks GitHub.
 | a repository with the settings of the rules | `good.json` gives no fault: `no fault in 1 repositories`. | `squash.json`. |
 | a repository that allows a squash | `the setting allow_squash_merge is true, and it must be false`. | `good.json`. |
 | a repository with no private reports | `the private reports of vulnerabilities are off, and the section Security of readme.md needs them`. | `good.json`. |
-| a setting that the token cannot read | The status is 0, and `repository.py` writes `not read with this token: <setting>` for the 2 settings. | `good.json`, which gives each setting. |
+| a setting that the token cannot read | The status is 0, and `github_settings.py` writes `not read with this token: <setting>` for the 2 settings. | `good.json`, which gives each setting. |
 | a branch of signatures with no ruleset | `no active ruleset protects the branch cla-signatures`. | `good.json`. |
 | a ruleset with a merge method and a check too many | The 2 faults of the ruleset of `dev`. `ci.yml` is off, so no active workflow gives `check`. | `good.json`. |

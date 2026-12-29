@@ -4,9 +4,9 @@
 import re
 from pathlib import Path
 
-from core.programs import status
 from core.report import die, known
-from core.values import expand, located
+from core.tool_commands import status
+from core.variables import expand, located
 from testing.cases import flipped_of
 
 ANSWER = re.compile(r'row (\d+):')

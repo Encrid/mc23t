@@ -6,7 +6,7 @@ import sys
 from core.arguments import arguments
 from core.report import die
 from core.settings import config_of
-from core.values import this_target
+from core.variables import this_target
 
 
 def installs(packages):

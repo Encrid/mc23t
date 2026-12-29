@@ -1,18 +1,18 @@
 [[case]]
 name = "each part packs alone"
-run = ["{python}", "{root}/project.py", "parts", "--root", "{root}/tests/data/parts/uses", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "standalone_parts", "--root", "{root}/tests/data/parts/uses", "--out", "{case}/out"]
 files = { "{case}/out/third_party/keep.txt" = "" }
 kind = "whole"
 catches = "each part of 1 project is built and packed alone, from fetch to the pack; no rule runs the chain of the tools"
 claims = { status = 0, line = ["no fault in 2 parts"] }
-false = { run = ["{python}", "{root}/project.py", "parts", "--root", "{root}/tests/data/parts/alone", "--out", "{case}/out"], files = { "{case}/out/third_party/keep.txt" = "" } }
+false = { run = ["{python}", "{root}/project.py", "standalone_parts", "--root", "{root}/tests/data/parts/alone", "--out", "{case}/out"], files = { "{case}/out/third_party/keep.txt" = "" } }
 
 [[case]]
 name = "a part that needs a part that its uses does not name"
-run = ["{python}", "{root}/project.py", "parts", "--root", "{root}/tests/data/parts/alone", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "standalone_parts", "--root", "{root}/tests/data/parts/alone", "--out", "{case}/out"]
 files = { "{case}/out/third_party/keep.txt" = "" }
 claims = { status = 1, has = ["b: the pack of the part alone fails: build.py: ", "a.txt is not there, and b.txt is linked with it"], lacks = ["a: the pack"] }
-false = { run = ["{python}", "{root}/project.py", "parts", "--root", "{root}/tests/data/parts/uses", "--out", "{case}/out"], files = { "{case}/out/third_party/keep.txt" = "" } }
+false = { run = ["{python}", "{root}/project.py", "standalone_parts", "--root", "{root}/tests/data/parts/uses", "--out", "{case}/out"], files = { "{case}/out/third_party/keep.txt" = "" } }
 
 [[case]]
 name = "the packs of the parts"
@@ -24,7 +24,7 @@ rows = [
 ]
 
 [[case]]
-name = "parts.py refuses what it cannot take"
+name = "standalone_parts.py refuses what it cannot take"
 kind = "message"
 run = ["{python}", "{root}/tests/data/refusals/refusals.py", "{root}", "{case}", "parts"]
 claims = { status = 0 }

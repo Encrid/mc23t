@@ -7,18 +7,18 @@ import os
 import time
 from pathlib import Path
 
-from building.make import artifacts, made, parts_config, prepared, ready
-from building.shape import output_of
+from building.build_steps import artifacts, made, parts_config, prepared, ready
+from building.step_inputs import output_of
 from core.arguments import arguments
 from core.report import Phases, die
 from core.settings import config_of
-from core.values import expanded
-from testing import branches, fail, leaks, rewrite, scope, unreached
+from core.variables import expanded
+from testing import affected_tests, branch_coverage, code_rewriter, failing_calls, resource_leaks, unreached
 from testing.cases import (GIVEN, OUTPUTS, cased, cases_of, chosen_groups, groups_of, made_false, masks_of, needed_only,
                            run_of)
 from testing.claims import refusal_of
-from testing.placing import cleared
-from testing.running import seeds_added, swept, test, workers_of
+from testing.test_files import cleared
+from testing.test_runner import seeds_added, swept, test, workers_of
 
 
 def outputs_of(config, values):
@@ -56,8 +56,8 @@ def changed(args, run, write, start=None, phases=None, uses=None):
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
     scoped = parts_config(config, set(args.part)) if args.part else config
     written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else scoped, values)
-    rewrite.settled(values, run)
-    built = made(needed_only(config, values, uses) if uses else config, values, rewrite.tree(values, run))
+    code_rewriter.settled(values, run)
+    built = made(needed_only(config, values, uses) if uses else config, values, code_rewriter.tree(values, run))
     if phases:
         phases.done('the build of the counted tree')
     unlinked = [name for name, paths in built if not paths]
@@ -81,10 +81,10 @@ def measured(args):
     named = args.part or []
     config, values, (probes, gaps, left), outputs, groups = probed_tree(args)
     hits = Path(values['out']) / 'hits.bin'
-    hits.write_bytes(bytes(branches.parts(probes)[1]))
+    hits.write_bytes(bytes(branch_coverage.parts(probes)[1]))
     os.environ['C23_BRANCHES'] = str(hits)
     swept(values, test(config, values, outputs, groups, False, 1, workers=workers_of(args, config)))
-    excepted = scoped_exemptions(args, config.get('branches', {}).get('exception', []), 'path',
+    excepted = scoped_exemptions(args, config.get('branch_coverage', {}).get('exception', []), 'path',
                                  [*probes, *gaps])
     if args.group:
         unreached.said_groups(args.group, [*probes, *gaps], left, args.unmeasured)
@@ -97,7 +97,7 @@ def probed_tree(args):
 
 def probed_of(args, config, values):
     left = {}
-    probes, gaps = branches.probed(config, values, args.part or [], args.group and scope.group_filter(
+    probes, gaps = branch_coverage.probed(config, values, args.part or [], args.group and affected_tests.group_filter(
         config, Path(values['root']), args.group, left))
     if not args.unmeasured:
         unreached.measured_some(args.group or [], [*probes, *gaps], left)
@@ -105,7 +105,7 @@ def probed_of(args, config, values):
 
 
 def counted_tree(args, phases=None):
-    return changed(args, 'leaks', lambda config, values: leaks.counted(config, values, phases), phases=phases)
+    return changed(args, 'leaks', lambda config, values: resource_leaks.counted(config, values, phases), phases=phases)
 
 
 def trees_built(args, config, values):
@@ -132,10 +132,10 @@ def tallied(args):
     where = config.get('test', {}).get('cases', 'tests/cases')
     cases = [(case['name'], '%s/%s.toml' % (where, group), folder / group / ('%d.leaks' % index))
              for group, listed in groups for index, case in enumerate(listed)]
-    excepted = scoped_exemptions(args, config.get('leaks', {}).get('exception', []), 'path', [file for _, file,
-                                                                                              _ in cases])
+    excepted = scoped_exemptions(args, config.get('resource_leaks', {}).get('exception', []), 'path', [file for _, file,
+                                                                                                       _ in cases])
     try:
-        leaks.report_leaks(paths, kinds, cases, excepted, values['system'])
+        resource_leaks.report_leaks(paths, kinds, cases, excepted, values['system'])
     finally:
         phases.done('the report')
 
@@ -169,7 +169,7 @@ def failing_of(args, config, values, groups, both=False):
                                               for use in (case, made_false(case)) for name in use.get('fail_parts',
                                                                                                       [])})
     sweeps = None if args.built else [use for use in uses if use.get('fail') or use.get('sweep') or use.get('hold')]
-    _, mine, _, outputs, _ = changed(wider, 'fail', fail.failed, (config, values), uses=sweeps)
+    _, mine, _, outputs, _ = changed(wider, 'fail', failing_calls.failed, (config, values), uses=sweeps)
     return mine, outputs
 
 

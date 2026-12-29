@@ -4,9 +4,9 @@
 import re
 import tomllib
 
-from core.places import HERE, LOCAL
+from core.folders import HERE, LOCAL
 from core.report import ORIGIN, die
-from core.values import located
+from core.variables import located
 
 EXCEPTION = re.compile(r'^[ \t]*\[\[[ \t]*([a-z0-9_]+)\.exception[ \t]*\]\]', re.M)
 
@@ -88,7 +88,10 @@ def tables(config, values, name):
         path = located(one, values)
         if not path.is_file():
             die('[%s] with: %s is not there' % (name, path.as_posix()))
-        found.append(tomllib.loads(path.read_text(encoding='utf-8')).get(name, {}))
+        more = tomllib.loads(path.read_text(encoding='utf-8'))
+        if name not in more:
+            die('[%s] with: %s has no table [%s]' % (name, path.as_posix(), name))
+        found.append(more[name])
     return found
 
 

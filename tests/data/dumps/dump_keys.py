@@ -186,7 +186,7 @@ def names(rewrite, home, broken):
     (lib / 'include' / 'x.h').write_text('#define NAME_OF_ZIG 1\n', encoding='utf-8')
     kept = lib.parent / ('mc23t-names-%s.txt' % scan.OWN.hex()[:16])
     read, scanned = Path.read_bytes, 0
-    # Another run holds the file (PermissionError on Windows), or a run of another scan.py removes it.
+    # Another run holds the file (PermissionError on Windows), or a run of another included_files.py removes it.
     for error in (PermissionError, FileNotFoundError):
         kept.write_bytes(b'\nSTALE\n')
         Path.read_bytes = lambda path: (_ for _ in ()).throw(error(path)) if path == kept else read(path)
@@ -225,8 +225,8 @@ def code(rewrite, home, broken):
     jobs = [('src/a.c', command(home, 'src/a.c', '-DONE'))]
     made(rewrite, home, jobs)
     if not broken:
-        rewrite.OWN = b'another rewrite.py'
-    return 'a change of rewrite.py makes a new tree: %s' % ('yes' if made(rewrite, home, jobs) == 2 else 'no')
+        rewrite.OWN = b'another code_rewriter.py'
+    return 'a change of code_rewriter.py makes a new tree: %s' % ('yes' if made(rewrite, home, jobs) == 2 else 'no')
 
 
 def again(rewrite, home, broken):

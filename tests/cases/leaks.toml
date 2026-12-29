@@ -1,13 +1,13 @@
 [[case]]
-name = "for each generated and forced table, declaration, call and report, leaks.py gives what the rule of its row states"
+name = "for each generated and forced table, declaration, call and report, resource_leaks.py gives what the rule of its row states"
 run = ["{python}", "-I", "{root}/tests/data/leaks/rules.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
 claims = { status = 0, inputs = true }
 rows = [
-    { name = "each [leaks] memory name takes memory at its result, after the builtins of memory", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of memory-name: [1-9][0-9]*"] }, false = "effects no-memory" },
+    { name = "each [resource_leaks] memory name takes memory at its result, after the builtins of memory", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of memory-name: [1-9][0-9]*"] }, false = "effects no-memory" },
     { name = "a pair takes at its result and gives back at its first argument", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of pair: [1-9][0-9]*"] }, false = "effects pair-give" },
     { name = "a function gets each place of a kind one time", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of repeat: [1-9][0-9]*"] }, false = "effects no-repeat" },
-    { name = "a file of [leaks] with that is not there stops the run, with its path", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of gone: [1-9][0-9]*"] }, false = "effects with-gone" },
+    { name = "a file of [resource_leaks] with that is not there stops the run, with its path", in = "effects", claims = { matches = ["the effects: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of gone: [1-9][0-9]*"] }, false = "effects with-gone" },
     { name = "a take at 0 or at *0 stops the run, and each take at a place of the table passes", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of take-zero: [1-9][0-9]*"] }, false = "places take-zero" },
     { name = "a give at a field of the result stops the run", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of give-field-result: [1-9][0-9]*"] }, false = "places give-field" },
     { name = "a give at a field of an argument stops the run", in = "places", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the forced inputs: [0-9]+, 0 fail", "the reach of give-field-arg: [1-9][0-9]*"] }, false = "places give-arg-field" },
@@ -47,7 +47,7 @@ rows = [
 ]
 
 [[case]]
-name = "each refusal of leaks.py and of test --leaks gives its exact text, and changes no state"
+name = "each refusal of resource_leaks.py and of test --leaks gives its exact text, and changes no state"
 run = ["{python}", "-I", "{root}/tests/data/leaks/rules.py", "{root}", "-", "{case}"]
 kind = "message"
 claims = { status = 0 }

@@ -28,8 +28,8 @@ cuts = ["src/cuts.h"]
 timeout = 60
 copies = 1
 
-[[branches.exception]]
-rule = "branches"
+[[branch_coverage.exception]]
+rule = "branch_coverage"
 path = "src/ender.c"
 line = 38
 col = 13

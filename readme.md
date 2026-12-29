@@ -43,10 +43,10 @@ Report a bug or ask for a change in an issue: https://github.com/Encrid/mc23t/is
 | `docs/contributing/pull_request.md` | How to write a pull request. |
 | `docs/contributing/agreement.md` | The agreement `cla.md`, which each contributor signs. |
 | `.toolchain/docs/check.py.md` | The tools that check the project, and what each one refuses. |
-| `.toolchain/docs/reasons.py.md` | The check that each row of the tests is a rule or states its reason. |
+| `.toolchain/docs/handwritten_tests.py.md` | The check that each row of the tests is a rule or states its reason. |
 | `.toolchain/docs/copied.py.md` | The check that a copy of a tool is the text that `mc23t` tests. |
-| `.toolchain/docs/paths.py.md` | The check that no file holds a path of 1 machine. |
-| `.toolchain/docs/unprobed.py.md` | How `test --branches` finds a file that it cannot measure. |
+| `.toolchain/docs/machine_paths.py.md` | The check that no file holds a path of 1 machine. |
+| `.toolchain/docs/unmeasured_files.py.md` | How `test --branches` finds a file that it cannot measure. |
 
 ## License
 

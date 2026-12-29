@@ -14,7 +14,7 @@ The table `[copied]` of the configuration lists the copies, for example in the f
 [copied]
 "core/locks.py" = "4c8583c6809dc90432b58b6b931339123b8b014fe20591b8982d88cf903d3cc5"
 
-[copied."testing/rewrite.py"]
+[copied."testing/code_rewriter.py"]
 KEPT = "c48b1f8b51f291d726faa51ba2199d0fe751aee5cfa438b8670253b9b39a883b"
 ```
 

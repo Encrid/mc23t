@@ -486,7 +486,7 @@ def project_run(mods, base, configs):
     shared.config_of = content.config_of = lambda root, every=False: once(configs, (root, every),
                                                                           lambda: config_of(root, every))
     content.report = lambda lines, count: got.append((sorted(lines), count))
-    sys.argv = ['content.py', '--root', str(base), '--target', 'x86_64-linux-gnu']
+    sys.argv = ['forbidden_text.py', '--root', str(base), '--target', 'x86_64-linux-gnu']
     try:
         stop = stopped(content.main)
     finally:

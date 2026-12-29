@@ -1,6 +1,6 @@
 # tests/cases/pseudo.toml
 
-The group `pseudo` checks `checks/documents/pseudo.py`.
+The group `pseudo` checks `checks/documents/pseudo_code.py`.
 
 The case is a rule case and a table: `tests/data/pseudo/pseudo_rule.py <root> <seeds> <case>`. *The frame* of `tests/docs/citations.toml.md` gives what each run does.
 
@@ -19,7 +19,7 @@ In 3 of 4 projects, it adds lines and spaces that break the profile, and it writ
 - a last block with no end
 
 Each added line leaves the open blocks as they are. Thus the program knows the level of all lines after it.
-The rule: `pseudo.py` writes exactly these faults, with their lines, in the order of the documents.
+The rule: `pseudo_code.py` writes exactly these faults, with their lines, in the order of the documents.
 
 ## The cuts
 
@@ -62,4 +62,4 @@ The rule: `pseudo.py` writes exactly these faults, with their lines, in the orde
 | `each-tag` | A block with each other tag is read. |
 | `line-before` | A fault gives the line before its own. |
 | `no-order` | The faults have the order in which the tool finds them. |
-| `not-in-check` | `check` does not run `pseudo.py`. |
+| `not-in-check` | `check` does not run `pseudo_code.py`. |

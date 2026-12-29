@@ -2,7 +2,7 @@
 
 `.toolchain/project.toml` holds `[project]`, `[test]` and `[ci]`.
 The other values are in the files of `.toolchain/config`, one file for each concern.
-The files are `artifacts.toml`, `modules.toml`, `targets.toml`, `kinds.toml`, `sources.toml`, `variables.toml`, `package.toml`, `checks.toml`, `leaks.toml`, `fail.toml` and `build.toml`.
+The files are `artifacts.toml`, `modules.toml`, `targets.toml`, `kinds.toml`, `sources.toml`, `variables.toml`, `package.toml`, `checks.toml`, `resource_leaks.toml`, `failing_calls.toml` and `build.toml`.
 zig, the compiler flags and the limits of the style are in `toolchain.toml`.
 The tools read every file as one configuration.
 
@@ -70,12 +70,12 @@ They also stop if a list variable is a part of a text, and has no separator.
 | `targets` | The targets of the project: a list of names of `[targets]` of `toolchain.toml`, for example `["x86_64-windows-gnu", "x86_64-linux-gnu"]`. A target that the project adds is named in the list too. |
 
 If `name` is empty, the tools that need it stop: `.toolchain/project.toml: write the name of the project in [project] name`.
-`prose.py` writes the same line as a fault, and still reads each document.
-With `template = true`, `prose.py` accepts the empty name while the title of `readme.md` is `# Project Name`, the title of the template.
-When the readme names a project, it writes a fault: `.toolchain/docs/prose.py.md`, *The readme*.
+`simplified_english.py` writes the same line as a fault, and still reads each document.
+With `template = true`, `simplified_english.py` accepts the empty name while the title of `readme.md` is `# Project Name`, the title of the template.
+When the readme names a project, it writes a fault: `.toolchain/docs/simplified_english.py.md`, *The readme*.
 
 The tools see only the targets of `targets`. Thus a build, a fetch, the matrices of the workflows and the zips of a release have only these targets.
-A port to one more target is one more name in `targets`, and one more row in each matrix: `.toolchain/docs/workflows.py.md`, *The check*.
+A port to one more target is one more name in `targets`, and one more row in each matrix: `.toolchain/docs/github_workflows.py.md`, *The check*.
 Each project states its targets. A folder with no `.toolchain/project.toml` is no project, and the tools see each target there.
 The tools stop with these faults:
 
@@ -87,7 +87,7 @@ The tools stop with these faults:
 
 ### The legal notice
 
-`notice` holds the lines that start each file of code. `content.py` and `style.py` check each file against them.
+`notice` holds the lines that start each file of code. `forbidden_text.py` and `style.py` check each file against them.
 
 ```toml
 notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: AGPL-3.0-only"]
@@ -157,7 +157,7 @@ If `fetched.txt` holds the digests of the configuration, `fetch` does not downlo
 The commands `build`, `pack` and `test` do not download a source.
 They stop if `fetched.txt` does not hold the digests of the configuration.
 
-The archive of a release of a part has a folder for each target: `.toolchain/docs/workflows.py.md`, *The release*.
+The archive of a release of a part has a folder for each target: `.toolchain/docs/github_workflows.py.md`, *The release*.
 With `top = "{target}"`, one source with one digest takes such an archive for all the targets.
 Its variable is the folder of the target of the build:
 
@@ -408,7 +408,7 @@ The tools stop with these messages:
 - `no part <part>; the parts: <parts>`, if `--part` or `uses` names a part that `[parts]` does not have.
 - `the uses of the parts make a cycle: <parts>`, if a part uses itself, directly or through a different part.
 
-`python project.py check` stops with these messages too: `.toolchain/docs/layout.py.md`, *The parts*.
+`python project.py check` stops with these messages too: `.toolchain/docs/project_layout.py.md`, *The parts*.
 A project with no `[parts]` states no part, and each command acts on the full project.
 `.toolchain/docs/build.py.md`, *Parts*, tells how the tools check and keep the parts.
 
@@ -434,16 +434,16 @@ packages = ["xvfb=2:21.1.12-1ubuntu1.4"]
 | Key | Value |
 | --- | --- |
 | `unicode` | Optional. The paths of the files that can hold text that is not ASCII. A path can contain `*`. The default is an empty list. |
-| `guides` | Optional. The names of the guides that the project adds to `docs/contributing`, beside the guides of the repository `mc23t`, for example `timings.md`. `.toolchain/docs/layout.py.md`, *The paths* allows them. |
-| `tags` | Optional. The tags of blocks of code that the project adds to `[prose] tags` of `toolchain.toml`, for example `python`. `.toolchain/docs/prose.py.md`, *Blocks of code* tells the check. |
-| `retired` | Optional. A table of the retired words of the project. A key is a retired word, and its value is the word to write, or an empty text. `.toolchain/docs/content.py.md`, *Retired words* tells the check. |
-| `makes` | Optional. A table: each key is a macro whose call makes a public name of its first argument. The value is the end that the name gets, or an empty text. `.toolchain/docs/public_names.py.md`, *The public names* tells the check. |
-| `init` | Optional. The paths of the files of the start of a program, with `*`. Only these files take memory: the rule A6 of `docs/contributing/coding_style.md`. The default is an empty list. `.toolchain/docs/calls.py.md` tells the check. |
-| `refuse` | Optional. The paths of the lists of the calls that the code must not make, with one name on each line. A path can hold variables. The default is an empty list. `.toolchain/docs/content.py.md`, *Refused calls* tells the check. |
-| `files` | Optional. The paths of the files that the layout of the project needs, beside the files of `.toolchain/docs/layout.py.md`, *The paths*. |
+| `guides` | Optional. The names of the guides that the project adds to `docs/contributing`, beside the guides of the repository `mc23t`, for example `timings.md`. `.toolchain/docs/project_layout.py.md`, *The paths* allows them. |
+| `tags` | Optional. The tags of blocks of code that the project adds to `[simplified_english] tags` of `toolchain.toml`, for example `python`. `.toolchain/docs/simplified_english.py.md`, *Blocks of code* tells the check. |
+| `retired` | Optional. A table of the retired words of the project. A key is a retired word, and its value is the word to write, or an empty text. `.toolchain/docs/forbidden_text.py.md`, *Retired words* tells the check. |
+| `makes` | Optional. A table: each key is a macro whose call makes a public name of its first argument. The value is the end that the name gets, or an empty text. `.toolchain/docs/documented_names.py.md`, *The public names* tells the check. |
+| `init` | Optional. The paths of the files of the start of a program, with `*`. Only these files take memory: the rule A6 of `docs/contributing/coding_style.md`. The default is an empty list. `.toolchain/docs/call_graph.py.md` tells the check. |
+| `refuse` | Optional. The paths of the lists of the calls that the code must not make, with one name on each line. A path can hold variables. The default is an empty list. `.toolchain/docs/forbidden_text.py.md`, *Refused calls* tells the check. |
+| `files` | Optional. The paths of the files that the layout of the project needs, beside the files of `.toolchain/docs/project_layout.py.md`, *The paths*. |
 | `folders` | Optional. The folders whose files the layout allows, for example `content`. Each one must hold a file. The names of their files are still in snake_case. |
 | `ignore` | Optional. The folders that no check reads, for example the assets of a different tool. `.toolchain/docs/shared.py.md`, *The files of the project*. |
-| `without` | Optional. The parts of the template that the project does not have: `cla`, `license` or `workflows`. `.toolchain/docs/check.py.md`, *Without* tells what each one removes. |
+| `without` | Optional. The parts of the template that the project does not have: `contributor_agreement`, `license` or `github_workflows`. `.toolchain/docs/check.py.md`, *Without* tells what each one removes. |
 
 For example:
 
@@ -454,7 +454,7 @@ refuse = ["{sample}/gaps.txt"]
 files = ["plugin.json"]
 folders = ["content"]
 ignore = ["unreal"]
-without = ["cla", "workflows"]
+without = ["contributor_agreement", "github_workflows"]
 
 [check.retired]
 utilise = "use"
@@ -469,9 +469,9 @@ SAMPLE_MAKE_DESC = "_desc"
 
 The files and the parts of the tools that must keep the text that the toolchain tests, each with its hash: `.toolchain/docs/copied.py.md`.
 
-## [[paths.exception]]
+## [[machine_paths.exception]]
 
-An exception lets a file hold a path of a machine, for `checks/project/paths.py`.
+An exception lets a file hold a path of a machine, for `checks/project/machine_paths.py`.
 A project writes it in `checks.toml` of `.toolchain/config`.
 
 | Key | Value |
@@ -486,26 +486,26 @@ An exception states `texts` or `keys`, not both.
 For example:
 
 ```toml
-[[paths.exception]]
+[[machine_paths.exception]]
 paths = ["tests/cases/library.toml"]
 texts = ["Q\u003A/no-such-library"]
 why = "A case claims a made-up path of a library, which no machine holds."
 ```
 
-`.toolchain/docs/paths.py.md`, *Exceptions*, tells the faults of an exception.
+`.toolchain/docs/machine_paths.py.md`, *Exceptions*, tells the faults of an exception.
 
 ## Exceptions
 
-An exception lets a path break one rule. `core/exceptions.py` reads each table of exceptions in one way.
+An exception lets a path break one rule. `core/check_exceptions.py` reads each table of exceptions in one way.
 Each exception has the 3 keys `rule`, `path` and `why`. A table can take more keys:
 
 | Table | Its rules | Its paths | Its other keys |
 | --- | --- | --- | --- |
 | `[[style.exception]]` | A rule of `docs/contributing/coding_style.md`, for example `F4`. | A file of C. It can end with `:` and the name of a function. | None. |
-| `[[repeats.exception]]` | `repeats`: `docs/contributing/documentation_style.md`, *Each fact in one place*. | The documents that can share passages. | None. |
-| `[[branches.exception]]` | `branches`: `docs/contributing/tests.md`, *The branches*. | A file of `src` or `include`. | `line`, `col` and `side` name the branch. With the side `macro` and no `line` or `col`, it names each branch of the file in a macro. With the side `file`, it names the file itself. `system` and `may_reach` are optional. |
-| `[[leaks.exception]]` | `leaks`: `docs/contributing/tests.md`, *The leaks*. | A file of cases. | `kind` names the kind of the resource. `case` and `system` are optional. |
-| `[[environment.exception]]` | `environment`: `docs/contributing/tests.md`, *The environment*. | A file of `tests` that reads a variable, or a file that sets one. | `sets` lists the variables that the file sets. With no `sets`, the exception is for the reads. |
+| `[[repeated_text.exception]]` | `repeats`: `docs/contributing/documentation_style.md`, *Each fact in one place*. | The documents that can share passages. | None. |
+| `[[branch_coverage.exception]]` | `branches`: `docs/contributing/tests.md`, *The branches*. | A file of `src` or `include`. | `line`, `col` and `side` name the branch. With the side `macro` and no `line` or `col`, it names each branch of the file in a macro. With the side `file`, it names the file itself. `system` and `may_reach` are optional. |
+| `[[resource_leaks.exception]]` | `leaks`: `docs/contributing/tests.md`, *The leaks*. | A file of cases. | `kind` names the kind of the resource. `case` and `system` are optional. |
+| `[[environment_variables.exception]]` | `environment`: `docs/contributing/tests.md`, *The environment*. | A file of `tests` that reads a variable, or a file that sets one. | `sets` lists the variables that the file sets. With no `sets`, the exception is for the reads. |
 
 | Key | Value |
 | --- | --- |
@@ -514,11 +514,11 @@ Each exception has the 3 keys `rule`, `path` and `why`. A table can take more ke
 | `why` | The reason for the exception. |
 | `line` | A whole number: the line of the branch. |
 | `col` | A whole number: the column of the branch. |
-| `side` | `true`, `false`, `function`, `case`, `macro` or `file`: `.toolchain/docs/branches.py.md`, *Exemptions*. |
+| `side` | `true`, `false`, `function`, `case`, `macro` or `file`: `.toolchain/docs/branch_coverage.py.md`, *Exemptions*. |
 | `system` | The system that the exception applies on, for a branch or a resource that only one platform has. With no `system`, the exception applies on each system. |
-| `may_reach` | `true` or `false`. `true` for a branch that some runs reach, by an order outside the code: `.toolchain/docs/branches.py.md`, *Exemptions*. |
+| `may_reach` | `true` or `false`. `true` for a branch that some runs reach, by an order outside the code: `.toolchain/docs/branch_coverage.py.md`, *Exemptions*. |
 | `kind` | The kind of the resource: `memory`, the function that takes the resource of a pair, or a kind of `kinds`. |
-| `sets` | A list of names of variables: `.toolchain/docs/environment.py.md`, *Exceptions*. |
+| `sets` | A list of names of variables: `.toolchain/docs/environment_variables.py.md`, *Exceptions*. |
 | `case` | The name of the case. It can contain `*`. With no `case`, the exception applies to each case of the file. |
 
 For example:
@@ -534,28 +534,28 @@ rule = "N1"
 path = "src/sdl/*.c"
 why = "SDL builds it with -std=gnu11."
 
-[[repeats.exception]]
-rule = "repeats"
+[[repeated_text.exception]]
+rule = "repeated_text"
 path = "docs/contributing/coding_style*.md"
 why = "Each coding guide states each of its rules in full, for a reader of one language."
 
-[[branches.exception]]
-rule = "branches"
+[[branch_coverage.exception]]
+rule = "branch_coverage"
 path = "src/own.c"
 line = 23
 col = 9
 side = "true"
 why = "A wasm32 memory holds at most 65536 pages, which is the reserve, so a grow never exceeds it."
 
-[[leaks.exception]]
-rule = "leaks"
+[[resource_leaks.exception]]
+rule = "resource_leaks"
 path = "tests/cases/os.toml"
 case = "a library with no unload stays open"
 kind = "os_lib_open"
 why = "A backend library that cannot unload stays open, and the next world uses it."
 
-[[environment.exception]]
-rule = "environment"
+[[environment_variables.exception]]
+rule = "environment_variables"
 path = "tests/cases/render.toml"
 sets = ["VK_INSTANCE_LAYERS"]
 why = "The loader of Vulkan takes its layers only from the environment."
@@ -576,44 +576,44 @@ Each such exception applies only to a root that holds a file of its path. Thus a
 
 ### The entries of `env_exempt.toml`
 
-Before `[[environment.exception]]`, the file `env_exempt.toml` of `tests/shared` held these exceptions. Move each entry when the project moves to `my_toolchain`, then delete the file:
+Before `[[environment_variables.exception]]`, the file `env_exempt.toml` of `tests/shared` held these exceptions. Move each entry when the project moves to `my_toolchain`, then delete the file:
 
 | The old entry | What it becomes |
 | --- | --- |
 | `[[read]]` with the `name` of a variable that only the tools read, for example `C23_LEAKS` or `GITHUB_TOKEN` | Nothing. The tools are no files of the project, so its check does not read them. |
-| `[[read]]` with the `name` of a variable that a file of `tests` reads | 1 `[[environment.exception]]` for each file that reads it. `path` is the file, and `why` stays. |
-| `[[read]]` with a `file` of `tests` | 1 `[[environment.exception]]`. `path` is the `file`, and `why` stays. |
-| `[[set]]` with the `name` of a variable | 1 `[[environment.exception]]` for each file of cases that sets it. `path` is the file, `sets` holds the `name`, and `why` stays. |
+| `[[read]]` with the `name` of a variable that a file of `tests` reads | 1 `[[environment_variables.exception]]` for each file that reads it. `path` is the file, and `why` stays. |
+| `[[read]]` with a `file` of `tests` | 1 `[[environment_variables.exception]]`. `path` is the `file`, and `why` stays. |
+| `[[set]]` with the `name` of a variable | 1 `[[environment_variables.exception]]` for each file of cases that sets it. `path` is the file, `sets` holds the `name`, and `why` stays. |
 
-Run `python project.py environment`. It names each read and each set that has no exception, and each exception that excuses nothing.
+Run `python project.py environment_variables`. It names each read and each set that has no exception, and each exception that excuses nothing.
 
 ## [branches]
 
 | Key | Value |
 | --- | --- |
-| `cuts` | The files that declare the cuts of the project, for example `["src/cuts.h"]`: `.toolchain/docs/cuts.py.md`. With no `cuts`, `--branches` leaves out no branch of a cut. |
+| `cuts` | The files that declare the cuts of the project, for example `["src/cuts.h"]`: `.toolchain/docs/fault_switches.py.md`. With no `cuts`, `--branches` leaves out no branch of a cut. |
 
-If the project has no such file, the run ends with `.toolchain/project.toml: [branches] cuts names no file: <file>`.
+If the project has no such file, the run ends with `.toolchain/project.toml: [branch_coverage] cuts names no file: <file>`.
 
-## [leaks]
+## [resource_leaks]
 
-`[leaks]` names the functions that `test --leaks` counts, in addition to `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup` and `free`.
-A project writes it in `leaks.toml` of `.toolchain/config`.
+`[resource_leaks]` names the functions that `test --leaks` counts, in addition to `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup` and `free`.
+A project writes it in `resource_leaks.toml` of `.toolchain/config`.
 
 | Key | Value |
 | --- | --- |
 | `memory` | The functions that take memory, which the code gives back with `free`. |
 | `pairs` | A table: each key is a function that takes a resource, and its value is the function that gives it back. |
 | `kinds` | A table of kinds. Each kind has `takes` and `gives`: tables from the name of a function to a place, or to a list of places. |
-| `with` | The files that give more `memory`, `pairs` and `kinds`, each in a table `[leaks]`. The variables of the build are replaced in each path. |
+| `with` | The files that give more `memory`, `pairs` and `kinds`, each in a table `[resource_leaks]`. The variables of the build are replaced in each path. |
 
 For example:
 
 ```toml
-[leaks]
+[resource_leaks]
 memory = ["os_path_whole"]
 
-[leaks.pairs]
+[resource_leaks.pairs]
 os_reserve = "os_release"
 os_lib_open = "os_lib_close"
 ```
@@ -621,33 +621,33 @@ os_lib_open = "os_lib_close"
 A kind names its functions at their places, for example a module that a call writes through its fourth argument:
 
 ```toml
-[leaks.kinds.wasmtime_module]
+[resource_leaks.kinds.wasmtime_module]
 takes = { wasmtime_module_new = "*4" }
 gives = { wasmtime_module_delete = "1" }
 ```
 
 A project that uses a package can name the file of the package: `with = ["{package}/leaks.toml"]`.
-`.toolchain/docs/leaks.py.md` tells what a function of a pair must give and get. `.toolchain/docs/leaks.py.md`, *The places*, tells the places of a kind.
+`.toolchain/docs/resource_leaks.py.md` tells what a function of a pair must give and get. `.toolchain/docs/resource_leaks.py.md`, *The places*, tells the places of a kind.
 
-## [fail]
+## [failing_calls]
 
-`[fail]` names the functions that a case can make fail, in addition to `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup` and `strndup`: `docs/contributing/tests.md`, *Failed calls*.
-A project writes it in `fail.toml` of `.toolchain/config`.
+`[failing_calls]` names the functions that a case can make fail, in addition to `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup` and `strndup`: `docs/contributing/tests.md`, *Failed calls*.
+A project writes it in `failing_calls.toml` of `.toolchain/config`.
 
 | Key | Value |
 | --- | --- |
-| `calls` | A table: each key is a function, and its value is the value that a failed call gives, as a text of C. `.toolchain/docs/fail.py.md`, *The calls*, tells the value of a `void` function. |
-| `with` | The files that give more `calls`, each in a table `[fail]`. A path can hold the variables of the build. |
+| `calls` | A table: each key is a function, and its value is the value that a failed call gives, as a text of C. `.toolchain/docs/failing_calls.py.md`, *The calls*, tells the value of a `void` function. |
+| `with` | The files that give more `calls`, each in a table `[failing_calls]`. A path can hold the variables of the build. |
 
 For example, a project names two functions of a different project, and the file of a package:
 
 ```toml
-[fail]
+[failing_calls]
 with = ["{package}/fail.toml"]
 
-[fail.calls]
+[failing_calls.calls]
 os_commit = "-1"
 os_lib_open = "nullptr"
 ```
 
-`.toolchain/docs/fail.py.md` tells how a call fails.
+`.toolchain/docs/failing_calls.py.md` tells how a call fails.

@@ -1,5 +1,5 @@
 [[case]]
-name = "for each generated project, paths.py names each path of a machine that no exception excuses, and each fault of an exception"
+name = "for each generated project, machine_paths.py names each path of a machine that no exception excuses, and each fault of an exception"
 run = ["{python}", "{root}/tests/data/paths/paths_rule.py", "{root}", "{seeds}", "{case}"]
 seeds = [1, 2]
 claims = { status = 0, inputs = true }
@@ -37,5 +37,5 @@ rows = [
     { name = "a key of no table is refused", in = "kept", claims = { matches = ["the paths of a machine: [0-9]+ seeds, 0 fail", "the reach of refused: a key of no table: [1-9]"] }, false = "any-key" },
     { name = "an exception of the toolchain for a file that the project lacks is no fault", in = "kept", claims = { matches = ["the paths of a machine: [0-9]+ seeds, 0 fail", "the reach of a file of an exception of the toolchain: [1-9]"] }, false = "toolchain-idle" },
     { name = "an exception of the toolchain excuses its file", in = "kept", claims = { matches = ["the paths of a machine: [0-9]+ seeds, 0 fail", "the reach of a file of an exception of the toolchain: [1-9]"] }, false = "no-toolchain" },
-    { name = "check runs paths.py", in = "kept", claims = { matches = ["the paths of a machine: [0-9]+ seeds, 0 fail", "the reach of a drive and 1 of slash: [1-9]"] }, false = "not-in-check" },
+    { name = "check runs machine_paths.py", in = "kept", claims = { matches = ["the paths of a machine: [0-9]+ seeds, 0 fail", "the reach of a drive and 1 of slash: [1-9]"] }, false = "not-in-check" },
 ]

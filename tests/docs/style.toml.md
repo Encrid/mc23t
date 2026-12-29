@@ -1,6 +1,6 @@
 # tests/cases/style.toml
 
-The group `style` checks `checks/c/style.py` and `checks/c/advanced.py`.
+The group `style` checks `checks/c/style.py` and `checks/c/atomics_and_extensions.py`.
 
 The case is a rule case and a table: `tests/data/style/style_rule.py <root> <seeds> <case>`. *The frame* of `tests/docs/citations.toml.md` gives what each run does.
 
@@ -22,7 +22,7 @@ The rule: `style.py` names each fault that no exception excuses, and no other on
 
 The program also reads the code of the 2 tools, and it notes the line of each `say` that runs. Each `say` of the code must run, so a new fault with no block fails.
 A different name for `say`, or a fault that goes past `say`, fails too.
-The rule of `c23.py` claims the forms of an exception and its place in a file of the configuration, because the 2 tools read them with `exceptions.py`.
+The rule of `c23.py` claims the forms of an exception and its place in a file of the configuration, because the 2 tools read them with `check_exceptions.py`.
 
 ## The cuts
 
@@ -55,7 +55,7 @@ The rule of `c23.py` claims the forms of an exception and its place in a file of
 | `no-local-type` | Only the file scope is read for types. |
 | `no-qualifier` | `alignas` hides the type. |
 | `only-constexpr` | Each defined variable of a header is a fault. |
-| `no-advanced` | `advanced.py` does not run. |
+| `no-advanced` | `atomics_and_extensions.py` does not run. |
 | `each-file` | The files of `third_party` are read. |
 | `new-fault` | The tool has a fault that no block has. |
 | `other-name` | A new fault goes through a different name of `say`. |

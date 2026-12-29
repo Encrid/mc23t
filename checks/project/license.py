@@ -6,7 +6,7 @@ from pathlib import Path
 
 from core.arguments import arguments
 from core.files import LICENSE, ours
-from core.places import HERE
+from core.folders import HERE
 from core.report import die, report
 from core.settings import config_of
 
@@ -43,7 +43,8 @@ def faults(root, config, files):
     readme = (root / 'readme.md').read_text(encoding='utf-8') if 'readme.md' in files else ''
     sources = sorted({path.split('/')[1] for path in files if path.startswith('third_party/') and path.count('/') > 1})
     others = ['third_party/%s/license' % source for source in sources]
-    found, legal, signed = [], notices(config), 'cla' not in config.get('check', {}).get('without', [])
+    found, legal = [], notices(config)
+    signed = 'contributor_agreement' not in config.get('check', {}).get('without', [])
     if LICENSE not in files:
         found.append('%s is not there' % LICENSE)
     elif (root / LICENSE).read_bytes() != published(required_of(config, 'license', str)):

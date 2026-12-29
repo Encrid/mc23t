@@ -6,8 +6,8 @@ import os
 import subprocess
 from pathlib import Path
 
+from core.folders import HERE, LOCAL
 from core.git import repository
-from core.places import HERE, LOCAL
 from core.report import die
 from core.settings import config_of
 

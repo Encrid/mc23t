@@ -1,7 +1,7 @@
 # testing/runtime/branches.h
 
 `branches.h` writes the branches of the probes of `test --branches` into the file of the hits.
-The probes of `branches.py` include it at the end of each probed file: `.toolchain/docs/branches.py.md`, *The hits*.
+The probes of `branch_coverage.py` include it at the end of each probed file: `.toolchain/docs/branch_coverage.py.md`, *The hits*.
 A host of wasm modules includes it to give the branches of each instance: *A host of wasm modules*.
 Thus during the cases, the file of the hits has 1 way to write: the mapping of the file that `c23_branches_keep` makes.
 
@@ -33,9 +33,9 @@ On Linux and on macOS, the header includes `fcntl.h`, `sys/mman.h` and `unistd.h
 
 `C23_BRANCHES_READ_WRITE` is `_O_RDWR | _O_BINARY` of Windows: 0x8002. `C23_BRANCHES_PAGE_READ_WRITE` is `PAGE_READWRITE`: 4. `C23_BRANCHES_MAP_WRITE` is `FILE_MAP_WRITE`: 2.
 
-A C++ file does not include the header: `.toolchain/docs/branches.py.md`, *A C++ file*.
+A C++ file does not include the header: `.toolchain/docs/branch_coverage.py.md`, *A C++ file*.
 
-The mapping stays until the process ends. Thus a branch stays after `_Exit` or `abort`: `.toolchain/docs/branches.py.md`, *The hits*.
+The mapping stays until the process ends. Thus a branch stays after `_Exit` or `abort`: `.toolchain/docs/branch_coverage.py.md`, *The hits*.
 Each file that includes the header gets its own copy of the static variables of `c23_branches_get_file`. Thus each file maps the file of the hits 1 time.
 The first call keeps the mapping in static variables. Thus a program calls the functions from 1 thread at a time.
 
@@ -53,7 +53,7 @@ A module that a run of `test --branches`, `test --leaks` or `test` with `fail` b
 The global is an `i32` that is not mutable. Its value is the address of the area in the memory that the module exports as `memory`.
 
 A module of a normal build does not export the global. Thus a host does nothing for such a module.
-The kind adds the area to each module of the run: `.toolchain/docs/rewrite.py.md`, *The area*. A module with no probes thus has an area with no chunk.
+The kind adds the area to each module of the run: `.toolchain/docs/code_rewriter.py.md`, *The area*. A module with no probes thus has an area with no chunk.
 
 ### The area
 
@@ -100,7 +100,7 @@ A word 0 at the start of a chunk is padding of the linker. The host skips 4 byte
 ### The plan
 
 The plan holds 2 texts, each with a byte 0 at its end: the value of `C23_FAIL`, then the value of `C23_FAIL_PART`.
-A variable that is not set gives an empty text. An empty plan makes no call fail: `.toolchain/docs/fail.py.md`, *A wasm module*.
+A variable that is not set gives an empty text. An empty plan makes no call fail: `.toolchain/docs/failing_calls.py.md`, *A wasm module*.
 
 ### The steps of the host
 

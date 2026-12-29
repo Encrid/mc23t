@@ -7,7 +7,7 @@ A case runs a command, and makes claims about its exit status, its output and it
 Only 3 checks read `tests`: `content` for the retired words and the case files, `environment`, and `reasons`.
 
 `test` stops on a case that breaks a rule of this guide that a program decides. The review covers the rest.
-Each file of `src`, `include`, `tests` and `tools` has a group that tests it: `.toolchain/docs/scope.py.md`.
+Each file of `src`, `include`, `tests` and `tools` has a group that tests it: `.toolchain/docs/affected_tests.py.md`.
 
 ## The words
 
@@ -199,7 +199,7 @@ A row of the same table that refuses no call is written by hand.
 `[test] no_reason` states how many rows with no reason a project still has. `[test] no_inputs` states how many rows hold seeds and do not claim `inputs`. `check` fails if a count is different.
 
 A number can only fall: `check --commits <range>` fails on a commit that raises it. At 0, remove the key. Then each such row is a fault.
-`.toolchain/docs/reasons.py.md` gives the messages.
+`.toolchain/docs/handwritten_tests.py.md` gives the messages.
 
 ## The inputs of a rule
 
@@ -360,7 +360,7 @@ In a project with parts, the groups of a part are in `tests/cases/<folder>`, wit
 
 A group states the code that it tests with the key `code`, a list of patterns at the top of its file. A group with no `code` tests the code of its part, or of its project if the project has no part.
 A group that tests the project as a whole states `whole = true`, and runs when `dev` goes into `main`. In a project with no such group, each group runs then.
-A change runs only the groups that test a changed file: `.toolchain/docs/scope.py.md`.
+A change runs only the groups that test a changed file: `.toolchain/docs/affected_tests.py.md`.
 
 ## The keys of a case
 
@@ -399,14 +399,14 @@ Each case starts in an empty folder, `{case}`. The command runs in the folder of
 ## The environment
 
 A test takes no input from a variable of the environment. A row states each input in its own text, and a setting states each other input.
-`python project.py check` runs `checks/project/environment.py`, which refuses these:
+`python project.py check` runs `checks/project/environment_variables.py`, which refuses these:
 
 - a file of `tests` that reads a variable;
 - a case that sets a variable: with `env`, the `env` of `false`, `[test] env` or a row word `+env`.
 
-`[[environment.exception]]` excuses a file, with its reason. An exception that excuses nothing fails.
+`[[environment_variables.exception]]` excuses a file, with its reason. An exception that excuses nothing fails.
 
-`.toolchain/docs/environment.py.md` tells the check.
+`.toolchain/docs/environment_variables.py.md` tells the check.
 
 ## Claims
 
@@ -508,7 +508,7 @@ Thus `test` refuses 2 scripts on each system:
 - A script with an interrupt and a termination. On Windows, ctrl-break needs a process group of its own, and such a group ignores ctrl-c.
 - A script with a signal after a hang-up. On Windows, the hang-up closes the console.
 
-With `ignore`, the command starts with the interrupt ignored. `.toolchain/docs/signals.py.md` tells how `test` starts the command and sends the signals.
+With `ignore`, the command starts with the interrupt ignored. `.toolchain/docs/process_signals.py.md` tells how `test` starts the command and sends the signals.
 
 ## Helpers
 
@@ -562,8 +562,8 @@ For a file of a different language, write an exception with the side `file`. Its
 
 The probes change the program, thus the run does not judge the claims. It writes the verdicts only for information.
 A branch counts as soon as a case reaches it, also if the program then ends with `_Exit` or `abort`.
-In a wasm module, a branch counts when the host of the module destroys the instance: `.toolchain/docs/branches.py.md`, *A wasm module*.
-`.toolchain/docs/branches.py.md` tells how the probes work.
+In a wasm module, a branch counts when the host of the module destroys the instance: `.toolchain/docs/branch_coverage.py.md`, *A wasm module*.
+`.toolchain/docs/branch_coverage.py.md` tells how the probes work.
 
 ## The leaks
 
@@ -579,12 +579,12 @@ It runs each case one time. Then it writes a line for each case that does not gi
 
 The kind `memory` counts `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup` and `free`.
 `leaks.toml` of `.toolchain/config` names more functions, pairs and kinds, for example the pair `os_reserve` and `os_release`.
-`.toolchain/docs/project.toml.md`, *[leaks]*, gives its keys.
+`.toolchain/docs/project.toml.md`, *[resource_leaks]*, gives its keys.
 
 For each line, make the code give the resource back. If a case keeps a resource by design, write an exception with the rule `leaks` and its reason.
 `.toolchain/docs/project.toml.md`, *Exceptions*, tells how.
 The counts change the program, thus the run does not judge the claims. It writes the verdicts only for information.
-`.toolchain/docs/leaks.py.md` tells how the count works.
+`.toolchain/docs/resource_leaks.py.md` tells how the count works.
 
 ## Failed calls
 
@@ -604,7 +604,7 @@ false = { fail = {} }
 
 `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup` and `strndup` can always fail, and so can the two loaders `GetProcAddress` and `dlsym`, with `nullptr`.
 `fail.toml` of `.toolchain/config` names more functions, each with the value that a failed call gives.
-`.toolchain/docs/project.toml.md`, *[fail]*, gives its keys. Only the calls of the code of `src` count, and the files of one program share one count.
+`.toolchain/docs/project.toml.md`, *[failing_calls]*, gives its keys. Only the calls of the code of `src` count, and the files of one program share one count.
 
 A case refuses the calls only in the programs of its part, in each run. A case in no part refuses them in each program.
 The false variant can state no `fail`, or a different number.
@@ -615,7 +615,7 @@ The false variant can state no `fail`, or a different number.
 A call through a pointer of a loader can fail too.
 A listed function that the file only names in a text fails by its own name with its own value.
 For example, `"socket"` is a text of a call of `GetProcAddress`, and `fail = { socket = 1 }` fails that call.
-`.toolchain/docs/fail.py.md` tells how a call fails.
+`.toolchain/docs/failing_calls.py.md` tells how a call fails.
 
 ## A sweep
 
@@ -671,9 +671,9 @@ false = { hold = { file = "src/held.c", call = "wait_turn", at = 1, until = "don
 ```
 
 `file`, `call` and `until` can hold variables, for example `src/{system}/read.c`, so 1 case holds the file of each system.
-`[fail.calls]` lists `call` and `until`. A function with no result has the empty text as its value, so a case can hold it, and no case can make it fail.
+`[failing_calls.calls]` lists `call` and `until`. A function with no result has the empty text as its value, so a case can hold it, and no case can make it fail.
 Put the hold before the lock of the thread that waits. Else the other thread can wait for the lock, and the case ends only at its timeout.
-`.toolchain/docs/fail.py.md`, *The hold*, tells how a call waits.
+`.toolchain/docs/failing_calls.py.md`, *The hold*, tells how a call waits.
 
 ## Run the tests
 
@@ -701,7 +701,7 @@ A case that fails in some copies writes the number of these copies, for example 
 ## The full gate
 
 Before a pull request from `dev` into `main`, run each command of this table on the whole project. The table holds each command that a job of CI runs.
-Thus the pull request of a release finds no new fault. `workflows.py` checks that the table names each such command: `.toolchain/docs/workflows.py.md`.
+Thus the pull request of a release finds no new fault. `github_workflows.py` checks that the table names each such command: `.toolchain/docs/github_workflows.py.md`.
 
 | Command | Where CI runs it |
 | --- | --- |
@@ -716,7 +716,7 @@ Thus the pull request of a release finds no new fault. `workflows.py` checks tha
 | `python project.py test --build --target <target>` | On each target, in `warm.yml`. |
 | `python project.py test --build --branches --leaks --target <target>` | The trees of the gates `--branches` and `--leaks` on each target. |
 | `python project.py test --sanitize` | Only on `x86_64-linux-gnu`, on each pull request. |
-| `python project.py analyze` | Only on `x86_64-linux-gnu`, on each pull request. |
+| `python project.py clang_tidy` | Only on `x86_64-linux-gnu`, on each pull request. |
 | `python project.py test --toolchain` | Only in `mc23t`, on each target of the toolchain. |
 | `python project.py test --toolchain --break --masks all` | Only in `mc23t`, on a pull request into `main`. |
 
@@ -735,7 +735,7 @@ A machine of a different system than `x86_64-linux-gnu` cannot run `test --sanit
 | `memory_floor` | Optional. The bytes of memory that must stay free when a case starts, while another case of the run runs. The default is 2 GiB, and 0 turns the wait off: `.toolchain/docs/test.py.md`, *The workers*. |
 | `workers` | Optional. The number of cases that run at the same time. The default is the count of the processors. `--workers` replaces it: `.toolchain/docs/test.py.md`, *The workers*. |
 | `env` | Optional. Changes to the environment of each case, as the `env` of a case: a text, or `false` to remove the variable. The `env` of a case replaces them. A project states here what keeps a verdict the same on each machine. |
-| `thread_start` | Optional. The seconds that a thread of the tests can take to start. Then the run stops. The default is 60: `.toolchain/docs/watch.py.md`. |
+| `thread_start` | Optional. The seconds that a thread of the tests can take to start. Then the run stops. The default is 60: `.toolchain/docs/time_limits.py.md`. |
 | `slow` | Optional. The seconds above which a case is slow, and `test` writes its line. The default is 10: `.toolchain/docs/test.py.md`, *The times*. |
 | `rule` | The rules of the groups. Each `[[test.rule]]` has `lacks` and `exempt`. |
 | `refusal` | Optional. A regular expression that matches each line of output that names a refusal: *Refusals*. The default is none. |

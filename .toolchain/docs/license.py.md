@@ -12,7 +12,7 @@ python project.py license [--root <folder>]
 2. No file of the project says that all rights are reserved.
 3. Each folder `third_party/<source>` holds the file `license`.
 4. `readme.md` names `third_party/<source>/license` for each source.
-5. `cla.md` is there, and `readme.md` names it, unless `[check] without` names `cla`.
+5. `cla.md` is there, and `readme.md` names it, unless `[check] without` names `contributor_agreement`.
 6. Each file `.c`, `.h`, `.py` or `.zig` starts with the legal notice of the project. `third_party` is an exception.
 
 For check 1, `building/licenses` holds each text that a project can take, with the line ends of Linux:

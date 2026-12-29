@@ -31,12 +31,12 @@ python project.py <command> [<option> ...]
 | `check` | `checks/check.py` | Runs all the checks of the project. |
 | `clean` | `building/clean.py` | Removes what the build made, but keeps zig and the sources that `fetch` downloaded. |
 | `distclean` | `building/clean.py --all` | Removes the output folder, also zig and the sources that `fetch` downloaded. |
-| `cla` | `checks/project/cla.py` | Checks that the author of a pull request signed `cla.md`. |
-| `message <file>` | `checks/project/commits.py --hook` | Checks the message of a commit. The hook `commit-msg` runs it: `.toolchain/docs/fetch.py.md`, *The hook*. |
+| `cla` | `checks/project/contributor_agreement.py` | Checks that the author of a pull request signed `cla.md`. |
+| `message <file>` | `checks/project/commit_messages.py --hook` | Checks the message of a commit. The hook `commit-msg` runs it: `.toolchain/docs/fetch.py.md`, *The hook*. |
 
 `project.py` gives its options to the tool without a change.
 It ends with the exit status of the tool.
-It also takes the name of a tool with no command, for example `python project.py scope --changed <file> --into dev`.
+It also takes the name of a tool with no command, for example `python project.py affected_tests --changed <file> --into dev`.
 If the command is no name of a tool, `project.py` stops with the message
 `project.py: name a command: fetch build pack join test check clean distclean cla message`.
 
@@ -61,7 +61,7 @@ If the command is no name of a tool, `project.py` stops with the message
 | `--rounds <number>` | Runs all the cases this number of times. It is an option of `test` only. |
 | `--toolchain` | Runs the cases of the toolchain, in place of the cases of the project. Only the repository `mc23t` has them. It is an option of `test` only. |
 | `--branches` | Builds the project with probes, runs each case one time, and writes each branch that no case reaches. It is an option of `test` only. |
-| `--unmeasured` | Lets a run of `--branches` measure no file: `.toolchain/docs/branches.py.md`, *The files of the named groups*. It is an option of `test` only. |
+| `--unmeasured` | Lets a run of `--branches` measure no file: `.toolchain/docs/branch_coverage.py.md`, *The files of the named groups*. It is an option of `test` only. |
 | `--leaks` | Builds the project with counts, runs each case one time, and writes each case that keeps a resource. It is an option of `test` only. |
 | `--all` | Removes all of the output folder. The command `distclean` gives this option to `building/clean.py`. |
 | `--commits <range>` | Checks the messages of the commits of this range of git. It is an option of `check` only. |
@@ -89,7 +89,7 @@ A part that they use is built from its own sources.
 
 With no `--part`, `build` and `test` act on all the parts, and `pack` writes the zip of each part. `join` joins nothing.
 With or without `--part`, each build makes the artifacts of a part after the artifacts of the parts of its `uses`.
-The workflow `release.yml` gives `--tag` in place of `--part`: `.toolchain/docs/workflows.py.md`, *The release*.
+The workflow `release.yml` gives `--tag` in place of `--part`: `.toolchain/docs/github_workflows.py.md`, *The release*.
 
 ## Output
 
@@ -123,7 +123,7 @@ The workflow `release.yml` gives `--tag` in place of `--part`: `.toolchain/docs/
 
 `toolchain.local.toml` in `.toolchain/config` holds the settings of one machine.
 The line `/.toolchain/config/*.local.toml` of `.gitignore` makes git ignore it. It covers the folder `.toolchain/config` only, not its subfolders.
-`layout.py` refuses a tracked file whose name ends with `.local.toml`, in each folder.
+`project_layout.py` refuses a tracked file whose name ends with `.local.toml`, in each folder.
 The configuration refuses each other file whose name ends with `.local.toml` in `.toolchain/config`: `.toolchain/config/<file>: only .toolchain/config/toolchain.local.toml holds the settings of one machine`.
 With no git, the walk of `ours` in `shared.py` leaves it out too.
 
@@ -137,8 +137,8 @@ On Windows and macOS the compare is with no regard to case, as their file system
 `home_folder` reads the home folder 1 time for each read of the settings.
 
 A folder outside the project is the purpose of the key, so it is allowed.
-Each tool that prepares a build makes the folder with `cache_made`: `build.py`, `test.py`, and `calls.py`, which `check` runs.
-`calls.py` runs zig with the cache to read the syntax trees, so zig needs the folder too. `layout` does not make it.
+Each tool that prepares a build makes the folder with `cache_made`: `build.py`, `test.py`, and `call_graph.py`, which `check` runs.
+`call_graph.py` runs zig with the cache to read the syntax trees, so zig needs the folder too. `layout` does not make it.
 
 ```toml
 [build]

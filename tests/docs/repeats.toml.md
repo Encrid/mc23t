@@ -1,6 +1,6 @@
 # tests/cases/repeats.toml
 
-The group `repeats` checks `checks/documents/repeats.py`, and the entries of `exceptions.py` that it uses.
+The group `repeats` checks `checks/documents/repeated_text.py`, and the entries of `check_exceptions.py` that it uses.
 
 The case is a rule case and a table: `tests/data/repeats/repeats_rule.py <root> <seeds> <case>`. *The frame* of `tests/docs/citations.toml.md` gives what each run does.
 
@@ -15,7 +15,7 @@ A third document can hold only a part of the passage.
 
 The settings have up to 2 exceptions, each with a pattern and sometimes with no reason.
 
-The rule: `repeats.py` names each passage that 2 documents of 1 scope share, with all its places, unless an exception names all of these documents.
+The rule: `repeated_text.py` names each passage that 2 documents of 1 scope share, with all its places, unless an exception names all of these documents.
 Then it names the exceptions with no reason, and those that excuse nothing.
 The step `check` of the gate reads the documents of this project itself.
 
@@ -42,4 +42,4 @@ The step `check` of the gate reads the documents of this project itself.
 | `no-stale` | An exception can excuse nothing. |
 | `no-why` | An exception needs no reason. |
 | `turned` | The faults are in the opposite order. |
-| `not-in-check` | `check` does not run `repeats.py`. |
+| `not-in-check` | `check` does not run `repeated_text.py`. |

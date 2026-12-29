@@ -1,11 +1,11 @@
 # tests/cases/rewrite.toml
 
-The group `rewrite` checks how `parsed` of `syntax/c/dump.py` reads a syntax tree: `.toolchain/docs/rewrite.py.md`, *The syntax tree*.
+The group `rewrite` checks how `parsed` of `syntax/c/syntax_tree.py` reads a syntax tree: `.toolchain/docs/code_rewriter.py.md`, *The syntax tree*.
 Each case of `parsed` writes a small tree into `{case}/tree.json` with `files`. The root of the project is `/r`.
 Each case sets the size of a part to 100 characters. Thus a node continues into the next part, and `parsed` also drops the text that it read.
 The cases of the groups `branches`, `leaks` and `fail` run `parsed` on the trees of real files, in parts of 16 MiB.
 
-The 3 rule cases of `settled` run `tests/data/rewrite/settled.py` on their seeds: `.toolchain/docs/rewrite.py.md`, *The tree*.
+The 3 rule cases of `settled` run `tests/data/rewrite/settled.py` on their seeds: `.toolchain/docs/code_rewriter.py.md`, *The tree*.
 For each seed, it writes a project of 6 to 11 files in `src`, `src/x`, `include` and `include/y`, with an empty folder, and runs `copy_area` and `settled` on it.
 Then it changes the bytes of a file, removes a file, makes a file into a folder and the folder `src/x` into a file, changes the case of a name, and adds a file and an empty folder.
 It leaves `tree.new` with a file in it, and a file in the tree that the run does not write, as a run that stopped halfway. Then it runs `copy_area` and `settled` again.
@@ -66,11 +66,11 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part:
 ### kept_use
 
 `kept_use.py` makes 12 inputs for each seed: a source of 0 to 6 lines, names, callbacks, and a row of 3 to 7 changes. `dumps` runs once at the start and once after each change.
-A change gives new names, new callbacks, a new source, a new `rewrite.py` or `shared.py`, or removes the kept trees, or cuts each kept file. Or a different run uses the result, or the disk is full, or nothing changes. A full disk also has new names, so there is a result to write.
-1 source in 5 includes a file by a macro that `scan.py` cannot read. The rule starts no zig: a stub of `dumped` makes the tree from the lines of the source.
+A change gives new names, new callbacks, a new source, a new `code_rewriter.py` or `shared.py`, or removes the kept trees, or cuts each kept file. Or a different run uses the result, or the disk is full, or nothing changes. A full disk also has new names, so there is a result to write.
+1 source in 5 includes a file by a macro that `included_files.py` cannot read. The rule starts no zig: a stub of `dumped` makes the tree from the lines of the source.
 
 The rule: after each change, the result is that of `found` for the tree of the present source, names and callbacks.
-A run reads a tree only if no run before it kept a result for the same source, names, callbacks, `rewrite.py` and `shared.py`, or if it cannot read that result.
+A run reads a tree only if no run before it kept a result for the same source, names, callbacks, `code_rewriter.py` and `shared.py`, or if it cannot read that result.
 No part of a file stays.
 
 | Mode of the false input | Cut |

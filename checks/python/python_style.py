@@ -7,7 +7,7 @@ import fnmatch
 import re
 import sys
 
-from core import exceptions
+from core import check_exceptions
 from core.arguments import arguments
 from core.files import ours
 from core.report import report
@@ -150,7 +150,7 @@ def documented(root, path, tree):
 
 
 def excused(listed, rule, path):
-    return any(entry['rule'] == rule and exceptions.is_path(entry, path) and exceptions.used(entry)
+    return any(entry['rule'] == rule and check_exceptions.is_path(entry, path) and check_exceptions.used(entry)
                for entry in listed)
 
 
@@ -172,7 +172,7 @@ def main():
                   + imports_of(tree) + names_of(tree) + shadows_of(tree) + calls_of(tree)
                   + documented(root, path, tree)]
     found += unique_of(trees)
-    entries = [entry for entry in exceptions.entries_of(config, 'style', root) if entry.get('rule') in RULES]
-    listed, wrong = exceptions.listed(entries, 'style', RULES)
+    entries = [entry for entry in check_exceptions.entries_of(config, 'style', root) if entry.get('rule') in RULES]
+    listed, wrong = check_exceptions.listed(entries, 'style', RULES)
     kept = ['%s:%d: %s %s' % fault for fault in sorted(found) if not excused(listed, fault[2], fault[0])]
-    report(lost + kept + wrong + exceptions.stale(listed), len(paths))
+    report(lost + kept + wrong + check_exceptions.stale(listed), len(paths))

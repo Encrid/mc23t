@@ -1,6 +1,6 @@
 # testing/test.py
 
-The parts of `test.py` are `cases.py`, `placing.py`, `process.py`, `claims.py` and `running.py` of `testing`. This page tells the functions of all 6 files.
+The parts of `test.py` are `cases.py`, `test_files.py`, `test_process.py`, `claims.py` and `test_runner.py` of `testing`. This page tells the functions of all 6 files.
 
 `test.py` builds the project with `build.py`, then runs the cases of `[test] cases`, which is `tests/cases` by default.
 
@@ -12,7 +12,7 @@ The parts of `test.py` are `cases.py`, `placing.py`, `process.py`, `claims.py` a
 | `common_env(config)` | Gives `[test] env`, or an empty table. A value that is no text and no `false` stops the run: `[test] env: write a table of names, each with a text or false`. |
 | `bound(kind, port)` | Binds a socket of a kind, TCP or UDP, on `127.0.0.1` and a port. It gives the bound port, or 0 if the system refuses the port. Port 0 asks the system for a free port. |
 | `free_port()` | Gives a port of this machine that is free for TCP and for UDP. UDP gives a free port, and TCP must accept the same number. Else it tries again. It also tries again for a port among the last 256 ports that it gave. Thus 2 runs at the same time get different ports. |
-| `timed_start(argv, root, timeout, env, use)` | Starts a command with `timed_start` of `signals.py`, with a limit of `.toolchain/docs/watch.py.md` that stops it after `timeout` seconds. `use` is the case, or nothing for a helper. |
+| `timed_start(argv, root, timeout, env, use)` | Starts a command with `timed_start` of `process_signals.py`, with a limit of `.toolchain/docs/time_limits.py.md` that stops it after `timeout` seconds. `use` is the case, or nothing for a helper. |
 | `waited(running, text)` | Reads the output until a line contains the text. It gives false if the output ends first. |
 | `type_text(running, text)` | Writes a text to the command. |
 | `fed(running, text)` | Writes the text with `type_text`, and closes the input. |
@@ -86,7 +86,7 @@ The parts of `test.py` are `cases.py`, `placing.py`, `process.py`, `claims.py` a
 | `seeded(path, named, ends, broken)` | For a rule case that failed, adds to the verdict the seeds that fail and the path of the file: *Rule cases*. |
 | `uses_of(config, values, running)` | Gives the uses of each group of `running`, as *The uses* tells. It stops for each fault of *The uses*. |
 | `test(config, values, outputs, groups, broken, copies, counted, failing, workers)` | Runs the cases of all the groups with `workers` threads and `workers` slots, as *The workers* tells, and writes each verdict. It gives the names of the cases that failed. |
-| `start_of(config)` | Gives `[test] thread_start`, or 60 seconds: `.toolchain/docs/watch.py.md`. Another value stops the run: `[test] thread_start is a count of seconds above 0`. |
+| `start_of(config)` | Gives `[test] thread_start`, or 60 seconds: `.toolchain/docs/time_limits.py.md`. Another value stops the run: `[test] thread_start is a count of seconds above 0`. |
 | `slow_of(config)` | Gives `[test] slow`, or 10. A value below 0, or one that is no number, stops the run: `[test] slow is a count of seconds, 0 or more`. |
 | `timed(slow, took, seconds)` | Writes the slowest cases, the line of each slow case, and the time of the run, as *The times* tells. |
 | `lanes_of(jobs, uses)` | Gives the lanes of the cases. The cases of the groups with the same uses are 1 lane. Each case of a group with no use is 1 lane. |
@@ -117,11 +117,11 @@ The parts of `test.py` are `cases.py`, `placing.py`, `process.py`, `claims.py` a
 | `options()` | Reads the options of the command `test`, with `arguments` of `shared.py`. `-k` can come more than 1 time. |
 | `main()` | Runs the command `test`. |
 | `case_checked(case, path, config)` | Stops if a case has a key that is not known, no claim, no false variant, or a wrong `process` or `fail_parts`. |
-| `case_needs_checked(case, path, calls, values, systems)` | Stops if a case makes a call fail that `[fail.calls]` does not list, or states a wrong `hold`, `needs` or `systems`. |
+| `case_needs_checked(case, path, calls, values, systems)` | Stops if a case makes a call fail that `[failing_calls.calls]` does not list, or states a wrong `hold`, `needs` or `systems`. |
 | `ready_cases(config, values, group, cases)` | Gives the cases of a group that run on this machine, and writes the cases that it leaves out. |
 | `group_results(group, mine, broken, lists)` | Waits for each case of a group, adds its time, its output and its wrong names to `lists`, and writes the line of the group. |
 | `built_of(args)` | Gives the configuration, the variables and the built artifacts, as steps 1 to 4 of *main* tell. |
-| `failing_of(args, config, values, groups, both)` | Builds the layer of `fail.py` if a case of the groups states `fail`, `sweep` or `hold`, and gives its outputs. With `both`, it reads each case and its false variant. |
+| `failing_of(args, config, values, groups, both)` | Builds the layer of `failing_calls.py` if a case of the groups states `fail`, `sweep` or `hold`, and gives its outputs. With `both`, it reads each case and its false variant. |
 | `probed_tree(args)` | Builds the tree of `--branches` with `changed`. |
 | `probed_of(args, config, values)` | Writes the sources of that tree. It gives the probes, the gaps, and the files that need more groups. |
 | `counted_tree(args, phases)` | Builds the tree of `--leaks` with `changed`, and gives `phases` to `changed` and to `counted`. |
@@ -151,7 +151,7 @@ Else `main` does these steps:
    `-k` never adds a group. Thus a run that names its groups never runs more than these groups, and a hold keeps its cap.
    `-k` can come more than 1 time: a case is picked if its name contains one of the texts. Thus 1 run picks the cases of many texts, and pays the build and the trees 1 time.
    With `--seeds`, it adds the random seeds to each rule case: *Rule cases*.
-6. If a case states `fail` or `sweep`, it makes the run `fail`: *A changed run*, with `failed` of `fail.py`.
+6. If a case states `fail` or `sweep`, it makes the run `fail`: *A changed run*, with `failed` of `failing_calls.py`.
 7. It runs the groups, one time for each round of `--rounds`. Before each round of 2 rounds or more, it writes `round <n> of <rounds>`.
 
 With `--break`, the false variant of a case tells if the case states `fail` or `sweep` at step 6.
@@ -160,7 +160,7 @@ The number of workers is `--workers`, or `[test] workers`, or the count of the p
 
 `main` stops at step 7 if a case failed.
 
-`.toolchain/docs/workflows.py.md`, *The workflows*, tells which workflow runs the cases of the toolchain on each target.
+`.toolchain/docs/github_workflows.py.md`, *The workflows*, tells which workflow runs the cases of the toolchain on each target.
 
 The message of step 1 is `<target> does not run here: build it, and test it where it runs`.
 With `--build`, step 1 takes a target that does not run here. The build and the trees run, and no case runs.
@@ -182,13 +182,13 @@ The folder of a part is its key `folder`: `.toolchain/docs/project.toml.md`, *[p
 `chosen_groups` stops if no group is in the named parts: `no case group is in the parts <parts>`.
 
 `--group <group>` names one group, and the option can be given more than one time. `chosen_groups` stops if a named group is not there: `no case group <group>`.
-A group can state the code that it tests: `.toolchain/docs/scope.py.md`, *The code of a group*.
+A group can state the code that it tests: `.toolchain/docs/affected_tests.py.md`, *The code of a group*.
 
 A file with no case gives no group.
 `groups_of` stops if a case:
 
 - has a key that a case does not have, or its false variant or its helper has such a key,
-- holds a step or a value of `ignore` that `allowed` of `signals.py` refuses, also in its false variant: `.toolchain/docs/signals.py.md`, *The checks*,
+- holds a step or a value of `ignore` that `allowed` of `process_signals.py` refuses, also in its false variant: `.toolchain/docs/process_signals.py.md`, *The checks*,
 - claims nothing: `<path>: the case <name> claims nothing`,
 - states `alone` or `apart` with a value that is not true or false: `<path>: the case <name> states <key> <value>, and it must be true or false`,
 - states `crash` in its false variant with a value that is not true or false: `<path>: the false variant of the case <name> states crash, and it must be true or false`,
@@ -196,7 +196,7 @@ A file with no case gives no group.
 - has no false variant: `<path>: the case <name> has no false variant`,
 - states a `process` that is no reason: `<path>: the case <name> states the process <word>, and a process is status, signal, helper, command, state, script`,
 - states the process `script` with no key `script` and no key `stdin`: `<path>: the case <name> states the process script, and it has no script and no stdin`,
-- states a call in `fail`, also in its false variant, that `failing_calls` of `fail.py` does not give: `<path>: the case <name> makes <call> fail, and [fail.calls] does not list it`,
+- states a call in `fail`, also in its false variant, that `failing_calls` of `failing_calls.py` does not give: `<path>: the case <name> makes <call> fail, and [failing_calls.calls] does not list it`,
 - states such a call whose value is the empty text: `<path>: the case <name> makes <call> fail, and <call> gives no result, so no case can make it fail`,
 - states a `hold` that `hold_checked` refuses, also in its false variant: *The hold*,
 - states `seeds` that is not a list of 1 or more whole numbers from 0 to 2^63 - 1: `<path>: the case <name> states seeds, and seeds is a list of 1 or more whole numbers from 0 to 2^63 - 1`,
@@ -227,14 +227,14 @@ A case that holds no `{port}` gets no port. In such a case, a value of `[variabl
 
 With `counted`, the command and the helper get the variable `C23_LEAKS`: the path of the folder of the case, with `.leaks` added.
 The command and its helper get the environment of `test`, with `C23_TEST=1`, the changes of `[test] env`, then the changes of the case. So the `env` of a case replaces a variable of `[test] env`.
-If the case states `fail` or `hold`, the command gets the variable `C23_FAIL`: `.toolchain/docs/fail.py.md`, *The layer*. Else `tried` removes `C23_FAIL` from the environment of the command.
+If the case states `fail` or `hold`, the command gets the variable `C23_FAIL`: `.toolchain/docs/failing_calls.py.md`, *The layer*. Else `tried` removes `C23_FAIL` from the environment of the command.
 
 A case that states `fail`, `sweep` or `hold` also gives the command `C23_FAIL_PART`, the part that `part_of_group` gives for the group of the case. With no such part, `tried` removes `C23_FAIL_PART` too.
-A case that states `fail_parts` gives the parts that it names in place of its own: `.toolchain/docs/fail.py.md`, *The layer*.
+A case that states `fail_parts` gives the parts that it names in place of its own: `.toolchain/docs/failing_calls.py.md`, *The layer*.
 `groups_of` stops if `fail_parts` is empty or names no part of the project: `<file>: the case <name> states fail_parts <names>, and each must name a part of the project`.
 With `failing`, a case that states `fail`, `sweep` or `hold` runs on the build of the run `fail`. Its folder, its `{out}` and its artifacts are those of that run.
 
-A case that states `hold` makes 1 call of 1 file wait until another call has run a number of times: `.toolchain/docs/fail.py.md`, *The hold*.
+A case that states `hold` makes 1 call of 1 file wait until another call has run a number of times: `.toolchain/docs/failing_calls.py.md`, *The hold*.
 `hold_text` gives its part of `C23_FAIL`.
 
 `tried` runs each command in the root, with a timer of `[test] timeout` seconds. For a table, the timer starts again at each answer: the time is for one row.
@@ -282,9 +282,9 @@ The key `hold` of a case is a table with exactly 5 keys:
 | Key | Value |
 | --- | --- |
 | `file` | The C file of the project, from its root, whose call waits. |
-| `call` | The function whose call waits. `[fail.calls]` lists it. |
+| `call` | The function whose call waits. `[failing_calls.calls]` lists it. |
 | `at` | The number of the call in `file` that waits, 1 or more. |
-| `until` | The function whose calls release the wait, in any file of the layer. `[fail.calls]` lists it. |
+| `until` | The function whose calls release the wait, in any file of the layer. `[failing_calls.calls]` lists it. |
 | `times` | The count of the calls of `until` that releases the wait, 1 or more. |
 
 `file`, `call` and `until` can hold variables, for example a value of the target: `docs/contributing/tests.md`, *Variables*. So 1 case can hold a different file or call on each system. `hold_checked` checks the texts after it replaces the variables.
@@ -292,7 +292,7 @@ The key `hold` of a case is a table with exactly 5 keys:
 `hold_checked` stops `test` with the file and the name of the case if:
 
 - the hold has another set of keys: `the case <name> states hold, and a hold has exactly the keys file, call, at, until and times`,
-- `call` or `until` is not listed: `the case <name> holds at <key> <function>, and [fail.calls] does not list it`,
+- `call` or `until` is not listed: `the case <name> holds at <key> <function>, and [failing_calls.calls] does not list it`,
 - `file` is not a C file of the project, or holds a space: `the case <name> holds in <file>, and the file of a hold is a C file of the project`,
 - `at` or `times` is not a count of 1 or more: `the case <name> states the hold <key> <value>, and it is a count of 1 or more`.
 
@@ -480,7 +480,7 @@ The names come from the whole project, also with `--part`. A step of a project t
 2. It sets the output folder of the target to `<build>/<run>/<target>`.
 3. It writes the changed copies of the sources, with the function `write` of the run. With `--part`, `write` gets only the named parts.
    With `uses`, `write` gets the configuration with the key `dumped`: the configuration of `needed_only` for the uses. Thus the dump phase of the run makes only the trees of the artifacts that the picked cases need.
-   `settled` of `rewrite.py` then moves into the tree only the copies that changed.
+   `settled` of `code_rewriter.py` then moves into the tree only the copies that changed.
 4. It builds the artifacts from these copies, with `made` of `build.py`.
 5. It stops if an artifact is not linked, as step 2 of *main* tells.
    Then `stale_removed` removes the old outputs: *Old outputs*. With `uses`, it keeps only the outputs that they need.
@@ -499,40 +499,40 @@ The run `fail` gives `prepared`: the configuration and the variables of step 1 o
 `measured` does these steps:
 
 1. It stops with one of these options: `--break`, `--toolchain`, `--copies` or `--rounds`.
-2. It does the steps of *A changed run*, with the run `branches` and `probed` of `branches.py`.
+2. It does the steps of *A changed run*, with the run `branches` and `probed` of `branch_coverage.py`.
 3. It writes `<build>/branches/<target>/hits.bin` with a byte 0 for each branch. The variable `C23_BRANCHES` names it.
 4. It runs each case one time, and writes its verdict.
-5. It writes the report, with `report_branches` of `branches.py`.
+5. It writes the report, with `report_branches` of `branch_coverage.py`.
 
-With `--part`, step 2 gives the named parts to `probed`, so only their files get probes: `.toolchain/docs/branches.py.md`, *The files of the named parts*.
+With `--part`, step 2 gives the named parts to `probed`, so only their files get probes: `.toolchain/docs/branch_coverage.py.md`, *The files of the named parts*.
 
-With `--group`, step 2 gives `group_filter` of `scope.py` to `probed`: `.toolchain/docs/branches.py.md`, *The files of the named groups*.
+With `--group`, step 2 gives `group_filter` of `affected_tests.py` to `probed`: `.toolchain/docs/branch_coverage.py.md`, *The files of the named groups*.
 Step 2 stops if these groups measure no file and need others, but not with `--unmeasured`. Each other run takes this option and does nothing with it, because `ci.yml` gives each gate the same line. Step 5 first writes how many files the groups measure, and how many need more groups.
 
 Step 5 then reads only the exemptions whose `path` matches a file with probes, with `scoped_exemptions`. Thus an exemption of a different part is no fault.
 The message of step 1 is `--branches runs each case one time: it takes no --break, --toolchain, --copies or --rounds`.
-`.toolchain/docs/branches.py.md` tells what the probes measure, and what the report contains.
+`.toolchain/docs/branch_coverage.py.md` tells what the probes measure, and what the report contains.
 
 ## The leaks
 
 `tallied` does these steps:
 
 1. It stops with one of these options: `--break`, `--toolchain`, `--copies`, `--rounds` or `--branches`.
-2. It does the steps of *A changed run*, with the run `leaks` and `counted` of `leaks.py`.
+2. It does the steps of *A changed run*, with the run `leaks` and `counted` of `resource_leaks.py`.
 3. It empties the folder `<build>/leaks/<target>/cases`.
 4. It runs each case one time with `counted`, and writes its verdict. Each case gets its own file of lines.
-5. It writes the report, with `report_leaks` of `leaks.py`.
+5. It writes the report, with `report_leaks` of `resource_leaks.py`.
 
 With `--part` or `--group`, step 5 reads only the exemptions whose `path` matches a file of cases of the run, with `scoped_exemptions`. Thus an exemption of a different part is no fault.
 The message of step 1 is `--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches`.
-`.toolchain/docs/leaks.py.md` tells what the run counts, and what the report contains.
+`.toolchain/docs/resource_leaks.py.md` tells what the run counts, and what the report contains.
 
 The pass says where its time goes, with `Phases` of `shared.py`. Each phase has its own line, in this order:
 
 - `the leaks pass: the preparation took <seconds> s`: `build.ready`. It fetches the sources, which can download, and takes the dependencies, which can run the make of a dependency.
 - `the leaks pass: the trees took <seconds> s`: the syntax trees of `counted`.
 - `the leaks pass: the rewrite took <seconds> s`: the copies and the counts of `counted`.
-- `the leaks pass: the build of the counted tree took <seconds> s`: `rewrite.settled` and `build.made`.
+- `the leaks pass: the build of the counted tree took <seconds> s`: `code_rewriter.settled` and `build.made`.
 - `the leaks pass: the cases took <seconds> s`: the read and the choice of the groups (`groups_of` and `chosen_groups`) of *A changed run*, then the steps 3 and 4 of this list.
 - `the leaks pass: the report took <seconds> s`: step 5 of this list. The line comes also when the report stops the run.
 
@@ -581,7 +581,7 @@ A use is a resource of the machine that 2 runs must not share at the same time, 
 `[test] uses` of `.toolchain/project.toml` maps the name of each use to patterns of paths of the code.
 A group has a use when it tests a file that a pattern of the use matches.
 A group of the whole with no `code` has each use.
-The rule of a tested file is the rule of `tests` of `scope.py`: `.toolchain/docs/scope.py.md`, *The code of a group*.
+The rule of a tested file is the rule of `tests` of `affected_tests.py`: `.toolchain/docs/affected_tests.py.md`, *The code of a group*.
 
 Before each case, `test` takes the lock of each use of its group, in the order of the names. It gives them back after the case. `locks.py` holds the locks: `.toolchain/docs/locks.py.md`.
 Thus the runs of 2 clones on 1 machine go on at the same time. Only the cases of the groups that share a use take turns.

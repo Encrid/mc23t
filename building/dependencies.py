@@ -4,9 +4,9 @@
 import re
 
 from core.files import sha256
-from core.programs import run
 from core.report import die
-from core.values import expand, expanded, located
+from core.tool_commands import run
+from core.variables import expand, expanded, located
 
 DIGEST = re.compile(r'[0-9a-f]{64}')
 

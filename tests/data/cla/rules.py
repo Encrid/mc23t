@@ -15,7 +15,7 @@ import toolset
 MASK = (1 << 64) - 1
 NAMES = ('ann', 'bob', 'cy', 'dee')
 SENTENCE = 'I have read cla.md and I sign it.'
-USAGE = 'usage: cla.py --decide <author> <signed> [<by> <said>]'
+USAGE = 'usage: contributor_agreement.py --decide <author> <signed> [<by> <said>]'
 CUTS = {'no-signed': ('if author in signed:', 'if False:'),
         'no-by': ('by == author and ', ''),
         'no-strip': ('said.strip() == SENTENCE', 'said == SENTENCE'),
@@ -47,7 +47,7 @@ def wanted(author, signed, by, text):
 
 def ran(tool, argv):
     out, err, old = io.StringIO(), io.StringIO(), sys.argv
-    sys.argv = ['cla.py', '--decide'] + argv
+    sys.argv = ['contributor_agreement.py', '--decide'] + argv
     status = 0
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -97,7 +97,7 @@ def decided(tool, author, signed, by, text):
 def refused(tool, count):
     argv = list(NAMES[:count]) + ['x'] * max(0, count - len(NAMES))
     status, out, err = ran(tool, argv)
-    if status == 0 or out or err.strip() != 'cla.py: ' + USAGE:
+    if status == 0 or out or err.strip() != 'contributor_agreement.py: ' + USAGE:
         return ['%d values give status %s, the output %r and the error %r, not the usage' % (count, status, out, err)]
     return []
 
@@ -150,7 +150,7 @@ def main():
         if mode in CUTS:
             old, new = CUTS[mode]
             if old not in text:
-                print('the cut %s finds no text of cla.py to change' % mode)
+                print('the cut %s finds no text of contributor_agreement.py to change' % mode)
             text = text.replace(old, new)
         checked(finder.loaded('cla', text), seeds)
         print('row %d done' % number, flush=True)

@@ -25,7 +25,7 @@ It is the same in each project, and a project does not change it.
 | `keep` | The files of the archive that `fetch --llvm` unpacks, as paths inside its top folder: `clang`, `clang-tidy`, and the files and libraries of clang. |
 | `archives.<target>` | For a machine of the target: the `file` of the archive and its `sha256` digest. Only `x86_64-linux-gnu` and `x86_64-windows-gnu` have one. |
 
-`analyze.py` and `test --sanitize` use LLVM: `.toolchain/docs/analyze.py.md`.
+`clang_tidy.py` and `test --sanitize` use LLVM: `.toolchain/docs/clang_tidy.py.md`.
 
 ## [fetch]
 
@@ -60,8 +60,8 @@ It is the same in each project, and a project does not change it.
 
 ## The jobs
 
-`jobs` limits the jobs that run at the same time: the steps of `zig build`, and the syntax trees of `rewrite.py`.
-`build.py` gives it to `zig build` as `-j<jobs>`: `.toolchain/docs/build.py.md`, *The graph*. `each` of `rewrite.py` runs that many trees at the same time.
+`jobs` limits the jobs that run at the same time: the steps of `zig build`, and the syntax trees of `code_rewriter.py`.
+`build.py` gives it to `zig build` as `-j<jobs>`: `.toolchain/docs/build.py.md`, *The graph*. `each` of `code_rewriter.py` runs that many trees at the same time.
 
 The tools use the least of 3 counts, and at least 1 job.
 The 3 counts are `jobs`, the processors of the machine, and the free memory divided by `[build] job_memory`.
@@ -71,7 +71,7 @@ The default of `job_memory` is the largest compile that a run measured, 1.36 GB,
 With no measure of the memory, the tools use the least of `jobs` and of the count of processors.
 If `jobs` is not a whole number above 0, the tools stop: `[variables] jobs is <jobs>, and it must be a whole number above 0`.
 
-The default 8 is the limit that `rewrite.py` had before the setting, so a machine with 8 processors or fewer runs as before.
+The default 8 is the limit that `code_rewriter.py` had before the setting, so a machine with 8 processors or fewer runs as before.
 Without `-j`, `zig build` runs a step on each processor. On a machine with more than 8 processors, the default runs fewer steps.
 The copies of a case are no jobs: `[test] copies` gives their count, since the copies must run at the same time.
 
@@ -127,10 +127,10 @@ A kind can also have these keys:
 | Key | Value |
 | --- | --- |
 | `flags` | The flags that the kind adds to `{flags}` of each artifact of the kind. |
-| `dump` | The command that gives the syntax tree of one source of the kind. With no `dump`, the kind uses `[rewrite] dump`. |
-| `probed` | The flags and the files of `{probed}`, only when the kind builds the tree of a run of `rewrite.py`: `.toolchain/docs/rewrite.py.md`. In each other build, `{probed}` is empty. They can name `{tree}`, the folder of that tree. A step that links names `{probed}`, so a step that compiles 1 source does not get a second file. The syntax tree does not get them. |
+| `dump` | The command that gives the syntax tree of one source of the kind. With no `dump`, the kind uses `[code_rewriter] dump`. |
+| `probed` | The flags and the files of `{probed}`, only when the kind builds the tree of a run of `code_rewriter.py`: `.toolchain/docs/code_rewriter.py.md`. In each other build, `{probed}` is empty. They can name `{tree}`, the folder of that tree. A step that links names `{probed}`, so a step that compiles 1 source does not get a second file. The syntax tree does not get them. |
 
-## [rewrite]
+## [code_rewriter]
 
 `dump` is the command that gives the syntax tree of one source as JSON, for a changed copy of the code.
 It has the variables of the kinds, and `{source}`, the path of the source.
@@ -138,7 +138,7 @@ Thus `{flags}` gives it the flags that the kind adds, for example the folders of
 
 It does not report a flag that it does not use, since it compiles nothing.
 Its `-o` names a file in the folder `obj`. Without it, zig would leave an empty `a.out` in the root of the project.
-`.toolchain/docs/rewrite.py.md` tells how the tree is used.
+`.toolchain/docs/code_rewriter.py.md` tells how the tree is used.
 
 ## [style]
 
@@ -161,9 +161,9 @@ These keys are the limits of the style of the code. The check of the style reads
 | `columns` | The maximum number of columns in a line: P2. |
 | `lines` | The maximum number of lines of a function: P3. |
 
-## [prose]
+## [simplified_english]
 
-These keys are the tags and the limits of the documents. The check of the documents, `checks/documents/prose.py`, reads them.
+These keys are the tags and the limits of the documents. The check of the documents, `checks/documents/simplified_english.py`, reads them.
 
 | Key | Value |
 | --- | --- |
@@ -173,28 +173,28 @@ These keys are the tags and the limits of the documents. The check of the docume
 | `paragraph` | The maximum number of sentences in a paragraph, in an item of a list and in a cell of a table. |
 | `description` | The maximum number of characters in the description of the readme. Standard Readme asks for fewer than 120. |
 
-## [repeats]
+## [repeated_text]
 
 | Key | Value |
 | --- | --- |
-| `words` | The minimum number of words of a passage that `checks/documents/repeats.py` reports. |
+| `words` | The minimum number of words of a passage that `checks/documents/repeated_text.py` reports. |
 
 ## [branches]
 
 | Key | Value |
 | --- | --- |
-| `work` | The branch that each pull request goes into: `dev`. `check.py`, `commits.py` and `scope.py` compare a change with it. |
-| `release` | The branch of the releases: `main`. A pull request into it runs the groups of the whole: `.toolchain/docs/scope.py.md`. |
+| `work` | The branch that each pull request goes into: `dev`. `check.py`, `commit_messages.py` and `affected_tests.py` compare a change with it. |
+| `release` | The branch of the releases: `main`. A pull request into it runs the groups of the whole: `.toolchain/docs/affected_tests.py.md`. |
 
 `docs/contributing/pull_request.md`, *The branches* tells the flow. A project that names its branches in a different way changes these values in its copy.
 
-## [commits]
+## [commit_messages]
 
 | Key | Value |
 | --- | --- |
-| `types` | The types that the line of a commit can have, for `checks/project/commits.py`. |
+| `types` | The types that the line of a commit can have, for `checks/project/commit_messages.py`. |
 | `words` | The maximum number of words in the description of a commit. |
 | `verbs` | The verbs that can start the description of a commit, in their base form. |
 | `headings` | The headings that the description of a pull request has, in this order. |
-| `attribution` | The texts that no line of the description of a pull request starts with, for example `Co-Authored-By`: `.toolchain/docs/commits.py.md`, *Lines of attribution*. |
+| `attribution` | The texts that no line of the description of a pull request starts with, for example `Co-Authored-By`: `.toolchain/docs/commit_messages.py.md`, *Lines of attribution*. |
 | `attribution_anywhere` | The texts that no line of the description of a pull request holds, for example `noreply@anthropic.com`. |

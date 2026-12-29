@@ -14,8 +14,8 @@ MASK = (1 << 64) - 1
 NEW = chr(10)
 OPTIONS = ('--debug', '--branches', '--leaks', '--break --masks all', '--build', '--sanitize', '--toolchain')
 STOPS = ('"$BASE..$HEAD"', '${{ matrix.target }}', '"$TAG"', '$groups')
-UNGATED = ('project.py fetch', 'project.py fetch --llvm', 'project.py scope --changed x',
-           'project.py join --out assets', 'project.py repository')
+UNGATED = ('project.py fetch', 'project.py fetch --llvm', 'project.py affected_tests --changed x',
+           'project.py join --out assets', 'project.py github_settings')
 NAMES = ('test', 'debug', 'break', 'branches', 'leaks')
 TARGETS = ('x86_64-linux-gnu', 'aarch64-macos', 'x86_64-windows-gnu')
 CUTS = {'no-order': ('return tuple(sorted(command.split()))', 'return tuple(command.split())'),
@@ -56,7 +56,7 @@ def shuffled(draw, items):
 
 def command(draw):
     if next(draw) % 6 == 0:
-        return ['project.py', 'analyze']
+        return ['project.py', 'clang_tidy']
     if next(draw) % 6 == 0:
         return [pick(draw, ('tests/twin/lock.py', 'tools/reference.py'))] + ['.', '--other'][:next(draw) % 3]
     verb = pick(draw, ('check', 'test', 'test', 'pack'))
@@ -123,7 +123,7 @@ def made(draw):
         words = command(draw)
         if not any(sorted(words) == sorted(one) for one in gated):
             gated.append(words)
-    kinds |= {'tool'} if ['project.py', 'analyze'] in gated else set()
+    kinds |= {'tool'} if ['project.py', 'clang_tidy'] in gated else set()
     kinds |= {'own'} if any(words[0].startswith('t') for words in gated) else set()
     count = 1 + next(draw) % 2
     texts = [workflow(draw, gated[at::count], kinds) for at in range(count)]
@@ -241,7 +241,7 @@ def main():
         if mode in CUTS:
             old, new = CUTS[mode]
             if old not in text:
-                print('the cut %s finds no text of workflows.py to change' % mode)
+                print('the cut %s finds no text of github_workflows.py to change' % mode)
             text = text.replace(old, new)
         space = finder.loaded('workflows', text)
         checked(space['gate_faults'], seeds)

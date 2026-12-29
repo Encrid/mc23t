@@ -106,7 +106,7 @@ def main():
         if mode in CUTS:
             old, new = CUTS[mode]
             if text.count(old) != 1:
-                print('the cut %s finds no text of watch.py to change' % mode)
+                print('the cut %s finds no text of time_limits.py to change' % mode)
             text = text.replace(old, new)
         space = finder.loaded('watch', text)
         space['CUT'] = mode in CUTS

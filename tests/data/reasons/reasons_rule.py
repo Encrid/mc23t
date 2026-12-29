@@ -324,7 +324,7 @@ def table_text(draw, stated, inline):
 
 def files_of(draw, step, numbers, support):
     files = {PROJECT: HEAD, MORE: '# %d\n' % step, OLD: '# %d\n' % step,
-             rules.pick(draw, ('checks/project/reasons.py', '.toolchain/tools/reasons.py')): ''.join('%s\n' % name for name in support)}
+             rules.pick(draw, ('checks/project/handwritten_tests.py', '.toolchain/tools/reasons.py')): ''.join('%s\n' % name for name in support)}
     name = rules.pick(draw, (PROJECT, MORE, OLD))
     files[name] += table_text(draw, {key: one for key, one in numbers.items() if one}, name != PROJECT and next(draw) % 2)
     for one in (PROJECT, MORE, OLD):
@@ -390,7 +390,7 @@ def history(draw, work):
 
 def said_by(tool, *words):
     out, old = io.StringIO(), sys.argv
-    sys.argv = ['reasons.py', *map(str, words)]
+    sys.argv = ['handwritten_tests.py', *map(str, words)]
     try:
         with contextlib.redirect_stdout(out):
             tool.main()

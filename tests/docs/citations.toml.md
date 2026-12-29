@@ -1,6 +1,6 @@
 # tests/cases/citations.toml
 
-The group `citations` checks `checks/documents/citations.py`.
+The group `citations` checks `checks/documents/document_links.py`.
 
 The case is a rule case and a table: `tests/data/citations/citations_rule.py <root> <seeds> <case>`. Its frame is `tests/data/shared/checks.py`: *The frame*.
 
@@ -10,8 +10,8 @@ For each seed, the program makes 24 projects. A project has up to 6 documents, a
 The program draws the headings of each document first. Then it writes the text of a document from pieces: a path, a citation, a reference, or a text that is none of them.
 A piece can continue on the next line, and more than 1 piece can be on a line. Between the pieces, some documents have a fenced block with a heading, a path and a reference.
 
-The generator knows the line and the fault of each piece, so it needs no expression of `citations.py`.
-The rule: `citations.py` writes exactly these faults, in the order of the documents and of their lines. With no fault, it writes the count of the documents.
+The generator knows the line and the fault of each piece, so it needs no expression of `document_links.py`.
+The rule: `document_links.py` writes exactly these faults, in the order of the documents and of their lines. With no fault, it writes the count of the documents.
 
 ## The frame
 
@@ -57,4 +57,4 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part.
 | `no-order` | The faults of a document are in the order of the checks. |
 | `turned` | The documents are in the opposite order. |
 | `tests-too` | The documents of `tests` are read. |
-| `not-in-check` | `check` does not run `citations.py`. |
+| `not-in-check` | `check` does not run `document_links.py`. |

@@ -1,11 +1,11 @@
 # building/build.py
 
-The parts of `build.py` are `building/make.py`, `building/shape.py` and `building/pack.py`. This page tells the functions of all 4 files.
+The parts of `build.py` are `building/build_steps.py`, `building/step_inputs.py` and `building/pack.py`. This page tells the functions of all 4 files.
 
 `build.py` builds the artifacts of the project into the scratch folder, and lists them in `package.txt`.
 It then composes the deliverable into the folder `dist`.
 With `--pack`, it also puts the deliverable into a zip file. With `--join`, it joins the zips of the targets of a part.
-`test.py` uses its functions `build`, `prepared`, `ready`, `made` and `parts_config`. `rewrite.py` uses `artifacts` and `planned`.
+`test.py` uses its functions `build`, `prepared`, `ready`, `made` and `parts_config`. `code_rewriter.py` uses `artifacts` and `planned`.
 
 ## Functions
 
@@ -27,7 +27,7 @@ With `--pack`, it also puts the deliverable into a zip file. With `--join`, it j
 | `specified(config, values, artifact, tree)` | Writes the spec of one artifact for the graph, and gives its path and its values. |
 | `arg(kind, value, prefix)` | Gives one argument of a step of the graph: `.toolchain/docs/graph.zig.md`. |
 | `changed_in(root, tree, memo)` | Gives each file of the tree with other bytes than the project, or with no file in the project: *The key of a compile*. |
-| `reach(root, source, flags, memo)` | Gives each file that a source includes with these flags, or `None` when the scan cannot tell, also when `unscannable` of `scan.py` is true. |
+| `reach(root, source, flags, memo)` | Gives each file that a source includes with these flags, or `None` when the scan cannot tell, also when `unscannable` of `included_files.py` is true. |
 | `shaped(mine, number, memo)` | Gives the path, the `-I` folders and the `-D` flags of the compile of one source: *The key of a compile*. |
 | `object_names(sources)` | Gives the name of the object of each source: its file name, and its number too when 2 sources have 1 name. |
 | `marked(item, source, name)` | Gives the argument of the graph for one item of the step `each`: the source, `{object}`, `{deps}`, or a text. |
@@ -141,7 +141,7 @@ A file of `link` or of `shipped_archives` that a different artifact of the build
 zig hashes the content of each input. A step whose command and inputs did not change does not run again: zig gives its output from its cache.
 
 In each step of 2, `project.py` is an input of the kind `file`. Each module of `own_modules` is an input of the kind `input`.
-`build.py` imports `scan.py`, and not `rewrite.py` or `locks.py`. Thus a change of the tree cache builds no artifact again.
+`build.py` imports `included_files.py`, and not `code_rewriter.py` or `locks.py`. Thus a change of the tree cache builds no artifact again.
 
 Each file of `named_files` for the steps that `build_one` does is an input of the kind `input` too. So is each module of `reached_modules` of each such file that ends in `.py`, but no module in `{out}`.
 Thus a step of 2 runs again, also with a kept local cache of zig, when one of these files changes.
@@ -176,12 +176,12 @@ The content of an input only tells if a step of the same key is still good. So 2
 `shaped` gives each compile the command that the clean build of the file has, when the file reads nothing that differs:
 
 - A `-D` of `defines` goes only to a source that names its macro in the files that it includes, or can make it with `##`.
-  `reach` finds these files with `reached` of `scan.py`, and `macro_used` of `scan.py` reads the names.
+  `reach` finds these files with `reached` of `included_files.py`, and `macro_used` of `included_files.py` reads the names.
   `reach` gets the `-D` flags of `defines` too, so a `-D` of the macro of an `#include` keeps the whole command.
-  `.toolchain/docs/scan.py.md`, *The scan*, tells both.
+  `.toolchain/docs/included_files.py.md`, *The scan*, tells both.
   Thus a variant compiles again only the files that read its `-D`, and a module of 1 shared file compiles that file 1 time.
-- `system_read` of `scan.py` keeps each `-D` that a header of zig can read, for example `NDEBUG`, `UNICODE` or `NOMINMAX`.
-  The scan does not read such headers: `.toolchain/docs/scan.py.md`, *The headers of zig*.
+- `system_read` of `included_files.py` keeps each `-D` that a header of zig can read, for example `NDEBUG`, `UNICODE` or `NOMINMAX`.
+  The scan does not read such headers: `.toolchain/docs/included_files.py.md`, *The headers of zig*.
   Thus the `-D` of a common macro, for example `DEBUG`, goes to each source when these headers name it too.
 - In a tree, a source compiles from the project, with its folders, when each file that it includes has the same bytes there.
   `changed_in` finds each file of the tree with other bytes, or with no file in the project.
@@ -215,7 +215,7 @@ A file of `link` that a different artifact of the build makes counts as there.
 
 With a tree, step 4 changes each path that is in `src` or in `include`, for the sources and the folders of `include`.
 It gives the copy of the path in the tree.
-`test --branches` builds so, from the copy with the probes: `.toolchain/docs/branches.py.md`.
+`test --branches` builds so, from the copy with the probes: `.toolchain/docs/branch_coverage.py.md`.
 
 An artifact with a `target` stays in the output folder of the build.
 Thus a build for one target can make a file for a different target, for example a library for each system.
@@ -228,7 +228,7 @@ The message is `<file> is not there, and <name> is linked with it`.
 An artifact that is not linked gives no file. `graphed` writes `compiled, not linked: <name>: <file> is not there` for it.
 
 Before it builds, `made` stops if 2 artifacts make the same file: `the artifacts <name> of <part>, ... make the same file <path>`.
-It allows 2 artifacts of 2 parts to make the same file only when neither is a test artifact. Each part is packed apart, so each package holds its own file, for example `leaks.toml`.
+It allows 2 artifacts of 2 parts to make the same file only when neither is a test artifact. Each part is packed apart, so each package holds its own file, for example `resource_leaks.toml`.
 
 ## The inputs
 
@@ -243,7 +243,7 @@ A path such as `{out}/cuts/x.h` in a define or in `-include` is not an input, so
 Give such a header in `inputs`, and its name in `-include`, for example `flags = ["-include", "cut.h"]`.
 Then each step that has `{flags}` needs `{inputs}` too, for example a link step that compiles a source of a tree.
 
-A forced header comes from a flag that starts with `-include` or `-imacros`, `FORCED` of `scan.py`.
+A forced header comes from a flag that starts with `-include` or `-imacros`, `FORCED` of `included_files.py`.
 It also comes from a flag `--include` or `--imacros`, `FORCED_LONG`, alone or with `=`.
 Such a flag can be in the `flags` of the artifact or of its kind.
 Thus `-include cut.h`, `-includecut.h`, `--include=cut.h` and `--imacros cut.h` are each such a flag.
@@ -431,7 +431,7 @@ Thus a part can link a library of a part that it uses, also when the file of the
 
 ## The join
 
-The release of a part puts the zips of all the targets into one zip: `.toolchain/docs/workflows.py.md`, *The release*.
+The release of a part puts the zips of all the targets into one zip: `.toolchain/docs/github_workflows.py.md`, *The release*.
 `join` does these steps for each part of `--part`:
 
 1. It reads the configuration, and makes the variables for the target of this machine, with no zig.

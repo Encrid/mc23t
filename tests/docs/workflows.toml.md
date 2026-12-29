@@ -1,12 +1,12 @@
 # tests/cases/workflows.toml
 
-The group `workflows` checks `checks/project/workflows.py`.
+The group `workflows` checks `checks/project/github_workflows.py`.
 The first case checks the workflows of the template.
 The next cases write a small project into `{case}/p` with `files`: `.toolchain/project.toml` and one workflow.
 
 | Case | Claim | False variant |
 | --- | --- | --- |
-| the workflows of the template | `workflows.py` finds no fault in the 6 workflows of the template: `no fault in 6 workflows`. | A project whose `ci.yml` lacks the target `aarch64-windows-gnu`. |
+| the workflows of the template | `github_workflows.py` finds no fault in the 6 workflows of the template: `no fault in 6 workflows`. | A project whose `ci.yml` lacks the target `aarch64-windows-gnu`. |
 | a target that a workflow does not build | A `ci.yml` with 4 targets: `.github/workflows/ci.yml: the matrix does not build aarch64-windows-gnu`. | The same file with the 5 targets. |
 | a name that is not a target | A `ci.yml` with the 5 targets and `riscv64-linux-gnu`: `.github/workflows/ci.yml: riscv64-linux-gnu is not a target of the project`. | The 5 targets only. |
 | a workflow with no matrix | A `cla.yml` with no line `- target:` makes no fault. | The file gets the line `- target: x86_64-linux-gnu`, so its matrix lacks 4 targets. |
@@ -27,7 +27,7 @@ Each seed makes 64 workflows of 1 to 3 targets, with 1 to 5 gates. The gates of 
 | a command ends before its first word with a variable or a placeholder | `no-stop` |
 | a command named after the section of the full gate is not in it | `whole-doc` |
 | a command named outside the section of the full gate is not in it | `no-section` |
-| analyze.py is a command of the full gate | `no-tool` |
+| clang_tidy.py is a command of the full gate | `no-tool` |
 | a script of the project is a command of the full gate | `no-own` |
 | only check, test and pack of project.py are commands of the full gate | `all-verbs` |
 | a gate that no job of a target runs is a fault | `no-lost` |

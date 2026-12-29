@@ -1,5 +1,5 @@
 [[case]]
-name = "for each generated author, record and comment, cla.py --decide gives the decision of the rule, and each other count of values its usage text"
+name = "for each generated author, record and comment, contributor_agreement.py --decide gives the decision of the rule, and each other count of values its usage text"
 run = ["{python}", "{root}/tests/data/cla/rules.py", "{root}", "{seeds}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
 claims = { status = 0, inputs = true }
@@ -41,7 +41,7 @@ claims = { status = 0, line = ["no open pull request has this commit"], lacks = 
 false = { run = ["{python}", "{root}/tests/data/cla/api.py", "run_one.json", "run.json", "{root}/project.py"] }
 
 [[case]]
-name = "cla.py refuses what it cannot take"
+name = "contributor_agreement.py refuses what it cannot take"
 kind = "message"
 run = ["{python}", "{root}/tests/data/refusals/refusals.py", "{root}", "{case}", "cla"]
 claims = { status = 0 }

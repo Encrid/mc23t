@@ -123,7 +123,7 @@ rows = [
 ]
 
 [[case]]
-name = "rewrite.py refuses what it cannot take"
+name = "code_rewriter.py refuses what it cannot take"
 kind = "message"
 run = ["{python}", "{root}/tests/data/refusals/refusals.py", "{root}", "{case}", "rewrite"]
 claims = { status = 0 }

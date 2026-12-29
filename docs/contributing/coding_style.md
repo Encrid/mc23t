@@ -23,7 +23,7 @@ Do not track a file that a build makes, for example a file `.o`, `.a`, `.so`, `.
 Do not track a temporary file, for example `a.out`, a file `.d`, or a name that ends with `~`.
 A build puts its files into `build`, which git ignores.
 
-The check needs the files that `.toolchain/docs/layout.py.md` names, and refuses a file that its table does not allow.
+The check needs the files that `.toolchain/docs/project_layout.py.md` names, and refuses a file that its table does not allow.
 For example, the repository needs `readme.md`, `cla.md`, the guides of `docs/contributing` and `project.py`.
 The configuration gives each key in one file only: `toolchain.toml`, `.toolchain/project.toml` or a file of `.toolchain/config`.
 Two artifacts do not make the same file. Only 2 artifacts of 2 parts can, if neither is a test artifact.
@@ -923,7 +923,7 @@ why = "The table of the grammar is one long function."
 ```
 
 `rule` is the rule, `path` is the path of the file, and `why` is the reason. Each exception needs the 3 keys.
-For a fault of `clang-tidy`, `rule` is the name of its check, for example `clang-analyzer-core.NullDereference`: `.toolchain/docs/analyze.py.md`.
+For a fault of `clang-tidy`, `rule` is the name of its check, for example `clang-analyzer-core.NullDereference`: `.toolchain/docs/clang_tidy.py.md`.
 `path` can contain `*`. In `[[style.exception]]`, it can end with `:` and the name of a function.
 
 The check refuses an exception that excuses no fault. Thus no exception stays after its reason or its file goes.

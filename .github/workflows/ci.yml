@@ -86,7 +86,7 @@ jobs:
           GATES: ${{ matrix.gates }}
         run: |
           git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
-          groups=$(python project.py scope --changed "$RUNNER_TEMP/changed.txt" --into "$INTO")
+          groups=$(python project.py affected_tests --changed "$RUNNER_TEMP/changed.txt" --into "$INTO")
           if [ -z "$groups" ]; then
             echo "no case group tests this change"
           else
@@ -161,7 +161,7 @@ jobs:
       - name: LLVM
         run: python project.py fetch --llvm
       - name: Analyze
-        run: python project.py analyze
+        run: python project.py clang_tidy
       - name: Sanitize
         run: python project.py test --sanitize
   check:
@@ -187,4 +187,4 @@ jobs:
       - name: Repository
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python project.py repository
+        run: python project.py github_settings

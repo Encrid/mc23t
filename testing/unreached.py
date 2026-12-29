@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-from core import exceptions
+from core import check_exceptions
 from core.report import die
-from testing import unprobed
-from testing.branches import DECIDES, SIDES, parts
+from testing import unmeasured_files
+from testing.branch_coverage import DECIDES, SIDES, parts
 
 UNREACHED = {'true': 'no case makes this condition true',
             'false': 'no case makes this condition false',
@@ -42,17 +42,17 @@ MACRO = 'is in a macro, and is not measured'
 
 def sided(side, said):
     return UNREACHED.get(side) == said or (side == 'macro' and said.endswith(MACRO)) \
-        or (side == 'file' and said == unprobed.SAYS)
+        or (side == 'file' and said == unmeasured_files.SAYS)
 
 
 def matched(entry, system, name, line, col, said):
     whole = entry.get('side') in ('macro', 'file') and 'line' not in entry and 'col' not in entry
     return ((whole or (entry.get('line') == line and entry.get('col') == col)) and sided(entry.get('side'), said)
-            and exceptions.is_path(entry, name) and exceptions.is_system(entry, system))
+            and check_exceptions.is_path(entry, name) and check_exceptions.is_system(entry, system))
 
 
 def excused(listed, system, *fault):
-    return any(exceptions.used(entry) for entry in listed if matched(entry, system, *fault))
+    return any(check_exceptions.used(entry) for entry in listed if matched(entry, system, *fault))
 
 
 def unreached_of(probes, hits):
@@ -80,7 +80,7 @@ def said_first(gaps, named):
         print('%s:%d:%d: the build decides this condition, so it has no probe' % spot)
     if decided:
         print('branches: conditions with no probe, because the build decides them: %d' % len(decided))
-    unprobed.tell(gaps)
+    unmeasured_files.tell(gaps)
 
 
 def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
@@ -89,24 +89,25 @@ def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
     if cut:
         print('branches: branches left out, because the shipped build turns their cut off: %d' % cut)
     total = len(every)
-    gapped = [(name, row['line'], row['col'], unprobed.SAYS if row['kind'] == unprobed.UNPROBED
+    gapped = [(name, row['line'], row['col'], unmeasured_files.SAYS if row['kind'] == unmeasured_files.UNPROBED
                else 'this %s %s' % (row['kind'], MACRO))
-              for name, rows in gaps.items() for row in rows if row['kind'] not in (DECIDES, unprobed.ELSEWHERE)]
-    listed, wrong = exceptions.listed(excepted, 'branches', ('branches',))
+              for name, rows in gaps.items() for row in rows
+              if row['kind'] not in (DECIDES, unmeasured_files.ELSEWHERE)]
+    listed, wrong = check_exceptions.listed(excepted, 'branch_coverage')
     missed = [fault for fault in unreached if not excused(listed, system, *fault)]
     macros = [fault for fault in gapped if not excused(listed, system, *fault)]
     exempt = len(unreached) - len(missed) + len(gapped) - len(macros)
     for entry in listed:
         if entry.get('may_reach') and any(matched(entry, system, *one) for one in every):
-            exceptions.used(entry)
-    stale = wrong + exceptions.stale(listed, system)
+            check_exceptions.used(entry)
+    stale = wrong + check_exceptions.stale(listed, system)
     for fault in sorted(missed + macros):
-        print('%s: %s' % (fault[0], fault[3]) if fault[3] == unprobed.SAYS else '%s:%d:%d: %s' % fault)
+        print('%s: %s' % (fault[0], fault[3]) if fault[3] == unmeasured_files.SAYS else '%s:%d:%d: %s' % fault)
     for fault in stale:
         print(fault)
     print('branches: %d branches, %d reached%s'
           % (total, total - len(unreached), ', %d exempt' % exempt if exempt else ''))
     if missed or macros or stale:
-        whole = sum(fault[3] == unprobed.SAYS for fault in macros)
+        whole = sum(fault[3] == unmeasured_files.SAYS for fault in macros)
         die('branches not reached: %d; branches not measured: %d%s' % (
             len(missed), len(macros) - whole, '; files with no probe: %d' % whole if whole else ''))

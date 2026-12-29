@@ -8,7 +8,7 @@ import re
 import subprocess
 import threading
 
-from core.places import WAIT
+from core.folders import WAIT
 from core.report import die
 
 

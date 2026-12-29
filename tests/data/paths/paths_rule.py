@@ -275,7 +275,7 @@ def project(draw, number):
 
 def judged(tool, root, want):
     tool._of('shared')._here('repository', lambda root: False)
-    out, sys.argv = io.StringIO(), ['paths.py', '--root', str(root)]
+    out, sys.argv = io.StringIO(), ['machine_paths.py', '--root', str(root)]
     with contextlib.redirect_stdout(out):
         verdict, said = rules.stopped(tool.main)
     got = (verdict, str(said), out.getvalue().splitlines())
@@ -290,7 +290,7 @@ def run_mode(tool, check, made):
     for seed, projects in made:
         digests.at(seed)
         found = [line for root, one in projects for line in judged(tool, root, one[1])]
-        found += ['check runs paths.py %d times' % check.TOOLS.count('paths')] * (check.TOOLS.count('paths') != 1)
+        found += ['check runs machine_paths.py %d times' % check.TOOLS.count('paths')] * (check.TOOLS.count('paths') != 1)
         for line in found[:3]:
             print('seed %d: %s' % (seed, line))
         failed += bool(found)

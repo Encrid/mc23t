@@ -1,9 +1,9 @@
 # tests/cases/cuts.toml
 
-The group `cuts` checks the branches that `--branches` leaves out because of a cut: `.toolchain/docs/cuts.py.md`.
+The group `cuts` checks the branches that `--branches` leaves out because of a cut: `.toolchain/docs/fault_switches.py.md`.
 Its case is a table. It runs `cut_rule.py` of `tests/data/cuts`, and the program answers each row.
 
-The program writes a project with 2 headers of variables and 1 source. Only `src/named.h` is a file of `[branches] cuts`.
+The program writes a project with 2 headers of variables and 1 source. Only `src/named.h` is a file of `[branch_coverage] cuts`.
 It reads the syntax trees of clang for the shipped build and for the test build, and gives them to `probed` and `report_branches`.
 No case runs, so the report gives each branch that it does not leave out.
 For each condition of the source and each side, the program writes `<condition> <side>: reported` or `<condition> <side>: left out`.
@@ -22,7 +22,7 @@ For each condition of the source and each side, the program writes `<condition> 
 | code behind a cut that a label enters is reported | `entered true: reported`, `entered false: reported`. | `labels` sees no label. |
 | code that only 1 build has behind a cut is reported | `shared true: reported`, `shared false: reported`. | `each` leaves out what 1 of the 2 builds cannot reach. |
 | the run gives the number of the branches that it leaves out | `branches: branches left out, because the shipped build turns their cut off: 27`. | `uncounted` writes no number. |
-| a named file of cuts that is not there stops the run | `[branches] cuts names no file: src/gone.h`. | `kept`. The row itself runs `missing`. |
+| a named file of cuts that is not there stops the run | `[branch_coverage] cuts names no file: src/gone.h`. | `kept`. The row itself runs `missing`. |
 | code after a cut that a case enters is reported | `after true: reported`, `after false: reported`. | `cases` sees no `case`. |
 | the step of a loop whose body a label enters is reported | `step true: reported`, `step false: reported`. | `steps` keeps the step of such a loop apart from its body. |
 | the body of a while of a cut is left out | `looped true: left out`, `looped false: left out`. | `loops` finds no code in a `while`. |

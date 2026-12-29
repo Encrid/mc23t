@@ -23,21 +23,21 @@ import guard
 import toolset
 
 # The rule of the key of a tree. For drawn pairs of dump commands, the compiler is the oracle: zig cc -E of the
-# 2 commands, with the line markers that the tree reads. kept_tree of rewrite.py keeps the tree of the first job, and
+# 2 commands, with the line markers that the tree reads. kept_tree of code_rewriter.py keeps the tree of the first job, and
 # serves the second job: the rule cuts only the dump, which gives the oracle text. The safety claim: the tree that
 # kept_tree serves for the second job has the text of the second job. A tree that is dumped again for the same text
 # is a cost, not a fault: the rule counts it.
-# kept_tree also keeps 2 promises of rewrite.py.md. It serves the kept tree when only a -D or -U that no file names,
+# kept_tree also keeps 2 promises of code_rewriter.py.md. It serves the kept tree when only a -D or -U that no file names,
 # a -D that no paste can make, a flag of the code only, a -fPIC flag whose macro no file names, the order of folders
 # with no name of 2 files, a new folder with no clash, or a file that no job reads changes. It dumps again when
-# rewrite.py changes.
+# code_rewriter.py changes.
 # Each pair changes 1 thing, of 1 kind. A kind with 2 edges draws each edge: a change that the text shows, and a
 # change that it does not. The rule counts its reach: for each kind, the pairs with the same and with other text.
 # Each edge that names a text must reach it.
-# The rows share the drawn pairs and the texts of zig: each mode keys the pairs with its own import of rewrite.py
-# and scan.py, in a thread of its own.
-# Each line of the input names a mode. kept runs rewrite.py as it is. Each other mode cuts 1 part:
-# looked keeps no name of the scan and no file that it finds, own reads no rewrite.py, macro does not see an
+# The rows share the drawn pairs and the texts of zig: each mode keys the pairs with its own import of code_rewriter.py
+# and included_files.py, in a thread of its own.
+# Each line of the input names a mode. kept runs code_rewriter.py as it is. Each other mode cuts 1 part:
+# looked keeps no name of the scan and no file that it finds, own reads no code_rewriter.py, macro does not see an
 # #include of a macro, defines counts each -D, pastes sees no paste, first takes only the first file of a name,
 # reached reads no included file, counted counts each flag, prefix gives no key the mark of UNSCANNED, again lets
 # kept_tree serve a key of UNSCANNED, probed looks for no name of __has_include, next does not follow #include_next,
@@ -360,7 +360,7 @@ def precompiled(store, home):
 
 
 def each_mode(pool, modes, job):
-    # The modes share the drawn files, and each mode keys them with its own rewrite.py in a thread of its own.
+    # The modes share the drawn files, and each mode keys them with its own code_rewriter.py in a thread of its own.
     return dict(zip(modes, pool.map(lambda mode: job(mode, modes[mode]), modes)))
 
 
@@ -379,9 +379,9 @@ def judged(seed, one, text, tree, dumps, found):
     if tree != text:
         return [('text', '%s: kept_tree serves the tree of another text' % where)]
     if promise == 'share' and dumps:
-        return [('promise', '%s: kept_tree dumps again, where rewrite.py.md promises the kept tree' % where)]
+        return [('promise', '%s: kept_tree dumps again, where code_rewriter.py.md promises the kept tree' % where)]
     if promise == 'split' and not dumps:
-        return [('promise', '%s: kept_tree serves the kept tree, where rewrite.py.md promises a dump' % where)]
+        return [('promise', '%s: kept_tree serves the kept tree, where code_rewriter.py.md promises a dump' % where)]
     return []
 
 
@@ -408,7 +408,7 @@ def pairs_of(store, seed, work, draw):
 def checked(modes, store, seed, work, reach, memo, pool):
     draw = random.Random(seed)
     pairs = pairs_of(store, seed, work, draw)
-    befores = each_mode(pool, modes, lambda mode, rewrite: [keyed(rewrite, one['home'], one['line'], b'rewrite.py',
+    befores = each_mode(pool, modes, lambda mode, rewrite: [keyed(rewrite, one['home'], one['line'], b'code_rewriter.py',
                                                                     mode) for one in pairs])
     firsts = texts(store, [((seed, one['kind'], one['edge'], 0, tuple(one['line'])), one['home'], one['line'])
                          for one in pairs], memo)
@@ -416,12 +416,12 @@ def checked(modes, store, seed, work, reach, memo, pool):
                                                          []) for one, key, text in zip(pairs, befores[mode], firsts)])
     for one, text in zip(pairs, firsts):
         kind, edge, home = one['kind'], one['edge'], one['home']
-        own, after = b'rewrite.py', one['line']
+        own, after = b'code_rewriter.py', one['line']
         steps = ([kind] if kind != 'mixed'
                  else draw.sample(('define', 'code', 'own', 'header', 'order'), draw.randint(1, 3)))
         for step in steps:
             if step == 'own':
-                own = b'another rewrite.py'
+                own = b'another code_rewriter.py'
                 continue
             after, path = changed(one['draw'], home, step, 'other' if kind == 'mixed' else edge, after)
             if path:
@@ -555,7 +555,7 @@ def main():
             if not live:
                 rewrite = next(iter(modes.values()))
                 for one in pairs_of(store, seed, work / 'keys', random.Random(seed)):
-                    digests.gave(bool(keyed(rewrite, one['home'], one['line'], b'rewrite.py', 'kept')))
+                    digests.gave(bool(keyed(rewrite, one['home'], one['line'], b'code_rewriter.py', 'kept')))
             for mode, found in checked(live, store, seed, work / 'keys', reach, memo, pool).items() if live else ():
                 failed[mode] += found
                 failing[mode] += bool(found)

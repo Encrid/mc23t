@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 
 COMMANDS = {'fetch': ['fetch'], 'build': ['build'], 'pack': ['build', '--pack'], 'join': ['build', '--join'],
-            'test': ['test'], 'check': ['check'], 'clean': ['clean'], 'distclean': ['clean', '--all'], 'cla': ['cla'],
-            'message': ['commits', '--hook']}
+            'test': ['test'], 'check': ['check'], 'clean': ['clean'], 'distclean': ['clean', '--all'],
+            'cla': ['contributor_agreement'], 'message': ['commit_messages', '--hook']}
 HERE = Path(__file__).resolve().parent
 FOLDERS = ('core', 'syntax', 'building', 'checks', 'testing')
 

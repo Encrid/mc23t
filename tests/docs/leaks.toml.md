@@ -1,6 +1,6 @@
 # tests/cases/leaks.toml
 
-The group `leaks` checks `testing/leaks.py`, through `test --leaks` of `testing/test.py`.
+The group `leaks` checks `testing/resource_leaks.py`, through `test --leaks` of `testing/test.py`.
 
 ## The rules
 
@@ -18,13 +18,13 @@ The rule writes `the cut <mode> finds no text of <tool> to change` if the tool n
 
 | Rule | The inputs | The rule |
 | --- | --- | --- |
-| `effects` | Tables of `[leaks]`, with `memory`, `pairs` and `kinds`, and up to 2 more files of `[leaks] with`. A file of `with` is at times not there. | `counted_effects` gives the builtins of memory, then for each table, in order: each name of `memory` takes memory at its result, and each pair takes at its result and gives back at argument 1. Then each kind adds each of its places one time. The kinds are `memory`, then each pair and kind one time. A file of `with` that is not there stops the run: `[leaks] with: <path> is not there`. |
-| `places` | A table of a kind, with places that fit the table of *The places* of `.toolchain/docs/leaks.py.md`, and places that do not. At times the table has a key other than `takes` and `gives`. | `kinded` stops at the first place that does not fit: `[leaks.kinds.<kind>]: <name> cannot take at <place>`, or `cannot give back at <place>`. A key that is not known stops it first: `a kind has no key <keys>`. Else it adds each place one time. |
-| `fit` | A declaration, with types that are pointers, also with qualifiers after the pointer, and types that are not. Effects of memory, of `realloc`, and of a kind at each form of place. | `fitted` gives the first fault, effect by effect, in the order of the list of *The count in a file* of `.toolchain/docs/leaks.py.md`, or no fault. |
+| `effects` | Tables of `[resource_leaks]`, with `memory`, `pairs` and `kinds`, and up to 2 more files of `[resource_leaks] with`. A file of `with` is at times not there. | `counted_effects` gives the builtins of memory, then for each table, in order: each name of `memory` takes memory at its result, and each pair takes at its result and gives back at argument 1. Then each kind adds each of its places one time. The kinds are `memory`, then each pair and kind one time. A file of `with` that is not there stops the run: `[resource_leaks] with: <path> is not there`. |
+| `places` | A table of a kind, with places that fit the table of *The places* of `.toolchain/docs/resource_leaks.py.md`, and places that do not. At times the table has a key other than `takes` and `gives`. | `kinded` stops at the first place that does not fit: `[resource_leaks.kinds.<kind>]: <name> cannot take at <place>`, or `cannot give back at <place>`. A key that is not known stops it first: `a kind has no key <keys>`. Else it adds each place one time. |
+| `fit` | A declaration, with types that are pointers, also with qualifiers after the pointer, and types that are not. Effects of memory, of `realloc`, and of a kind at each form of place. | `fitted` gives the first fault, effect by effect, in the order of the list of *The count in a file* of `.toolchain/docs/resource_leaks.py.md`, or no fault. |
 | `counters` | A counted function, its effects at each form of place, and the state of the call: null arguments, fields, the values before the call, and what the call writes. At times the function has `...`, or about 1 time in 6 a declaration that does not fit its effects. | `rules.py` reads the function that `counter_of` writes, line by line, on that state. Each count of a kind changes as *What it counts* tells: a give at an argument reads its value before the call, and the rest after the call. A null argument is not read through. `realloc` counts a call with 0 bytes, and a take when its pointer is null. With `...`, it stops: `<name> takes a list of arguments of no fixed length`. A declaration that does not fit stops it with the fault of `fit`. |
-| `reports` | Cases with lines of counts, for counted files and for a file that is not counted, at times with counts that do not fit the kinds, with CRLF, or with a byte that is not UTF-8. Exemptions with a path, a kind, a case, a system and at times no `why`. | `report_leaks` writes each line of *The report* of `.toolchain/docs/leaks.py.md`, case after case, then the lines of the exemptions with a fault, and the line of the count. It stops when a case or an exemption has a fault. A line that does not fit the kinds stops it first. The first exemption that matches a kept resource excuses it. |
+| `reports` | Cases with lines of counts, for counted files and for a file that is not counted, at times with counts that do not fit the kinds, with CRLF, or with a byte that is not UTF-8. Exemptions with a path, a kind, a case, a system and at times no `why`. | `report_leaks` writes each line of *The report* of `.toolchain/docs/resource_leaks.py.md`, case after case, then the lines of the exemptions with a fault, and the line of the count. It stops when a case or an exemption has a fault. A line that does not fit the kinds stops it first. The first exemption that matches a kept resource excuses it. |
 | `flags` | `--break`, `--toolchain`, `--copies`, `--rounds` and `--branches`, each at times. | `tallied` stops if one of them is there: `--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches`. Else it goes on to the tree. |
-| `refusals` | Only forced inputs: 1 trigger for each refusal of `leaks.py` and of `test --leaks`. | Each trigger gives its exact text, as *The count in a file* and *The report* of `.toolchain/docs/leaks.py.md` state, and no other output. A refused kind leaves the effects as they were. |
+| `refusals` | Only forced inputs: 1 trigger for each refusal of `resource_leaks.py` and of `test --leaks`. | Each trigger gives its exact text, as *The count in a file* and *The report* of `.toolchain/docs/resource_leaks.py.md` state, and no other output. A refused kind leaves the effects as they were. |
 
 `rules.py` reads the counter line by line, and stops at a line that it does not know.
 The head must take `typeof(<type>) a<n>` for each argument, in order. A function with a result sets `r` with its 1 call, and ends with `return (r);`.
@@ -33,10 +33,10 @@ The lines of counts of `reports` are files of the folder of the case for about 1
 
 | Row | Rule | Mode of the false input | Cut | Reach |
 | --- | --- | --- | --- | --- |
-| each [leaks] memory name takes memory at its result, after the builtins of memory | `effects` | `no-memory` | `counted_effects` reads no `memory`. | `memory-name` |
+| each [resource_leaks] memory name takes memory at its result, after the builtins of memory | `effects` | `no-memory` | `counted_effects` reads no `memory`. | `memory-name` |
 | a pair takes at its result and gives back at its first argument | `effects` | `pair-give` | A pair gives back at `result`. | `pair` |
 | a function gets each place of a kind one time | `effects` | `no-repeat` | `kinded` adds a place again. | `repeat` |
-| a file of [leaks] with that is not there stops the run, with its path | `effects` | `with-gone` | `tables` of `shared.py` does not look for the file. | `gone` |
+| a file of [resource_leaks] with that is not there stops the run, with its path | `effects` | `with-gone` | `tables` of `shared.py` does not look for the file. | `gone` |
 | a take at 0 or at *0 stops the run, and each take at a place of the table passes | `places` | `take-zero` | A take at an argument can be at 0. | `take-zero` |
 | a give at a field of the result stops the run | `places` | `give-field` | A give can be at a field of the result. | `give-field-result` |
 | a give at a field of an argument stops the run | `places` | `give-arg-field` | A give can be at a field of an argument. | `give-field-arg` |
@@ -54,11 +54,11 @@ The lines of counts of `reports` are files of the folder of the case for about 1
 | each kind has a count of its own | `counters` | `slot` | Each kind counts in the count of memory. | `slot-nonmemory` |
 | a place at a field reads only that field | `counters` | `no-field` | A place at a field reads the whole struct. | `field-differs` |
 | realloc counts a call with 0 bytes, and a take when its pointer is null | `counters` | `move-zero` | `realloc` counts a call with more than 0 bytes. | `realloc-zero`, `realloc-take` |
-| a counted function with no fixed list of arguments stops the run | `counters` | `no-variadic` | `signed` of `rewrite.py` does not check `...`. | `variadic` |
+| a counted function with no fixed list of arguments stops the run | `counters` | `no-variadic` | `signed` of `code_rewriter.py` does not check `...`. | `variadic` |
 | a counted function that does not fit its kind stops the run before its counter is written | `counters` | `no-fit` | `counter_of` does not call `fitted`. | `misfit` |
 | the counter of a function with a result sets r with the call | `counters` | `no-assign` | The counter calls the function, and does not set `r`. | `result-read` |
 | the counter of a function with a result gives r back | `counters` | `no-return` | The counter has no `return (r);`. | `result-read` |
-| the counter takes each argument of the function, in order | `counters` | `head-args` | `signed` of `rewrite.py` counts the arguments from 1. | `arguments` |
+| the counter takes each argument of the function, in order | `counters` | `head-args` | `signed` of `code_rewriter.py` counts the arguments from 1. | `arguments` |
 | a case that gives back what it did not take gets its line | `reports` | `no-gives-back` | No line for a count below 0. | `gives-back` |
 | the report counts the cases that ran no counted file | `reports` | `no-empty` | No line for these cases. | `ran-none` |
 | a case that calls realloc with 0 bytes gets its line | `reports` | `no-realloc` | No line for the count of `realloc`. | `realloc-zero` |
@@ -73,7 +73,7 @@ The lines of counts of `reports` are files of the folder of the case for about 1
 | an exemption with no why is a fault | `reports` | `no-wrong` | No line for an exemption with a fault of its keys. | `no-why` |
 | a case whose kept resources are all excused counts as exempt | `reports` | `no-exempt` | The line of the count does not tell the exempt cases. | `exempt` |
 | test --leaks refuses --break, --toolchain, --copies, --rounds and --branches | `flags` | `no-branches` | `tallied` takes `--branches`. | `branches-only` |
-| each refusal of leaks.py and of test --leaks gives its exact text, and changes no state | `refusals` | `verb` | A give that does not fit says `cannot give at`. | None: the row claims the forced inputs. |
+| each refusal of resource_leaks.py and of test --leaks gives its exact text, and changes no state | `refusals` | `verb` | A give that does not fit says `cannot give at`. | None: the row claims the forced inputs. |
 
 ## The projects
 
@@ -95,7 +95,7 @@ The last `#include` of `src/main.c` is in an `#if` that holds only lines of the 
 The includes and the code of `src/wrapped.c` are in one `#if`. `src/plain.c` uses no counted function.
 `box_close` gives back a box and returns a number, and `free` returns nothing.
 
-`[leaks] with` of the project names the file of the variable `counted`, which is `tests/leaks.toml` by default.
+`[resource_leaks] with` of the project names the file of the variable `counted`, which is `tests/leaks.toml` by default.
 That file names `grab` as a function that takes memory, and the pairs `box_open`, `handle_open` and `open_thing`.
 `handle_open` gives a `handle_t`, which is a `typedef` of a pointer.
 `grab` and `seize` of `third_party/grab/grab.c` take memory with no count. The case `named` frees the result of `grab`, and `foreign` frees the result of `seize`.

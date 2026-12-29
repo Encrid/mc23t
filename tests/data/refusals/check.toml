@@ -6,7 +6,7 @@
 stand = { "check.TOOLS" = [], "check.scope" = true }
 args = ["--root", "{case}"]
 files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n\n[check]\nwithout = [\"cla.md\"]\n" }
-right = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n\n[check]\nwithout = [\"cla\"]\n" } }
+right = { files = { "{case}/.toolchain/project.toml" = "[project]\nname = \"p\"\ntargets = [\"x86_64-linux-gnu\"]\n\n[check]\nwithout = [\"contributor_agreement\"]\n" } }
 
 ["a list of changes that git cannot make"]
 call = "scope"

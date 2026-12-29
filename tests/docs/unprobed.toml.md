@@ -1,6 +1,6 @@
 # tests/cases/unprobed.toml
 
-The group `unprobed` checks `testing/unprobed.py` and `headers_probed` of `testing/branches.py`.
+The group `unprobed` checks `testing/unmeasured_files.py` and `headers_probed` of `testing/branch_coverage.py`.
 
 The case is a rule case and a table: `tests/data/unprobed/unprobed_rule.py <root> <seeds> <case>`. Each line of its input is a mode, and each row runs 1 mode.
 For each seed, it makes 24 projects in the folder of the case. A project has up to 6 headers in `include`, files in `src` for 3 targets, and 4 test sources.

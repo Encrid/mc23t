@@ -1,14 +1,14 @@
 # tests/cases/commits.toml
 
-The group `commits` checks `checks/project/commits.py`.
+The group `commits` checks `checks/project/commit_messages.py`.
 
 The first case is a rule case and a table: `tests/data/commits/line_rule.py <root> <seeds>`. Each line of its input is a mode, and each row runs 1 mode.
-For each seed, it makes 64 messages with xorshift: a type of `[commits] types`, `feature` or `Fix`; a scope `sum`, `a-b`, none, `a b` or `a(b`; a first word of `[commits] verbs`, `the` or `Correct`; up to `[commits] words` + 3 words; at times a character that is not ASCII, a line with no type, or a second line.
-The rule: `faults` gives the faults of the stated form, in this order, and no other. A second line gives `the message has more than 1 line`. A first line that is not `type(scope): description`, with a scope of no spaces and no parentheses, gives `the line is not type(scope): description`; else a type that is not in `[commits] types` gives `the type <type> is not in the list`. A description of more words than `[commits] words` gives `the description has <n> words, and <words> is the most`. The first character that is not ASCII gives `the message has a character that is not ASCII: U+<hex>`. A first word that is not in `[commits] verbs` or `added_verbs` gives `the description starts with '<word>', which is not a verb of [commits] verbs`.
+For each seed, it makes 64 messages with xorshift: a type of `[commit_messages] types`, `feature` or `Fix`; a scope `sum`, `a-b`, none, `a b` or `a(b`; a first word of `[commit_messages] verbs`, `the` or `Correct`; up to `[commit_messages] words` + 3 words; at times a character that is not ASCII, a line with no type, or a second line.
+The rule: `faults` gives the faults of the stated form, in this order, and no other. A second line gives `the message has more than 1 line`. A first line that is not `type(scope): description`, with a scope of no spaces and no parentheses, gives `the line is not type(scope): description`; else a type that is not in `[commit_messages] types` gives `the type <type> is not in the list`. A description of more words than `[commit_messages] words` gives `the description has <n> words, and <words> is the most`. The first character that is not ASCII gives `the message has a character that is not ASCII: U+<hex>`. A first word that is not in `[commit_messages] verbs` or `added_verbs` gives `the description starts with '<word>', which is not a verb of [commit_messages] verbs`.
 For each mode, it writes `seed <n>: the messages: <message> gives <faults>, not <faults>` for each fault. Then it checks 11 forced messages, 1 for each kind, and writes `the forced messages: <message> gives <faults>, not <faults>` for each fault.
 Then it writes `the reach of <kind>: <n>`, the count of the generated messages of each kind, then `the forced messages: 11, <n> fail` and `the messages: <n> seeds, <n> fail`. A row claims 0 faults and a reach of 1 or more for each kind of its part. Thus a cut that the seeds do not reach fails its row too. It also writes the line `inputs:`.
 The kinds: `valid`, `lines`, `form`, `type`, `words-limit` (the most words), `words-over-1` (1 word more), `ascii`, `verb`, `scope-space`, `scope-paren` and `scope-none`.
-The input of each row is `kept`, and its false input is a mode that cuts 1 part of `commits.py`. The rule writes `the cut <mode> finds no text of commits.py to change` if `commits.py` no longer holds that part. Then the false row passes, and `test --break` names it.
+The input of each row is `kept`, and its false input is a mode that cuts 1 part of `commit_messages.py`. The rule writes `the cut <mode> finds no text of commit_messages.py to change` if `commit_messages.py` no longer holds that part. Then the false row passes, and `test --break` names it.
 
 | Mode of the false input | Cut |
 | --- | --- |
@@ -17,7 +17,7 @@ The input of each row is `kept`, and its false input is a mode that cuts 1 part 
 | `no-type` | No check of the type. |
 | `scope-space` | The scope can hold spaces. |
 | `no-scope` | The scope can be absent. |
-| `no-words` | 1 more word than `[commits] words` passes. |
+| `no-words` | 1 more word than `[commit_messages] words` passes. |
 | `no-ascii` | No check of the characters. |
 | `no-verb` | No check of the first word. |
 
@@ -30,7 +30,7 @@ The headings can be complete, or 1 is absent, in a different order or there 2 ti
 A mark can have other capital letters, spaces and hyphens. It can come after a sign of markdown, a box, a number of a list or a tag.
 The lines end with LF, with CR LF or with a lone CR.
 
-The rule: `commits.py --event` writes exactly these faults, in the order title, headings and lines. It names a wrong order only if the title and the headings have no other fault.
+The rule: `commit_messages.py --event` writes exactly these faults, in the order title, headings and lines. It names a wrong order only if the title and the headings have no other fault.
 
 | Mode of the false input | Cut |
 | --- | --- |
@@ -65,7 +65,7 @@ The program writes the objects and the references of a repository itself, so it 
 Each stated branch has a reference on the server, a local one, both or none. The one of the server can be behind the local one.
 The first 8 projects have a stated form: a project in the repository of another project, no commit, no git, no reference, 3 forms of the branches, and a stated range.
 
-The rule: `commits.py` checks the commits that neither stated branch has, or the last commit if there is none. With `--commits`, it checks the stated range. It names each fault with the first 7 characters of the hash, the newest commit first.
+The rule: `commit_messages.py` checks the commits that neither stated branch has, or the last commit if there is none. With `--commits`, it checks the stated range. It names each fault with the first 7 characters of the hash, the newest commit first.
 
 | Mode of the false input | Cut |
 | --- | --- |
@@ -82,7 +82,7 @@ The rule: `commits.py` checks the commits that neither stated branch has, or the
 | `no-first-commit` | The first commit must be there. |
 | `outer-repository` | The repository around the project is read. |
 | `no-program` | git must be there. |
-| `not-in-check` | `check` does not run `commits.py`. |
+| `not-in-check` | `check` does not run `commit_messages.py`. |
 
 ## The refusals
 
@@ -91,15 +91,15 @@ The rule: `commits.py` checks the commits that neither stated branch has, or the
 
 | Case | Claim | False variant |
 | --- | --- | --- |
-| a range that git does not know | With `--commits nowhere`, `commits.py` stops: `git log nowhere:`. | No `--commits`. |
-| a setting attribution as [commits] an empty list | `attribution = []`: `[commits] attribution is an empty list: name at least 1 text`. | `attribution = ["Generated with ["]`. |
-| a setting attribution as [commits] a text | `attribution = "Co-Authored-By"`, a text that is not empty: `[commits] attribution is not a list of texts`. | `attribution = ["Generated with ["]`. |
-| a setting attribution as [commits] a list with an empty text | `attribution = [""]`: `[commits] attribution has a value that is not a text, or a text that is empty`. | `attribution = ["Generated with ["]`. |
-| a setting attribution as [commits] a number | `attribution = 5`: `[commits] attribution is not a list of texts`. | `attribution = ["Generated with ["]`. |
-| a setting attribution_anywhere as [commits] a list with a text of only a hyphen | `attribution_anywhere = ["-"]`: the text has no character after `flat`, so `commits.py` stops. | `attribution_anywhere = ["Generated with ["]`. |
-| commits.py --hook with --message is refused | `--hook gone/none --message gone/none`: `commits.py` stops before it reads a file: `commits.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message`. | `--hook` alone on `good.json`: `commits.py` reads it as a message, and finds faults of the message. |
-| commits.py --hook with an empty file is refused | `--hook ""`: `commits.py: --hook names no file of a commit message: ''`. | `--hook` on `good.json`: faults of the message, not the refusal. |
-| commits.py --hook with no file is refused | `--hook gone/none`: the same refusal with the path. | `--hook` on `good.json`. |
-| commits.py --message with no file is refused | `--message gone/none`: the same refusal for `--message`. | `--message` on `good.json`. |
-| commits.py --message with no file shows the path as given | `--message gone\x'y`: the path in the line has 1 backslash and the quote, as given. | `--message` on `good.json`. |
-| commits.py --commits on a machine with no git stops before it runs git | `--commits HEAD`, and `PATH` is empty: `commits.py: no program git`. | No `--commits`: git is not needed. |
+| a range that git does not know | With `--commits nowhere`, `commit_messages.py` stops: `git log nowhere:`. | No `--commits`. |
+| a setting attribution as [commit_messages] an empty list | `attribution = []`: `[commit_messages] attribution is an empty list: name at least 1 text`. | `attribution = ["Generated with ["]`. |
+| a setting attribution as [commit_messages] a text | `attribution = "Co-Authored-By"`, a text that is not empty: `[commit_messages] attribution is not a list of texts`. | `attribution = ["Generated with ["]`. |
+| a setting attribution as [commit_messages] a list with an empty text | `attribution = [""]`: `[commit_messages] attribution has a value that is not a text, or a text that is empty`. | `attribution = ["Generated with ["]`. |
+| a setting attribution as [commit_messages] a number | `attribution = 5`: `[commit_messages] attribution is not a list of texts`. | `attribution = ["Generated with ["]`. |
+| a setting attribution_anywhere as [commit_messages] a list with a text of only a hyphen | `attribution_anywhere = ["-"]`: the text has no character after `flat`, so `commit_messages.py` stops. | `attribution_anywhere = ["Generated with ["]`. |
+| commit_messages.py --hook with --message is refused | `--hook gone/none --message gone/none`: `commit_messages.py` stops before it reads a file: `commit_messages.py: --hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message`. | `--hook` alone on `good.json`: `commit_messages.py` reads it as a message, and finds faults of the message. |
+| commit_messages.py --hook with an empty file is refused | `--hook ""`: `commit_messages.py: --hook names no file of a commit message: ''`. | `--hook` on `good.json`: faults of the message, not the refusal. |
+| commit_messages.py --hook with no file is refused | `--hook gone/none`: the same refusal with the path. | `--hook` on `good.json`. |
+| commit_messages.py --message with no file is refused | `--message gone/none`: the same refusal for `--message`. | `--message` on `good.json`. |
+| commit_messages.py --message with no file shows the path as given | `--message gone\x'y`: the path in the line has 1 backslash and the quote, as given. | `--message` on `good.json`. |
+| commit_messages.py --commits on a machine with no git stops before it runs git | `--commits HEAD`, and `PATH` is empty: `commit_messages.py: no program git`. | No `--commits`: git is not needed. |

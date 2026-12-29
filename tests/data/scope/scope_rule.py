@@ -62,7 +62,7 @@ CONFIG, FAIL, PROJECT = '.toolchain/config/', '.toolchain/config/fail.toml', '.t
 TOOLCHAIN = ('building/build.py', 'testing/runtime/start.c', 'toolchain.toml', 'building/graph.zig',
              'project.py')
 # The changes of the project file: the first 4 are tables of the checks.
-TABLES = {'check': '[check]\nwithout = ["cla"]\n', 'test': '[test]\ntimeout = 7\n',
+TABLES = {'check': '[check]\nwithout = ["contributor_agreement"]\n', 'test': '[test]\ntimeout = 7\n',
           **{one: '[[%s.exception]]\nrule = "F1"\npath = "a"\nwhy = "b"\n' % one for one in ('repeats', 'prose', 'style')}}
 # Each of these is the only changed path of 1 project.
 ALONE = (*TOOLCHAIN, 'include/a/x.c', 'tests/b/x.c', 'src/a/deep/x.c', 'tools/gen.c', CONFIG + 'two.toml', *TABLES)
@@ -268,7 +268,7 @@ def measures(plan, names, rest, reached):
 
 
 KINDS = {'documents': ('readme.md', 'docs/a.md', '.toolchain/docs/build.py.md'),
-         'the toolchain': ('building/build.py', 'testing/branches.py', 'testing/runtime/start.c',
+         'the toolchain': ('building/build.py', 'testing/branch_coverage.py', 'testing/runtime/start.c',
                            'building/graph.zig', 'project.py'),
          'settings': ('toolchain.toml', PROJECT, CONFIG + 'two.toml', '.github/workflows/ci.yml'),
          'a source': ('src/a/x.c', 'include/b/x.c', 'src/a/y.c'), 'a case file': ('tests/cases/a/one.toml', 'tests/cases/two.toml'),

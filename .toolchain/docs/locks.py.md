@@ -8,7 +8,7 @@ The tools give each worktree a temporary folder of its own: `.toolchain/docs/sha
 On Linux and macOS, that folder is the same for each user. `locks.py` makes it writable by each user, and each file of a lock readable and writable by each user. Thus the runs of each user of the machine share the locks.
 On Windows, the temporary folder is of 1 user. Thus only the runs of that user share the locks, unless `MC23T_LOCKS` names a folder of each user.
 
-The lock of a thing of 1 build folder is in that build folder. For example, the lock of a kept tree is in `<build>/trees/locks`: `.toolchain/docs/rewrite.py.md`, *The dump phase*.
+The lock of a thing of 1 build folder is in that build folder. For example, the lock of a kept tree is in `<build>/trees/locks`: `.toolchain/docs/code_rewriter.py.md`, *The dump phase*.
 Thus 2 worktrees of 1 repository never wait for the things of each other.
 The uses, and the dump slots `dumps.<n>`, are of the whole machine: `machine()`. The slots cap the `zig cc` dump processes of the machine, which share its processors and its memory.
 

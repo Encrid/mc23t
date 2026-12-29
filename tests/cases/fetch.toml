@@ -13,7 +13,7 @@ false = { run = ["{python}", "{root}/project.py", "fetch", "--root", "{root}/tes
 [[case]]
 name = "in a real repository, the hook of fetch refuses what git keeps and a bad verb, in the checkout and in a worktree"
 run = ["{python}", "{root}/tests/data/fetch/hooked.py", "{root}", "{case}", "all"]
-claims = { status = 0, line = ["commit --no-edit after a merge: refused, and the hook said: a line that starts with # may be kept by git: remove it", "cherry-pick --continue --no-edit: made, and the hook said: no fault in 1 commit message; the message has 0 comment lines", "the checkout: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs", "a worktree: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commits] verbs"] }
+claims = { status = 0, line = ["commit --no-edit after a merge: refused, and the hook said: a line that starts with # may be kept by git: remove it", "cherry-pick --continue --no-edit: made, and the hook said: no fault in 1 commit message; the message has 0 comment lines", "the checkout: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commit_messages] verbs", "a worktree: the verb let: refused, and the hook said: the description starts with 'let', which is not a verb of [commit_messages] verbs"] }
 false = { run = ["{python}", "{root}/tests/data/fetch/hooked.py", "{root}", "{case}", "none"] }
 
 [[case]]

@@ -4,16 +4,16 @@
 import subprocess
 
 from building import dependencies
+from building.commit_hook import hooked
 from building.download import mirrors_of
-from building.hook import hooked
 from building.patches import patched
 from building.unpack import STAMP, fetched, made_whole, one_run
 from core.arguments import arguments
 from core.files import sha256
-from core.places import HERE
+from core.folders import HERE
 from core.report import die, known
 from core.settings import config_of, zig_folder
-from core.values import expand, located, this_target, variables
+from core.variables import expand, located, this_target, variables
 
 
 def zig_found(zig):

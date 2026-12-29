@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from core.text import split_top
-from syntax.c.source import (ASSIGNS, BLOCK_TYPE, DECLARES, KEYWORDS, LABELS, QUALIFIER, SNAKE, UPPER, closing,
-                             constant_in, parameters)
+from core.text_splitting import split_top
+from syntax.c.c_source import (ASSIGNS, BLOCK_TYPE, DECLARES, KEYWORDS, LABELS, QUALIFIER, SNAKE, UPPER, closing,
+                               constant_in, parameters)
 
 ENUM = re.compile(r'\benum\b[^{};()]*\{([^{}]*)\}')
 CHAIN = re.compile(r'(?:->\s*\w+\s*(?:\[[^\]]*\]\s*)*){3}')

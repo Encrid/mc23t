@@ -1,6 +1,6 @@
 # tests/cases/analyze.toml
 
-The group `analyze` checks `checks/c/analyze.py`. Each case needs the pinned LLVM: `needs = ["llvm"]`.
+The group `analyze` checks `checks/c/clang_tidy.py`. Each case needs the pinned LLVM: `needs = ["llvm"]`.
 On a machine with no fetched LLVM, `test` writes that the cases need what the machine lacks, and does not run them.
 
 | Project | Content |

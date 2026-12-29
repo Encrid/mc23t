@@ -29,7 +29,7 @@ MODES = {'kept': '', 'new': NEW % ("die('%%s %s' %% what)" % SAID), 'new exit': 
          'second': NEW % 'pass' + "\n\ndef one(settings):\n    die(settings)\n",
          'no text': NEW % "die(text='a')", 'other name': NEW % "stop = die\n    stop('a new text')"}
 # The refusals whose text comes from their caller or from an error: the function that each one is in, and its places.
-UNREAD = {('environment.py', 'case_sets'): 1, ('environment.py', 'list_of'): 1, ('fetch.py', 'unpacked'): 1,
+UNREAD = {('environment_variables.py', 'case_sets'): 1, ('environment_variables.py', 'list_of'): 1, ('fetch.py', 'unpacked'): 1,
           ('shared.py', 'die'): 1, ('shared.py', 'one'): 1, ('shared.py', 'report'): 1, ('test.py', 'script_stop'): 1}
 
 

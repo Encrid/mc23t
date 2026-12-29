@@ -59,7 +59,7 @@ jobs:
         if: matrix.target == 'x86_64-linux-gnu'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python project.py repository
+        run: python project.py github_settings
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: archive
         with:

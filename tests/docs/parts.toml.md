@@ -1,8 +1,8 @@
 # tests/cases/parts.toml
 
-The group `parts` checks `checks/project/parts.py`.
+The group `parts` checks `checks/project/standalone_parts.py`.
 `order.py` calls `alone` for 3 parts with a stand-in of `subprocess.run`, which notes the folder of each pack and its files, and writes an archive into it. The folder starts with a file that an ended run left.
-Each other case runs `parts.py` on a project of `tests/data/parts`, with the build folder `{case}/out`.
+Each other case runs `standalone_parts.py` on a project of `tests/data/parts`, with the build folder `{case}/out`.
 `files` writes `{case}/out/third_party/keep.txt`, so the folder `third_party` is there.
 
 The projects `uses` and `alone` have 2 parts, `a` and `b`, each with its readme.

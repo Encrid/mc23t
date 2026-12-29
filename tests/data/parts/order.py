@@ -24,7 +24,7 @@ def main():
         old, new = CUTS[mode.strip()]
         text = finder.text('parts')
         if old not in text:
-            print('the cut text is not in parts.py: %s' % old)
+            print('the cut text is not in standalone_parts.py: %s' % old)
         parts = finder.loaded('parts', text.replace(old, new) if old else text)
         build, seen = case / str(number), []
         (build / 'third_party').mkdir(parents=True)

@@ -1,6 +1,6 @@
 # tests/cases/signals.toml
 
-The group `signals` checks `allowed` of `testing/signals.py`.
+The group `signals` checks `allowed` of `testing/process_signals.py`.
 Each case runs `tests/data/signals/drive.py <file>`, which gives each case of `<file>` to `allowed`, and writes `allowed: <name>`.
 The files are in `tests/data/signals`.
 

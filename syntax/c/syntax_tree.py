@@ -1,0 +1,275 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+import concurrent.futures
+import contextlib
+import hashlib
+import json
+import os
+import re
+import subprocess
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from core import locks, time_limits
+from core.report import die
+from core.tool_commands import status
+from syntax.c import included_files
+
+TOPS = ('src/', 'include/')
+KEPT = TOPS + ('tests/',)
+DECLARED = ('FunctionDecl', 'VarDecl', 'TypedefDecl')
+SLIM = ('id', 'kind', 'name', 'type', 'isImplicit', 'loc', 'range')
+CHUNK = 1 << 24
+WHEN = 30
+CODE_ONLY = ('-fvisibility=', '-falign-functions', '-falign-loops')
+MACROS = {'-fPIC': ('__PIC__', '__pic__'), '-fpic': ('__PIC__', '__pic__'),
+          '-fPIE': ('__PIE__', '__pie__', '__PIC__', '__pic__'), '-fpie': ('__PIE__', '__pie__', '__PIC__', '__pic__')}
+OWN = hashlib.sha256(Path(__file__).read_bytes() + included_files.OWN).digest()
+PROBES = ('__has_include', '__has_include_next', 'include_next', '__has_embed')
+UNSCANNED = 'unscanned-'
+UNREAD_DAYS = 14
+SLOTS = [1]
+BETWEEN = re.compile(r'[\s,]*')
+
+
+def file_of_location(item, state):
+    if 'offset' in item or 'spellingLoc' in item or 'expansionLoc' in item:
+        state[0] = item.get('file', state[0])
+        item['_file'] = state[0]
+    return item
+
+
+def is_ours(node, root):
+    sides = [node.get('loc')] + list(node.get('range', {}).values())
+    return any(isinstance(side, dict) and (project_path(side, root, KEPT) or project_path(side.get('expansionLoc', {}),
+                                                                                          root, KEPT))
+               for side in sides)
+
+
+def top_node(node, root):
+    if is_ours(node, root):
+        return node
+    if node.get('kind') not in DECLARED:
+        return None
+    slim = {key: node[key] for key in SLIM if key in node}
+    slim['inner'] = [{'kind': one['kind'], 'type': one.get('type', {})} for one in node.get('inner', [])
+                     if isinstance(one, dict) and one.get('kind') == 'ParmVarDecl']
+    return slim
+
+
+def parsed(path, root):
+    state = [None]
+    decoder = json.JSONDecoder(object_hook=lambda item: file_of_location(item, state))
+    with open(path, encoding='utf-8', newline='') as file:
+        text = file.read(CHUNK)
+        at = text.index('[', text.index('"inner"')) + 1
+        top = json.loads(text[:at] + ']}')
+        while True:
+            at = BETWEEN.match(text, at).end()
+            if at < len(text) and text[at] == ']':
+                return top
+            was = state[0]
+            try:
+                node, at = decoder.raw_decode(text, at)
+            except ValueError:
+                state[0] = was
+                more = file.read(max(CHUNK, len(text) - at))
+                if not more:
+                    raise
+                text, at = text[at:] + more, 0
+                continue
+            node = top_node(node, root)
+            if node:
+                top['inner'].append(node)
+            if at > CHUNK:
+                text, at = text[at:], 0
+
+
+def is_macro(loc):
+    return isinstance(loc, dict) and 'expansionLoc' in loc
+
+
+def project_path(loc, root, tops=TOPS):
+    path = (loc.get('_file') or '').replace('\\', '/')
+    whole = root.as_posix() + '/'
+    if path.lower().startswith(whole.lower()):
+        path = path[len(whole):]
+    while path.startswith('./'):
+        path = path[2:]
+    return path if tops is None or path.startswith(tops) else None
+
+
+def dumped(command, root):
+    folder = (Path(root) / command[command.index('-o') + 1]).parent
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=folder, suffix='.tree', delete=False) as out:
+        done = subprocess.run(command, cwd=root, stdout=out, stderr=subprocess.PIPE)
+    top, said = Path(out.name), done.stderr.decode('utf-8', 'replace').splitlines()
+    errors = [line for line in said if ' error: ' in line and not line.endswith('FileNotFound')]
+    try:
+        if errors:
+            die('the tree of %s cannot be read:\n%s' % (command[-1], '\n'.join(errors)))
+        hits = parsed(top, Path(root))
+    except ValueError:
+        bad, size = top.with_suffix('.bad'), top.stat().st_size
+        top.replace(bad)
+        die('the tree of %s is not JSON: zig ended with %s and wrote %d bytes, kept in %s. Its last lines:\n%s'
+            % (command[-1], status(done.returncode), size, bad.as_posix(), '\n'.join(said[-5:])))
+    except MemoryError:
+        die('the tree of %s needs more memory than this machine has free' % command[-1])
+    finally:
+        top.unlink(missing_ok=True)
+    return hits
+
+
+def key_counted(flag, files, memo, zig=None):
+    if flag.startswith(CODE_ONLY):
+        return False
+    if flag.startswith('-I'):
+        return any(included_files.macro_used('-D' + name, files, memo) for name in PROBES)
+    if flag in MACROS:
+        return any(included_files.macro_used('-D' + name, files, memo) for name in MACROS[flag])
+    return not flag.startswith(('-D', '-U')) or included_files.macro_used(flag, files, memo) \
+        or included_files.system_read(flag, zig)
+
+
+def tree_key(root, command, memo):
+    at = command.index('-o')
+    dirs, flags, forced, embeds = included_files.split(root, command[:at])
+    starts = [included_files.full(root / command[-1])] + forced
+    missing = [one for one in starts if not one.is_file()]
+    if missing:
+        die('the dump of %s needs %s, and it is not there' % (command[-1], missing[0].as_posix()))
+    hits = [included_files.reached(one, dirs, memo, embeds) for one in starts]
+    if None in hits or included_files.unscannable(starts, dirs, flags, memo, embeds):
+        text = included_files.facts(starts[0], memo)[1]
+        return UNSCANNED + hashlib.sha256(OWN + '\0'.join(command[:at] + command[at + 2:]).encode() + text).hexdigest()
+    files = tuple(sorted({path for one in hits for path in one}))
+    read = included_files.read_files(starts, dirs, memo, embeds)
+    named = [one for one in flags if key_counted(one, read, memo, command[0])]
+    whole = hashlib.sha256(OWN + '\0'.join([command[-1]] + named).encode())
+    for path in files:
+        whole.update(b'\0' + path.as_posix().encode() + b'\0' + included_files.digest(path, memo))
+    for name, paths in sorted({pair for one in starts
+                               for pair in memo.get(('looked', one, tuple(dirs), tuple(embeds)), ())}):
+        whole.update(b'\1' + '\0'.join([name] + [path.as_posix() for path in paths]).encode())
+    whole.update(b'\2' + '\0'.join(path.as_posix() for path in forced).encode())
+    return whole.hexdigest()
+
+
+class Told:
+    def __init__(self, total):
+        self.total, self.done, self.stop, self.gate = total, 0, threading.Event(), threading.Lock()
+        self.thread = threading.Thread(target=self.ticks, daemon=True)
+
+    def ticks(self):
+        while not self.stop.wait(WHEN):
+            with self.gate:
+                print('the trees: %d of %d made' % (self.done, self.total), flush=True)
+
+    def one(self):
+        with self.gate:
+            self.done += 1
+
+
+def read_tree(path, key):
+    if key.startswith(UNSCANNED):
+        return None
+    try:
+        stored = json.loads(path.read_text(encoding='utf-8'))
+        os.utime(path)
+    except (FileNotFoundError, ValueError):
+        return None
+    return stored
+
+
+def pruned(folder, keys):
+    if not folder.is_dir():
+        return 0
+    old, gone = time.time() - UNREAD_DAYS * 86400, 0
+    for path in folder.glob('*.json'):
+        with contextlib.suppress(OSError):
+            if path.stem not in keys and path.stat().st_mtime < old:
+                path.unlink()
+                gone += 1
+    return gone
+
+
+def kept_tree(root, folder, key, command):
+    path = folder / (key + '.json')
+    stored = read_tree(path, key)
+    if stored is not None:
+        return stored
+    with locks.uses_locked(['trees.' + key[-2:]], 'the trees', folder / 'locks'):
+        stored = read_tree(path, key)
+        if stored is not None:
+            return stored
+        with locks.one_of('dumps', SLOTS[0], 'the trees'):
+            hits = dumped(command, root)
+        stored_at(path, hits)
+    return hits
+
+
+def stored_at(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out = tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent, suffix='.part', delete=False)
+    try:
+        with out:
+            json.dump(value, out)
+        os.replace(out.name, path)
+    except OSError:
+        os.unlink(out.name)
+        raise
+
+
+def kept_use(root, folder, key, job, use, mark):
+    if mark is None:
+        return use(root, job[0], kept_tree(root, folder, key, job[1]))
+    path, stored = folder / ('%s.%s.json' % (key, mark)), None
+    with contextlib.suppress(OSError):
+        stored = read_tree(path, key)
+    if stored is None:
+        stored = json.loads(json.dumps(use(root, job[0], kept_tree(root, folder, key, job[1]))))
+        if not key.startswith(UNSCANNED):
+            with contextlib.suppress(OSError):
+                stored_at(path, stored)
+    return stored
+
+
+@contextlib.contextmanager
+def dumping(jobs, told, kept, width):
+    SLOTS[0], before = width, locks.WAITED[0]
+    print('the trees: %d jobs need %d trees, %d of them kept from a run before, %d at a time'
+          % (jobs, told.total, kept, width), flush=True)
+    with time_limits.starting('the progress of the trees'):
+        told.thread.start()
+    try:
+        yield
+    finally:
+        told.stop.set()
+        told.thread.join()
+    print('the trees: waited %.1f s for other runs' % (locks.WAITED[0] - before), flush=True)
+
+
+def dumps(root, jobs, width, folder, use, mark=None):
+    memo = {}
+    keys = [tree_key(root, command, memo) for _, command in jobs]
+    first = dict(reversed(list(zip(keys, jobs))))
+    told = Told(len(first))
+
+    def made(key):
+        hits = kept_use(root, folder, key, first[key], use, mark)
+        told.one()
+        return key, hits
+    kept = sum((folder / (key + '.json')).is_file() for key in first if not key.startswith(UNSCANNED))
+    with dumping(len(jobs), told, kept, width), concurrent.futures.ThreadPoolExecutor(width) as pool:
+        with time_limits.starting('a tree'):
+            made_now = pool.map(made, first)
+        results = dict(made_now)
+    gone = pruned(folder, set(first))
+    if gone:
+        print('the trees: removed %d trees that no run read for %d days' % (gone, UNREAD_DAYS), flush=True)
+    return keys, results

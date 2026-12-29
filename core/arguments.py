@@ -5,8 +5,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from core.folders import HERE
 from core.git import TAG
-from core.places import HERE
 from core.report import die
 
 

@@ -217,7 +217,7 @@ def scripts(draw, where):
     counts['scripts'] = len({one for one in wanted if Path(one).stem not in helper})
     counts['script-imports'] = len({one for one in wanted if Path(one).stem in helper})
     alone = dict(mine, link=[(where / 'out' / 'nolib.a').as_posix()])
-    source = touched(where / 'tools' / 'source.py', 'import h1\n')
+    source = touched(where / 'tools' / 'c_source.py', 'import h1\n')
     sourced = script_reach(counts['edges'], source, 'h1')
     counts['sourced'] = len(sourced)
     made = touched(where / 'out' / 'gen.py', 'import outmod\n')

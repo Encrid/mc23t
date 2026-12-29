@@ -1,34 +1,34 @@
 [[case]]
 name = "the analyzer finds a null pointer for each target"
-run = ["{python}", "{root}/project.py", "analyze", "--root", "{root}/tests/data/analyze/null", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "clang_tidy", "--root", "{root}/tests/data/analyze/null", "--out", "{case}/out"]
 needs = ["llvm"]
 claims = { status = 1, line = ["src/main.c:5: clang-analyzer-core.NullDereference Array access (from variable 'values') results in a null pointer dereference", "faults: 1"] }
-false = { run = ["{python}", "{root}/project.py", "analyze", "--root", "{root}/tests/data/calls/flat", "--out", "{case}/out"] }
+false = { run = ["{python}", "{root}/project.py", "clang_tidy", "--root", "{root}/tests/data/calls/flat", "--out", "{case}/out"] }
 
 [[case]]
 name = "an exception names the check of the analyzer"
-run = ["{python}", "{root}/project.py", "analyze", "--root", "{root}/tests/data/analyze/excused", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "clang_tidy", "--root", "{root}/tests/data/analyze/excused", "--out", "{case}/out"]
 needs = ["llvm"]
 claims = { status = 0, line = ["no fault in 1 files"] }
-false = { run = ["{python}", "{root}/project.py", "analyze", "--root", "{root}/tests/data/analyze/null", "--out", "{case}/out"] }
+false = { run = ["{python}", "{root}/project.py", "clang_tidy", "--root", "{root}/tests/data/analyze/null", "--out", "{case}/out"] }
 
 [[case]]
 name = "a pointer parameter that can point to const"
-run = ["{python}", "{root}/project.py", "analyze", "--root", "{root}/tests/data/analyze/mutable", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "clang_tidy", "--root", "{root}/tests/data/analyze/mutable", "--out", "{case}/out"]
 needs = ["llvm"]
 claims = { status = 1, line = ["src/main.c:3: readability-non-const-parameter pointer parameter 'values' can be pointer to const", "faults: 1"] }
-false = { run = ["{python}", "{root}/project.py", "analyze", "--root", "{root}/tests/data/calls/flat", "--out", "{case}/out"] }
+false = { run = ["{python}", "{root}/project.py", "clang_tidy", "--root", "{root}/tests/data/calls/flat", "--out", "{case}/out"] }
 
 [[case]]
 name = "the analyzer reads a source that includes a header that only a step makes"
 needs = ["llvm"]
-run = ["{python}", "{root}/project.py", "analyze", "--root", "{case}/p", "--out", "{case}/out"]
+run = ["{python}", "{root}/project.py", "clang_tidy", "--root", "{case}/p", "--out", "{case}/out"]
 folders = { "{case}/p/.toolchain" = ["tests/data/build/graph/cut/.toolchain/project.toml"], "{case}/p/src" = ["tests/data/build/graph/cut/src/show.c"], "{case}/p/data" = ["tests/data/build/graph/cut/data/cut.h"] }
 claims = { status = 0, line = ["no fault in 1 files"] }
 false = { folders = { "{case}/p/.toolchain" = ["tests/data/build/graph/cut_none/.toolchain/project.toml"] } }
 
 [[case]]
-name = "analyze.py refuses what it cannot take"
+name = "clang_tidy.py refuses what it cannot take"
 kind = "message"
 run = ["{python}", "{root}/tests/data/refusals/refusals.py", "{root}", "{case}", "analyze", "{zig}"]
 claims = { status = 0 }

@@ -1,6 +1,6 @@
 # tests/cases/prose.toml
 
-The group `prose` checks `checks/documents/prose.py`.
+The group `prose` checks `checks/documents/simplified_english.py`.
 
 The case is a rule case and a table: `tests/data/prose/prose_rule.py <root> <seeds> <case>`. *The frame* of `tests/docs/citations.toml.md` gives what each run does.
 
@@ -14,7 +14,7 @@ A readme starts with its title and its description, and then has sections with a
 In 3 of 4 projects, the program also breaks the limits, the title, the order of the sections and the tags. It writes the fault of each with its line.
 The settings have a name or no name, and can say that the project is a template.
 
-The rule: `prose.py` writes exactly these faults, in the order of the documents and of their lines.
+The rule: `simplified_english.py` writes exactly these faults, in the order of the documents and of their lines.
 The step `check` of the gate reads the documents of this project itself.
 
 ## The cuts
@@ -54,4 +54,4 @@ The step `check` of the gate reads the documents of this project itself.
 | `no-name` | A project needs no name. |
 | `one-folder` | Only `docs` holds documents. |
 | `no-order` | The faults have the order in which the tool finds them. |
-| `not-in-check` | `check` does not run `prose.py`. |
+| `not-in-check` | `check` does not run `simplified_english.py`. |

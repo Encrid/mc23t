@@ -2,27 +2,27 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-["commits.py --hook with --message is refused"]
+["commit_messages.py --hook with --message is refused"]
 args = ["--root", "{root}", "--hook", "gone/none", "--message", "gone/none"]
 right = { args = ["--root", "{root}", "--hook", "{root}/tests/data/commits/good.json"] }
 
-["commits.py --hook with an empty file is refused"]
+["commit_messages.py --hook with an empty file is refused"]
 args = ["--root", "{root}", "--hook", ""]
 right = { args = ["--root", "{root}", "--hook", "{root}/tests/data/commits/good.json"] }
 
-["commits.py --hook with no file is refused"]
+["commit_messages.py --hook with no file is refused"]
 args = ["--root", "{root}", "--hook", "gone/none"]
 right = { args = ["--root", "{root}", "--hook", "{root}/tests/data/commits/good.json"] }
 
-["commits.py --message with no file is refused"]
+["commit_messages.py --message with no file is refused"]
 args = ["--root", "{root}", "--message", "gone/none"]
 right = { args = ["--root", "{root}", "--message", "{root}/tests/data/commits/good.json"] }
 
-["commits.py --message with no file shows the path as given"]
+["commit_messages.py --message with no file shows the path as given"]
 args = ["--root", "{root}", "--message", "gone\\x'y"]
 right = { args = ["--root", "{root}", "--message", "{root}/tests/data/commits/good.json"] }
 
-["commits.py --commits on a machine with no git stops before it runs git"]
+["commit_messages.py --commits on a machine with no git stops before it runs git"]
 args = ["--root", "{case}", "--commits", "HEAD"]
 env = { PATH = "" }
 files = { "{case}/.git/HEAD" = "ref: refs/heads/side\n", "{case}/.git/objects/none" = "", "{case}/.git/refs/none" = "" }
@@ -33,31 +33,31 @@ args = ["--root", "{case}", "--commits", "nowhere"]
 files = { "{case}/.git/HEAD" = "ref: refs/heads/side\n", "{case}/.git/objects/none" = "", "{case}/.git/refs/none" = "" }
 right = { args = ["--root", "{case}"] }
 
-["a setting attribution as [commits] an empty list"]
+["a setting attribution as [commit_messages] an empty list"]
 args = ["--root", "{root}", "--event", "{case}/event.json"]
 files = { "{case}/event.json" = "{\"pull_request\": {\"title\": \"fix(sum): correct the sum\", \"body\": \"## Change\\n\\nA change.\\n\\n## Reason\\n\\nA reason.\\n\\n## Cases\\n\\nA case.\\n\"}}" }
 toolchain = { attribution = "[]" }
 right = { toolchain = { attribution = "[\"Generated with [\"]" } }
 
-["a setting attribution as [commits] a text"]
+["a setting attribution as [commit_messages] a text"]
 args = ["--root", "{root}", "--event", "{case}/event.json"]
 files = { "{case}/event.json" = "{\"pull_request\": {\"title\": \"fix(sum): correct the sum\", \"body\": \"## Change\\n\\nA change.\\n\\n## Reason\\n\\nA reason.\\n\\n## Cases\\n\\nA case.\\n\"}}" }
 toolchain = { attribution = "\"Co-Authored-By\"" }
 right = { toolchain = { attribution = "[\"Generated with [\"]" } }
 
-["a setting attribution as [commits] a list with an empty text"]
+["a setting attribution as [commit_messages] a list with an empty text"]
 args = ["--root", "{root}", "--event", "{case}/event.json"]
 files = { "{case}/event.json" = "{\"pull_request\": {\"title\": \"fix(sum): correct the sum\", \"body\": \"## Change\\n\\nA change.\\n\\n## Reason\\n\\nA reason.\\n\\n## Cases\\n\\nA case.\\n\"}}" }
 toolchain = { attribution = "[\"\"]" }
 right = { toolchain = { attribution = "[\"Generated with [\"]" } }
 
-["a setting attribution as [commits] a number"]
+["a setting attribution as [commit_messages] a number"]
 args = ["--root", "{root}", "--event", "{case}/event.json"]
 files = { "{case}/event.json" = "{\"pull_request\": {\"title\": \"fix(sum): correct the sum\", \"body\": \"## Change\\n\\nA change.\\n\\n## Reason\\n\\nA reason.\\n\\n## Cases\\n\\nA case.\\n\"}}" }
 toolchain = { attribution = "5" }
 right = { toolchain = { attribution = "[\"Generated with [\"]" } }
 
-["a setting attribution_anywhere as [commits] a list with a text of only a hyphen"]
+["a setting attribution_anywhere as [commit_messages] a list with a text of only a hyphen"]
 args = ["--root", "{root}", "--event", "{case}/event.json"]
 files = { "{case}/event.json" = "{\"pull_request\": {\"title\": \"fix(sum): correct the sum\", \"body\": \"## Change\\n\\nA change.\\n\\n## Reason\\n\\nA reason.\\n\\n## Cases\\n\\nA case.\\n\"}}" }
 toolchain = { attribution_anywhere = "[\"-\"]" }

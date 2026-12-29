@@ -16,9 +16,9 @@ import toolset
 
 # The dump rule. Each seed draws a project of 2 parts: programs with sources from 1 pool, and 1 archive. It draws the
 # programs that the picked cases run. changed of test.py, with the uses of the picked cases, gives the configuration
-# to write, which gives it to dump_jobs of rewrite.py. The rule: the jobs dump each source of the picked programs and
+# to write, which gives it to dump_jobs of code_rewriter.py. The rule: the jobs dump each source of the picked programs and
 # of each artifact that is not a program, and no other source. Each job has the parts of each artifact of the whole
-# project that compiles its source. build.made and settled of rewrite.py are stubs, so nothing compiles.
+# project that compiles its source. build.made and settled of code_rewriter.py are stubs, so nothing compiles.
 # Each seed also forces 2 programs that no case runs: 1 with a source of its own, and 1 of the other part with a
 # source of a picked program. The rule counts its reach: the sources that it drops, and the parts that come from a
 # program that no case runs.

@@ -12,7 +12,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from core.places import HERE
+from core.folders import HERE
 from core.report import die
 
 if os.name == 'nt':

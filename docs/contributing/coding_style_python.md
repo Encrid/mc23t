@@ -12,7 +12,7 @@ The tools run on each machine of a target, with the Python of that machine. Thus
 Each file starts with the legal notice of the project, with `#` before each line.
 A file has no other comment, no docstring and no other string statement. The documents of `.toolchain/docs` tell what the code does.
 A function or a class is defined only one time in a block.
-`content.py` checks this rule: `.toolchain/docs/content.py.md`.
+`forbidden_text.py` checks this rule: `.toolchain/docs/forbidden_text.py.md`.
 
 ## P2 - The size of a line
 
@@ -52,16 +52,16 @@ A special method of a class, such as `__init__`, keeps its name.
 The name of a function tells its result, or its job if it gives no result. Examples: `zig_found` gives the zig that it found, and `fetch_zig` downloads zig.
 A person checks that the name tells the result in a review.
 
-The name of the file of a tool tells its job, for example `repeats.py`.
-A table of one tool takes the name of that tool, such as `[repeats]`, `[prose]` and `[commits]`.
-A table of exceptions takes the name of its tool, and its rule is that name: `[[repeats.exception]]` and `repeats`.
-`branches.py` and `leaks.py` follow this form. `test.py` also reads `[branches]` and `[leaks]`, since it runs these two tools.
+The name of the file of a tool tells its job, for example `repeated_text.py`.
+A table of one tool takes the name of that tool, such as `[repeated_text]`, `[simplified_english]` and `[commit_messages]`.
+A table of exceptions takes the name of its tool, and its rule is that name: `[[repeated_text.exception]]` and `repeats`.
+`branch_coverage.py` and `resource_leaks.py` follow this form. `test.py` also reads `[branches]` and `[resource_leaks]`, since it runs these two tools.
 
 The tools that check the rules of a coding guide keep their exceptions in `[[style.exception]]`. Each exception names a rule of the guide.
-`style.py` and `calls.py` check `docs/contributing/coding_style.md`, and an exception names a rule such as A4. `style.py` reads `[style]`.
+`style.py` and `call_graph.py` check `docs/contributing/coding_style.md`, and an exception names a rule such as A4. `style.py` reads `[style]`.
 `python_style.py` checks this guide. It reads `[style.python]`, and its exceptions name the rules P2 to P8.
 
-`analyze.py` reads `[[style.exception]]` too, and its exceptions name a check of `clang-tidy`.
+`clang_tidy.py` reads `[[style.exception]]` too, and its exceptions name a check of `clang-tidy`.
 
 Some tables do not take the name of a tool: `[[dependency]]` and `[[agree]]` of `dependencies.py`, and `[ci]` of `ci_setup.py`.
 Many tools read the other tables of the build, such as `[zig]` and `[targets]`.

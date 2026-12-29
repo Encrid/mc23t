@@ -32,7 +32,7 @@ A line of the input is one row. `rows_run` cuts it into words at each space and 
 
 A row can start with marks, and `rows_run` does not give them to the entry. The only mark is `+refuse`.
 An other word that begins with `+` is no mark: the entry gets it as a word.
-A row takes no variable of the environment: `.toolchain/docs/environment.py.md` tells why.
+A row takes no variable of the environment: `.toolchain/docs/environment_variables.py.md` tells why.
 
 | Mark | Effect |
 | --- | --- |

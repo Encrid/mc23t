@@ -1,6 +1,6 @@
 # tests/cases/keys.toml
 
-The group `keys` checks the key of a tree, `tree_key` of `syntax/c/dump.py`: `.toolchain/docs/rewrite.py.md`, *The kept trees*.
+The group `keys` checks the key of a tree, `tree_key` of `syntax/c/syntax_tree.py`: `.toolchain/docs/code_rewriter.py.md`, *The kept trees*.
 Its case is a table. It runs `key_rule.py` of `tests/data/keys` on the seeds of the case, and the program answers each row.
 
 For each seed, the program draws pairs of dump commands over a small project of headers in folders.
@@ -17,12 +17,12 @@ Only the first seed draws the kind `pch`, since each place of a job needs a prec
 The kind `pch` keeps its precompiled header in `<build>/keys/pch`, by the place and the bytes of `pre.h`. Thus the header has the same bytes in each run, and the store finds its texts.
 
 The safety claim: the tree that `kept_tree` serves for the second job has the text of the second job.
-The promises of `rewrite.py.md`: a change that the key does not count serves the kept tree, and a change of `rewrite.py` dumps again.
+The promises of `code_rewriter.py.md`: a change that the key does not count serves the kept tree, and a change of `code_rewriter.py` dumps again.
 A tree that is dumped again for the same text is a cost, not a fault, and the program counts it.
 The program counts its reach: for each kind, the pairs with the same text and with another text. Each edge must reach its text.
 
 Each row names a mode. Each mode other than `kept` cuts 1 part of the key.
-The rows share the drawn pairs and the texts of zig. Each mode keys the pairs with its own import of `rewrite.py` and `scan.py`, in a thread of its own.
+The rows share the drawn pairs and the texts of zig. Each mode keys the pairs with its own import of `code_rewriter.py` and `included_files.py`, in a thread of its own.
 A cut of the scan serves a tree of another text. A cut that counts more breaks a promise, and serves no tree of another text.
 
 A mode that claims a tree of another text stops at the seed that gives it, once each kind reached its edges.
@@ -43,7 +43,7 @@ The trees of each mode are its own, so the program takes no lock. The group `dum
 | a scan blind to include next serves a tree of another text | `next` does not follow `#include_next`. | `kept`. |
 | a scan blind to a digraph or a split include serves a tree of another text | `spelled` sees no `%:include`, and no `#include` that a backslash splits. | `kept`. |
 | a key that never counts a pic flag serves a tree of another text | `pic` never counts a flag of `MACROS`. | `kept`. |
-| a key that counts no define for the headers of zig serves a tree of another text | `system` makes `system_read` of `scan.py` take no `-D`. The kind `assert` includes `<assert.h>` and adds `-DNDEBUG`, which only that header reads. | `kept`. |
+| a key that counts no define for the headers of zig serves a tree of another text | `system` makes `system_read` of `included_files.py` take no `-D`. The kind `assert` includes `<assert.h>` and adds `-DNDEBUG`, which only that header reads. | `kept`. |
 | a key that counts only a leading underscore and NDEBUG for the headers of zig serves a tree of another text | `leading` makes `system_read` take only a name with a leading `_`, and `NDEBUG`. The kind `winapi` includes `<minwindef.h>` of the target `x86_64-windows-gnu`, and adds `-DNOMINMAX`. | `kept`. |
 | a key with no forced header serves a tree of another text | `forced` finds no forced header, so the key holds no digest of `forced.h`. The kind `forced` edits `forced.h` and `macros.h` under each form of the flag. | `kept`. |
 | a key that finds only the include flag serves a tree of another text | `forms` finds only `-include`, so `--include=forced.h` and `-imacros macros.h` give no file. | `kept`. |
@@ -56,7 +56,7 @@ The trees of each mode are its own, so the program takes no lock. The group `dum
 | a key blind to a define flag of a macro serves a tree of another text | `given` sees no `-D` of a macro of an `#include`. The edge `given` of `macro` has `-DNAMED="given.h"`, then edits `given.h`. | `kept`. |
 | a key that checks a macro against all the files that include it serves a tree of another text | `blind` checks the values of a macro against the values of all the files that include it. The edges `blind` and `guarded` of `macro` define `BLIND` in the source, and `deep/x.h` includes it, so its `"b.h"` is `deep/b.h`. With `guarded`, `deep/x.h` also defines `BLIND` in a skipped branch. Both edges edit `deep/b.h`. | `kept`. |
 | a key blind to a precompiled header serves a tree of another text | `pch` reads no `-include-pch`. With `-E`, clang includes the header that the precompiled header was made from. The kind `pch` edits that header `pre.h`, and keeps `pre.pch`. | `kept`. |
-| a key with no rewrite.py breaks a promise | `own` keeps 1 `OWN` for each `rewrite.py`. | `kept`. |
+| a key with no code_rewriter.py breaks a promise | `own` keeps 1 `OWN` for each `code_rewriter.py`. | `kept`. |
 | a key that counts each define breaks a promise | `defines` makes `macro_used` take each `-D`. | `kept`. |
 | a key that counts each flag breaks a promise | `counted` makes `key_counted` take each flag. | `kept`. |
 | a scan that finds no comment breaks a promise | `comments` finds no comment. The edge `unset` of `macro` defines `UNSET_H` only in a comment, and edits a file that no job reads. The key is then in `UNSCANNED`. | `kept`. |

@@ -26,4 +26,4 @@ jobs:
         with:
           python-version: '3.13'
       - name: Title and description
-        run: python project.py commits --event "$GITHUB_EVENT_PATH"
+        run: python project.py commit_messages --event "$GITHUB_EVENT_PATH"

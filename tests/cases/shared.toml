@@ -103,9 +103,9 @@ run = ["{python}", "{root}/tests/data/shared/places.py", "{root}", "{seeds}", "{
 seeds = [1, 2]
 claims = { status = 0, inputs = true }
 rows = [
-    { name = "content.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of content: [1-9]"] }, false = "no-content" },
-    { name = "scope.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of scope: [1-9]"] }, false = "no-scope" },
-    { name = "reasons.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of reasons: [1-9]"] }, false = "no-reasons" },
+    { name = "forbidden_text.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of content: [1-9]"] }, false = "no-content" },
+    { name = "affected_tests.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of scope: [1-9]"] }, false = "no-scope" },
+    { name = "handwritten_tests.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of reasons: [1-9]"] }, false = "no-reasons" },
     { name = "test.py stops when its files moved away", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a lost place of test: [1-9]"] }, false = "no-test" },
     { name = "a project that other tools check needs no file of the toolchain", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a project with other tools: [1-9]"] }, false = "each-root" },
     { name = "a folder with only __pycache__ holds no file of the toolchain", in = "kept", claims = { matches = ["the places: [0-9]+ seeds, 0 fail", "the reach of a folder with only __pycache__: [1-9]"] }, false = "any-file" },
