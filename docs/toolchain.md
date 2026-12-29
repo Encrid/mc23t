@@ -17,6 +17,7 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `check` | Runs each check. Then it names the groups to run for the change. |
 | `clean` | Removes the outputs, and keeps what `fetch` got. |
 | `distclean` | Removes the whole output folder. |
+| `new <folder>` | Makes a project with a license, a readme, 1 program and its case. |
 | `message <file>` | Checks the message of a commit. The hook runs it. |
 | `cla` | Reads if an author signed `cla.md`. CI runs it. |
 
