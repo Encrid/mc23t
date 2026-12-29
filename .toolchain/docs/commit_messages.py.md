@@ -1,6 +1,6 @@
 # checks/project/commit_messages.py
 
-`commit_messages.py` checks the messages of the commits, as `docs/contributing/commits.md` tells.
+`commit_messages.py` checks the messages of the commits, as `guidelines/commits.md` tells.
 
 ```sh
 python project.py commit_messages [--root <folder>] [--commits <range>]

@@ -2,7 +2,7 @@
 
 `branch_coverage.py` measures the branches of the code that the cases run, for `test --branches`.
 `branch_probes.py` finds the place of each probe in the syntax trees, and `branch_writer.py` writes the files with the probes. Their functions are in the table of this page too.
-Each branch of the code must run in a case: `docs/contributing/tests.md`, *The branches*.
+Each branch of the code must run in a case: `docs/cases.md`, *The branches*.
 
 ## What it measures
 
@@ -13,7 +13,7 @@ In each function of `src` and of `include`, in the files `.c` and `.h`, it finds
 - each function that no case calls.
 
 A branch is one of these: 1 of the 2 ways of a condition, a `case`, a `default`, or a function.
-An outcome is a different thing: `docs/contributing/tests.md`, *The words*.
+An outcome is a different thing: `docs/cases.md`, *The words*.
 
 A condition is the test of an `if`, a `while`, a `do`, a `for` or a `?:`, or an operand of `&&` or `||`.
 A test that holds `&&` or `||` counts by its parts: `a && b` holds the two conditions `a` and `b`.
@@ -56,7 +56,6 @@ The header then gets the probes of these trees. No other file gets a probe from 
 A test source that reads the header by a path outside the copies, such as `../../include/a.h`, does not reach the probes. Then the report gives each branch of the header.
 
 Each file that still has a condition and no probe is a fault. Nothing compiles it, or it is a file of a different language, such as `.wat` or `.cpp`.
-Only an exemption of the side `file`, with its reason, excuses it: *Exemptions*.
 A file that only a different target of the project compiles is no fault, because a machine of that target measures it. The report names it.
 
 ## The files of the named parts
@@ -165,32 +164,9 @@ Then it writes these lines, in the order of the files, the lines and the columns
 - `<path>:<line>:<column>: no case calls this function`
 - `<path>:<line>:<column>: this condition is in a macro, and is not measured`, or `this case`, or `this function`
 - `<path>: this file has a condition and no probe`
-- the faults of the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
 
 Then it writes `branches: <branches> branches, <reached> reached`. If exemptions excuse some of them, `, <exempt> exempt` follows.
 If a branch is not reached, or a branch is not measured, it stops: `branches not reached: <number>; branches not measured: <number>`. With a file that has no probe, `; files with no probe: <number>` follows.
-
-## Exemptions
-
-`[[branch_coverage.exception]]` marks a defensive branch that stays though no test drives it. Its rule is `branches`.
-Each exemption names a branch by `path`, `line`, `col` and `side`, and states a `why`.
-
-The `side` is `true`, `false`, `function`, `case`, `macro` or `file`. The side `macro` excuses a branch in the body of a macro, which no probe measures, for example a macro of a third party.
-
-An exemption of the side `macro` with no `line` and no `col` excuses each branch of its file that is not measured. Its `why` tells why no branch of the file needs a probe.
-An exemption of the side `file` takes no `line` and no `col`. It excuses a file that has a condition and no probe. Its `why` tells what tests the file instead.
-
-An exemption can also name a `system`. It applies, and is checked, only on that system, so a platform-only branch gets a platform-only exemption.
-
-`report_branches` excuses an unreached branch, or a branch in a macro, that an exemption matches, and counts it as exempt, not as missed.
-An exemption with a fault excuses nothing.
-An exemption that matches no unreached branch is a fault, so a branch that a case reaches again loses its exemption.
-
-An exemption with `may_reach = true` is for a branch that some runs reach and others do not, by an order outside the code. An example is the order of the callbacks of a library against the rounds.
-It excuses the branch when a run does not reach it, and it is no fault when a run reaches it. Its `why` names that order.
-
-It must still name a branch of the code, else it excuses nothing.
-`.toolchain/docs/project.toml.md`, *Exceptions*, gives the keys and the faults.
 
 ## Limits
 
@@ -239,8 +215,6 @@ It must still name a branch of the code, else it excuses nothing.
 | `parts(rows)` | Gives the first byte and the number of bytes of each file in the file of the hits, and the size of that file. `rows` gives the probes of each file. |
 | `bits_of(probes, hits)` | Gives the bits of each file, from its part of the file `hits`. |
 | `inward(text, rows, pieces, edits, prefix)` | Adds the `enum` of the count and the probe of each `#define` that writes a body, and a row for each call: *Macros*. |
-| `matched(entry, system, name, line, col, said)` | Tells if the exemption `entry` names this branch on this system. |
-| `excused(listed, system, name, line, col, said)` | Tells if an exemption of `listed` matches this unreached branch on this system, and counts the match: *Exemptions*. |
 | `said_first(gaps, named)` | Writes the first lines of the report: the measured parts, the decided conditions, and `tell` of `unmeasured_files.py`. |
 | `report_branches(probes, gaps, hits, excepted, system, named)` | Writes the report, as *The report* tells. `excepted` holds the exemptions, and `system` is the system of the build. With `named`, it first names the measured parts. |
 | `sided(side, said)` | Tells if a branch matches the `side` of an exemption. The side `macro` matches each branch in a macro, and the side `file` matches a file with no probe. |

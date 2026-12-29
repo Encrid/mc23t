@@ -14,7 +14,6 @@ from testing.case_seeds import seeded, seeds_file
 from testing.claims import NONE, judged
 from testing.table_runs import tabled
 from testing.test_lanes import SLOTS, lanes_of, uses_of
-from testing.test_process import common_env
 
 
 def verdict(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
@@ -66,7 +65,6 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
 
     time_limits.START = start_of(config)
     slow, begun, took = slow_of(config), time.monotonic(), []
-    common_env(config)
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         with time_limits.starting('a worker'):
             for lane in lanes:

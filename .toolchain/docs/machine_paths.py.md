@@ -11,12 +11,6 @@ python project.py machine_paths [--root <folder>]
 
 | Function | What it does |
 | --- | --- |
-| `listed_texts(value)` | Tells if a value is a list of 1 text or more. |
-| `whole(text)` | Tells if a text is a whole path of a machine: a match of `MACHINE` at its start, and then a name. After `wsl$`, backslashes can come before the name. |
-| `exceptions_of(root, paths)` | Gives `[[machine_paths.exception]]`, and stops for each fault of *Exceptions*. An exception of the toolchain counts only when 1 of the paths fits it. |
-| `key_lines(text, key)` | Gives the numbers of the lines of a key of a TOML text, such as `engine.path`. They are the line of the key and each line of its value. A bracket in a quoted text or a comment does not count. |
-| `fits(path, pattern)` | Tells if a path matches a pattern of an exception, 1 folder at a time, so that `*` does not cross a `/`. |
-| `excused(path, text, at, listed)` | Tells if an exception excuses the match at `at` of the text of a file, and marks the pattern and the text as used. |
 | `path_faults(path, data, listed)` | Gives each fault of a file. |
 | `main()` | Runs the check. |
 
@@ -40,23 +34,6 @@ A backslash escape after a colon, such as `A:\n` or `(?i:\w+)`, is no path, as 2
 `#`, `]` or `:` before a root makes no fault, so a part of a web address such as `#/home/` is not a path.
 A path in the project, such as `docs/extern`, is not a fault.
 
-## Exceptions
-
-A file that must hold such a path, for example a case of a made-up path, has an exception in `[[machine_paths.exception]]`: `.toolchain/docs/project.toml.md`, *[[machine_paths.exception]]*.
-An exception names its files in `paths`, and then either `texts` or `keys`, never both.
-With `texts`, it excuses a path of a machine that starts one of those texts, such as a made-up path of a case.
-With `keys`, it excuses each path of a machine on the lines of those keys of a TOML file. Such a key is a setting of each machine.
-Each other path in the same file is still a fault.
-
-Each pattern of `paths` and each text or key must meet. A file of the pattern holds the text, or a path on the lines of the key.
-Else it is a fault, so an exception cannot outlive its case.
-
-`machine_paths.py` stops for each of these faults of an exception:
-
-- `[[machine_paths.exception]]: each exception states a list of paths, a list of texts or of keys, and why`: a key is missing, `texts` and `keys` are both there, or a list is not a list of texts.
-- `[[machine_paths.exception]] <paths>: the key <key> is no key of a table: <table>.<key>`: a key has no table.
-- `[[machine_paths.exception]] <paths>: the text <text> is no whole path of a machine: a drive or a root, a separator and a name`: a short text would excuse each path.
-
 ## Output
 
 The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
@@ -64,5 +41,3 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | Fault | Line |
 | --- | --- |
 | A file holds a path of a machine. | `<file>:<line>: a path of a machine: <start of the path>` |
-| No file of a pattern of an exception holds a text of it. | `[[machine_paths.exception]] <pattern>: the text <text> excuses nothing` |
-| No file of a pattern of an exception has a path on the lines of a key of it. | `[[machine_paths.exception]] <pattern>: the key <key> excuses nothing` |

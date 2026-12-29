@@ -5,7 +5,6 @@ import collections
 import re
 
 from checks.documents import simplified_english
-from core import check_exceptions
 from core.arguments import arguments
 from core.report import report
 from core.settings import config_of
@@ -79,15 +78,6 @@ def shared_runs(units_by_file, size):
             if not any(run != other and ' %s ' % run in ' %s ' % other and places <= more for other, more in kept)]
 
 
-def excused(places, listed):
-    names = {name for name, _ in places}
-    found = False
-    for entry in listed:
-        if all(check_exceptions.is_path(entry, name) for name in names):
-            found = check_exceptions.used(entry)
-    return found
-
-
 def scopes(documents):
     toolchain = {path: lines for path, lines in documents if path.startswith('.toolchain/')}
     return [{path: lines for path, lines in documents if path not in toolchain}, toolchain]
@@ -97,11 +87,10 @@ def main():
     root = arguments().root
     settings = config_of(root)
     documents = simplified_english.documents(root)
-    listed, wrong = check_exceptions.listed(check_exceptions.entries_of(settings, 'repeated_text'), 'repeated_text')
     faults = []
     for scope in scopes(documents):
         found = shared_runs({path: sentences_of(lines) for path, lines in scope.items()},
                             settings['repeated_text']['words'])
         faults += ['%s: %s' % (', '.join('%s:%d' % place for place in places), run)
-                   for run, places in sorted(found, key=lambda item: item[1]) if not excused(places, listed)]
-    report(faults + wrong + check_exceptions.stale(listed), len(documents), 'documents')
+                   for run, places in sorted(found, key=lambda item: item[1])]
+    report(faults, len(documents), 'documents')

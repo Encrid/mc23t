@@ -13,7 +13,7 @@ It stops if the pinned LLVM is not there: `LLVM <version> is not fetched: run fe
 ## The checks
 
 `clang-tidy` runs the checks `clang-analyzer-*`, `cert-*`, `bugprone-*` and `readability-non-const-parameter`, and no other check.
-`readability-non-const-parameter` checks the parameters of A1 of `docs/contributing/coding_style.md`: a pointer to a number that the function does not change.
+`readability-non-const-parameter` checks the parameters of A1 of `guidelines/coding_style_c.md`: a pointer to a number that the function does not change.
 It leaves out 2 of them. `bugprone-easily-swappable-parameters` reports each 2 parameters of one type.
 `clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling` asks for the functions of Annex K, such as `memcpy_s`, which zig and glibc do not give.
 
@@ -42,7 +42,6 @@ Thus the code of each `#if` of a target is analyzed with the headers of that tar
 ## Faults
 
 A fault is `<path>:<line>: <check> <what>`, for a file of `src` or `include`. A fault in a header of the system is no fault.
-`[[style.exception]]` excuses a fault, with the name of the check as `rule`, and the path of the file: `.toolchain/docs/project.toml.md`, *Exceptions*.
 `clang_tidy.py` reads only the exceptions whose rule is the name of a check, and reports each of them that excuses no fault.
 
 ## Functions

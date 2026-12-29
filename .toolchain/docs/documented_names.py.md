@@ -26,7 +26,7 @@ A field that is a pointer to a function gives the name of the pointer.
 `documented_names.py` removes the attributes of C23 before it reads a header, for example `[[nodiscard]]`. Thus a prototype can start with an attribute.
 A function is a line that starts with a letter or `_`, with no `typedef`, and with a name before its first parenthesis.
 
-`docs/contributing/coding_style.md`, *H3 - The macros*, tells the macro of a text: the text between the braces of a type.
+`guidelines/coding_style.md`, *H3 - The macros*, tells the macro of a text: the text between the braces of a type.
 A text with a `;` holds fields, as a layout does. Each other text holds constants, as an `enum` does.
 
 `[check.makes]` of the configuration names the macros that make a public name from their first argument, for example a type and its descriptor.

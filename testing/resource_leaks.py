@@ -1,12 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-import fnmatch
 import re
 from pathlib import Path
 
 from building.syntax_tree_steps import each
-from core import check_exceptions
 from core.report import die, known
 from core.settings import tables
 from testing import code_rewriter, failing_calls
@@ -175,37 +173,24 @@ def added(path, files, slots):
     return sums, found
 
 
-def excused(listed, system, case, file, kind):
-    return any(check_exceptions.used(entry) for entry in listed
-               if entry.get('kind') == kind and fnmatch.fnmatch(case, entry.get('case', '*'))
-               and check_exceptions.is_path(entry, file) and check_exceptions.is_system(entry, system))
-
-
-def report_leaks(files, kinds, cases, excepted=(), system=None):
-    listed, wrong = check_exceptions.listed(excepted, 'leaks')
-    faults, exempt, balanced, empty = [], 0, 0, 0
-    for name, file, path in cases:
-        (sums, lines), own, excuses = added(path, files, len(kinds) + 1), [], 0
+def report_leaks(files, kinds, cases):
+    faults, balanced, empty = [], 0, 0
+    for name, path in cases:
+        (sums, lines), own = added(path, files, len(kinds) + 1), []
         empty += not lines
         for kind, count in zip(kinds, sums):
-            if count > 0 and excused(listed, system, name, file, kind):
-                excuses += 1
-            elif count > 0:
+            if count > 0:
                 own.append('leaks: %s keeps %d %s' % (name, count, kind))
             elif count < 0:
                 own.append('leaks: %s gives back %d %s that it did not take' % (name, -count, kind))
         if sums[-1]:
             own.append('leaks: %s calls realloc with 0 bytes' % name)
         faults += own
-        balanced += not own and not excuses
-        exempt += not own and bool(excuses)
-    stale = wrong + check_exceptions.stale(listed, system)
-    for line in faults + stale:
+        balanced += not own
+    for line in faults:
         print(line)
-    print('leaks: %d cases, %d give back what they take%s'
-          % (len(cases), balanced, ', %d exempt' % exempt if exempt else ''))
+    print('leaks: %d cases, %d give back what they take' % (len(cases), balanced))
     if empty:
         print('leaks: %d of the cases ran no counted file' % empty)
-    if faults or stale:
-        die('cases that do not give back what they take: %d; exemptions that are faults: %d'
-            % (len(cases) - balanced - exempt, len(stale)))
+    if faults:
+        die('cases that do not give back what they take: %d' % (len(cases) - balanced))

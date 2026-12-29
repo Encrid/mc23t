@@ -22,7 +22,6 @@
 | Function | Result |
 | --- | --- |
 | `environment(changes, values)` | Gives the environment of a command: `PYTHONUNBUFFERED` and `C23_TEST`, each with the value `1`, then the changes of `env`. |
-| `common_env(config)` | Gives `[test] env`, or an empty table. A value that is no text and no `false` stops the run: `[test] env: write a table of names, each with a text or false`. |
 | `bound(kind, port)` | Binds a socket of a kind, TCP or UDP, on `127.0.0.1` and a port. It gives the bound port, or 0 if the system refuses the port. Port 0 asks the system for a free port. |
 | `free_port()` | Gives a port of this machine that is free for TCP and for UDP. UDP gives a free port, and TCP must accept the same number. Else it tries again. It also tries again for a port among the last 256 ports that it gave. Thus 2 runs at the same time get different ports. |
 | `timed_start(argv, root, timeout, env, use)` | Starts a command with `timed_start` of `process_signals.py`, with a limit of `.toolchain/docs/time_limits.py.md` that stops it after `timeout` seconds. `use` is the case, or nothing for a helper. |
@@ -68,7 +67,6 @@
 | `typed_rows(use, broken, order, values)` | Gives the text that `test` writes to the command of a table. It is the input of each row of `order`, each on one line. A row that `flipped_of` names gets its false input. |
 | `meant_of(use, broken, order, values)` | Gives the texts of `refused` of the false variant of a case, or of each row with its false input, with the variables replaced: *Refusals*. |
 | `tried(config, values, outputs, where, case, broken, counted, failing, part, order)` | Runs one case. With `order`, the case is a table, and the command gets the inputs of its rows in that order. With `counted`, it sets the variable `C23_LEAKS` of the case. `failing` gives the variables and the artifacts of the run `fail`, or `None`. `part` is the part of the case, or `False`. |
-| `lacks_of(config, group)` | Gives the `lacks` of each rule that does not exempt the group. |
 | `run_refusal(config, run)` | Gives the verdict of a run that wrote into the build output or did not end in time, or nothing. |
 | `graded(held, broken)` | Gives the verdict of claims that hold or not, with `--break` or without it: *Verdicts*. |
 | `digests_differ(said, seeds)` | Tells if the output has a line `inputs: `, and each such line holds only digests, with 2 that differ. A digest of only 0, or of no bytes, is none. With `seeds`, the path of the file of the seeds, it also holds 1 digest for each seed. |
@@ -111,7 +109,7 @@
 | `part_of_group(config, group)` | Gives the part of a group from `part_of` of `shared.py`, with a space before and after it, or `False`. |
 | `chosen_groups(config, groups, args)` | Gives only the groups of the parts of `--part` and the groups of `--group`, as *Groups* tells, then only the cases of `-k`, with `chosen`. |
 | `rowed(case, path)` | Checks the rows of a table, and stops at a fault: *A table*. |
-| `ruled(path, cases)` | Stops for a group that breaks a rule of `[test] tables`: `docs/contributing/tests.md`, *Its own process*. |
+| `ruled(path, cases)` | Stops for a group that breaks a rule of `[test] tables`: `docs/cases.md`, *Its own process*. |
 | `groups_of(config, values, folder)` | Reads and checks the groups of a folder. |
 | `had(config, values, need)` | Tells if the machine has a need of a case: `llvm`, or `sanitize` on `x86_64-linux-gnu`. |
 | `strings(item)` | Gives each text in a value of a case: a text, a list or a table. |
@@ -123,7 +121,6 @@
 | `outputs_of(config, values)` | Gives the output of each artifact and each file of its `beside`, and the pattern of the name of each output, such as `*.dll`. A kind with no extension has no pattern. |
 | `stale_removed(values, needed)` | Removes each old output that no artifact of the project makes, or that no artifact of the configuration `needed` makes: *Old outputs*. It gives their paths. |
 | `changed(args, run, write, prepared, phases, uses)` | Does the steps of a changed run, as *A changed run* tells. It gives the config, the variables, what `write` gave, the artifacts and the groups. With `phases`, it says the time of the preparation and of the build of the tree. With `uses`, it dumps and builds only what they need. |
-| `scoped_exemptions(args, entries, key, names)` | Gives the exemptions whose `key` matches one of the names, with `*`. With no `--part` and no `--group`, it gives all the exemptions. |
 | `measured(args)` | Runs the command `test --branches`, as *The branches* tells. |
 | `tallied(args)` | Runs the command `test --leaks`, as *The leaks* tells. |
 | `given(args)` | Keeps `--masks` and `--seeds`, and stops for a wrong option: *main*. |
@@ -300,7 +297,7 @@ The key `hold` of a case is a table with exactly 5 keys:
 | `until` | The function whose calls release the wait, in any file of the layer. `[fail.calls]` lists it. |
 | `times` | The count of the calls of `until` that releases the wait, 1 or more. |
 
-`file`, `call` and `until` can hold variables, for example a value of the target: `docs/contributing/tests.md`, *Variables*. So 1 case can hold a different file or call on each system. `hold_checked` checks the texts after it replaces the variables.
+`file`, `call` and `until` can hold variables, for example a value of the target: `docs/cases.md`, *Variables*. So 1 case can hold a different file or call on each system. `hold_checked` checks the texts after it replaces the variables.
 
 `hold_checked` stops `test` with the file and the name of the case if:
 
@@ -311,7 +308,7 @@ The key `hold` of a case is a table with exactly 5 keys:
 
 ## A table
 
-A case with `rows` is a table. `docs/contributing/tests.md`, *Tables*, gives its rules.
+A case with `rows` is a table. `docs/cases.md`, *Tables*, gives its rules.
 
 `rowed` stops for a table that it cannot run:
 
@@ -441,7 +438,7 @@ A claim `refused` holds as a claim `has` does.
 ### Refusals
 
 `judged` gives the output of the run to `unclaimed`, with the texts of `refused` of the claims and of `meant_of`.
-`unclaimed` gives each line that the pattern of `refusal_of` matches, and that no such text names, as `docs/contributing/tests.md`, *Refusals* tells.
+`unclaimed` gives each line that the pattern of `refusal_of` matches, and that no such text names, as `docs/cases.md`, *Refusals* tells.
 `named_by` decides if a text names a line, for `unclaimed`, and in `answered` for the false rows that name a refusal after the last answer.
 `answered` gives each answer to `unclaimed` with the texts of the table, of its row, and of the false input of that row.
 It also gives the text outside each answer and the output of the helper to `unclaimed`, with the texts of the table. `masked` gives each line of the result to `culprit` and `owned` on its own.
@@ -460,7 +457,7 @@ A verdict of a run that did not end in time, or that wrote into the build output
 
 ## Rule cases
 
-A case with `seeds` is a rule case: `docs/contributing/tests.md`, *Rule cases*. `seeds_checked` checks the key when `groups_of` reads the case.
+A case with `seeds` is a rule case: `docs/cases.md`, *Rule cases*. `seeds_checked` checks the key when `groups_of` reads the case.
 `run_one` writes the seeds with `seeds_file`, and `tried` gives the path in `{seeds}`. All copies of a case read 1 file.
 With `--seeds <count>`, `seeds_added` adds that count of random seeds after the fixed seeds, in each run with no `--break`.
 `seeds_added` stops if no case of the run states `seeds`: `--seeds adds seeds to the rule cases, and no case of the run states seeds`.

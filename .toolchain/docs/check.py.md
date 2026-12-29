@@ -65,7 +65,7 @@ These tools also find faults, or help a command that does:
 
 | Name | What `check.py` and `project_layout.py` remove |
 | --- | --- |
-| `contributor_agreement` | The files `cla.md`, `.github/workflows/cla.yml` and `docs/contributing/agreement.md` are not needed. |
+| `contributor_agreement` | The files `cla.md`, `.github/workflows/cla.yml` and `docs/agreement.md` are not needed. |
 | `license` | `license.py` does not run, and the file `license` is not needed. |
 | `github_workflows` | `github_workflows.py` does not run, and the 4 workflows of `.github/workflows` are not needed. |
 
@@ -75,5 +75,4 @@ A different name stops the check: `[check] without names <name>, and it takes co
 
 | Function | Result |
 | --- | --- |
-| `without(settings)` | Gives the names of `[check] without`, as *Without* tells. |
 | `main()` | Runs the checks, as *main* tells. |

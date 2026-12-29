@@ -17,7 +17,7 @@ c_files         The files of C of the project, but not those of its tests.
 """
 import re
 
-from core.files import ours
+from core.files import of_unreal, ours
 from core.text_splitting import split_top
 
 SNAKE = re.compile(r'[a-z_][a-z0-9_]*\Z')
@@ -186,5 +186,6 @@ def file_scope(src):
 
 
 def c_files(root):
-    return sorted(path for path in ours(root)
-                  if path.endswith(('.c', '.h')) and not path.startswith('third_party/'))
+    paths = ours(root)
+    others = ('third_party/', *of_unreal(paths))
+    return sorted(path for path in paths if path.endswith(('.c', '.h')) and not path.startswith(others))

@@ -9,9 +9,13 @@ in the order of their paths.
 
 config_of   Keeps only the targets that the project names. With every, it
             keeps each target of the tools.
-trace_places Keeps the line of each exception, so that a fault of it names
-            the place to repair.
+no_exception Stops if a table states an exception. No check reads one, so it
+            would look as if the fault was excused.
 part_of     The part whose folder holds the path. The longest folder wins.
+no_unread   Stops at a table or a key that no tool reads. A wrong name would
+            else turn a check off with no word.
+WORDS       git ignores each file with the end LOCAL. This one is read with the
+            others, and can only refuse more words.
 tables      Gives the table of the project, then the same table of each file
             of its key with. Such a file comes from a released package, so
             the names in it can never change. A file with no such table stops
@@ -21,11 +25,22 @@ zig_folder  Below the folder of the tools, and not of the project.
 import re
 import tomllib
 
-from core.folders import HERE, LOCAL
-from core.report import ORIGIN, die
+from core.folders import HERE
+from core.report import die
 from core.variables import located
 
-EXCEPTION = re.compile(r'^[ \t]*\[\[[ \t]*([a-z0-9_]+)\.exception[ \t]*\]\]', re.M)
+LOCAL = '.local.toml'
+WORDS = 'words.local.toml'
+OWN = 'own'
+FREE = ('variables', 'debug', 'targets', 'kinds', 'tools', 'parts', 'module', 'compose', OWN)
+LISTS = ('artifact', 'modules', 'source')
+KEYS = {'project': ('name', 'template', 'license', 'notice', 'targets'),
+        'check': ('init', 'refuse', 'retired', 'tags', 'ignore'),
+        'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'slow', 'uses', 'refusal',
+                 'masks', 'tables', 'no_reason', 'no_inputs'),
+        'fail': ('calls', 'with'), 'leaks': ('memory', 'pairs', 'kinds', 'with'), 'branch_coverage': ('cuts',),
+        'package': ('include', 'link', 'proof'), 'ci': ('packages',), 'build': ('staged', 'job_memory')}
+EXCEPTION = re.compile(r'^[^#\n]*\bexception\b', re.M)
 
 
 def merged(into, more, name, whence, above=()):
@@ -49,31 +64,42 @@ def config_of(root, every=False):
     own = root / '.toolchain' / 'project.toml'
     matched = [('toolchain.toml', HERE / 'toolchain.toml')] + [('project.toml', own)] * own.is_file()
     where = root / '.toolchain' / 'config'
-    for path in sorted(where.rglob('*.local.toml')):
-        if path != where / LOCAL:
-            die('.toolchain/config/%s: only .toolchain/config/%s holds the settings of one machine'
-                % (path.relative_to(where).as_posix(), LOCAL))
     matched += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))
-                if path != where / LOCAL]
+                if path.name == WORDS or not path.name.endswith(LOCAL)]
     for name, path in matched:
         text = path.read_text(encoding='utf-8')
         more = tomllib.loads(text)
-        trace_places(more, name if path == HERE / name else '.toolchain/' + name, text)
+        no_exception(more, name if path == HERE / name else '.toolchain/' + name, text)
         merged(whole, more, name, whence)
+        if path != HERE / name:
+            no_unread(more, name)
     if own.is_file() and not every:
         whole['targets'] = targets_of(whole)
     return whole
 
 
-def trace_places(more, name, text):
-    heads = {}
-    for m in EXCEPTION.finditer(text):
-        heads.setdefault(m.group(1), []).append(text.count('\n', 0, m.start()) + 1)
+def no_exception(table, name, text, above=''):
+    for key, value in table.items():
+        if key == 'exception':
+            found = EXCEPTION.search(text)
+            die('%s:%d: [%s] states an exception, and no rule has one: repair the code'
+                % (name, text.count('\n', 0, found.start()) + 1 if found else 1, above[:-1]))
+        if isinstance(value, dict):
+            no_exception(value, name, text, above + key + '.')
+
+
+def no_unread(more, name):
     for table, value in more.items():
-        entries = value.get('exception', []) if isinstance(value, dict) else []
-        lines = heads.get(table, [])
-        for k, entry in enumerate(entries if isinstance(entries, list) else []):
-            ORIGIN[id(entry)] = '%s:%d' % (name, lines[k] if len(lines) == len(entries) else 1)
+        if table in LISTS or table in FREE:
+            continue
+        if table not in KEYS:
+            die('.toolchain/%s: my_toolchain takes no table [%s] from a project. A tool of the project reads [%s.%s]'
+                % (name, table, OWN, table))
+        unread = sorted(set(value) - set(KEYS[table]))
+        if unread:
+            die('.toolchain/%s: nothing reads %s of [%s]' % (name, ' '.join(unread), table))
+    if name.endswith(LOCAL) and (set(more) != {'check'} or set(more['check']) != {'retired'}):
+        die('.toolchain/%s: it states only [check.retired], the words that no file of this machine can have' % name)
 
 
 def targets_of(whole):
@@ -105,7 +131,9 @@ def tables(config, values, name):
         path = located(one, values)
         if not path.is_file():
             die('[%s] with: %s is not there' % (name, path.as_posix()))
-        more = tomllib.loads(path.read_text(encoding='utf-8'))
+        text = path.read_text(encoding='utf-8')
+        more = tomllib.loads(text)
+        no_exception(more, path.as_posix(), text)
         if name not in more:
             die('[%s] with: %s has no table [%s]' % (name, path.as_posix(), name))
         found.append(more[name])

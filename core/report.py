@@ -9,7 +9,6 @@ another one reads each character on each system.
 
 KEYS    The keys of each table of the cases and of the build. A key with a
         wrong name stops the run, since a key that nobody reads tests nothing.
-ORIGIN  The file and the line of each exception, by the id of its table.
 Phases  Writes the time of each part of a pass. C23_PHASES_CUT leaves out 1
         part, and only a case of the tools can set it.
 die     Ends the tool, with its name before the reason.
@@ -20,12 +19,12 @@ import time
 from pathlib import Path
 
 KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
-        'case': {'name', 'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold',
+        'case': {'name', 'run', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold',
                  'claims', 'false', 'alone', 'apart',
                  'ignore', 'rows', 'sweep', 'process', 'systems', 'needs', 'seeds', 'kind', 'catches'},
         'row': {'name', 'in', 'claims', 'false', 'refused', 'kind', 'catches'},
         'claim of a row': {'line', 'has', 'lacks', 'matches', 'matches_not', 'order', 'output', 'refused', 'inputs'},
-        'false': {'run', 'env', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold',
+        'false': {'run', 'stdin', 'script', 'helper', 'files', 'folders', 'fail', 'fail_parts', 'hold',
                   'ignore', 'refused', 'crash'},
         'helper': {'run', 'wait', 'stdin', 'claims'},
         'claim of a helper': {'status', 'status_not', 'line', 'has', 'lacks', 'matches', 'matches_not', 'order',
@@ -36,7 +35,6 @@ KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
         'source': {'name', 'url', 'sha256', 'into', 'top', 'patches'},
         'part': {'name', 'folder', 'uses', 'third_party', 'package'},
         'kind': {'takes', 'gives'}}
-ORIGIN = {}
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stderr.reconfigure(encoding='utf-8')
 
@@ -60,6 +58,9 @@ def die(why):
 
 def known(table, what, where):
     unknown = sorted(set(table) - KEYS[what])
+    if 'env' in unknown:
+        die('%s: a %s sets the environment with env: give the value as an argument, so that the case shows it'
+            % (where, what))
     if unknown:
         die('%s: a %s has no key %s' % (where, what, ' '.join(unknown)))
     return table

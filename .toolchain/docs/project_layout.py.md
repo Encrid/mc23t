@@ -37,7 +37,7 @@ The layout allows only the paths of this table.
 | `include/**.h`, `include/**.hpp` | The public headers: a `.h` for C, or for C and C++, and a `.hpp` for C++ only. |
 | `src/**` | The sources, the private headers and the other inputs of a build. |
 | `tools/**` | The tools of the project. |
-| `docs/contributing/coding_style_cxx.md` | The guide of C++, which no tool checks yet. |
+| `guidelines/coding_style_cxx.md` | The guide of C++, which no tool checks yet. |
 | `third_party/**` | Any file. |
 | `.toolchain/config/<path>.toml` | A file of the configuration of the project, also in a folder of `.toolchain/config`. |
 | `.toolchain/docs/<name>.md` | A document of the toolchain. |

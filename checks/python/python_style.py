@@ -7,21 +7,21 @@ import fnmatch
 import re
 import sys
 
-from core import check_exceptions
 from core.arguments import arguments
-from core.files import ours
+from core.files import ours, own_places
+from core.folders import HERE
 from core.report import report
 from core.settings import config_of
 
-RULES = ('P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8')
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
-ROLES = ('main', 'faults', 'excused')
+ROLES = ('main', 'faults')
 LOWER = re.compile(r'(?:_?[a-z][a-z0-9_]*|_)\Z')
 UPPER = re.compile(r'_?[A-Z][A-Z0-9_]*\Z')
 CLASS = re.compile(r'_?[A-Z][A-Za-z0-9]*\Z')
 SPECIAL = re.compile(r'__[a-z]+__\Z')
 TEXT = ('open', 'read_text', 'write_text')
 PLACES = ('tools/*.py',)
+OWN = tuple(folder + '/*.py' for folder in ('core', 'syntax/*', 'building', 'checks', 'testing'))
 ROW = re.compile(r'^(?:\| `|#+ `?)([A-Za-z_0-9]+)(?:\(|`? *$)', re.M)
 
 
@@ -169,11 +169,10 @@ def main():
     root = args.root
     config = config_of(root)
     limits = config['style']['python']
-    places = limits.get('places', PLACES)
+    places = OWN if root == HERE else PLACES
+    own_places(root, places)
     files = ours(root)
     paths = sorted(path for path in files if any(fnmatch.fnmatchcase(path, place) for place in places))
-    lost = ['[style.python] places names no file: %s' % place for place in limits.get('places', [])
-            if not fnmatch.filter(files, place)]
     trees, found = {}, []
     for path in paths:
         text = (root / path).read_text(encoding='utf-8').replace('\r\n', '\n')
@@ -182,8 +181,4 @@ def main():
                   + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)
                   + documented(root, path, tree)]
     found += unique_of(trees)
-    entries = [entry for entry in check_exceptions.entries_of(config, 'style', root) if entry.get('rule') in RULES]
-    listed, wrong = check_exceptions.listed(entries, 'style', RULES)
-    kept = ['%s:%d: %s %s' % fault for fault in sorted(found)
-            if not check_exceptions.excused(listed, fault[2], fault[0])]
-    report(lost + kept + wrong + check_exceptions.stale(listed), len(paths))
+    report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths))

@@ -8,21 +8,23 @@ ours        The files that git tracks or does not ignore. Without git, it walks
             out, so no check reads them.
 own_places  Stops if a pattern names no file of the tools. Else a check whose
             files moved would read nothing and pass.
-document    The page of a public header, or of a source of an older project.
-SIDES       The folder of the pages of each folder of code.
+of_unreal   The folders of Unreal, by the file that Unreal itself needs there.
+            Unreal gives the names and the C++ below it, so the rules of our
+            names and of C do not read them.
+document    The page of a public header. Any other source file has a header.
 """
 import hashlib
 import os
+import re
 import subprocess
 from pathlib import Path
 
-from core.folders import HERE, LOCAL
+from core.folders import HERE
 from core.git import repository
 from core.report import die
-from core.settings import config_of
+from core.settings import LOCAL, config_of
 
 LICENSE = 'license'
-SIDES = {'include': 'docs/extern', 'src': 'docs/intern', 'tools': 'docs/tools'}
 IGNORED = {}
 
 
@@ -42,11 +44,12 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def of_unreal(paths):
+    return tuple(path.rpartition('/')[0] + '/' for path in paths if path.endswith(('.uplugin', '.uproject')))
+
+
 def document(path):
-    top, _, rest = path.partition('/')
-    if top not in SIDES or path.endswith('/.gitkeep'):
-        return None
-    return '%s/%s.md' % (SIDES[top], rest)
+    return 'docs/%s.md' % path.partition('/')[2] if re.fullmatch(r'include/.+\.(?:h|hpp)', path) else None
 
 
 def ours(root, left_out=('tests/',)):
@@ -59,7 +62,7 @@ def ours(root, left_out=('tests/',)):
             subfolders[:] = [name for name in subfolders
                              if name != '__pycache__' and not (name == 'build' and Path(folder) == root)]
             found += [(Path(folder) / name).relative_to(root).as_posix() for name in names
-                      if Path(folder) / name != root / '.toolchain' / 'config' / LOCAL]
+                      if not name.endswith(LOCAL)]
     skipped = tuple(left_out) + ignored(root)
     return [path for path in found if path and not path.startswith(skipped) and (root / path).is_file()]
 

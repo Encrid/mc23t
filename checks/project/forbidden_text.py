@@ -8,7 +8,7 @@ import tokenize
 
 from building import fetch
 from core.arguments import arguments
-from core.files import files, ours
+from core.files import ours
 from core.report import die, report
 from core.settings import config_of
 from core.variables import located, this_target, variables
@@ -28,10 +28,10 @@ def python(text):
                     and isinstance(node.value.value, str) and node is not header]
 
 
-def faults(path, data, unicode):
+def faults(path, data):
     text = data.decode('utf-8', 'replace').replace('\r\n', '\n')
-    found = [] if unicode else [(n, 'a character that is not ASCII')
-                                for n, line in enumerate(data.split(b'\n'), 1) if not line.isascii()]
+    found = [(n, 'a character that is not ASCII') for n, line in enumerate(data.split(b'\n'), 1)
+             if not line.isascii()]
     if path.endswith('.py'):
         found += python(text)
     if path.endswith(('.toml', '.yml')):
@@ -76,13 +76,12 @@ def main():
     root = args.root
     settings = config_of(root)
     paths = ours(root)
-    unicode = set(files(root, settings.get('check', {}).get('unicode', [])))
     words = settings.get('check', {}).get('retired', {})
     worded = ours(root, ('.toolchain/',))
     names = refused_names(args, settings)
     code = [path for path in paths if path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))]
     found = sorted([(path, n, what) for path in paths
-                    for n, what in faults(path, (root / path).read_bytes(), path in unicode)]
+                    for n, what in faults(path, (root / path).read_bytes())]
                    + [(path, n, what) for path in worded
                       for n, what in retired((root / path).read_text(encoding='utf-8', errors='replace'), words)]
                    + [(path, n, what) for path in code

@@ -242,6 +242,9 @@ void *map_view(void *mapping, unsigned long access, unsigned long offset_high,
     unsigned long offset_low, size_t size) __asm__("MapViewOfFile");
 ```
 
+A library also fixes the arguments of a callback. So the rule does not count those of a `static` function that the file never calls, and only gives as a value.
+The rule counts the arguments of our own types of a callback.
+
 ### F6 - The comments
 
 The only comments of a file are the legal notice and the header of the file: `documentation_style.md`, *The header of a file*.

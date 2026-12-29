@@ -34,13 +34,13 @@ def same(path, said):
     return path.is_file() and path.read_text(encoding='utf-8') == said
 
 
-def holds(claims, lacks, code, said, values):
+def holds(claims, code, said, values):
     lines = said.split('\n')
     known(claims, 'claims', 'a case')
     return all([code == claims.get('status', code), code != claims.get('status_not', None),
                 all(expand(line, values) in lines for line in claims.get('line', [])),
                 all(expand(text, values) in said for text in claims.get('has', []) + claims.get('refused', [])),
-                all(expand(text, values) not in said for text in claims.get('lacks', []) + lacks),
+                all(expand(text, values) not in said for text in claims.get('lacks', [])),
                 all(re.search(expand(text, values), said, re.S) for text in claims.get('matches', [])),
                 not any(re.search(expand(text, values), said, re.S) for text in claims.get('matches_not', [])),
                 ordered([expand(line, values) for line in claims.get('order', [])], lines),
@@ -49,12 +49,14 @@ def holds(claims, lacks, code, said, values):
                     for path, text in claims.get('files', {}).items())])
 
 
-def claims_hold(claims, lacks, code, answer, values):
+def claims_hold(claims, code, answer, values):
     rest = {key: claim for key, claim in claims.items() if key != 'output'}
-    return holds(rest, lacks, code, answer, values) \
+    return holds(rest, code, answer, values) \
         and ('output' not in claims or same(located(claims['output'], values), answer + '\n'))
 
 
+REFUSED = (r'^Traceback \(most recent call last\):|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:'
+           r'|Assertion failed:|Assertion .+ failed\.')
 REFUSAL = '[test] refusal is a regular expression that matches a line of output that names a refusal'
 
 
@@ -63,7 +65,7 @@ def refusal_of(config):
     if not isinstance(found, str):
         die(REFUSAL)
     try:
-        return re.compile(found) if found else None
+        return re.compile('%s|(?:%s)' % (REFUSED, found) if found else REFUSED)
     except re.error:
         return die(REFUSAL)
 
@@ -79,8 +81,6 @@ def named_by(text, line, found):
 
 def unclaimed(config, said, texts):
     pattern = refusal_of(config)
-    if not pattern:
-        return []
     found = [(line, pattern.search(line)) for line in said.split('\n')]
     return list(dict.fromkeys(line.strip() for line, match in found
                               if match and not any(named_by(text, line, match) for text in texts)))
@@ -151,10 +151,6 @@ def meant_of(use, broken, order, values):
             for at in order if flipped_of(broken, at)}
 
 
-def lacks_of(config, group):
-    return [rule['lacks'] for rule in config['test'].get('rule', []) if group not in rule.get('exempt', [])]
-
-
 def run_refusal(config, run):
     ends, _, mine = run
     if mine[WROTE]:
@@ -194,8 +190,7 @@ def judged(config, group, broken, run):
     crash = crash_of(run)
     if crash:
         return False, crash, ends
-    lacks = lacks_of(config, group)
-    held = all(holds(claim, lacks, code, said, mine) for claim, (code, said) in zip(claims, ends))
+    held = all(holds(claim, code, said, mine) for claim, (code, said) in zip(claims, ends))
     refused = unclaimed(config, '\n'.join(said for _, said in ends), named_of(claims, mine) + mine[MEANT])
     if refused and not (broken and held):
         return False, (ONLY if broken else UNNAMED) % refused[0], ends
@@ -215,13 +210,12 @@ def answered(config, group, broken, run, rows, order):
         why = 'is one of %d rows, and the command gave %d answers' % (len(rows), len(numbers))
     if not why and numbers != list(range(1, len(numbers) + 1)):
         why = 'is in a run whose answers are not row 1: to row %d: in order' % len(numbers)
-    lacks = lacks_of(config, group)
     why = why or no_result(claims[0], code, len(numbers), rows, order)
     crash = None if why else crash_of(run)
     early = crash if crash and len(blocks) < len(rows) and crashed_unstated(claims[0], code, said) else None
     why = why or (None if early else crash)
     of_run = [unended(claims[0]) if early else claims[0]] + claims[1:]
-    if not why and not all(holds(claim, lacks, end, text, mine) for claim, (end, text) in zip(of_run, ends)):
+    if not why and not all(holds(claim, end, text, mine) for claim, (end, text) in zip(of_run, ends)):
         why = 'is in a run that differs'
     outer = named_of(claims, mine)
     tail = unclaimed(config, '\n'.join([head] + [text for _, text in ends[1:]]), outer)
@@ -241,7 +235,7 @@ def answered(config, group, broken, run, rows, order):
         if place == len(blocks):
             found[at] = (False, 'has no answer: ' + (early or 'the command ended at this row'))
             continue
-        held = claims_hold(rows[at]['claims'], lacks, code, blocks[place], mine)
+        held = claims_hold(rows[at]['claims'], code, blocks[place], mine)
         found[at] = (False, (ONLY if flipped_of(broken, at) else UNNAMED) % own[at][0]) \
             if own[at] and not (flipped_of(broken, at) and held) \
             else varied(held, flipped_of(broken, at), [claims[0], rows[at]['claims']], blocks[place], mine.get('seeds'))

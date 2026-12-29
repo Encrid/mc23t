@@ -1,7 +1,7 @@
 # checks/c/style.py
 
 `style.py` checks the style of the C code of the project.
-`docs/contributing/coding_style.md` gives the rules. `docs/contributing/coding_style.md`, *C23*, gives each older spelling of C and its newer spelling.
+`guidelines/coding_style_c.md` gives the rules. `guidelines/coding_style_c.md`, *C23*, gives each older spelling of C and its newer spelling.
 
 ```sh
 python project.py style [--root <folder>]
@@ -9,7 +9,7 @@ python project.py style [--root <folder>]
 
 ## The files
 
-`style.py` checks each file `.c` and `.h` that `checked_files` gives. As `docs/contributing/tests.md` tells, no check reads `tests`.
+`style.py` checks each file `.c` and `.h` that `checked_files` gives. As `docs/cases.md` tells, no check reads `tests`.
 `[style]` of `toolchain.toml` gives the limits of the rules F3, F4, F5, F8, O3 and C1.
 
 Before the checks, `style.py` hides the text of each comment, each string and each character constant, so no check reads it.
@@ -73,13 +73,6 @@ For G4, V1 and H1, `style.py` checks each variable of a declaration. This includ
 - a function whose declaration holds `dllexport` or `visibility`,
 - a function whose declaration holds a word that ends with `EXPORT` or `_API`.
 
-## Exceptions
-
-`[[style.exception]]` gives the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
-`style.py` reads only the exceptions of its own rules. `call_graph.py` reads the exceptions of C4 and A6, `python_style.py` the exceptions of the rules P, and `clang_tidy.py` the exceptions that name a check of `clang-tidy`.
-`style.py` reports each fault that no exception excuses, and each exception that excuses no fault.
-An exception whose path matches no file excuses no fault too.
-
 ## Output
 
 A fault is `<path>:<line>: <rule> <what>`.
@@ -132,4 +125,3 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | `check_variables(src, line, text, in_header)` | Checks each variable of a declaration: the rules V1, G4, F5 and H1. |
 | `block_of(level, opened, control, do, switch)` | Gives a new block of a function for `Walk`. |
 | `Walk(src, f)` | Walks the tokens of the body of a function, and checks the rules L1, L2, L4, L5, V1, V4, C1, C2, C3 and C5. |
-| `style_exceptions(entries)` | Gives only the exceptions of the rules of `style.py`: not those of `ELSEWHERE`, and not those that name a check of `clang-tidy`. |

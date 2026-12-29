@@ -5,11 +5,13 @@ import re
 
 from core.arguments import arguments
 from core.files import ours
+from core.folders import HERE
 from core.headers import ENDS, header_of
 from core.report import report
-from core.settings import config_of
 
 FOLDERS = ('.github', '.toolchain', 'docs', 'include', 'src', 'tests', 'third_party', 'tools')
+TOOLS = ('guidelines', 'core', 'syntax', 'building', 'checks', 'testing')
+OF_MACHINE = '.local.toml'
 FENCE = re.compile(r'^```.*?^```', re.S | re.M)
 CITED = re.compile(r'`([^`\n]+)`, \*([^*\n]+)\*')
 SPAN = re.compile(r'`([^`\n]+)`')
@@ -31,6 +33,10 @@ def meant(root, doc, path):
     return beside if '/' not in path and '/' in doc and (root / beside).is_file() else path
 
 
+def is_here(root, path):
+    return path.endswith(OF_MACHINE) or (root / path).is_file()
+
+
 def faults(root, docs, doc, folders):
     raw = (root / doc).read_text(encoding='utf-8')
     text = re.sub(r'\n(?=\S)', ' ', FENCE.sub(blank, raw))
@@ -44,7 +50,7 @@ def faults(root, docs, doc, folders):
     text = CITED.sub(blank, text)
     for m in SPAN.finditer(text):
         path = m.group(1)
-        if PATH.fullmatch(path) and path.startswith(folders) and not (root / path).is_file():
+        if PATH.fullmatch(path) and path.startswith(folders) and not is_here(root, path):
             found.append((m.start(), '%s is not a file of the project' % path))
     for m in LOCAL.finditer(SPAN.sub(blank, text)):
         if m.group(1) not in docs[doc]:
@@ -54,14 +60,13 @@ def faults(root, docs, doc, folders):
 
 def header_faults(root, path, lines, folders):
     return ['%s:%d: %s is not a file of the project' % (path, n, m.group()) for n, line in enumerate(lines, 1)
-            for m in BARE.finditer(line) if m.group().startswith(folders) and not (root / m.group()).is_file()]
+            for m in BARE.finditer(line) if m.group().startswith(folders) and not is_here(root, m.group())]
 
 
 def main():
     root = arguments().root
     docs = {path: headings((root / path).read_text(encoding='utf-8')) for path in ours(root) if path.endswith('.md')}
-    own = config_of(root).get('check', {}).get('folders', [])
-    folders = tuple(folder.rstrip('/') + '/' for folder in (*FOLDERS, *own))
+    folders = tuple(folder + '/' for folder in FOLDERS + (TOOLS if root == HERE else ()))
     found = [line for doc in sorted(docs) for line in faults(root, docs, doc, folders)]
     for path in ours(root):
         header = header_of(path, (root / path).read_text(encoding='utf-8')) if path.endswith(ENDS) else None

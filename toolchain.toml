@@ -44,6 +44,7 @@ float = ["-ffp-contract=off", "-fno-fast-math", "-fno-rounding-math"]
 strip = "-fstrip"
 debug_info = "-g0"
 jobs = 8
+undefined = ["-fsanitize=undefined", "-fno-sanitize=vptr", "-fno-sanitize=function", "-fsanitize-trap=undefined"]
 
 [debug]
 optimize = ["-O0", "-g", "-fsanitize=undefined", "-fno-sanitize=vptr", "-fno-sanitize=function", "-fstack-protector-strong", "-fno-omit-frame-pointer"]
@@ -175,19 +176,22 @@ words = 8
 [commit_messages]
 types = ["feat", "fix", "refactor", "chore", "docs", "test", "build", "perf", "style", "ci", "revert"]
 words = 20
-verbs = ["accept", "add", "adjust", "allow", "apply", "avoid", "build", "bump", "cache", "call", "cast", "catch",
-    "change", "check", "claim", "clean", "close", "compare", "compile", "copy", "correct", "count", "cover",
-    "create", "declare", "define", "delete", "deprecate", "describe", "detect", "disable", "divide", "document",
-    "drop", "enable", "ensure", "extract", "fetch", "find", "fix", "format", "free", "generate", "give", "guard",
-    "handle", "harden", "hide", "ignore", "implement", "improve", "include", "initialize", "inline", "introduce",
-    "isolate", "join", "keep", "know", "limit", "link", "list", "load", "lower", "make", "map", "mark", "measure",
-    "merge", "migrate", "move", "name", "open", "optimize", "pack", "parse", "pass", "pin", "prepare", "print",
-    "probe", "promote", "protect", "prove", "publish", "raise", "read", "record", "reduce", "refactor", "refuse",
-    "register", "reject", "release", "remove", "rename", "reorder", "replace", "report", "require", "restore",
-    "revert", "rework", "rewrite", "run", "say", "scope", "separate", "set", "show", "sign", "simplify", "skip",
-    "sort", "split", "start", "state", "stop", "store", "strip", "support", "swap", "sync", "take", "tell", "test",
-    "trace", "track", "translate", "turn", "unify", "unpack", "update", "upgrade", "use", "validate", "verify",
-    "warn", "wrap", "write"]
+verbs = ["accept", "add", "adjust", "allow", "apply", "avoid", "break", "build", "bump", "cache", "call", "cast",
+    "catch", "change", "check", "claim", "clamp", "clean", "close", "compare", "compile", "copy", "correct", "count",
+    "cover", "create", "cut", "decide", "declare", "define", "delete", "deprecate", "describe", "design", "destroy",
+    "detect", "disable", "divide", "document", "drop", "enable", "end", "ensure", "exclude", "export", "extract",
+    "fetch", "find", "fix", "flush", "fold", "format", "free", "generate", "give", "group", "grow", "guard", "handle",
+    "harden", "hash", "hide", "hold", "ignore", "implement", "improve", "include", "initialize", "inline", "install",
+    "introduce", "isolate", "join", "keep", "know", "leave", "let", "limit", "link", "list", "load", "log", "lower",
+    "make", "map", "mark", "match", "measure", "merge", "migrate", "move", "name", "open", "optimize", "order",
+    "pack", "parse", "pass", "pin", "port", "prepare", "print", "probe", "profile", "promote", "protect", "prove",
+    "publish", "put", "quote", "raise", "reach", "read", "record", "reduce", "refactor", "refuse", "register",
+    "reject", "release", "reload", "remove", "rename", "renumber", "reorder", "replace", "report", "require", "reset",
+    "restore", "revert", "reword", "rework", "rewrite", "run", "say", "scan", "scope", "seed", "select", "send",
+    "separate", "set", "share", "shorten", "show", "shut", "sign", "simplify", "skip", "sort", "split", "stamp",
+    "start", "state", "stop", "store", "strip", "support", "swap", "sweep", "sync", "take", "tell", "test", "trace",
+    "track", "translate", "turn", "unify", "unpack", "update", "upgrade", "use", "validate", "verify", "walk", "warn",
+    "wrap", "write"]
 headings = ["Change", "Reason", "Cases"]
 attribution = ["Generated with [", "Generated with Claude", "Co-Authored-By", "Claude-Session"]
 attribution_anywhere = ["claude.ai/code/", "claude.com/claude-code", "noreply@anthropic.com"]

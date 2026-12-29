@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import re
 
-from checks.c.declarations import check_parameters
+from checks.c.declarations import check_parameters, is_callback
 from core.text_splitting import split_top
 from syntax.c.c_source import ASSIGNS, CONTROL, DECLARES, SNAKE, UPPER, closing, constant_in, tokens_of, top_level
 
@@ -255,7 +255,7 @@ def check_function(src, f):
     if not SNAKE.match(f.name):
         src.say('F2', first, "the function '%s' is not in snake_case" % f.name, f.name)
     if not f.macro:
-        check_parameters(src, first, f.params, f.name)
+        check_parameters(src, first, f.params, f.name, is_callback(src, f))
     if closes - opens - 1 > src.limits['lines']:
         src.say('F4', opens, 'the body is %d lines, and %d is the most' % (closes - opens - 1, src.limits['lines']),
                 f.name)

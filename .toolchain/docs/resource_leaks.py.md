@@ -1,7 +1,7 @@
 # testing/resource_leaks.py
 
 `resource_leaks.py` counts the resources that the code takes and gives back, for `test --leaks`.
-Each case must give back each resource that the code takes: `docs/contributing/tests.md`, *The leaks*.
+Each case must give back each resource that the code takes: `docs/cases.md`, *The leaks*.
 The count is in each file `.c` of `src`, and in each test source: `.toolchain/docs/code_rewriter.py.md`, *The test sources*.
 Thus a test that frees a block of the code gives it back, and a test that takes a block must free it.
 A test source gets no layer of `fail`: `.toolchain/docs/failing_calls.py.md`.
@@ -119,24 +119,12 @@ The file has no writer. The host of the module writes the line of each chunk at 
 - `leaks: <case> keeps <number> <kind>`
 - `leaks: <case> gives back <number> <kind> that it did not take`
 - `leaks: <case> calls realloc with 0 bytes`
-- the lines of the exceptions that have a fault, as *Exemptions* tells.
 
 Then it writes `leaks: <cases> cases, <balanced> give back what they take`, and `, <exempt> exempt` when an exemption excuses a case.
 If some cases have no line of a counted file, it writes `leaks: <number> of the cases ran no counted file`. Such a case proves nothing about the code.
 If a case does not give back what it takes, or an exemption is a fault, it stops.
 The message is `cases that do not give back what they take: <number>; exemptions that are faults: <number>`.
 A line whose counts do not fit the kinds stops the report: `<file>: a line of <path> does not match its counts`.
-
-## Exemptions
-
-`[[leaks.exception]]` marks a resource that a case keeps by design. Its rule is `leaks`.
-Each exemption names the file of the cases in `path`, and a `kind`, and states a `why`. A `case` names one case of the file, and can contain `*`.
-An exemption can also name a `system`. Then the exemption is used and checked on that system alone.
-
-`report_leaks` excuses a kept resource that an exemption matches. A case whose kept resources are all excused counts as exempt.
-An exemption with a fault excuses no resource.
-An exemption that excuses no kept resource is a fault, so a case that gives the resource back again loses its exemption.
-`.toolchain/docs/project.toml.md`, *Exceptions*, gives the keys and the faults.
 
 ## Limits
 
@@ -166,6 +154,5 @@ An exemption that excuses no kept resource is a fault, so a case that gives the 
 | `counted_text(text, path, used, ends, declared, names, kinds, outer)` | Gives a file with its count, inside `outer`, the layer of `failing_calls.py`. |
 | `counted(config, values, phases)` | Writes the copies with the counts and the layers, as *The steps* tells. It gives the files that count, and the kinds. With `phases`, the trees and the rewrite each say how long they took. |
 | `added(path, files, slots)` | Gives the counts of one case, added kind by kind from the lines of its file, and the number of these lines. |
-| `excused(listed, system, case, file, kind)` | Tells if `counted_effects` holds an exemption for this kept resource of the case `case` of the file `file` on this system, and counts the match. |
 | `report_leaks(files, kinds, cases, excepted, system)` | Writes the report, as *The report* tells. `cases` gives the name, the file of the case and the file of the lines of each case. |
 | `pointer(kind)` | Tells if a type is a pointer, without its qualifiers. |

@@ -6,12 +6,10 @@ from pathlib import Path
 
 from building.build_setup import ready
 from building.syntax_tree_steps import each
-from core import check_exceptions
 from core.arguments import arguments
 from core.report import report
 from syntax.c.syntax_tree import project_path
 
-RULES = ('C4', 'A6')
 JUMPS = ('setjmp', 'longjmp', '_setjmp', '_longjmp', 'sigsetjmp', 'siglongjmp', '__sigsetjmp', '__builtin_setjmp',
          '__builtin_longjmp', '_setjmp3', '_setjmpex', '__mingw_setjmp', '__mingw_longjmp', '__intrinsic_setjmp',
          '__intrinsic_setjmpex')
@@ -146,9 +144,6 @@ def main():
     root = Path(values['root'])
     files = each(config, values, lambda top, path, tree: defined(top, tree))
     nodes, edges = graph_of(files)
-    entries = [entry for entry in check_exceptions.entries_of(config, 'style', args.root) if entry.get('rule') in RULES]
-    listed, wrong = check_exceptions.listed(entries, 'style', RULES)
     init = config.get('check', {}).get('init', [])
-    kept = ['%s:%d: %s %s' % fault[:4] for fault in faults(root, nodes, edges, init)
-            if not check_exceptions.excused(listed, fault[2], fault[0], fault[4])]
-    report(kept + wrong + check_exceptions.stale(listed), len({node[0] for node in nodes.values()}))
+    report(['%s:%d: %s %s' % fault[:4] for fault in faults(root, nodes, edges, init)],
+           len({node[0] for node in nodes.values()}))

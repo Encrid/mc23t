@@ -1,6 +1,6 @@
 # checks/python/python_style.py
 
-`python_style.py` checks the rules P2 to P8 of `docs/contributing/coding_style_python.md` on the Python files of the project.
+`python_style.py` checks the rules P2 to P8 on the Python files of the project.
 
 ```sh
 python project.py python_style [--root <folder>]
@@ -24,11 +24,6 @@ It checks each file that a pattern of `[style.python] places` names. The default
 `[style.python]` of `toolchain.toml` gives the limits, `columns` and `lines`, and `.toolchain/project.toml` can give `places`: `.toolchain/docs/toolchain.toml.md`.
 An import in an `if` at the top of the file is at the top, if the test of the `if` reads `os.name` or `sys.platform`.
 The order of the imports is: the modules of the standard library first, then the others. In each group, `import` comes before `from`, in the order of the names.
-
-## Exceptions
-
-`[[style.exception]]` excuses a fault, with the rule and the path of the file: `.toolchain/docs/project.toml.md`, *Exceptions*.
-`python_style.py` reads only the exceptions of the rules P2 to P8. An exception that excuses no fault is a fault.
 
 ## 2 definitions
 

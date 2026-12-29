@@ -15,7 +15,7 @@ The job `check` of `ci.yml`, and the workflow `toolchain` on `x86_64-linux-gnu`,
 
 1. The default branch is `[branches] release`.
 2. The repository allows a merge by rebase and a merge commit, and refuses a squash. It deletes the branch after the merge.
-3. A merge commit gets the title of its pull request, and no other line: `docs/contributing/commits.md`.
+3. A merge commit gets the title of its pull request, and no other line: `guidelines/commits.md`.
 4. An active ruleset protects `[branches] work`. It refuses a deletion and a force push. It asks for a linear history, and for a pull request that merges by rebase.
 5. An active ruleset protects `[branches] release`, or the default branch. It refuses a deletion and a force push. It asks for a pull request that merges with a merge commit.
 6. The rulesets of the 2 branches ask only for the checks of the active workflows: *The checks of the workflows*.

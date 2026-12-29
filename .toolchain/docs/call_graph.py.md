@@ -1,6 +1,6 @@
 # checks/c/call_graph.py
 
-`call_graph.py` checks the rules C4 and A6 of `docs/contributing/coding_style.md` on the graph of the calls of the project.
+`call_graph.py` checks the rules C4 and A6 of `guidelines/coding_style_c.md` on the graph of the calls of the project.
 
 ```sh
 python project.py call_graph [--root <folder>] [--target <target>] [--out <folder>]
@@ -25,12 +25,6 @@ Thus a function that a table of functions holds is in the graph too.
 
 `[check] init` gives the files of the start, with `*`: `.toolchain/docs/project.toml.md`, *[check]*. Its default is an empty list.
 A fault is `<path>:<line>: <rule> <what>`. The line of C4 is the line of the function, and the line of a call is the line of the call.
-
-## Exceptions
-
-`[[style.exception]]` excuses a fault of C4 or A6, with the path of the file and the name of the function: `.toolchain/docs/project.toml.md`, *Exceptions*.
-`call_graph.py` reads only the exceptions of C4 and A6, and `style.py` reads the others.
-`call_graph.py` reports each exception of C4 or A6 that excuses no fault.
 
 ## Functions
 

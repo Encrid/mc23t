@@ -29,20 +29,6 @@ claims = { status = 0, line = ["hello, helper"] }
 false = { helper = {} }
 
 [[case]]
-name = "a variable of the environment, given"
-run = ["{python}", "-c", "import os, sys; print(os.environ.get(sys.argv[1], 'unset'))", "C23_SAID"]
-env = { C23_SAID = "port {port}" }
-claims = { status = 0, line = ["port {port}"] }
-false = { env = {} }
-
-[[case]]
-name = "a variable of the environment, taken away"
-run = ["{python}", "-c", "import os, sys; print(os.environ.get(sys.argv[1], 'unset'))", "ZIG_LOCAL_CACHE_DIR"]
-env = { ZIG_LOCAL_CACHE_DIR = false }
-claims = { status = 0, line = ["unset"] }
-false = { env = {} }
-
-[[case]]
 name = "a script that removes a file"
 run = ["{python}", "-c", "import os, sys; print('? gone', flush=True); input(); print(os.path.exists(sys.argv[1]))", "{case}/gone.txt"]
 files = { "{case}/gone.txt" = "here" }
@@ -207,57 +193,6 @@ run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{c
 folders = { "{case}/.toolchain" = ["tests/data/test/project.toml"], "{case}/tests/cases" = ["tests/data/test/systems.toml"] }
 claims = { status = 0, has = ["on {system}: as written", "systems: 1 cases for another system: ", "systems: 1 cases: 1 as written"] }
 false = { folders = { "{case}/tests/cases" = ["tests/data/test/false/systems.toml"] } }
-
-[[case]]
-name = "a group waits for the lock of its use"
-run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
-env = { MC23T_LOCKS = "{case}/locks" }
-folders = { "{case}/.toolchain" = ["tests/data/uses/project.toml"], "{case}/tests/cases" = ["tests/data/uses/drawn.toml"], "{case}/src/gpu" = ["tests/data/uses/code.c"], "{case}/src/screen" = ["tests/data/uses/code.c"] }
-helper = { run = ["{python}", "{root}/project.py", "locks", "{case}/locks", "20", "gpu"], wait = "held gpu", stdin = "", claims = { status = 0 } }
-claims = { status = 0, line = ["drawn: waits for the use gpu, which another run holds", "drawn: 1 cases: 1 as written"] }
-false = { helper = { run = ["{python}", "{root}/project.py", "locks", "{case}/locks", "20", "display"], wait = "held display", stdin = "", claims = { status = 0 } } }
-
-[[case]]
-name = "a group with no use runs while a use is held"
-run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
-env = { MC23T_LOCKS = "{case}/locks" }
-folders = { "{case}/.toolchain" = ["tests/data/uses/project.toml"], "{case}/tests/cases" = ["tests/data/uses/plain.toml"], "{case}/src/gpu" = ["tests/data/uses/code.c"], "{case}/src/screen" = ["tests/data/uses/code.c"] }
-helper = { run = ["{python}", "{root}/project.py", "locks", "{case}/locks", "20", "gpu"], wait = "held gpu", stdin = "", claims = { status = 0 } }
-claims = { status = 0, line = ["plain: 1 cases: 1 as written"], lacks = ["waits for the use"] }
-false = { folders = { "{case}/tests/cases" = ["tests/data/uses/false/plain.toml"] } }
-
-[[case]]
-name = "a group takes its uses in the order of their names"
-run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
-env = { MC23T_LOCKS = "{case}/locks" }
-folders = { "{case}/.toolchain" = ["tests/data/uses/project.toml"], "{case}/tests/cases" = ["tests/data/uses/both.toml"], "{case}/src/gpu" = ["tests/data/uses/code.c"], "{case}/src/screen" = ["tests/data/uses/code.c"] }
-helper = { run = ["{python}", "{root}/project.py", "locks", "{case}/locks", "20", "gpu", "display"], wait = "held display gpu", stdin = "", claims = { status = 0 } }
-claims = { status = 0, line = ["both: waits for the use display, which another run holds"], lacks = ["waits for the use gpu"] }
-false = { helper = { run = ["{python}", "{root}/project.py", "locks", "{case}/locks", "20", "gpu"], wait = "held gpu", stdin = "", claims = { status = 0 } } }
-
-[[case]]
-name = "a group holds the lock of its use while its cases run"
-run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
-env = { MC23T_LOCKS = "{case}/locks", MC23T_TOOLS = "{root}" }
-folders = { "{case}/.toolchain" = ["tests/data/uses/project.toml"], "{case}/tests/cases" = ["tests/data/uses/probe.toml"], "{case}/src/gpu" = ["tests/data/uses/code.c"], "{case}/src/screen" = ["tests/data/uses/code.c"] }
-claims = { status = 0, line = ["probe: 1 cases: 1 as written"] }
-false = { folders = { "{case}/.toolchain" = ["tests/data/uses/nouse/project.toml"] } }
-
-[[case]]
-name = "a group gives the lock of its use back after its cases"
-run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out"]
-env = { MC23T_LOCKS = "{case}/locks" }
-folders = { "{case}/.toolchain" = ["tests/data/uses/project.toml"], "{case}/tests/cases" = ["tests/data/uses/drawn.toml", "tests/data/uses/both.toml"], "{case}/src/gpu" = ["tests/data/uses/code.c"], "{case}/src/screen" = ["tests/data/uses/code.c"] }
-claims = { status = 0, line = ["drawn: 1 cases: 1 as written", "both: 1 cases: 1 as written"] }
-false = { folders = { "{case}/tests/cases" = ["tests/data/uses/drawn.toml"] } }
-
-[[case]]
-name = "2 groups that share a use take turns in 1 run"
-run = ["{python}", "{root}/project.py", "test", "--root", "{case}", "--out", "{case}/out", "--workers", "2"]
-env = { MC23T_LOCKS = "{case}/locks" }
-folders = { "{case}/.toolchain" = ["tests/data/uses/project.toml"], "{case}/tests/cases" = ["tests/data/uses/apart_one.toml", "tests/data/uses/apart_two.toml"], "{case}" = ["tests/data/test/met.py"], "{case}/src/gpu" = ["tests/data/uses/code.c"], "{case}/src/screen" = ["tests/data/uses/code.c"] }
-claims = { status = 0, line = ["apart_one: 1 cases: 1 as written", "apart_two: 1 cases: 1 as written"], lacks = ["waits for the use"] }
-false = { folders = { "{case}/.toolchain" = ["tests/data/uses/nouse/project.toml"] } }
 
 [[case]]
 name = "a file of the build folder is placed by a link"

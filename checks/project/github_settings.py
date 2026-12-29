@@ -60,7 +60,7 @@ def rule_faults(branch, ruleset, kinds, merge=None, checks=None):
 
 
 def faults(root, settings, answers=None):
-    branches, cla = settings['branches'], 'contributor_agreement' not in settings.get('check', {}).get('without', [])
+    branches, cla = settings['branches'], (root / 'cla.md').is_file()
     repo = ask(root, 'repos/{owner}/{repo}', answers)
     if repo is None:
         return ['gh api cannot read the repository: log in with gh auth login'], []

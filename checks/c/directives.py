@@ -7,7 +7,10 @@ from pathlib import Path
 from syntax.c.c_source import UPPER, closing
 
 DEFINE = re.compile(r'\s*#\s*define\s+(\w+)(\(?)\s*(.*)')
+DESCRIBED = re.compile(r'\b\w+##_desc\b')
 TYPES = re.compile(r'typedef (?:struct|union|enum) \w+(?: ?: ?\w+)? __VA_ARGS__ \w+')
+NAMES = re.compile(r'\[\[(?:(?:clang::(?:import_module\("\w+"\)|(?:import|export)_name\(#\w+\))),? ?)+\]\]')
+EXPORTS = re.compile(r'\b[A-Z][A-Z0-9_]+\b|\bdllexport\b|\bvisibility\b')
 DESCRIBES = re.compile(r'static const(?:expr)? char \w+##\w+\[\] =(?: (?:#\w+|"[^"]*"|[A-Z]\w*\(\w+\)))+')
 
 
@@ -25,6 +28,26 @@ def is_type(text):
     begun = re.match(r'(?:struct|union|enum)\b[^{}();]*\{', text)
     return bool(begun) and text.endswith('}') and closing(text, begun.end() - 1) == len(text) - 1 \
         and not re.search(r'\)\s*\{', text)
+
+
+def items_of(text):
+    parts, begun, at = [], 0, 0
+    while at < len(text):
+        if text[at] in '({':
+            at = closing(text, at)
+        if at >= len(text) - 1 or text[at] in ';}':
+            parts.append(text[begun:at + 1].strip(' ;'))
+            begun = at + 1
+        at += 1
+    return [part for part in parts if part]
+
+
+def is_export(text):
+    if NAMES.fullmatch(text):
+        return True
+    shown = [part for part in items_of(text) if not part.startswith('static ')]
+    head = shown[0].partition('{')[0] if len(shown) == 1 else ''
+    return bool(EXPORTS.search(head)) and '##' in head and '...' not in text and '__VA_ARGS__' not in text
 
 
 def macro_text(src, n, body):
@@ -57,8 +80,6 @@ def check_define(src, n, define, pairs):
     more, body = macro_text(src, n, body)
     if not UPPER.match(name):
         src.say('V1', n, "the macro '%s' is not in UPPER_CASE" % name)
-    if name not in pairs:
-        check_operators(src, n, name, body)
     if not takes and (re.match(r'[-+(]*(?:\d|"|\')', body.strip()) or UPPER.fullmatch(body.strip())):
         src.say('H3', n, "the macro '%s' is a constant" % name)
     whole = ' '.join(body.replace('\\', ' ').split())
@@ -66,6 +87,10 @@ def check_define(src, n, define, pairs):
     if fields:
         check_text_macro(src, n, more, name)
     given = whole.partition(')')[2].strip() if takes else whole
+    if is_export(given):
+        return
+    if name not in pairs:
+        check_operators(src, n, name, DESCRIBED.sub('', body) if src.path.startswith('include/') else body)
     if ';' in re.sub(r'"[^"]*"', '', body) and not fields and not is_type(given):
         src.say('H3', n, "the macro '%s' is more than one statement" % name)
     if Path(src.path).suffix == '.c':

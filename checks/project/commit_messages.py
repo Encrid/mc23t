@@ -31,7 +31,7 @@ def faults(message, rules):
         found.append('the description has %d words, and %d is the most' % (len(line.group(2).split()), rules['words']))
     found += ['the message has a character that is not ASCII: %s' % wide for wide in not_ascii(message)[:1]]
     first = line.group(2).split()[0] if line else ''
-    if line and first not in rules['verbs'] + rules.get('added_verbs', []):
+    if line and first not in rules['verbs']:
         found.append("the description starts with '%s', which is not a verb of [commit_messages] verbs" % first)
     return found
 

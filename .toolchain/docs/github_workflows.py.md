@@ -3,10 +3,10 @@
 `github_workflows.py` checks that each workflow with a matrix builds each target of the toolchain.
 The command `check` runs it.
 
-It also checks that the full gate names each command of a workflow that checks the code: `docs/contributing/tests.md`, *The full gate*.
+It also checks that the full gate names each command of a workflow that checks the code: `docs/cases.md`, *The full gate*.
 Such a command is a run of `project.py check`, `project.py test`, `project.py pack` or `clang_tidy.py`, or of a script `.py` of the project outside `.toolchain`.
 The command ends before the first word that holds `$`, `"`, `<` or a backtick, and the order of its words does not count.
-The section ends at the next heading of level 2. A missing command gives the fault `docs/contributing/tests.md: The full gate does not name python <command>`.
+The section ends at the next heading of level 2. A missing command gives the fault `docs/cases.md: The full gate does not name python <command>`.
 
 | Function | What it does |
 | --- | --- |
@@ -24,7 +24,7 @@ The section ends at the next heading of level 2. A missing command gives the fau
 
 | Workflow | When it runs | What it does |
 | --- | --- | --- |
-| `ci.yml` | On each pull request, and on each push to `main`. | On each target, it runs the five commands and `pack`, as *The jobs of ci.yml* tells. `docs/contributing/pull_request.md`, *Before you open a pull request*, gives the five commands. |
+| `ci.yml` | On each pull request, and on each push to `main`. | On each target, it runs the five commands and `pack`, as *The jobs of ci.yml* tells. `guidelines/pull_request.md`, *Before you open a pull request*, gives the five commands. |
 | `cla.yml` | When `ci` or `toolchain` starts on a pull request, and on each new comment of a pull request. | It runs `cla`, which asks the author to sign `cla.md`, and sets the status `cla`. |
 | `pull_request.yml` | On each pull request: when it opens, and on each new title, description or commit. | It runs `commit_messages.py --event`, which checks the title and the headings of the description: `.toolchain/docs/commit_messages.py.md`, *The pull request*. |
 | `release.yml` | On each push of a tag `v*` or `*-v*`. | It makes the release of the project or of a part, as *The release* tells. |
@@ -135,7 +135,7 @@ A pull request reads the caches of its own runs, of its base branch and of `main
 
 ## The release
 
-`release.yml` runs on the tag of a release: `docs/contributing/pull_request.md`, *The release*.
+`release.yml` runs on the tag of a release: `guidelines/pull_request.md`, *The release*.
 It gives the tag to the tools with `--tag`. A tag `<part>-v<major>.<minor>.<patch>` names a part, and a tag `v<major>.<minor>.<patch>` names the project.
 `release.yml` has 4 jobs. Each job gets only the permissions that it needs.
 

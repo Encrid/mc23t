@@ -48,15 +48,6 @@ Such a passage counts only if 2 of its places hold the same code span.
 A quote keeps the words that it quotes. Thus 2 different messages that share 8 words make no fault.
 One message in 2 documents is a fault, and so is a sentence that repeats the words of a quote.
 
-## Exceptions
-
-An exception of `[[repeated_text.exception]]` with the rule `repeats` lets a group of documents share passages:
-`.toolchain/docs/project.toml.md`, *Exceptions*.
-A passage makes no fault if each of its places is in a document that `path` of one exception matches.
-A passage that also has a place in a different document is still a fault.
-
-`repeated_text.py` reports the faults of an exception, for example an exception that excuses no passage, as *Exceptions* of `.toolchain/docs/project.toml.md` tells.
-
 ## Output
 
 The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
@@ -73,6 +64,5 @@ The line is the first line of the unit of the passage. The passage is in lower c
 | `sentences_of(lines)` | Gives the sentences of a document: for each one, the first line of its unit, its words, and the code span of each word. |
 | `quoted(places)` | Tells if each place holds the passage inside a code span, and no 2 of these code spans are the same. |
 | `shared_runs(units_by_file, size)` | Gives each passage of `size` words or more that 2 documents share, with each of its places, as the sections *Passages* and *Quotes* tell. |
-| `excused(places, listed)` | Tells if an exception of `listed` excuses the passage of these places, and counts the passage for each such exception. |
 | `scopes(documents)` | Gives the 2 scopes: the documents of the project, and the documents of the toolchain. |
 | `main()` | Reads the options, checks each scope, and writes the faults. |

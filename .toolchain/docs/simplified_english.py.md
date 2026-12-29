@@ -1,7 +1,7 @@
 # checks/documents/simplified_english.py
 
 `simplified_english.py` checks the rules of STE that a tool can count, the tags of the blocks of code, and the readme.
-The persons who write and review a document check the other rules. `docs/contributing/documentation_style.md` gives them.
+The persons who write and review a document check the other rules. `guidelines/documentation_style.md` gives them.
 
 ## The documents
 

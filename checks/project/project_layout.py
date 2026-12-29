@@ -6,26 +6,18 @@ import tomllib
 
 from building.project_parts import check_parts
 from core.arguments import arguments
-from core.files import document, ours, own_places
+from core.files import document, of_unreal, ours, own_places
+from core.folders import HERE
 from core.report import die, report
 from core.settings import config_of
 
-GUIDES = ('agreement', 'coding_style', 'coding_style_python', 'commits', 'decisions', 'documentation_style', 'needs',
-          'pull_request', 'tests')
-NEEDED = (('.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/workflows/cla.yml',
-           '.github/workflows/warm.yml', '.github/workflows/pull_request.yml', '.gitattributes',
-           '.gitignore', 'project.py', '.toolchain/project.toml', 'readme.md')
-          + tuple('docs/contributing/%s.md' % guide for guide in GUIDES))
-DOCUMENT = r'docs/(?:extern|intern|tools)/.+\.md'
-ALLOWED = (r'architecture\.md|cla\.md|license|docs/contributing/coding_style_cxx\.md|\.github/workflows/toolchain\.yml'
-           r'|' + DOCUMENT + r'|include/.+\.(h|hpp)|src/.+|tools/.+'
-           r'|\.toolchain/config/.+\.toml|\.toolchain/docs/[^/]+\.md'
-           r'|(?:docs/extern|docs/intern|include)/\.gitkeep'
-           r'|docs/(?!contributing/|extern/|intern/|tools/).+')
-SWITCHED = {'contributor_agreement': ('.github/workflows/cla.yml', 'docs/contributing/agreement.md'),
-            'github_workflows': ('.github/workflows/ci.yml', '.github/workflows/release.yml',
-                                 '.github/workflows/cla.yml', '.github/workflows/warm.yml',
-                                 '.github/workflows/pull_request.yml')}
+NEEDED = ('.gitattributes', '.gitignore', 'project.py', '.toolchain/project.toml', 'readme.md', 'license')
+FLOWS = ('ci', 'release', 'warm', 'pull_request')
+AGREED = ('.github/workflows/cla.yml', 'cla.md')
+PAGE = r'docs/.+\.(?:h|hpp)\.md'
+ALLOWED = (r'cla\.md|license_exception|docs/.+|include/.+\.(?:h|hpp)|include/\.gitkeep|src/.+|tools/.+'
+           r'|\.github/workflows/(?:cla|toolchain)\.yml|\.toolchain/config/.+\.toml')
+TOOLS = r'|toolchain\.toml|(?:guidelines|core|syntax|building|checks|testing)/.+|\.toolchain/docs/[^/]+\.md'
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
 DOTTED = ('.github', '.gitattributes', '.gitignore', '.gitkeep', '.toolchain')
 LOCAL = '.local.toml'
@@ -33,26 +25,20 @@ PLACE = re.compile(r' \(at line (\d+), column \d+\)$')
 MADE = re.compile(r'.*\.(?:o|obj|a|so|dll|exe|gch|d|pyc)|.*~|#.*#|a\.out')
 
 
-def own(root):
+def own(root, paths):
     settings = config_of(root)
     check_parts(settings)
-    check = settings.get('check', {})
-    guides = tuple('docs/contributing/%s' % name for name in check.get('guides', []))
-    readmes = tuple('docs/usage/%s.md' % part['folder'] for part in settings.get('parts', {}).values()
-                    if 'folder' in part)
-    off = {path for name in check.get('without', []) for path in SWITCHED.get(name, ())}
-    needed = tuple(path for path in NEEDED if path not in off) + tuple(check.get('files', []))
-    return guides, readmes, needed, tuple(folder.rstrip('/') for folder in check.get('folders', []))
+    readmes = ['docs/usage/%s.md' % part['folder'] for part in settings.get('parts', {}).values() if 'folder' in part]
+    flows = ['.github/workflows/%s.yml' % flow for flow in FLOWS] \
+        if any(path.startswith('.github/workflows/') for path in paths) else []
+    return [*NEEDED, *readmes, *flows, *(AGREED if any(path in paths for path in AGREED) else ())]
 
 
 def faults(root, paths):
-    guides, readmes, needed, folders = own(root)
-    inside = ''.join('|%s/.+' % re.escape(folder) for folder in folders)
-    allowed = re.compile('|'.join(map(re.escape, NEEDED + needed + guides)) + inside + '|' + ALLOWED)
-    found = ['%s: the layout needs this file' % path for path in needed + readmes if path not in paths]
-    found += ['%s/: the layout needs this folder' % folder for folder in folders
-              if not any(path.startswith(folder + '/') for path in paths)]
-    described = {}
+    needed = own(root, paths)
+    allowed = re.compile('|'.join(map(re.escape, needed)) + '|' + ALLOWED + (TOOLS if root == HERE else ''))
+    found = ['%s: the layout needs this file' % path for path in needed if path not in paths]
+    described, unreal = {}, of_unreal(paths)
     for path in paths:
         if path.startswith('third_party/'):
             continue
@@ -63,14 +49,14 @@ def faults(root, paths):
         if path.endswith(LOCAL):
             found.append('%s: the settings of one machine: git must ignore this file' % path)
         found += ["%s: '%s' is not in snake_case" % (path, name) for name in path.split('/')
-                  if name not in DOTTED and not SNAKE.fullmatch(name)]
+                  if name not in DOTTED and not SNAKE.fullmatch(name) and not path.startswith(unreal)]
         mirror = document(path)
         if mirror:
             described[mirror] = path
             if mirror not in paths:
                 found.append('%s: no document %s' % (path, mirror))
     found += ['%s: no file has this document' % path for path in paths
-              if re.fullmatch(DOCUMENT, path) and path not in described]
+              if re.fullmatch(PAGE, path) and path not in described]
     for mirror in described.keys() & paths:
         if (root / mirror).read_text(encoding='utf-8', errors='replace').split('\n')[0] != '# ' + described[mirror]:
             found.append('%s: the first line is not # %s' % (mirror, described[mirror]))

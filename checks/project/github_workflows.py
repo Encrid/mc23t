@@ -10,7 +10,7 @@ from core.settings import config_of
 
 WORKFLOW = re.compile(r'\.github/workflows/[^/]+\.yml')
 TOOLCHAIN = '.github/workflows/toolchain.yml'
-DOC = 'docs/contributing/tests.md'
+DOC = 'docs/cases.md'
 SECTION = 'The full gate'
 OWN = r'(?!project\.py|\.toolchain/)[\w./-]+\.py'
 COMMAND = re.compile(r'\bpython ((?:project\.py (?:check|test|pack|analyze)|%s)\b[^\n]*)' % OWN)

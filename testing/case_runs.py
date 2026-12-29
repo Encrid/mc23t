@@ -9,7 +9,7 @@ from core.variables import expand, expanded
 from testing.cases import hold_text, made_false, part_of_group, typed_rows
 from testing.claims import CRASHES, MEANT, RAN, WROTE, meant_of
 from testing.test_files import cleared, place_files, stamp
-from testing.test_process import common_env, ended, environment, free_port, scripted, timed_start, waited
+from testing.test_process import ended, environment, free_port, scripted, timed_start, waited
 
 
 def tried(config, values, outputs, where, case, broken, counted=False, failing=None, part=False, order=None):
@@ -32,16 +32,13 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
     mine[RAN] = [Path(expanded(one['run'], mine)[0]).name for one in (use, use.get('helper')) if one]
     linked = place_files(use, outputs, mine)
     root, timeout, helper = values['root'], config['test']['timeout'], use.get('helper')
-    common = common_env(config)
-    beside = timed_start(expanded(helper['run'], mine), root, timeout, environment({**common, **counting}, mine)) \
+    beside = timed_start(expanded(helper['run'], mine), root, timeout, environment(counting, mine)) \
         if helper else None
     if helper:
         waited(beside, expand(helper['wait'], mine))
     running = timed_start(expanded(use['run'], mine), root, timeout,
-                      environment({**common, **counting, 'C23_FAIL': plan,
-                                   'C23_FAIL_PART': bool(plan or use.get('sweep')) and part,
-                                   **use.get('env', {})},
-                                  mine), use)
+                      environment({**counting, 'C23_FAIL': plan,
+                                   'C23_FAIL_PART': bool(plan or use.get('sweep')) and part}, mine), use)
     scripted(running, use.get('script', []), outputs, mine)
     typing = expand(use.get('stdin', ''), mine) if order is None else typed_rows(use, broken, order, mine)
     ends = [ended(running, typing, order is not None)]

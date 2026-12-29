@@ -100,6 +100,13 @@ def check_prototypes(src, statements):
                 src.say('F2', src.line_of(begun + m.start()), "the function '%s' is not in snake_case" % m.group(1))
 
 
+def is_callback(src, f):
+    if not re.search(r'\bstatic\b', f.prefix) or not f.name:
+        return False
+    uses = [m for m in re.finditer(r'\b%s\b' % re.escape(f.name), src.code) if not f.start <= m.start() < f.open_at]
+    return bool(uses) and all(re.match(r'\s*[,})]', src.code[m.end():]) for m in uses)
+
+
 def check_defined(src, functions, declared):
     in_header = src.path.endswith('.h')
     for f in functions:

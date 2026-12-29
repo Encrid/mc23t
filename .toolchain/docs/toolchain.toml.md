@@ -79,7 +79,7 @@ The copies of a case are no jobs: `[test] copies` gives their count, since the c
 
 With `-ffp-contract=on`, the compiler can join a product and a sum into 1 fused multiply-add, with 1 rounding in place of 2.
 A processor with such an instruction then gives different bits than a processor with no such instruction.
-Thus `float` holds `-ffp-contract=off`, so that the same source gives the same results on each processor, as the need Deterministic of `docs/contributing/needs.md` asks.
+Thus `float` holds `-ffp-contract=off`, so that the same source gives the same results on each processor, as the need Deterministic of `guidelines/needs.md` asks.
 A function that needs a fused multiply-add calls `fma` of C23, which gives the same result on each machine.
 
 Each kind of `toolchain.toml` that compiles C passes `{flags}` after `{float}`. A kind of a project does the same.
@@ -161,7 +161,7 @@ These keys are the limits of the style of the code. The check of the style reads
 | `depth` | The maximum depth of nested branches. |
 | `asserted` | The number of lines of a body above which the function needs an assertion: F8. |
 
-`[style.python]` gives the limits of the Python code: `docs/contributing/coding_style_python.md`. `checks/python/python_style.py` reads them.
+`[style.python]` gives the limits of the Python code. `checks/python/python_style.py` reads them.
 
 | Key | Value |
 | --- | --- |
@@ -193,7 +193,7 @@ These keys are the tags and the limits of the documents. The check of the docume
 | `work` | The branch that each pull request goes into: `dev`. `check.py`, `commit_messages.py` and `affected_tests.py` compare a change with it. |
 | `release` | The branch of the releases: `main`. A pull request into it runs the groups of the whole: `.toolchain/docs/affected_tests.py.md`. |
 
-`docs/contributing/pull_request.md`, *The branches* tells the flow. A project that names its branches in a different way changes these values in its copy.
+`guidelines/pull_request.md`, *The branches* tells the flow. A project that names its branches in a different way changes these values in its copy.
 
 ## [commit_messages]
 

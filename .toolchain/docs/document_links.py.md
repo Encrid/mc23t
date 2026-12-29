@@ -31,7 +31,7 @@ A reference is a heading between two asterisks, with no citation before it.
 For example, the first line is a citation, and the second line is a reference:
 
 ```text
-`docs/contributing/commits.md`, *Commits*
+`guidelines/commits.md`, *Commits*
 *The checks*
 ```
 
@@ -67,6 +67,7 @@ The output follows `.toolchain/docs/shared.py.md`, *The report of a check*.
 | --- | --- |
 | `blank(match)` | Gives the text of a match with a space in place of each character. The line ends stay. |
 | `headings(text)` | Gives the headings of a document, but not the lines of its fenced blocks. |
+| `is_here(root, path)` | Tells if the path is a file, or a file that git ignores and that only 1 machine can have. |
 | `meant(root, doc, path)` | Gives the path that a citation means. A name with no folder is the file beside the document `doc`, if that file is there. |
 | `faults(root, docs, doc, folders)` | Gives the faults of the document `doc`. `docs` gives the headings of each document. |
 | `header_faults(root, path, lines, folders)` | Gives each path in the header of a file that names no file of the project. |

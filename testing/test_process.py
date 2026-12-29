@@ -28,13 +28,6 @@ def environment(changes, values):
     return env
 
 
-def common_env(config):
-    table = config.get('test', {}).get('env', {})
-    if not (isinstance(table, dict) and all(isinstance(value, str) or value is False for value in table.values())):
-        die('[test] env: write a table of names, each with a text or false')
-    return table
-
-
 def bound(kind, port):
     with socket.socket(socket.AF_INET, kind) as free:
         try:

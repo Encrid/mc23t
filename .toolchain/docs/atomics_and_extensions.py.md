@@ -1,6 +1,6 @@
 # checks/c/atomics_and_extensions.py
 
-`atomics_and_extensions.py` checks the rules A3, A4 and A5 of `docs/contributing/coding_style.md` in a file of C. `checks/c/style.py` calls `advanced_faults` for each file, and writes the faults.
+`atomics_and_extensions.py` checks the rules A3, A4 and A5 of `guidelines/coding_style_c.md` in a file of C. `checks/c/style.py` calls `advanced_faults` for each file, and writes the faults.
 
 ## Constants
 

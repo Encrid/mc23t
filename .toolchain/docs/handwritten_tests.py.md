@@ -1,6 +1,6 @@
 # checks/project/handwritten_tests.py
 
-`handwritten_tests.py` finds the rows that a person wrote with no reason: `docs/contributing/tests.md`, *The reason of a row*. `check.py` runs it.
+`handwritten_tests.py` finds the rows that a person wrote with no reason: `docs/cases.md`, *The reason of a row*. `check.py` runs it.
 
 ```sh
 python project.py handwritten_tests [--root <folder>] [--commits <range>]

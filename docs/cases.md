@@ -35,7 +35,7 @@ For example: a sort gives a list in order that holds the same items, for each li
 5. A false variant fails by its claim, never by the end of its time: *The break run*.
 6. A refusal that no claim names fails the case: *Refusals*.
 7. The false input of 1 row must not change the answer of another row: *The masks of a table*.
-8. Each need of `docs/contributing/needs.md` gets a rule case: *The rules of the needs*.
+8. Each need of `guidelines/needs.md` gets a rule case: *The rules of the needs*.
 9. A test takes no input from a variable of the environment: *The environment*.
 10. A seed that failed 1 time stays in the case.
 
@@ -156,7 +156,7 @@ Only the `run` of the case and the `run` of its false variant can hold `{seeds}`
 
 ## The rules of the needs
 
-Each need of `docs/contributing/needs.md` that the project states gets a rule case. The rule tells how a program sees the need.
+Each need of `guidelines/needs.md` that the project states gets a rule case. The rule tells how a program sees the need.
 
 | Need | An example of its rule |
 | --- | --- |
@@ -179,7 +179,6 @@ Each case, and each row of a table, is a rule or states its `kind`. `check` refu
 | `format` | The format of a file. |
 | `wire` | The bytes of a wire. |
 | `code` | What compiled code does, such as its result, its stop or its loads. |
-| `whole` | A case of the whole, from end to end. |
 
 A row of the kind `whole` also states `catches`: the fault that it catches, and that no rule of a part can see.
 A row takes the `kind` and the `catches` of its table, unless it states its own.
@@ -368,7 +367,6 @@ A change runs only the groups that test a changed file: `.toolchain/docs/affecte
 | --- | --- |
 | `name` | The name of the case. |
 | `run` | The command, as a list. |
-| `env` | Changes to the environment of the command. The key is the name of a variable. The value is a text, or `false` to remove the variable. The exempt list of its scope must name the variable: *The environment*. |
 | `stdin` | The text that `test` writes to the command, after the script of the case. |
 | `script` | The steps that `test` does while the command runs. |
 | `ignore` | `["interrupt"]` if the command starts with the interrupt ignored: *Scripts*. |
@@ -402,9 +400,7 @@ A test takes no input from a variable of the environment. A row states each inpu
 `python project.py check` runs `checks/project/environment_variables.py`, which refuses these:
 
 - a file of `tests` that reads a variable;
-- a case that sets a variable: with `env`, the `env` of `false`, `[test] env` or a row word `+env`.
-
-`[[environment_variables.exception]]` excuses a file, with its reason. An exception that excuses nothing fails.
+- a case that sets a variable with `env`. The program takes the value as an argument, and the case shows it.
 
 `.toolchain/docs/environment_variables.py.md` tells the check.
 
@@ -549,16 +545,15 @@ It runs each case one time. Then it writes a line for each branch that no case r
 For each line, find the class of inputs or the edge that no rule reaches, and make the generator of a rule reach it.
 If no input can run the branch, remove the branch. Do not write a case only to run a line.
 
-A branch that must stay, though no case can run it, needs an exception with the rule `branches` and its reason.
-An example is a check of a result that the system can give, but that no case can make the system give.
-`.toolchain/docs/project.toml.md`, *Exceptions*, gives its keys.
+No branch is excused. A state that no input can make has no branch: `require` or `assert` states it.
+A result that only the system can give is a call that a test refuses, with `fail`.
 
 A condition in an argument or in the body of a macro cannot get a probe. The run writes it, and stops.
 Thus write such a condition outside the macro.
 
 A header that only tests include gets its probes there. A file of `src` or `include` with a condition and no probe is a fault: `<path>: this file has a condition and no probe`.
 Write a test that includes the header, or remove the file that nothing compiles.
-For a file of a different language, write an exception with the side `file`. Its reason tells what tests the file instead.
+Write no condition in a file of a different language, such as `.wat`, since no probe can count it.
 
 The probes change the program, thus the run does not judge the claims. It writes the verdicts only for information.
 A branch counts as soon as a case reaches it, also if the program then ends with `_Exit` or `abort`.
@@ -581,8 +576,7 @@ The kind `memory` counts `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup
 `leaks.toml` of `.toolchain/config` names more functions, pairs and kinds, for example the pair `os_reserve` and `os_release`.
 `.toolchain/docs/project.toml.md`, *[leaks]*, gives its keys.
 
-For each line, make the code give the resource back. If a case keeps a resource by design, write an exception with the rule `leaks` and its reason.
-`.toolchain/docs/project.toml.md`, *Exceptions*, tells how.
+For each line, make the code give the resource back.
 The counts change the program, thus the run does not judge the claims. It writes the verdicts only for information.
 `.toolchain/docs/resource_leaks.py.md` tells how the count works.
 
@@ -691,7 +685,7 @@ Put the hold before the lock of the thread that waits. Else the other thread can
 | `python project.py test --copies <number>` | Runs this number of copies of each case at the same time. Each copy must pass. |
 | `python project.py test --build` | Builds each artifact, the test ones too, and runs no case. It also builds the tree of `fail` when a case of the run, or its false variant, states `fail`, `sweep` or `hold`. Thus the run of the cases builds nothing in its time. |
 | `python project.py test --build --branches --leaks` | Builds the trees of `--branches` and `--leaks` too. |
-| `python project.py test --target <target> --build` | Builds a target that does not run here, with its trees, and runs no case. Before a pull request, a project runs it for each target of CI that does not run here, after `python project.py fetch --target <target>`: `docs/contributing/pull_request.md`. |
+| `python project.py test --target <target> --build` | Builds a target that does not run here, with its trees, and runs no case. Before a pull request, a project runs it for each target of CI that does not run here, after `python project.py fetch --target <target>`: `guidelines/pull_request.md`. |
 | `python project.py test --workers <number>` | Runs this number of cases at the same time. With 1, the cases run one after the other. |
 | `python project.py test --rounds <number>` | Runs all the cases this number of times, one round after the other. |
 
@@ -734,16 +728,11 @@ A machine of a different system than `x86_64-linux-gnu` cannot run `test --sanit
 | `copies` | The number of copies of each case that run at the same time. `--copies` replaces it. |
 | `memory_floor` | Optional. The bytes of memory that must stay free when a case starts, while another case of the run runs. The default is 2 GiB, and 0 turns the wait off: `.toolchain/docs/test.py.md`, *The workers*. |
 | `workers` | Optional. The number of cases that run at the same time. The default is the count of the processors. `--workers` replaces it: `.toolchain/docs/test.py.md`, *The workers*. |
-| `env` | Optional. Changes to the environment of each case, as the `env` of a case: a text, or `false` to remove the variable. The `env` of a case replaces them. A project states here what keeps a verdict the same on each machine. |
 | `thread_start` | Optional. The seconds that a thread of the tests can take to start. Then the run stops. The default is 60: `.toolchain/docs/time_limits.py.md`. |
 | `slow` | Optional. The seconds above which a case is slow, and `test` writes its line. The default is 10: `.toolchain/docs/test.py.md`, *The times*. |
-| `rule` | The rules of the groups. Each `[[test.rule]]` has `lacks` and `exempt`. |
 | `refusal` | Optional. A regular expression that matches each line of output that names a refusal: *Refusals*. The default is none. |
 | `masks` | Optional. The count of bits of the worlds of a table with `--break`, from 1 to 16, or `all`. The default is 1. `--masks` replaces it: *The masks of a table*. |
 | `tables` | Optional. `true` makes `test` refuse a case that breaks a rule of *Its own process*. The default is `false`. |
 | `no_reason` | Optional. The number of rows with no reason that are left: *The reason of a row*. With no key, the number is 0. |
 | `no_inputs` | Optional. The number of rows that hold seeds and do not claim `inputs`: *The reason of a row*. With no key, the number is 0. |
 | `uses` | Optional. The resources of the machine that 2 runs must not share, such as the GPU. The key is the name of a use, and the value is a list of patterns of the code. A group that tests a matched file waits for the other runs that hold the use: `.toolchain/docs/test.py.md`, *The uses*. |
-
-A rule adds a claim to each case: the output does not contain the text `lacks`.
-The rule does not apply to the groups of `exempt`.

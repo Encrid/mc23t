@@ -1,6 +1,6 @@
 # testing/failing_calls.py
 
-`failing_calls.py` makes a listed call of the code fail in a case: `docs/contributing/tests.md`, *Failed calls*.
+`failing_calls.py` makes a listed call of the code fail in a case: `docs/cases.md`, *Failed calls*.
 
 ## The calls
 

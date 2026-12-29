@@ -2,7 +2,7 @@
 
 `pseudo_code.py` checks each block of pseudo code in the documents of `simplified_english.py`.
 A block of pseudo code is a block of code with the tag `pseudo`.
-`docs/contributing/documentation_style.md`, *Blocks of code* gives the profile of the pseudo code: its source, its changes and its layout.
+`guidelines/documentation_style.md`, *Blocks of code* gives the profile of the pseudo code: its source, its changes and its layout.
 This document gives the exact form of each line of the profile.
 
 ## The lines

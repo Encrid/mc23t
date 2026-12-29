@@ -44,7 +44,7 @@ def faults(root, config, files):
     sources = sorted({path.split('/')[1] for path in files if path.startswith('third_party/') and path.count('/') > 1})
     others = ['third_party/%s/license' % source for source in sources]
     found, legal = [], notices(config)
-    signed = 'contributor_agreement' not in config.get('check', {}).get('without', [])
+    signed = 'cla.md' in files
     if LICENSE not in files:
         found.append('%s is not there' % LICENSE)
     elif (root / LICENSE).read_bytes() != published(required_of(config, 'license', str)):
@@ -60,8 +60,6 @@ def faults(root, config, files):
         if reserved:
             found.append('%s:%d: says that all rights are reserved' % (path, text.count('\n', 0, reserved.start()) + 1))
     found += ['%s is not there' % notice for notice in others if notice not in files]
-    if signed and 'cla.md' not in files:
-        found.append('cla.md is not there')
     found += ['readme.md does not name %s' % name for name in ['cla.md'] * signed + others
               if '`%s`' % name not in readme]
     return found

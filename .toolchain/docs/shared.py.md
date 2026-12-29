@@ -20,7 +20,6 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `SIDES` | The folder of `docs` that holds the documents of a folder: `extern` for `include`, `intern` for `src`, and `tools` for `tools`. |
 | `IGNORED` | The folders of `[check] ignore` of each root, after `ignored` reads them one time. |
 | `ORIGIN` | The place of each exception of the configuration: its file and its line, for example `.toolchain/config/checks.toml:6`. |
-| `EXCEPTION` | The pattern of the line that opens an exception, for example `[[style.exception]]`. |
 | `TEMPS` | The variables that name the temporary folder. |
 | `OUTSIDE` | The tools that keep the variables of the user. |
 | `INSIDE` | Holds the call of `keep_inside`, so `copied.py` can compare it: `.toolchain/docs/copied.py.md`. No tool reads it. |
@@ -41,7 +40,6 @@ A tool that reads the output of a tool reads it as UTF-8.
 | `known(table, what, where)` | Gives `table`. It stops if `table` has a key that `KEYS[what]` does not have. |
 | `merged(into, more, name, whence, above)` | Adds the keys of `more`, the file `name`, to `into`, as the section *The configuration* tells. `whence` gives the file of each key. |
 | `config_of(root, every)` | Gives the configuration of the project in `root`. It keeps only the targets of `[project] targets`, unless `every` is set. |
-| `trace_places(more, name, text)` | Keeps in `ORIGIN` the place of each exception of `more`, the tables of the file `name` with the text `text`: *The places of the exceptions*. |
 | `targets_of(whole)` | Gives the targets of `[project] targets`, or stops with a fault of `.toolchain/docs/project.toml.md`, *[project]*. |
 | `in_part(path, folder)` | Tells if a path is the folder of a part, or is in it. |
 | `part_of(config, path)` | Gives the part whose folder holds the path, or `None`. With nested folders, the longest folder wins. |
@@ -96,13 +94,6 @@ Then it reads each `.toml` file of `.toolchain/config` and of its folders, in th
 In a list of tables, the tables of the earlier file come first.
 The message names the later file, the full key and the earlier file, for example `project.toml states variables.language, and toolchain.toml states it too`.
 The name of a file is its path from `.toolchain`, for example `config/sources.toml` or `config/media/video.toml`.
-
-## The places of the exceptions
-
-Before `merged` adds a file, `trace_places` keeps the place of each exception of the file in `ORIGIN`.
-The place is the path of the file from the root and the line of its `[[<table>.exception]]`, for example `.toolchain/config/checks.toml:6`.
-If the file writes its exceptions in a different form, the line is 1.
-`core/check_exceptions.py` writes the faults of an exception at its place.
 
 ## Variables
 

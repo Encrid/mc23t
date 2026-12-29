@@ -6,7 +6,8 @@ import re
 from core.arguments import arguments
 from core.files import document, ours
 from core.report import report
-from core.settings import config_of
+
+PAIRED = re.compile(r'^\s*\w+_(TYPE|DESC(?:_\w+)?)\s*\(\s*(\w+)', re.M)
 
 
 def has_word(name, text):
@@ -20,13 +21,12 @@ def inside(body):
     return [item.split('=')[0].strip() for item in body.split(',') if item.strip()]
 
 
-def names(text, makes):
+def names(text):
     text = re.sub(r'\[\[.*?\]\]\s*', '', text.replace('\\\n', ' '))
     found = re.findall(r'^\s*#\s*define\s+(\w+)\(', text, re.M)
     for name, body in re.findall(r'^\s*#\s*define\s+(\w+)\s+\{(.*)\}\s*$', text, re.M):
         found += [name] + inside(body)
-    found += [name + makes[macro] for macro, name in re.findall(r'^\s*(\w+)\s*\(\s*(\w+)', text,
-                                                                re.M) if macro in makes]
+    found += [name + ('' if macro == 'TYPE' else '_desc') for macro, name in PAIRED.findall(text)]
     found += re.findall(r'^(?!typedef\b)[A-Za-z_][^;{}()#=\n]*?\b(\w+)\s*\(', text, re.M)
     found += re.findall(r'\bconstexpr\b[^;=]*?\b(\w+)\s*(?:\[[^\]]*\]\s*)*=', text)
     for body in re.findall(r'\benum\b[^{;]*\{([^}]*)\}', text):
@@ -43,12 +43,11 @@ def spans(root, doc):
 
 def main():
     root = arguments().root
-    makes = config_of(root).get('check', {}).get('makes', {})
     headers = [path for path in sorted(ours(root)) if path.startswith('include/') and path.endswith('.h')]
     found = []
     for path in headers:
         doc, source = document(path), (root / path).read_text(encoding='utf-8')
         text = spans(root, doc)
-        found += ['%s: %s is not in %s' % (path, name, doc) for name in names(source, makes) if not has_word(name,
-                                                                                                             text)]
+        found += ['%s: %s is not in %s' % (path, name, doc) for name in names(source)
+                  if not has_word(name, text)]
     report(found, len(headers))

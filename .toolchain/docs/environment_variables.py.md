@@ -34,11 +34,6 @@ A comment counts as code.
 A case sets a variable with its `env`, or with the `env` of its `false`. The word `+env` at the start of a row or of a text for its input sets one too. A file sets one with `[test] env`.
 The code of the project or a library can read such a variable, so no read of a test shows it. An example is a variable of the loader of Vulkan.
 
-## Exceptions
-
-`[[environment_variables.exception]]` gives the exceptions: `.toolchain/docs/project.toml.md`, *Exceptions*.
-An exception with no `sets` excuses each read of its files. An exception with `sets` excuses only the sets of the named variables in its files.
-
 ## The faults
 
 - `<file>:<line>: a test reads the environment: <read>`
@@ -51,8 +46,4 @@ An exception with no `sets` excuses each read of its files. An exception with `s
 | Function | Result |
 | --- | --- |
 | `reads_of(path, text)` | Gives the line and the text of each read of a file. |
-| `row_marks(text)` | Gives the name of each variable that a word `+env` sets in the marks at the start of a line of the text. |
-| `case_sets(path, text)` | Gives the place and the name of each variable that a file of cases or settings sets, 1 time for each case. |
-| `excused(listed, path, name)` | Tells if an exception excuses the set of `name` in the file, or with no `name` its reads. |
-| `unset(listed)` | Gives a fault for each name of `sets` that no case sets. |
 | `main()` | Reads the files and the exceptions, and writes the faults. |

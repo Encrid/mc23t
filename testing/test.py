@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 import copy
-import fnmatch
 import os
 import time
 from pathlib import Path
@@ -74,12 +73,6 @@ def changed(args, run, write, start=None, phases=None, uses=None):
     return config, values, written, {name: paths[0] for name, paths in built}, groups
 
 
-def scoped_exemptions(args, entries, key, names):
-    if not (args.part or args.group):
-        return entries
-    return [entry for entry in entries if any(fnmatch.fnmatch(name, entry.get(key, '')) for name in names)]
-
-
 def measured(args):
     if args.broken or args.toolchain or args.copies or args.rounds:
         die('--branches runs each case one time: it takes no --break, --toolchain, --copies or --rounds')
@@ -89,11 +82,9 @@ def measured(args):
     hits.write_bytes(bytes(branch_writer.parts(probes)[1]))
     os.environ['C23_BRANCHES'] = str(hits)
     swept(values, test(config, values, outputs, groups, False, 1, workers=workers_of(args, config)))
-    excepted = scoped_exemptions(args, config.get('branch_coverage', {}).get('exception', []), 'path',
-                                 [*probes, *gaps])
     if args.group:
         unreached.said_groups(args.group, [*probes, *gaps], left, args.unmeasured)
-    unreached.report_branches(probes, gaps, hits, excepted, values['system'], named)
+    unreached.report_branches(probes, gaps, hits, named)
 
 
 def probed_tree(args):
@@ -134,13 +125,10 @@ def tallied(args):
     cleared(folder)
     swept(values, test(config, values, outputs, groups, False, 1, True, workers=workers_of(args, config)))
     phases.done('the cases')
-    where = config.get('test', {}).get('cases', 'tests/cases')
-    cases = [(case['name'], '%s/%s.toml' % (where, group), folder / group / ('%d.leaks' % index))
+    cases = [(case['name'], folder / group / ('%d.leaks' % index))
              for group, listed in groups for index, case in enumerate(listed)]
-    excepted = scoped_exemptions(args, config.get('leaks', {}).get('exception', []), 'path', [file for _, file,
-                                                                                                       _ in cases])
     try:
-        resource_leaks.report_leaks(paths, kinds, cases, excepted, values['system'])
+        resource_leaks.report_leaks(paths, kinds, cases)
     finally:
         phases.done('the report')
 

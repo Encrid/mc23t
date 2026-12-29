@@ -173,7 +173,7 @@ The cases of `tests/cases/shared.toml` prove each of these: `tests/docs/shared.t
 
 ## Cases
 
-`docs/contributing/tests.md` tells how to write the cases that `test` runs.
+`docs/cases.md` tells how to write the cases that `test` runs.
 
 ## The tests of the toolchain
 

@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-from core import check_exceptions
 from core.report import die
 from testing import unmeasured_files
 from testing.branch_writer import DECIDES, SIDES, parts
@@ -40,21 +39,6 @@ def bits_of(probes, hits):
 MACRO = 'is in a macro, and is not measured'
 
 
-def sided(side, said):
-    return UNREACHED.get(side) == said or (side == 'macro' and said.endswith(MACRO)) \
-        or (side == 'file' and said == unmeasured_files.SAYS)
-
-
-def matched(entry, system, name, line, col, said):
-    whole = entry.get('side') in ('macro', 'file') and 'line' not in entry and 'col' not in entry
-    return ((whole or (entry.get('line') == line and entry.get('col') == col)) and sided(entry.get('side'), said)
-            and check_exceptions.is_path(entry, name) and check_exceptions.is_system(entry, system))
-
-
-def excused(listed, system, *fault):
-    return any(check_exceptions.used(entry) for entry in listed if matched(entry, system, *fault))
-
-
 def unreached_of(probes, hits):
     seen, unreached, every, cut = bits_of(probes, hits), [], [], 0
     for name, rows in probes.items():
@@ -83,7 +67,7 @@ def said_first(gaps, named):
     unmeasured_files.tell(gaps)
 
 
-def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
+def report_branches(probes, gaps, hits, named=()):
     said_first(gaps, named)
     unreached, every, cut = unreached_of(probes, hits)
     if cut:
@@ -93,21 +77,10 @@ def report_branches(probes, gaps, hits, excepted=(), system=None, named=()):
                else 'this %s %s' % (row['kind'], MACRO))
               for name, rows in gaps.items() for row in rows
               if row['kind'] not in (DECIDES, unmeasured_files.ELSEWHERE)]
-    listed, wrong = check_exceptions.listed(excepted, 'branch_coverage')
-    missed = [fault for fault in unreached if not excused(listed, system, *fault)]
-    macros = [fault for fault in gapped if not excused(listed, system, *fault)]
-    exempt = len(unreached) - len(missed) + len(gapped) - len(macros)
-    for entry in listed:
-        if entry.get('may_reach') and any(matched(entry, system, *one) for one in every):
-            check_exceptions.used(entry)
-    stale = wrong + check_exceptions.stale(listed, system)
-    for fault in sorted(missed + macros):
+    for fault in sorted(unreached + gapped):
         print('%s: %s' % (fault[0], fault[3]) if fault[3] == unmeasured_files.SAYS else '%s:%d:%d: %s' % fault)
-    for fault in stale:
-        print(fault)
-    print('branches: %d branches, %d reached%s'
-          % (total, total - len(unreached), ', %d exempt' % exempt if exempt else ''))
-    if missed or macros or stale:
-        whole = sum(fault[3] == unmeasured_files.SAYS for fault in macros)
+    print('branches: %d branches, %d reached' % (total, total - len(unreached)))
+    if unreached or gapped:
+        whole = sum(fault[3] == unmeasured_files.SAYS for fault in gapped)
         die('branches not reached: %d; branches not measured: %d%s' % (
-            len(missed), len(macros) - whole, '; files with no probe: %d' % whole if whole else ''))
+            len(unreached), len(gapped) - whole, '; files with no probe: %d' % whole if whole else ''))

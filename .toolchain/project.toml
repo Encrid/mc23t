@@ -6,15 +6,9 @@ notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifie
 targets = ["x86_64-windows-gnu", "x86_64-linux-gnu"]
 
 [check]
-files = ["toolchain.toml"]
-folders = ["guidelines", "core", "syntax", "building", "checks", "testing"]
 ignore = ["tests/data"]
 
-[style.python]
-places = ["core/*.py", "syntax/*.py", "building/*.py", "checks/*.py", "testing/*.py"]
-
 [test]
-no_reason = 222
+no_reason = 213
 timeout = 600
 copies = 1
-refusal = '^Traceback \(most recent call last\):|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:|Assertion failed:|Assertion .+ failed\.'

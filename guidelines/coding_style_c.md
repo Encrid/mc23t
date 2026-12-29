@@ -291,7 +291,17 @@ A macro that makes a name or a text with them hides the code from a search and f
 A macro that takes `...` uses `__VA_ARGS__`, so a macro takes no `...`.
 
 A public header can make a type and its description from the same words. Else they are written 2 times, and the 2 texts drift.
-Then `<NAME>_TYPE` gives the type in 1 `typedef`, and `<NAME>_DESC` gives a constant text. Only these 2 macros use `#`, `##` and `...`.
+Then `<NAME>_TYPE` gives the type in 1 `typedef`, and `<NAME>_DESC` gives a constant text. These 2 macros use `#`, `##` and `...`.
+A macro of a public header that gets the type can name its text, with `T##_desc`.
+
+Another program finds an export or an import by its name. A macro can write 1 such name from its argument, in an attribute or in the head of 1 function.
+Its other items are only the `static` function that the export calls. A source can hold such a macro, since only its own exports use it.
+
+This code obeys the rule:
+
+```c
+#define EXPORT_STEP(name) [[gnu::dllexport]] int32_t step_##name(void)
+```
 
 This code breaks the rule two times:
 

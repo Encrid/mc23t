@@ -11,14 +11,12 @@ from pathlib import Path
 from building import fetch
 from building.build_setup import prepared, ready
 from building.syntax_tree_steps import dump_jobs
-from core import check_exceptions
 from core.arguments import arguments
 from core.report import die, report
 
 CHECKS = ('-*,clang-analyzer-*,cert-*,bugprone-*,readability-non-const-parameter,-bugprone-easily-swappable-parameters,'
           '-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling')
 SAID = re.compile(r'^(?P<path>.+?):(?P<line>\d+):\d+: (?:warning|error): (?P<what>.+?) \[(?P<check>[\w.,-]+)\]$')
-CHECKED = re.compile(r'[a-z]+(?:-[A-Za-z0-9_.]+)+\Z')
 DROPPED = ('-fsyntax-only',)
 
 
@@ -101,9 +99,4 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(values['jobs']) as pool:
         found = sorted(set(fault for faults in pool.map(lambda job: faults_of(tidy, root, *job), jobs)
                            for fault in faults))
-    entries = [entry for entry in check_exceptions.entries_of(config, 'style', args.root)
-               if CHECKED.match(str(entry.get('rule')))]
-    listed, wrong = check_exceptions.listed(entries, 'style', sorted({entry['rule'] for entry in entries}))
-    kept = ['%s:%d: %s %s' % (path, line, check, what) for path, line, check, what in found
-            if not check_exceptions.excused(listed, check, path)]
-    report(kept + wrong + check_exceptions.stale(listed), len({source for source, _ in jobs}))
+    report(['%s:%d: %s %s' % fault for fault in found], len({source for source, _ in jobs}))
