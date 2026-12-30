@@ -57,7 +57,8 @@ class Tools:
         shutil.copytree(self.home / CODE, place / CODE, ignore=shutil.ignore_patterns('__pycache__'))
         for name in ('project.py', 'license', '.gitattributes', '.gitignore'):
             shutil.copy2(self.home / name, place / name)
-        shutil.copytree(self.home / '.github', place / '.github')
+        for name in ('.github', '.toolchain'):
+            shutil.copytree(self.home / name, place / name)
         return Tools(self.store, place)
 
     def with_store(self, name):

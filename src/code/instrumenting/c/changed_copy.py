@@ -32,7 +32,7 @@ def changed_copy(config, values, change, forms=FORMS):
     counting = [path for path, layer in (layers or {}).items() if layer[1]]
     if change.measures:
         return (*measured_branches.probed(config, values, change, forms, layers), counting)
-    layers = refused_calls.refusing_layers(config, values, change.calls, forms) if layers is None else layers
+    layers = refused_calls.refusing_layers(config, values, change, forms) if layers is None else layers
     code_rewriter.copy_area(root, where, layers)
     for path, layer in layers.items():
         if layer[1]:

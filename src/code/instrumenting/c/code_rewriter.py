@@ -8,8 +8,13 @@ copy_area  The folders of the tests that a layer changes go into the copy too.
            A file that another language wrote there stays.
 headed     A layer changes only a source. So a call that it must reach, and
            that stands in a header, is a fault.
-placing    Gives a function a new name after the last #include, so no header
-           sees it.
+Where      The place of a node of the tree. top is the start of the
+           declaration outside of all types, and start is the one of the
+           function. The first name is the owner, so a lambda belongs to its
+           function. A pointer of the file belongs to its variable.
+switched   Declares the wrappers after the last #include, so no header sees
+           them. The name of the call then changes before each function.
+told_apart     1 macro can make 2 functions, and no line stands between them.
 GIVES_POINTER
            A function whose result is a pointer to a function, as signal. The
            text before its first ( is not the result.
@@ -27,6 +32,7 @@ import hashlib
 import json
 import re
 import shutil
+import typing
 from pathlib import Path
 
 from core.folders import SOURCE
@@ -43,12 +49,17 @@ GIVES_POINTER = re.compile(r'[^(]*\(\s*\*')
 POINTER = re.compile(r'(.+?)\(\s*\*\s*\)\s*\((.*)\)')
 NULLABILITY = re.compile(r'\b_(?:Nonnull|Nullable_result|Nullable|Null_unspecified)\b'
                          r'|__attribute__\(\((?:cdecl|stdcall|fastcall|thiscall)\)\)')
-RENAME = '''[[maybe_unused]] static typeof(*%(n)s) %(p)s%(n)s;
-#pragma push_macro("%(n)s")
-#undef %(n)s
-#define %(n)s %(p)s%(n)s
-'''
+DECLARED = '[[maybe_unused]] static typeof(*%(n)s) %(p)s%(n)s;\n'
+SAVED = '#pragma push_macro("%(n)s")\n#undef %(n)s\n'
+NAMED = '#define %(n)s %(p)s%(n)s\n'
+COUNTING = 'c23b_l_'
+SPACES = ('NamespaceDecl',)
+CLASSES = ('CXXRecordDecl', 'ClassTemplateSpecializationDecl', 'ClassTemplatePartialSpecializationDecl')
+OUTSIDE = (*SPACES, *CLASSES, 'TranslationUnitDecl', 'LinkageSpecDecl', 'ClassTemplateDecl')
+OWNERS = ('FunctionDecl', 'CXXMethodDecl', 'CXXConstructorDecl', 'CXXDestructorDecl', 'CXXConversionDecl',
+          'VarDecl', 'FieldDecl')
 WRITER = r'''#ifndef __wasm__
+#pragma clang diagnostic ignored "-Wshadow"
 #include "%(runtime)s/counts.h"
 [[gnu::destructor]] static void %(p)swrite(void)
 {
@@ -65,7 +76,7 @@ AREA = r"""[[gnu::weak]] extern unsigned char __start_c23b[];
 [[gnu::weak]] extern unsigned char __stop_c23b[];
 [[gnu::weak]] extern unsigned char __start_c23l[];
 [[gnu::weak]] extern unsigned char __stop_c23l[];
-char c23b_plan[256];
+char c23b_plan[4096];
 struct {
     unsigned version;
     unsigned char *branches;
@@ -83,7 +94,7 @@ def mark_of(names, callbacks=(), own=''):
 
 
 def headed(root, files, counted):
-    hits = {(where, placing((root / where).read_bytes(), at)[0], name) for (path, _, _, _, spots), _ in files
+    hits = {(where, placing((root / where).read_bytes(), at)[0], name) for (path, *_, spots), _ in files
             for where, at, name in spots if name in counted or path.startswith('src/')}
     if hits:
         die('a wrapper stands only in a source, and these headers call what it must count or refuse:\n%s'
@@ -93,10 +104,44 @@ def headed(root, files, counted):
 def united(root, files, counted=()):
     headed(root, files, counted)
     hits = {}
-    for (path, used, declared, ends, _), parts in files:
-        _, was, known, at, _ = hits.get(path, (path, [], {}, {}, parts))
-        hits[path] = path, sorted(set(was) | set(used)), {**declared, **known}, {**ends, **at}, parts
-    return [(one[:4], one[4]) for one in hits.values()]
+    for (path, used, declared, ends, places, _), parts in files:
+        _, was, known, at, more, _ = hits.get(path, (path, [], {}, {}, [], parts))
+        hits[path] = path, sorted(set(was) | set(used)), {**declared, **known}, {**ends, **at}, \
+            sorted(set(more) | set(map(tuple, places))), parts
+    for path, _, _, _, places, _ in hits.values():
+        told_apart(path, (root / path).read_bytes(), places)
+    return [(one[:5], one[5]) for one in hits.values()]
+
+
+def told_apart(path, text, places):
+    owners = {}
+    for name, owner, start, _ in places:
+        if owners.setdefault((name, start), owner) != owner:
+            die('%s:%d: 1 declaration or macro makes %s and %s, and both use %s, so no wrapper can tell them apart'
+                % (path, placing(text, start)[0], owners[name, start], owner, name))
+
+
+def numbered(places):
+    return {key: number for number, key in enumerate(sorted({(name, owner) for name, owner, _, _ in places}))}
+
+
+def prefix_of(prefix, number):
+    return '%s%d_' % (prefix, number)
+
+
+def wrappers_declared(text, places, rows, prefix):
+    at = min([included(text), *(top for _, _, _, top in places)])
+    return [(at, ''.join(DECLARED % {'n': name, 'p': prefix_of(prefix, number)}
+                         for (name, _), number in rows.items()))]
+
+
+def switched(text, places, rows, prefix, counted):
+    (at, block), = wrappers_declared(text, places, rows, prefix)
+    names = sorted({name for name, _ in rows})
+    return [(at, block + ''.join(SAVED % {'n': name} for name in names)),
+            *((start, '#undef %s\n' % name + NAMED % {
+                'n': name, 'p': prefix_of(COUNTING if name in counted else prefix, rows[name, owner])})
+              for name, owner, start, _ in places)]
 
 
 def copy_area(root, where, more=()):
@@ -143,42 +188,81 @@ def called_by(node, declared):
     return None
 
 
-def found(root, path, top, names, callbacks=()):
-    used, defined, declared, ends, typedefs, spots, spaces = set(), set(), {}, {}, {}, set(), {}
+class Where(typing.NamedTuple):
+    space: str = ''
+    inside: str = ''
+    start: int | None = None
+    top: int | None = None
+    owner: str | None = None
 
-    def called(name, begin):
-        where = project_path(begin, root, None)
-        if where == path:
-            used.add(name)
-        elif project_path(begin, root, KEPT):
-            spots.add((where, begin.get('expansionLoc', begin).get('offset', 0), name))
 
-    def walk(node, space=''):
-        kind, name = node.get('kind'), node.get('name')
-        if called_by(node, declared) in names:
-            called(called_by(node, declared), node.get('range', {}).get('begin', {}))
+class Uses:
+    def __init__(self, root, path, names):
+        self.root, self.path, self.names = root, path, names
+        self.used, self.defined, self.places, self.spots = set(), set(), set(), set()
+        self.declared, self.ends, self.typedefs, self.spaces, self.classes = {}, {}, {}, {}, {}
+
+    def called(self, name, begin, where):
+        path = project_path(begin, self.root, None)
+        if path == self.path:
+            self.used.add(name)
+            self.places.update([(name, where.owner, where.start, where.top)] if where.owner else ())
+        elif project_path(begin, self.root, KEPT):
+            self.spots.add((path, expanded_at(begin), name))
+
+    def declares(self, node, space):
+        name, home = node['name'], self.spaces.get(node.get('parentDeclContextId'), space)
+        if self.declared.setdefault(name, declaration(node, self.typedefs, home))[-1] != home:
+            die('%s: 2 functions have the name %s, and a call is counted and refused by its name' % (self.path, name))
+        body = any(isinstance(one, dict) and one.get('kind') == 'CompoundStmt' for one in node.get('inner', []))
+        if body and project_path(node.get('loc', {}), self.root, None) == self.path:
+            self.defined.add(name)
+            end = node.get('range', {}).get('end', {})
+            self.ends[name] = (end['expansionLoc'] if is_macro(end) else end).get('offset', 0)
+
+    def entered(self, node, where):
+        kind, name, begin = node.get('kind'), node.get('name'), node.get('range', {}).get('begin', {})
+        if where.start is None:
+            where = where._replace(start=expanded_at(begin), top=expanded_at(begin) if where.top is None else where.top)
+        if kind in SPACES:
+            space = '%s::%s' % (where.space, name) if where.space else name or ''
+            self.spaces[node.get('id')] = space
+            where = where._replace(space=space)
+        elif kind in CLASSES:
+            inside = '%s::%s' % (where.inside, name) if where.inside else name or ''
+            self.classes[node.get('id')] = inside
+            where = where._replace(inside=inside)
+        elif name and not where.owner and kind in OWNERS:
+            inside = self.classes.get(node.get('parentDeclContextId'), where.inside)
+            return where._replace(owner=('%s::%s' % (inside, name) if inside else name).replace(' ', '_'))
+        return where._replace(start=None, top=where.top if kind in CLASSES else None) \
+            if kind in OUTSIDE and not where.owner else where
+
+    def walk(self, node, where):
+        kind, name, where = node.get('kind'), node.get('name'), self.entered(node, where)
+        if called_by(node, self.declared) in self.names:
+            self.called(called_by(node, self.declared), node.get('range', {}).get('begin', {}), where)
         elif kind == 'TypedefDecl':
-            typedefs.setdefault(name, plain(node.get('type', {})))
-        elif kind == 'VarDecl' and name in names and pointed(node):
-            declared.setdefault(name, pointed(node))
-        elif kind == 'FunctionDecl' and name in names and not node.get('isImplicit'):
-            home = spaces.get(node.get('parentDeclContextId'), space)
-            if declared.setdefault(name, declaration(node, typedefs, home))[-1] != home:
-                die('%s: 2 functions have the name %s, and a call is counted and refused by its name' % (path, name))
-            body = any(isinstance(one, dict) and one.get('kind') == 'CompoundStmt' for one in node.get('inner', []))
-            if body and project_path(node.get('loc', {}), root, None) == path:
-                defined.add(name)
-                end = node.get('range', {}).get('end', {})
-                ends[name] = (end['expansionLoc'] if is_macro(end) else end).get('offset', 0)
-        elif kind == 'NamespaceDecl':
-            space = '%s::%s' % (space, name) if space else name or ''
-            spaces[node.get('id')] = space
+            self.typedefs.setdefault(name, plain(node.get('type', {})))
+        elif kind == 'VarDecl' and name in self.names and pointed(node):
+            self.declared.setdefault(name, pointed(node))
+        elif kind == 'FunctionDecl' and name in self.names and not node.get('isImplicit'):
+            self.declares(node, where.space)
         for one in node.get('inner', []):
             if isinstance(one, dict) and one:
-                walk(one, space)
-    walk(top)
-    named = used - (defined - set(callbacks))
-    return path, sorted(named), declared, {name: ends[name] for name in named & defined}, sorted(spots)
+                self.walk(one, where)
+
+
+def expanded_at(begin):
+    return begin.get('expansionLoc', begin).get('offset', 0)
+
+
+def found(root, path, top, names, callbacks=()):
+    uses = Uses(root, path, names)
+    uses.walk(top, Where())
+    named = uses.used - (uses.defined - set(callbacks))
+    return path, sorted(named), uses.declared, {name: uses.ends[name] for name in named & uses.defined}, \
+        sorted(one for one in uses.places if one[0] in named - uses.defined), sorted(uses.spots)
 
 
 def directive(line):
@@ -223,7 +307,8 @@ def blocks_of(text, layer):
     joined = {}
     for at, block in layer[0]:
         joined[at] = joined.get(at, '') + block
-    return [(at, block + '#line %d\n' % (text.count(b'\n', 0, at) + 1)) for at, block in sorted(joined.items())]
+    return [(at, '\n' * (text[max(0, at - 1):at] not in (b'', b'\n')) + block + '#line %d\n' % placing(text, at)[0])
+            for at, block in sorted(joined.items())]
 
 
 def layered(text, layer):

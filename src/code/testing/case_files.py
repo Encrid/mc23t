@@ -7,44 +7,60 @@ prove what it claims.
 main           check runs it, so a wrong key shows before a build.
 made_false     The false variant: the case with 1 part made wrong. The claims
                must then be false.
-faulted        A list of faults is 1 case for each fault. Else 1 fault that the
-               claims miss could hide behind another one that they find.
+each_claim     Each part of the claims, with its name.
+breaks_checked A false variant names 1 claim: by its key, its text or both. A
+               rule can name words of its fault.
+faulted        A list of faults is 1 case for each fault. Else 1 fault that
+               the claims miss could hide behind one that they find.
+reads_checked  No program of another target can start here. So a case that
+               reads the files of each target starts a tool, and no output.
 read_cases     Reads each fault, also when the run needs only the first one.
 """
 from pathlib import Path
 
 from building.build_setup import ready
 from core.arguments import arguments
-from core.languages import HEADERS, LANGUAGES, lacking, language_named
 from core.report import die, report
 from core.settings import case_tables
-from core.variables import expand
-from instrumenting import call_results, failing_calls
+from instrumenting import failing_calls
 from testing import process_signals
+from testing.failing_places import changes_calls, fail_checked, hold_checked, traps_of
 from testing.near_numbers import near_checked
 
 NEEDS = ('llvm', 'sanitize')
 PROCESS = ('status', 'signal', 'helper', 'command', 'state', 'script')
 TOP = 1 << 63
+EACH, BUILT = 'each target', ('{out}', '{case}')
 
 
-def expanded_hold(hold, values):
-    return dict(hold, **{key: expand(hold[key], values) for key in ('file', 'call', 'until') if isinstance(hold[key],
-                                                                                                           str)})
+def claim_word(key, item):
+    return str({'near': lambda: item['line'], 'files': lambda: item[0], 'order': lambda: 'of its lines'}.get(
+        key, lambda: item)())
 
 
-def hold_checked(hold, name, path, calls, values):
-    hold, root = expanded_hold(hold, values), Path(values['root'])
-    for key in ('call', 'until'):
-        if hold[key] not in calls:
-            die('%s: the case %s holds at %s %s, and [fail.calls] does not list it'
-                % (path, name, key, hold[key]))
-    language = language_named(hold['file'])
-    if not language or hold['file'].endswith(HEADERS) or ' ' in hold['file'] or not (root / hold['file']).is_file():
-        die('%s: the case %s holds in %s, and the file of a hold is a source of the project' % (path, name,
-                                                                                                hold['file']))
-    if set(LANGUAGES[language]['lacks']) & {'hold', 'changed_copy'}:
-        die('%s: %s: %s' % (path, lacking(language, 'hold'), name))
+def each_claim(claims):
+    found = []
+    for key, value in claims.items():
+        many = [value] if key == 'order' or not isinstance(value, (dict, list)) else value
+        found += [(key, claim_word(key, item), item) for item in (many.items() if isinstance(many, dict) else many)]
+    return [one for one in found if one[0] != 'inputs']
+
+
+def claims_of(use):
+    return each_claim(use['claims']) + each_claim(use.get('helper', {}).get('claims', {})) + traps_of(use)
+
+
+def claims_named(breaks, claims):
+    return ['%s %s' % (key, name) for key, name, _ in claims if breaks in (key, name, '%s %s' % (key, name))]
+
+
+def breaks_checked(use, claims, is_rule, where):
+    named = claims_named(use['breaks'], claims)
+    if len(named) > 1:
+        die('%s states breaks = "%s", which names %d claims: %s' % (where, use['breaks'], len(named), ', '.join(named)))
+    if not named and not is_rule:
+        die('%s states breaks = "%s", and its claims are: %s' % (where, use['breaks'], ', '.join(
+            '%s %s' % (key, name) for key, name, _ in claims)))
 
 
 def made_false(case):
@@ -78,10 +94,11 @@ def rowed(case, path):
         if not row['claims']:
             die('%s: the row %s claims nothing' % (path, row['name']))
         near_checked(row['claims'], '%s: the row %s' % (path, row['name']))
+        breaks_checked(row['false'], each_claim(row['claims']), 'seeds' in case or row['claims'].get('inputs'),
+                       '%s: the false input of the row %s' % (path, row['name']))
 
 
 def ruled(path, cases):
-    by_hand = {}
     for case in cases:
         if 'rows' in case and 'process' in case:
             die('%s: the table %s states process, and only a case with no rows has its own process'
@@ -89,12 +106,18 @@ def ruled(path, cases):
         if 'rows' not in case and 'process' not in case:
             die('%s: the case %s has its own process and states no reason: write process, or make it a row of a table'
                 % (path, case['name']))
-        if len(case.get('fail', {})) == 1:
-            by_hand.setdefault((tuple(case['run']), *case['fail']), []).append(case['name'])
-    for (_, call), names in by_hand.items():
-        if len(names) > 2:
-            die('%s: %d cases refuse the calls of %s one after the other, from the case %s: write a sweep'
-                % (path, len(names), call, names[0]))
+
+
+def reads_checked(case, where):
+    if case['reads'] != EACH:
+        die('%s states reads = "%s", and the 1 value is "%s"' % (where, case['reads'], EACH))
+    for use in (case, made_false(case)):
+        for start in [use['run'][0]] + [use['helper']['run'][0]] * bool(use.get('helper')):
+            if start.startswith(BUILT):
+                die('%s reads the files of each target, so it cannot start %s: no program of another target runs here'
+                    % (where, start))
+        if changes_calls(use):
+            die('%s reads the files of each target, so no call of a program can fail in it' % where)
 
 
 def case_checked(case, path, config):
@@ -111,8 +134,13 @@ def case_checked(case, path, config):
         rowed(case, path)
     elif 'false' not in case:
         die('%s: the case %s has no false variant' % (path, case['name']))
+    else:
+        breaks_checked(case['false'], claims_of(made_false(case)), 'seeds' in case,
+                       '%s: the false variant of %s' % (path, case['name']))
     if 'seeds' in case:
         seeds_checked(case, path)
+    if 'reads' in case:
+        reads_checked(case, '%s: the case %s' % (path, case['name']))
     if case.get('process', PROCESS[0]) not in PROCESS:
         die('%s: the case %s states the process %s, and a process is %s'
             % (path, case['name'], case['process'], ', '.join(PROCESS)))
@@ -122,23 +150,19 @@ def case_checked(case, path, config):
         if named is not None and (not named or any(name not in config.get('parts', {}) for name in named)):
             die('%s: the case %s states fail_parts %s, and each must name a part of the project'
                 % (path, case['name'], ' '.join(named) or 'with no part'))
+        if named is not None and 'sweep' not in case:
+            die('%s: the case %s states fail_parts, and has no sweep: a place of fail names its file'
+                % (path, case['name']))
 
 
 def case_needs_checked(case, path, calls, values, systems):
-    for word in [*case.get('fail', {}), *case.get('false', {}).get('fail', {}), *case.get('sweep', [])]:
-        call = word.split(':')[0]
-        if call not in calls:
-            die('%s: the case %s makes %s fail, and [fail.calls] does not list it'
-                % (path, case['name'], call))
-        sides = [side for side, _ in call_results.named_results(call, calls[call])]
-        if word not in sides and word not in case.get('sweep', []):
-            die('%s: the case %s makes %s fail, and its results are: %s' % (path, case['name'], word, ' '.join(sides)))
-        if calls[call] == '':
-            die('%s: the case %s makes %s fail, and %s gives no result, so no case can make it fail'
-                % (path, case['name'], call, call))
-    for hold in (case.get('hold'), case.get('false', {}).get('hold')):
-        if hold is not None:
-            hold_checked(hold, case['name'], path, calls, values)
+    where, root = '%s: the case %s' % (path, case['name']), Path(values['root'])
+    for call in case.get('sweep', []):
+        if calls.get(call.split(':')[0], '') == '':
+            die('%s sweeps %s, and [fail.calls] gives no result for it' % (where, call))
+    for use in (case, made_false(case)):
+        fail_checked(use, where, calls, root)
+        hold_checked(use, where, calls, root)
     if set(case.get('needs', [])) - set(NEEDS):
         die('%s: the case %s states needs %s, and each need is %s'
             % (path, case['name'], case.get('needs'), ', '.join(NEEDS)))
@@ -166,9 +190,9 @@ def row_faulted(row, path):
     inputs = row.get('false')
     if not isinstance(inputs, list):
         return [row]
-    if not inputs or len(set(inputs)) < len(inputs):
+    if not inputs or len({one['in'] for one in inputs}) < len(inputs):
         die('%s: the row %s states a list of faults, and each fault is an input of its own' % (path, row.get('name')))
-    return [dict(row, name='%s, by the fault %s' % (row.get('name'), one), false=one) for one in inputs]
+    return [dict(row, name='%s, by the fault %s' % (row.get('name'), one['in']), false=one) for one in inputs]
 
 
 def each_fault(case, path):

@@ -69,10 +69,8 @@ def probed(config, values, change, forms, layers=None):
         if cut_files else ({}, {})
     gathered(found, [probing for (probing, _), _ in trees])
     found['unprobed'] = headers_probed(config, values, found, cut_files, forms)
-    for (name, used, declared, _), named_parts in code_rewriter.united(root, [
-            (one, named_parts) for (_, one), named_parts in trees]):
-        failing[name] = forms.worded(refused_calls.layer((root / name).read_bytes(), used, declared, calls,
-                                                         named_parts, Path(name).as_posix()), declared)
+    for file, named_parts in code_rewriter.united(root, [(one, named_parts) for (_, one), named_parts in trees]):
+        failing[file[0]] = refused_calls.refused_of(values, change, file, named_parts, forms)
     owned_once(found['edits'], root, forms)
     mine = {name: {path: table for path, table in tables.items() if change.claimed(path)}
             for name, tables in found.items()}

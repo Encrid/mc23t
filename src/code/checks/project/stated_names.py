@@ -6,6 +6,7 @@ files and in the uses of the code. A tool that looks for it finds nothing, and
 is silent.
 
 files_named  Each path and each pattern that must name a file of the project.
+             An artifact can also name what a step makes, with a variable.
 headers_of_package  A pattern for a header of the package that finds none. In a
              folder that the build makes, only pack knows it, and stops.
 own_paths    A user of the package gets no file of our folders, so a proof that
@@ -44,12 +45,21 @@ def files_named(config, values):
     yield '[package] proof', [package['proof']] if package.get('proof') else []
     for language in LANGUAGES:
         yield '[%s] rules' % language, config.get(language, {}).get('rules', [])
+    for use, patterns in config['test'].get('uses', {}).items():
+        yield '[test] uses.%s' % use, patterns['files'] if isinstance(patterns, dict) else patterns
+    for artifact in artifacts(config):
+        for key in ('sources', 'inputs', 'beside'):
+            names = [name for name in artifact.get(key, []) if '{' not in name]
+            yield 'the artifact %s: %s' % (artifact['name'], key), names
 
 
 def links_named(config, values):
     folders = expanded(config.get('package', {}).get('include', []), values)
-    bare = ['[package] include names %s, which is no folder with a file' % folder for folder in folders
-            if not any(path.is_file() for path in Path(values['root'], folder).rglob('*'))]
+    given = [('[package]', folder) for folder in folders]
+    given += [('the artifact %s:' % artifact['name'], folder) for artifact in artifacts(config)
+              for folder in artifact.get('include', []) if '{' not in folder]
+    bare = ['%s include names %s, which is no folder with a file' % row for row in given
+            if not any(path.is_file() for path in Path(values['root'], row[1]).rglob('*'))]
     made = {output_of(config, values, artifact)[1].resolve() for artifact in artifacts(config)}
     return bare + ['[package] link names %s, which is no file and no artifact' % path
                    for path in expanded(config.get('package', {}).get('link', []), values) if not path.startswith('-')

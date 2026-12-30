@@ -14,6 +14,7 @@
 	Hits, Slots, Keys  changed_copy.py writes their real values into the copy.
 	Refuse             Counts the call. RefuseSame asks for the same call
 	                   again.
+	Ran                The call at the place has ended. Pass gives its result.
 
 ===============================================================================
 */
@@ -29,6 +30,7 @@ internal static class Probe
 	public const int Slots = 1;
 	public static readonly string[] Keys = [];
 	public static readonly List<Func<string, string, bool, bool>> Asked = [];
+	public static readonly List<Action<string>> Ended = [];
 	public static readonly List<Action<string, int, object?>> Taken = [];
 	public static readonly List<Action<object?>> Given = [];
 	public static readonly List<Action<string, int, int>> Counted = [];
@@ -45,26 +47,40 @@ internal static class Probe
 		return value;
 	}
 
-	public static bool Refuse( string call, string key )
+	public static bool Refuse( string place, string key )
 	{
-		return Ask( call, key, true );
+		return Ask( place, key, true );
 	}
 
-	public static bool RefuseSame( string call, string key )
+	public static bool RefuseSame( string place, string key )
 	{
-		return Ask( call, key, false );
+		return Ask( place, key, false );
 	}
 
-	private static bool Ask( string call, string key, bool isNew )
+	private static bool Ask( string place, string key, bool isNew )
 	{
 		foreach ( Func<string, string, bool, bool> one in Asked )
 		{
-			if ( one( call, key, isNew ) )
+			if ( one( place, key, isNew ) )
 			{
 				return true;
 			}
 		}
 		return false;
+	}
+
+	public static void Ran( string place )
+	{
+		foreach ( Action<string> one in Ended )
+		{
+			one( place );
+		}
+	}
+
+	public static T Pass<T>( string place, T value ) where T : allows ref struct
+	{
+		Ran( place );
+		return value;
 	}
 
 	public static T Take<T>( string path, int kind, T value ) where T : class?

@@ -153,6 +153,11 @@ def part_of(config, path):
     return max(found)[1] if found else None
 
 
+def part_of_file(config, path):
+    top, _, inner = path.partition('/')
+    return part_of(config, inner) if top in ('src', 'include', 'tests') else None
+
+
 def tables(config, values, name):
     own = config.get(name, {})
     found = [own]

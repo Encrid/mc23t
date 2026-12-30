@@ -73,7 +73,7 @@ process = "status"
 kind = "whole"
 catches = "a program that does not start"
 claims = {{ status = 0, line = ["{line}"] }}
-false = {{ run = ["{{python}}", "-c", "print()"] }}
+false = {{ run = ["{{python}}", "-c", "print()"], breaks = "line" }}
 
 '''
 

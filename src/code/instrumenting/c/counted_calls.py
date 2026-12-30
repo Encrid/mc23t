@@ -24,7 +24,7 @@ BUILT = {**dict.fromkeys(('malloc', 'calloc', 'aligned_alloc', 'strdup', 'strndu
 PLACES = {'take': re.compile(r'result(\.[A-Za-z_]\w*)?|\*?[1-9][0-9]*|\*[1-9][0-9]*\.[A-Za-z_]\w*'),
           'give': re.compile(r'result|\*?[1-9][0-9]*')}
 VERBS = {'take': 'take', 'give': 'give back'}
-PREFIX = 'c23b_l_'
+PREFIX = code_rewriter.COUNTING
 TESTED = '    if (%s' + PREFIX + 'held(&(%s), sizeof(%s)))\n        %skept[%d]%s;\n'
 QUALIFIED = re.compile(r'(\s*\b(?:const|volatile|restrict|__restrict|__restrict__)\b)+$')
 COUNTS = r'''#ifdef __wasm__
@@ -105,8 +105,8 @@ def tested(effect, kinds):
     return TESTED % (guard, value, value, PREFIX, kinds.index(kind), '++' if act == 'take' else '--')
 
 
-def counter_of(name, effects, kinds, declaration):
-    head, call = code_rewriter.signed(name, declaration, PREFIX)
+def counter_of(name, effects, kinds, declaration, prefix=PREFIX):
+    head, call = code_rewriter.signed(name, declaration, prefix)
     returned, parameters, _, _, _ = declaration
     fitted(name, effects, returned, parameters)
     if effects[0][0] == 'move':
@@ -121,15 +121,20 @@ def counter_of(name, effects, kinds, declaration):
     return head + before + '    typeof(%s) r = %s;\n\n' % (call, call) + after + '    return (r);\n}\n'
 
 
-def counting_layer(text, path, used, ends, declared, names, kinds):
+def counting_layer(text, path, used, ends, declared, names, kinds, rows):
     text += b'\n'
     at = code_rewriter.included(text)
     slots = len(kinds) + 1
     values = {'p': PREFIX, 'slots': slots, 'name': path, 'length': len(path), 'size': len(path) + 1, 'kept': 'kept'}
     places = {name: max(at, text.index(b'\n', ends[name]) + 1) if name in ends else at for name in used}
-    blocks = [(places[name], code_rewriter.RENAME % {'p': PREFIX, 'n': name}) for name in used]
+    blocks = [(places[name], ''.join((code_rewriter.DECLARED, code_rewriter.SAVED, code_rewriter.NAMED))
+               % {'p': PREFIX, 'n': name}) for name in used]
     tail = ''.join('#pragma pop_macro("%s")\n' % name for name in used) + COUNTS % values
     tail += ''.join(counter_of(name, names[name], kinds, declared[name]) for name in used)
+    for (name, _), number in rows.items():
+        tail += '#undef %s\n' % name + code_rewriter.NAMED % {
+            'n': name, 'p': code_rewriter.prefix_of(refused_calls.PREFIX, number)}
+        tail += counter_of(name, names[name], kinds, declared[name], code_rewriter.prefix_of(PREFIX, number))
     return blocks, tail, code_rewriter.writer(values)
 
 
@@ -145,14 +150,18 @@ def counting_layers(config, values, change, forms):
         names={**calls, **names, **dict.fromkeys(forms.asked)}, language=forms.language), names)
     if change.phases:
         change.phases.done('the trees')
-    for (path, used, declared, ends), parts in files:
+    for (path, used, declared, ends, places), parts in files:
         layers[path] = [], ''
         if not used:
             continue
         text = (root / path).read_bytes()
-        failing = [name for name in used if name in calls and path.startswith('src/')]
-        first, end = refused_calls.layer(text, failing, declared, calls, parts, Path(path).as_posix())
-        blocks, tail, writer = counting_layer(text, path, [name for name in used if name in names], ends, declared,
-                                              names, kinds)
-        layers[path] = forms.worded((first + blocks, tail + end + writer), declared)
+        failing = [one for one in places if one[0] in calls and path.startswith('src/')]
+        first, end, named = refused_calls.layer(text, declared, calls, parts, Path(path).as_posix(), failing, names)
+        change.places.update(named)
+        rows = {key: number for key, number in code_rewriter.numbered(failing).items() if key[0] in names}
+        both = {name for name, _ in rows}
+        alone = [name for name in used if name in names and name not in both]
+        blocks, tail, writer = counting_layer(text, path, alone, ends, declared, names, kinds, rows)
+        declares = code_rewriter.wrappers_declared(text, failing, rows, PREFIX) if rows else []
+        layers[path] = forms.worded((declares + first + blocks, tail + end + writer), declared)
     return layers

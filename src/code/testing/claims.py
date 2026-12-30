@@ -11,6 +11,12 @@ crashed    A crash proves nothing about a claim, so it never counts as the
            answer that a false variant must give.
 answered   Gives each row its own verdict. The first row with no answer is the
            one that ended the program.
+TESTS      What each claim asks. untrue gives the name of each one that is
+           false.
+broken_as_stated
+           A false variant that breaks only another claim shows that one, and
+           says nothing about its own. The run prints the others too.
+FAULT      The fault of a seed: its line, and those after it.
 varied     A rule shows for each seed what its generator made. If all are
            the same, the generator ignores its seed.
 """
@@ -19,6 +25,7 @@ from pathlib import Path
 
 from core.tool_commands import status
 from core.variables import expand, located
+from testing.case_files import claims_named, each_claim
 from testing.cases import flipped_of
 from testing.near_numbers import near_lines
 
@@ -52,25 +59,34 @@ def same(path, said):
     return path.is_file() and path.read_text(encoding='utf-8') == said
 
 
+TESTS = {
+    'status': lambda value, code, said, values: code == value,
+    'status_not': lambda value, code, said, values: code != value,
+    'line': lambda line, code, said, values: expand(line, values) in said.split('\n'),
+    'near': lambda claim, code, said, values: near_lines(claim, said.split('\n'), values),
+    'has': lambda text, code, said, values: expand(text, values) in said,
+    'refused': lambda text, code, said, values: expand(text, values) in said,
+    'lacks': lambda text, code, said, values: expand(text, values) not in said,
+    'matches': lambda text, code, said, values: re.search(expand(text, values), said, re.S),
+    'matches_not': lambda text, code, said, values: not re.search(expand(text, values), said, re.S),
+    'order': lambda lines, code, said, values: ordered([expand(line, values) for line in lines], said.split('\n')),
+    'output': lambda path, code, said, values: same(located(path, values), said),
+    'files': lambda pair, code, said, values: holding(located(pair[0], values), expand(pair[1], values))}
+
+
+def untrue(claims, code, said, values):
+    return ['%s %s' % (key, name) for key, name, item in each_claim(claims)
+            if key in TESTS and not TESTS[key](item, code, said, values)]
+
+
 def holds(claims, code, said, values):
-    lines = said.split('\n')
-    return all([code == claims.get('status', code), code != claims.get('status_not', None),
-                all(expand(line, values) in lines for line in claims.get('line', [])),
-                all(near_lines(claim, lines, values) for claim in claims.get('near', [])),
-                all(expand(text, values) in said for text in claims.get('has', []) + claims.get('refused', [])),
-                all(expand(text, values) not in said for text in claims.get('lacks', [])),
-                all(re.search(expand(text, values), said, re.S) for text in claims.get('matches', [])),
-                not any(re.search(expand(text, values), said, re.S) for text in claims.get('matches_not', [])),
-                ordered([expand(line, values) for line in claims.get('order', [])], lines),
-                'output' not in claims or same(located(claims['output'], values), said),
-                all(holding(located(path, values), expand(text, values))
-                    for path, text in claims.get('files', {}).items())])
+    return not untrue(claims, code, said, values)
 
 
-def claims_hold(claims, code, answer, values):
+def untrue_row(claims, code, answer, values):
     rest = {key: claim for key, claim in claims.items() if key != 'output'}
-    return holds(rest, code, answer, values) \
-        and ('output' not in claims or same(located(claims['output'], values), answer + '\n'))
+    whole = {'output': claims['output']} if 'output' in claims else {}
+    return untrue(rest, code, answer, values) + untrue(whole, code, answer + '\n', values)
 
 
 REFUSED = (r'^Traceback \(most recent call last\):|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:'
@@ -187,13 +203,17 @@ def run_refusal(config, run):
         return 'wrote into the build output %s' % ', '.join(mine[WROTE])
     if any(code is None for code, _ in ends):
         return UNENDED + '%d seconds' % config['test']['timeout']
-    return None
+    if mine[ALIVE]:
+        return 'leaves programs that still run: %s' % ', '.join(mine[ALIVE])
+    return mine[UNMET]
 
 
-def graded(held, broken):
-    if broken:
-        return not held, 'still as written' if held else 'fails, as it must'
-    return held, 'as written' if held else 'differs'
+def broken_as_stated(breaks, claims, false, said):
+    named = claims_named(breaks, claims)
+    if named and named[0] in false or not named and any(breaks in line for line in FAULT.findall(said)):
+        more = [name for name in false if name not in named]
+        return True, MUST + (', and breaks also: %s' % ', '.join(more) if more else '')
+    return False, 'breaks %s, and not what it states: %s' % (', '.join(false), breaks)
 
 
 def digests_differ(said, seeds=None):
@@ -203,10 +223,10 @@ def digests_differ(said, seeds=None):
                                for line in lines)
 
 
-def varied(held, broken, claims, said, seeds=None):
-    if held and not broken and any(claim.get('inputs') for claim in claims) and not digests_differ(said, seeds):
+def varied(held, claims, said, seeds=None):
+    if held and any(claim.get('inputs') for claim in claims) and not digests_differ(said, seeds):
         return False, 'differs: its line inputs: must give a digest of the inputs of each seed, and 2 must differ'
-    return graded(held, broken)
+    return held, 'as written' if held else 'differs'
 
 
 def judged(config, group, broken, run):
@@ -220,14 +240,23 @@ def judged(config, group, broken, run):
     why = broken and absent(ends) or crash_of(run)
     if why:
         return False, why, ends
-    held = all(holds(claim, code, said, mine) for claim, (code, said) in zip(claims, ends))
+    false = [name for claim, (code, said) in zip(claims, ends) for name in untrue(claim, code, said, mine)]
+    false += mine[TRAPS]
+    held = not false
     refused = unclaimed(config, '\n'.join(said for _, said in ends), named_of(claims, mine) + mine[MEANT])
     if refused and not (broken and held):
         return False, (ONLY if broken else UNNAMED) % refused[0], ends
     why = broken and not held and unproved(ends, claims[0], mine[CRASHES])
     if why:
         return False, why, ends
-    return varied(held, broken, claims[:1], ends[0][1], mine.get('seeds')) + (ends,)
+    if not broken and mine[TRAPS]:
+        return False, TRAPPED % ', '.join(mine[TRAPS]), ends
+    if not broken:
+        return varied(held, claims[:1], ends[0][1], mine.get('seeds')) + (ends,)
+    if held:
+        return False, 'still as written', ends
+    every = [one for claim in claims for one in each_claim(claim)] + [('trap', name[5:], None) for name in mine[TRAPS]]
+    return broken_as_stated(mine[BREAKS], every, false, '\n'.join(said for _, said in ends)) + (ends,)
 
 
 def unended(claims):
@@ -250,6 +279,8 @@ def answered(config, group, broken, run, rows, order):
     of_run = [unended(claims[0]) if early else claims[0]] + claims[1:]
     if not why and not all(holds(claim, end, text, mine) for claim, (end, text) in zip(of_run, ends)):
         why = 'is in a run that differs'
+    if not why and mine[TRAPS]:
+        why = TRAPPED % ', '.join(mine[TRAPS])
     outer = named_of(claims, mine)
     tail = unclaimed(config, '\n'.join([head] + [text for _, text in ends[1:]]), outer)
     own = {at: unclaimed(config, blocks[place], outer + named_of([rows[at]['claims']], mine) + mine[MEANT].get(at, []))
@@ -268,18 +299,23 @@ def answered(config, group, broken, run, rows, order):
         if place == len(blocks):
             found[at] = (False, 'has no answer: ' + (early or 'the command ended at this row'))
             continue
-        found[at] = row_verdict(rows[at]['claims'], flipped_of(broken, at), own[at], (code, blocks[place]), run)
+        found[at] = row_verdict(rows[at], flipped_of(broken, at), own[at], (code, blocks[place]), run)
     return found, tail
 
 
 def row_verdict(row, false, refused, end, run):
     (code, answer), (_, claims, mine) = end, run
-    held, usage = claims_hold(row, code, answer, mine), 'status %d' % USAGE
-    if false and not held and usage in answer.split('\n') and usage not in str(row):
+    untold, usage = untrue_row(row['claims'], code, answer, mine), 'status %d' % USAGE
+    held = not untold
+    if false and not held and usage in answer.split('\n') and usage not in str(row['claims']):
         return False, UNKNOWN
     if refused and not (false and held):
         return False, (ONLY if false else UNNAMED) % refused[0]
-    return varied(held, false, [claims[0], row], answer, mine.get('seeds'))
+    if not false:
+        return varied(held, [claims[0], row['claims']], answer, mine.get('seeds'))
+    if held:
+        return False, 'still as written'
+    return broken_as_stated(row['false']['breaks'], each_claim(row['claims']), untold, answer)
 
 
 def owned(found, tail, owner, flipped):
@@ -289,7 +325,7 @@ def owned(found, tail, owner, flipped):
     if owner == SELF:
         return [(False, UNNAMED % line) if ok else (ok, how) for ok, how in found]
     blamed = flipped - namers if owner is None else {owner} - namers
-    return [(False, ONLY % line) if at in blamed and one == (True, 'fails, as it must') else one
+    return [(False, ONLY % line) if at in blamed and one[0] and one[1].startswith(MUST) else one
             for at, one in enumerate(found)]
 
 
@@ -304,8 +340,15 @@ def table_verdicts(founds, count):
     return rows
 
 
+MUST = 'fails, as it must'
+BREAKS = 'the claim that the false variant breaks'
+FAULT = re.compile(r'^seed \d+: .*(?:\n(?!seed \d+|inputs: ).*)*', re.M)
 LOST = ('differs', 'has no answer', 'refused, and no claim names it')
 WROTE = 'the outputs that a case wrote'
+ALIVE = 'the programs that a case left behind'
+UNMET = 'a place of the case that the run did not meet'
+TRAPS = 'the traps that a call came to'
+TRAPPED = 'differs: a call came to the %s'
 MEANT = 'the refusals that the false inputs of a run cause'
 RAN = 'the programs of a run'
 CRASHES = 'if the false variant of a run states a crash'

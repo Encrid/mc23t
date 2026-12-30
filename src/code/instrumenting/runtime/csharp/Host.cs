@@ -35,6 +35,7 @@ public static class Host
 	private static readonly string List = Environment.GetEnvironmentVariable( "C23_LIBRARIES" ) ?? "";
 	private static readonly string[] Libraries = ReadLibraries();
 	private static readonly Func<string, string, bool, bool> Asked = Plan.IsRefused;
+	private static readonly Action<string> Ended = Plan.End;
 	private static readonly Action<string, int, object?> Taken = Counts.Take;
 	private static readonly Action<object?> Given = Counts.Give;
 	private static readonly Action<string, int, int> Counted = Counts.Add;
@@ -84,6 +85,7 @@ public static class Host
 		}
 		Debug.Assert( probe.GetField( "Hits" ) is not null, "the copy has its own probe" );
 		Link( probe, "Asked", Asked );
+		Link( probe, "Ended", Ended );
 		Link( probe, "Taken", Taken );
 		Link( probe, "Given", Given );
 		Link( probe, "Counted", Counted );

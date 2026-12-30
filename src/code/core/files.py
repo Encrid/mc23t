@@ -6,7 +6,8 @@
 own_places  Stops if a pattern names no file of the tools. Else a tool whose
             files moved would read nothing and pass.
 write_whole A file that a later run reads. A run that stops in the middle
-            leaves the old file or the new one, and never a part.
+            leaves the old file or the new one, and never a part. A file with
+            the same text stays, so nobody takes it for a new one.
 toml_of     A table and its text. A file that is no TOML stops the tool with
             its name.
 document    The page of a public header. Any other source file has a header.
@@ -36,6 +37,8 @@ def own_places(root, patterns):
 
 
 def write_whole(path, text):
+    if path.is_file() and path.read_bytes() == text.encode():
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + '.part')
     part.write_text(text, encoding='utf-8', newline='\n')

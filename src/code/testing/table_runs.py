@@ -16,7 +16,7 @@ tabled     Runs a good table again in the reverse order. A row that needs an
 """
 from testing.case_runs import run_copies
 from testing.cases import masks_of
-from testing.claims import LOST, NONE, SELF, answered, owned, table_verdicts
+from testing.claims import LOST, MUST, NONE, SELF, answered, owned, table_verdicts
 from testing.test_lanes import spread
 
 
@@ -95,12 +95,14 @@ def masked(config, values, outputs, group, where, case, copies, counted, failing
         return kept[flipped, spared]
 
     kept.update(zip(first, spread(lambda at: run(*first[at], at), len(first), case.get('alone'), count)))
-    found, shown = [(True, 'fails, as it must')] * len(rows), None
+    found, shown = [(True, MUST)] * len(rows), None
     for flipped, spared in first:
         verdicts, ends, tail = world(flipped, spared)
         lost = [at for at, (ok, how) in enumerate(verdicts) if not ok and at not in flipped and how.startswith(LOST)]
         guilty = culprit(world, losing(lost[0]), flipped) if lost else None
         for at, (ok, how) in enumerate(verdicts):
+            if found[at][0] and ok and at in flipped:
+                found[at] = (ok, how)
             if found[at][0] and not ok and not how.startswith(NONE):
                 shown = shown or ends
                 found[at] = (ok, how) if at not in lost else lost_of(rows, (at, how), guilty, flipped, world)

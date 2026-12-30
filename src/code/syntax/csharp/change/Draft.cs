@@ -14,6 +14,7 @@
 	         written yet. The table has the last part first.
 	Types    What is left of the name of a type, and Ranks is its arrays:
 	         TypeNames.
+	Names    What is left of the names of a place: CallPlaces.
 	SayAt    All text before the place, and then the part.
 	Refuse   No copy can have this form of the code, so the run stops with the
 	         place where the copy is.
@@ -41,6 +42,7 @@ public sealed class Draft( Request request, Answer answer )
 	public Dictionary<SyntaxNode, int> Numbers { get; } = [];
 	public Stack<NamePart> Types { get; } = [];
 	public Stack<int> Ranks { get; } = [];
+	public Stack<string> Names { get; } = [];
 
 	public void Start( SemanticModel model )
 	{

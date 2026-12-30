@@ -41,6 +41,7 @@ static _Atomic unsigned char *%(p)sat = %(p)shits;
 }
 '''
 MAP = r'''#if !defined(__wasm__) && !defined(__cplusplus)
+#pragma clang diagnostic ignored "-Wshadow"
 #include "%(runtime)s/branches.h"
 [[gnu::constructor]] static void %(p)smap(void)
 {

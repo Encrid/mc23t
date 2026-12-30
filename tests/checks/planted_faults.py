@@ -15,6 +15,10 @@ project Files that the whole project has 1 time.
 row     Its fault comes exactly 1 time at its line. If the text breaks 2 parts of 1
         rule, the row states how often: `P4 2`. Else 1 of them can go, and the
         other one hides that.
+words   A check with no short names for its rules: a row then states words of the
+        text of its fault.
+{no}    Goes away in the copy. Else a planted path of a machine would be a fault
+        of this repository.
 places  Where a row puts its text: a text of a good file, and what comes in its
         place. A row can also name the text itself.
 changes Where a row is a table: each change with its file, its old text and its
@@ -62,17 +66,9 @@ TABLES = {path.stem: tomllib.loads(path.read_text(encoding='utf-8'))
           for path in sorted((Path(__file__).parent / 'planted').glob('*.toml'))}
 MARK = re.compile(r'^@', re.M)
 FAULT = re.compile(r'((?:src|tests)/\S+?):(\d+): (\w+) ', re.M)
-def claims_of(name, table):
-    found = []
-    for row in table['plants']:
-        found += [ROW % (row['name'], name)] if isinstance(row, dict) else [
-            form % (row[0].split()[0], name) for form in (FOUND, OFTEN)]
-    return dict.fromkeys([*found, GOOD % name, 'a check of %s finds something' % name])
-
-
-CLAIMS = (*(one for name, table in TABLES.items() for one in claims_of(name, table)),
-          'each language has its table', 'a good file has the text of each row', 'each change of a row fits')
 ARTIFACTS = '.toolchain/config/artifacts.toml'
+SAID = re.compile(r'((?:src|tests|docs)/\S+?):(\d+): (.+)')
+TIMES = re.compile(r'(\w+) (\d+)')
 LETTERS = 'bdfgklmnprstvz', 'aeiou'
 
 
@@ -122,18 +118,35 @@ def changed(table, row):
     return texts, [tuple(fault) for fault in row['faults']]
 
 
+def rule_of(row):
+    often = TIMES.fullmatch(row[0])
+    return (often.group(1), int(often.group(2))) if often else (row[0].replace(': ', ' '), 1)
+
+
+def claims_of(name, table):
+    found = []
+    for row in table['plants']:
+        found += [ROW % (row['name'], name)] if isinstance(row, dict) else [
+            form % (rule_of(row)[0], name) for form in (FOUND, OFTEN)]
+    return dict.fromkeys([*found, GOOD % name, 'a check of %s finds something' % name])
+
+
+CLAIMS = (*(one for name, table in TABLES.items() for one in claims_of(name, table)),
+          'each language has its table', 'a good file has the text of each row', 'each change of a row fits')
+
+
 def texts_of(table, row):
     if isinstance(row, dict):
         return changed(table, row)
     if not row:
         return table['files'], []
-    name, new, line = planted(table, row)
-    return {**table['files'], name: new}, [(row[0].split()[0], name, line)]
+    (name, new, line), often = planted(table, row), TIMES.fullmatch(row[0])
+    return {**table['files'], name: new}, [(often.group(1) if often else row[0], name, line)]
 
 
 def path_of(name, folder, words):
-    top = 'tests' if name.startswith('tests/') else 'src'
-    return '%s/%s/%s' % (top, folder, renamed(name.removeprefix('tests/'), words))
+    top = next((top for top in ('tests', 'docs') if name.startswith(top + '/')), 'src')
+    return '%s/%s/%s' % (top, folder, renamed(name.removeprefix(top + '/'), words))
 
 
 def copy_of(draw, table, at, row):
@@ -141,17 +154,26 @@ def copy_of(draw, table, at, row):
     words, folder = {name: short_word(draw) for name in table['names']}, short_word(draw)
 
     def filled(text):
-        return renamed(text.replace('NN', str(at)), words).replace('{folder}', folder)
+        return renamed(text.replace('NN', str(at)), words).replace('{folder}', folder).replace('{no}', '')
     settings = row.get('artifact') if isinstance(row, dict) else None
     return Copy(folder, row, {path_of(name, folder, words): filled(text) for name, text in texts.items()},
                 filled(settings or table.get('artifact', '')),
-                sorted((path_of(name, folder, words), line, rule) for rule, name, line in faults))
+                sorted((path_of(name, folder, words), line, filled(rule)) for rule, name, line in faults))
 
 
 def texts_of_all(table, copies):
     texts = {**table.get('project', {}), **{path: text for copy in copies for path, text in copy.texts.items()}}
     settings = ''.join(copy.settings for copy in copies)
     return {**texts, ARTIFACTS: texts.get(ARTIFACTS, '') + settings} if settings else texts
+
+
+def found_in(table, copies, said):
+    if not table.get('words'):
+        return [(path, int(line), rule) for path, line, rule in FAULT.findall(said)]
+    words = {(path, line): rule for copy in copies for path, line, rule in copy.faults}
+    found = [(path, int(line), text) for path, line, text in SAID.findall(said)]
+    return [(path, line, words[path, line] if words.get((path, line), '\n') in text else text)
+            for path, line, text in found]
 
 
 def wrong(name, copy, found):
@@ -161,8 +183,8 @@ def wrong(name, copy, found):
             ROW % (copy.row['name'], name), mine, copy.faults)]
     if not copy.row:
         return ['%s: %s:%d %s' % (GOOD % name, *one) for one in mine]
-    count, rule = mine.count(copy.faults[0]), copy.faults[0][2]
-    if count == int(copy.row[0].partition(' ')[2] or 1):
+    count, (rule, often) = mine.count(copy.faults[0]), rule_of(copy.row)
+    if count == often:
         return []
     return ['%s: %d times: %s' % ((OFTEN if count else FOUND) % (rule, name), count, (
         copy.row, copy.faults[0], [one[1:] for one in mine if one[0] == copy.faults[0][0]]))]
@@ -178,7 +200,7 @@ def holds(draw, world):
         copies = [copy_of(inner, table, at, row) for at, row in enumerate([*inner.order(table['plants']), None])]
         root = world.folder(name, Project('planted', (), tuple(texts_of_all(table, copies).items())))
         said = [world.run(root, check).text for check in table['checks']]
-        found = [(path, int(line), rule) for text in said for path, line, rule in FAULT.findall(text)]
+        found = found_in(table, copies, '\n'.join(said))
         answers += [fault for copy in copies for fault in wrong(name, copy, found)]
         answers += [] if found else ['a check of %s finds something: %s' % (name, '\n'.join(said)[-2000:])]
         every += sorted(found)

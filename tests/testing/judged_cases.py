@@ -147,6 +147,12 @@ def claims_of(case):
 MOST = 3
 
 
+def broken_by(claims):
+    key, value = next(iter(claims.items()))
+    one = next(iter(value)) if isinstance(value, (list, dict)) else value
+    return key if key == 'order' else '%s %s' % (key, one['line'] if key == 'near' else one)
+
+
 @dataclasses.dataclass(frozen=True)
 class Shape:
     name: str
@@ -157,6 +163,7 @@ class Shape:
     wrong: bool = False
     named: bool = True
     crash: bool = False
+    ends: bool = False
 
 
 SHAPES = (Shape('a crash', crash=True),
@@ -166,7 +173,7 @@ SHAPES = (Shape('a crash', crash=True),
           Shape('a false order', claimed='order', wrong=True), Shape('a step that puts a file', put),
           Shape('a step that removes a file', remove), Shape('a step that sends a signal', hear),
           Shape('a red case with a file', make, wrong=True))
-ENDED = Shape('a table that ends early')
+ENDED, WHOLE = Shape('a table that ends early', ends=True), Shape('a table that runs to its end')
 CLAIMS = (*(RIGHT % shape.name for shape in (ENDED, *SHAPES)), RIGHT % 'a drawn table', RIGHT % 'a drawn case',
           'a run with a red case ends with 1', 'the run of the branches ends with the red cases',
           'a red case keeps its files')
@@ -211,13 +218,13 @@ def drawn_case(draw, first, shape=None):
                                       'crash' if case.crash else 'end=%d' % case.status, 'say=never'],
            'script': case.script, 'files': case.files, 'stdin': ''.join(line + '\n' for line in stdin),
            'claims': claims,
-           'false': {'run': ['{python}', '-c', 'print()']}}
+           'false': {'run': ['{python}', '-c', 'print()'], 'breaks': broken_by(claims)}}
     return {key: value for key, value in row.items() if value}, {case.name: bool(true and named and ended)}
 
 
 def drawn_table(draw, shape=None):
     rows, wanted, whole, lost, crash = [], {}, True, False, False
-    last = draw.below(ROWS - 1) if shape else ROWS
+    last = draw.below(ROWS - 1) if shape and shape.ends else ROWS
     for at in range(ROWS):
         case = Case(draw)
         for kind in [say] + [draw.pick((say,) if shape else ROW_ACTS) for _ in range(draw.below(3))]:
@@ -231,7 +238,7 @@ def drawn_table(draw, shape=None):
         crash, lost = crash or stop == 'crash' and not lost, lost or bool(stop)
         wanted[case.name] = true and not lost
         rows.append({'name': case.name, 'in': SPLIT.join(case.acts + [stop] * bool(stop)), 'claims': claims,
-                     'false': 'say=' + draw.word()})
+                     'false': {'in': 'say=' + draw.word(), 'breaks': broken_by(claims)}})
     status = draw.pick((0, 0, 1))
     right, name = whole and not crash and (lost or status == 0), draw.word()
     return ({'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'rows', str(status)],

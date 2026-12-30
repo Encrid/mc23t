@@ -62,4 +62,5 @@ def title_of(name):
 
 
 def lacking(language, what):
-    return '%s has no %s' % (title_of(language), what)
+    reason = LANGUAGES[language].get('nothing', {}).get(what)
+    return '%s has no %s%s' % (title_of(language), what, ', since ' + reason if reason else '')

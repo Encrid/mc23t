@@ -14,8 +14,17 @@ compiler_path Each start of clang looks for gcc in each folder of PATH. With 27
               folders, that is half of its time.
 start_options The program waits until it is in its group, which is a job. Else
               it could start another one before that.
+new_group     The job of a program can hold it and its children on 1 processor.
+              No child can leave it.
 hold_children Puts the tool itself into a job. If a person kills the tool,
               Windows ends all that it started.
+
+fill_memory   The heap of Windows fills each new block, if the flag of the
+              process says so. The program has not started, so it reads the
+              flag later. A value that nobody here set belongs to a person,
+              and stays.
+prove_memory  No document of Windows gives the place of the flag. So each run
+              changes it in its own process first, and asks Windows.
 
 link_folder   A junction, since a link needs a right that a user can lack.
 let_delete    Windows deletes no file that is read only.
@@ -36,7 +45,9 @@ from ctypes import wintypes
 
 from core.report import die
 
-KILL_ON_CLOSE, EXTENDED_LIMITS, SUSPENDED = 0x2000, 9, 0x4
+KILL_ON_CLOSE, ONE_SET, EXTENDED_LIMITS, SUSPENDED = 0x2000, 0x10, 9, 0x4
+PROGRAMS, MOST, ASKS, LONGEST = 3, 1024, 0x1000, 32768
+FLAGS_AT, FILLED = 0xBC, 0x20
 BUSY = (errno.EACCES, errno.EDEADLOCK)
 MACHINE = r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
 DELETE, SHARED, EXISTING, REPLACES, RENAMES = 0x10000, 7, 3, 3, 22
@@ -48,6 +59,14 @@ class Limits(ctypes.Structure):
                 ('affinity', ctypes.c_size_t), ('priority', ctypes.c_uint32), ('scheduling', ctypes.c_uint32),
                 ('io', ctypes.c_uint64 * 6), ('process_memory', ctypes.c_size_t), ('job_memory', ctypes.c_size_t),
                 ('peak_process', ctypes.c_size_t), ('peak_job', ctypes.c_size_t)]
+
+
+class Members(ctypes.Structure):
+    _fields_ = [('all', ctypes.c_uint32), ('given', ctypes.c_uint32), ('pids', ctypes.c_size_t * MOST)]
+
+
+class Basic(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_void_p) for name in ('end', 'block', 'affinity', 'priority', 'pid', 'parent')]
 
 
 class Status(ctypes.Structure):
@@ -101,8 +120,12 @@ def _job_calls():
     k.CreateJobObjectW.restype = k.GetCurrentProcess.restype = handle
     k.SetInformationJobObject.argtypes = [handle, ctypes.c_int, handle, ctypes.c_uint32]
     k.AssignProcessToJobObject.argtypes = [handle, handle]
+    k.QueryInformationJobObject.argtypes = [handle, ctypes.c_int, handle, ctypes.c_uint32, handle]
+    k.OpenProcess.argtypes, k.OpenProcess.restype = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32], handle
+    k.QueryFullProcessImageNameW.argtypes = [handle, ctypes.c_uint32, ctypes.c_wchar_p, handle]
     k.TerminateJobObject.argtypes = [handle, ctypes.c_uint]
     k.CloseHandle.argtypes = [handle]
+    k.GetProcessAffinityMask.argtypes = [handle, handle, handle]
     return k
 
 
@@ -110,17 +133,86 @@ def start_options():
     return {'creationflags': SUSPENDED}
 
 
-def new_group():
+def new_group(processor=None):
     k, limits = _job_calls(), Limits(flags=KILL_ON_CLOSE)
+    if processor is not None:
+        limits.flags, limits.affinity = KILL_ON_CLOSE | ONE_SET, 1 << processor
     job = k.CreateJobObjectW(None, None)
     if not (job and k.SetInformationJobObject(job, EXTENDED_LIMITS, ctypes.byref(limits), ctypes.sizeof(limits))):
         die('Windows makes no job for a program: error %d' % ctypes.get_last_error())
     return job
 
 
+def group_environment(job, environment):
+    return environment
+
+
+def _program_name(k, pid):
+    program, name, size = k.OpenProcess(ASKS, 0, pid), ctypes.create_unicode_buffer(LONGEST), ctypes.c_uint32(LONGEST)
+    if not program:
+        return None
+    known = k.QueryFullProcessImageNameW(program, 0, name, ctypes.byref(size))
+    k.CloseHandle(program)
+    return os.path.basename(name.value) if known else None
+
+
+def group_programs(job, pid):
+    k, found = _job_calls(), Members()
+    if not k.QueryInformationJobObject(job, PROGRAMS, ctypes.byref(found), ctypes.sizeof(found), None):
+        die('Windows does not tell the programs of a job: error %d' % ctypes.get_last_error())
+    return sorted(filter(None, (_program_name(k, one) for one in found.pids[:found.given] if one != pid)))
+
+
+def processors():
+    mine, all_of_them = ctypes.c_size_t(), ctypes.c_size_t()
+    k = _job_calls()
+    if not k.GetProcessAffinityMask(k.GetCurrentProcess(), ctypes.byref(mine), ctypes.byref(all_of_them)):
+        die('Windows does not tell the processors of this program: error %d' % ctypes.get_last_error())
+    return [number for number in range(mine.value.bit_length()) if mine.value >> number & 1]
+
+
+def starting_on(processor):
+    return contextlib.nullcontext()
+
+
 def join_group(job, handle):
     if not _job_calls().AssignProcessToJobObject(job, handle):
         die('Windows puts no program into its job: error %d' % ctypes.get_last_error())
+
+
+def _flag_calls():
+    n = ctypes.WinDLL('ntdll')
+    n.RtlGetNtGlobalFlags.restype, n.RtlGetCurrentPeb.restype = ctypes.c_uint32, ctypes.c_void_p
+    return n
+
+
+def prove_memory():
+    n = _flag_calls()
+    flags = ctypes.c_uint32.from_address(n.RtlGetCurrentPeb() + FLAGS_AT)
+    before = flags.value
+    flags.value = before ^ FILLED
+    changed = n.RtlGetNtGlobalFlags()
+    flags.value = before
+    if changed != before ^ FILLED or n.RtlGetNtGlobalFlags() != before:
+        die('this Windows has the flags of a process at another place, so no run can fill new memory with a pattern')
+
+
+def fill_memory(handle):
+    k, n, basic, flags = ctypes.WinDLL('kernel32', use_last_error=True), _flag_calls(), Basic(), ctypes.c_uint32()
+    process, size, none = ctypes.c_void_p(handle), ctypes.c_size_t(4), ctypes.c_size_t()
+    known = not n.NtQueryInformationProcess(process, 0, ctypes.byref(basic), ctypes.sizeof(basic), None)
+    place = ctypes.c_void_p((basic.block or 0) + FLAGS_AT)
+    known = known and k.ReadProcessMemory(process, place, ctypes.byref(flags), size, ctypes.byref(none))
+    if not known or flags.value not in (0, n.RtlGetNtGlobalFlags()):
+        die('a program starts with the flags 0x%x, which are not those of this system: look at them with gflags'
+            % flags.value)
+    flags.value |= FILLED
+    if not k.WriteProcessMemory(process, place, ctypes.byref(flags), size, ctypes.byref(none)):
+        die('Windows does not let a run fill new memory: error %d' % ctypes.get_last_error())
+
+
+def memory_environment(environment):
+    return {}
 
 
 def resume(handle):

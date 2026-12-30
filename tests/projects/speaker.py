@@ -13,6 +13,8 @@ make=<file>=<text>
                 Writes a file.
 during=<place>  Works until go.txt is beside the place, and then a little more.
                 It leaves the times of its start and its end in the place.
+beside=<place>  Waits a short time for a second program that works in the
+                place at the same time. So a fault that lets 2 run needs no luck.
 end=<status>    Ends with this status. An act after it never runs.
 crash           Ends as a program with a wrong pointer does.
 """
@@ -23,7 +25,7 @@ import time
 from pathlib import Path
 
 PATIENCE = 10
-LONGEST, WORK = 50, 0.3
+LONGEST, WORK, SECOND = 50, 0.3, 3
 SPLIT = ' | '
 
 
@@ -51,6 +53,17 @@ def during(place):
     said('done')
 
 
+def beside(place):
+    start, mine = time.time(), Path(place, '%d_%d.start' % (os.getpid(), time.time_ns()))
+    mine.touch()
+    while time.time() < start + SECOND and len(list(Path(place).glob('*.start'))) < 2 + len(
+            list(Path(place).glob('*.end'))):
+        time.sleep(0.02)
+    time.sleep(WORK)
+    mine.with_suffix('.end').write_text('%f %f' % (start, time.time()), encoding='utf-8')
+    said('done')
+
+
 def acted(act):
     word, _, rest = act.partition('=')
     if word == 'say':
@@ -66,6 +79,8 @@ def acted(act):
         Path(name).write_text(text, encoding='utf-8')
     elif word == 'during':
         during(rest)
+    elif word == 'beside':
+        beside(rest)
     elif word == 'end':
         os._exit(int(rest))
     elif word == 'crash':

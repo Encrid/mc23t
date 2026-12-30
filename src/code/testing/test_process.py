@@ -7,7 +7,11 @@ its script.
 free_port    Asks the system for a port that nobody uses.
 timed_start  The time of a table starts again at each answer, so it is the time
              of 1 row. A case whose own run waits for a lock gets its
-             time again.
+             time again. After the end of the program, the limit only
+             ends the wait for the programs that it left.
+fed          Waits for the end of the program too. The end of its group
+             follows, so a second program that holds the output does not keep
+             the run.
 scripted     Copies all files of a step first, and then renames them. So a
              program sees them change close together.
 MARK         The first line of the answer of a row.
@@ -40,7 +44,7 @@ def environment(changes, values):
         env.pop(name, None)
         if value is not False:
             env[name] = expand(str(value), values)
-    return env
+    return {**env, **SYSTEM.memory_environment(env)}
 
 
 def bound(kind, port):
@@ -62,15 +66,16 @@ def free_port():
     return port
 
 
-def timed_start(argv, root, timeout, env=None, use=None):
-    proc = process_signals.started(argv, root, env, use or {})
+def timed_start(argv, root, timeout, env=None, use=None, processor=None):
+    proc = process_signals.started(argv, root, env, use or {}, processor)
     running, waits = {'proc': proc, 'late': threading.Event(), 'said': []}, Path((env or {}).get('C23_WAITS', ''))
 
     def stop():
         with contextlib.suppress(OSError):
             if waits.is_file() and time.time() - waits.stat().st_mtime < WAITING:
                 return again()
-        running['late'].set()
+        if not proc.ended:
+            running['late'].set()
         return proc.kill()
 
     def again():
@@ -102,6 +107,7 @@ def fed(running, text):
         running['proc'].stdin.close()
     except OSError:
         pass
+    running['proc'].wait()
 
 
 def paced(running):

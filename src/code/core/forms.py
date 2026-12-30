@@ -28,8 +28,8 @@ CLAIMS = {'line': LINES, 'has': LINES, 'lacks': LINES, 'matches': ('list', PATTE
           'order': LINES, 'refused': TEXTS, 'near': ('list', 'near claim'), 'output': TEXT}
 ENDS = {**CLAIMS, 'status': NUMBER, 'status_not': NUMBER, 'files': NAMED}
 RUN = {'stdin': WORDS, 'script': ('list', 'step of a script'), 'files': NAMED, 'folders': ('each', TEXTS),
-       'fail': ('each', COUNT), 'fail_parts': TEXTS, 'hold': 'hold', 'ignore': TEXTS, 'helper': 'helper'}
-FALSE = {**RUN, 'run': TEXTS, 'refused': TEXTS, 'crash': YES}
+       'fail': ('list', 'refused call'), 'fail_parts': TEXTS, 'hold': 'hold', 'ignore': TEXTS, 'helper': 'helper'}
+FALSE = {**RUN, '!breaks': TEXT, 'run': TEXTS, 'refused': TEXTS, 'crash': YES}
 PLACES = ('each', {str: TEXT, int: COUNT, list: TEXTS})
 MODULE = {**dict.fromkeys(('sources', 'link', 'archives', 'include', 'inputs', 'flags', 'defines', 'manifest',
                            'beside'), TEXTS),
@@ -59,17 +59,20 @@ TABLES = {
     'case': {**RUN, '!name': TEXT, '!run': TEXTS, 'claims': 'claims',
              'false': {dict: 'false', list: ('list', 'fault')},
              'alone': YES, 'apart': YES, 'rows': ('list', 'row'), 'sweep': TEXTS, 'process': TEXT, 'systems': TEXTS,
-             'needs': TEXTS, 'seeds': ('list', NUMBER), 'kind': TEXT, 'catches': TEXT},
+             'needs': TEXTS, 'reads': TEXT, 'seeds': ('list', NUMBER), 'kind': TEXT, 'catches': TEXT},
     'false': FALSE,
     'fault': {**FALSE, '!name': TEXT, 'systems': TEXTS},
-    'row': {'!name': TEXT, '!in': WORDS, '!claims': 'claim of a row', '!false': {str: WORDS, list: LINES},
+    'row': {'!name': TEXT, '!in': WORDS, '!claims': 'claim of a row',
+            '!false': {dict: 'false row', list: ('list', 'false row')},
             'refused': TEXTS, 'kind': TEXT, 'catches': TEXT},
+    'false row': {'!in': WORDS, '!breaks': TEXT},
     'claims': {**ENDS, 'inputs': YES},
     'claim of a row': {**CLAIMS, 'inputs': YES},
     'claim of a helper': ENDS,
     'near claim': {'!line': TEXT, 'absolute': SIZE, 'relative': SIZE},
     'helper': {'run': TEXTS, 'wait': TEXT, 'stdin': WORDS, 'claims': 'claim of a helper'},
-    'hold': {'!file': TEXT, '!call': TEXT, '!at': COUNT, '!until': TEXT, '!times': COUNT},
+    'refused call': {'at': TEXT, 'trap': TEXT, 'after': TEXT},
+    'hold': {'!at': TEXT, '!until': TEXT, '!times': COUNT},
     'step of a script': {'wait': TEXT, 'put': ('each', TEXT), 'remove': TEXTS, 'type': WORDS, 'close': TEXT,
                          'signal': TEXT, 'pause': SIZE},
     'step': {'run': LINES, 'cwd': TEXT, 'section': TEXT, 'text': WORDS, 'contains': TEXT, 'copy': TEXTS,

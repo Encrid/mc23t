@@ -12,6 +12,7 @@
 	             is a row, and the first one counts the call.
 	OpenLine     A call with no result becomes an `if`, and its results throw.
 	DropResult   A condition cannot stand alone on a line.
+	IsListed     A test can make the same calls, and these are never refused.
 	Check        A form that the change cannot write.
 
 ===============================================================================
@@ -29,7 +30,7 @@ public static class Refusals
 
 	private static bool IsListed( ExpressionSyntax node, Draft draft )
 	{
-		if ( Calls.IsCall( node ) )
+		if ( Calls.IsCall( node ) && draft.Path.StartsWith( "src/", StringComparison.Ordinal ) )
 		{
 			foreach ( Result one in draft.Request.Calls )
 			{
@@ -61,20 +62,39 @@ public static class Refusals
 		}
 	}
 
-	private static void SayTest( Result one, bool isFirst, Draft draft )
+	private static void SayProbe( ExpressionSyntax node, string call, Draft draft )
 	{
+		Debug.Assert( IsListed( node, draft ), "only a call of the plan has a place" );
 		draft.Say( Probe );
-		draft.Say( isFirst ? "Refuse( \"" : "RefuseSame( \"" );
-		draft.Say( one.Call );
+		draft.Say( call );
+		draft.Say( "( \"" );
+		CallPlaces.Say( node, draft );
+	}
+
+	private static void SayTest( ExpressionSyntax node, string key, Draft draft )
+	{
+		bool isFirst = key == GetFirst( node, draft );
+
+		SayProbe( node, isFirst ? "Refuse" : "RefuseSame", draft );
 		draft.Say( "\", \"" );
-		draft.Say( one.Key );
+		draft.Say( key );
 		draft.Say( "\" )" );
+	}
+
+	private static string GetFirst( ExpressionSyntax node, Draft draft )
+	{
+		foreach ( Result one in draft.Request.Calls )
+		{
+			if ( one.Call == Calls.GetName( node ) )
+			{
+				return one.Key;
+			}
+		}
+		return "";
 	}
 
 	public static void Open( ExpressionSyntax node, Draft draft )
 	{
-		string before = "";
-
 		if ( !IsListed( node, draft ) )
 		{
 			return;
@@ -89,26 +109,25 @@ public static class Refusals
 		{
 			if ( one.Call == Calls.GetName( node ) )
 			{
-				SayTest( one, before != one.Call, draft );
+				SayTest( node, one.Key, draft );
 				SayValue( one, draft );
-				before = one.Call;
 			}
 		}
-		Debug.Assert( before.Length > 0, "the plan has the call" );
+		Debug.Assert( draft.IsBefore( node.SpanStart ), "the call itself follows" );
+		SayProbe( node, "Pass", draft );
+		draft.Say( "\", " );
 	}
 
 	public static void Close( ExpressionSyntax node, Draft draft )
 	{
 		if ( IsListed( node, draft ) && !IsVoid( node, draft ) )
 		{
-			draft.SayAt( node.Span.End, ")" );
+			draft.SayAt( node.Span.End, " ))" );
 		}
 	}
 
 	public static void OpenLine( ExpressionStatementSyntax node, Draft draft )
 	{
-		string before = "";
-
 		if ( !IsListed( node.Expression, draft ) || !IsVoid( node.Expression, draft ) )
 		{
 			return;
@@ -118,11 +137,9 @@ public static class Refusals
 		{
 			if ( one.Call == Calls.GetName( node.Expression ) )
 			{
-				SayLine( one, before != one.Call, draft );
-				before = one.Call;
+				SayLine( node.Expression, one, draft );
 			}
 		}
-		Debug.Assert( before.Length > 0, "the plan has the call" );
 		draft.Say( "{ " );
 	}
 
@@ -137,14 +154,14 @@ public static class Refusals
 		draft.Say( " : " );
 	}
 
-	private static void SayLine( Result one, bool isFirst, Draft draft )
+	private static void SayLine( ExpressionSyntax node, Result one, Draft draft )
 	{
 		if ( !one.Value.StartsWith( "throw ", StringComparison.Ordinal ) )
 		{
 			draft.Refuse( "copy '{name}' has no result, and its value in [fail.calls] does not throw", one.Call );
 		}
 		draft.Say( "if ( " );
-		SayTest( one, isFirst, draft );
+		SayTest( node, one.Key, draft );
 		draft.Say( " ) { " );
 		draft.Say( one.Value );
 		draft.Say( "; } else " );
@@ -162,7 +179,9 @@ public static class Refusals
 	{
 		if ( IsListed( node.Expression, draft ) && IsVoid( node.Expression, draft ) )
 		{
-			draft.SayAt( node.Span.End, " } }" );
+			draft.SayAt( node.Span.End, " " );
+			SayProbe( node.Expression, "Ran", draft );
+			draft.Say( "\" ); } }" );
 		}
 	}
 }

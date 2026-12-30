@@ -7,12 +7,13 @@ A change adds no line, so each message names the right line.
 
 BUILT          The calls of .NET that always can fail. [fail.calls] adds more.
 DROPPED        An object that nobody frees, and an event that nobody leaves.
-HOLD           No call waits for another one.
+HOLD           As in C.
 changed_copy   A file that 2 programs share is written 1 time. The tests are
                copied only for the leaks, since a test can free what the code
                took. The places of the branches go in last, when the count of
                the branches is known.
 """
+import re
 from pathlib import Path
 
 from building.csharp.compile_groups import csharp_groups_of, request_of, runtime_of
@@ -30,8 +31,9 @@ BUILT = {'ReadAllText': MISSING, 'ReadAllBytes': MISSING, 'ReadAllLines': MISSIN
          'OpenText': MISSING, 'WriteAllText': UNWRITTEN, 'WriteAllBytes': UNWRITTEN, 'OpenWrite': UNWRITTEN,
          'CreateDirectory': UNWRITTEN}
 DROPPED = ('disposable', 'event')
-HOLD = False
+HOLD = True
 START = 'C23_START'
+ASKED = re.compile(r'Toolchain\.Probe\.Refuse\( "([^"]+)", "([^"]+)" \)')
 
 
 def probe_written(where, calls, kinds, size):
@@ -75,12 +77,12 @@ def changed_copy(config, values, change):
         more = [path for path in runtime if path not in group['files']]
         whole = dict(group, others=list(dict.fromkeys(group['others'] + more)))
         asked += [request_of(whole, written=fresh, **given)] if fresh else []
-    rows = {path: [] for path in measured}
     answers = ask_csharp_all(config, values, asked)
     stop_at_faults(answers)
     rows = {path: [] for path in measured}
-    answers = ask_csharp_all(config, values, asked)
     for path, text in (one for answer in answers for one in copies(answer)):
+        change.places.update(place + end for place, key in ASKED.findall(text) for end in ('', *(
+            one[len(key.partition(':')[0]):] for one, _ in calls[key.partition(':')[0]])))
         (where / path).parent.mkdir(parents=True, exist_ok=True)
         (where / path).write_text(text, encoding='utf-8', newline='')
     for row in (row for answer in answers for row in answer['rows']):

@@ -6,23 +6,45 @@
 tried  A file of the build is linked into the folder of the case and not
        copied. So a case that writes into it would change the next case, and
        fails for that.
+ends_read
+       A program that the case leaves behind ends here, and is a fault of the
+       case. A false variant gets 1 processor for all its programs. So it
+       does not depend on this machine if 2 threads of it meet: the case must
+       force it.
 """
 import concurrent.futures
+import contextlib
 from pathlib import Path
 
 from core import time_limits
+from core.processors import one_processor
 from core.variables import expand, expanded
+from testing import failing_places
 from testing.case_files import made_false
-from testing.cases import hold_text, part_of_group, typed_rows
-from testing.claims import CRASHES, MEANT, RAN, WROTE, meant_of
+from testing.cases import part_of_group, typed_rows
+from testing.claims import ALIVE, BREAKS, CRASHES, MEANT, RAN, TRAPS, UNMET, WROTE, meant_of
 from testing.test_files import cleared, place_files, stamp
 from testing.test_process import ended, environment, free_port, scripted, timed_start, waited
 
 
+def ends_read(use, timeout, changes, mine, outputs, processor, rows):
+    root, helper = mine['root'], use.get('helper')
+    if helper:
+        beside = timed_start(expanded(helper['run'], mine), root, timeout, environment(changes[0], mine), None,
+                             processor)
+        waited(beside, expand(helper['wait'], mine))
+    running = timed_start(expanded(use['run'], mine), root, timeout, environment(changes[1], mine), use, processor)
+    scripted(running, use.get('script', []), outputs, mine)
+    answers = rows()
+    ends = [ended(running, expand(use.get('stdin', ''), mine) if answers is None else answers, answers is not None)]
+    ends += [ended(beside, expand(helper.get('stdin', ''), mine))] if helper else []
+    mine[ALIVE] = [name for one in ([running, beside] if helper else [running]) for name in one['proc'].group.left]
+    return ends
+
+
 def tried(config, values, outputs, where, case, broken, counted=False, failing=None, part=False, order=None):
     use, seeds = made_false(case) if broken else case, values.get('seeds')
-    values, outputs = failing if failing and (use.get('fail') or use.get('sweep') or use.get('hold')) else (values,
-                                                                                                            outputs)
+    values, outputs = failing if failing and failing_places.changes_calls(use) else (values, outputs)
     folder = Path(values['out']) / 'cases' / where
     cleared(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -32,28 +54,23 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
         mine['seeds'] = seeds
     if '{port}' in str(use):
         mine['port'] = free_port()
-    counting = {'C23_WAITS': folder.as_posix() + '.waits'}
+    plan, places = failing_places.plan_of(use) or False, Path(folder.as_posix() + '.places')
+    places.unlink(missing_ok=True)
+    counting = {'C23_WAITS': folder.as_posix() + '.waits', 'C23_PLACES': plan and places.as_posix()}
     counting.update({'C23_LEAKS': folder.as_posix() + '.leaks'} if counted else {})
-    plan = ''.join(' %s=%s' % pair for pair in use.get('fail', {}).items()) + hold_text(use.get('hold'), mine) or False
     part = ''.join(' %s ' % name for name in use['fail_parts']) if 'fail_parts' in use else part
-    mine[CRASHES] = use.get('crash', False)
+    mine[CRASHES], mine[BREAKS] = use.get('crash', False), use.get('breaks')
     mine[RAN] = [Path(expanded(one['run'], mine)[0]).name for one in (use, use.get('helper')) if one]
     linked = place_files(use, outputs, mine)
-    root, timeout, helper = values['root'], config['test']['timeout'], use.get('helper')
-    beside = timed_start(expanded(helper['run'], mine), root, timeout, environment(counting, mine)) \
-        if helper else None
-    if helper:
-        waited(beside, expand(helper['wait'], mine))
-    running = timed_start(expanded(use['run'], mine), root, timeout,
-                      environment({**counting, 'C23_FAIL': plan,
-                                   'C23_FAIL_PART': bool(plan or use.get('sweep')) and part}, mine), use)
-    scripted(running, use.get('script', []), outputs, mine)
-    typing = expand(use.get('stdin', ''), mine) if order is None else typed_rows(use, broken, order, mine)
-    ends = [ended(running, typing, order is not None)]
-    if helper:
-        ends.append(ended(beside, expand(helper.get('stdin', ''), mine)))
+    parts = {'C23_FAIL': plan, 'C23_FAIL_PART': bool(plan or use.get('sweep')) and part}
+    with contextlib.nullcontext() if broken is False else one_processor() as processor:
+        ends = ends_read(use, config['test']['timeout'], (counting, {**counting, **parts}), mine, outputs, processor,
+                       lambda: typed_rows(use, broken, order, mine) if order is not None else None)
+    met = failing_places.met_of(places)
+    mine[UNMET] = failing_places.missed(case.get('false', case) if broken else case, met)
+    mine[TRAPS] = failing_places.trapped(use, met)
     mine[WROTE] = sorted(path.as_posix() for path, was in linked.items() if stamp(path) != was)
-    return ends, [use.get('claims', {})] + ([helper.get('claims', {})] if helper else []), mine
+    return ends, [one.get('claims', {}) for one in (use, use.get('helper')) if one], mine
 
 
 def run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order=None):

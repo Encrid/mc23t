@@ -26,15 +26,10 @@ from core.report import die
 from core.settings import in_part, part_of, tools_table
 from core.variables import expand
 from fetching.pins import pin_found
-from testing.case_files import expanded_hold, made_false, read_cases
+from testing.case_files import made_false, read_cases
 from testing.case_seeds import NARROWED
 
 ENDS = {row['exe'] for row in tools_table()['targets'].values()}
-
-
-def hold_text(hold, values):
-    return ' hold@%(file)s@%(call)s=%(at)d until@%(until)s=1 @times=%(times)d' % expanded_hold(hold,
-                                                                                               values) if hold else ''
 
 
 def run_of(case, broken):
@@ -49,8 +44,8 @@ def flipped_of(broken, at):
 
 
 def typed_rows(use, broken, order, values):
-    return ''.join(expand(use['rows'][at]['false' if flipped_of(broken, at) else 'in'], values) + '\n'
-                   for at in order)
+    rows = [use['rows'][at]['false'] if flipped_of(broken, at) else use['rows'][at] for at in order]
+    return ''.join(expand(row['in'], values) + '\n' for row in rows)
 
 
 LEFT = 'the outputs that no chosen case names'
@@ -82,9 +77,9 @@ def ready_cases(config, values, group, cases):
     return ready
 
 
-def groups_of(config, values, broken=False):
-    found = [(group, ready_cases(config, values, group, cases)) for group, cases in read_cases(
-        config, values, config['test'].get('cases', 'tests/cases'), broken)]
+def groups_of(config, values, broken=False, reads=False):
+    found = [(group, ready_cases(config, values, group, [case for case in cases if 'reads' in case or not reads]))
+             for group, cases in read_cases(config, values, config['test'].get('cases', 'tests/cases'), broken)]
     return [(group, cases) for group, cases in found if cases]
 
 

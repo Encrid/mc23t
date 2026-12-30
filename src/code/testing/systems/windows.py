@@ -30,7 +30,7 @@ EVENT = ("import ctypes, sys; k = ctypes.WinDLL('kernel32', use_last_error=True)
 
 def start_program(argv, names, ignored, given):
     if names or ignored:
-        return Console(argv, given['cwd'], given['env'], ignored or 'termination' in names)
+        return Console(argv, given, ignored or 'termination' in names)
     return Program(argv, **given)
 
 
@@ -88,11 +88,11 @@ def _environment_block(env):
 
 
 class Console:
-    def __init__(self, argv, root, env, grouped):
+    def __init__(self, argv, given, grouped):
         coord, start_type, process_type = _console_types()
         self.k = k = _kernel(coord)
         k.SetConsoleCtrlHandler(None, False)
-        self.closing = None
+        self.closing, self.ended = None, False
         tty_read, tty_write = self.pipe()
         screen_read, screen_write = self.pipe()
         self.console = w.HANDLE()
@@ -107,12 +107,12 @@ class Console:
         attributes = self.attributes_of(in_read, out_write)
         start = start_type(cb=ctypes.sizeof(start_type), flags=0x100, input=in_read, output=out_write,
                            errors=out_write, attributes=ctypes.cast(attributes, ctypes.c_void_p))
-        info = process_type()
+        info, flags = process_type(), 0x80000 | 0x400 | SUSPENDED | (0x200 if grouped else 0)
         line = ctypes.create_unicode_buffer(subprocess.list2cmdline(argv))
         self.check(k.CreateProcessW(None, line, None, None, True,
-                                    0x80000 | 0x400 | SUSPENDED | (0x200 if grouped else 0), _environment_block(env),
-                                    str(root), ctypes.byref(start), ctypes.byref(info)), 'CreateProcessW')
-        self.group = Group()
+                                    flags, _environment_block(given['env']),
+                                    str(given['cwd']), ctypes.byref(start), ctypes.byref(info)), 'CreateProcessW')
+        self.group = Group(given['processor'])
         self.group.take(info.pid, info.process)
         k.ResumeThread(info.thread)
         for handle in (tty_read, screen_write, in_read, out_write, info.thread):
@@ -179,6 +179,7 @@ class Console:
         code = ctypes.c_ulong()
         self.k.WaitForSingleObject(self.process, 0xFFFFFFFF)
         self.k.GetExitCodeProcess(self.process, ctypes.byref(code))
+        self.ended = True
         self.group.close()
         self.close()
         return code.value

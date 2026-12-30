@@ -25,6 +25,7 @@ from building.old_outputs import forget_old, output_names
 from building.project_parts import parts_config
 from core.arguments import arguments
 from core.locks import folder_held
+from core.machine import SYSTEM
 from core.process_groups import own_group
 from core.report import Phases, die
 from core.settings import config_of, project_name
@@ -35,6 +36,8 @@ from testing.case_seeds import seeds_added, seeds_told, swept
 from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_of, masks_of, needed_only,
                            run_of, unbuilt)
 from testing.claims import refusal_of
+from testing.failing_places import changes_calls, parts_changed, unknown_places
+from testing.other_targets import read_elsewhere
 from testing.test_files import cleared
 from testing.test_lanes import workers_of
 from testing.test_pins import with_pins
@@ -178,16 +181,15 @@ def built_of(args):
 def failing_of(args, config, values, groups, both=False):
     uses = [use for _, cases in groups for case in cases
             for use in ((case, made_false(case)) if both else (run_of(case, args.broken),))]
-    if not any(use.get('fail') or use.get('sweep') or use.get('hold') for use in uses):
+    if not any(map(changes_calls, uses)):
         return None
     wider = copy.copy(args)
     if args.part:
-        wider.part = sorted(set(args.part) | {name for _, cases in groups for case in cases
-                                              for use in (case, made_false(case)) for name in use.get('fail_parts',
-                                                                                                      [])})
-    sweeps = None if args.built else [use for use in uses if use.get('fail') or use.get('sweep') or use.get('hold')]
-    _, mine, _, outputs, _ = changed(wider, 'fail', lambda config, values: changed_copies.copies_made(
+        wider.part = sorted(set(args.part) | {name for use in uses for name in parts_changed(config, use)})
+    sweeps = None if args.built else list(filter(changes_calls, uses))
+    _, mine, written, outputs, _ = changed(wider, 'fail', lambda config, values: changed_copies.copies_made(
         config, values, 'fail'), (config, values), uses=sweeps)
+    unknown_places(uses, written['places'])
     if sweeps:
         values[LEFT] = sorted({*values.get(LEFT, []), *unbuilt(config, values, needed_only(config, values, sweeps))})
     return mine if args.built else with_pins(config, mine, groups), outputs
@@ -213,6 +215,7 @@ def main():
     own_group()
     args = options()
     given(args)
+    SYSTEM.prove_memory()
     if (args.branches or args.leaks) and not args.built:
         return measured(args)
     config, values, built = built_of(args)
@@ -230,6 +233,7 @@ def main():
             print('round %d of %d' % (done + 1, rounds))
         wrong = test(config, values, {name: paths[0] for name, paths in built}, groups, args.broken, copies,
                      failing=failing, workers=workers_of(args, config))
+        wrong = [*wrong, *read_elsewhere(args, config, values, made_only)]
         if wrong or done + 1 == rounds:
             seeds_told()
         differed(wrong, args.broken)

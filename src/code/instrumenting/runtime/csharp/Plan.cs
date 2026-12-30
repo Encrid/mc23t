@@ -13,8 +13,9 @@
 	_case     The plan of the whole case. The plan of a row takes its place.
 	_text     The plan: the name of each result, `=`, and the number of its
 	          call.
-	_numbers  The number of the last call of each function in this thread, for
-	          RefuseSame.
+	_numbers  The number of the last call in each thread, for RefuseSame. It
+	          comes directly after Refuse, and no call is between them.
+	End       The call at the place has ended.
 
 ===============================================================================
 */
@@ -31,8 +32,9 @@ namespace Toolchain;
 public sealed class Plan
 {
 	private readonly ConcurrentDictionary<string, int> _counted = new();
-	private readonly ConcurrentDictionary<(int Thread, string Call), int> _numbers = new();
+	private readonly ConcurrentDictionary<int, int> _numbers = new();
 	private readonly HashSet<string> _known = [];
+	private readonly CasePlaces _places = new();
 	private readonly string _case = Environment.GetEnvironmentVariable( "C23_FAIL" ) ?? "";
 	private char[] _text = new char[1 << 8];
 	private int _length;
@@ -55,20 +57,40 @@ public sealed class Plan
 		{
 			Array.Resize( ref _text, int.Max( calls.Length, _text.Length * 2 ) );
 		}
+		_places.Set( calls );
 		calls.CopyTo( _text );
 		_length = calls.Length;
 		Check();
 	}
 
-	public bool IsRefused( string call, string key, bool isNew )
+	public bool IsRefused( string place, string key, bool isNew )
 	{
-		(int, string) mine = (Environment.CurrentManagedThreadId, call);
+		int mine = Environment.CurrentManagedThreadId;
+		int named = key.IndexOf( ':' );
+		ReadOnlySpan<char> result = named < 0 ? [] : key.AsSpan( named );
 
 		if ( isNew )
 		{
-			_numbers[mine] = _counted.AddOrUpdate( call, 1, static ( _, count ) => count + 1 );
+			_numbers[mine] = _counted.AddOrUpdate( key, 1, static ( _, count ) => count + 1 );
+			if ( !_places.Begin( place, named >= 0 ) )
+			{
+				StopAt( place );
+			}
+			_places.Wait( place );
 		}
-		return GetNumber( key ) is int number && number > 0 && number == _numbers[mine];
+		Debug.Assert( _numbers.ContainsKey( mine ), "the first result of a call counts it" );
+		if ( (GetNumber( key ) is int number && number > 0 && number == _numbers[mine])
+			|| _places.IsRefused( place, result ) )
+		{
+			End( place );
+			return true;
+		}
+		return false;
+	}
+
+	public void End( string place )
+	{
+		_places.End( place );
 	}
 
 	private int GetNumber( ReadOnlySpan<char> key )
@@ -102,7 +124,7 @@ public sealed class Plan
 
 		foreach ( Range one in text.SplitAny( ' ', ',' ) )
 		{
-			if ( !text[one].IsEmpty && _known.Count > 0 )
+			if ( !text[one].IsEmpty && !text[one].Contains( '@' ) && _known.Count > 0 )
 			{
 				CheckKey( text[one][..GetEnd( text[one] )] );
 			}
@@ -113,8 +135,13 @@ public sealed class Plan
 	{
 		if ( !_known.GetAlternateLookup<ReadOnlySpan<char>>().Contains( key ) )
 		{
-			Environment.FailFast( $"the plan of the refused calls names {key}, and its results are: "
-				+ string.Join( ' ', _known.Order( StringComparer.Ordinal ) ) );
+			StopAt( key );
 		}
+	}
+
+	private void StopAt( ReadOnlySpan<char> key )
+	{
+		Environment.FailFast( $"the plan of the refused calls names {key}, and its results are: "
+			+ string.Join( ' ', _known.Order( StringComparer.Ordinal ) ) );
 	}
 }

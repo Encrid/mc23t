@@ -14,7 +14,8 @@ NEAR     The folders where the compiler looks for the part, one after the other.
          A second part in the first of them hides the one in the last. A
          language with no such folders has none.
 built    False if no artifact makes the program: the language needs no compiler.
-line     What the program of a case writes for a number.
+line     What the program of a case writes for a number. The one in C# also
+         sorts and formats, and that gives the same line on each machine.
 """
 import dataclasses
 
@@ -79,6 +80,7 @@ SHARP_SOURCE = SHARP_NOTICE + '''/*
 */
 
 using System;
+using System.Globalization;
 
 namespace {title}Space;
 
@@ -86,7 +88,11 @@ public static class {title}
 {{
 	public static void Main()
 	{{
-		Console.WriteLine( $"{name} {{{title}Part.Number}}" );
+		string[] words = ["{name}", "a", "B"];
+
+		Array.Sort( words, StringComparer.CurrentCulture );
+		Console.WriteLine( string.Create( CultureInfo.CurrentCulture,
+			$"{name} {{{title}Part.Number}} {{{title}Part.Number:N1}} {{DateTime.MinValue:d}} {{words[0]}}" ) );
 	}}
 }}
 '''
@@ -162,7 +168,7 @@ LANGUAGES = {row.name: row for row in (
     Language('cxx', ('{folder}/{name}.cpp', C_SOURCE), ('{folder}/far/{name}_part.hpp', C_PART),
              '"{{out}}/{name}{{exe}}"', near=NEAR),
     Language('csharp', ('{folder}/{title}.cs', SHARP_SOURCE), ('{folder}/{title}Part.cs', SHARP_PART),
-             '"{{csharp_run}}", "{{out}}/{name}.dll"'),
+             '"{{csharp_run}}", "{{out}}/{name}.dll"', line='{name} {number} {number:,}.0 01/01/0001 B'),
     Language('slang', ('{folder}/{name}.slang', SHADER), ('{folder}/far/{name}_part.slang', SHADER_PART),
              '"{{slang_run}}", "compute", "{{out}}/{name}.spv", "add_number", "1x1x1", "--with", "values 0 1"',
              'values {number} {next}', near=NEAR),

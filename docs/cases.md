@@ -10,7 +10,7 @@ name = "greet writes the name that it gets"
 run = ["{out}/greet{exe}", "Ada"]
 kind = "message"
 claims = { status = 0, line = ["hello, Ada"] }
-false = { run = ["{out}/greet{exe}", "Bob"] }
+false = { run = ["{out}/greet{exe}", "Bob"], breaks = "line" }
 ```
 
 A case writes only into its own folder, `{case}`. The command itself runs in the root of the project.
@@ -35,7 +35,8 @@ If no group names a file of the code, the run stops.
 | `name` | The behavior that the case checks. |
 | `run` | The command, as a list. |
 | `claims` | What must be true: *Claims*. |
-| `false` | The false variant: the keys that replace the ones of the case. A list gives several, each with a `name`. Each one must fail. |
+| `false` | The false variant: the keys that replace the ones of the case. A list gives several, each with a `name`. Each one must fail, and break the claim that it names: *A false variant*. |
+| `breaks` | Only in `false`. The claim that the false variant makes false. |
 | `rows` | The rows of a table: *Tables*. |
 | `seeds` | The fixed seeds of a rule: *Rules*. |
 | `kind`, `catches` | Why a result is written by hand: *The reason of a row*. |
@@ -46,11 +47,12 @@ If no group names a file of the code, the run stops.
 | `script` | What happens while the command runs: *Scripts*. |
 | `ignore` | `["interrupt"]` starts the command with the interrupt ignored. |
 | `helper` | A second command beside the first: *Helpers*. |
-| `fail`, `fail_parts` | Calls that fail: *Failed calls*. |
-| `sweep` | Calls that fail one after the other: *A sweep*. |
+| `fail` | Calls that fail, and places that no call can come to: *Failed calls*. |
+| `sweep`, `fail_parts` | Calls that fail one after the other: *A sweep*. |
 | `hold` | A call that waits for another thread: *A hold*. |
 | `crash` | Only in `false`. `true` if the false variant must crash. |
 | `systems` | The systems or the targets that run the case, for example `["windows"]` or `["x86_64-windows-gnu"]`. |
+| `reads` | `"each target"`: the case only reads built files, so it runs 1 time for each target: *The files of each target*. |
 | `needs` | `llvm` or `sanitize`, for a case that needs the pinned LLVM or its sanitizers. |
 | `alone` | `true` if 2 copies of the case cannot run at the same time. |
 | `apart` | `true` if the program runs each row in a process and a folder of its own. |
@@ -58,6 +60,8 @@ If no group names a file of the code, the run stops.
 A case that this machine cannot run is named in the output, and not counted as good.
 
 A case cannot set a variable of the environment. The program takes the value as an argument, and the case shows it.
+
+A program that a case leaves behind must end soon after it. Else the case fails, and the output names the program.
 
 A placed file of the build is a link. A case that writes into one changes the output of the build, so it fails.
 
@@ -88,7 +92,7 @@ kind = "whole"
 catches = "a weight that is not right"
 claims = { status = 0 }
 rows = [
-    { name = "a blur spreads 1 light pixel", in = "settings.width 3; pixels 0 9 0; blurred 0*3", claims = { line = ["blurred 3 3 3"] }, false = "settings.width 3; pixels 0 8 0; blurred 0*3" },
+    { name = "a blur spreads 1 light pixel", in = "settings.width 3; pixels 0 9 0; blurred 0*3", claims = { line = ["blurred 3 3 3"] }, false = { in = "settings.width 3; pixels 0 8 0; blurred 0*3", breaks = "line" } },
 ]
 ```
 
@@ -129,7 +133,7 @@ name = "blur gives its entry point and its buffer"
 run = ["{python}", "{toolchain}/building/slang/shader_interface.py", "{out}/blur.spv"]
 kind = "wire"
 claims = { status = 0, line = ["entry blur_rows GLCompute 8 1 1", "set 0 binding 0 pixels"] }
-false = { run = ["{python}", "{toolchain}/building/slang/shader_interface.py", "{out}/other.spv"] }
+false = { run = ["{python}", "{toolchain}/building/slang/shader_interface.py", "{out}/other.spv"], breaks = "entry blur_rows GLCompute 8 1 1" }
 ```
 
 ## Claims
@@ -158,7 +162,20 @@ A refusal is a line that tells of a crash, a failed assertion, a sanitizer or an
 A refusal that no `refused` names fails the case. So an error that nobody expects never passes in silence.
 The text must hold the part that makes the line a refusal, for example `runtime error: signed integer overflow`, and not only the reason.
 
-A false variant must fail by its claim. These ends prove nothing, so they fail the run:
+### A false variant
+
+A false variant names the claim that it makes false, in `breaks`:
+
+- the key, for example `status`, if the case has only 1 claim of that key;
+- the text of the claim, for example `hello, Ada`, or the key and the text;
+- for a rule, words of the fault that `seed <n>: <fault>` tells.
+
+That claim must be among those that fail. The run also prints the others that fail with it. A false variant that breaks only others is a fault, since nobody then knows if its own claim can fail.
+
+A false variant and its children run on 1 processor, and the true one on all of them. So 2 threads of a false variant nearly never meet by chance.
+A fault that needs 2 threads to meet must force it: *A hold*. Else the false variant stays as written on each machine.
+
+These ends prove nothing, so they fail the run:
 
 - The command did not start, or Python did not find its script.
 - The command ended with 2, or a row answered `status 2`. This status says that the program does not know its input. If 2 is the right result, claim it.
@@ -176,7 +193,7 @@ name = "a text that greet encodes and then decodes is the same text"
 run = ["{out}/greet-rules{exe}", "round", "{seeds}"]
 seeds = [1, 2, 3, 4, 5, 6, 7, 8]
 claims = { status = 0, inputs = true }
-false = { run = ["{out}/greet-rules{exe}", "round-cut", "{seeds}"] }
+false = { run = ["{out}/greet-rules{exe}", "round-cut", "{seeds}"], breaks = "is not the same text" }
 ```
 
 - For a seed that breaks the rule, the program writes `seed <n>: <fault>`.
@@ -201,8 +218,8 @@ run = ["{out}/greet{exe}"]
 kind = "message"
 claims = { status = 0 }
 rows = [
-    { name = "greet writes the name that it gets", in = "Ada", claims = { line = ["hello, Ada"] }, false = "Bob" },
-    { name = "greet refuses an empty name", in = "", claims = { line = ["greet: no name"] }, false = "Ada" },
+    { name = "greet writes the name that it gets", in = "Ada", claims = { line = ["hello, Ada"] }, false = { in = "Bob", breaks = "line" } },
+    { name = "greet refuses an empty name", in = "", claims = { line = ["greet: no name"] }, false = { in = "Ada", breaks = "line" } },
 ]
 ```
 
@@ -210,7 +227,7 @@ rows = [
 - `src/code/testing/runtime/c/rows.h` does that for a program in C that takes arguments.
 - In C#, an object `Rows` of the namespace `Toolchain` does the same. The program has the loop: `while ( rows.Read() )`. `rows[0]` is the first word as a range of letters, and `rows.Status` is the answer.
 - The program ends when its input ends. An answer with no end line is no answer, so a crash cannot look like a good row.
-- `false` of a row can be a list of inputs. Each one must fail.
+- `false` of a row has the wrong input and the claim that it breaks. It can be a list of them, and each one must fail.
 - A row claims only what its answer can show. The claims of the table are for the whole run.
 - The rows of a good table run again from the last to the first. A row that needs the state of another one fails then. A table with `apart = true` has no such run.
 - The time of `[test] timeout` starts again at each answer.
@@ -244,6 +261,36 @@ A case with no `rows` starts a process for 1 behavior. With `tables = true`, it 
 | `state` | It needs a process that did nothing before. |
 | `script` | The case talks to the command while it runs. |
 
+## New memory
+
+`test` fills each new block of memory with a pattern, in true and in false runs. So code that reads memory before it writes it gets the same value on each machine.
+On Windows the heap of the system does this, and on Linux glibc does it. The files of the build do not change. If the system cannot do it, the run stops.
+
+The pattern does not reach this memory:
+
+- on Windows, the memory of a program that the command starts;
+- on Windows, the last 1 to 3 bytes of a block whose size is no multiple of 4;
+- pages of the system, as for a block of some megabytes: they hold 0;
+- `calloc`, and an allocator that gives a block again;
+- C#, where each new object holds 0.
+
+## The files of each target
+
+A case that claims what a built file holds needs no machine of that target, since each machine builds for all of them:
+
+```toml
+[[case]]
+name = "the library gives greet, and nothing else"
+run = ["{python}", "tests/exports.py", "{out}/greet{library}"]
+reads = "each target"
+kind = "wire"
+claims = { status = 0, line = ["greet"] }
+false = { run = ["{python}", "tests/exports.py", "{out}/other{library}"], breaks = "line" }
+```
+
+`test` builds the files that such cases name for each other target, and runs the case with `{out}` of that target. The name of the target stands after the name of the case.
+The command must start a tool. If it starts a built program, the case is refused, since no program of another target runs here.
+
 ## Scripts
 
 A `script` is a list of steps. Each step does these actions, in this order:
@@ -267,23 +314,35 @@ After the end of the command, the helper gets `stdin`, and must end. An empty ta
 
 ## Failed calls
 
-`fail` names a function and the number of its call that fails. The first call is 1.
+`fail` is a list of the calls that fail. Each row names 1 place of the code: the file, the function that makes the call, and the call.
 
 ```toml
 [[case]]
 name = "greet writes an error when it has no memory"
 run = ["{out}/greet{exe}", "Ada"]
-fail = { malloc = 2 }
+fail = [{ at = "src/greet.c:copy_name:malloc" }]
 kind = "message"
 claims = { status = 1, line = ["greet: no memory"] }
-false = { fail = {} }
+false = { fail = [], breaks = "status" }
 ```
 
+| Key | Value |
+| --- | --- |
+| `at` | Each call at this place fails. |
+| `trap` | No call can come to this place. A call there makes the case red, and it does not fail. |
+| `after` | A second place. The row acts only when the call there ran before. |
+
+A row has `at` or `trap`, and can have `after`. A call at `at` must fail 1 time or more, and the call at `after` must run. Else the case is red.
+A place that is not in the code stops the run, which then shows the places of that file.
+A trap is a claim, so a false variant can break it: `breaks = "trap"`.
+A test that needs "the first call works and the second one fails" is a sweep.
+
 The functions of memory can always fail. `[fail]` of `docs/settings.md` adds others. Only calls from `src` count, and not those of a test.
-A function with 2 ways to fail takes the name of 1 of them, for example `sendto:full`.
+A function with 2 ways to fail takes the name of 1 of them, for example `src/send.c:send_all:sendto:full`.
+
+The function has the name that the code outside uses: `take` in C, `Pool::take` in C++ and `Pool.take` in C#. A lambda belongs to its function, and a pointer outside of a function belongs to its variable.
 
 In C#, a call that fails cannot follow `?.` and one more member. Divide such a line.
-Only the programs of the own part fail. `fail_parts` names other parts, for a program that links their code.
 
 ### A sweep
 
@@ -295,7 +354,7 @@ name = "each refused malloc of greet gives an error"
 run = ["{out}/greet-unit{exe}"]
 sweep = ["malloc"]
 claims = { status = 0, inputs = true, line = ["2 refused calls, then greeted"] }
-false = { run = ["{out}/greet-unit{exe}", "short"] }
+false = { run = ["{out}/greet-unit{exe}", "short"], breaks = "line" }
 ```
 
 ```c
@@ -308,25 +367,27 @@ do {
 } while (sweep_is_refused());
 ```
 
+Only the calls of the own part fail in a sweep. `fail_parts` names other parts, for a program that links their code.
+
 Each turn checks what the code does without that call, and writes a digest for `inputs`. `src/code/testing/runtime/c/sweep.h` gives the 2 functions.
 The artifact has `{toolchain}/testing/runtime/c` in `include`.
 
 ### A hold
 
-A race that shows only by chance is no test. `hold` gives 2 threads 1 order: a call waits until another call ran. It works only in C and C++.
+A race that shows only by chance is no test. `hold` gives 2 threads 1 order: a call waits until another call ran. A shader cannot have it, since it starts no thread of its own.
 
 ```toml
 [[case]]
 name = "the worker writes after main"
 run = ["{out}/held{exe}"]
-hold = { file = "src/worker.c", call = "wait_turn", at = 1, until = "done", times = 1 }
+hold = { at = "src/worker.c:work:wait_turn", until = "done", times = 1 }
 kind = "whole"
 catches = "a worker that writes before main, which happens only in 1 order of the 2 threads"
 claims = { status = 0, matches = ["main\\s+worker"] }
-false = { hold = { file = "src/held.c", call = "wait_turn", at = 1, until = "done", times = 1 } }
+false = { hold = { at = "src/held.c:main:wait_turn", until = "done", times = 1 }, breaks = "matches" }
 ```
 
-Call `at` of `call` in `file` waits until `until` ran `times` times. `[fail.calls]` lists both functions.
+Each call at the place `at` waits until `until` ran `times` times. `[fail.calls]` lists both functions.
 The waiting call cannot hold a lock that the other thread needs. Else both wait until the time is over.
 
 ## The branches and the leaks

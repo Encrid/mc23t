@@ -42,6 +42,7 @@ class Change:
     claimed: object
     phases: object = None
     first: int = 0
+    places: set = dataclasses.field(default_factory=set)
 
 
 def places_settled(values, run, written):
@@ -86,7 +87,7 @@ def copies_made(config, values, run, counts=False, measures=False, named=(), cla
     reads = ['leaks'] * counts + ['branches'] * measures or [FAIL]
     modules, unread, nothing = writers(Path(values['root']), reads)
     found = {'probes': {}, 'gaps': {}, 'counting': [], 'kinds': change.kinds, 'unread': unread,
-             'nothing': nothing}
+             'nothing': nothing, 'places': change.places}
     begun(values, run)
     for module in modules:
         probes, gaps, counting = module.changed_copy(config, values, change)

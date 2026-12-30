@@ -39,9 +39,10 @@ def allowed(use, path):
             'the interrupt' % (path, name))
 
 
-def started(argv, root, env, use):
+def started(argv, root, env, use, processor=None):
     names = {step['signal'] for step in use.get('script', []) if 'signal' in step}
-    given = {'cwd': root, 'env': env, 'stdin': subprocess.PIPE, 'stdout': subprocess.PIPE, 'stderr': subprocess.STDOUT}
+    given = {'cwd': root, 'env': env, 'stdin': subprocess.PIPE, 'stdout': subprocess.PIPE, 'stderr': subprocess.STDOUT,
+             'processor': processor}
     try:
         return CALLS.start_program(argv, names, bool(use.get('ignore')), given)
     except FileNotFoundError:
