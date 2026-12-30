@@ -21,6 +21,7 @@ from core.report import die, known
 from core.tool_commands import status
 from core.variables import expand, located
 from testing.cases import flipped_of
+from testing.near_numbers import near_lines
 
 ANSWER = re.compile(r'row (\d+):')
 DONE = re.compile(r'row (\d+) done')
@@ -57,6 +58,7 @@ def holds(claims, code, said, values):
     known(claims, 'claims', 'a case')
     return all([code == claims.get('status', code), code != claims.get('status_not', None),
                 all(expand(line, values) in lines for line in claims.get('line', [])),
+                all(near_lines(claim, lines, values) for claim in claims.get('near', [])),
                 all(expand(text, values) in said for text in claims.get('has', []) + claims.get('refused', [])),
                 all(expand(text, values) not in said for text in claims.get('lacks', [])),
                 all(re.search(expand(text, values), said, re.S) for text in claims.get('matches', [])),

@@ -12,10 +12,6 @@ C23_BRANCHES names. The probes of test --branches add it to each file, and a
 host of wasm modules includes it. The file is mapped, so a branch stays also
 after abort. A program calls it from 1 thread at a time.
 
-The calls of Windows have names of their own here, so that windows.h and io.h
-bring no name into a file with probes.
-
-C23_BRANCHES_READ_WRITE       _O_RDWR and _O_BINARY.
 c23_branches_file_t           Each file with probes has its own mapping.
 c23_branches_get_file         It maps the file once, and tries no second time.
 c23_branches_keep             It sets a byte of the file, from start on, for
@@ -68,80 +64,12 @@ chunk.
     #include <stdint.h>
     #include <stdlib.h>
 
-    #ifndef _WIN32
-        #include <fcntl.h>
-        #include <sys/mman.h>
-        #include <unistd.h>
-    #endif
-
-    #ifdef _WIN32
-
-int32_t c23_branches_open(const char *path, int32_t flags, ...)
-    __asm__("_open");
-int64_t c23_branches_get_length(int32_t fd) __asm__("_filelengthi64");
-int64_t c23_branches_get_handle(int32_t fd) __asm__("_get_osfhandle");
-int32_t c23_branches_close(int32_t fd) __asm__("_close");
-
-static constexpr int32_t C23_BRANCHES_READ_WRITE = 0x8002;
-static constexpr uint32_t C23_BRANCHES_PAGE_READ_WRITE = 4u;
-static constexpr uint32_t C23_BRANCHES_MAP_WRITE = 2u;
-
-void *c23_branches_create_mapping(void *file, void *security,
-    uint32_t protect, uint32_t size_high, uint32_t size_low,
-    const char *name) __asm__("CreateFileMappingA");
-void *c23_branches_map_view(void *mapping, uint32_t access,
-    uint32_t offset_high, uint32_t offset_low, size_t size)
-    __asm__("MapViewOfFile");
-    #endif
+    #include "system.h"
 
 typedef struct {
     atomic_uchar *all;
     size_t size;
 } c23_branches_file_t;
-
-    #ifdef _WIN32
-
-[[nodiscard]] static inline atomic_uchar *c23_branches_map(const char *path,
-    size_t *size)
-{
-    int32_t fd = c23_branches_open(path, C23_BRANCHES_READ_WRITE);
-    int64_t length = fd < 0 ? 0 : c23_branches_get_length(fd);
-    void *mapping = nullptr;
-
-    assert(size != nullptr);
-    if (length > 0)
-        mapping = c23_branches_create_mapping(
-            (void *)c23_branches_get_handle(fd), nullptr,
-            C23_BRANCHES_PAGE_READ_WRITE, 0u, 0u, nullptr);
-    if (fd >= 0)
-        (void)c23_branches_close(fd);
-    *size = length > 0 ? (size_t)length : 0;
-    if (!mapping)
-        return (nullptr);
-    return ((atomic_uchar *)c23_branches_map_view(mapping,
-        C23_BRANCHES_MAP_WRITE, 0u, 0u, 0));
-}
-
-    #else
-
-[[nodiscard]] static inline atomic_uchar *c23_branches_map(const char *path,
-    size_t *size)
-{
-    int32_t fd = open(path, O_RDWR);
-    off_t length = fd < 0 ? 0 : lseek(fd, 0, SEEK_END);
-    void *all = MAP_FAILED;
-
-    assert(size != nullptr);
-    if (length > 0)
-        all = mmap(nullptr, (size_t)length, PROT_READ | PROT_WRITE,
-            MAP_SHARED, fd, 0);
-    if (fd >= 0)
-        close(fd);
-    *size = length > 0 ? (size_t)length : 0;
-    return (all == MAP_FAILED ? nullptr : (atomic_uchar *)all);
-}
-
-    #endif
 
 [[nodiscard]]
 static inline const c23_branches_file_t *c23_branches_get_file(void)
@@ -154,7 +82,7 @@ static inline const c23_branches_file_t *c23_branches_get_file(void)
     if (tried || !path)
         return (&file);
     tried = true;
-    file.all = c23_branches_map(path, &file.size);
+    file.all = c23_system_map(path, &file.size);
     if (!file.all)
         file.size = 0;
     return (&file);

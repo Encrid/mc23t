@@ -38,6 +38,7 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `--set <name>=<value>` | Changes a variable for this run. |
 | `--sanitize` | Builds with the pinned LLVM and its sanitizers of memory and behavior. Only on Linux: `docs/languages.md`. |
 | `--llvm` | Gets LLVM too. For `fetch`. |
+| `--tests` | Also gets the driver that runs the shaders of the cases, if the project has shaders. For `fetch`. |
 | `--commits <range>` | Checks the messages of these commits. For `check`. |
 | `--remote` | Checks the settings on GitHub. For `check`. |
 
@@ -91,6 +92,7 @@ A library of x86_64 Windows takes the functions of memory from `ntdll.dll`. The 
 
 A program of Slang is 1 file of SPIR-V for Vulkan 1.4, with the names of its entry points. A change of a module builds each shader again that imports it, also through other modules.
 slangc checks its SPIR-V before it optimizes. So the build gives the final file to the validator of the same archive, and stops if the validator is not there.
+Only `test --branches` builds a shader with counters. Each other run takes the file that ships, byte for byte.
 
 ### Floating point
 
@@ -137,6 +139,10 @@ Each archive has a pinned digest, so an address or a mirror cannot give other by
 A download goes on after a stop with the bytes that it has.
 A project gets only the compilers of the languages that it uses. No tool uses a compiler of the machine.
 
+`test` gets the driver that runs a shader, the first time that a chosen case needs it. The driver comes from Mesa and runs on the processor, so no machine needs a graphics card.
+The licenses of the driver and of its libraries are beside them in the store. Nothing of it goes into a package.
+MSYS2, the maker for Windows on ARM64, removes a version from its server 1.75 years after the next one. Then `fetch` says so, and [pins.lavapipe] needs a newer version.
+
 ## The store
 
 The store is 1 folder that all projects of the machine share. It is `.my_toolchain`, beside the folder of the clone.
@@ -146,6 +152,7 @@ The store is 1 folder that all projects of the machine share. It is `.my_toolcha
 | `commits/<commit>` | The tools of 1 commit. The hash of the commit proves each file, and no run changes one. |
 | `archives` | What `fetch` downloads. |
 | `zig`, `dotnet`, `slangc`, `llvm` | The compilers, 1 folder for each version. |
+| `lavapipe` | The driver that runs a shader, with its licenses. |
 | `zig-cache` | What zig builds for all projects. |
 | `python` | The compiled form of the tools. |
 

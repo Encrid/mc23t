@@ -31,6 +31,7 @@ from testing.claims import NONE, UNENDED, UNMADE, judged
 from testing.table_runs import tabled
 from testing.test_files import failure_kept, failure_marked
 from testing.test_lanes import SLOTS, Seats, held_uses, lanes_of, slots_of, uses_of
+from testing.test_pins import with_pins
 from testing.true_variants import TrueVariants, is_alone
 
 TRUE = 'the true variants that passed'
@@ -75,7 +76,7 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
     jobs = [[(group, index, case, concurrent.futures.Future()) for index, case in enumerate(cases)]
             for group, cases in groups]
     times, trues = Times(values, broken), TrueVariants(values, outputs)
-    values = dict(values, **{TRUE: trues})
+    values = dict(with_pins(config, values, groups), **{TRUE: trues})
     slots, seats, stop, room = slots_of(config), Seats(workers), threading.Event(), Room(floor_of(config))
     lanes = lanes_of(jobs, uses, times.known, slots)
     SLOTS.update(free=seats, count=workers)

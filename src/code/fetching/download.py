@@ -5,6 +5,7 @@
 it only after a check of its digest. The length of a digest tells if it is a
 sha256 or a sha512.
 
+GONE            The server knows no such file. A maker removes old versions.
 shared_archive  A download that stopped goes on from its bytes. If the digest
                 is then wrong, it starts again from byte 0, 1 time, since the
                 old bytes can be the fault.
@@ -30,6 +31,8 @@ from core.machine import SYSTEM
 from core.report import die
 
 MIRRORS = 'zig-mirrors.txt'
+GONE = (404, 410)
+REMOVED = '. It has probably removed this version, so state a newer one and its digest'
 
 
 def lock_file(lock):
@@ -39,6 +42,13 @@ def lock_file(lock):
 
 def archive_folder(fetch):
     return store_folder() / fetch['archives']
+
+
+def continued(url, part, had, timeout):
+    try:
+        return downloaded(url, part, had, timeout)
+    except urllib.error.HTTPError as error:
+        die('%s: the server answers %d%s' % (url, error.code, REMOVED if error.code in GONE else ''))
 
 
 def shared_archive(url, digest, folder, fetch, mirrors=None):
@@ -57,7 +67,7 @@ def shared_archive(url, digest, folder, fetch, mirrors=None):
         while not path.is_file():
             had = size_of(part)
             print('downloading %s from byte %d' % (path.name, had), file=sys.stderr, flush=True)
-            if not downloaded(url, part, had, fetch['timeout']):
+            if not continued(url, part, had, fetch['timeout']):
                 now = size_of(part)
                 if now == had:
                     die('%s stops at %d bytes: run fetch again' % (path.name, now))

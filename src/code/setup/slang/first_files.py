@@ -1,18 +1,29 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""first_files has the first shader of a new project, and its case.
+"""first_files has the first shader of a new project, and its cases.
 
-CASE  No machine of the tests must have a GPU, so the case runs no shader. It
-      claims the entry point and the places of the resources in the built file.
+CASE  1 table runs the shader. The other case claims the entry point and the
+      places of the resources, which the program that loads the file needs.
 """
 SOURCE = 'src/main.slang'
-RUN = ('{python}', '{toolchain}/building/slang/shader_interface.py', '{out}/{name}.spv')
+RUN = ('{slang_run}', 'compute', '{out}/{name}.spv', 'double_values', '1x1x1')
 CASE = '''code = ["{source}"]
 
 [[case]]
-name = "the shader gives its entry point and its buffer to the program that loads it"
+name = "double_values"
 run = [{run}]
+kind = "whole"
+catches = "a value of the group that the shader leaves out"
+claims = {{ status = 0 }}
+rows = [
+    {{ name = "each value of a group is doubled", in = "values 1 2 3 4 5 6 7 8", \
+claims = {{ line = ["values 2 4 6 8 10 12 14 16"] }}, false = "values 1 2 3 4 5 6 7 9" }},
+]
+
+[[case]]
+name = "the shader gives its entry point and its buffer to the program that loads it"
+run = ["{{python}}", "{{toolchain}}/building/slang/shader_interface.py", "{{out}}/{name}.spv"]
 process = "status"
 kind = "wire"
 claims = {{ status = 0, line = ["entry double_values GLCompute 8 1 1", "set 0 binding 0 values"] }}

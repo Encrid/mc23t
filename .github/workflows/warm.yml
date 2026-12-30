@@ -82,7 +82,7 @@ jobs:
           key: archives-all-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/**') }}
           restore-keys: archives-all-${{ runner.os }}-${{ runner.arch }}-
       - name: Fetch
-        run: python project.py fetch
+        run: python project.py fetch --tests
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         if: steps.archives.outputs.cache-hit != 'true'
         with:

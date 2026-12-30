@@ -24,13 +24,12 @@ from core.report import report
 from syntax.c.code_model import join_models, line_in, model_of
 from syntax.c.expressions import (LOOPS, body_of, called, is_open, moving, names_used, settings_of, stepped, uncast,
                                   walk)
-from syntax.c.memory_paths import TAKES, Memory
+from syntax.c.memory_paths import NOTHING, TAKES, Memory
 
 READS = ((CODE,), ('c',))
 LEADING = ('DeclStmt', 'BinaryOperator', 'UnaryOperator', 'CompoundAssignOperator', 'NullStmt')
 COUNTS = ('count', 'len', 'length', 'size', 'max', 'most')
 STOPS = ('ReturnStmt', 'BreakStmt', 'GotoStmt')
-NOTHING = ('CXXNullPtrLiteralExpr', 'GNUNullExpr', 'IntegerLiteral')
 
 
 def loops_in(node):

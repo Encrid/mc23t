@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """fetch gets zig, the tools that each language of the project needs, and the
 sources of the project. With --llvm it gets LLVM too, for clang_tidy and for
---sanitize.
+--sanitize. With --tests it gets what the cases of a language need, so the
+cache of the CI holds it.
 
 language_values  What a build must know about the tools of each language.
 sources          The stamp of a source has the sha256 of the archive and of
@@ -54,7 +55,7 @@ def sources(config, values, fetching):
 
 
 def main():
-    args = arguments(toolchain='--toolchain', llvm='--llvm')
+    args = arguments(toolchain='--toolchain', llvm='--llvm', tests='--tests')
     config = config_of(args.root, args.toolchain)
     home = this_target(config['targets']) or die('fetch runs on a machine of a target')
     if args.llvm:
@@ -62,7 +63,8 @@ def main():
     zig = fetch_pin(config, 'zig', home).as_posix()
     print(zig)
     for language in sorted(languages_in(args.root)):
-        for name in LANGUAGES[language].get('fetch', []):
+        row = LANGUAGES[language]
+        for name in row.get('fetch', []) + row.get('tests', []) * args.tests:
             fetch_pin(config, name, home)
     for one in config['targets'] if args.llvm else []:
         sources(config, variables(config, args, one, zig), True)

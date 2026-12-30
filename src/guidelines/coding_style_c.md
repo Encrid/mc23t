@@ -393,5 +393,7 @@ A program checks each rule or part of a rule that it can decide. A person checks
 | A1 | A parameter that points to a number. | The other pointers. | The check of the variables of `clang-tidy` is only for C++. |
 | A3 | The atomics of the file. | An atomic field of a type of another file. | The check reads one file. |
 | A4 | `__builtin_`, attributes, `__attribute__` and `__declspec`. | Other extensions. | `-pedantic-errors` refuses most of them. |
-| A6 | The rules of `code.md` on the types, the loops and the blocks. | A number that is a flag, a size of a table from a parameter, and a call that an own function makes for each row. | They need the meaning of the code. |
+| A6 | The rules of `code.md` on the types, the loops and the blocks. | A number that is a flag, and a call that an own function makes for each row. | They need the meaning of the code. |
+| A6 | A table that grows to its count and a number. | A new size that comes as a parameter. | The check does not know what the caller gives. |
+| A6 | A block that a function frees or keeps in an object. | A block that the check loses, for example since a library frees it. | `test --leaks` finds a block that nobody frees. |
 | H1 | The items of a header. | The includes. | Only a person knows the need of an include. |

@@ -62,6 +62,49 @@ x86_64-linux-gnu = { host = "linux-x86_64-glibc-2.28", format = "tar.gz", digest
 aarch64-linux-gnu = { host = "linux-aarch64-glibc-2.28", format = "tar.gz", digest = "fd9cd662183037efcd58c477d2d72c946c9063faaff35d5f06c6ab8acb7a39ee" }
 aarch64-windows-gnu = { host = "windows-aarch64", format = "zip", digest = "0f4e74481824491232c5c58b7c73a88893436747ff17436f89f7772686bea05c" }
 
+[pins.lavapipe]
+title = "the Vulkan driver of Mesa that runs a shader on the processor"
+file = "**/*vulkan_lvp.*"
+version = "26.2"
+folder = "lavapipe/{version}"
+
+[pins.lavapipe.archives]
+x86_64-windows-gnu = [
+    { url = "https://github.com/JuliaBinaryWrappers/CompilerSupportLibraries_jll.jl/releases/download/CompilerSupportLibraries-v1.4.1/CompilerSupportLibraries.v1.4.1.x86_64-w64-mingw32-libgfortran5.tar.gz", digest = "132945a3e82c81aecdf68456cd2296a135a869d8fdd8c8730351416215f9faca", keep = ["libwinpthread-1.dll", "licenses/*"], license = "share/licenses/CompilerSupportLibraries/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zlib_jll.jl/releases/download/Zlib-v1.4.3/Zlib.v1.4.3.x86_64-w64-mingw32.tar.gz", digest = "39eeb90cb39d7069e6c5808142be6144f4b6679c5bbd3edf7d5fa67fa4a967e6", keep = ["libz.dll", "licenses/*", "doc/zlib/zlib/LICENSE"], license = "share/licenses/Zlib/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zstd_jll.jl/releases/download/Zstd-v1.6.0%2B1/Zstd.v1.6.0.x86_64-linux-gnu.tar.gz", digest = "63ffcb400df48ca13ab85a8f85193b50bd056a3f7d8b6c6b2c9f14555ad25b6c", keep = ["licenses/*"], license = "share/licenses/Zstd/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zstd_jll.jl/releases/download/Zstd-v1.6.0%2B1/Zstd.v1.6.0.x86_64-w64-mingw32.tar.gz", digest = "c8d68aa4b9e68cb908732d01c8fc5ea6f02c812f125cd9eac9a08882f6b1ba56", keep = ["libzstd-1.dll", "licenses/*"], license = "share/licenses/Zstd/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Lavapipe_headless_jll.jl/releases/download/Lavapipe_headless-v26.2.2%2B0/Lavapipe_headless.v26.2.2.x86_64-w64-mingw32-cxx11.tar.gz", digest = "ed439108b6b3e7c9a61b94e5141abc6d6f57727864fa5fe1e1dcd547f39ef024", keep = ["vulkan_lvp.dll", "licenses/*"], license = "share/licenses/Lavapipe_headless/**/*" },
+]
+x86_64-linux-gnu = [
+    { url = "https://github.com/JuliaBinaryWrappers/CompilerSupportLibraries_jll.jl/releases/download/CompilerSupportLibraries-v1.4.1/CompilerSupportLibraries.v1.4.1.x86_64-linux-gnu-libgfortran5.tar.gz", digest = "f5ebef1d4e14bf2049897299ec15c9541a1a834f038a2ebe92ed93e5029ed708", keep = ["libgcc_s.so.1", "libstdc++.so.6*", "licenses/*"], license = "share/licenses/CompilerSupportLibraries/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zlib_jll.jl/releases/download/Zlib-v1.4.3/Zlib.v1.4.3.x86_64-linux-gnu.tar.gz", digest = "de153337e773cade87ab993e2ffc0af13ce06da8975f0553636e7bffde2432b2", keep = ["libz.so.1*", "licenses/*", "doc/zlib/zlib/LICENSE"], license = "share/licenses/Zlib/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zstd_jll.jl/releases/download/Zstd-v1.6.0%2B1/Zstd.v1.6.0.x86_64-linux-gnu.tar.gz", digest = "63ffcb400df48ca13ab85a8f85193b50bd056a3f7d8b6c6b2c9f14555ad25b6c", keep = ["libzstd.so.1*", "licenses/*"], license = "share/licenses/Zstd/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/libdrm_jll.jl/releases/download/libdrm-v2.4.134%2B0/libdrm.v2.4.134.x86_64-linux-gnu.tar.gz", digest = "670c556b518daf36a19eca739b16daec3268e252884767ac4cf09041a9698c97", keep = ["libdrm.so.2*", "licenses/*"], license = "share/licenses/libdrm/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Lavapipe_headless_jll.jl/releases/download/Lavapipe_headless-v26.2.2%2B0/Lavapipe_headless.v26.2.2.x86_64-linux-gnu-cxx11.tar.gz", digest = "1e3806a61ad20b88d1a5358f834e4fd39d44415eda49c1b8444c86bd71dbc44f", keep = ["libvulkan_lvp.so", "licenses/*"], license = "share/licenses/Lavapipe_headless/**/*" },
+]
+aarch64-linux-gnu = [
+    { url = "https://github.com/JuliaBinaryWrappers/CompilerSupportLibraries_jll.jl/releases/download/CompilerSupportLibraries-v1.4.1/CompilerSupportLibraries.v1.4.1.aarch64-linux-gnu-libgfortran5.tar.gz", digest = "9421ed3b168e64c6988e9f89a0959e8c38f47556e6966ed159787776fe473272", keep = ["libgcc_s.so.1", "libstdc++.so.6*", "licenses/*"], license = "share/licenses/CompilerSupportLibraries/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zlib_jll.jl/releases/download/Zlib-v1.4.3/Zlib.v1.4.3.aarch64-linux-gnu.tar.gz", digest = "47c68869e4ea66405a8151c11ff53943b9affa7d8e4028e0f50a6033435ef8d9", keep = ["libz.so.1*", "licenses/*", "doc/zlib/zlib/LICENSE"], license = "share/licenses/Zlib/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zstd_jll.jl/releases/download/Zstd-v1.6.0%2B1/Zstd.v1.6.0.aarch64-linux-gnu.tar.gz", digest = "4d9206874b78706f1df88e316595231a71b903bd765dabf127f4d0d57a39a2bc", keep = ["libzstd.so.1*", "licenses/*"], license = "share/licenses/Zstd/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/libdrm_jll.jl/releases/download/libdrm-v2.4.134%2B0/libdrm.v2.4.134.aarch64-linux-gnu.tar.gz", digest = "fe4dc53803e7e60d9d476bbbc266d0b946acf9023534d5b4488f2eb69ff56303", keep = ["libdrm.so.2*", "licenses/*"], license = "share/licenses/libdrm/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Lavapipe_headless_jll.jl/releases/download/Lavapipe_headless-v26.2.2%2B0/Lavapipe_headless.v26.2.2.aarch64-linux-gnu-cxx11.tar.gz", digest = "e853cb6431485ee325e7ed1065984d171712085258862a88cac7822553525fbf", keep = ["libvulkan_lvp.so", "licenses/*"], license = "share/licenses/Lavapipe_headless/**/*" },
+]
+aarch64-windows-gnu = [
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-zlib-1.4-4-any.pkg.tar.zst", digest = "053fb01d035f9150bfe126b80a754c2a420b91d69c70198185710a8b2fe40eb5", keep = ["bin/zlib1.dll", "share/licenses/*"], license = "clangarm64/share/licenses/zlib/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-zstd-1.6.0-1-any.pkg.tar.zst", digest = "ea0dca3f10de809a7823f23a2ab1b0528dff531f8747558104584761c05952ef", keep = ["bin/libzstd.dll", "share/licenses/*"], license = "clangarm64/share/licenses/zstd/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libc%2B%2B-23.1.4-2-any.pkg.tar.zst", digest = "10e17548203e67f9cf773ee5d6937e6227dd9016cf79573e9f37f9daa7164882", keep = ["bin/libc++.dll", "share/licenses/*"], license = "clangarm64/share/licenses/libc++/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libffi-3.8.3-1-any.pkg.tar.zst", digest = "4bb625dee2d6eda22d95caaa3da3fe1c751438d1907625d27f4d6d948b60aa0a", keep = ["bin/libffi-8.dll", "share/licenses/*"], license = "clangarm64/share/licenses/libffi/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libiconv-1.19.1-1-any.pkg.tar.zst", digest = "71091b7681d3e94820422793a8c23b612d52b1a858615d95acbb389cd3dd7206", keep = ["bin/libiconv-2.dll", "share/licenses/*"], license = "clangarm64/share/licenses/libiconv/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-gettext-runtime-1.0-2-any.pkg.tar.zst", digest = "19d0d858cf85c17780ef9f3ec318142d85c4e858bd88e63e4bb27b5eb07207c8", keep = ["bin/libintl-8.dll", "share/licenses/*"], license = "clangarm64/share/licenses/gettext-runtime/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libtre-0.9.0-2-any.pkg.tar.zst", digest = "ced17adfcbeb9c13daa4f91ad43b5569e715a3ee68c970bb1a5565d464a79bf9", keep = ["bin/libtre-5.dll", "share/licenses/*"], license = "clangarm64/share/licenses/libtre/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libsystre-1.0.2-3-any.pkg.tar.zst", digest = "732f53a5976ab9a6f33c1087e449d84f6f244dbf9c656c2ebfb5617dcb2e1832", keep = ["bin/libsystre-0.dll", "share/licenses/*"], license = "clangarm64/share/licenses/libsystre/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libxml2-2.15.4-3-any.pkg.tar.zst", digest = "e9834f865456b02022614f412c25aa998895ea241ff5977a609c260c5920fe94", keep = ["bin/libxml2-16.dll", "share/licenses/*"], license = "clangarm64/share/licenses/libxml2/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-llvm-libs-22.1.8-3-any.pkg.tar.zst", digest = "5f0ed83afa545bafe63c17622676731acdf5a204021bbb4bf5251561af41c251", keep = ["bin/libLLVM-22.dll", "share/licenses/*"], license = "clangarm64/share/licenses/llvm-libs/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-spirv-tools-3%7E1.4.357.0-1-any.pkg.tar.zst", digest = "b6e28c57dbd77bf67029137450f72fb40a1c178cfd2c8b5a5df845e74c0d347d", keep = ["bin/libSPIRV-Tools.dll", "share/licenses/*"], license = "clangarm64/share/licenses/spirv-tools/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-mesa-26.2.3-1-any.pkg.tar.zst", digest = "c094254ff1874909216ee59f93429f2a7cb41768a989f989ee00fb8390ff4e80", keep = ["bin/vulkan_lvp.dll", "share/licenses/*"], license = "clangarm64/share/licenses/mesa/**/*" },
+]
+
 [branches]
 work = "dev"
 release = "main"
@@ -115,6 +158,7 @@ undefined = ["-fsanitize=undefined", "-fno-sanitize=vptr", "-fno-sanitize=functi
 
 slang = ["-target", "spirv", "-profile", "spirv_1_6", "-std", "2026", "-warnings-as-errors", "all", "-Wall", "-Wextra", "-Wpedantic", "-restrictive-capability-check", "-fvk-use-entrypoint-name", "-validate-with-downstream-compiler", "-diagnostic-color", "never"]
 slang_optimize = ["-O2", "-g0"]
+slang_run = ["{python}", "{toolchain}/commands.py", "run_shader", "{lavapipe}"]
 
 csharp = ["-nologo", "-utf8output", "-noconfig", "-nostdlib+", "-langversion:15.0", "-nullable:enable", "-warn:9999", "-warnaserror+", "-nowarn:CS1701,CS1702", "-deterministic+"]
 csharp_optimize = ["-optimize+", "-debug-"]
@@ -246,9 +290,11 @@ title = "Slang"
 endings = [".slang"]
 comment = "block"
 fetch = ["slangc"]
+tests = ["lavapipe"]
 searches = ["-I"]
 imports = true
-lacks = ["changed_copy"]
+lacks = ["hold"]
+nothing = { leaks = "a shader takes no resource that it must free", fail = "a shader calls nothing that can fail" }
 
 [languages.webassembly]
 title = "the text of WebAssembly"
@@ -341,7 +387,8 @@ steps = [
 
 [kinds.program.slang]
 output = "{name}.spv"
-each = { run = ["{python}", "{toolchain}/building/slang/compile_shader.py", "{slangc}", "{slang}", "{slang_optimize}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-o", "{object}", "-depfile", "{deps}"] }
+probed = ["--counted", "{tree}/shader_flags.txt"]
+each = { run = ["{python}", "{toolchain}/commands.py", "compile_shader", "{probed}", "{slangc}", "{slang}", "{slang_optimize}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-o", "{object}", "-depfile", "{deps}"] }
 steps = [
     { run = ["{python}", "{toolchain}/building/slang/shader_output.py", "{slang_validator}", "{output}", "{objects}"] },
 ]

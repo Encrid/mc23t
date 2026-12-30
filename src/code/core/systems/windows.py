@@ -19,6 +19,8 @@ hold_children Puts the tool itself into a job. If a person kills the tool,
 
 link_folder   A junction, since a link needs a right that a user can lack.
 let_delete    Windows deletes no file that is read only.
+plain_archive The tar of Windows 11 reads zstd. It writes the same files into a
+              tar with no compression, since no Python before 3.14 can read it.
 rename_file   Changes a file in 1 step, also while a program holds it open.
 """
 import _winapi
@@ -28,6 +30,7 @@ import errno
 import msvcrt
 import os
 import stat
+import subprocess
 import winreg
 from ctypes import wintypes
 
@@ -146,6 +149,13 @@ def link_folder(source, place):
 
 def unlink_folder(place):
     os.rmdir(place)
+
+
+def plain_archive(archive, plain):
+    tar = os.path.join(os.environ.get('SYSTEMROOT', ''), 'System32', 'tar.exe')
+    done = subprocess.run([tar, '-cf', str(plain), '@' + str(archive)], capture_output=True, text=True)
+    if done.returncode:
+        die('%s does not read %s: %s' % (tar, archive.name, done.stderr.strip()))
 
 
 def let_delete(path):

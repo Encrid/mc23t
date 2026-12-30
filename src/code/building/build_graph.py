@@ -7,7 +7,8 @@ do not wait for each other at the same time.
 
 own_modules     The files of the tools that a step reads. Each is an input of
                 the step, so a change of a tool runs the step again.
-compile_steps   A tool of ours that starts the compiler is an input too.
+modules_run     A tool of ours that a step starts, by its file or by its name,
+                is an input too, with each module that it reads.
 runtime_files   The sources that the toolchain gives a binary, and each header
                 beside them. They are compiled in the step that links.
 named_files     The files that a step names, and the files of Python that they
@@ -46,7 +47,7 @@ from core.tool_commands import compiler_env, run
 from core.variables import NAME, expand, expanded
 from syntax.python.imports import reached_modules
 
-STAGE = 'stage'
+STAGE, COMMANDS = 'stage', SOURCE / 'commands.py'
 
 
 def compile_steps(kind_name, kind, mine, inputs, index, values, root, memo):
@@ -59,9 +60,19 @@ def compile_steps(kind_name, kind, mine, inputs, index, values, root, memo):
         steps.append({'name': 'c%d_%d' % (index, number), 'program': argv[0], 'cwd': root.as_posix(),
                       'args': [marked(item, source, names[number]) for item in argv[1:]]
                       + [arg('input', path) for path in files_beside(mine, [source], include, memo)]
-                      + [arg('input', item) for item in argv[1:] if item.endswith('.py')]})
+                      + [arg('input', module) for module in modules_run(argv[1:])]})
         objects.append('c%d_%d' % (index, number))
     return steps, [arg('list', ' '.join(objects))] if objects else []
+
+
+def modules_run(items):
+    found = []
+    for item, after in zip(items, [*items[1:], '']):
+        if Path(item) == COMMANDS:
+            found += reached_modules(next(SOURCE.rglob(after + '.py')).as_posix(), SOURCE)
+        if item.endswith('.py'):
+            found += reached_modules(item)
+    return list(dict.fromkeys(found))
 
 
 def own_modules():
@@ -126,7 +137,7 @@ def artifact_step(plan, index, makers, values, staging, memo):
     links = links_of(mine, makers)
     inputs = makers_of(artifact, mine, makers, index)
     steps, objects = compile_steps(artifact['kind'], kind, mine, inputs, index, values, root, memo)
-    args = [arg('file', (SOURCE / 'commands.py').as_posix()), arg('text', 'build'), arg('text', '--one'),
+    args = [arg('file', COMMANDS.as_posix()), arg('text', 'build'), arg('text', '--one'),
             arg('file', spec.resolve().as_posix())]
     args += [arg('input', module) for module in own_modules()]
     args += objects

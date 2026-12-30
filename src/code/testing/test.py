@@ -35,6 +35,7 @@ from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_of, mask
 from testing.claims import refusal_of
 from testing.test_files import cleared
 from testing.test_lanes import workers_of
+from testing.test_pins import with_pins
 from testing.test_runner import report_possible, test
 
 
@@ -75,6 +76,7 @@ def measured(args):
     phases = Phases('branches and leaks' if args.branches and args.leaks else 'leaks' if args.leaks else 'branches')
     config, values, written, outputs, groups = measured_tree(args, phases)
     if args.branches:
+        changed_copies.places_settled(values, 'branches', written)
         hits = Path(values['out']) / 'hits.bin'
         hits.write_bytes(bytes(branch_places.parts(written['probes'])[1]))
         os.environ['C23_BRANCHES'] = str(hits)
@@ -89,6 +91,8 @@ def measured(args):
     failures = [failure for failure in map(failure_of, reports) if failure]
     phases.done('the report')
     unread = changed_copies.unread_said(written['unread']) if written['unread'] else ''
+    for line in written['nothing']:
+        print(line)
     if failures:
         die('; '.join(failures + [unread] * bool(unread)))
     if unread:
@@ -178,7 +182,7 @@ def failing_of(args, config, values, groups, both=False):
         config, values, 'fail'), (config, values), uses=sweeps)
     if sweeps:
         values[LEFT] = sorted({*values.get(LEFT, []), *unbuilt(config, values, needed_only(config, values, sweeps))})
-    return mine, outputs
+    return mine if args.built else with_pins(config, mine, groups), outputs
 
 
 def given(args):

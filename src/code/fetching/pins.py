@@ -10,12 +10,15 @@ pin_found  The folder counts only if its stamp and its file are right.
 pinned     Stops if the tool is not there.
 missing    A maker can have no archive for a machine. So what needs the tool
            cannot run there, and each command says it in the same words.
+packs_of   The archives of a pin for 1 target. A target can state a list of
+           them, if a tool comes from several makers. All go into 1 folder.
+licensed   A pin that states license files must have them in the folder.
 """
 from core.report import die
 from core.settings import pinned_folder, tools_table
 from core.variables import this_target
 from fetching.download import mirrors_of
-from fetching.unpack import STAMP, made_whole, one_run
+from fetching.unpack import STAMP, Pack, made_whole, one_run, digests_of
 
 FILLS = ('host', 'format', 'archive')
 
@@ -27,12 +30,23 @@ def missing(config, name, home):
     return None
 
 
+def packs_of(config, name, home):
+    pin = config['pins'][name]
+    rows, found = pin.get('archives', {home: pin})[home], []
+    for row in rows if isinstance(rows, list) else [rows]:
+        url = row.get('url', pin.get('url')).format(version=pin['version'],
+                                                    **{key: value for key, value in row.items() if key in FILLS})
+        mirrors = (lambda: mirrors_of(pin, config['fetch'], url.rsplit('/', 1)[1])) if 'mirrors' in pin else None
+        found.append(Pack(url, row['digest'], row.get('keep', pin.get('keep')), mirrors))
+    return found
+
+
 def pin_found(config, name):
     pin, targets = config['pins'][name], tools_table()['targets']
     folder, home = pinned_folder(pin), this_target(targets)
-    digests = [archive['digest'] for archive in pin.get('archives', {'': pin}).values()]
+    stamps = [digests_of(packs_of(config, name, one)) for one in pin.get('archives', {'': pin})]
     stamp = folder / STAMP
-    if not stamp.is_file() or stamp.read_text(encoding='utf-8') not in digests:
+    if not stamp.is_file() or stamp.read_text(encoding='utf-8') not in stamps:
         return None
     file = pin['file'].format(exe=targets[home]['exe'] if home else '')
     return next((path for path in sorted(folder.glob(file)) if path.is_file()), None)
@@ -52,11 +66,16 @@ def fetch_pin(config, name, home):
         return pin_found(config, name)
     if missing(config, name, home):
         die(missing(config, name, home))
-    archive = pin.get('archives', {home: pin})[home]
-    url = pin['url'].format(version=pin['version'], **{key: value for key, value in archive.items() if key in FILLS})
+    packs = packs_of(config, name, home)
     with one_run(folder):
         if not pin_found(config, name):
-            made_whole(url, archive['digest'], folder, config['fetch'], lambda: pin_found(config, name),
-                       pin.get('keep'), (lambda: mirrors_of(pin, config['fetch'], url.rsplit('/', 1)[1]))
-                       if 'mirrors' in pin else None)
-    return pin_found(config, name) or die('the archive %s has no %s' % (url, pin['file']))
+            made_whole(packs, folder, config['fetch'], lambda: pin_found(config, name))
+    licensed(pin, home, folder)
+    return pin_found(config, name) or die('the archive %s has no %s' % (packs[-1].url, pin['file']))
+
+
+def licensed(pin, home, folder):
+    rows = pin.get('archives', {home: pin})[home]
+    for row in rows if isinstance(rows, list) else []:
+        if not any(path.is_file() for path in folder.glob(row['license'])):
+            die('%s: the archive %s has no license at %s' % (pin['title'], row['url'], row['license']))

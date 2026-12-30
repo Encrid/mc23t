@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """memory_paths follows the addresses of a project through its functions.
 
-TAKES     The functions of C that give a new block.
+TAKES     The functions of the C libraries that give a new block. realpath
+          gives one only if the call lends it no block.
 is_new    If a value is a new block, also when a function of ours gives it.
 callers   Each call of a function, with the function that holds the call.
 by_pointer
@@ -26,14 +27,21 @@ import functools
 from syntax.c.code_model import callees, record_of
 from syntax.c.expressions import called, field_of, place, settings_of, uncast, values, walk
 
-TAKES = ('malloc', 'calloc', 'aligned_alloc', 'strdup', '_strdup', 'strndup')
+TAKES = ('malloc', 'calloc', 'aligned_alloc', 'strdup', '_strdup', 'strndup', 'wcsdup', '_wcsdup', 'realpath')
 GROWS = ('realloc', '_recalloc')
+NOTHING = ('CXXNullPtrLiteralExpr', 'GNUNullExpr', 'IntegerLiteral')
+
+
+def taking_name(call):
+    name = called(call)
+    lent = name == 'realpath' and uncast(call['inner'][2])['kind'] not in NOTHING
+    return None if lent else name
 
 
 class Memory:
     def __init__(self, functions):
         self.functions, self.callee = functions, callees(functions)
-        self.calls = {one: [(called(call), call) for call in walk(one.node) if call['kind'] == 'CallExpr']
+        self.calls = {one: [(taking_name(call), call) for call in walk(one.node) if call['kind'] == 'CallExpr']
                       for one in functions}
         self.sets = {one: list(settings_of(one.node)) for one in functions}
         self.params = {one: [node['id'] for node in one.node['inner'] if node['kind'] == 'ParmVarDecl']
@@ -83,7 +91,7 @@ class Memory:
         if any(self.is_new(one, part) for other in others for at, part in enumerate(node['inner'][1:])
                if at in self.through[other]):
             return True
-        return node['kind'] == 'CallExpr' and (called(node) in TAKES + GROWS or any(
+        return node['kind'] == 'CallExpr' and (taking_name(node) in TAKES + GROWS or any(
             other in self.givers for other in others))
 
     def gives(self, one):

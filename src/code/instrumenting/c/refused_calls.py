@@ -139,22 +139,13 @@ static void c23b_fwait(long long *calls, long long at)
     (void)at;
 }
 #else
-#if defined(_WIN32)
-[[gnu::dllimport]] int __stdcall SwitchToThread(void);
-#else
-#include <sched.h>
-#endif
+#include "%(runtime)s/system.h"
 static void c23b_fwait(long long *calls, long long at)
 {
     if (!at || ++*calls != at)
         return;
-    while (c23b_fh < c23b_fn) {
-#if defined(_WIN32)
-        SwitchToThread();
-#else
-        sched_yield();
-#endif
-    }
+    while (c23b_fh < c23b_fn)
+        c23_system_give_turn();
 }
 #endif
 static void c23b_fread(void);
@@ -244,7 +235,8 @@ def layer(text, used, declared, calls, parts, path):
     loaded = loaded_calls(calls, used, source, declared) if any(name in LOADERS for name in used) else []
     every = list(used) + loaded
     block = ''.join(code_rewriter.RENAME % {'p': PREFIX, 'n': name} for name in used)
-    tail = ''.join('#pragma pop_macro("%s")\n' % name for name in used) + STATE
+    tail = ''.join('#pragma pop_macro("%s")\n' % name for name in used)
+    tail += STATE.replace('%(runtime)s', code_rewriter.RUNTIME)
     tail += ''.join(COUNT % {'n': name, 'k': len(named_results(name, calls[name]))} for name in every)
     tail += MINE % ' '.join([''] + parts + ['']) + ''.join(read_of(name, calls[name], path) for name in every) + '}\n'
     for name in loaded:

@@ -48,15 +48,7 @@ sweep_is_refused    The layer of failing_calls.py writes told=1 into the plan.
     #include <stdlib.h>
     #include <string.h>
 
-    #ifdef _WIN32
-
-int32_t sweep_put(char *text) __asm__("_putenv");
-
-    #else
-
 int32_t sweep_put(char *text) __asm__("putenv");
-
-    #endif
 
 constexpr int32_t SWEEP_PLAN = 1024;
 

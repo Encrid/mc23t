@@ -70,6 +70,7 @@ A placed file of the build is a link. A case that writes into one changes the ou
 | `{root}` | The folder of the project. |
 | `{exe}`, `{library}` | The extension of a program and of a shared library. |
 | `{csharp_run}` | The start of a program in C#: `run = ["{csharp_run}", "{out}/greet.dll"]`. |
+| `{slang_run}` | The start of a shader: *Shaders*. |
 | `{port}` | A free port, a new one for each case. |
 | `{seeds}` | The file of the seeds. |
 
@@ -77,7 +78,50 @@ The other variables of `docs/settings.md` are there too.
 
 ## Shaders
 
-A test runs no shader, since a machine of the tests can have no GPU. A case claims what the built file needs from the program that loads it:
+`{slang_run}` runs the built file of a shader on the processor, with the pinned driver. So each machine gives the same result, and no test needs a graphics card.
+
+```toml
+[[case]]
+name = "a blur"
+run = ["{slang_run}", "compute", "{out}/blur.spv", "blur_rows", "1x1x1"]
+kind = "whole"
+catches = "a weight that is not right"
+claims = { status = 0 }
+rows = [
+    { name = "a blur spreads 1 light pixel", in = "settings.width 3; pixels 0 9 0; blurred 0*3", claims = { line = ["blurred 3 3 3"] }, false = "settings.width 3; pixels 0 8 0; blurred 0*3" },
+]
+```
+
+The command has 1 pass or more, and they run one after the other. 2 passes that use 1 name use the same buffer or picture.
+
+| Words | The pass |
+| --- | --- |
+| `compute <file> <entry> <x>x<y>x<z>` | Runs so many groups. |
+| `draw <file> <vertex> <file> <fragment> <count> <width>x<height>` | Draws so many vertices, as a list of triangles, into a picture of this size. |
+
+`--with "<inputs>"` gives the inputs of all rows, and `in` of a row adds its own. A `;` stands between 2 inputs. The name is the one of the code.
+
+| Input | How to write it |
+| --- | --- |
+| A buffer, a constant or an attribute of a vertex | `pixels 0 9 0`. `0*8` is 8 times 0. `settings.width 3` gives 1 member. |
+| A picture | `image 2x1 1 0 0 1 0 1 0 1`: its size, then the numbers of each pixel. |
+| A sampler | `smooth linear clamp`, or `nearest` and `repeat`. |
+| A picture with its sampler | `image 1x1 linear clamp 1 0 0 1`. |
+
+The output has a line for each buffer that the shader can write. A picture has a line for each pixel: its name, its place and its numbers. The colors of `draw` are `target0`, `target1` and so on.
+The first line names the driver. An input that is missing or not used ends the row with `status 2`, since it proves nothing.
+
+A rule has 1 pass more at each end, and `--seeds {seeds}`. The first pass makes the inputs from the buffer `seed`, which has 2 numbers for 1 seed.
+The last pass compares, and writes into the buffer `fault`. A number that is not 0 breaks the rule, and `{slang_run}` writes the lines of *Rules*.
+
+The driver cannot show each fault of a shader:
+
+- slangc refuses a fixed index outside of an array. An index that the shader computes takes the last element here, and any value on a graphics card.
+- A wave has 4 lanes on each machine. A graphics card can have more, so write no shader that needs a fixed count.
+- A shader that never ends stops at the time of `[test] timeout`.
+- A shader that needs what the driver does not have fails with the name of it.
+
+A second case claims what the built file needs from the program that loads it:
 
 ```toml
 [[case]]
@@ -94,6 +138,7 @@ false = { run = ["{python}", "{toolchain}/building/slang/shader_interface.py", "
 | --- | --- |
 | `status`, `status_not` | the command ends with this status, or with another one. |
 | `line` | each text is a full line of the output. |
+| `near` | a line has these words, and its numbers can differ by a stated tolerance. |
 | `has`, `lacks` | the output holds each text, or none of them. |
 | `matches`, `matches_not` | each pattern is in the output, or none of them. A `.` matches a line end too. |
 | `order` | the texts are lines of the output, in this order. |
@@ -103,6 +148,10 @@ false = { run = ["{python}", "{toolchain}/building/slang/shader_interface.py", "
 | `refused` | the output refuses something with each of these texts. |
 
 The output is what the command writes to its output and to its errors.
+
+A `near` claim states 1 tolerance, `absolute` or `relative`: `near = [{ line = "totals 0.1 0.3", relative = 1e-6 }]`. There is no default, since each formula has its own.
+Only a number that has a point or an exponent can differ. So write `1.0` for a result near 1, and `1` for a count.
+
 If a program cannot make a claim on a target, it writes `<name>: not claimed: <reason>`. `test` shows this line, also when the case passes.
 
 A refusal is a line that tells of a crash, a failed assertion, a sanitizer or an error of the project: `[test] refusal`.

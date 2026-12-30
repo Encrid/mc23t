@@ -22,6 +22,7 @@ from core.report import die, known, report
 from core.variables import expand
 from instrumenting import call_results, failing_calls
 from testing import process_signals
+from testing.near_numbers import near_checked
 
 NEEDS = ('llvm', 'sanitize')
 PROCESS = ('status', 'signal', 'helper', 'command', 'state', 'script')
@@ -88,6 +89,7 @@ def rowed(case, path):
             die('%s: a row of the table %s has no key %s' % (path, case['name'], missing[0]))
         if not known(row['claims'], 'claim of a row', path):
             die('%s: the row %s claims nothing' % (path, row['name']))
+        near_checked(row['claims'], '%s: the row %s' % (path, row['name']))
 
 
 def ruled(path, cases):
@@ -121,6 +123,8 @@ def case_checked(case, path, config):
     known(case.get('helper', {}), 'helper', path)
     for use in (case, case.get('false', {})):
         known(use.get('helper', {}).get('claims', {}), 'claim of a helper', path)
+        near_checked(use.get('helper', {}).get('claims', {}), '%s: the helper of %s' % (path, case['name']))
+    near_checked(case.get('claims', {}), '%s: the case %s' % (path, case['name']))
     process_signals.allowed(case, path)
     process_signals.allowed(made_false(case), path)
     if not case.get('claims'):

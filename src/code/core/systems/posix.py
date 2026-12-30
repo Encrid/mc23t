@@ -10,6 +10,7 @@ take_lock     False: another run holds the lock. Each other error stops the
 free_memory   None: the system does not tell.
 start_options The program starts a session of its own, and its group is that
               session. So no group must be made, joined or closed.
+plain_archive No target of Linux has an archive in zstd.
 hold_children A signal that ends the tool also ends what it started. Linux
               cannot do this for SIGKILL.
 """
@@ -19,6 +20,8 @@ import fcntl
 import os
 import signal
 import sys
+
+from core.report import die
 
 BUSY = (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK)
 
@@ -94,6 +97,10 @@ def link_folder(source, place):
 
 def unlink_folder(place):
     os.unlink(place)
+
+
+def plain_archive(archive, plain):
+    die('%s is in zstd, and only a target of Windows has such an archive' % archive.name)
 
 
 def let_delete(path):
