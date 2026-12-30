@@ -18,7 +18,8 @@ fate      The end of a block that a local variable holds. A structure on the
           stack that holds the block has the same end. It is an object of its
           own if a function closes it.
 is_object If a function sets the fields of 1 structure in the block. Such a
-          block is an object of its own, and it can come late.
+          block is an object of its own, and it can come late. If 1 function
+          opens it and a different one closes it, it can also go soon.
 moved     The end of a block in a field of a structure on the stack, if a
           function gives the block to a different object.
 grown     The old block goes before the field gets the new one, or later
@@ -132,7 +133,8 @@ class Owners:
             found |= self.kept(one, what, call, n, seen)
         found |= self.moved(one, name, field, seen) if field else set()
         if self.is_address(one, name) and self.is_object(one, name):
-            found = self.kept_open(found)
+            found = {(MADE if end == BRIEF and other is not one else end, other, at)
+                     for end, other, at in self.kept_open(found)}
         if found or one.name == 'main':
             return found or {(MADE, one, at)}
         if not self.is_address(one, name) and any((other, n) in self.memory.closers for what, _, n in passed

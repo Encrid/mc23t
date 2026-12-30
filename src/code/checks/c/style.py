@@ -26,6 +26,7 @@ from checks.c.older_spellings import check_older
 from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
 from core.headers import header_of
+from core.languages import HEADERS
 from core.report import report
 from core.settings import config_of
 from syntax.c.c_source import Source, TYPED_POINTER, file_scope
@@ -86,7 +87,7 @@ def prototyped(src):
 def prototypes(root, paths):
     names, types, public = set(), set(), set()
     for path in paths:
-        if path.endswith('.h'):
+        if path.endswith(HEADERS):
             src = Source(path, (root / path).read_text(encoding='utf-8'))
             names.update(re.findall(r'\b([A-Za-z_]\w*)\s*\(', src.code))
             types.update(TYPED_POINTER.findall(src.code))

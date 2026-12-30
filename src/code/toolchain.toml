@@ -103,7 +103,9 @@ cache = "build/zig-cache"
 
 [variables]
 c = ["-std=c23", "-pedantic-errors", "-Wall", "-Wextra", "-Wconversion", "-Wshadow", "-Wcast-qual", "-Wvla", "-Wformat=2", "-Werror"]
-cxx = ["-std=c++23", "-fno-exceptions", "-fno-rtti", "-nostdlib++", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-Wconversion", "-Wsign-conversion", "-Wold-style-cast", "-Wimplicit-fallthrough", "-Wshadow", "-Wcast-qual", "-Wvla", "-Wformat=2", "-Wreorder-init-list", "-Wglobal-constructors", "-Wexit-time-destructors", "-Wzero-as-null-pointer-constant", "-fenable-matrix", "-Wno-c23-extensions", "-Wno-bit-int-extension", "-Wno-c99-designator"]
+cxx = ["-std=c++23", "-fno-exceptions", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-Wconversion", "-Wsign-conversion", "-Wold-style-cast", "-Wimplicit-fallthrough", "-Wshadow", "-Wcast-qual", "-Wvla", "-Wformat=2", "-Wreorder-init-list", "-Wglobal-constructors", "-Wexit-time-destructors", "-Wzero-as-null-pointer-constant", "-fenable-matrix", "-Wno-c23-extensions", "-Wno-bit-int-extension", "-Wno-c99-designator"]
+cxx_alone = ["-nostdlib++", "-fno-rtti"]
+cxx_linked = []
 optimize = ["-O2", "-DNDEBUG", "-g0", "-s", "-fno-sanitize=undefined", "-fstack-protector-strong", "-fno-omit-frame-pointer"]
 float = ["-ffp-contract=off", "-fno-fast-math", "-fno-rounding-math"]
 strip = "-fstrip"
@@ -219,11 +221,11 @@ lacks = []
 
 [languages.cxx]
 title = "C++"
-endings = [".cpp", ".hpp", ".cppm"]
+endings = [".cpp", ".hpp"]
 headers = [".hpp"]
 shares = [".h"]
 comment = "block"
-lacks = ["checks", "changed_copy"]
+lacks = []
 
 [languages.csharp]
 title = "C#"
@@ -282,14 +284,14 @@ silent = []
 output = "{name}{exe}"
 each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{flags}", "{rpath}", "-o", "{output}", "{stack}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{flags}", "{cxx_linked}", "{rpath}", "-o", "{output}", "{stack}"] },
 ]
 
 [kinds.program.cxx]
 output = "{name}{exe}"
-each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{cxx}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{cxx}", "{cxx_alone}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{flags}", "{rpath}", "-o", "{output}", "{stack}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{flags}", "{cxx_linked}", "{rpath}", "-o", "{output}", "{stack}"] },
 ]
 
 [kinds.library.c]
@@ -297,15 +299,15 @@ output = "{name}{library}"
 each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{pic}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
     { run = ["{imports}"] },
-    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{flags}", "-o", "{output}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{flags}", "{cxx_linked}", "-o", "{output}"] },
 ]
 
 [kinds.library.cxx]
 output = "{name}{library}"
-each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{pic}", "{optimize}", "{float}", "{errno}", "{cxx}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{pic}", "{optimize}", "{float}", "{errno}", "{cxx}", "{cxx_alone}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
     { run = ["{imports}"] },
-    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{flags}", "-o", "{output}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{flags}", "{cxx_linked}", "-o", "{output}"] },
 ]
 
 [kinds.archive.c]
@@ -317,7 +319,7 @@ steps = [
 
 [kinds.archive.cxx]
 output = "{name}.a"
-each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{cxx}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{cxx}", "{cxx_alone}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
     { run = ["{zig}", "build-lib", "-static", "-target", "{triple}", "-mcpu={cpu}", "{strip}", "-femit-bin={output}", "{objects}"] },
 ]
@@ -358,6 +360,26 @@ arguments = 4
 branches = 3
 depth = 2
 asserted = 10
+
+[style.cxx]
+constructs = [
+    "ArraySubscriptExpr", "AtomicExpr", "AttributedStmt", "BinaryOperator", "BreakStmt", "CXXBindTemporaryExpr",
+    "CXXBoolLiteralExpr", "CXXConstructExpr", "CXXDefaultArgExpr", "CXXDefaultInitExpr",
+    "CXXDependentScopeMemberExpr", "CXXForRangeStmt", "CXXMemberCallExpr", "CXXNullPtrLiteralExpr",
+    "CXXOperatorCallExpr", "CXXRecordDecl", "CXXReinterpretCastExpr", "CXXStaticCastExpr", "CallExpr", "CaseStmt",
+    "CharacterLiteral", "ClassTemplateDecl", "CompoundAssignOperator", "CompoundRequirement", "CompoundStmt",
+    "ConceptDecl", "ConceptSpecializationExpr", "ConditionalOperator", "ConstantExpr", "ContinueStmt",
+    "ConvertVectorExpr", "DeclRefExpr", "DeclStmt", "DefaultStmt", "DependentScopeDeclRefExpr", "DoStmt",
+    "EmbedExpr", "EmptyDecl", "EnumConstantDecl", "EnumDecl", "ExprWithCleanups", "ExtVectorElementExpr",
+    "FieldDecl", "FloatingLiteral", "ForStmt", "FunctionDecl", "FunctionTemplateDecl", "IfStmt", "ImplicitCastExpr",
+    "ImplicitConceptSpecializationDecl", "ImplicitValueInitExpr", "InitListExpr", "IntegerLiteral",
+    "LinkageSpecDecl", "MaterializeTemporaryExpr", "MatrixSubscriptExpr", "MemberExpr", "NamespaceDecl",
+    "NestedRequirement", "NonTypeTemplateParmDecl", "NullStmt", "OffsetOfExpr", "ParenExpr", "ParmVarDecl",
+    "PredefinedExpr", "RequiresExpr", "ReturnStmt", "SimpleRequirement", "StaticAssertDecl", "StringLiteral",
+    "SwitchStmt", "TemplateArgument", "TemplateTypeParmDecl", "TypeRequirement", "TypeTraitExpr", "TypedefDecl",
+    "UnaryExprOrTypeTraitExpr", "UnaryOperator", "UnresolvedLookupExpr", "VAArgExpr", "VarDecl", "VarTemplateDecl",
+    "WhileStmt",
+]
 
 [style.python]
 columns = 120

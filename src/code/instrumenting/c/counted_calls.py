@@ -108,7 +108,7 @@ def tested(effect, kinds):
 
 def counter_of(name, effects, kinds, declaration):
     head, call = code_rewriter.signed(name, declaration, PREFIX)
-    returned, parameters, _, _ = declaration
+    returned, parameters, _, _, _ = declaration
     fitted(name, effects, returned, parameters)
     if effects[0][0] == 'move':
         body = ('    typeof(%s) r;\n\n    if (!a1)\n        %skept[%d]++;\n    r = %s;\n    if (!a0 && r)\n'
@@ -134,16 +134,16 @@ def counting_layer(text, path, used, ends, declared, names, kinds):
     return blocks, tail, code_rewriter.writer(values)
 
 
-def counting_layers(config, values, change):
+def counting_layers(config, values, change, forms):
     names, kinds, calls = counted_effects(config, values), change.kinds, change.calls
     callbacks = {name for name, effects in names.items()
                  if any((act, place) == ('give', 'result') or (act == 'take' and place[0].isdigit())
                         for act, _, place, _ in effects)}
     root, layers = Path(values['root']), {}
-    files = code_rewriter.united(each(config, values, lambda top, path, tree: code_rewriter.found(
-        top, path, tree, {**calls, **names}, callbacks), True,
-                                      mark=code_rewriter.mark_of({**calls, **names}, callbacks),
-                                      names={**calls, **names}))
+    files = code_rewriter.united(root, each(
+        config, values, lambda top, path, tree: forms.found(top, path, tree, {**calls, **names}, callbacks), True,
+        mark=code_rewriter.mark_of({**calls, **names}, callbacks, forms.own),
+        names={**calls, **names, **dict.fromkeys(forms.asked)}, language=forms.language), names)
     if change.phases:
         change.phases.done('the trees')
     for (path, used, declared, ends), parts in files:
@@ -155,5 +155,5 @@ def counting_layers(config, values, change):
         first, end = refused_calls.layer(text, failing, declared, calls, parts, Path(path).as_posix())
         blocks, tail, writer = counting_layer(text, path, [name for name in used if name in names], ends, declared,
                                               names, kinds)
-        layers[path] = first + blocks, tail + end + writer
+        layers[path] = forms.worded((first + blocks, tail + end + writer), declared)
     return layers

@@ -5,6 +5,7 @@
 read the text and not a syntax tree.
 
 DECLARES        A declaration of a variable, with its name in the group name.
+                A call such as `add(*row, 1)` is none.
 LABELS          A name for the linker, or an attribute, after a declaration.
 silenced        Spaces take the place of each comment and directive, and the
                 letter s that of each character of a literal. So a place in the
@@ -30,8 +31,8 @@ QUALIFIER = (r'static|const|constexpr|volatile|register|thread_local|extern|inli
              r'(?:alignas|_Alignas)\s*\((?:[^()]|\([^()]*\))*\)')
 DECLARES = re.compile(r'(?:\[\[[^\]]*\]\]\s*)*(?:(?:%s)\s+)*(?:%s)\b(?:\s+(?:%s|const|long|int|char))*'
                       r'(?:[\s*]|(?:const|restrict|volatile)\b)*'
-                      r'(?:\(\s*\*\s*(?:(?:const|volatile)\s+)*)?(?P<name>[A-Za-z_]\w*)\s*'
-                      r'(?:\)\s*\([^)]*\)\s*)?(?:\[[^\]]*\]\s*)*(?:=|,|\Z)'
+                      r'(?P<points>\(\s*\*\s*(?:(?:const|volatile)\s+)*)?(?P<name>[A-Za-z_]\w*)\s*'
+                      r'(?(points)\)\s*\([^)]*\)\s*)(?:\[[^\]]*\]\s*)*(?:=|,|\Z)'
                       % (QUALIFIER, ANY, BASE))
 BLOCK_TYPE = re.compile(r'\b(?:struct|enum|union)\b(?:\s+\w+\s*;|(?:\s+\w+)?\s*\{)')
 ASSIGNS = re.compile(r'(?<![=!<>+\-*/%&|^])=(?!=)')
@@ -88,6 +89,10 @@ class Source:
 
     def say(self, rule, line, what, function=None):
         self.found.append((self.path, line, rule, what, function))
+
+
+def same_length(text, char=' '):
+    return re.sub(r'[^\n]', char, text)
 
 
 def tokens_of(code, start, end):
@@ -150,6 +155,7 @@ class Function:
     def __init__(self, name, start, params, open_at, close_at, prefix, macro):
         self.name, self.start, self.params = name, start, params
         self.open_at, self.close_at, self.prefix, self.macro = open_at, close_at, prefix, macro
+        self.name_at = open_at if macro else start + prefix.strip().rfind(name)
 
 
 def file_scope(src):

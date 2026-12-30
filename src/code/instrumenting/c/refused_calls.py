@@ -266,9 +266,11 @@ def layer(text, used, declared, calls, parts, path):
     return [(at, block)], tail
 
 
-def refusing_layers(config, values, calls):
-    files = code_rewriter.united(each(config, values, lambda top, path, tree: code_rewriter.found(
-        top, path, tree, calls), mark=code_rewriter.mark_of(calls), names=calls))
+def refusing_layers(config, values, calls, forms):
     root = Path(values['root'])
-    return {path: layer((root / path).read_bytes(), used, declared, calls, parts, Path(path).as_posix())
+    files = code_rewriter.united(root, each(
+        config, values, lambda top, path, tree: forms.found(top, path, tree, calls),
+        mark=code_rewriter.mark_of(calls, own=forms.own), names=calls, language=forms.language))
+    return {path: forms.worded(layer((root / path).read_bytes(), used, declared, calls, parts,
+                                     Path(path).as_posix()), declared)
             for (path, used, declared, _), parts in files if used}

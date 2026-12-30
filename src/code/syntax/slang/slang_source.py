@@ -20,7 +20,7 @@ parted     A piece that it does not know has the kind unknown. A check reports
 """
 import re
 
-from syntax.c.c_source import ASSIGNS, Source, closing
+from syntax.c.c_source import ASSIGNS, Source, closing, same_length
 
 ATTRIBUTE = re.compile(r'(?m)^[ \t]*(?:\[\[?[A-Za-z_](?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\]?[ \t]*)+')
 ASM = re.compile(r'\bspirv_asm\s*(\{)')
@@ -43,10 +43,6 @@ CALLED = re.compile(r'([A-Za-z_]\w*)\s*\(')
 ACCESSOR = re.compile(r'\s*(get|set|ref|__deinit)\s*(?:\([^()]*\)\s*)?')
 RUNS = ('function', 'accessor')
 HOLDS = (*TYPES.split('|')[:-1], 'property', 'subscript')
-
-
-def same_length(text, char):
-    return re.sub(r'[^\n]', char, text)
 
 
 def no_attributes(code):

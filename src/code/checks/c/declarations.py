@@ -15,6 +15,7 @@ check_prototypes  A name with __asm__ belongs to the system. Its arguments and
 """
 import re
 
+from core.languages import HEADERS
 from core.text_splitting import split_top
 from syntax.c.c_source import (ASSIGNS, BLOCK_TYPE, DECLARES, KEYWORDS, LABELS, QUALIFIER, SNAKE, UPPER, closing,
                                constant_in, parameters)
@@ -42,7 +43,7 @@ def check_hidden(src):
 
 
 def check_kind(src, line, text, bare, declared):
-    in_header = src.path.endswith('.h')
+    in_header = src.path.endswith(HEADERS)
     if bare.startswith('typedef'):
         last = re.search(r'(\w+)\s*(?:\[[^\]]*\])?\Z', bare)
         name = last if '{' in bare else re.search(r'\(\s*\*\s*(\w+)\s*\)\s*\(', bare) or last
@@ -72,7 +73,7 @@ def check_kind(src, line, text, bare, declared):
 
 
 def check_global(src, line, bare, declared):
-    in_header = src.path.endswith('.h')
+    in_header = src.path.endswith(HEADERS)
     check_variables(src, line, bare, in_header)
     outside = re.search(r'\b(?:static|extern|constexpr)\b', bare.split('=')[0])
     named = DECLARES.match(bare)
@@ -120,7 +121,7 @@ def is_callback(src, f):
 
 
 def check_defined(src, functions, declared):
-    in_header = src.path.endswith('.h')
+    in_header = src.path.endswith(HEADERS)
     for f in functions:
         static = re.search(r'\bstatic\b', f.prefix)
         exported = re.search(r'\b\w*(?:EXPORT|_API)\b|\bdllexport\b|\bvisibility\b', f.prefix) or f.macro

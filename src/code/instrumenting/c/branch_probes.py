@@ -7,6 +7,8 @@ condition, a label or a function.
 DECIDED      A condition that the build decides gets no probe, since no case
              can change it.
 UNMEASURED   A constant part never runs, so nothing in it is a branch.
+around       The texts that C++ needs around a part of the code.
+constant     A file with a condition in a part that never runs.
 is_logical   The parts of && and || count, and not the whole.
 """
 from instrumenting.c import fault_switches
@@ -72,10 +74,14 @@ def parents_of(top):
 
 
 class Probing:
+    unmeasured, joins = UNMEASURED, JOINS
+
     def __init__(self, root, cut_files=()):
         self.root = root
         self.cuts = fault_switches.Marks(cut_files, self.spelled)
         self.edits = {}
+        self.around = {}
+        self.constant = {}
         self.skips = {}
         self.texts = {}
         self.parents = {}
@@ -109,7 +115,7 @@ class Probing:
         if inside and self.cuts.headers:
             self.cuts.watched(node)
         stored = node.get('storageClass') == 'static' or node.get('constexpr')
-        if kind in UNMEASURED or (kind == 'VarDecl' and stored):
+        if kind in self.unmeasured or (kind == 'VarDecl' and stored):
             return
         raw = node.get('inner', [])
         if kind == 'FunctionDecl':
@@ -117,7 +123,7 @@ class Probing:
         arms, held = self.cuts.arms(node, raw), self.cuts.held
         joining = kind == 'BinaryOperator' and node.get('opcode') in LOGICAL
         if inside and kind in DECIDED:
-            self.condition(child(raw, DECIDED[kind]), depth)
+            self.condition(child(raw, self.placed(node)), depth)
         elif inside and joining:
             for at, operand in enumerate(raw[:2]):
                 self.cuts.held = held + arms.get(at, [])
@@ -129,6 +135,9 @@ class Probing:
                 self.cuts.held = held + arms.get(at, [])
                 self.walk(one, inside, depth + 1)
         self.cuts.held = held
+
+    def placed(self, node):
+        return DECIDED[node['kind']]
 
     def function(self, node, raw, depth):
         body = next((one for one in raw if isinstance(one, dict) and one.get('kind') == 'CompoundStmt'), None)
@@ -192,7 +201,7 @@ class Probing:
         if kind == 'DeclRefExpr':
             named = node.get('referencedDecl', {})
             return named.get('kind') == 'EnumConstantDecl' or named.get('id') in self.constants
-        joined = kind in JOINS or (kind in ('UnaryOperator', 'BinaryOperator') and node.get('opcode') in SIGNS
+        joined = kind in self.joins or (kind in ('UnaryOperator', 'BinaryOperator') and node.get('opcode') in SIGNS
                                     and (kind == 'BinaryOperator' or node['opcode'] not in ('*', '&')))
         return kind in LITERALS or (joined and bool(kids) and all(self.fixed(kid) for kid in kids))
 

@@ -25,6 +25,7 @@ The plan is a variable of the environment, because the environment reaches
 each shared library of the program. So a wasm module cannot have a sweep. No
 other thread may run the code while the plan changes.
 
+SWEEP_PLAN          The size of the plan in bytes.
 sweep_put           putenv keeps the text that it gets, and copies nothing.
 sweep_plan          Starts a turn, in which each call of the text fails. The
                     text is <function>=<number>, with a space between 2 of
@@ -57,9 +58,11 @@ int32_t sweep_put(char *text) __asm__("putenv");
 
     #endif
 
+constexpr int32_t SWEEP_PLAN = 1024;
+
 static inline void sweep_plan(const char *calls)
 {
-    static char plan[1024];
+    static char plan[SWEEP_PLAN];
     static uint32_t turn;
     int32_t len;
 
@@ -67,7 +70,7 @@ static inline void sweep_plan(const char *calls)
     turn++;
     len = snprintf(plan, sizeof(plan), "C23_FAIL= turn=%u %s told=0", turn,
         calls);
-    if (len < 0 || (size_t)len >= sizeof(plan)) {
+    if (len < 0 || len >= SWEEP_PLAN) {
         printf("the plan of the refused calls is too long\n");
         exit(1);
     }

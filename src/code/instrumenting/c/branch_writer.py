@@ -6,6 +6,8 @@
 The first line of the code keeps its number, so a message of the compiler names
 the correct line.
 
+WRAPS    The probe of a condition stands around it.
+around   Texts that stand around a part of the code and measure nothing.
 inward   A macro can write a whole function. Each call of it is a function of
          its own, and __COUNTER__ tells them apart.
 """
@@ -49,6 +51,7 @@ MAP = r'''#if !defined(__wasm__) && !defined(__cplusplus)
 }
 #endif
 '''
+WRAPS = {'condition': ('%(p)s((', '), %(n)d)')}
 COUNTER = '_Pragma("clang diagnostic ignored \\"-Wc2y-extensions\\"")'
 
 
@@ -64,51 +67,61 @@ def inward(text, rows, pieces, edits, prefix):
     rows += [('function', one[2]) for one in text_written]
 
 
-def probed_text(text, path, edits, prefix, part, layer=NO_LAYER):
+def wrapped(text, edit, prefix, number, forms):
+    kind, begin, end, depth = edit
+    before, after = (one % {'p': prefix, 'n': number, 't': text[begin:end].decode('utf-8', 'replace')}
+                     for one in forms.wraps[kind])
+    return [((begin, 1, depth), before), ((end, 0, -depth), after)]
+
+
+def probed_text(text, path, edits, prefix, part, forms, around=(), layer=NO_LAYER):
     rows, pieces = [], [((at, -1, 0), block) for at, block in code_rewriter.blocks_of(text, layer)]
     for edit in sorted((one for one in edits.values() if one[0] != 'macro'), key=lambda one: (one[1], one[0])):
         number = len(rows)
-        if edit[0] == 'condition':
-            _, begin, end, depth = edit
-            rows.append(('condition', begin))
-            pieces += [((begin, 1, depth), prefix + '(('), ((end, 0, -depth), '), %d)' % number)]
+        if edit[0] in forms.wraps:
+            rows.append(('condition', edit[1]))
+            pieces += wrapped(text, edit, prefix, number, forms)
             continue
         kind, at, shown = edit
         at = text.index(b':', at) + 1 if kind == 'case' else at
         rows.append((kind, shown))
         pieces.append(((at, 2, 0), ' %shit_(%d);' % (prefix, number)))
     inward(text, rows, pieces, edits, prefix)
+    pieces += [piece for edit in around for piece in wrapped(text, edit, prefix, 0, forms)]
     out, last = bytearray(), 0
     for (at, _, _), piece in sorted(pieces, key=lambda one: one[0]):
         out += text[last:at] + piece.encode()
         last = at
     out += text[last:]
     values = {'p': prefix, 'start': part[0], 'bits': part[1], 'runtime': code_rewriter.RUNTIME}
-    if path.endswith('.h'):
+    top, ends = forms.top % values, forms.map % values
+    if path.endswith(forms.headers):
         guard = prefix.upper() + 'GUARD'
-        block = '#ifndef %s\n    #define %s\n%s%s#endif\n#line 1\n' % (guard, guard, TOP % values, MAP % values)
+        block = '#ifndef %s\n    #define %s\n%s%s#endif\n#line 1\n' % (guard, guard, top, ends)
         out = block.encode() + bytes(out)
     else:
-        out = (TOP % values + '#line 1\n').encode() + bytes(out) + b'\n' + (layer[1] + MAP % values).encode()
+        out = (top + '#line 1\n').encode() + bytes(out) + b'\n' + (layer[1] + ends).encode()
     return out, [dict(zip(('kind', 'line', 'col'), (kind,) + code_rewriter.placing(text, at))) for kind, at in rows]
 
 
-def written(root, where, edits, skips, layers, decided, first):
+def written(root, where, found, layers, first, forms):
+    edits, skips, decided = found['edits'], found['skips'], found['decided']
     code_rewriter.copy_area(root, where, layers)
-    headers = sorted(path for path in edits if path.endswith('.h'))
-    probes, (found, _) = {}, parts(edits, first)
+    headers = sorted(path for path in edits if path.endswith(forms.headers))
+    probes, (places, _) = {}, parts({path: edits[path] for path in sorted(edits)}, first)
     for path in sorted(edits):
-        prefix = 'c23b_h%d_' % headers.index(path) if path in headers else 'c23b_'
-        out, probes[path] = probed_text((root / path).read_bytes(), path, edits[path], prefix, found[path],
+        prefix = forms.prefix % headers.index(path) if path in headers else 'c23b_'
+        out, probes[path] = probed_text((root / path).read_bytes(), path, edits[path], prefix, places[path],
+                                        forms, sorted(found['around'].get(path, {}).values()),
                                         layers.get(path, NO_LAYER))
         (where / path).write_bytes(out)
     for path, layer in layers.items():
         if path not in edits and layer[1]:
             (where / path).write_bytes(code_rewriter.layered((root / path).read_bytes(), layer))
-    found = {path: sorted(table.items()) for path, table in skips.items()}
+    gone = {path: sorted(table.items()) for path, table in skips.items()}
     for path, spots in decided.items():
         left = [(at, DECIDES) for at, end in sorted(spots) if ('condition', at, end) not in edits.get(path, {})]
-        found.setdefault(path, []).extend(left)
+        gone.setdefault(path, []).extend(left)
     gaps = {path: [dict(zip(('kind', 'line', 'col'), (kind,) + code_rewriter.placing((root / path).read_bytes(), at)))
-                   for at, kind in rows] for path, rows in found.items() if rows}
+                   for at, kind in rows] for path, rows in gone.items() if rows}
     return probes, gaps

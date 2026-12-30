@@ -14,8 +14,10 @@ is_type    A macro that gives 1 type holds more than 1 `;`, and is no list of
 import re
 from pathlib import Path
 
+from core.languages import HEADERS
 from syntax.c.c_source import UPPER, closing
 
+SOURCES = ('.c', '.cpp')
 DEFINE = re.compile(r'\s*#\s*define\s+(\w+)(\(?)\s*(.*)')
 DESCRIBED = re.compile(r'\b\w+##_desc\b')
 TYPES = re.compile(r'typedef (?:struct|union|enum) \w+(?: ?: ?\w+)? __VA_ARGS__ \w+')
@@ -103,7 +105,7 @@ def check_define(src, n, define, pairs):
         check_operators(src, n, name, DESCRIBED.sub('', body) if src.path.startswith('include/') else body)
     if ';' in re.sub(r'"[^"]*"', '', body) and not fields and not is_type(given):
         src.say('H3', n, "the macro '%s' is more than one statement" % name)
-    if Path(src.path).suffix == '.c':
+    if Path(src.path).suffix in SOURCES:
         src.say('H1', n, "the macro '%s' is defined in a source file" % name)
 
 
@@ -130,7 +132,7 @@ def check_directives(src):
 
 
 def check_guard(src):
-    if Path(src.path).suffix == '.h':
+    if src.path.endswith(HEADERS):
         opened = [src.directives[n] for n in sorted(src.directives)][:2]
         guarded = len(opened) == 2 and re.match(r'\s*#\s*ifndef\s+(\w+)', opened[0]) \
             and re.match(r'\s*#\s*define\s+(\w+)\s*$', opened[1])

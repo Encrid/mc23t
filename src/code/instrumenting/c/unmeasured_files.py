@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""unmeasured_files finds each file of C with a condition that no run measures.
+"""unmeasured_files finds each file with a condition that no run measures.
 
 Else the report says that all is reached, and is silent about that file.
 
@@ -25,14 +25,14 @@ LINES = re.compile(rb'^[ \t]*#.*$', re.M)
 CONDITION = re.compile(rb'\b(?:if|while|for|switch)\s*\(|\(if\b|\bbr_(?:if|table)\b|&&|\|\||\?')
 
 
-def has_condition(text):
+def has_condition(text, condition=CONDITION):
     bare = included_files.COMMENT.sub(b' ', included_files.SPLICE.sub(b'', text))
-    return bool(CONDITION.search(STATIC.sub(b' ', LINES.sub(b'', bare))))
+    return bool(condition.search(STATIC.sub(b' ', LINES.sub(b'', bare))))
 
 
-def conditioned(root):
-    return {path for path in taken(root, (CODE,), ('c',))
-            if path.startswith(KEPT) and has_condition((root / path).read_bytes())}
+def conditioned(root, forms):
+    return {path for path in taken(root, (CODE,), (forms.language,))
+            if path.startswith(KEPT) and has_condition((root / path).read_bytes(), forms.condition)}
 
 
 def read_by(root, start, folders, memo):

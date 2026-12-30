@@ -8,6 +8,8 @@ Most variants of a file differ by a -D that the file never reads. So 1 tree
 serves all the commands with the same key.
 
 CODE_ONLY       Flags that change the code, and never the tree.
+HOLDERS         In C++, a header of the system declares its functions inside of
+                these.
 MACROS          Flags that define a macro. They count only if a file names it.
 PROBES          If a file asks for a header with these, each folder counts.
 UNSCANNED       The mark of a key that cannot name all its files. Its tree is
@@ -51,6 +53,7 @@ from syntax.c.possible_names import can_name
 TOPS = ('src/', 'include/')
 KEPT = TOPS + ('tests/',)
 DECLARED = ('FunctionDecl', 'VarDecl', 'TypedefDecl')
+HOLDERS = ('LinkageSpecDecl', 'NamespaceDecl')
 SLIM = ('id', 'kind', 'name', 'type', 'isImplicit', 'loc', 'range')
 CHUNK = 1 << 24
 WHEN = 30
@@ -81,15 +84,17 @@ def is_ours(node, root):
                for side in sides)
 
 
-def top_node(node, root):
+def top_nodes(node, root):
     if is_ours(node, root):
-        return node
+        return [node]
+    if node.get('kind') in HOLDERS:
+        return [one for inner in node.get('inner', []) if isinstance(inner, dict) for one in top_nodes(inner, root)]
     if node.get('kind') not in DECLARED:
-        return None
+        return []
     slim = {key: node[key] for key in SLIM if key in node}
     slim['inner'] = [{'kind': one['kind'], 'type': one.get('type', {})} for one in node.get('inner', [])
                      if isinstance(one, dict) and one.get('kind') == 'ParmVarDecl']
-    return slim
+    return [slim]
 
 
 def layout_sizes(file):
@@ -136,10 +141,9 @@ def parsed(path, root):
                     raise
                 text, at = text[at:] + more, 0
                 continue
-            node = top_node(node, root)
-            if node and node.get('kind') == 'RecordDecl':
-                node['size'] = sizes.get(size_name(node, root))
-            if node:
+            for node in top_nodes(node, root):
+                if node.get('kind') == 'RecordDecl':
+                    node['size'] = sizes.get(size_name(node, root))
                 top['inner'].append(node)
             if at > CHUNK:
                 text, at = text[at:], 0
@@ -185,7 +189,7 @@ def dumped(command, root):
 def key_counted(flag, files, memo, zig=None):
     if flag.startswith(CODE_ONLY):
         return False
-    if flag.startswith('-I'):
+    if flag.startswith(('-I', '-isystem')):
         return any(included_files.macro_used('-D' + name, files, memo) for name in PROBES)
     if flag in MACROS:
         return any(included_files.macro_used('-D' + name, files, memo) for name in MACROS[flag])

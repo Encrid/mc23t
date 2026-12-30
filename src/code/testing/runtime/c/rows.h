@@ -66,6 +66,7 @@ static inline void rows_refuse(char *calls, bool on)
 [[nodiscard]] static inline int32_t rows_mark(char **words, int32_t count,
     bool on, char **given)
 {
+    static char name[] = "row";
     int32_t at = 0;
 
     assert(words != nullptr);
@@ -75,8 +76,10 @@ static inline void rows_refuse(char *calls, bool on)
     }
     for (int32_t i = at; given && i < count; i++)
         given[i - at + 1] = words[i];
-    if (given)
+    if (given) {
+        given[0] = name;
         given[count - at + 1] = nullptr;
+    }
     return (count - at + 1);
 }
 
@@ -84,7 +87,7 @@ static inline void rows_refuse(char *calls, bool on)
 {
     static char line[ROWS_LINE];
     char *words[ROWS_WORDS];
-    char *given[ROWS_WORDS] = { (char []){"row"} };
+    char *given[ROWS_WORDS];
     int32_t count;
     int32_t row = 0;
 

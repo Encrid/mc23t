@@ -25,7 +25,7 @@ OLDER = {
 }
 
 
-def check_older(src):
-    for rule, (older, newer) in OLDER.items():
+def check_older(src, left_out=()):
+    for rule, (older, newer) in [row for row in OLDER.items() if row[0] not in left_out]:
         for m in re.finditer(older, src.plain, re.M):
             src.say(rule, src.plain.count('\n', 0, m.start()) + 1, '%s  ->  %s' % (' '.join(m.group().split()), newer))

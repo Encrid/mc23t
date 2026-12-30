@@ -22,7 +22,7 @@ main writes the name of the project.
 
 #include <stdio.h>
 
-int main()
+int main(void)
 {{
     return (printf("{name}\\n") < 0);
 }}

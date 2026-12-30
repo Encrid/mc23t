@@ -113,6 +113,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `data_rows`, `data_loops`, `data_memory` | The C code: the tables, the loops over them and the memory, as the section on the data of `code.md` says. |
 | `csharp_style` | The C# code: the rules D, S1, L1 and AV2310, and recursion. |
 | `csharp_analyzers` | The C# code: the rules AV, CA, CS, IDE and N, with the analyzers of others. |
+| `cxx_style`, `cxx_constructs` | The C++ code. |
 | `slang_style` | The shaders in Slang. |
 | `python_style` | The tools. |
 | `layers`, `outside_libraries` | The order of the layers, that no circle of files is there, and that 1 folder speaks with each library of others. |

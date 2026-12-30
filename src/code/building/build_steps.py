@@ -21,6 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from building.cxx.library_forms import check_information
 from building.sanitizers import sanitized
 from building.step_inputs import leb, rooted, searched, wrote
 from core.report import die, known
@@ -95,6 +96,7 @@ def build_one(spec, paths_of_spec):
                  link=joined[:len(mine['link'])], archives=joined[len(mine['link']):],
                 linked=['-r:' + path for path in joined[:len(mine['link'])]], output=paths_of_spec[-1],
                 inputs=searched(folders, held['kind_name']))
+    check_information(mine)
     for step in kind['steps']:
         do(known(step, 'step', held['kind_name']), mine, held['unstamped'])
     wrote(mine['name'], mine['output'])

@@ -109,6 +109,9 @@ A kind gives the steps that make an artifact. my_toolchain has `program`, `libra
 
 A project can add its own. It needs one for a build system of others.
 
+A source of C++ has no library of C++. If it includes a header of a C++ library of others, its artifact gets that library, and so does each program that links the artifact.
+Such an artifact keeps the information about its types. If its `flags` hold `-fno-rtti` and a library asks an object for its type, the link stops with a text.
+
 | Key | Value |
 | --- | --- |
 | `output` | The name of the file. |

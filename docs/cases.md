@@ -264,7 +264,7 @@ The artifact has `{toolchain}/testing/runtime/c` in `include`.
 
 ### A hold
 
-A race that shows only by chance is no test. `hold` gives 2 threads 1 order: a call waits until another call ran. It works only in C.
+A race that shows only by chance is no test. `hold` gives 2 threads 1 order: a call waits until another call ran. It works only in C and C++.
 
 ```toml
 [[case]]
@@ -286,5 +286,9 @@ The waiting call cannot hold a lock that the other thread needs. Else both wait 
 
 For a branch that no case reaches, find the input that reaches it, and make a generator draw it. If no input can, remove the branch.
 A condition inside of a macro cannot be measured, so write it outside of the macro. A header needs a source or a test that includes it.
+In C++, a run stops at a part that it cannot measure, and names its line. Examples are `if consteval` and a loop over a class.
+
+A call is counted, and can fail, only in a source. A header that calls such a function is a fault, because each file that includes it has the call.
+In C++, `new` and `delete` are faults too: no run can count them.
 
 A case keeps nothing at its end, also after a failed call. The tests count too: a test frees what the code gives it.

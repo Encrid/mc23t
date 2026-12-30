@@ -13,10 +13,10 @@ Each language has the same commands, the same cases and the same shared rules of
 | Compiler | zig | zig | The SDK of .NET | slangc | None: the Python that runs the tools |
 | Artifacts | `program`, `library`, `archive` | `program`, `library`, `archive` | `program`, `library` | `program`: 1 file of SPIR-V | None |
 | Rules | `coding_style.md`, `coding_style_c.md` | `coding_style.md`, `coding_style_cxx.md` | `coding_style_csharp.md` | `coding_style_slang.md` | `code.md` |
-| Checks of the style | `style`, `call_graph`, `data_rows`, `data_loops`, `data_memory`, `clang_tidy` | None yet: `check` says so | `csharp_style`, `csharp_analyzers` | `slang_style` | `python_style` |
-| `test --branches` | Yes | No: the run says so | Yes | No: the run says so | No: the run says so |
-| `test --leaks` counts | Memory, and the calls of `[leaks]` | Nothing: the run says so | Each object with `Dispose`, and each function that an event holds | Nothing: the run says so | Nothing: the run says so |
-| `[fail]` | Yes | No | Yes, but no case can hold a call | No | No |
+| Checks of the style | `style`, `call_graph`, `data_rows`, `data_loops`, `data_memory`, `clang_tidy` | `cxx_style`, `cxx_constructs` | `csharp_style`, `csharp_analyzers` | `slang_style` | `python_style` |
+| `test --branches` | Yes | Yes | Yes | No: the run says so | No: the run says so |
+| `test --leaks` counts | Memory, and the calls of `[leaks]` | As C | Each object with `Dispose`, and each function that an event holds | Nothing: the run says so | Nothing: the run says so |
+| `[fail]` | Yes | As C | Yes, but no case can hold a call | No | No |
 | `--debug` | No optimization, all debug information | As C | Also checks each sum, and defines `DEBUG` | The SPIR-V holds its source | No change |
 | `--sanitize` | Memory and behavior | As C | No change | No change | No change |
 

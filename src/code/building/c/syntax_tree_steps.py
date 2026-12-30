@@ -24,6 +24,7 @@ from pathlib import Path
 from building.build_graph import graphed
 from building.project_parts import artifacts, is_kind
 from building.step_inputs import output_of, planned, read, searched
+from core.languages import language_named
 from core.report import die
 from core.variables import expanded
 from syntax.c.syntax_tree import dumps
@@ -45,7 +46,7 @@ def tree_command(run):
     return kept + TREE
 
 
-def dumped_rows(config, values, tests):
+def dumped_rows(config, values, tests, language='c'):
     rows = []
     for artifact in artifacts(config):
         kind, mine = planned(config, values, artifact)
@@ -54,7 +55,7 @@ def dumped_rows(config, values, tests):
         tops = ('src/', 'tests/') if tests and (tests == EVERY or any(is_kind(artifact, one) for one in TESTED)) \
             else ('src/',)
         rows.append((artifact, kind, mine, [source for source in mine['sources']
-                                            if source.startswith(tops) and source.endswith('.c')]))
+                                            if source.startswith(tops) and language_named(source) == language]))
     return rows
 
 
@@ -113,9 +114,9 @@ def copied_inputs(values, files, kind_name):
     return searched(dict.fromkeys(folders), kind_name)
 
 
-def dump_jobs(config, values, tests=False, shipped=None):
+def dump_jobs(config, values, tests=False, shipped=None, language='c'):
     jobs, parts, narrow = {}, {}, config.get('dumped', config)
-    rows = dumped_rows(narrow, values, tests)
+    rows = dumped_rows(narrow, values, tests, language)
     inputs_made(narrow, values, [artifact for artifact, _, _, sources in rows if sources])
     for artifact, kind, mine, sources in rows:
         Path(mine['work']).parent.mkdir(parents=True, exist_ok=True)
@@ -131,16 +132,16 @@ def dump_jobs(config, values, tests=False, shipped=None):
         for source in mine['sources']:
             if source in parts and 'part' in artifact:
                 parts[source].add(artifact['part'])
-    for artifact, _, mine, _ in dumped_rows(config, values, tests) if 'dumped' in config else []:
+    for artifact, _, mine, _ in dumped_rows(config, values, tests, language) if 'dumped' in config else []:
         for source in mine['sources']:
             if source in parts and 'part' in artifact:
                 parts[source].add(artifact['part'])
     return jobs
 
 
-def each(config, values, use, tests=False, ships=None, picked=None, mark=None, names=None):
+def each(config, values, use, tests=False, ships=None, picked=None, mark=None, names=None, language='c'):
     root, shipped = Path(values['root']), set()
-    jobs = [job for job in dump_jobs(config, values, tests, shipped).items()
+    jobs = [job for job in dump_jobs(config, values, tests, shipped, language).items()
             if picked is None or picked(job[0][0], job[1][0])]
     if ships is not None:
         ships += [job in shipped for job, _ in jobs]

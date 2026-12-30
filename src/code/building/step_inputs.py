@@ -45,6 +45,7 @@ import json
 import stat
 from pathlib import Path
 
+from building.cxx.library_forms import folder_flag, library_forms
 from core.files import files
 from core.languages import LANGUAGES, language_named, title_of
 from core.report import die
@@ -60,10 +61,15 @@ def leb(n):
     return bytes((n >> shift & 0x7f) | (0x80 if n >> shift + 7 else 0) for shift in range(0, max(n.bit_length(), 1), 7))
 
 
+def flag_apart(flag):
+    start = next(one for one in ('-isystem', '-I') if flag.startswith(one))
+    return start, flag[len(start):]
+
+
 def rooted(values):
     root = Path(values['root'])
     return dict(values, sources=[(root / path).as_posix() for path in values['sources']],
-                include=['-I' + (root / path[2:]).as_posix() for path in values['include']],
+                include=[flag + (root / folder).as_posix() for flag, folder in map(flag_apart, values['include'])],
                 output=(root / values['output']).as_posix(),
                 objects=[(root / path).as_posix() for path in values['objects']],
                 link=[(root / path).as_posix() for path in values['link']],
@@ -104,9 +110,10 @@ def step_values(values, artifact, kind, mine, output, sources, tree=None):
     included = expanded(artifact.get('include', []), mine)
     found = dict(mine, sources=[moved(source, tree) for source in sources], output=output.as_posix(),
                  work=(Path(values['out']) / 'obj' / output.relative_to(values['out'])).as_posix(), plain=sources,
-                 plain_include=['-I' + folder for folder in included],
+                 plain_include=[folder_flag(folder, artifact, values) + folder for folder in included],
                  defines=['-D' + define for define in expanded(artifact.get('defines', []), mine)],
-                 include=['-I' + moved(folder, tree) for folder in included], objects=[],
+                 include=[folder_flag(folder, artifact, values) + moved(folder, tree) for folder in included],
+                 objects=[],
                  **{name: expanded(artifact.get(name, []), mine) for name in ('link', 'archives', 'manifest')})
     if tree:
         found['tree'] = Path(tree).as_posix()
@@ -135,6 +142,7 @@ def planned(config, values, artifact, tree=None):
                                                                  title_of(language_named(other))))
     mine['inputs'] = searched(dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine)),
                               artifact['kind'])
+    mine.update(library_forms(config, values, artifact, mine, output_of))
     mine.update(step_values(values, artifact, kind, mine, output, sources, tree))
     looked = [Path(values['root'], folder) for folder in expanded(artifact.get('include', []), mine)]
     if '{inputs}' in json.dumps(kind):
