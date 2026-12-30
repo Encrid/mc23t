@@ -237,3 +237,62 @@ name = "a file that an editor left"
 check = "unread_files"
 files = { "src/{name}/page.txt~" = "it\n" }
 said = "src/{name}/page.txt~: a compiled or temporary file"
+
+[[row]]
+name = "a notice of the settings with no holder"
+check = "license"
+path = ".toolchain/project.toml"
+old = "<year> <holder>"
+new = "<year> A Company"
+said = "[project] notice does not say who holds the rights: write <holder>"
+
+[[row]]
+name = "a notice of the settings with no license"
+check = "license"
+path = ".toolchain/project.toml"
+old = "SPDX-License-Identifier: AGPL-3.0-only\"]"
+new = "See the license.\"]"
+said = "[project] notice does not say the license: write AGPL-3.0-only"
+
+[[row]]
+name = "a claim of all rights in the code of others"
+check = "license"
+files = { "third_party/other/page.txt" = "All{no} rights reserved.\n", "third_party/other/license" = "It is free.\n" }
+path = "readme.md"
+old = "Python and git."
+new = "Python and git, and `third_party/other/license`."
+
+[[row]]
+name = "an artifact of a project with parts that names none"
+check = "project_layout"
+files = { ".toolchain/config/parts.toml" = "[parts.one]\nname = \"one\"\nfolder = \"one\"\nthird_party = []\nuses = []\n", ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"none_a.txt\"\nkind = \"file\"\nsources = [\"readme.md\"]\n" }
+said = "none_a.txt states no part, and the project has parts"
+
+[[row]]
+name = "an artifact of a part that is not there"
+check = "project_layout"
+files = { ".toolchain/config/parts.toml" = "[parts.one]\nname = \"one\"\nfolder = \"one\"\nthird_party = []\nuses = []\n", ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"none_a.txt\"\nkind = \"file\"\nsources = [\"readme.md\"]\npart = \"two\"\n" }
+said = "none_a.txt states the part two, and [parts] does not have it"
+
+[[row]]
+name = "a part that uses a part that is not there"
+check = "project_layout"
+files = { ".toolchain/config/parts.toml" = "[parts.one]\nname = \"one\"\nfolder = \"one\"\nthird_party = []\nuses = [\"two\"]\n", ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"none_a.txt\"\nkind = \"file\"\nsources = [\"readme.md\"]\npart = \"one\"\n" }
+said = "no part two; the parts: one"
+
+[[row]]
+name = "a part with no page"
+check = "project_layout"
+files = { ".toolchain/config/parts.toml" = "[parts.one]\nname = \"one\"\nfolder = \"one\"\nthird_party = []\nuses = []\n", ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"none_a.txt\"\nkind = \"file\"\nsources = [\"readme.md\"]\npart = \"one\"\n" }
+said = "docs/usage/one.md: the layout needs this file"
+
+[[row]]
+name = "a part with its page"
+check = "project_layout"
+files = { ".toolchain/config/parts.toml" = "[parts.one]\nname = \"one\"\nfolder = \"one\"\nthird_party = []\nuses = []\n", ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"none_a.txt\"\nkind = \"file\"\nsources = [\"readme.md\"]\npart = \"one\"\n", "docs/usage/one.md" = "# one\n" }
+
+[[row]]
+name = "an output with the name of a file of the tools"
+check = "build"
+files = { ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"obj\"\nkind = \"file\"\nsources = [\"readme.md\"]\n" }
+said = "the artifact obj makes obj, and the tools have an output with that name"

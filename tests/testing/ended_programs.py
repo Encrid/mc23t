@@ -16,13 +16,24 @@ ENDS     How the case ends: it is good but leaves programs of 1 kind, the tool
          `helper` hangs in the helper. `clean` is good and leaves none. The
          programs of `soon` end 2 seconds after the case, so it is good. Each
          seed has 1 end of each row, so it meets each planted fault.
-LIMIT    Shorter than the time that a program left behind has to end. So the
-         names must also come if the limit ends that wait.
+LIMITS   The time limit of the project. That of `good` is shorter than the time that
+         a program left behind has to end, so the names must also come if the
+         limit ends that wait. An end with no row has a long limit, so a slow
+         machine makes no case red.
+COPIES   The tool starts each case so many times. Each copy has a folder of its
+         own for its files, and the rule counts them all.
+AIMED    The row of ENDS that shows a claim. A run with a fault makes only that
+         one.
 KINDS    A program holds the output of the case, or lets it go, or also leaves
-         the group of the case.
+         the group of the case. Its first program starts the next one that way, so
+         it always has 2. The ends with a short limit start only 3 programs.
+DEEP     The ends whose programs start more programs.
+over     At its end the rule writes a file for all programs, so those of a fault
+         end too. Else the case of this rule would leave programs.
 SOON     The most seconds from the start of the case to the end of the tool.
 ALONE    Each program ends itself after so many seconds, also if the rule fails.
 """
+import concurrent.futures
 import subprocess
 import sys
 import time
@@ -35,9 +46,12 @@ from projects.toml_text import toml_text
 ENDS, KINDS = (('good',), ('soon',), ('stop',), ('hang', 'helper'), ('fail', 'clean')), ('held', 'free', 'alone')
 WINDOWS = sys.platform == 'win32'
 NAMED, UNNAMED = 'leaves programs that still run: ', 'the output does not name each program that is left'
-LEFT, LATE, LIMIT, SOON, ALONE = 'a program of the case still runs', 'the tool does not end', 8, 40, 90
+LEFT, LATE, SOON, ALONE = 'a program of the case still runs', 'the tool does not end', 40, 90
+DEEP = 'good', 'soon', 'stop', 'fail'
+LIMITS, COPIES = {'good': 8, 'hang': 12, 'helper': 12}, 2
 STARTED, STATUS = 'the case starts each program', 'the end %s has a wrong status'
 CLAIMS = UNNAMED, LEFT, LATE, STARTED, *(STATUS % end for ends in ENDS for end in ends)
+AIMED = {UNNAMED: 0, STATUS % 'soon': 1, LEFT: 2, LATE: 3}
 FAULTS = {
     'a program that holds the output keeps the run': (
         'testing/test_process.py', "    running['proc'].wait()\n\n\ndef paced", '\n\ndef paced',
@@ -57,7 +71,7 @@ FAULTS = {
 BEAT = '''import subprocess, sys, time
 from pathlib import Path
 place, kind, depth = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
-over = place.parent.with_suffix('.over')
+overs = [one.with_suffix('.over') for one in (place.parent, place.parent.parent)]
 left = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
 own = {'creationflags': 0x208} if sys.platform == 'win32' else {'start_new_session': True}
 if depth:
@@ -67,26 +81,31 @@ end = time.monotonic() + %d
 while time.monotonic() < end:
     with place.open('a') as file:
         file.write('.')
-    if over.exists():
+    if any(over.exists() for over in overs):
         time.sleep(2)
         break
     time.sleep(0.05)
 ''' % ALONE
-START = '''import subprocess, sys, time
+START = '''import os, subprocess, sys, time
 from pathlib import Path
 folder, end, *rows = sys.argv[1:]
+folder = Path(folder) / str(os.getpid())
+folder.mkdir()
 for number, row in enumerate(rows):
     kind, depth = row.split(':')
     beat = str(Path(__file__).with_name('beat.py'))
     subprocess.Popen([sys.executable, beat, '%%s/%%d' %% (folder, number), kind, depth])
 want = sum(1 + int(row.split(':')[1]) for row in rows)
-while len(list(Path(folder).iterdir())) < want:
+while len(list(folder.iterdir())) < want:
     time.sleep(0.02)
 print('ready', flush=True)
-if end in ('hang', 'stop', 'helper'):
-    time.sleep(%d)
+late = time.monotonic() + %d
+while end in ('hang', 'stop', 'helper') and time.monotonic() < late:
+    if folder.parent.with_suffix('.over').exists():
+        break
+    time.sleep(0.05)
 if end == 'soon':
-    Path(folder).with_suffix('.over').write_text('')
+    folder.with_suffix('.over').write_text('')
 sys.exit(3 if end == 'fail' else 0)
 ''' % ALONE
 
@@ -100,13 +119,13 @@ def project_of(draw, end, folder, rows):
                 else {'run': run})
     return Project(draw.word(), (), (
         ('.toolchain/project.toml', STATED.format(name='ended', layers='"src"').replace(
-            'timeout = 60', 'timeout = %d' % LIMIT)),
+            'timeout = 60', 'timeout = %d' % LIMITS.get(end, 60))),
         ('tests/data/beat.py', BEAT), ('tests/data/start.py', START), ('tests/cases/main.toml', toml_text({
             'case': [case]}))))
 
 
 def sizes(folder):
-    return {path.name: path.stat().st_size for path in folder.iterdir()}
+    return {path.relative_to(folder).as_posix(): path.stat().st_size for path in folder.glob('*/*')}
 
 
 def stopped_in_time(tools, root, folder, end, count):
@@ -123,29 +142,40 @@ def stopped_in_time(tools, root, folder, end, count):
     return running.returncode, said
 
 
+def ended(draw, world, at):
+    end = ENDS[at][int(draw.seed) % len(ENDS[at])]
+    kinds = {'clean': [], 'good': [KINDS[int(draw.seed) % 3]]}.get(end, draw.order(KINDS))
+    deep = {'held': draw.below(3), 'free': draw.below(3), 'alone': 1 + draw.below(2)} if end in DEEP else {}
+    rows = ['%s:%d' % (kind, deep.get(kind, 0)) for kind in kinds]
+    folder = world.place / ('beats%d' % at)
+    folder.mkdir(parents=True)
+    root = world.folder('project%d' % at, project_of(draw, end, folder, rows))
+    count = sum(1 + int(row[-1]) for row in rows)
+    try:
+        return end, judged(world, root, folder, end, count, rows)
+    finally:
+        folder.with_suffix('.over').write_text('', encoding='utf-8')
+
+
+def judged(world, root, folder, end, count, rows):
+    status, said = stopped_in_time(world.tools, root, folder, end, count * COPIES)
+    claim(status is not None, '%s: in %d s, %s of %s' % (LATE, SOON, end, rows))
+    claim(len(sizes(folder)) == count * COPIES, '%s: %d programs: %s' % (STARTED, count * COPIES, said[-2000:]))
+    named = [line.split(NAMED)[1].split(', ') for line in said.splitlines() if NAMED in line]
+    claim(end != 'good' or named and len(named[0]) >= count,
+          '%s: %d of %s: %s' % (UNNAMED, count, rows, said[-2000:]))
+    claim((status == 0) == (end in ('clean', 'soon')), '%s: %d %s' % (
+        STATUS % end, status, said[-2000:]))
+    time.sleep(0.5)
+    before = sizes(folder)
+    time.sleep(0.5)
+    after = sizes(folder)
+    claim(before == after, '%s: after the end %s of %s, %s' % (LEFT, end, rows, sorted(
+        name for name in after if after[name] != before[name])))
+    return rows
+
+
 def holds(draw, world):
-    answers = []
-    for at, ends in enumerate(ENDS):
-        end = ends[int(draw.seed) % len(ends)]
-        kinds = {'clean': [], 'good': [KINDS[int(draw.seed) % 3]]}.get(end, draw.order(KINDS))
-        rows = ['%s:%d' % (kind, draw.below(3)) for kind in kinds]
-        folder = world.place / ('beats%d' % at)
-        folder.mkdir(parents=True)
-        root = world.folder('project', project_of(draw, end, folder, rows))
-        count = sum(1 + int(row[-1]) for row in rows)
-        status, said = stopped_in_time(world.tools, root, folder, end, count)
-        claim(status is not None, '%s: in %d s, %s of %s' % (LATE, SOON, end, rows))
-        claim(len(sizes(folder)) == count, '%s: %d programs: %s' % (STARTED, count, said[-2000:]))
-        named = [line.split(NAMED)[1].split(', ') for line in said.splitlines() if NAMED in line]
-        claim(end != 'good' or named and len(named[0]) >= count,
-              '%s: %d of %s: %s' % (UNNAMED, count, rows, said[-2000:]))
-        claim((status == 0) == (end in ('clean', 'soon')), '%s: %d %s' % (
-            STATUS % end, status, said[-2000:]))
-        time.sleep(0.5)
-        before = sizes(folder)
-        time.sleep(0.5)
-        after = sizes(folder)
-        claim(before == after, '%s: after the end %s of %s, %s' % (LEFT, end, rows, sorted(
-            name for name in after if after[name] != before[name])))
-        answers.append((end, rows))
-    return repr(answers)
+    rows = [at for at in range(len(ENDS)) if AIMED.get(world.aimed, at) == at]
+    with concurrent.futures.ThreadPoolExecutor(len(rows)) as pool:
+        return repr(list(pool.map(lambda at: ended(draw.inner(str(at)), world, at), rows)))

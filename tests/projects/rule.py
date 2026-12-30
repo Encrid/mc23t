@@ -92,7 +92,7 @@ class World:
     def outputs(self, root):
         paths = [path for form in ('*-*/*', '*-*/scratch/*', '*.zip') for path in (root / 'build').glob(form)]
         return {path.relative_to(root).as_posix(): path.read_bytes() for path in paths
-                if path.is_file() and path.name not in RECORDS}
+                if path.is_file() and not path.name.startswith(RECORDS)}
 
     def own_tools(self):
         self.tools = self.tools.copied(self.place / 'tools')

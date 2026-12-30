@@ -29,6 +29,7 @@ import subprocess
 from pathlib import Path
 
 from core import locks
+from core.files import write_whole
 from core.tool_commands import compiler_env
 from syntax.c import syntax_tree
 from syntax.c.front_commands import FRONT, launched
@@ -93,8 +94,7 @@ def reads_key(reads, command, unowned):
 
 def forced_file(reads, name, forced):
     path = reads.folder / 'forced' / (name + '.h')
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(''.join('#include "%s"\n' % one for one in forced), encoding='utf-8', newline='\n')
+    write_whole(path, ''.join('#include "%s"\n' % one for one in forced))
     return path
 
 

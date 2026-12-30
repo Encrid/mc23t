@@ -27,7 +27,7 @@ from projects.small_projects import draw_project
 WORKS = '%s works after a stop'
 FAULTS = {
     'a kept file is written in its place': (
-        'core/files.py', "part = path.with_name(path.name + '.part')", 'part = path', WORKS % 'build'),
+        'core/files.py', 'part = own_name(path)', 'part = path', WORKS % 'build'),
     'the reader of C# is made in its place': ('syntax/csharp/csharp_program.py', '''\
         with tempfile.TemporaryDirectory(dir=folder.parent) as fresh:
             compile_program(argv, sources, text, Path(fresh) / 'made', values)

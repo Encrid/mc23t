@@ -36,7 +36,7 @@ NEEDED = 'a case builds only what it needs'
 CLAIMS = SECOND, OWN, NEEDED, GOOD
 FAULTS = {
     'a file is written again with the same text': (
-        'core/files.py', 'if path.is_file() and path.read_bytes() == text.encode():', 'if False:', SECOND),
+        'core/files.py', '    if has_text(path, text):\n        return\n', '', SECOND),
     'a change of 1 program makes each one': (
         'building/build_graph.py', '    if always_of(artifact, kind):', '    if True:', OWN),
     'a run of 1 case builds each program': (

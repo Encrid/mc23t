@@ -7,7 +7,10 @@ own_places  Stops if a pattern names no file of the tools. Else a tool whose
             files moved would read nothing and pass.
 write_whole A file that a later run reads. A run that stops in the middle
             leaves the old file or the new one, and never a part. A file with
-            the same text stays, so nobody takes it for a new one.
+            the same text stays, so nobody takes it for a new one. 2 runs can
+            write the same file at the same time, also with no lock. Windows
+            gives a file that somebody reads no new text, and that is no fault
+            if the other run wrote the same.
 own_word    A word that no other run has. The number of a process is no such
             word: in 2 containers with 1 store, 2 processes can have the same.
 own_name    A name beside a path for the work of 1 run, until the path gets it.
@@ -47,13 +50,22 @@ def own_places(root, patterns):
             die('%s names no file of the toolchain, so nothing checks it' % pattern)
 
 
+def has_text(path, text):
+    return path.is_file() and path.read_bytes() == text.encode()
+
+
 def write_whole(path, text):
-    if path.is_file() and path.read_bytes() == text.encode():
+    if has_text(path, text):
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(path.name + '.part')
+    part = own_name(path)
     part.write_text(text, encoding='utf-8', newline='\n')
-    os.replace(part, path)
+    try:
+        os.replace(part, path)
+    except PermissionError:
+        part.unlink()
+        if not has_text(path, text):
+            raise
 
 
 def own_word():

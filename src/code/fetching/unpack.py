@@ -15,7 +15,8 @@ is_whole    Reads names and sizes only. A file of the right size with other
             bytes stays if the program still answers. A file that `keep` does
             not name must not be there.
 readable    Python reads zstd only from 3.14 on, and the tools run from 3.11.
-            So the system changes such an archive into a plain one first.
+            So the system changes such an archive into a plain one first. 2
+            tools can share the archive, so its lock holds their runs apart.
 unpacked    The filter data refuses a path outside the folder. Python drops
             the execute bits of a zip, so they are set again here.
 """
@@ -97,10 +98,12 @@ def readable(archive):
     if archive.suffix != ZSTD:
         return archive
     plain = archive.with_name(archive.stem)
-    if not plain.is_file():
-        part = plain.with_name(plain.name + '.part')
-        SYSTEM.plain_archive(archive, part)
-        part.replace(plain)
+    with open(archive.parent / 'lock', 'a+b') as lock:
+        lock_file(lock)
+        if not plain.is_file():
+            part = plain.with_name(plain.name + '.part')
+            SYSTEM.plain_archive(archive, part)
+            part.replace(plain)
     return plain
 
 

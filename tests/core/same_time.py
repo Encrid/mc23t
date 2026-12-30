@@ -24,8 +24,12 @@ parts   2 runs take the list of the mirrors into 1 store. A stand-in gives both
         the same number of a process, as 2 containers do. The first one has half
         of its list when the second one starts and ends. The server gives each
         one a list of its own, so a file that both write has lines of both.
-LINES   So many that a run writes half of them before the rest comes. Windows
-        gives the size of an open file too late, so the rule reads its bytes.
+texts   2 runs write 1 file with a different text. The first one has its text
+        beside the file when the second one starts and ends.
+fetched The rule holds the folder of a project, as a build does.
+LINES   So many that half of them is more than Python keeps in its memory for
+        a file. Windows gives the size of an open file too late, so the rule
+        reads the bytes.
 memory  A setting asks for more free memory than a machine has. Then 1 case runs
         at a time, and all of them still end.
 """
@@ -36,6 +40,8 @@ import sys
 import threading
 import time
 
+from building.no_second_work import STORE, STORES, with_libraries
+from core.locks import file_locked
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import HERE, draw_project
@@ -44,8 +50,9 @@ from projects.toml_text import toml_text
 SLOT, TURN = 'only so many cases as stated use a thing at the same time', 'a run that waits gets its turn'
 MEMORY = 'only 1 case runs with no free memory'
 PARTS_OF, GONE = 'runs with the same number of a process write no file of each other', 'what a stopped run left goes away'
+HELD, ENDS = 'fetch waits for a run that holds the folder', 'a command beside others ends well'
 TWICE, WHOLE = '2 runs of a case that share a file are red', 'a case with all slots runs alone and 1 time'
-CLAIMS = (SLOT, TURN, MEMORY, TWICE, WHOLE, PARTS_OF, GONE, 'a command beside others ends well', 'runs at the same time give the same outputs',
+CLAIMS = (SLOT, TURN, MEMORY, TWICE, WHOLE, PARTS_OF, GONE, HELD, ENDS, 'runs at the same time give the same outputs',
           'a run with a shared thing ends well', 'each case runs')
 FAULTS = {
     'nobody waits for the use of a thing': (
@@ -64,12 +71,16 @@ FAULTS = {
     'a run names its file by its process': (
         'fetching/download.py', 'part = own_name(kept)',
         "part = kept.with_name('%s.%d.part' % (kept.name, __import__('os').getpid()))", PARTS_OF),
+    'a text has 1 fixed name before it is whole': (
+        'core/files.py', 'part = own_name(path)', "part = path.with_name(path.name + '.part')", PARTS_OF),
+    'fetch works in the folder of another run': (
+        'fetching/fetch.py', "            folder_held(Path(values['build']).resolve())\n", '            pass\n', HELD),
     'what a stopped run left stays': (
         'core/files.py', 'if time.time() - left.stat().st_mtime > OLD:', 'if False:', GONE)}
 TOGETHER = (('build',), ('test',), ('pack',))
 SPEAKER, SLOTS, MANY, PATIENCE = 'tests/speaker.py', 3, 6, 100
 WORKERS, COPIES = 4, 2
-LINES = 4000
+LINES = 20000
 STAND_IN = '''import os
 import sys
 
@@ -79,6 +90,28 @@ from fetching.download import mirrors_of
 
 fetch = {'archives': 'archives', 'mirrors_age': 0, 'mirror_timeout': 100, 'mirror_rate': 0, 'mirror_size': 0}
 print(*mirrors_of({'mirrors': sys.argv[2], 'source': 'it'}, fetch, 'a.zip'), sep='\\n')
+'''
+WRITER = '''import os
+import sys
+import time
+from pathlib import Path
+
+os.getpid = lambda: 7
+sys.path.insert(0, sys.argv[1])
+from core.files import write_whole
+
+replace, (path, text, here, go) = os.replace, sys.argv[2:]
+
+
+def later(*words):
+    Path(here).touch()
+    while not Path(go).is_file():
+        time.sleep(0.05)
+    replace(*words)
+
+
+os.replace = later
+write_whole(Path(path), text)
 '''
 ALL_MEMORY, FORMS = 1 << 60, ('plain', 'rows', 'seeds')
 
@@ -120,8 +153,8 @@ def together(draw, world, project):
     for words in TOGETHER:
         world.good(alone, *words)
     ends = [world.tools.end(one) for one in [world.tools.start(root, *words) for words in draw.order(TOGETHER)]]
-    claim(not any(end.status for end in ends), 'a command beside others ends well: not %s' % [
-        end.text[-900:] for end in ends if end.status])
+    claim(not any(end.status for end in ends), '%s: not %s' % (ENDS, [
+        end.text[-900:] for end in ends if end.status]))
     one, other = world.outputs(alone), world.outputs(root)
     differ = sorted(name for name in {*one, *other} if one.get(name) != other.get(name))
     claim(not differ, 'runs at the same time give the same outputs: not %s' % differ)
@@ -238,10 +271,8 @@ def parts(draw, world, _):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         runs = []
         for name in names:
-            runs.append(subprocess.Popen(
-                [sys.executable, '-c', STAND_IN, str(world.tools.home / 'src' / 'code'),
-                 'http://127.0.0.1:%d/%s' % (server.server_port, name)], env={**os.environ, 'C23_STORE': str(store)},
-                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT))
+            runs.append(python(STAND_IN, world.tools.home / 'src' / 'code', 'http://127.0.0.1:%d/%s' % (
+                server.server_port, name), env={**os.environ, 'C23_STORE': str(store)}))
             until(lambda: sum(len(path.read_bytes()) for path in kept.parent.iterdir()) > LINES, runs[0])
         ends = [world.tools.end(runs[1])]
         server.over.set()
@@ -256,6 +287,41 @@ def parts(draw, world, _):
     return names
 
 
+def python(*words, **how):
+    return subprocess.Popen([sys.executable, '-c', *map(str, words)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, **how)
+
+
+def texts(draw, world, _):
+    folder, names = world.place / 'texts', [draw.word() for _ in range(2)]
+    folder.mkdir(parents=True)
+    path, here, go = (folder / name for name in ('kept.txt', 'here', 'go'))
+    code = world.tools.home / 'src' / 'code'
+    first = python(WRITER, code, path, names[0], here, go)
+    until(here.is_file, first)
+    second = world.tools.end(python(WRITER, code, path, names[1], folder / 'other', here))
+    between = path.read_text(encoding='utf-8') if path.is_file() else ''
+    go.touch()
+    ends = [world.tools.end(first), second]
+    found = [between, path.read_text(encoding='utf-8')]
+    claim(not any(end.status for end in ends) and found == names[::-1], '%s: %s and not %s: %s' % (
+        PARTS_OF, found, names[::-1], [end.text[-300:] for end in ends]))
+    return names
+
+
+def fetched(draw, world, project):
+    tools, waits = world.tools.with_store(STORE), world.place / 'fetch_waits.txt'
+    root = world.folder('fetched', with_libraries(draw, project))
+    with file_locked('folder', root / 'build'):
+        run = tools.start(root, 'fetch', more={'C23_WAITS': str(waits)})
+        until(waits.is_file, run)
+        early = [path.as_posix() for path in (root / 'build').rglob('fetched.txt')]
+    end = tools.end(run)
+    claim(waits.is_file() and not early, '%s: it got %s: %s' % (HELD, early, end.text[-600:]))
+    claim(end.status == 0 and any((root / 'build').rglob('fetched.txt')),
+          '%s: not fetch: %s' % (ENDS, end.text[-900:]))
+
+
 def holds(draw, world):
     project = draw_project(draw, languages=draw.some(LANGUAGES, 1)[:1])
     found = []
@@ -265,4 +331,5 @@ def holds(draw, world):
     return repr((project.name, found))
 
 
-PARTS = ((together, CLAIMS[7:9]), (turns, (SLOT, TURN)), (memory, (MEMORY,)), (twice, (TWICE,)), (whole, (WHOLE,)), (parts, (PARTS_OF, GONE)))
+PARTS = ((together, CLAIMS[8:10]), (turns, (SLOT, TURN)), (memory, (MEMORY,)), (twice, (TWICE,)), (whole, (WHOLE,)), (parts, (PARTS_OF, GONE)),
+         (texts, (PARTS_OF,)), (fetched, (HELD,)))

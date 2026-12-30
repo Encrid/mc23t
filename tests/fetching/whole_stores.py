@@ -41,7 +41,7 @@ FAULTS = {
     'the stamp does not state the folder of the patches': (
         'fetching/fetch.py', "if 'top' in source else []", "if '{' in source.get('top', '') else []", PATCHED),
     'a source that is there is fetched again': (
-        'fetching/fetch.py', "if (into / 'fetched.txt').is_file() and", 'if False and', AGAIN)}
+        'fetching/fetch.py', "return (into / 'fetched.txt').is_file() and", 'return False and', AGAIN)}
 STORES = {'archives': ('archives',)}
 BLOCK = re.compile(r'\[pins\.csharp_guidelines\]\n(?:.+\n)+')
 PIN = '''[pins.csharp_guidelines]

@@ -10,7 +10,8 @@ language_values  What a build must know about the tools of each language.
 sources          The stamp of a source has the sha256 of the archive and of
                  each patch, and the folder that gets the patches. So a change
                  of one of them gets the source again. Without fetching, a
-                 source that is not there stops the tool.
+                 source that is not there stops the tool. 2 runs of fetch do
+                 not write the same source, since 1 run holds the folder.
 license_paths    The first file is the license of the source itself. Each other
                  one is that of code of others in the same archive.
 licenses_there   The archive can move a license in a new version. So each run
@@ -22,6 +23,7 @@ from core.arguments import arguments
 from core.file_classes import languages_in
 from core.files import sha256, write_whole
 from core.languages import LANGUAGES, language_module
+from core.locks import folder_held
 from core.report import die
 from core.settings import config_of
 from core.variables import expand, located, target_of, this_target, variables
@@ -50,6 +52,10 @@ def licenses_there(source, values):
             die('%s has no license at %s: its key license names the file' % (source['name'], path.as_posix()))
 
 
+def is_fetched(into, stamp):
+    return (into / 'fetched.txt').is_file() and (into / 'fetched.txt').read_text(encoding='utf-8') == stamp
+
+
 def sources(config, values, fetching):
     for source in config.get('source', []):
         into, patches = located(source['into'], values), [located(p, values) for p in source.get('patches', [])]
@@ -57,7 +63,9 @@ def sources(config, values, fetching):
         values[source['name']] = tree.as_posix()
         stamp = ' '.join([stamp, *(sha256(patch.read_bytes()) for patch in patches)]
                          + ([expand(source['top'], values)] if 'top' in source else []))
-        if (into / 'fetched.txt').is_file() and (into / 'fetched.txt').read_text(encoding='utf-8') == stamp:
+        if fetching and not is_fetched(into, stamp):
+            folder_held(Path(values['build']).resolve())
+        if is_fetched(into, stamp):
             licenses_there(source, values)
             continue
         if not fetching:

@@ -24,7 +24,7 @@ dotnet_env     The SDK writes to the folder of the user, and changes its PATH.
 import os
 from pathlib import Path
 
-from core.files import sha256
+from core.files import sha256, write_whole
 from core.report import die
 from core.settings import pinned_folder
 from core.variables import expanded
@@ -43,9 +43,8 @@ def libraries_of(root, patterns):
 def usings_file(config, values):
     text = ''.join('global using %s;\n' % name for name in config.get('csharp', {}).get('usings', []))
     path = Path(values['build']) / 'csharp_program' / ('usings_%s.cs' % sha256(text.encode())[:16])
-    if text and not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding='utf-8', newline='\n')
+    if text:
+        write_whole(path, text)
     return [path.as_posix()] if text else []
 
 
@@ -53,9 +52,8 @@ def libraries_file(values, libraries):
     folders = dict.fromkeys(Path(one).parent for one in libraries)
     text = ''.join('%s\n' % path.as_posix() for folder in folders for path in sorted(folder.glob('*.dll')))
     path = Path(values['build']) / 'csharp_program' / ('libraries_%s.txt' % sha256(text.encode())[:16])
-    if text and not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding='utf-8', newline='\n')
+    if text:
+        write_whole(path, text)
     return path.as_posix() if text else ''
 
 

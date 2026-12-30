@@ -47,6 +47,7 @@ from building.project_parts import artifacts
 from building.step_inputs import planned
 from core.c.includes import includers
 from core.file_classes import CODE, TEST, taken
+from core.files import write_whole
 from core.languages import HEADERS, LANGUAGES, language_named
 from core.memory import floor_of
 from core.report import die
@@ -63,9 +64,7 @@ def written_alone(values, header, language):
     end = next(end for end in LANGUAGES[language]['endings'] if end not in HEADERS)
     path = Path(values['out']) / 'obj' / 'headers' / (header + end)
     text = '#include "%s"\n%s' % ((Path(values['root']) / header).as_posix(), WHOLE)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.is_file() or path.read_text(encoding='utf-8') != text:
-        path.write_text(text, encoding='utf-8', newline='\n')
+    write_whole(path, text)
     return path
 
 
