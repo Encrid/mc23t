@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "a command, a setting or an option does what its page states"
+run = ["{python}", "tests/projects/rule.py", "core/stated_results", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "core/stated_results", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

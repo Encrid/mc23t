@@ -1,0 +1,227 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[row]]
+name = "a license that is not there"
+check = "license"
+files = { license = "" }
+said = "license is not there"
+
+[[row]]
+name = "a license with 1 other byte"
+check = "license"
+path = "license"
+old = "GNU"
+new = "GNu"
+said = "license is not the published text"
+
+[[row]]
+name = "a file with no legal notice"
+check = "license"
+files = { "tools/none_a.py" = "\"\"\"none_a has no notice.\n\"\"\"\n" }
+said = "tools/none_a.py:1: the file does not start with the legal notice"
+
+[[row]]
+name = "a notice of another license"
+check = "license"
+files = { "tools/none_a.py" = "# SPDX-FileCopyrightText: 2026 A Holder\n#\n# SPDX-License-Identifier: MIT\n\"\"\"none_a has another notice.\n\"\"\"\n" }
+said = "tools/none_a.py:1: the file does not start with the legal notice"
+
+[[row]]
+name = "a notice with 2 holders, 2 years and the line ends of Windows"
+check = "license"
+files = { "tools/good_a.py" = "# SPDX-FileCopyrightText: 2025-2026 A Holder\r\n# SPDX-FileCopyrightText: 2026 Another\r\n#\r\n# SPDX-License-Identifier: AGPL-3.0-only\r\n\"\"\"good_a has 2 holders.\r\n\"\"\"\r\n" }
+
+[[row]]
+name = "a file that claims all rights over the end of a line"
+check = "license"
+files = { "docs/page.md" = "# The page\n\nIt says ALL{no}  RIGHTS\nreserved.\n" }
+said = "docs/page.md:3: says that all rights are reserved"
+
+[[row]]
+name = "a file of the tests can claim it"
+check = "license"
+files = { "tests/page.md" = "All{no} rights reserved.\n" }
+
+[[row]]
+name = "a readme that does not name the agreement"
+check = "license"
+files = { "cla.md" = "# The agreement\n" }
+said = "readme.md does not name cla.md"
+
+[[row]]
+name = "a name of the agreement in no code span"
+check = "license"
+files = { "cla.md" = "# The agreement\n" }
+path = "readme.md"
+old = "Python and git."
+new = "Python and git, and cla.md."
+said = "readme.md does not name cla.md"
+
+[[row]]
+name = "a readme that names the agreement"
+check = "license"
+files = { "cla.md" = "# The agreement\n" }
+path = "readme.md"
+old = "Python and git."
+new = "Python and git, and `cla.md`."
+
+[[row]]
+name = "a file that the layout needs"
+check = "project_layout"
+files = { ".gitattributes" = "" }
+said = ".gitattributes: the layout needs this file"
+
+[[row]]
+name = "a file with no place"
+check = "project_layout"
+files = { "other/page.md" = "# The page\n" }
+said = "other/page.md: the layout does not allow this file"
+
+[[row]]
+name = "a file of data with a name that is not in snake_case"
+check = "project_layout"
+files = { "src/{name}/Bad-Name.txt" = "it\n" }
+said = "'Bad-Name.txt' is not in snake_case"
+
+[[row]]
+name = "a folder with a name that is not in snake_case"
+check = "project_layout"
+files = { "docs/Bad-Name/page.md" = "# The page\n" }
+said = "'Bad-Name' is not in snake_case"
+
+[[row]]
+name = "a public header with no document"
+check = "project_layout"
+files = { "include/a_b.h" = "it\n" }
+said = "include/a_b.h: no document docs/a_b.h.md"
+
+[[row]]
+name = "a document with no header"
+check = "project_layout"
+files = { "docs/a_b.h.md" = "# include/a_b.h\n" }
+said = "docs/a_b.h.md: no file has this document"
+
+[[row]]
+name = "a document with another first line"
+check = "project_layout"
+files = { "include/a_b.h" = "it\n", "docs/a_b.h.md" = "# a_b\n" }
+said = "docs/a_b.h.md: the first line is not # include/a_b.h"
+
+[[row]]
+name = "a document for its header"
+check = "project_layout"
+files = { "include/a_b.h" = "it\n", "docs/a_b.h.md" = "# include/a_b.h\n" }
+
+[[row]]
+name = "an agreement with no workflow"
+check = "project_layout"
+files = { "cla.md" = "# The agreement\n" }
+said = ".github/workflows/cla.yml: the layout needs this file"
+
+[[row]]
+name = "1 workflow with no others"
+check = "project_layout"
+files = { ".github/workflows/ci.yml" = "name: ci\n" }
+said = ".github/workflows/release.yml: the layout needs this file"
+
+[[row]]
+name = "a readme with another title"
+check = "simplified_english"
+path = "readme.md"
+old = "# {name}"
+new = "# other"
+said = "readme.md:1: the title is not # {name}"
+
+[[row]]
+name = "a readme with no description"
+check = "simplified_english"
+path = "readme.md"
+old = "It writes numbers, and has nothing else to do.\n\n"
+new = ""
+said = "readme.md:1: no description after the title"
+
+[[row]]
+name = "a description that is 1 character too long"
+check = "simplified_english"
+path = "readme.md"
+old = "It writes numbers, and has nothing else to do."
+new = "It writes numbers, and has nothing else to do. It writes numbers, and has nothing else to do. It writes numbers, or has."
+said = "120 characters in the description, and 119 is the most"
+
+[[row]]
+name = "a description that is as long as it can be"
+check = "simplified_english"
+path = "readme.md"
+old = "It writes numbers, and has nothing else to do."
+new = "It writes numbers, and has nothing else to do. It writes numbers, and has nothing else to do. It writes numbers or has."
+
+[[row]]
+name = "a readme with no section"
+check = "simplified_english"
+path = "readme.md"
+old = "## Install\n\nPython and git.\n\n"
+new = ""
+said = "readme.md:1: no section Install"
+
+[[row]]
+name = "a section after its place"
+check = "simplified_english"
+path = "readme.md"
+old = "## License\n"
+new = "## API\n\nIt has none.\n\n## License\n"
+said = "the section API must come before Contributing"
+
+[[row]]
+name = "a section of the project before API"
+check = "simplified_english"
+path = "readme.md"
+old = "## Contributing\n"
+new = "## More\n\nIt has none.\n\n## API\n\nIt has none.\n\n## Contributing\n"
+
+[[row]]
+name = "a section with no link"
+check = "simplified_english"
+path = "readme.md"
+old = "Ask for a change: https://example.org/{name}/issues."
+new = "Ask for a change."
+said = "the section Contributing gives no link"
+
+[[row]]
+name = "a tag that the project adds"
+check = "simplified_english"
+files = { "docs/page.md" = "# The page\n\n```none_a\nit\n```\n", ".toolchain/config/tags.toml" = "[check]\ntags = [\"none_a\"]\n" }
+
+[[row]]
+name = "8 words in 2 documents"
+check = "repeated_text"
+files = { "docs/one.md" = "# One\n\nA fact that stands here has a place of its own.\n", "docs/two.md" = "# Two\n\nNow a FACT, that stands here, has a place.\n" }
+said = "docs/one.md:3, docs/two.md:3: a fact that stands here has a place"
+
+[[row]]
+name = "7 words in 2 documents"
+check = "repeated_text"
+files = { "docs/one.md" = "# One\n\nA fact that stands here has a place of its own.\n", "docs/two.md" = "# Two\n\nNo fact that stands here has a home.\n" }
+
+[[row]]
+name = "8 words 2 times in 1 document, in 2 sentences, in a block and in a citation"
+check = "repeated_text"
+files = { "docs/one.md" = "# One\n\nA fact that stands here has a place. A fact that stands here has a place.\n\nSee `docs/a/b/c/d/e/f/g/h.md`, *A page of a fact with 8 words*.\n", "docs/two.md" = "# Two\n\nA fact that stands. Here has a place.\n\n```text\nA fact that stands here has a place.\n```\n\nSee `docs/a/b/c/d/e/f/g/h.md`, *A page of a fact with 8 words*.\n" }
+
+[[row]]
+name = "2 different quotes that share words"
+check = "repeated_text"
+files = { "docs/one.md" = "# One\n\nIt says `a fact that stands here has a place now`.\n", "docs/two.md" = "# Two\n\nThis is `a fact that stands here has a place too`.\n" }
+
+[[row]]
+name = "the same quote in 2 documents"
+check = "repeated_text"
+files = { "docs/one.md" = "# One\n\nIt says `a fact that stands here has a place now`.\n", "docs/two.md" = "# Two\n\nThis is `a fact that stands here has a place now`.\n" }
+said = "a fact that stands here has a place now"
+
+[[row]]
+name = "a list of refused names that is not there"
+check = "forbidden_text"
+files = { ".toolchain/config/words.toml" = "[check]\nrefuse = [\"{root}/none_a.txt\"]\n" }
+said = "[check] refuse: "

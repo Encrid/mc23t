@@ -1,0 +1,77 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""project_faults: a fault of a whole project is found, and a good project has
+none. The faults that stand in 1 file are in planted_faults.
+
+Each row of project_faults.toml changes a drawn project and names the check. The
+check must then say the words of the row. With no words, the change is no fault,
+and the check must be green.
+
+files   The new text of each file. An empty text takes the file away.
+old     This text of the file `path` becomes `new`. `{name}` is the name of the
+        project, and `{folder}` the folder of its first program. {no} goes away,
+        so a planted text is no fault of this repository.
+"""
+import dataclasses
+import tomllib
+from pathlib import Path
+
+from projects.claims import claim
+from projects.small_projects import draw_project, files_of, write
+
+FAULTS = {
+    'a file with no notice is no fault': (
+        'checks/project/license.py', "if language and not legal[", "if False and not legal[",
+        'a file with no legal notice'),
+    'a changed license is no fault': (
+        'checks/project/license.py', "elif (root / LICENSE).read_bytes() !=", "elif False and None !=",
+        'a license with 1 other byte'),
+    'a readme with no section is no fault': (
+        'checks/documents/simplified_english.py', "for title in needed if title not in titles]", "for title in ()]",
+        'a readme with no section'),
+    'each path is allowed': (
+        'checks/project/project_layout.py', 'if not allowed.fullmatch(path):', 'if False:', 'a file with no place'),
+    'a passage in 2 documents is no fault': (
+        'checks/documents/repeated_text.py', "said_words[i:i + size])]}) > 1", "said_words[i:i + size])]}) > 9",
+        '8 words in 2 documents')}
+ROWS = tomllib.loads(Path(__file__).with_suffix('.toml').read_text(encoding='utf-8'))['row']
+CLAIMS = (*(row['name'] for row in ROWS), 'the text of a row is there')
+
+
+def filled(text, words):
+    for old, new in words.items():
+        text = text.replace(old, new)
+    return text
+
+
+def changed(project, row, words):
+    texts = files_of(project)
+    texts.update({filled(path, words): filled(text, words) for path, text in row.get('files', {}).items()})
+    if 'path' in row:
+        path = filled(row['path'], words)
+        data = texts[path]
+        text, old = data.decode() if isinstance(data, bytes) else data, filled(row['old'], words)
+        claim(text.count(old) >= 1, 'the text of a row is there: not of %s in %s' % (row['name'], path))
+        texts[path] = text.replace(old, filled(row['new'], words), 1)
+    return {path: text for path, text in texts.items() if text}
+
+
+def judged(world, project, row):
+    words = {'{name}': project.name, '{folder}': project.programs[0].folder, '{no}': ''}
+    texts = changed(project, row, words)
+    root = world.folder('project')
+    write(root, texts)
+    said = world.run(root, row['check'])
+    if 'said' not in row:
+        return [] if said.status == 0 else ['%s: is no fault, and the check says %s' % (row['name'], said.text[-800:])]
+    found = said.status == 1 and any(filled(row['said'], words) in line for line in said.text.splitlines())
+    return [] if found else ['%s: not found: %s' % (row['name'], said.text[-800:])]
+
+
+def holds(draw, world):
+    project = draw_project(draw.inner('project'))
+    project = dataclasses.replace(project, programs=project.programs[:1])
+    wrong = [fault for row in draw.order(ROWS) for fault in judged(world, project, row)]
+    claim(not wrong, *wrong)
+    return project.name + repr(sorted(files_of(project)))
