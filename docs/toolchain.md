@@ -207,6 +207,8 @@ It runs the groups of the changed files only, and stops at a file of the code th
 
 my_toolchain runs its own tests too: `python project.py test --toolchain`, and into `main` also `python project.py test --toolchain --break --masks all`. On Linux these tests need bubblewrap (`bwrap`). It lets a planted fault write only into the folder of its test.
 
+The last version of my_toolchain builds, checks and tests the next one. So the tools learn a new word of the settings in 1 pull request, and the settings of my_toolchain use it in the next one.
+
 A machine cannot run the tests of another target. It can build them: `fetch --target <target>`, then `test --build --branches --leaks --target <target>`.
 
 The job that publishes a release runs no code of the project, since only it has the right to write.
