@@ -90,7 +90,8 @@ def linked_with(config, values, artifact, mine, output_of):
 
 
 def library_forms(config, values, artifact, mine, output_of):
-    sources = files(Path(values['root']), expanded(artifact['sources'], mine))
+    sources = [path for one in expanded(artifact['sources'], mine)
+               for path in ([one] if Path(one).is_absolute() else files(Path(values['root']), [one]))]
     folders = expanded(artifact.get('include', []), mine)
     typeless = [mine['name']] if '-fno-rtti' in expanded(artifact.get('flags', []), mine) else []
     if artifact['kind'].endswith(FORM) and uses_library(values, sources, folders):

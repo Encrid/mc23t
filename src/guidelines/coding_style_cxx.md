@@ -19,14 +19,14 @@ These rules of `coding_style_c.md` hold for C++ too. Their text is there, and th
 
 | Rule of C | The form in C++ |
 | --- | --- |
-| F7, the results | The same. But a result with `[[nodiscard]]` is never dropped, A8. |
+| F7, the results | The same. |
 | F8, the assertions, and F9, the states that cannot occur | The same. |
 | V4, the levels of the pointers | The same. The tables of V4 of this page are its constant tables. |
 | V5, the values of an enumeration | The same, for `enum class`. |
 | C4, recursion, and C5, the bounds of the loops | The same. |
 | A4, the extensions, and A5, the instructions of a processor | A9 and A10 of this page. |
 | A6, the allocation of the memory | A7 of this page. |
-| H1, a source declares no type | The same. *The code of others* states the only other case. |
+| H1, a source declares no type | The same. A class of an adapter stands in its source: *The code of others*. |
 | H5, the operators of the preprocessor, and H6, the place of the includes | The same. |
 
 ## G - The global scope
@@ -367,12 +367,12 @@ No conversion calls a function, because a structure has no constructor, V2, and 
 Read only the member of a union that was written last.
 Use `reinterpret_cast` only to a pointer to `unsigned char`, `uint8_t` or `char`, to read the bytes of a value.
 An intrinsic that loads or stores a vector of the processor can also take a pointer of its vector type, A10.
-To read the bytes of a value as a different type, copy them with `memcpy`.
+To read the bytes of a value as a different type, copy them with the function for `memcpy` of F7.
 
 ```cpp
 uint8_t low = static_cast<uint8_t>(value & 0xffu);
 const uint8_t *bytes = reinterpret_cast<const uint8_t *>(&header);
-memcpy(&bits, &ratio, sizeof(bits));
+copy_bytes(&bits, &ratio, sizeof(bits));
 ```
 
 ### A7 - The allocations
@@ -435,8 +435,7 @@ A function that makes 2 values releases the first value when the second one fail
 ### A8 - The errors
 
 A function that can fail returns its error as a value: a `bool` or an `enum class` of errors.
-`[[nodiscard]]` marks each function that returns a value. The caller examines the result.
-Do not cast the result to `void`, also not with `static_cast<void>`.
+`[[nodiscard]]` marks each function that returns a value, F7. A cast to `void` drops the result in each form, also `static_cast<void>`.
 
 ```cpp
 enum class read_error_t : uint32_t {
@@ -544,37 +543,26 @@ A name is of others if no file of the project declares it. This holds for a clas
 
 - A source that includes a header of others can use what that header declares, in the form that it demands. Examples are an object with a constructor, a call of a member function and an argument that is a reference.
 - What the source declares itself obeys all rules.
-- Only a header of C gives its functions to the rest of the project. No header of the project includes a C++ library of others, also not through another header.
 - The build gives the C++ library of the compiler to such a source, with no setting. The source includes no header of it, except `<new>`.
 
-### A type with a base of others
+### A class of an adapter
 
-`code.md`, *A base of others*, tells when such a type is allowed. In C++ it has this form:
+`code.md`, *The adapter of a library*, gives the rule. In C++ the class has this form:
 
 | Part | The form |
 | --- | --- |
-| The place | A source. If the library marks the type, the type stands in a header that only the sources with this library include. |
-| The head | `struct name_t final : library::base`. Each of its bases is of others. |
-| A function | It has the signature of the base, and `override`. It holds 1 call of a function of ours, and `return` if it gives a value. |
-| An argument of that call | A value. It holds no `?:`, `&&`, `||`, `=`, `++` or `--`. |
-| The call of the base | The same function of the base, before our call, after it, or as its argument. Only if the library demands it. |
-| The fields | 1 pointer to our context, with no value. |
-| The constructor | Only if the base has none without arguments. It gives the base its arguments, sets no field, and has the body `{}`. |
-| The start and the end | 1 function of ours makes the object and sets the field. 1 function ends it. |
+| The place | A source. A class with a mark can stand in a header that only the sources of the adapter include. |
+| The head | `struct name_t final : library::base`. A mark gives the name and the head to the library, with `class` and `public:`. |
+| A function | It has the signature of the base and `override`, or a mark. |
+| The context | `window_t *window;`. The constructor sets it, or the function that makes the object. |
+| A marked field | 1 type and 1 name, directly after its mark. An empty line follows each other macro of the library. |
+| The memory | `new (memory) name_t(...)`, only in memory that exists. The function that ends the object calls its destructor. A local variable needs neither. |
 
-In the braces and in the head of such a type, 3 rules do not hold. Each other rule holds:
+In the braces and in the head of such a class, 3 rules do not hold. Each other rule holds:
 
 - V2, for the words `final`, `override` and `explicit`,
 - V3, for the references of a signature,
 - H1, for the place.
-
-A mark is a macro of the library that stands directly at a type or at a function. The library then reads the text itself, so it decides more of the form:
-
-- At a type, the mark permits the name, `class`, `public:` and a head with no `final`.
-- At a function, the mark takes the place of `override`. The function still holds only its 1 call.
-
-`new` is allowed only for such a type, and only in memory that exists: `new (memory) name_t(...)`. The function that ends the object then calls its destructor.
-A local variable needs neither of them.
 
 In this example, the library `glass` demands a type that gets the events of a screen. The header `window.h` is a header of C, and declares `window_run`:
 
@@ -586,25 +574,24 @@ In this example, the library `glass` demands a type that gets the events of a sc
 struct window_events_t final : glass::events {
     window_t *window;
 
-    explicit window_events_t(glass::screen &screen) : glass::events(screen) {}
+    explicit window_events_t(glass::screen &screen, window_t *window)
+        : glass::events(screen), window(window)
+    {
+    }
     void resize(const glass::size &size) override
     {
         window_set_size(window, size.width, size.height);
     }
     bool key(int key) override
     {
-        glass::events::key(key);
-        return (window_press_key(window, key));
+        return (window_press_key(window, key, glass::events::key(key)));
     }
 };
 
 [[nodiscard]] static window_events_t *events_open(void *memory,
     glass::screen *screen, window_t *window)
 {
-    window_events_t *events = new (memory) window_events_t(*screen);
-
-    events->window = window;
-    return (events);
+    return (new (memory) window_events_t(*screen, window));
 }
 
 static void events_close(window_events_t *events)
@@ -861,9 +848,9 @@ The rows of `coding_style_c.md`, *The parts that a person checks*, for O1 to F9 
 | A5 | That no `operator` is declared. | A `*` of 2 matrices out of its function. | No check of these types exists. |
 | A6 | The form of each cast. The compiler finds a conversion that loses a value. | The member of a union that was written last. | No program can follow each value. |
 | A7 | That only the functions of an allocator call `malloc` and the others. An allocator is a table with a function that gives an address for a size, and a function that takes it back. | That the parameter is an allocator, and that each value is released. The runs of `--leaks` help. | It needs the meaning of the code. |
-| A8 | `[[nodiscard]]`, and no cast to `void`. | That the caller uses the result. | A test of the result can do nothing. |
+| A8 | `[[nodiscard]]`, no cast to `void`, and no call that stands alone. | That the caller uses the result. | A test of the result can do nothing. |
 | H5 | That a shared header has no body of a function. The compilers of both languages read it. | That the header needs both languages. | Only a person knows its users. |
-| The code of others | The form of the type, and who calls it. | That the library demands the type, the constructor and the call of the base. | The page of the library tells it. |
+| The code of others | The form of the type, and who calls it. | That the library demands the class and each start value, and that it reads or writes each marked field. | The page of the library tells it. |
 | The data | The same as in C. Each instance of a template is a type and a function of its own. | The rows on A6 in `coding_style_c.md`, *The parts that a person checks*. | They need the meaning of the code. |
 
 ## Attribution

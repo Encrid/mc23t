@@ -179,7 +179,7 @@ This function has a body of 2 lines:
 ```c
 int main(void)
 {
-    printf("hello, world\n");
+    say_text("hello, world");
     return (0);
 }
 ```
@@ -335,7 +335,7 @@ int main(void)
     int32_t max = 12;
 
     for (int32_t i = 0; i < max; i++)
-        calculate_gcd(forty_two, max);
+        send_number(forty_two, max);
     return (0);
 }
 ```
@@ -570,7 +570,7 @@ This code breaks the rule:
 
 ```c
 pool->claim++;
-atomic_fetch_add(&pool->claim, 1);
+pool->claim += 1;
 ```
 
 ## H - The headers
@@ -586,7 +586,7 @@ A header holds only these items:
 - functions `static inline`.
 
 These items are only in headers.
-A header includes a different header only if it is necessary.
+A header compiles alone, so it includes each header that it needs, and no other one.
 The attributes of a function are in brackets, for example `[[nodiscard]]` and `[[maybe_unused]]`.
 
 ### H2 - The include guard

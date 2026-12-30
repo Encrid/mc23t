@@ -43,7 +43,7 @@ Each type is one of these kinds. No other kind exists:
 | Rules | `public static class DecayRules` | Functions that read and change rows. |
 | Fixed object | `public sealed class DecayStep` | Holds what its functions need, for example its tables. No field changes after the constructor. |
 | Object of 1 piece of work | `public sealed class DecayReader` | Has fields that change, for example a place in a text. |
-| Class with a base of others | `public sealed class DecayEvents : Events` | `code.md`, *A base of others*. |
+| Class of an adapter | `public sealed class DecayEvents( DecayTable table ) : Events` | `code.md`, *The adapter of a library*. |
 | Set of names | `public enum DecayKind` | The names of a small set of numbers. |
 
 A class with fields that change and no collection is an object of 1 piece of work. It is made as the start value of a local variable, and it ends in that function.
@@ -213,7 +213,7 @@ Check: S1.
 
 ### D16 - No base of our own
 
-No class and no member is `virtual` or `abstract`, and each class is `sealed`. `code.md`, *A base of others*, tells when a class has a base.
+No class and no member is `virtual` or `abstract`, and each class is `sealed`. `code.md`, *The adapter of a library*, tells when a class has a base.
 
 Reason: a call then always names the code that runs. Different kinds of object are different tables.
 Check: `csharp_style`.
@@ -229,7 +229,7 @@ The code is in layers, 1 folder each. A layer uses only itself and the layers be
 Code that serves 2 concerns is divided, and each part goes to its layer.
 The project names its layers in a table: the concern of each one, and what it never knows.
 
-Only 1 folder speaks with a library of others. It wraps it, and holds no word of the project.
+The adapter of a library is 1 folder: `code.md`, *The adapter of a library*. It holds no word of the project.
 A type of the outside that holds only numbers is a value. Each layer can use it, for example a vector.
 
 Reason: a change of the library then touches 1 folder, and a layer can be tested with no layer above it.

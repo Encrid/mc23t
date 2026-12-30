@@ -15,11 +15,10 @@ changed_copy   A file that 2 programs share is written 1 time. The tests are
 """
 from pathlib import Path
 
-from building.csharp.compile_groups import csharp_groups_of, request_of
+from building.csharp.compile_groups import csharp_groups_of, request_of, runtime_of
 from core.file_classes import CODE, taken
 from core.folders import SOURCE
 from core.report import die
-from core.variables import expanded
 from instrumenting.branch_places import parts
 from instrumenting.call_results import named_results
 from instrumenting.copied_trees import new_tree
@@ -54,12 +53,13 @@ def changed_copy(config, values, change):
              'pairs': table.get('pairs', {}), 'disposables': table.get('disposables', []),
              'calls': {name: [{'key': key, 'value': value} for key, value in results]
                        for name, results in calls.items()}}
-    runtime = expanded(['{csharp_test_sources}'], values)
+    runtime = runtime_of(values)
     for group in csharp_groups_of(config, values):
         fresh = [path for path in group['files'] if path not in paths
                  and path.startswith(('src/', 'tests/') if change.kinds else 'src/')]
         paths += fresh
-        whole = dict(group, others=list(dict.fromkeys(group['others'] + runtime)))
+        more = [path for path in runtime if path not in group['files']]
+        whole = dict(group, others=list(dict.fromkeys(group['others'] + more)))
         asked += [request_of(whole, written=fresh, **given)] if fresh else []
     rows = {path: [] for path in measured}
     for row in (row for answer in ask_csharp_all(config, values, asked) for row in answer['rows']):

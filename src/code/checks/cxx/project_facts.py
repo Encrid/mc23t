@@ -11,7 +11,7 @@ functions  The functions of the project.
 qualified  For each function in a namespace: the namespaces that declare it.
 generics   The types, the functions and the variables that are templates.
 signature  The types of the parameters. 2 of them for 1 name are an overload.
-others     The types with a base of others.
+demanded   The classes that a library demands.
 """
 import re
 
@@ -61,7 +61,7 @@ def given_in(src, f):
 class Facts:
     def __init__(self):
         self.types, self.structs, self.macros, self.functions = set(), set(), set(), set()
-        self.qualified, self.generics, self.concepts, self.others = {}, set(), set(), {}
+        self.qualified, self.generics, self.concepts, self.demanded = {}, set(), set(), set()
         self.declared, self.function_types, self.public = set(), set(), set()
         self.signatures, self.places = {}, {}
 

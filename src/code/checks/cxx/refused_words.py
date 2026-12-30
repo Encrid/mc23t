@@ -12,7 +12,7 @@ BYTES       reinterpret_cast reads the bytes of a value. An intrinsic can take
 LIBRARY     The headers of the library of C++. A source gets it only beside a
             library of others, and that one includes what it demands.
             <new> declares the form of `new` that takes no memory.
-HEAD        A type with a base of others can hold it, since the library demands
+HEAD        A class of an adapter can hold it, since the library demands
             the head of the type and of its functions.
 OF_C        The headers of the library of C that the guide refuses.
 """
@@ -115,4 +115,4 @@ def check_new(src, m):
     end = closing(src.words, m.start(1))
     word = re.match(r'\s*(?:\w+\s*::\s*)*(\w+)', src.words[end + 1:])
     if not word or word.group(1) not in src.bases:
-        src.say('A7', src.line_of(m.start()), 'new: only for a type with a base of others, in memory of an allocator')
+        src.say('A7', src.line_of(m.start()), 'new: only for a class of an adapter, in memory of an allocator')

@@ -11,6 +11,9 @@ skipped     The test of a place at the start of a turn: an empty address, or
 single      A call through an address of ours, the same one in each turn, with
             an argument that changes. An address that others declare is their
             interface, so only they can repair it.
+staying     The nodes of a turn after which the loop goes on. A path that ends
+            with return is in no loop, and one that ends with break is not in
+            the innermost loop.
 new_blocks  1 fault for each call, at the innermost loop.
 """
 from checks.c.data_model import data_checked
@@ -94,8 +97,19 @@ def single(loop, known):
             yield call, start.get('name') or start['to'][1]
 
 
+def staying(node, own=True):
+    inner, own = node['inner'], own and node['kind'] != 'SwitchStmt'
+    ends = [one['kind'] == 'ReturnStmt' or own and one['kind'] == 'BreakStmt' for one in inner]
+    if node['kind'] == 'ReturnStmt' or node['kind'] == 'CompoundStmt' and any(ends) and not any(
+            one['kind'] == 'ContinueStmt' for part in inner[:ends.index(True)] for one in walk(part)):
+        return
+    yield node
+    for one in inner:
+        yield from staying(one, own and one['kind'] not in LOOPS)
+
+
 def new_blocks(one, memory, takers):
-    seen = {id(call): (call, called(call)) for loop in loops_in(one.node) for call in walk(loop)
+    seen = {id(call): (call, called(call)) for loop in loops_in(one.node) for call in staying(loop)
             if call['kind'] == 'CallExpr'}
     return [(call, call.get('name', name)) for call, name in seen.values()
             if name in TAKES or any(other in takers for other in memory.callee(name, one))]

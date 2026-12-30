@@ -10,25 +10,35 @@ A project can also name calls that its code must not make.
 
 ### F7 - The results
 
-A function that can fail tells it in its result. The caller examines that result.
-This rule takes each function that returns a value, since no tool knows which function can fail.
-Write `[[nodiscard]]` on the first declaration of each such function: the prototype in the header, or the definition of a `static` function.
-Then the compiler refuses a call that drops the result.
+`code.md`, *The results*, gives the rule. This is its form in C.
 
-To drop a result on purpose, cast the call to `void`. `main` needs no attribute.
+Write `[[nodiscard]]` on the first declaration of each such function: the prototype in the header, or the definition of a `static` function.
+Then the compiler refuses a call that stands alone. `main` needs no attribute.
+The functions of the system have no such mark, so `dropped_results` reads each call.
+
+`memcpy`, `memmove` and `memset` give back their first argument. The project has 1 function for each of them, which examines that address.
+The 3 functions stand beside `require`, in the header of the layer that speaks with the system. With `-O2` the compiler makes the code of a direct call: measured with zig 0.17.1 on the 4 targets.
 
 This code obeys the rule:
 
 ```c
 [[nodiscard]] int32_t open_file(const char *path);
 
-(void)close_file(file);
+static inline void copy_bytes(void *to, const void *from, size_t size)
+{
+    void *end = memcpy(to, from, size);
+
+    require(end == to);
+}
 ```
 
 This code breaks the rule:
 
 ```c
-int open_file(const char *path);
+int32_t open_file(const char *path);
+
+(void)close_file(file);
+snprintf(text, sizeof(text), "%s", name);
 ```
 
 ### F8 - The assertions
@@ -235,7 +245,7 @@ void fill_bytes(uint8_t *to, uint8_t byte)
 #if defined(__x86_64__)
     _mm_storeu_si128((__m128i *)to, _mm_set1_epi8((char)byte));
 #else
-    memset(to, byte, 16);
+    set_bytes(to, byte, 16);
 #endif
 }
 ```
@@ -396,4 +406,4 @@ A program checks each rule or part of a rule that it can decide. A person checks
 | A6 | The rules of `code.md` on the types, the loops and the blocks. | A number that is a flag, and a call that an own function makes for each row. | They need the meaning of the code. |
 | A6 | A table that grows to its count and a number. | A new size that comes as a parameter. | The check does not know what the caller gives. |
 | A6 | A block that a function frees or keeps in an object. | A block that the check loses, for example since a library frees it. | `test --leaks` finds a block that nobody frees. |
-| H1 | The items of a header. | The includes. | Only a person knows the need of an include. |
+| H1 | The items of a header, and that it compiles alone. | An include that nothing needs. | A header can work with more than it needs. |

@@ -27,18 +27,13 @@ public static class FileUses
 	public static void Read( SyntaxNode root, Report report, Answer answer )
 	{
 		string path = report.Model.SyntaxTree.FilePath;
-		HashSet<string> files = [];
-		HashSet<string> libraries = [];
+		INamedTypeSymbol[] types = [.. root.DescendantNodes().OfType<ExpressionSyntax>()
+			.SelectMany( one => GetTypes( one, report.Model ) )];
+		HashSet<string> files = [.. types.Select( one => one.Locations.FirstOrDefault()?.SourceTree?.FilePath )
+			.OfType<string>()];
+		HashSet<string> libraries = [.. types.Where( one => Outside.Has( one, report.Request ) )
+			.Where( one => !Outside.IsPlain( one ) ).Select( one => one.ContainingAssembly.Name )];
 
-		foreach ( INamedTypeSymbol type in root.DescendantNodes().OfType<ExpressionSyntax>()
-			.SelectMany( one => GetTypes( one, report.Model ) ) )
-		{
-			_ = files.Add( type.Locations.FirstOrDefault()?.SourceTree?.FilePath ?? path );
-			if ( Outside.Has( type, report.Request ) && !Outside.IsPlain( type ) )
-			{
-				_ = libraries.Add( type.ContainingAssembly.Name );
-			}
-		}
 		answer.Uses.AddRange( files.Where( one => one != path ).Select( one => new Use( path, one ) ) );
 		Debug.Assert( answer.Uses.TrueForAll( one => one.Path == path ), "each file has an answer of its own" );
 		answer.Outside.AddRange( libraries.Select( one => new Use( path, one ) ) );

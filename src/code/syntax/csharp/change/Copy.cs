@@ -31,6 +31,7 @@ public static class Copy
 		string place = Path.Combine( request.Tree, path );
 		Dictionary<SyntaxNode, int> numbers = [];
 		SyntaxNode? copy;
+		DirectoryInfo folder;
 
 		if ( request.Measured.Contains( path ) )
 		{
@@ -38,7 +39,8 @@ public static class Copy
 		}
 		copy = new Copier( new Numbered( new Report( model, request, answer ), numbers ) ).Visit( root );
 		Debug.Assert( copy is not null, path );
-		_ = Directory.CreateDirectory( Path.GetDirectoryName( place )! );
+		folder = Directory.CreateDirectory( Path.GetDirectoryName( place )! );
+		place = Path.Combine( folder.FullName, Path.GetFileName( place ) );
 		File.WriteAllText( place, copy.ToFullString(), new UTF8Encoding( false ) );
 	}
 

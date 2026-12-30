@@ -75,6 +75,8 @@ public static class Host
 
 	private static void Link( Type probe, string name, Delegate function )
 	{
-		_ = ((IList)probe.GetField( name )!.GetValue( null )!).Add( function );
+		int place = ((IList)probe.GetField( name )!.GetValue( null )!).Add( function );
+
+		Debug.Assert( place >= 0, "the probe takes each function" );
 	}
 }

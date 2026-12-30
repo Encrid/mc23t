@@ -14,7 +14,7 @@ import hashlib
 from pathlib import Path
 
 from building.build_setup import ready
-from building.c.syntax_tree_steps import each
+from building.c.code_trees import code_of
 from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
 from core.report import report
@@ -33,8 +33,8 @@ def data_checked(faults):
         return report([], 0, absent=none_of(READS[1]))
     config, values = ready(args)
     root = Path(values['root'])
-    model = of_c.join_models(part for language, reader in LANGUAGES.items() for part, _ in each(
-        config, values, reader.model_of, mark=MARK, language=language))
+    code = code_of(args, config, values, {language: reader.model_of for language, reader in LANGUAGES.items()}, MARK)
+    model = of_c.join_models(part for trees in code.found.values() for part in trees)
     placed = [(one['path'] if isinstance(one, dict) else one.path, at, text) for one, at, text in faults(root, *model)]
     found = {'%s:%d: %s' % (path, of_c.line_in(root, path, at), text) for path, at, text in placed}
-    return report(sorted(found), len({one.path for one in model[0]}))
+    return report(sorted(found) + code.said(), len(code.seen))

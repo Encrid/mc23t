@@ -12,6 +12,8 @@
 	GetParts  The type, and the types in its brackets.
 	IsFilled  A library fills such a class from a file. It looks for an attribute
 	          of its own on each property.
+	IsMarked  The attribute is of the library itself, and not a class of ours
+	          that derives from it.
 
 ===============================================================================
 */
@@ -78,6 +80,11 @@ public static class Outside
 	{
 		return property.SetMethod is not null
 			&& property.GetAttributes().Any( one => IsFrom( one.AttributeClass, request ) );
+	}
+
+	public static bool IsMarked( ISymbol symbol, Request request )
+	{
+		return symbol.GetAttributes().Any( one => Has( one.AttributeClass, request ) );
 	}
 
 	private static bool IsFrom( INamedTypeSymbol? type, Request request )

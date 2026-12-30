@@ -31,6 +31,8 @@ public static class Check
 		{
 			CodeRules.Read( node, report );
 			ObjectRules.Read( node, report );
+			AdapterRules.Read( node, report );
+			ResultRules.Read( node, report );
 			Array.ForEach( Added.Rules, rule => rule( node, report ) );
 			if ( node is TypeDeclarationSyntax type )
 			{

@@ -38,7 +38,9 @@ public sealed class Counts
 
 	public void Add( string path, int kind, int step )
 	{
-		_ = _kept.AddOrUpdate( (path, kind), step, ( _, count ) => count + step );
+		long now = _kept.AddOrUpdate( (path, kind), step, ( _, count ) => count + step );
+
+		Debug.Assert( now is > long.MinValue and < long.MaxValue, "the count has room" );
 	}
 
 	public void Take( string path, int kind, object? value )
@@ -54,14 +56,16 @@ public sealed class Counts
 	{
 		if ( value is not null )
 		{
-			_ = _held.TryRemove( value, out _ );
+			bool isHeld = _held.TryRemove( value, out _ );
+
+			Debug.Assert( isHeld || !_held.ContainsKey( value ), "a value that is given is not held" );
 		}
 	}
 
 	public void Keep()
 	{
 		string? path = Environment.GetEnvironmentVariable( "C23_LEAKS" );
-		StringBuilder lines = new();
+		List<string> lines = [];
 
 		if ( path is null || _slots == 0 )
 		{
@@ -74,17 +78,17 @@ public sealed class Counts
 		Debug.Assert( _kept.Keys.All( one => one.Kind < _slots ), "each kind has a count" );
 		foreach ( string file in _kept.Keys.Select( one => one.Path ).Distinct() )
 		{
-			_ = lines.Append( file ).Append( ' ' ).AppendJoin( ' ', Enumerable.Range( 0, _slots )
-				.Select( kind => _kept.GetValueOrDefault( (file, kind) ) ) ).Append( '\n' );
+			lines.Add( $"{file} {string.Join( ' ', Enumerable.Range( 0, _slots )
+				.Select( kind => _kept.GetValueOrDefault( (file, kind) ) ) )}\n" );
 		}
-		Write( path, lines.ToString() );
+		Write( path, string.Concat( lines ) );
 	}
 
 	private static void Write( string path, string lines )
 	{
 		using FileStream file = LockedFile.Open( path );
 
-		_ = file.Seek( 0, SeekOrigin.End );
+		file.Position = file.Length;
 		file.Write( Encoding.UTF8.GetBytes( lines ) );
 	}
 }

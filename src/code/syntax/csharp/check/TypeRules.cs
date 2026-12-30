@@ -34,7 +34,7 @@ public static class TypeRules
 		{
 			report.Add( "D1", node, $"'{type.Name}' is none of the kinds of type of rule D1" );
 		}
-		ObjectRules.ReadType( node, type, report );
+		AdapterRules.ReadType( node, type, report );
 		foreach ( MemberDeclarationSyntax member in node.Members )
 		{
 			ReadMember( member, report );

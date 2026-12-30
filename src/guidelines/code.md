@@ -61,25 +61,35 @@ An error that can occur in correct code is no assertion: it gets a result or a t
 
 Reason: a wrong value stops at the place that made it. Source: rule 5 of the same page.
 
-## A base of others
+## The results
 
-No type has a base type of the project. A library of others can demand a type that derives from a class of its own.
-Then each function of this type holds 1 statement: a call of a function of ours. If the library demands it, the call of the same function of the base stands before or after it, or is one of its arguments.
-Its only field is the pointer to our context. Its constructor only gives the base its arguments.
+Each result of a call is used. No cast to `void` and no `_ =` drops one, and no call stands alone if it gives a value. A function whose result nobody needs gives nothing.
 
-Only the library calls these functions. Our code calls the function of ours that they call.
-The library demands a function if its class has it. A mark of the library that stands directly at the function also demands it: in C++ a macro.
-The mark hides no code of ours, since the function still holds only that 1 statement.
+- If an object keeps the error, the function that records it gives nothing.
+- If a function of others gives a result that nobody needs, 1 function of ours calls it, examines the result and gives nothing.
 
-Reason: a call through a base hides which code runs. So our code is in functions that a reader finds by their name, and that a test calls with no library.
+A lambda or a function with `=>` that gives nothing does not hide the result of its call either.
+An operator is no call here, also not one that a library declares.
 
-| Language | The form |
-| --- | --- |
-| C | It has no such type. A function that a library calls is already a function with a name. |
-| C++ | `struct window_events_t final : library::events` |
-| C# | `public sealed class WindowEvents( Context context ) : Events`. The field is a reference, and the constructor sets it. |
+Reason: a dropped result can be an error, and the reader cannot see if somebody thought of it.
+Check: `dropped_results` for C and C++, `csharp_style` and `csharp_analyzers` for C#.
 
-Check: `csharp_style` for C#, `cxx_style` and `cxx_constructs` for C++.
+## The adapter of a library
+
+Another project's library is only used through an adapter: 1 folder that translates between the library and our functions. In C++, the rest of the project includes only its headers of C.
+
+No type has a base type of the project. The adapter is the only place where a type has a base, and in C++ the only place with a class.
+Such a class has the form that the library demands and contains no logic: no decision and no calculation. All else in the adapter obeys the rules.
+
+- A function holds only calls, or returns a constant. Each argument is a value or a call. It has no condition, no loop and no arithmetic.
+- A constructor only gives start values to the base and to the fields: constants, or its own parameters. It can do that through a function of the base.
+- A field is the pointer to our context, or it has the mark of the library. A marked field has no value at its declaration.
+
+A mark is a macro in C++ and an attribute in C#, directly at the type or at its member. The library demands a member with `override` or with a mark. The review examines each other demand.
+In C, a function that a library calls is already a function with a name, so C has no such class.
+
+Reason: a call through a base hides which code runs, and only the library makes that call. So each decision is in a function of ours, which a test calls with no library.
+Check: `outside_libraries` for the folder, `csharp_style` for C#, `cxx_style` and `cxx_constructs` for C++.
 
 ## Data
 
@@ -167,6 +177,7 @@ A block for 1 call is refused: the object owns such a buffer, or the caller lend
 If the system demands the data in another form, an object holds that form. It is made 1 time, and not at each call.
 
 Take the memory for all rows with 1 call, before the loop. No loop takes a new block, also not through a function that it calls.
+A block that is taken on a path that leaves the loop is not in the loop.
 A function that calls for a block has a line in the header of its file, with the words "It takes memory".
 
 Reason: each call for memory takes a time that nobody can predict, and can fail in the middle of the work.

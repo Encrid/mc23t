@@ -13,6 +13,7 @@ copied_inputs   A copy of the made inputs, so a later build cannot change them
                 while a tree is read.
 dump_jobs       1 job for each source and each set of flags. 2 artifacts that
                 compile a source alike share the job.
+                With rows, only their sources.
 each            Gives each tree to use, with the source and its flags. With
                 names, a source that can name none of them gives an empty one.
 """
@@ -114,10 +115,10 @@ def copied_inputs(values, files, kind_name):
     return searched(dict.fromkeys(folders), kind_name)
 
 
-def dump_jobs(config, values, tests=False, shipped=None, language='c'):
+def dump_jobs(config, values, tests=False, shipped=None, language='c', rows=None):
     jobs, parts, narrow = {}, {}, config.get('dumped', config)
-    rows = dumped_rows(narrow, values, tests, language)
-    inputs_made(narrow, values, [artifact for artifact, _, _, sources in rows if sources])
+    rows = dumped_rows(narrow, values, tests, language) if rows is None else rows
+    inputs_made(narrow, values, [artifact for artifact, _, _, sources in rows if sources and artifact.get('inputs')])
     for artifact, kind, mine, sources in rows:
         Path(mine['work']).parent.mkdir(parents=True, exist_ok=True)
         if sources:
@@ -139,12 +140,13 @@ def dump_jobs(config, values, tests=False, shipped=None, language='c'):
     return jobs
 
 
-def each(config, values, use, tests=False, ships=None, picked=None, mark=None, names=None, language='c'):
+def each(config, values, use, tests=False, ships=None, picked=None, mark=None, names=None, language='c', rows=None,
+         failed=None):
     root, shipped = Path(values['root']), set()
-    jobs = [job for job in dump_jobs(config, values, tests, shipped, language).items()
+    jobs = [job for job in dump_jobs(config, values, tests, shipped, language, rows).items()
             if picked is None or picked(job[0][0], job[1][0])]
     if ships is not None:
         ships += [job in shipped for job, _ in jobs]
     keys, trees = dumps(root, [(source, command) for (source, _), (command, _) in jobs], values['jobs'],
-                        Path(values['build']) / 'trees', use, mark, names)
+                        Path(values['build']) / 'trees', use, mark, names, failed)
     return [(trees[key], sorted(parts)) for key, (_, (_, parts)) in zip(keys, jobs)]

@@ -22,7 +22,7 @@ from checks.c.function_bodies import Walk, block_of, check_body, check_function
 from checks.c.line_layout import check_lines
 from checks.c.older_spellings import check_older
 from checks.c.style import check_file, prototypes
-from checks.cxx.bases_of_others import base_names, check_others
+from checks.cxx.adapter_classes import check_classes, is_demanded
 from checks.cxx.declared_types import check_declared
 from checks.cxx.project_facts import Facts, overloads
 from checks.cxx.refused_words import check_words
@@ -58,8 +58,7 @@ def read_all(root, paths, limits, of_c=()):
         found.append(CxxSource(path, (root / path).read_text(encoding='utf-8'), limits, facts.function_types))
         facts.add(found[-1])
     for src in found:
-        facts.others.update({one.name: one for one in src.records if base_names(one)
-                             and not facts.types.intersection(base_names(one))})
+        facts.demanded.update(one.name for one in src.records if is_demanded(src, one, facts))
     return facts, found
 
 
@@ -84,11 +83,11 @@ def check_spaces(src):
 
 def file_faults_of(src, facts):
     src.demanded, src.bodies, src.public = [], [], facts.public
-    src.bases = {*facts.others}
-    others = check_others(src, facts)
+    src.bases = facts.demanded
+    classes = check_classes(src, facts)
     check_words(src)
     check_held_bodies(src)
-    src.without(others, src.bodies)
+    src.without(classes, src.bodies)
     src.functions, statements = functions_of(src)
     src.declarations = facts.places[src.path]
     check_lines(src)
@@ -97,7 +96,7 @@ def file_faults_of(src, facts):
     advanced_faults(src, src.functions, statements)
     check_older(src, OWN)
     check_spaces(src)
-    check_declared(src, facts, others)
+    check_declared(src, facts, classes)
     check_uses(src, facts)
     for f in src.functions:
         check_function(src, f)

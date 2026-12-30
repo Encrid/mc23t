@@ -29,6 +29,8 @@ tree_key        The sha256 of the source, of each file and of each flag that
 kept_tree       2 runs that need the same tree make it 1 time.
 stored_at       Windows replaces no file that another run reads. The tree is in
                 memory, so this run goes on, and a later one keeps it.
+dumps           A source in failed can fail: its reason goes there, and it has
+                no tree. Each other one stops the run.
 kept_use        Keeps the small result that a tool takes from a large tree.
 """
 import concurrent.futures
@@ -311,7 +313,7 @@ def nameless(root, folder, job, mark, names, memo):
         and not can_name(root, command, names, memo)
 
 
-def dumps(root, jobs, width, folder, use, mark=None, names=None):
+def dumps(root, jobs, width, folder, use, mark=None, names=None, failed=None):
     memo = {}
     keys = [tree_key(root, command, memo) for _, command in jobs]
     first = dict(reversed(list(zip(keys, jobs))))
@@ -321,7 +323,12 @@ def dumps(root, jobs, width, folder, use, mark=None, names=None):
     def made(key):
         if key in bare:
             return key, use(root, first[key][0], {})
-        hits = kept_use(root, folder, key, first[key], use, mark)
+        try:
+            hits = kept_use(root, folder, key, first[key], use, mark)
+        except SystemExit as stop:
+            if first[key][0] not in (failed or ()):
+                raise
+            failed[first[key][0]], hits = str(stop), None
         told.one()
         return key, hits
     if bare:

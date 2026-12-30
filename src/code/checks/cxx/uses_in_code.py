@@ -73,7 +73,7 @@ def check_casts(src, facts):
         if re.search(r'\b(?:struct|union|class|enum|concept|sizeof|alignof)\s+\Z|[:<]\s*\Z|\)\s*->\s*\Z', before) \
                 or m.group(2) == '(' and re.match(r'\s*(?:\w+::)*\*|\s*\)\s*\(', after):
             continue
-        if m.group(1) not in facts.others:
+        if m.group(1) not in facts.demanded:
             src.say('A6', src.line_of(m.start()), "'%s%s': write static_cast, or = {.field = value}" % m.groups())
     for m in LISTED.finditer(src.names):
         if m.group(1).split('::')[-1] in facts.structs and m.group(2) not in ('final', 'override', 'const'):

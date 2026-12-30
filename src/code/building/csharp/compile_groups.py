@@ -20,11 +20,16 @@ from syntax.csharp.csharp_program import ask_csharp_all
 END = '.cs'
 
 
+def runtime_of(values):
+    root, paths = Path(values['root']).resolve(), expanded(['{csharp_test_sources}'], values)
+    found = [Path(path).resolve() for path in paths]
+    return [path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix() for path in found]
+
+
 def csharp_groups_of(config, values):
     root, made, found = Path(values['root']).resolve(), {}, []
-    runtime = [Path(path).resolve() for path in expanded(['{csharp_test_sources}'], values)]
-    inside = [path.relative_to(root).as_posix() for path in runtime if path.is_relative_to(root)]
-    runtime = [path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix() for path in runtime]
+    runtime = runtime_of(values)
+    inside = [path for path in runtime if not Path(path).is_absolute()]
     for artifact in artifacts(config):
         mine, output = output_of(config, values, artifact)
         paths = [path for path in files(root, expanded(artifact['sources'], mine)) if path.endswith(END)]

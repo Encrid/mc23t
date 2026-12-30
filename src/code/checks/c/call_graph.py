@@ -16,7 +16,7 @@ key_of      2 files can each have a static function with 1 name, so the file
 from pathlib import Path
 
 from building.build_setup import ready
-from building.c.syntax_tree_steps import each
+from building.c.code_trees import code_of
 from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
 from core.report import report
@@ -60,7 +60,7 @@ def key_of(path, name, static):
 
 def graph_of(files):
     nodes, statics = {}, set()
-    for functions, _ in files:
+    for functions in files:
         for path, name, static, at, calls in functions:
             nodes[key_of(path, name, static)] = (path, name, at, calls)
             if static:
@@ -130,7 +130,6 @@ def main():
         return report([], 0, absent=none_of(READS[1]))
     config, values = ready(args)
     root = Path(values['root'])
-    files = each(config, values, lambda top, path, tree: defined(top, tree))
-    nodes, edges = graph_of(files)
-    report(['%s:%d: %s %s' % fault[:4] for fault in faults(root, nodes, edges)],
-           len({node[0] for node in nodes.values()}))
+    code = code_of(args, config, values, {'c': lambda top, path, tree: defined(top, tree)})
+    nodes, edges = graph_of(code.found['c'])
+    report(['%s:%d: %s %s' % fault[:4] for fault in faults(root, nodes, edges)] + code.said(), len(code.seen))
