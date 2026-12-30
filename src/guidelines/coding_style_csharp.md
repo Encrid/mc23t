@@ -19,9 +19,7 @@ The published guide is for object-oriented code. Where it conflicts with a rule 
 
 ## Data-oriented design
 
-A program is data, and functions that change the data.
-A processor reads memory in blocks. It is fast when the next value is beside the last one, and slow when it must follow a reference.
-Source: the book Data-Oriented Design of Richard Fabian, https://www.dataorienteddesign.com/dodbook/.
+The rules on the data are in `code.md`, *Data*. This section gives their form in C#.
 
 This table gives the time for 1 object, in nanoseconds: its position moves and its life goes down.
 It was measured with .NET on one Windows machine, after a warm-up.
@@ -123,12 +121,12 @@ Keep 1 array of rows, and not 1 array for each field.
 
 Reason: a `Span` is a view with no copy, and a test can make one from any array.
 In the table above, 1 array for each field is not faster than small rows when the loop reads all the fields.
-It wins when the loop reads few of the fields, or uses the wide vector instructions. Then the header of the file gives the measure of both forms.
+It wins when the loop reads few of the fields, or uses the wide vector instructions.
 Check: a person.
 
 ### D6 - The reference to a row
 
-Code that keeps a row for later keeps its identifier: the index and the version of the place.
+The identifier of a row is a type of its own: the index and the version of the place.
 The identifier of an object of a library is a type of its own, for example `FontId`.
 A table that gives identifiers adds 1 to the version when it removes a row, and compares the version when it reads one.
 Never keep an index alone, and never keep a `ref` or a `Span` after the function.
@@ -185,9 +183,8 @@ Check: `csharp_style`.
 
 ### D12 - The removal of rows
 
-A loop that removes rows goes from the last row to the first.
+`RemoveAt` puts the last row into the free place. A loop that starts at the end has read that row already.
 
-Reason: `RemoveAt` puts the last row into the free place. From the end, that row was read already.
 Check: a person.
 
 ```csharp

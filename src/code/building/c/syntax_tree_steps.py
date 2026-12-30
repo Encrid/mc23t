@@ -32,7 +32,7 @@ TESTED = ('program', 'library', 'archive')
 EVERY = 'every kind'
 OBJECT = (['-c'], ['-MD', '-MF', '{deps}'], ['-o', '{object}'], ['{source}'])
 TREE = ['-U_FORTIFY_SOURCE', '-D_FORTIFY_SOURCE=0', '-Wno-deprecated-declarations', '-fsyntax-only', '-Xclang',
-        '-ast-dump=json', '-o', '{work}.dump', '{source}']
+        '-fdump-record-layouts-complete', '-Xclang', '-ast-dump=json', '-o', '{work}.dump', '{source}']
 
 
 def tree_command(run):

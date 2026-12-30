@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""call_graph checks C4 and A6 on the calls of the whole project: no function
-calls itself, and only the files of the start take memory.
+"""call_graph checks C4 on the calls of the whole project: no function calls
+itself, and none leaves through a jump.
 
 It reads the syntax trees of clang, since a call through 3 files shows in no
 text.
@@ -13,7 +13,6 @@ JUMPS       A C library can give setjmp another name, for example _setjmpex.
 key_of      2 files can each have a static function with 1 name, so the file
             is a part of its key.
 """
-import fnmatch
 from pathlib import Path
 
 from building.build_setup import ready
@@ -21,18 +20,13 @@ from building.c.syntax_tree_steps import each
 from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
 from core.report import report
+from syntax.c.code_model import offset_of
 from syntax.c.syntax_tree import project_path
 
 READS = ((CODE,), ('c',))
 JUMPS = ('setjmp', 'longjmp', '_setjmp', '_longjmp', 'sigsetjmp', 'siglongjmp', '__sigsetjmp', '__builtin_setjmp',
          '__builtin_longjmp', '_setjmp3', '_setjmpex', '__mingw_setjmp', '__mingw_longjmp', '__intrinsic_setjmp',
          '__intrinsic_setjmpex')
-ALLOCATES = ('malloc', 'calloc', 'realloc', 'aligned_alloc', 'free', 'strdup', 'strndup')
-
-
-def offset_of(node):
-    begin = node.get('range', {}).get('begin', {})
-    return (begin.get('expansionLoc') or begin).get('offset', 0)
 
 
 def references(node, found):
@@ -109,25 +103,13 @@ def cycles(nodes, edges):
     return found
 
 
-def allocating(nodes, edges):
-    reach = {key for key in nodes if any(name in ALLOCATES for _, name, _ in edges[key])}
-    grown = True
-    while grown:
-        grown = False
-        for key in nodes:
-            if key not in reach and any(callee in reach for callee, _, _ in edges[key]):
-                reach.add(key)
-                grown = True
-    return reach
-
-
 def line_of(root, path, at, texts):
     if path not in texts:
         texts[path] = (root / path).read_bytes()
     return texts[path].count(b'\n', 0, at) + 1
 
 
-def faults(root, nodes, edges, init):
+def faults(root, nodes, edges):
     found, texts = [], {}
     for group in cycles(nodes, edges):
         for key in group:
@@ -136,19 +118,9 @@ def faults(root, nodes, edges, init):
             what = "'%s' calls itself" % name if not others else "'%s' calls itself through %s" % (name,
                                                                                                    ', '.join(others))
             found.append((path, line_of(root, path, at, texts), 'C4', what, name))
-    reach = allocating(nodes, edges)
     for key, (path, name, _, _) in nodes.items():
-        started = any(fnmatch.fnmatch(path, glob) for glob in init)
-        for callee, called, at in edges[key]:
-            line = line_of(root, path, at, texts)
-            if called in JUMPS:
-                found.append((path, line, 'C4', "'%s' calls %s" % (name, called), name))
-            elif not started and called in ALLOCATES:
-                found.append((path, line, 'A6', "'%s' calls %s, and its file is not in [check] init" % (name, called),
-                              name))
-            elif not started and callee in reach and any(fnmatch.fnmatch(nodes[callee][0], glob) for glob in init):
-                found.append((path, line, 'A6', "'%s' calls '%s', which takes memory, and its file is not in "
-                                                "[check] init" % (name, called), name))
+        found += [(path, line_of(root, path, at, texts), 'C4', "'%s' calls %s" % (name, called), name)
+                  for _, called, at in edges[key] if called in JUMPS]
     return sorted(set(found))
 
 
@@ -160,6 +132,5 @@ def main():
     root = Path(values['root'])
     files = each(config, values, lambda top, path, tree: defined(top, tree))
     nodes, edges = graph_of(files)
-    init = config.get('check', {}).get('init', [])
-    report(['%s:%d: %s %s' % fault[:4] for fault in faults(root, nodes, edges, init)],
+    report(['%s:%d: %s %s' % fault[:4] for fault in faults(root, nodes, edges)],
            len({node[0] for node in nodes.values()}))

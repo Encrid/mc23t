@@ -41,7 +41,7 @@ DEFAULTS = SOURCE / 'toolchain.toml'
 FREE = ('variables', 'debug', 'targets', 'kinds', 'tools', 'parts', 'module', 'compose', OWN)
 LISTS = ('artifact', 'modules', 'source')
 KEYS = {'toolchain': ('repository', 'commit'), 'project': ('name', 'license', 'notice', 'targets'),
-        'check': ('layers', 'init', 'refuse', 'retired', 'tags', 'more', 'ignore'),
+        'check': ('layers', 'refuse', 'retired', 'tags', 'more', 'ignore'),
         'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'uses', 'refusal',
                  'tables', 'no_reason', 'no_inputs'),
         'fail': ('calls', 'with'), 'leaks': ('memory', 'pairs', 'kinds', 'with', 'disposables'),

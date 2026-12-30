@@ -246,13 +246,35 @@ This code breaks the rule:
 asm("pause");
 ```
 
-### A6 - The allocation of the memory
+### A6 - The data
 
-A program takes its memory at the start, and then uses only that memory.
-Only the files that start the program call `malloc`, `calloc`, `realloc`, `aligned_alloc`, `free`, `strdup` or `strndup`.
-A function of a different file does not call them, and does not call a function of those files that takes memory.
-Thus a program that started cannot fail for want of memory, and the use of its memory has a bound.
-The settings of the project name these files.
+`code.md`, *Data*, has the rules. These are the forms of C:
+
+| Rule | The form |
+| --- | --- |
+| The rows of 1 table | `type_t *rows;` with `uint32_t count, room;`. Not `type_t **types`, and not `type_t *next`. |
+| A row owns no memory | `uint32_t name_at, name_length;`. Not a `char *name` that a function frees. |
+| A kept reference | `typedef struct { uint32_t place; uint32_t version; } type_id_t;` |
+| The places in use | `for (uint32_t i = 0; i < t->used_count; i++)`, with the row `t->rows[t->used[i]]`. |
+| The states | `enum file_state : uint32_t { FILE_FOUND = 1, FILE_LOADED };` |
+| 1 call for all rows | A parameter with the name `count`, or with an end such as `row_count`. |
+| The memory | `rows = calloc(count, sizeof(*rows));` before the loop, and `realloc` for a full table. |
+
+The functions that give a block are `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup` and `strndup`.
+
+This code breaks 2 rules. It asks each place if it is in use, and it calls `close` for each row:
+
+```c
+for (uint32_t i = 0; i < table->room; i++)
+    if (table->rows[i].live)
+        table->close(table->ud, i);
+```
+
+This code obeys them:
+
+```c
+table->close(table->ud, table->used, table->used_count);
+```
 
 ## H - The headers
 
@@ -371,4 +393,5 @@ A program checks each rule or part of a rule that it can decide. A person checks
 | A1 | A parameter that points to a number. | The other pointers. | The check of the variables of `clang-tidy` is only for C++. |
 | A3 | The atomics of the file. | An atomic field of a type of another file. | The check reads one file. |
 | A4 | `__builtin_`, attributes, `__attribute__` and `__declspec`. | Other extensions. | `-pedantic-errors` refuses most of them. |
+| A6 | The rules of `code.md` on the types, the loops and the blocks. | A number that is a flag, a size of a table from a parameter, and a call that an own function makes for each row. | They need the meaning of the code. |
 | H1 | The items of a header. | The includes. | Only a person knows the need of an include. |

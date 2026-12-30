@@ -241,7 +241,6 @@ Use it for what only the system can give, for example the driver of a display. A
 | Key | Value |
 | --- | --- |
 | `layers` | Needed if `src` has 2 folders or more. The levels of the code from the lowest one, each with its folders. A file uses only its own folder and the levels below: *Layers*. |
-| `init` | Optional. The files that can take memory: the start of a program. Rule A6 of the C guide. |
 | `refuse` | Optional. Files with the names of the calls that the code cannot make, 1 on each line. |
 | `retired` | Optional. A table of words that the project no longer uses, each with the word to write, or an empty text. |
 | `tags` | Optional. More tags for the blocks of code in the documents. |

@@ -38,7 +38,6 @@ WORD = re.compile(r'\w+')
 
 def files_named(config, values):
     package = config.get('package', {})
-    yield '[check] init', config.get('check', {}).get('init', [])
     yield '[branch_coverage] cuts', config.get('branch_coverage', {}).get('cuts', [])
     yield '[package] proof', [package['proof']] if package.get('proof') else []
     for language in LANGUAGES:

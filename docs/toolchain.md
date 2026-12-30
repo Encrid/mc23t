@@ -109,7 +109,8 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `document_links`, `documented_names` | That each name in a document is there, and each public name has a document. |
 | `simplified_english`, `repeated_text`, `pseudo_code`, `file_headers` | The text of the documents and the headers. |
 | `forbidden_text`, `machine_paths`, `license` | What no file can hold, and what each file must hold. |
-| `style`, `atomics_and_extensions`, `call_graph`, `clang_tidy` | The C code. |
+| `style`, `call_graph`, `clang_tidy` | The C code. |
+| `data_rows`, `data_loops`, `data_memory` | The C code: the tables, the loops over them and the memory, as the section on the data of `code.md` says. |
 | `csharp_style` | The C# code: the rules D, S1, L1 and AV2310, and recursion. |
 | `csharp_analyzers` | The C# code: the rules AV, CA, CS, IDE and N, with the analyzers of others. |
 | `slang_style` | The shaders in Slang. |

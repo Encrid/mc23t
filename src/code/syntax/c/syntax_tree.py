@@ -18,6 +18,9 @@ CHUNK           The bytes of 1 read. A tree can be larger than the memory.
 WHEN            The seconds between 2 lines of the progress.
 UNREAD_DAYS     A tree that no run read for so many days goes.
 SLOTS           The trees that the whole machine makes at the same time.
+layout_sizes    clang writes the layout of each type before the tree. So the
+                size of a type is the size that the compiler gives it.
+size_name       A type with no tag has its place as its name.
 dumped          clang can end with an error of zig although the tree is good,
                 so the errors of its text decide, and not its status.
 tree_key        The sha256 of the source, of each file and of each flag that
@@ -59,6 +62,8 @@ PROBES = ('__has_include', '__has_include_next', 'include_next', '__has_embed')
 UNSCANNED = 'unscanned-'
 UNREAD_DAYS = 14
 SLOTS = [1]
+LAID = re.compile(r' +0 \| (?:struct|union|class) (.+?)\r?\n')
+SIZE = re.compile(r' +\| \[sizeof=(\d+),')
 BETWEEN = re.compile(r'[\s,]*')
 
 
@@ -87,11 +92,34 @@ def top_node(node, root):
     return slim
 
 
+def layout_sizes(file):
+    sizes, name = {}, None
+    for line in file:
+        if line.startswith('{'):
+            return sizes, line
+        name = name or LAID.match(line)
+        size = SIZE.match(line)
+        if size and name:
+            sizes[name.group(1)] = int(size.group(1))
+        name = None if size else name
+    return sizes, ''
+
+
+def size_name(node, root):
+    if node.get('name'):
+        return node['name']
+    loc = node['loc'].get('expansionLoc', node['loc'])
+    path = Path(root) / loc['_file']
+    line = path.read_bytes().count(b'\n', 0, loc['offset']) + 1 if path.is_file() else 0
+    return '(unnamed at %s:%d:%d)' % (loc['_file'], line, loc['col'])
+
+
 def parsed(path, root):
     state = [None]
     decoder = json.JSONDecoder(object_hook=lambda item: file_of_location(item, state))
     with open(path, encoding='utf-8', newline='') as file:
-        text = file.read(CHUNK)
+        sizes, text = layout_sizes(file)
+        text += file.read(CHUNK)
         at = text.index('[', text.index('"inner"')) + 1
         top = json.loads(text[:at] + ']}')
         while True:
@@ -109,6 +137,8 @@ def parsed(path, root):
                 text, at = text[at:] + more, 0
                 continue
             node = top_node(node, root)
+            if node and node.get('kind') == 'RecordDecl':
+                node['size'] = sizes.get(size_name(node, root))
             if node:
                 top['inner'].append(node)
             if at > CHUNK:

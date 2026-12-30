@@ -76,3 +76,106 @@ Reason: a call through a base hides which code runs. So our code is in functions
 | C# | `public sealed class WindowEvents( Context context ) : Events`. The field is a reference, and the constructor sets it. |
 
 Check: `csharp_style` for C#.
+
+## Data
+
+A program is data, and functions that change the data. A processor reads the memory in blocks, on most machines of 64 bytes.
+It is fast when the next value is beside the last one, and slow when it must follow an address.
+
+A **row** is the data of 1 thing. A program keeps the rows of 1 kind in an array, and writes them while it runs.
+A **table** owns that array and the number of the rows in use.
+
+These are no rows and no tables:
+
+- a value that exists 1 time, such as the settings,
+- a constant table, and data that the program only reads,
+- an array of a constant size whose places have a meaning, such as the 3 streams of a program. If a loop ends at the number of the rows in use, the array is a table,
+- the data of a call that runs, on the stack, also when such calls form a chain,
+- an object that only the system or a library knows, such as a thread.
+
+### The things of 1 kind are rows of 1 table
+
+The things of 1 kind are in 1 array. No array of pointers to them and no chain of pointers `next` holds them.
+A part of a table is a range of it, or an array of the numbers of its rows.
+
+Reason: the next row is beside the last one. "Pointer driven tree algorithms are slow, not because of the memory lookups, but because the memory lookups are chained together."
+Source: https://www.dataorienteddesign.com/dodbook/node10.html. Clippy has 2 checks of this kind, `vec_box` and `linkedlist`: https://rust-lang.github.io/rust-clippy/.
+
+### A row owns no memory
+
+A row holds numbers, sets of names, identifiers, arrays of a constant size, and structures of these.
+A text or a list of a row is a range in 1 store of the table: its start and its length.
+An address that the caller lends for 1 call is allowed, since the row does not own it.
+
+Reason: 1 block then holds all rows. A program can copy, save and free them with 1 call, and cannot forget one.
+Source: the first normal form, "every cell contains one and only one atomic value": https://www.dataorienteddesign.com/dodbook/node3.html. The array of a constant size is our addition.
+
+### A reference that is kept is an identifier
+
+Code that keeps a row for later keeps the number of its place, and never its address.
+If the table can remove or move a row, the identifier also has the version of the place. The table compares the version when it reads the row.
+An address of a row lives only until the function ends, or until the table changes.
+The address of memory that the object itself owns, and a range that the caller lends, are no references to a row.
+
+Reason: a table that grows or removes a row moves other rows. A kept address then names another row or free memory, with no message.
+Source: "only convert a handle to a pointer when absolutely needed, and don't store the pointer anywhere": https://floooh.github.io/2018/06/17/handles-vs-pointers.html.
+
+### A loop never asks if a place is in use
+
+The rows in use are at the start of the array. To remove a row, move the last one into its place. A loop that removes goes from the last row to the first.
+
+If the place of a row must stay, the table lists the places in use. The list is an array of numbers in order, or a set of bits. A loop walks that list.
+The mark of a place in use is an empty pointer, or the field `live`. Only the functions that make the list read it.
+
+Reason: the time of a loop grows with the rows, and not with the room. No loop can forget the test.
+Source: "What if you were able to trust that your objects were in a valid state, and should always be processed?": https://www.dataorienteddesign.com/dodbook/node4.html.
+
+### A row has at most 1 flag
+
+A row has at most 1 `bool`. States that exclude each other are 1 set of names. Facts that do not exclude each other are bits of 1 set of names.
+A state that has data of its own is a table: the thing has a row in it, or it has none.
+A number that means only yes or no is a flag too.
+
+Reason: 7 flags can state 128 cases, and the code means perhaps 8. No reader sees which ones are correct.
+Source: https://www.dataorienteddesign.com/dodbook/node4.html. Clippy permits 3, in `struct_excessive_bools`: many flags are "often a sign that the type is being used to represent a state machine". The limit of 1 is ours.
+
+### 1 call for all rows
+
+A function that is called through a pointer, an interface or a delegate takes a range of rows: the first one and their count.
+The loop is in the function that is called: no loop makes such a call for each row.
+A caller that has 1 row gives the count 1. A loop can call the own function of each row.
+A public function for rows has the same form.
+
+An interface that a library declares has its own form, and the code that uses it obeys that.
+
+Reason: the compiler cannot look into such a call. With a range, its cost is paid 1 time, and the compiler can improve the loop.
+Source: "Where there is one, there are many": slide 40 of Mike Acton, https://www.slideshare.net/cellperformance/data-oriented-design-and-c.
+TigerStyle: "Amortize network, disk, memory and CPU costs by batching accesses": https://github.com/tigerbeetle/tigerbeetle/blob/main/docs/TIGER_STYLE.md.
+
+### Memory has an owner, and no loop takes it
+
+A new block comes only from a function that makes or opens an object, and that object owns the block. The blocks that come while the object is made count too.
+A job on data whose size nobody knows before is an object too. 1 function opens it, 1 function closes it, and it owns its blocks. A structure that only wraps 1 block in the same function is no such object.
+A program also takes memory in `main`, before its loop.
+
+A table that is full grows in its own block, to 1.5 times its size or more, and never by 1 row.
+A block for 1 call is refused: the object owns such a buffer, or the caller lends it.
+If the system demands the data in another form, an object holds that form. It is made 1 time, and not at each call.
+
+Take the memory for all rows with 1 call, before the loop. No loop takes a new block, also not through a function that it calls.
+A function that calls for a block has a line in the header of its file, with the words "It takes memory".
+
+Reason: each call for memory takes a time that nobody can predict, and can fail in the middle of the work.
+Source: rule 3 of https://spinroot.com/gerard/pdf/P10.pdf, "Do not use dynamic memory allocation after initialization."
+TigerStyle: "All memory must be statically allocated at startup."
+
+### A row has at most 64 bytes
+
+A row of a table has at most 64 bytes, on each target. A larger row becomes 2 tables or more, and the same number names the row in each.
+Put the fields that a loop uses together into the same table.
+
+Reason: a loop loads whole blocks. A row of 64 bytes touches at most 2 of them, or 1 if its array starts at a block. So the fields that a loop does not use cost it little.
+"Using an Array-of-Structs (AoS) leads to inefficient use of the memory subsystem unless data from all of its fields is used."
+Source: https://open-catalog.codee.com/Checks/PWR016/. The limit of 64 bytes is ours: it is the block of most processors.
+
+A smaller row can still be too large for 1 loop. If a measure shows that such a loop is slow, divide the table again. The header of the file gives the measure of both forms.
