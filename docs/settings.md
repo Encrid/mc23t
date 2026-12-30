@@ -137,6 +137,7 @@ A step writes only into `{out}`. A script that a step runs must be an argument o
 | `target` | Optional. Another target than the one of the build. |
 | `variants` | Optional. Copies of the artifact with a `name` and other keys. With `unstamped = true`, a variant gets no `section`. |
 | `test` | Optional. `true` for what only the tests use. The package does not hold it. |
+| `demand` | Optional. `true` for an output of the tests that takes long. A run builds it only if a chosen case names it. The same is true for each program of the tests. |
 | `path` | Optional. `true` for a module that a test loads: *Modules*. |
 | `part` | The part, in a project with parts. |
 

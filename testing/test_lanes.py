@@ -6,6 +6,9 @@ thing.
 
 Seats   Each copy of a case takes 1 place. The last case can take more than are
         free, else a case with more copies than places would never start.
+slots_of
+        A use with slots can have as many cases at the same time as it has
+        slots, on the whole machine. A case that runs alone takes all of them.
 lanes_of
         The longest cases of the last run start first, and new ones before
         them. So the run does not end with 1 long case.
@@ -21,7 +24,7 @@ import re
 import threading
 from pathlib import Path
 
-from core import time_limits
+from core import locks, time_limits
 from core.files import files
 from core.report import die
 from testing import affected_tests
@@ -92,6 +95,7 @@ def uses_of(config, values, running):
     for name, patterns in sorted(table.items()):
         if not USE.fullmatch(name):
             die('[test] uses: %s is not a name of letters, digits, _ and -' % name)
+        patterns = patterns.get('files') if isinstance(patterns, dict) else patterns
         if not (isinstance(patterns, list) and all(isinstance(pattern, str) for pattern in patterns)):
             die('[test] uses: %s is a list of patterns' % name)
         if not patterns:
@@ -107,7 +111,26 @@ def uses_of(config, values, running):
     return named
 
 
-def lanes_of(jobs, uses, times):
+def slots_of(config):
+    found = {}
+    for name, use in config.get('test', {}).get('uses', {}).items():
+        if not isinstance(use, dict):
+            continue
+        count = use.get('slots')
+        if set(use) != {'files', 'slots'} or isinstance(count, bool) or not isinstance(count, int) or count < 1:
+            die('[test] uses: %s has the keys files and slots, and slots is a count of 1 or more' % name)
+        found[name] = count
+    return found
+
+
+@contextlib.contextmanager
+def held_uses(names, slots, group, alone):
+    with locks.uses_locked([name for name in names if name not in slots], group), \
+            locks.counted_uses({name: slots[name] for name in names if name in slots}, group, alone):
+        yield
+
+
+def lanes_of(jobs, uses, times, slots):
     in_common, free = {}, []
     for job in (job for mine in jobs for job in mine):
         key = tuple(sorted(uses.get(job[0], [])))
@@ -118,7 +141,9 @@ def lanes_of(jobs, uses, times):
 
     def expected(lane):
         return -sum(times.get('%s: %s' % (group, case['name']), LONG) for group, _, case, _ in lane)
-    return sorted(list(in_common.values()) + free, key=expected)
+    whole = sorted(list(in_common.values()) + free, key=expected)
+    ways = [min([slots.get(name, 1) for name in uses.get(lane[0][0], [])], default=1) for lane in whole]
+    return [lane for lane, count in zip(map(iter, whole), ways) for _ in range(count)]
 
 
 def workers_of(args, config):

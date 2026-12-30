@@ -265,7 +265,7 @@ The waiting call cannot hold a lock that the other thread needs. Else both wait 
 
 ## The branches and the leaks
 
-`test --branches` and `test --leaks` run each case 1 time on a changed copy of the code. They do not judge the claims.
+`test --branches` and `test --leaks` run each case 1 time on a changed copy of the code. Only `--leaks` judges the claims.
 
 For a branch that no case reaches, find the input that reaches it, and make a generator draw it. If no input can, remove the branch.
 A condition inside of a macro cannot be measured, so write it outside of the macro. A header needs a source or a test that includes it.

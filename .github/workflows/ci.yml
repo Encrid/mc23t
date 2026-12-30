@@ -22,11 +22,11 @@ jobs:
           - target: x86_64-linux-gnu
             runner: ubuntu-latest
             architecture: x64
-            gates: test break branches leaks debug
+            gates: test break measure debug
           - target: x86_64-windows-gnu
             runner: windows-latest
             architecture: x64
-            gates: test break branches leaks debug
+            gates: test break measure debug
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     env:
@@ -108,16 +108,11 @@ jobs:
         env:
           PICKED: ${{ steps.scope.outputs.groups }}
         run: python project.py test --break --masks all $PICKED
-      - name: Branches
-        if: ${{ !cancelled() && contains(steps.scope.outputs.gates, 'branches') && env.INTO == 'main' }}
+      - name: Measure
+        if: ${{ !cancelled() && contains(steps.scope.outputs.gates, 'measure') && env.INTO == 'main' }}
         env:
           PICKED: ${{ steps.scope.outputs.groups }}
-        run: python project.py test --branches $PICKED
-      - name: Leaks
-        if: ${{ !cancelled() && contains(steps.scope.outputs.gates, 'leaks') && env.INTO == 'main' }}
-        env:
-          PICKED: ${{ steps.scope.outputs.groups }}
-        run: python project.py test --leaks $PICKED
+        run: python project.py test --branches --leaks $PICKED
       - name: Pack
         if: contains(matrix.gates, 'test')
         run: python project.py pack --target ${{ matrix.target }}

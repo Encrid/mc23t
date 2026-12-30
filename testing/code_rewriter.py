@@ -13,6 +13,8 @@ GIVES_POINTER
            text before its first ( is not the result.
 POINTER    A library can load its calls at the start, and keeps each one in a
            variable. Such a variable counts as the function.
+layered    A layer is its blocks, each with its place, and the text for the end
+           of the file. A file can have the layers of 2 tools.
 signed     Copies the types as the declaration spells them, so a typedef keeps
            its meaning on each target.
 """
@@ -218,6 +220,21 @@ def signed(name, declared, prefix):
 
 def placing(text, at):
     return text.count(b'\n', 0, at) + 1, at - (text.rfind(b'\n', 0, at) + 1) + 1
+
+
+def blocks_of(text, layer):
+    joined = {}
+    for at, block in layer[0]:
+        joined[at] = joined.get(at, '') + block
+    return [(at, block + '#line %d\n' % (text.count(b'\n', 0, at) + 1)) for at, block in sorted(joined.items())]
+
+
+def layered(text, layer):
+    out, last = b'', 0
+    for at, block in blocks_of(text, layer):
+        out += text[last:at] + block.encode()
+        last = at
+    return out + text[last:] + b'\n' + layer[1].encode()
 
 
 def writer(values):

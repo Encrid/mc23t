@@ -8,7 +8,8 @@ gets_probes     A file gets probes only if each group that tests it runs. Else
                 the report would blame the groups that run.
 headers_probed  A public header that no source includes gets its probes from
                 the tests that read it.
-probed          2 builds can compile 1 file with different flags. The file then
+probed          Takes the layers of the leaks if 1 run shall count both.
+                2 builds can compile 1 file with different flags. The file then
                 gets the probes of both.
 """
 from pathlib import Path
@@ -55,9 +56,9 @@ def headers_probed(config, values, found, cut_files):
     return unmeasured_files.rows_of(config, values, missing.difference(*found.values()))
 
 
-def probed(config, values, named=(), claimed=None):
+def probed(config, values, named=(), claimed=None, layers=None):
     calls, root, ships = failing_calls.failing_calls(config, values), Path(values['root']), []
-    found, outers, cut_files = {'edits': {}, 'skips': {}, 'decided': {}}, {}, cut_files_of(config, root)
+    found, failing, cut_files = {'edits': {}, 'skips': {}, 'decided': {}}, {}, cut_files_of(config, root)
     trees = each(config, values, lambda top, path, tree: (walked(top, path, tree, cut_files),
                                                              code_rewriter.found(top, path, tree, calls)), ships=ships)
     _, left = fault_switches.left_out([(probing.cuts, one) for ((probing, _), _), one in zip(trees, ships)]) \
@@ -66,11 +67,12 @@ def probed(config, values, named=(), claimed=None):
     found['unprobed'] = headers_probed(config, values, found, cut_files)
     for (name, used, declared, _), named_parts in code_rewriter.united([(one, named_parts) for (_, one),
                                                                         named_parts in trees]):
-        outers[name] = failing_calls.layer((root / name).read_bytes(), used, declared, calls, named_parts,
+        failing[name] = failing_calls.layer((root / name).read_bytes(), used, declared, calls, named_parts,
                                            Path(name).as_posix())
     edits, skips, decided, missing = [{path: table for path, table in tables.items()
                                        if gets_probes(config, path, named, claimed)} for tables in found.values()]
-    probes, gaps = written(root, code_rewriter.new_tree(values, 'branches'), edits, skips, outers, decided)
+    probes, gaps = written(root, code_rewriter.new_tree(values, 'branches'), edits, skips,
+                           failing if layers is None else layers, decided)
     for path, rows in probes.items():
         mark_cuts(rows, edits[path], left.get(path, {}))
     return probes, {**gaps, **missing}

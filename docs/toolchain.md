@@ -45,10 +45,10 @@ These options are for `test`:
 | --- | --- |
 | `--group <group>` | Runs 1 group of cases. |
 | `-k <text>` | Runs the cases with this text in their name. |
-| `--break` | Runs the false variants. Each one must fail. |
+| `--break` | Runs the false variants. Each one must fail. If the true variant did not pass with the same files, it runs first and must pass. |
 | `--masks <n>` | Mixes the false rows of a table in more ways. |
 | `--branches` | Fails if a branch of the code did not run. It gives no report if the time limit ended a case. |
-| `--leaks` | Fails if a case keeps what the code took, or is not as written. |
+| `--leaks` | Fails if a case keeps what the code took, or is not as written. With `--branches`, 1 run and 1 build give both reports. |
 | `--seeds <n>` | Adds new seeds to the rules. |
 | `--rounds <n>`, `--copies <n>`, `--workers <n>` | How often and how many at the same time. |
 | `--build` | Builds all that the tests need, and runs no case. With `-k` or `--group`, it builds what those cases need. |
@@ -60,6 +60,7 @@ These options are for `test`:
 | `build/<target>` | The deliverable. |
 | `build/<target>/scratch` | The outputs and `package.txt`, with the digest of each file. |
 | `build/<target>/scratch/cases` | A folder for each case that ran. |
+| `build/<target>/scratch/failed` | The folder of the last failed run of each case, from its next run on. |
 | `build/<project>-<target>.zip` | The package. |
 | `build/branches`, `build/leaks`, `build/fail` | The changed copies of the code, and their builds. |
 
@@ -145,8 +146,7 @@ These are the commands of CI, so a person can find each fault before the push:
 | `python project.py test` | On each target. |
 | `python project.py test --debug` | On each target. |
 | `python project.py test --break --masks all` | On each target, into `main`. |
-| `python project.py test --branches` | On each target, into `main`. |
-| `python project.py test --leaks` | On each target, into `main`. |
+| `python project.py test --branches --leaks` | On each target, into `main`. |
 | `python project.py pack --target <target>` | On each target. |
 | `python project.py test --build --target <target>` | On each target, to fill the caches. |
 | `python project.py test --sanitize` | On x86_64 Linux. |

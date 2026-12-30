@@ -9,8 +9,9 @@ the correct line.
 inward   A macro can write a whole function. Each call of it is a function of
          its own, and __COUNTER__ tells them apart.
 """
-from testing import code_rewriter, failing_calls
+from testing import code_rewriter
 
+NO_LAYER = ([], '')
 SIDES = {'function': ('function',), 'case': ('case',), 'condition': ('false', 'true')}
 TOP = r'''#ifdef __wasm__
 [[gnu::section("c23b"), gnu::used]] static struct {
@@ -63,8 +64,8 @@ def inward(text, rows, pieces, edits, prefix):
     rows += [('function', one[2]) for one in text_written]
 
 
-def probed_text(text, path, edits, prefix, part, outer=(0, '', '')):
-    rows, pieces = [], [((outer[0], -1, 0), outer[1])]
+def probed_text(text, path, edits, prefix, part, layer=NO_LAYER):
+    rows, pieces = [], [((at, -1, 0), block) for at, block in code_rewriter.blocks_of(text, layer)]
     for edit in sorted((one for one in edits.values() if one[0] != 'macro'), key=lambda one: (one[1], one[0])):
         number = len(rows)
         if edit[0] == 'condition':
@@ -88,22 +89,22 @@ def probed_text(text, path, edits, prefix, part, outer=(0, '', '')):
         block = '#ifndef %s\n    #define %s\n%s%s#endif\n#line 1\n' % (guard, guard, TOP % values, MAP % values)
         out = block.encode() + bytes(out)
     else:
-        out = (TOP % values + '#line 1\n').encode() + bytes(out) + b'\n' + (outer[2] + MAP % values).encode()
+        out = (TOP % values + '#line 1\n').encode() + bytes(out) + b'\n' + (layer[1] + MAP % values).encode()
     return out, [dict(zip(('kind', 'line', 'col'), (kind,) + code_rewriter.placing(text, at))) for kind, at in rows]
 
 
-def written(root, where, edits, skips, outers, decided):
-    code_rewriter.copy_area(root, where)
+def written(root, where, edits, skips, layers, decided):
+    code_rewriter.copy_area(root, where, layers)
     headers = sorted(path for path in edits if path.endswith('.h'))
     probes, (found, _) = {}, parts(edits)
     for path in sorted(edits):
         prefix = 'c23b_h%d_' % headers.index(path) if path in headers else 'c23b_'
-        outer = outers.get(path, (0, '', ''))
-        out, probes[path] = probed_text((root / path).read_bytes(), path, edits[path], prefix, found[path], outer)
+        out, probes[path] = probed_text((root / path).read_bytes(), path, edits[path], prefix, found[path],
+                                        layers.get(path, NO_LAYER))
         (where / path).write_bytes(out)
-    for path, outer in outers.items():
-        if path not in edits and outer[2]:
-            (where / path).write_bytes(failing_calls.layered((root / path).read_bytes(), outer))
+    for path, layer in layers.items():
+        if path not in edits and layer[1]:
+            (where / path).write_bytes(code_rewriter.layered((root / path).read_bytes(), layer))
     found = {path: sorted(table.items()) for path, table in skips.items()}
     for path, spots in decided.items():
         left = [(at, DECIDES) for at, end in sorted(spots) if ('condition', at, end) not in edits.get(path, {})]

@@ -18,16 +18,21 @@ import threading
 import time
 from pathlib import Path
 
-from core import locks, time_limits
+from core import time_limits
 from core.memory import Room, floor_of
 from core.process_groups import end_all
 from core.report import die
 from core.tool_commands import status
 from testing.case_runs import run_copies
 from testing.case_seeds import seeded, seeds_file
+from testing.cases import left_out_told, run_of
 from testing.claims import NONE, UNENDED, UNMADE, judged
 from testing.table_runs import tabled
-from testing.test_lanes import SLOTS, Seats, lanes_of, uses_of
+from testing.test_files import failure_kept, failure_marked
+from testing.test_lanes import SLOTS, Seats, held_uses, lanes_of, slots_of, uses_of
+from testing.true_variants import TrueVariants, is_alone
+
+TRUE = 'the true variants that passed'
 
 
 def verdict(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
@@ -67,9 +72,10 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
     wrong, uses = {}, uses_of(config, values, {group for group, _ in groups})
     jobs = [[(group, index, case, concurrent.futures.Future()) for index, case in enumerate(cases)]
             for group, cases in groups]
-    times = Times(values, broken)
-    lanes, stop, room = lanes_of(jobs, uses, times.known), threading.Event(), Room(floor_of(config))
-    seats = Seats(workers)
+    times, trues = Times(values, broken), TrueVariants(values, outputs)
+    values = dict(values, **{TRUE: trues})
+    slots, seats, stop, room = slots_of(config), Seats(workers), threading.Event(), Room(floor_of(config))
+    lanes = lanes_of(jobs, uses, times.known, slots)
     SLOTS.update(free=seats, count=workers)
 
     def ran(lane):
@@ -77,7 +83,7 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
             if stop.is_set():
                 return
             try:
-                with room, locks.uses_locked(uses.get(group, []), group), \
+                with room, held_uses(uses.get(group, []), slots, group, case.get('alone')), \
                         seats.taken(1 if case.get('alone') else copies):
                     start = time.monotonic()
                     found = run_one(config, values, outputs, group, index, case, broken, copies, counted, failing)
@@ -99,6 +105,7 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
             end_all()
             raise
     times.stored(took)
+    trues.stored()
     timed(slow, took, time.monotonic() - begun)
     return wrong
 
@@ -141,18 +148,33 @@ def timed(slow, took, seconds):
     print('the run of the cases took %.1f s' % seconds)
 
 
-def run_one(config, values, outputs, group, index, case, broken, copies, counted, failing):
-    values = seeds_file(values, group, index, case)
-    if 'rows' in case:
-        found, ends = tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)
-        named = [(row['name'], ok, how) for row, (ok, how) in zip(case['rows'], found)]
-        killed = [how for _, _, how in named if how.startswith(NONE)]
-        named = [(case['name'], False, killed[0])] + [one for one in named if not one[2].startswith(NONE)] \
-            if killed else named
-    else:
+def named_verdicts(config, values, outputs, group, index, case, broken, copies, counted, failing):
+    if 'rows' not in case:
         ok, how, ends = verdict(config, values, outputs, group, index, case, broken, copies, counted, failing)
-        named = [(case['name'], ok, how)]
+        return [(case['name'], ok, how)], ends
+    found, ends = tabled(config, values, outputs, group, index, case, broken, copies, counted, failing)
+    named = [(row['name'], ok, how) for row, (ok, how) in zip(case['rows'], found)]
+    killed = [how for _, _, how in named if how.startswith(NONE)]
+    return [(case['name'], False, killed[0])] + [one for one in named if not one[2].startswith(NONE)] \
+        if killed else named, ends
+
+
+def run_one(config, values, outputs, group, index, case, broken, copies, counted, failing):
+    values, where = seeds_file(values, group, index, case), '%s/%d' % (group, index)
+    failure_kept(values['out'], where)
+
+    def run(false):
+        return named_verdicts(config, values, outputs, group, index, case if false else run_of(case, False), false,
+                              copies, counted, failing)
+    void = broken and is_alone(case) and values[TRUE].fails(group, case, lambda: run(False))
+    named, ends = ([(case['name'], False, void[0])], void[1]) if void else run(broken)
+    if not broken and not counted:
+        values[TRUE].add(group, case, all(ok for _, ok, _ in named))
     file = '%s/%s.toml' % (config['test'].get('cases', 'tests/cases'), group)
+    if not all(ok for _, ok, _ in named):
+        failure_marked(values['out'], where)
+        why = left_out_told(values, ends)
+        named = [(name, ok, how if ok else how + why) for name, ok, how in named]
     return seeded(values, group, file, case, named, ends, broken), ends
 
 

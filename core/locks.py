@@ -22,6 +22,8 @@ uses_locked Takes the uses in the order of their names, so 2 runs never wait
             run, so a thread takes a lock of its own run first.
 one_of      Takes 1 of count slots, for example of the compilers that make a
             syntax tree.
+some_of     Takes most of the count slots. The gate stops the later runs, so a
+            run that needs all of them gets them.
 at_gate     Only 1 run at a time waits for a thing, and the others wait at its
             gate. So a run that gives a thing back and takes it again at once
             cannot pass the one that waits.
@@ -215,22 +217,37 @@ def free_one(name, count):
 
 
 @contextlib.contextmanager
-def one_of(name, count, group):
-    start = time.monotonic()
-    with at_gate(name, machine()):
-        found = free_one(name, count)
-        if not found:
-            print('%s: waits for a use %s, which other runs hold' % (group, name), flush=True)
-        while not found:
-            paused()
-            found = free_one(name, count)
-    if time.monotonic() - start > WAIT:
-        add_wait(time.monotonic() - start)
+def some_of(name, count, group, most):
+    start, taken = time.monotonic(), []
     try:
+        with at_gate(name, machine()):
+            while len(taken) < most:
+                found = free_one(name, count)
+                if found:
+                    taken.append(found)
+                    continue
+                if time.monotonic() - start < WAIT:
+                    print('%s: waits for a use %s, which other runs hold' % (group, name), flush=True)
+                paused()
+        if time.monotonic() - start > WAIT:
+            add_wait(time.monotonic() - start)
         yield
     finally:
-        gave(found[1])
-        found[0].release()
+        for inner, handle in taken:
+            gave(handle)
+            inner.release()
+
+
+def one_of(name, count, group):
+    return some_of(name, count, group, 1)
+
+
+@contextlib.contextmanager
+def counted_uses(slots, group, whole):
+    with contextlib.ExitStack() as held:
+        for name, count in sorted(slots.items()):
+            held.enter_context(some_of('use.' + name, count, group, count if whole else 1))
+        yield
 
 
 def main():

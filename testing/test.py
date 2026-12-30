@@ -6,6 +6,8 @@ must fail.
 
 changed        The steps that --branches, --leaks and the failing calls share:
                a changed copy of the code, and a build of it.
+measured       Writes each report of --branches and --leaks, also when the
+               first one has faults.
 stale_removed  Removes an output that no artifact makes now. Else a case could
                pass with a program that is gone.
 built_of       Builds only what the chosen cases use. --build builds all.
@@ -20,6 +22,7 @@ from building.build_setup import prepared, ready
 from building.project_parts import artifacts, parts_config
 from building.step_inputs import output_of
 from core.arguments import arguments
+from core.locks import folder_held
 from core.process_groups import own_group
 from core.report import Phases, die
 from core.settings import config_of
@@ -28,7 +31,8 @@ from testing import (affected_tests, branch_coverage, branch_writer, code_rewrit
                      unreached)
 from testing.case_files import made_false
 from testing.case_seeds import seeds_added, seeds_told, swept
-from testing.cases import GIVEN, OUTPUTS, cased, cases_of, chosen_groups, groups_of, masks_of, needed_only, run_of
+from testing.cases import (GIVEN, LEFT, OUTPUTS, cased, cases_of, chosen_groups, groups_of, masks_of, needed_only,
+                           run_of, unbuilt)
 from testing.claims import refusal_of
 from testing.test_files import cleared
 from testing.test_lanes import workers_of
@@ -65,6 +69,7 @@ def stale_removed(values, needed=None):
 
 def changed(args, run, write, begun=None, phases=None, uses=None):
     config, values = begun or ready(args, not getattr(args, 'built', False))
+    folder_held(Path(values['build']).resolve())
     if phases:
         phases.done('the preparation')
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
@@ -87,35 +92,69 @@ def changed(args, run, write, begun=None, phases=None, uses=None):
 
 def measured(args):
     if args.broken or args.toolchain or args.copies or args.rounds:
-        die('--branches runs each case one time: it takes no --break, --toolchain, --copies or --rounds')
-    named = args.part or []
-    config, values, (probes, gaps, left), outputs, groups = probed_tree(args)
-    hits = Path(values['out']) / 'hits.bin'
-    hits.write_bytes(bytes(branch_writer.parts(probes)[1]))
-    os.environ['C23_BRANCHES'] = str(hits)
-    wrong = test(config, values, outputs, groups, False, 1, workers=workers_of(args, config))
+        die('--branches and --leaks run each case one time: they take no --break, --toolchain, --copies or --rounds')
+    phases = Phases('branches and leaks' if args.branches and args.leaks else 'leaks' if args.leaks else 'branches')
+    config, values, written, outputs, groups = measured_tree(args, phases)
+    if args.branches:
+        hits = Path(values['out']) / 'hits.bin'
+        hits.write_bytes(bytes(branch_writer.parts(written['probes'])[1]))
+        os.environ['C23_BRANCHES'] = str(hits)
+    cleared(Path(values['out']) / 'cases')
+    wrong = test(config, values, outputs, groups, False, 1, args.leaks, workers=workers_of(args, config))
     swept(values, wrong)
-    report_possible('--branches', wrong)
+    report_possible('--branches and --leaks', wrong)
+    phases.done('the cases')
+    reports = [lambda: branches_told(args, written, hits)] * args.branches
+    reports += [lambda: leaks_told(values, written, groups)] * args.leaks
+    reports += [lambda: differed(wrong, False)] * args.leaks
+    failures = [failure for failure in map(failure_of, reports) if failure]
+    phases.done('the report')
+    if failures:
+        die('; '.join(failures))
+
+
+def failure_of(report):
+    try:
+        report()
+    except SystemExit as stop:
+        return str(stop.code).partition(': ')[2]
+    return None
+
+
+def branches_told(args, written, hits):
+    probes, gaps, left = written['probes'], written['gaps'], written['left']
     if args.group:
         unreached.said_groups(args.group, [*probes, *gaps], left, args.unmeasured)
-    unreached.report_branches(probes, gaps, hits, named)
+    unreached.report_branches(probes, gaps, hits, args.part or [])
 
 
-def probed_tree(args):
-    return changed(args, 'branches', lambda config, values: probed_of(args, config, values))
+def leaks_told(values, written, groups):
+    folder = Path(values['out']) / 'cases'
+    resource_leaks.report_leaks(written['counting'], written['kinds'], [
+        (case['name'], folder / group / ('%d.leaks' % index))
+        for group, listed in groups for index, case in enumerate(listed)])
 
 
-def probed_of(args, config, values):
-    left = {}
+def measured_tree(args, phases=None):
+    write = probed_of if args.branches else counted_of
+    return changed(args, 'branches' if args.branches else 'leaks',
+                   lambda config, values: write(args, config, values, phases), phases=phases)
+
+
+def counted_of(args, config, values, phases):
+    return dict(zip(('counting', 'kinds'), resource_leaks.counted(config, values, phases)))
+
+
+def probed_of(args, config, values, phases):
+    left, counted = {}, {}
+    layers, kinds = resource_leaks.layers_of(config, values, phases) if args.leaks else (None, None)
+    if args.leaks:
+        counted = {'counting': [path for path, layer in layers.items() if layer[1]], 'kinds': kinds}
     probes, gaps = branch_coverage.probed(config, values, args.part or [], args.group and affected_tests.group_filter(
-        config, Path(values['root']), args.group, left))
+        config, Path(values['root']), args.group, left), layers)
     if not args.unmeasured:
         unreached.measured_some(args.group or [], [*probes, *gaps], left)
-    return probes, gaps, left
-
-
-def counted_tree(args, phases=None):
-    return changed(args, 'leaks', lambda config, values: resource_leaks.counted(config, values, phases), phases=phases)
+    return dict(counted, probes=probes, gaps=gaps, left=left)
 
 
 def trees_built(args, config, values):
@@ -123,31 +162,10 @@ def trees_built(args, config, values):
     groups = groups_of(config, values, True)
     if failing_of(args, config, values, chosen_groups(config, groups, args) if groups else groups, True):
         names.append('fail')
-    for flag, name, tree in ((args.branches, 'branches', probed_tree), (args.leaks, 'leaks', counted_tree)):
-        if flag:
-            tree(args)
-            names.append(name)
+    if args.branches or args.leaks:
+        measured_tree(args)
+        names.append('branches' if args.branches else 'leaks')
     return ', and the trees %s' % ', '.join(names) if names else ''
-
-
-def tallied(args):
-    if args.broken or args.toolchain or args.copies or args.rounds or args.branches:
-        die('--leaks runs each case one time: it takes no --break, --toolchain, --copies, --rounds or --branches')
-    phases = Phases('leaks')
-    config, values, (paths, kinds), outputs, groups = counted_tree(args, phases)
-    folder = Path(values['out']) / 'cases'
-    cleared(folder)
-    wrong = test(config, values, outputs, groups, False, 1, True, workers=workers_of(args, config))
-    swept(values, wrong)
-    report_possible('--leaks', wrong)
-    phases.done('the cases')
-    cases = [(case['name'], folder / group / ('%d.leaks' % index))
-             for group, listed in groups for index, case in enumerate(listed)]
-    try:
-        resource_leaks.report_leaks(paths, kinds, cases)
-    finally:
-        phases.done('the report')
-    differed(wrong, False)
 
 
 def differed(wrong, broken):
@@ -163,6 +181,7 @@ def built_of(args):
         return config, values, []
     start = time.monotonic()
     config, values = ready(args, not args.built)
+    folder_held(Path(values['build']).resolve())
     every = args.built and not (args.k or args.group)
     needed = config if every else needed_only(config, values, cases_of(config, values, args), True)
     built = made(needed, values)
@@ -170,8 +189,8 @@ def built_of(args):
     unlinked = [name for name, paths in built if not paths]
     if unlinked:
         die('the cases need what is linked: ' + ' '.join(unlinked))
-    stale_removed(values)
-    return config, values, built
+    stale_removed(values, None if every else needed)
+    return config, dict(values, **{LEFT: unbuilt(config, values, needed)}), built
 
 
 def failing_of(args, config, values, groups, both=False):
@@ -186,6 +205,8 @@ def failing_of(args, config, values, groups, both=False):
                                                                                                       [])})
     sweeps = None if args.built else [use for use in uses if use.get('fail') or use.get('sweep') or use.get('hold')]
     _, mine, _, outputs, _ = changed(wider, 'fail', failing_calls.failed, (config, values), uses=sweeps)
+    if sweeps:
+        values[LEFT] = sorted({*values.get(LEFT, []), *unbuilt(config, values, needed_only(config, values, sweeps))})
     return mine, outputs
 
 
@@ -209,9 +230,7 @@ def main():
     own_group()
     args = options()
     given(args)
-    if args.leaks and not args.built:
-        return tallied(args)
-    if args.branches and not args.built:
+    if (args.branches or args.leaks) and not args.built:
         return measured(args)
     config, values, built = built_of(args)
     masks_of(config)
@@ -224,7 +243,7 @@ def main():
     groups = chosen_groups(config, groups, args)
     groups = groups if args.broken else seeds_added(values, groups, args.seeds)
     copies = args.copies or config['test'].get('copies') or die('.toolchain/project.toml: write [test] copies')
-    rounds, failing = args.rounds or 1, failing_of(args, config, values, groups)
+    rounds, failing = args.rounds or 1, failing_of(args, config, values, groups, args.broken)
     for done in range(rounds):
         if rounds > 1:
             print('round %d of %d' % (done + 1, rounds))

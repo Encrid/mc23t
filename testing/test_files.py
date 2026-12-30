@@ -3,12 +3,16 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """test_files puts the files of a case into its folder.
 
+failure_kept
+            Moves the folder of a case whose last run failed, before the case
+            runs again. So the logs of a rare failure stay until the next one.
 place_file  Links a file of the build. A copied program costs a scan of the
             antivirus at its start.
 renamed     Changes a file in 1 step, also while a program holds it open. So a
             program sees the old file or the new one, and never a part.
 stamp       Tells if a case wrote into a file that it only got as a link.
 """
+import contextlib
 import ctypes
 import os
 import shutil
@@ -20,6 +24,9 @@ from core.variables import expand, located
 
 if os.name == 'nt':
     from ctypes import wintypes as w
+
+
+FAILED = '.failed'
 
 
 def source_of(item, outputs, values):
@@ -34,6 +41,24 @@ def cleared(folder):
         if os.name == 'nt' and path.is_file() and not os.access(path, os.W_OK):
             os.chmod(path, stat.S_IWRITE)
     shutil.rmtree(folder)
+
+
+def failure_kept(out, where):
+    folder, kept = Path(out) / 'cases' / where, Path(out) / 'failed' / where
+    mark = Path(str(folder) + FAILED)
+    if not mark.is_file() or not folder.is_dir():
+        return
+    cleared(kept)
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(PermissionError):
+        os.replace(folder, kept)
+    mark.unlink()
+
+
+def failure_marked(out, where):
+    mark = Path(out) / 'cases' / (where + FAILED)
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.touch()
 
 
 def place_file(source, target, values):

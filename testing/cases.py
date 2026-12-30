@@ -9,10 +9,17 @@ masks_of        The bits of the number of a row decide in which runs it is
                 false. So 2 rows differ in 1 run or more.
 had             Tells if the machine has what a case needs. The output names
                 each case that it leaves out.
+needed_only     A test program that no chosen case names is not built. A case
+                that names a folder, or {out}, needs each output in it. A
+                program can open a library whose name no case has, so each
+                library is built.
+left_out_told   A program can open an output by a name in its code, and no tool
+                sees that. So the case must name it.
 ready_cases     Leaves out a case for another system, and writes its name.
 """
 import os
 import re
+from pathlib import Path
 
 from building import fetch
 from building.project_parts import artifacts
@@ -47,6 +54,7 @@ def typed_rows(use, broken, order, values):
                    for at in order)
 
 
+LEFT = 'the outputs that no chosen case names'
 OUTPUTS, PARTED = 'outputs.txt', re.compile(r'''[\s'",\[\]]+''')
 GIVEN = {'masks': None, 'seeds': None}
 
@@ -137,16 +145,28 @@ def stems(text):
     return list(dict.fromkeys([stem(text)] + [stem(part) for part in parts]))
 
 
+def named_folders(text):
+    parts = [part.split('{out}', 1)[1] for part in PARTED.split(text) if '{out}' in part]
+    return [re.split(r'[*?{]', part.lstrip('/'))[0] for part in parts if part[:1] in ('', '/')]
+
+
+def held_in_folders(uses, places):
+    named = {folder.rstrip('/') for text in strings(uses) for folder in named_folders(text)}
+    return [artifact for place, artifact in places
+            if any(not folder or (place + '/').startswith(folder + '/') for folder in named)]
+
+
 def needed_only(config, values, uses, shipped=False):
-    named, order = {}, []
+    named, order, places = {}, [], []
     for artifact in artifacts(config):
         mine, output = output_of(config, values, artifact)
         for name in dict.fromkeys([stem(output.name), mine['name']]):
             named.setdefault(name, []).append(artifact)
-        program = config['kinds'][artifact['kind']].get('output', '').endswith('{exe}')
-        order.append((artifact, program and (artifact.get('test') or not shipped)))
+        places.append((output.relative_to(values['out']).as_posix(), artifact))
+        linked = config['kinds'][artifact['kind']].get('output', '').endswith(('{exe}', '.a'))
+        order.append((artifact, artifact.get('demand') or linked and (artifact.get('test') or not shipped)))
     kept, seen, waiting = set(), set(), [name for text in strings(uses) for name in stems(text)]
-    todo = [artifact for artifact, droppable in order if not droppable]
+    todo = [artifact for artifact, droppable in order if not droppable] + held_in_folders(uses, places)
     while todo or waiting:
         if waiting:
             name = waiting.pop()
@@ -162,9 +182,22 @@ def needed_only(config, values, uses, shipped=False):
                 artifact=[dict(artifact, variants=[]) for artifact, _ in order if id(artifact) in kept])
 
 
+def unbuilt(config, values, needed):
+    outputs = [{output_of(whole, values, artifact)[1] for artifact in artifacts(whole)} for whole in (config, needed)]
+    return sorted(output.relative_to(values['out']).as_posix() for output in outputs[0] - outputs[1])
+
+
+def left_out_told(values, ends):
+    said = '\n'.join(text for _, text in ends)
+    found = [place for place in values.get(LEFT, []) if re.search(r'(?<![\w-])%s(?![\w-])' % re.escape(
+        Path(place).stem), said)]
+    return ''.join('; the output names %s, which this run did not build, since no chosen case names it: '
+                   'write {out}/%s into the case' % (Path(place).name, place) for place in found)
+
+
 def cases_of(config, values, args):
     groups = groups_of(config, values, args.broken)
-    return [case if args.built else run_of(case, args.broken)
+    return [case if args.built or args.broken else run_of(case, False)
             for _, cases in (chosen_groups(config, groups, args) if groups else []) for case in cases]
 
 

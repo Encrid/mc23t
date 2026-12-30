@@ -258,7 +258,7 @@ def loader_wrap(name, call, result, loaded, declared):
 
 def layer(text, used, declared, calls, parts, path):
     if not used:
-        return 0, '', ''
+        return [], ''
     if ' ' in path:
         die('%s holds a space, and the layer names each file in a key of C23_FAIL' % path)
     at = code_rewriter.included(text)
@@ -285,12 +285,7 @@ def layer(text, used, declared, calls, parts, path):
             tail += head + loader_wrap(name, call, code_rewriter.spelled(declared[name][0]), loaded, declared)
         else:
             tail += head + WRAP % {'n': name, 'g': given_of(name, calls[name]), 'c': call}
-    return at, block + '#line %d\n' % (text.count(b'\n', 0, at) + 1), tail
-
-
-def layered(text, outer):
-    at, block, tail = outer
-    return text[:at] + block.encode() + text[at:] + b'\n' + tail.encode()
+    return [(at, block)], tail
 
 
 def failed(config, values):
@@ -303,4 +298,5 @@ def failed(config, values):
         if not used:
             continue
         text = (root / path).read_bytes()
-        (where / path).write_bytes(layered(text, layer(text, used, declared, calls, parts, Path(path).as_posix())))
+        mine = layer(text, used, declared, calls, parts, Path(path).as_posix())
+        (where / path).write_bytes(code_rewriter.layered(text, mine))

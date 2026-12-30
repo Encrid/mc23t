@@ -127,50 +127,54 @@ def counter_of(name, effects, kinds, declaration):
     return head + before + '    typeof(%s) r = %s;\n\n' % (call, call) + after + '    return (r);\n}\n'
 
 
-def counted_text(text, path, used, ends, declared, names, kinds, outer=(0, '', '')):
-    text = text.rstrip(b'\r\n') + b'\n'
+def counting_layer(text, path, used, ends, declared, names, kinds):
+    text += b'\n'
     at = code_rewriter.included(text)
     slots = len(kinds) + 1
     values = {'p': PREFIX, 'slots': slots, 'name': path, 'length': len(path), 'size': len(path) + 1, 'kept': 'kept'}
     places = {name: max(at, text.index(b'\n', ends[name]) + 1) if name in ends else at for name in used}
-    out, last = b'', 0
-    for where in sorted(set(places.values()) | {at}):
-        block = ''.join(code_rewriter.RENAME % {'p': PREFIX, 'n': name} for name in used if places[name] == where)
-        block = (outer[1] if where == at else '') + block
-        out += text[last:where] + (block + '#line %d\n' % (text.count(b'\n', 0, where) + 1)).encode()
-        last = where
+    blocks = [(places[name], code_rewriter.RENAME % {'p': PREFIX, 'n': name}) for name in used]
     tail = ''.join('#pragma pop_macro("%s")\n' % name for name in used) + COUNTS % values
     tail += ''.join(counter_of(name, names[name], kinds, declared[name]) for name in used)
-    return out + text[last:] + b'\n' + (tail + outer[2] + code_rewriter.writer(values)).encode()
+    return blocks, tail, code_rewriter.writer(values)
 
 
-def counted(config, values, phases=None):
+def layers_of(config, values, phases=None):
     names, kinds = counted_effects(config, values)
     calls = failing_calls.failing_calls(config, values)
     callbacks = {name for name, effects in names.items()
                  if any((act, place) == ('give', 'result') or (act == 'take' and place[0].isdigit())
                         for act, _, place, _ in effects)}
-    root, where = Path(values['root']), code_rewriter.new_tree(values, 'leaks')
+    root, layers = Path(values['root']), {}
     files = code_rewriter.united(each(config, values, lambda top, path, tree: code_rewriter.found(
         top, path, tree, {**calls, **names}, callbacks), True,
                                       mark=code_rewriter.mark_of({**calls, **names}, callbacks),
                                       names={**calls, **names}))
     if phases:
         phases.done('the trees')
-    code_rewriter.copy_area(root, where, [path for (path, _, _, _), _ in files])
-    counting = []
     for (path, used, declared, ends), parts in files:
+        layers[path] = [], ''
         if not used:
             continue
         text = (root / path).read_bytes()
         failing = [name for name in used if name in calls and path.startswith('src/')]
-        outer = failing_calls.layer(text, failing, declared, calls, parts, Path(path).as_posix())
-        (where / path).write_bytes(counted_text(text, path, [name for name in used if name in names], ends, declared,
-                                             names, kinds, outer))
-        counting.append(path)
+        first, end = failing_calls.layer(text, failing, declared, calls, parts, Path(path).as_posix())
+        blocks, tail, writer = counting_layer(text, path, [name for name in used if name in names], ends, declared,
+                                              names, kinds)
+        layers[path] = first + blocks, tail + end + writer
+    return layers, kinds
+
+
+def counted(config, values, phases=None):
+    root, where = Path(values['root']), code_rewriter.new_tree(values, 'leaks')
+    layers, kinds = layers_of(config, values, phases)
+    code_rewriter.copy_area(root, where, layers)
+    for path, layer in layers.items():
+        if layer[1]:
+            (where / path).write_bytes(code_rewriter.layered((root / path).read_bytes(), layer))
     if phases:
         phases.done('the rewrite')
-    return counting, kinds
+    return [path for path, layer in layers.items() if layer[1]], kinds
 
 
 def added(path, files, slots):
