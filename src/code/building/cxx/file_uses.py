@@ -8,3 +8,7 @@ from building.c import file_uses as includes
 
 def file_uses(args, paths, known):
     return includes.file_uses(args, paths, known)
+
+
+def unknown(args, paths):
+    return includes.unknown(args, paths)

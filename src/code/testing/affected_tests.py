@@ -180,20 +180,11 @@ def is_document(path):
     return path.endswith('.md') and not path.startswith(CODE)
 
 
-def unnamed(root, found):
-    paths = files(root, [top + '**/*' for top in CODE])
-    for group in found:
-        for pattern in group['code'] or []:
-            if pattern.startswith(CODE) and not any(fnmatch.fnmatch(path, pattern) for path in paths):
-                die('%s: code names no file: %s' % (group['file'], pattern))
-
-
 def scope_groups(settings, root, paths, into):
     found = groups(settings, root)
     wholes = [group['name'] for group in found if group['whole']] or [group['name'] for group in found]
     if not found:
         return [], False
-    unnamed(root, found)
     release = into == settings['branches']['release']
     code = files(root, MEASURED) if release else []
     picked, touched = set(wholes) if release else set(), set()

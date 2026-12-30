@@ -123,8 +123,9 @@ def planned(config, values, artifact, tree=None):
     built = {pattern: made_source(values, pattern) for pattern in patterns}
     sources = (files(Path(values['root']), [item for item in patterns if not built[item]])
                + [built[item] for item in patterns if built[item]])
-    if not sources:
-        die('no file matches the sources of %s' % name)
+    empty = [item for item in patterns if not built[item] and not files(Path(values['root']), [item])]
+    if empty or not patterns:
+        die('%s: no file matches its sources %s' % (name, ' '.join(empty)))
     form = artifact['kind'].partition('.')[2]
     other = next((path for path in sources if form and language_named(path) not in (form, None)), None)
     if other:

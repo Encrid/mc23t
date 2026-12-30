@@ -41,3 +41,17 @@ def reached_modules(start, base=None):
         found.add(path.as_posix())
         waiting += [file for name in imported_names(path) for file in module_files(base, name)]
     return sorted(found)
+
+
+def own_names(tree):
+    names = {node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
+    for node in tree.body:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            names.update((alias.asname or alias.name).split('.')[0] for alias in node.names)
+    return names
+
+
+def module_names(tree):
+    return own_names(tree) | {name.id for node in ast.walk(tree) if isinstance(node, (ast.Assign, ast.For, ast.If))
+                              for name in ast.walk(node) if isinstance(name, ast.Name)
+                              and isinstance(name.ctx, ast.Store)}

@@ -10,10 +10,9 @@ files_listed  The files that git tracks or does not ignore. Without git, it
               walks the folders.
 MADE          A compiler or a tool made the file.
 DATA          No tool reads it as code: a known name or end, JSON, or bytes.
-of_unreal     The folders of Unreal. The file that Unreal needs there names a
-              module, and the build file of 1 module is below it. A file with
-              only the right end proves nothing. A header there is C++, and
-              Unreal compiles the .cs files itself.
+shared_ones   C and C++ share the end of a header. Such a header is C++ if each
+              source that reaches it is C++. A header that no source reaches
+              is C, since C++ can include it too.
 languages_in  The languages of the code and of the tests. No setting states
               them, since a wrong one would turn checks off.
 none_of       Why a check has no file to read. It is true, since each file has
@@ -26,17 +25,18 @@ import re
 import subprocess
 from pathlib import Path
 
+from core.c.includes import includers
 from core.git import repository
-from core.languages import language_named, title_of
+from core.languages import ENDINGS, HEADERS, LANGUAGES, language_named, title_of
 from core.settings import LOCAL, config_of
 
 CODE, TEST, OTHERS, MADE, PAGE, DATA = 'code', 'test', 'the code of others', 'generated', 'page', 'data'
 FOLDERS = {'third_party/': OTHERS, 'tests/': TEST}
 MADE_NAME = re.compile(r'.*\.(?:o|obj|a|so|dll|exe|gch|d|pyc)|.*~|#.*#|a\.out')
 NAMES = ('license', 'license_exception', '.gitattributes', '.gitignore', '.gitkeep', '.editorconfig')
+SHARED = {end: name for name, row in LANGUAGES.items() for end in row.get('shares', [])}
+SHARING = {*SHARED.values(), *(ENDINGS[end] for end in SHARED)}
 ENDS = ('.toml', '.yml', '.txt', '.def', '.globalconfig', '.patch', '.vmat')
-UNREAL = ('.uplugin', '.uproject')
-UNREAL_ENDS = {'.cs': None, '.h': 'cxx'}
 
 
 def files_listed(root):
@@ -54,18 +54,6 @@ def files_listed(root):
     return sorted(path for path in found if path and not path.startswith(left_out) and (root / path).is_file())
 
 
-def of_unreal(root, paths):
-    return tuple(path.rpartition('/')[0] + '/' for path in paths if path.endswith(UNREAL)
-                 and any(names_module(root / path, other) for other in paths
-                         if other.startswith(path.rpartition('/')[0] + '/')))
-
-
-def names_module(described, path):
-    rows = json_table(described.read_bytes()).get('Modules', [])
-    names = [row.get('Name') for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
-    return any(path.endswith('/%s.Build.cs' % name) for name in names)
-
-
 def json_table(data):
     try:
         found = json.loads(data)
@@ -74,29 +62,35 @@ def json_table(data):
     return found if isinstance(found, dict) else {}
 
 
-def class_of(root, path, inside):
+def class_of(root, path):
     if path.endswith('.md'):
         return PAGE
     last = path.rpartition('/')[2]
     if MADE_NAME.fullmatch(last):
         return MADE
-    if last in NAMES or path.endswith(ENDS) or inside and path.endswith(('.cs', *UNREAL)):
+    if last in NAMES or path.endswith(ENDS):
         return DATA
     data = (root / path).read_bytes()
     return DATA if b'\0' in data or json_table(data) else None
 
 
+def shared_ones(root, found):
+    paths = [path for path, (one, language) in found.items() if one in (CODE, TEST) and language in SHARING]
+    if not any(found[path][1] in SHARED.values() for path in paths):
+        return {}
+    reached = includers(root, paths, HEADERS)
+    return {path: other for path in paths for end, other in SHARED.items()
+            if path.endswith(end) and {found[source][1] for source in reached[path]} == {other}}
+
+
 @functools.cache
 def classes(root):
-    paths, found = files_listed(root), {}
-    unreal = of_unreal(root, paths)
-    for path in paths:
-        inside = path.startswith(unreal)
-        end = path[path.rfind('.'):]
-        language = UNREAL_ENDS[end] if inside and end in UNREAL_ENDS else language_named(path)
+    found = {}
+    for path in files_listed(root):
+        language = language_named(path)
         folder = next((name for start, name in FOLDERS.items() if path.startswith(start)), None)
-        found[path] = (folder or (CODE if language else class_of(root, path, inside)), language)
-    return found
+        found[path] = (folder or (CODE if language else class_of(root, path)), language)
+    return found | {path: (found[path][0], language) for path, language in shared_ones(root, found).items()}
 
 
 def taken(root, wanted, languages=None):

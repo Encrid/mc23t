@@ -19,9 +19,10 @@ import tomllib
 
 from building.project_parts import check_parts
 from core.arguments import arguments
-from core.file_classes import OTHERS, TEST, classes, languages_in, of_unreal, taken
+from core.file_classes import OTHERS, TEST, classes, languages_in, taken
 from core.files import document, own_places
 from core.languages import LANGUAGES, language_module
+from core.other_builds import other_builds
 from core.report import die, report
 from core.settings import config_of
 
@@ -73,13 +74,13 @@ def faults(root, paths):
     needed = own(root, paths)
     allowed = re.compile('|'.join(map(re.escape, needed)) + '|' + ALLOWED)
     found = ['%s: the layout needs this file' % path for path in needed if path not in paths]
-    described, unreal, only = {}, of_unreal(root, paths), is_only_pascal(root, config_of(root)['kinds'])
+    described, others, only = {}, other_builds(root), is_only_pascal(root, config_of(root)['kinds'])
     for path in paths:
         if not allowed.fullmatch(path):
             found.append('%s: the layout does not allow this file' % path)
         if path.endswith(LOCAL):
             found.append('%s: the settings of one machine: git must ignore this file' % path)
-        found += misnamed(path, only) if not path.startswith(unreal) else []
+        found += misnamed(path, only) if path not in others else []
         mirror = document(path)
         if mirror:
             described[mirror] = path

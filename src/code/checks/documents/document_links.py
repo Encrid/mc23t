@@ -7,11 +7,13 @@ header names is there.
 FOLDERS     Only a path that starts with a folder of the layout is checked. A
             path in the build folder is there only after a build.
 OF_MACHINE  git ignores such a file, so a new clone does not have it.
+STARTED     A program of Python in an example, also in a block of code.
 meant       A name with no folder is first the file beside the document, so a
             folder of pages stays correct in another place.
 blank       Puts spaces in place of a text. The line of a fault then stays
             its line in the file.
 """
+import posixpath
 import re
 
 from core.arguments import arguments
@@ -26,6 +28,8 @@ CITED = re.compile(r'`([^`\n]+)`, \*([^*\n]+)\*')
 SPAN = re.compile(r'`([^`\n]+)`')
 LOCAL = re.compile(r'(?<![*\w])\*(?![*\s])([^*\n]+?)(?<!\s)\*(?![*\w])')
 PATH = re.compile(r'(?:[\w.-]+/)+[\w-]*\.[\w.-]+')
+LINK = re.compile(r'\[[^\]\n]*\]\((?!https?://|mailto:)([^)\s]+)\)')
+STARTED = re.compile(r'\bpython ((?:[\w.-]+/)*[\w-]+\.py)\b')
 BARE = re.compile(r'(?<![\w.:/<>-])(?:[\w.-]+/)+[\w-]*\.[a-z]+(?![\w<*/])')
 
 
@@ -56,6 +60,12 @@ def faults(root, docs, doc, folders):
             found.append((m.start(), '%s is not a file of the project' % path))
         elif heading not in docs.get(path, ()):
             found.append((m.start(), '%s has no heading %s' % (path, heading)))
+    for m in LINK.finditer(text):
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(doc), m.group(1).partition('#')[0]))
+        if not is_here(root, path):
+            found.append((m.start(), 'the link goes to %s, which is not a file of the project' % path))
+    found += [(m.start(), 'it starts %s, which is not a file of the project' % m.group(1))
+              for m in STARTED.finditer(raw) if not is_here(root, m.group(1))]
     text = CITED.sub(blank, text)
     for m in SPAN.finditer(text):
         path = m.group(1)

@@ -18,7 +18,7 @@ import graphlib
 
 from core.arguments import arguments
 from core.file_classes import TEST, classes
-from core.languages import LANGUAGES, language_module, language_named
+from core.languages import LANGUAGES, language_module
 from core.report import die, report
 from core.settings import config_of
 
@@ -53,13 +53,13 @@ def all_uses(args, paths, known):
     found = {}
     for language in LANGUAGES:
         module = language_module(language, 'file_uses')
-        found.update(module.file_uses(args, [path for path in paths if language_named(path) == language], known)
+        found.update(module.file_uses(args, [path for path in paths if classes(args.root)[path][1] == language], known)
                      if module else {})
     return found
 
 
 def faults(args, levels, paths):
-    known = {path for path in paths if language_named(path) and not path.startswith(OUTSIDE)}
+    known = {path for path in paths if classes(args.root)[path][1] and not path.startswith(OUTSIDE)}
     empty = [name for level in levels for name in level if not any(place_of([[name]], path) for path in known)]
     outside = sorted(path for path in known if not place_of(levels, path))
     found = ['[check] layers: %s holds no file of the code' % name for name in empty]

@@ -23,6 +23,10 @@ def artifacts(config):
     defaults, found = config.get('module', {}), []
     for row in [dict(defaults, **module) for module in config.get('modules', [])] + config.get('artifact', []):
         found += [row] + [dict(row, **variant) for variant in row.get('variants', [])]
+    for row in found:
+        known(row, 'artifact', row.get('name', 'an artifact with no name'))
+        if row.get('target', next(iter(config['targets']))) not in config['targets']:
+            die('%s: no target %s; the targets: %s' % (row['name'], row['target'], ' '.join(config['targets'])))
     rank, found = ranked(config), [dict(artifact, kind=formed(config['kinds'], artifact)) for artifact in found]
     return sorted(found, key=lambda artifact: rank.get(artifact.get('part'), 0))
 

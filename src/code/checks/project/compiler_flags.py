@@ -15,6 +15,8 @@ SYSTEM      The compiler gives no warning for a header of such a folder. So it
             is right for the headers of others, and wrong for our own.
 strict      The flags of the language. Each command for our code has them. They
             come from the tools, so no table of a project makes them fewer.
+folders_lost
+            The compiler says nothing if a folder of headers is not there.
 placed      A source of others that goes over our own files would free them of
             each rule.
 uncompiled  A source with no artifact has no syntax tree and no types, so a
@@ -29,6 +31,7 @@ from core.arguments import arguments
 from core.file_classes import CODE, OTHERS, TEST, classes, taken
 from core.files import files
 from core.languages import HEADERS
+from core.other_builds import other_builds
 from core.report import report
 from core.settings import config_of
 
@@ -39,6 +42,7 @@ CLANG = re.compile(r'-w|-Wno-(?!unused-command-line-argument$).+'
 CSC = re.compile(r'[-/](?:nowarn.*|warnaserror-.*|(?:w|warn):[0-8]|nullable-|nullable:(?!enable$).*)', re.I)
 UNCHECKED = '-fno-sanitize=undefined'
 SYSTEM = re.compile(r'(-isystem-after|-isystem|-cxx-isystem|-iframework|-idirafter)(.*)')
+FOLDER = re.compile(r'(-I|%s)(.*)' % SYSTEM.pattern[1:].partition(')')[0])
 PLACE = re.compile(r'(?:\{build\}|(?:\{root\}/)?(?:build|third_party))/(?!.*\.\.)')
 
 
@@ -67,15 +71,25 @@ def flag_faults(config, built, found, artifact, sources, command, compiles):
         strict = config['variables'].get(language, [])
         yield from ('%s hides a fault of our own code: remove it' % flag
                     for flag in hidden(command, strict, root, found, debug))
-        lost = [flag for flag in strict if flag not in command]
-        if compiles and lost and is_compiler(command):
-            yield 'the kind %s compiles our own code with no %s' % (artifact['kind'], ' '.join(lost))
+        absent = [flag for flag in strict if flag not in command]
+        if compiles and absent and is_compiler(command):
+            yield 'the kind %s compiles our own code with no %s' % (artifact['kind'], ' '.join(absent))
     for path in mine:
         one, language = found[path]
         if compiles and is_compiler(command) and not language:
             yield '%s is compiled, and no check reads it: give it the end of its language' % path
         if one == TEST and not artifact.get('test'):
             yield '%s is shipped, and no check of the style reads it: move it to src, or write test = true' % path
+
+
+def folders_lost(values, command):
+    root, out, found = Path(values['root']), Path(values['out']), []
+    for at, flag in enumerate(command):
+        match = FOLDER.fullmatch(flag)
+        folder = Path(root, match.group(2) or ''.join(command[at + 1:at + 2])) if match else None
+        if folder and not folder.is_dir() and not folder.is_relative_to(out):
+            found.append('%s %s: that folder is not there' % (match.group(1), folder.as_posix()))
+    return found
 
 
 def is_csc(command):
@@ -87,11 +101,15 @@ def is_compiler(command):
 
 
 def uncompiled(config, root, compiled):
+    others = other_builds(root)
+    for name in sorted(set(others.values())):
+        print('an other build system compiles the %d files of %s, so no check reads their types'
+              % (list(others.values()).count(name), name))
     built = {name.partition('.')[2] for name in config['kinds']} - {''}
     rules = {path for language in built for path in files(root, config.get(language, {}).get('rules', []))}
     return ['%s: no artifact compiles this file, so not each check reads it' % path
             for path in taken(root, (CODE,), built)
-            if not path.endswith(HEADERS) and path not in compiled and path not in rules]
+            if not path.endswith(HEADERS) and path not in others and path not in compiled and path not in rules]
 
 
 def placed(config):
@@ -108,7 +126,8 @@ def main():
         for artifact, sources, command, compiles in commands_run(config, built[1], memo):
             count, compiled = count + 1, compiled.union(
                 sources, [word[len(top):] for word in command if word.startswith(top)])
-            for fault in flag_faults(config, built, found, artifact, sources, command, compiles):
+            for fault in [*flag_faults(config, built, found, artifact, sources, command, compiles),
+                          *folders_lost(built[1], command)]:
                 met.setdefault(fault, {})[artifact['name']] = True
     absent = None if config.get('artifact') or config.get('modules') else 'the project states no artifact'
     report(placed(config) + uncompiled(config, args.root, compiled) + [

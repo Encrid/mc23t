@@ -34,7 +34,10 @@ KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
                    'files', 'refused', 'inputs'},
         'source': {'name', 'url', 'sha256', 'into', 'top', 'patches'},
         'part': {'name', 'folder', 'uses', 'third_party', 'package'},
-        'kind': {'takes', 'gives'}}
+        'artifact': {'name', 'kind', 'part', 'target', 'test', 'demand', 'sources', 'link', 'archives', 'include',
+                     'inputs', 'flags', 'defines', 'manifest', 'folder', 'beside', 'path', 'variants', 'unstamped'},
+        'form of a kind': {'output', 'each', 'steps', 'flags', 'probed', 'tested', 'always', 'unlinked'},
+        'kind of a resource': {'takes', 'gives'}}
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stderr.reconfigure(encoding='utf-8')
 

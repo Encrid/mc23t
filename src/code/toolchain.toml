@@ -163,6 +163,7 @@ lacks = []
 title = "C++"
 endings = [".cpp", ".hpp", ".cppm"]
 headers = [".hpp"]
+shares = [".h"]
 comment = "block"
 lacks = ["checks", "changed_copy"]
 

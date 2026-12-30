@@ -31,7 +31,7 @@ import re
 import tomllib
 
 from core.folders import HERE, SOURCE
-from core.report import die
+from core.report import die, known
 from core.variables import located
 
 LOCAL = '.local.toml'
@@ -95,6 +95,8 @@ def kinds_of(table):
     found = {}
     for name, row in table.items():
         found.update({name: row} if 'output' in row else {'%s.%s' % (name, one): form for one, form in row.items()})
+    for name, form in found.items():
+        known(form, 'form of a kind', '[kinds.%s]' % name)
     return found
 
 
@@ -109,14 +111,14 @@ def no_exception(table, name, text, above=''):
 
 
 def no_unread(more, name):
-    known = {**KEYS, **{one: row['settings'] for one, row in tools_table()['languages'].items() if 'settings' in row}}
+    taken = {**KEYS, **{one: row['settings'] for one, row in tools_table()['languages'].items() if 'settings' in row}}
     for table, value in more.items():
         if table in LISTS or table in FREE:
             continue
-        if table not in known:
+        if table not in taken:
             die('.toolchain/%s: my_toolchain takes no table [%s] from a project. A tool of the project reads [%s.%s]'
                 % (name, table, OWN, table))
-        unread = sorted(set(value) - set(known[table]))
+        unread = sorted(set(value) - set(taken[table]))
         if unread:
             die('.toolchain/%s: nothing reads %s of [%s]' % (name, ' '.join(unread), table))
     if name.endswith(LOCAL) and (set(more) != {'check'} or set(more['check']) != {'retired'}):
