@@ -12,22 +12,22 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Syntax;
 
-public sealed class Refusals( SemanticModel model, Request request )
+public static class Refusals
 {
 	private const string Probe = "global::Toolchain.Probe.";
 
-	public ExpressionSyntax Wrap( ExpressionSyntax node, ExpressionSyntax made )
+	public static ExpressionSyntax Wrap( ExpressionSyntax node, ExpressionSyntax made, Report report )
 	{
 		string name = Calls.GetName( node );
-		string text = made.WithoutTrivia().ToFullString();
 		string tests = "";
 
-		if ( !Calls.IsCall( node ) || !request.Calls.TryGetValue( name, out List<Result>? given ) )
+		if ( !Calls.IsCall( node ) || !report.Request.Calls.TryGetValue( name, out List<Result>? given ) )
 		{
 			return made;
 		}
@@ -35,7 +35,7 @@ public sealed class Refusals( SemanticModel model, Request request )
 		{
 			throw new NotSupportedException( $"{name} follows a ?. and one more member: divide the line" );
 		}
-		if ( Calls.IsVoid( model, node ) )
+		if ( Calls.IsVoid( report.Model, node ) )
 		{
 			return node.Parent is ExpressionStatementSyntax
 				? made : throw new NotSupportedException( $"{name} has no result, and is not a statement" );
@@ -50,24 +50,26 @@ public sealed class Refusals( SemanticModel model, Request request )
 			}
 			tests += $"{GetTest( name, given, at )} ? {value} : ";
 		}
-		return Texts.Read( $"({tests}{text})", made );
+		Debug.Assert( tests.Length > 0, name );
+		return Texts.Read( $"({tests}{made.WithoutTrivia().ToFullString()})", made );
 	}
 
-	public StatementSyntax WrapStatement( StatementSyntax node, StatementSyntax made )
+	public static StatementSyntax WrapStatement( StatementSyntax node, StatementSyntax made, Report report )
 	{
 		ExpressionSyntax inner = ((ExpressionStatementSyntax)node).Expression;
 		string name = Calls.GetName( inner );
 		string text = made.WithoutTrivia().ToFullString();
 
 		if ( inner is AwaitExpressionSyntax || !Calls.IsCall( inner )
-			|| !request.Calls.TryGetValue( name, out List<Result>? given ) )
+			|| !report.Request.Calls.TryGetValue( name, out List<Result>? given ) )
 		{
 			return made;
 		}
-		if ( !Calls.IsVoid( model, inner ) )
+		if ( !Calls.IsVoid( report.Model, inner ) )
 		{
 			return Texts.ReadStatement( $"_ = {text}", made );
 		}
+		Debug.Assert( given.Count > 0, name );
 		text = $"{{ {text} }}";
 		for ( int at = given.Count - 1; at >= 0; at-- )
 		{

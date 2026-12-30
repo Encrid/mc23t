@@ -11,6 +11,7 @@
 */
 
 using System;
+using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -23,17 +24,14 @@ public static class Check
 		SyntaxNode root = model.SyntaxTree.GetRoot();
 		Report report = new( model, request, answer );
 
-		LayerUses.Read( root, report, answer );
+		FileUses.Read( root, report, answer );
 
-		foreach ( SyntaxNode node in root.DescendantNodes( descendIntoTrivia: true ) )
+		Debug.Assert( request.Mode == "check", request.Mode );
+		foreach ( SyntaxNode node in root.DescendantNodesAndSelf( descendIntoTrivia: true ) )
 		{
 			CodeRules.Read( node, report );
-			Threads.Read( node, report );
+			ObjectRules.Read( node, report );
 			Array.ForEach( Added.Rules, rule => rule( node, report ) );
-			if ( !report.IsIn( request.Wrapper ) )
-			{
-				OutsideRules.Read( node, report );
-			}
 			if ( node is TypeDeclarationSyntax type )
 			{
 				TypeRules.Read( type, report );

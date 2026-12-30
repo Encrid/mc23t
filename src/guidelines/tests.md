@@ -35,12 +35,12 @@ Test the rules, and not what the rules make together. A calculator is tested by 
 
 1. Write each behavior as a rule: what holds for each input. For example: a sort gives a list in order that holds the same items, for each list.
 2. A rule makes its inputs from seeds: *The inputs*.
-3. Each rule has 1 row, in the smallest program or scene that shows it. The row runs the real code, and not only a copy of its formula.
+3. Each rule has 1 row, in the smallest program that shows it. The row runs the real code, and not only a copy of its formula.
 4. Before you add a row, look for one that tests the same rule with other inputs. If there is one, let it draw your inputs too.
 5. Each rule has a cut for each thing that it protects, and fails on it: *The false variants*.
 6. Write an outcome only for an exact contract: *The outcomes*.
-7. A chain of rules, or a staged scene, gets no test. If such a result is wrong, find the rule that is wrong, and test that rule.
-8. If several faults show in the same way, write 1 rule for all the parts that can have them. For example: after each reload, the world accepts its own image.
+7. A chain of rules gets no test, and no staged example of one. If such a result is wrong, find the rule that is wrong, and test that rule.
+8. If several faults show in the same way, write 1 rule for all the parts that can have them. For example: after each load, a program accepts the file that it wrote.
 9. A test takes no input from the environment, a clock or the order of the threads. Its verdict is the same on each run and each machine.
    A program can read a variable by its documented contract. Then the code of the test starts the program in a child with that variable, and no setting does it.
 
@@ -128,7 +128,7 @@ A measure of time is no test. It has a budget and is told, in a run of its own.
 ## The branches
 
 A run on a build with probes lists each branch that no test reaches.
-A project chooses what the list does. In a library in C, each branch must run. A state that cannot occur has no branch: `require` or `assert` states it, F9 of `coding_style_c.md`. In a game, the list is read by a person.
+Each branch of the code must run. A state that cannot occur has no branch: an assertion states it, `code.md`, *Assertions*.
 
 - For a branch in the list, find the inputs that reach it, and make a generator draw them.
 - If no input can reach it, remove it.

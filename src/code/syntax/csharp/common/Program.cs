@@ -18,6 +18,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -38,6 +39,7 @@ public static class Program
 		CSharpCompilation whole = Compile( request );
 		string errors = request.Mode == "comments" ? "" : FindErrors( whole );
 
+		Debug.Assert( request.Written.TrueForAll( request.Files.Contains ), "a file that is not compiled is not read" );
 		if ( errors.Length > 0 )
 		{
 			Console.Error.WriteLine( errors );

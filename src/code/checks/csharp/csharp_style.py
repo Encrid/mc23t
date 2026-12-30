@@ -4,10 +4,6 @@
 """csharp_style checks the rules of src/guidelines/coding_style_csharp.md that
 our own program finds. csharp_analyzers finds the others.
 
-A tool has no table and no system, so the rules of a game do not read it. The
-form of a line holds for each file.
-
-OF_GAMES    These rules hold only for the code of a game.
 AT          A fault of dotnet format.
 form_faults dotnet format reads its settings only from a file above the code.
             So it reads a copy of the code, beside such a file.
@@ -19,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 from building.build_setup import ready
-from building.csharp.compile_groups import games_of, read_csharp
+from building.csharp.compile_groups import read_csharp
 from core.arguments import arguments
 from core.file_classes import CODE, TEST, none_of, taken
 from core.folders import SOURCE
@@ -29,17 +25,14 @@ from syntax.csharp.csharp_program import ask_csharp
 
 READS = ((CODE, TEST), ('csharp',))
 FORM = SOURCE / 'syntax' / 'csharp' / 'form.globalconfig'
-OF_GAMES = re.compile(r'D\d+|S1|AV1562|AV1702')
 AT = re.compile(r'^(?P<path>.+?)\((?P<line>\d+),\d+\): error \w+: (?P<what>.+?)(?: \[.*\])?$')
 ADDRESS = re.compile(r'\s*https?://\S+')
 
 
 def own_faults(config, values):
-    games = games_of(config, values)
     return sorted({(fault['path'], fault['line'], fault['rule'], fault['what'])
                    for answer in read_csharp(config, values) for fault in answer['faults']
-                   if not fault['path'].startswith('tests/')
-                   and (fault['path'] in games or not OF_GAMES.fullmatch(fault['rule']))})
+                   if not fault['path'].startswith('tests/')})
 
 
 def form_text():

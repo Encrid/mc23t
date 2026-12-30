@@ -7,9 +7,9 @@
 
 	Answer is what the program gives back.
 
-	Rows    The branches of a changed copy, or what a rule wants to tell a tool.
-	Uses    Which file uses which.
-	Engine  The files that use a library of an engine.
+	Rows     The branches of a changed copy, or what a rule wants to tell a tool.
+	Uses     Which file uses which.
+	Outside  Which file uses which library of the outside.
 
 ===============================================================================
 */
@@ -18,31 +18,31 @@ using System.Collections.Generic;
 
 namespace Syntax;
 
-public sealed record Fault( string Path, int Line )
+public readonly record struct Fault( string Path, int Line )
 {
 	public string Rule { get; init; } = "";
 	public string What { get; init; } = "";
 }
 
-public sealed record Row( string Path, string Kind, int Line )
+public readonly record struct Row( string Path, string Kind, int Line )
 {
 	public int Col { get; init; }
 }
 
-public sealed record Use( string Path, string Other );
+public readonly record struct Use( string Path, string Other );
 
 public sealed class Answer
 {
 	public List<Fault> Faults { get; } = [];
 	public List<Row> Rows { get; } = [];
 	public List<Use> Uses { get; } = [];
-	public List<string> Engine { get; } = [];
+	public List<Use> Outside { get; } = [];
 
 	public void Join( Answer other )
 	{
 		Faults.AddRange( other.Faults );
 		Rows.AddRange( other.Rows );
 		Uses.AddRange( other.Uses );
-		Engine.AddRange( other.Engine );
+		Outside.AddRange( other.Outside );
 	}
 }

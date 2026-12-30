@@ -11,6 +11,7 @@
 */
 
 using System;
+using System.Diagnostics;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -18,24 +19,25 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Syntax;
 
-public sealed class Resources( SemanticModel model, Request request )
+public static class Resources
 {
 	private const string Take = "global::Toolchain.Probe.Take";
 	private const string Give = "global::Toolchain.Probe.Give";
 	private const string Count = "global::Toolchain.Probe.Count";
 
-	public ExpressionSyntax Wrap( ExpressionSyntax node, ExpressionSyntax made )
+	public static ExpressionSyntax Wrap( ExpressionSyntax node, ExpressionSyntax made, Report report )
 	{
-		string head = $"( \"{model.SyntaxTree.FilePath}\", {request.Kinds.IndexOf( "disposable" )}, ";
+		string head = $"( \"{report.Model.SyntaxTree.FilePath}\", {report.Request.Kinds.IndexOf( "disposable" )}, ";
 		string text = made.WithoutTrivia().ToFullString();
-		ITypeSymbol? type = request.Kinds.Count > 0 ? model.GetTypeInfo( node ).Type : null;
+		ITypeSymbol? type = report.Request.Kinds.Count > 0 ? report.Model.GetTypeInfo( node ).Type : null;
 
 		if ( type is null || Calls.IsBound( node ) )
 		{
 			return made;
 		}
+		Debug.Assert( report.Request.Kinds.Contains( "disposable" ), "each count has the kind" );
 		if ( (node is BaseObjectCreationExpressionSyntax && type.IsReferenceType && IsDisposable( type ))
-			|| (node is InvocationExpressionSyntax && request.Disposables.Contains( Calls.GetName( node ) )) )
+			|| (node is InvocationExpressionSyntax && report.Request.Disposables.Contains( Calls.GetName( node ) )) )
 		{
 			text = $"{Take}<{type.ToDisplayString( SymbolDisplayFormat.FullyQualifiedFormat )}>{head}{text} )";
 		}
@@ -47,22 +49,22 @@ public sealed class Resources( SemanticModel model, Request request )
 			? Texts.Read( text, made ) : made;
 	}
 
-	public StatementSyntax WrapStatement( StatementSyntax node, StatementSyntax made )
+	public static StatementSyntax WrapStatement( StatementSyntax node, StatementSyntax made, Report report )
 	{
 		ExpressionSyntax inner = ((ExpressionStatementSyntax)node).Expression;
 		string name = Calls.GetName( inner );
-		string kind = request.Pairs.FirstOrDefault( pair => pair.Value == name ).Key ?? "";
+		string kind = report.Request.Pairs.FirstOrDefault( pair => pair.Value == name ).Key ?? "";
 		int step = -1;
 
-		if ( request.Kinds.Count == 0 )
+		if ( report.Request.Kinds.Count == 0 )
 		{
 			return made;
 		}
-		if ( request.Pairs.ContainsKey( name ) )
+		if ( report.Request.Pairs.ContainsKey( name ) )
 		{
 			(kind, step) = (name, 1);
 		}
-		if ( inner is AssignmentExpressionSyntax one && model.GetSymbolInfo( one.Left ).Symbol is IEventSymbol )
+		if ( inner is AssignmentExpressionSyntax one && report.Model.GetSymbolInfo( one.Left ).Symbol is IEventSymbol )
 		{
 			(kind, step) = ("event", one.IsKind( SyntaxKind.AddAssignmentExpression ) ? 1 : -1);
 		}
@@ -70,7 +72,8 @@ public sealed class Resources( SemanticModel model, Request request )
 		{
 			return made;
 		}
-		kind = $"\"{model.SyntaxTree.FilePath}\", {request.Kinds.IndexOf( kind )}";
+		Debug.Assert( report.Request.Kinds.Contains( kind ), kind );
+		kind = $"\"{report.Model.SyntaxTree.FilePath}\", {report.Request.Kinds.IndexOf( kind )}";
 		return Texts.ReadStatement( $"{{ {made.WithoutTrivia()} {Count}( {kind}, {step} ); }}", made );
 	}
 

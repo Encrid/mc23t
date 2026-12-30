@@ -8,17 +8,18 @@
 	Probe is the part of a changed copy that its code calls.
 
 	It is a part of each program and library there, so it holds only bytes and
-	functions. Host sets the functions. Without a test program, it does nothing.
+	functions. Host adds the functions. Without a test program, it does nothing.
 
-	Hits, Slots, Keys  csharp_rewriter.py writes their real values into the copy.
+	Hits, Slots, Keys  changed_copy.py writes their real values into the copy.
 	Refuse             Counts the call. RefuseSame asks for the same call again.
 
 
 ===============================================================================
 */
 
-#nullable disable
-#pragma warning disable CS0649
+using System;
+using System.Collections.Generic;
+
 namespace Toolchain;
 
 internal static class Probe
@@ -26,10 +27,10 @@ internal static class Probe
 	public static readonly byte[] Hits = new byte[1];
 	public const int Slots = 1;
 	public const string Keys = "";
-	public static System.Func<string, string, bool, bool> Asked;
-	public static System.Action<string, int, object> Taken;
-	public static System.Action<object> Given;
-	public static System.Action<string, int, int> Counted;
+	public static readonly List<Func<string, string, bool, bool>> Asked = [];
+	public static readonly List<Action<string, int, object?>> Taken = [];
+	public static readonly List<Action<object?>> Given = [];
+	public static readonly List<Action<string, int, int>> Counted = [];
 
 	public static bool Hit( int at )
 	{
@@ -45,29 +46,38 @@ internal static class Probe
 
 	public static bool Refuse( string call, string key )
 	{
-		return Asked is not null && Asked( call, key, true );
+		return Asked.Exists( one => one( call, key, true ) );
 	}
 
 	public static bool RefuseSame( string call, string key )
 	{
-		return Asked is not null && Asked( call, key, false );
+		return Asked.Exists( one => one( call, key, false ) );
 	}
 
 	public static T Take<T>( string path, int kind, T value )
 	{
-		Taken?.Invoke( path, kind, value );
+		foreach ( Action<string, int, object?> one in Taken )
+		{
+			one( path, kind, value );
+		}
 		return value;
 	}
 
 	public static T Give<T>( string path, int kind, T value )
 	{
-		Counted?.Invoke( path, kind, 0 );
-		Given?.Invoke( value );
+		Count( path, kind, 0 );
+		foreach ( Action<object?> one in Given )
+		{
+			one( value );
+		}
 		return value;
 	}
 
 	public static void Count( string path, int kind, int step )
 	{
-		Counted?.Invoke( path, kind, step );
+		foreach ( Action<string, int, int> one in Counted )
+		{
+			one( path, kind, step );
+		}
 	}
 }

@@ -14,6 +14,7 @@
 */
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -47,12 +48,13 @@ public static class Rows
 			int first = Mark( words );
 			string[] rest = [.. words[first..].Select( word => word == "\"\"" ? "" : word )];
 
+			Debug.Assert( first <= words.Length, line );
 			row++;
 			Console.WriteLine( $"row {row}:" );
 			Console.Out.Flush();
 			Console.WriteLine( $"status {answer( rest )}\nrow {row} done" );
 			Console.Out.Flush();
-			Plan.Set( "" );
+			Host.Plan.Set( "" );
 		}
 	}
 
@@ -62,7 +64,7 @@ public static class Rows
 
 		while ( at + 1 < words.Length && words[at] == "+refuse" )
 		{
-			Plan.Set( words[at + 1] );
+			Host.Plan.Set( words[at + 1] );
 			at += 2;
 		}
 		return at;

@@ -10,7 +10,7 @@
 ===============================================================================
 */
 
-using System;
+using System.Diagnostics;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -24,54 +24,22 @@ public static class TypeRules
 	{
 		INamedTypeSymbol type = report.Model.GetDeclaredSymbol( node )!;
 
+		Debug.Assert( type is not null, "the compiler knows each type" );
 		if ( type.TypeKind == TypeKind.Struct && !type.IsRecord && !type.IsRefLikeType )
 		{
 			DataRules.Read( node, type, report );
 			return;
 		}
-		if ( !IsKnown( type, report.Request ) )
+		if ( Kinds.Find( type, report ) == Kind.None )
 		{
 			report.Add( "D1", node, $"'{type.Name}' is none of the kinds of type of rule D1" );
 		}
+		ObjectRules.ReadType( node, type, report );
 		foreach ( MemberDeclarationSyntax member in node.Members )
 		{
 			ReadMember( member, report );
 			ReadFilled( member, report );
 		}
-	}
-
-	private static bool IsKnown( INamedTypeSymbol type, Request request )
-	{
-		if ( type.IsStatic )
-		{
-			return true;
-		}
-		if ( type.TypeKind == TypeKind.Struct )
-		{
-			return type is { IsReadOnly: true, IsRefLikeType: false };
-		}
-		if ( type.TypeKind != TypeKind.Class || type.IsRecord )
-		{
-			return false;
-		}
-		if ( type.IsAbstract )
-		{
-			return Outside.IsIn( type, request.Wrapper ) && IsBase( type.BaseType! );
-		}
-		return type.IsSealed && (IsBase( type.BaseType! ) || Outside.IsIn( type.BaseType!, request.Wrapper )
-			|| Outside.IsIn( type, request.Framework ) || IsNamed( type )
-			|| type.GetMembers().OfType<IPropertySymbol>().Any( one => Outside.IsFilled( one, request ) ));
-	}
-
-	private static bool IsBase( INamedTypeSymbol type )
-	{
-		return type.SpecialType == SpecialType.None && type.Locations.Any( one => one.IsInMetadata );
-	}
-
-	private static bool IsNamed( INamedTypeSymbol type )
-	{
-		return type.Name.EndsWith( "Table", StringComparison.Ordinal )
-			|| type.Name.EndsWith( "System", StringComparison.Ordinal );
 	}
 
 	private static void ReadFilled( MemberDeclarationSyntax member, Report report )
@@ -96,6 +64,7 @@ public static class TypeRules
 		bool fixedly = member.Modifiers.Any( SyntaxKind.ReadOnlyKeyword )
 			|| member.Modifiers.Any( SyntaxKind.ConstKeyword );
 
+		Debug.Assert( member.Parent is TypeDeclarationSyntax, "a member is in a type" );
 		if ( member is FieldDeclarationSyntax field && member.Modifiers.Any( SyntaxKind.ConstKeyword ) )
 		{
 			foreach ( VariableDeclaratorSyntax one in field.Declaration.Variables.Where( IsShouted ) )

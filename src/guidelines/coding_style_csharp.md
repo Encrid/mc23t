@@ -3,26 +3,23 @@
 This page gives the rules for the C# 15 code of a project. `code.md` gives the rules for all languages.
 
 Each rule names its check, or tells that a person checks it. The toolchain runs the checks.
-The rules for 1 engine are in the project that uses it, for example what the engine refuses.
+A project adds its own rules with `[csharp] rules`, for example what a library refuses.
 
 ## The base
 
 | Part | Source |
 | --- | --- |
 | The rules `AV` | The C# Coding Guidelines of Aviva Solutions: https://csharpcodingguidelines.com. The section *The rules AV* tells which ones are kept. |
-| The layout, L1 | The form of the games of s&box: https://github.com/Facepunch/sbox-public. |
+| The layout, L1 | The settings of the toolchain for `dotnet format`. |
 | The rules `D` | Data-oriented design. Each rule gives its reason. |
 | The rule `S1` | The constructs of the language that the code can use. |
 | The rules `N` | The newer spellings of C# 15. |
 
 The published guide is for object-oriented code. Where it conflicts with a rule `D`, the rule `D` wins.
 
-The rules `D` and `S1`, and the narrower forms of AV1562 and AV1702, apply to the code of a game or of an engine.
-A tool obeys the other rules.
-
 ## Data-oriented design
 
-The code of a game is data, and functions that change the data.
+A program is data, and functions that change the data.
 A processor reads memory in blocks. It is fast when the next value is beside the last one, and slow when it must follow a reference.
 Source: the book Data-Oriented Design of Richard Fabian, https://www.dataorienteddesign.com/dodbook/.
 
@@ -36,8 +33,6 @@ It was measured with .NET on one Windows machine, after a warm-up.
 | 10000 | 1.86 | 2.25 | 1.20 | 0.64 | 1.42 | 0.77 |
 | 100000 | 1.99 | 3.62 | 0.81 | 0.64 | 1.45 | 0.80 |
 
-A class of an engine costs more, since the engine does work for each one.
-
 ### D1 - The kinds of type
 
 Each type is one of these kinds. No other kind exists:
@@ -46,13 +41,15 @@ Each type is one of these kinds. No other kind exists:
 | --- | --- | --- |
 | Row | `public struct Decay` | The data of 1 object. |
 | Value | `public readonly record struct DecayId` | A small value that never changes, such as an identifier. |
-| Table | `public sealed class DecayTable` | Owns a grid, a store or the objects of an engine. Its name ends with `Table`. |
+| Table | `public sealed class DecayTable` | Holds a collection, or the objects of a library. |
 | Rules | `public static class DecayRules` | Functions that read and change rows. |
-| System | `public sealed class DecaySystem` | Does 1 job in a stage of the schedule. Its name ends with `System`, and it has no base. |
-| Framework | `public sealed class World` | A part of the framework that keeps the data of all systems. |
+| Fixed object | `public sealed class DecayStep` | Holds what its functions need, for example its tables. No field changes after the constructor. |
+| Object of 1 piece of work | `public sealed class DecayReader` | Has fields that change, for example a place in a text. |
+| Class with a base of others | `public sealed class DecayEvents : Events` | `code.md`, *A base of others*. |
 | Set of names | `public enum DecayKind` | The names of a small set of numbers. |
 
-A project can add the kinds that its engine needs, for example a component of an editor.
+A class with fields that change and no collection is an object of 1 piece of work. It is made as the start value of a local variable, and it ends in that function.
+No field, no property and no result of a function holds it.
 
 Check: `csharp_style`.
 
@@ -85,23 +82,13 @@ public struct Decay
 }
 ```
 
-### D3 - The size of a row
-
-A row has at most 64 bytes. Divide a larger row into 2 tables: the values that each frame reads, and the others.
-
-Reason: a block of memory of a usual processor has 64 bytes. In the table above, 10000 rows of 96 bytes take 1.20 ns each, and rows of 28 bytes take 0.64 ns.
-Check: `csharp_style` computes the size. A setting gives the limit.
-
 ### D4 - The table
-
-The data of an object is a component of an entity, in the world of the framework.
-Only 3 things have a table of their own: a grid, a shared store, and the objects of an engine behind a handle.
 
 A table owns the array of its rows, and the number of rows in use. The rows in use are always at the start of the array.
 The table makes its array one time, in the start value of the field. `Add` asserts that there is room.
-A reference to an object of an engine is in a second array of the table, at the same index.
+A reference to an object of a library is in a second array of the table, at the same index.
 
-Reason: a loop reads only used rows, one after the other, and no frame takes memory.
+Reason: a loop reads only used rows, one after the other, and `Add` takes no memory.
 Check: a person.
 
 ```csharp
@@ -142,7 +129,7 @@ Check: a person.
 ### D6 - The reference to a row
 
 Code that keeps a row for later keeps its identifier: the index and the version of the place.
-The identifier of an object of the game is its `Entity`. That of an object of an engine is a type of its own, for example `Body`.
+The identifier of an object of a library is a type of its own, for example `FontId`.
 A table that gives identifiers adds 1 to the version when it removes a row, and compares the version when it reads one.
 Never keep an index alone, and never keep a `ref` or a `Span` after the function.
 
@@ -181,43 +168,11 @@ row.Life -= seconds;
 
 ### D8 - The state
 
-State is only in a table or in a system. No `static` field and no `static` property can change.
-Rules get each value as a parameter, also the time: they never read a clock, a scene or an input of an engine.
+State is only in an object, for example a table. No `static` field and no `static` property can change.
+Rules get each value as a parameter, also the time: they never read a clock, a file or an input.
 
-Reason: the result of a function depends only on what the reader sees in the call. Thus a test needs no scene.
-A static value also stays when the scene ends.
+Reason: the result of a function depends only on what the reader sees in the call. Thus a test needs no other state.
 Check: `csharp_style` finds a static value that can change. A person checks what the rules read.
-
-### D9 - The systems
-
-Work that each frame does is in a system.
-A system states its work: the name, the stage, the function, and each store that it reads or writes.
-1 list in the code gives the order of the systems. No engine calls the objects one by one.
-
-A step of a system reads its data, calls the rules, and writes the result. The formulas are in the rules.
-
-Reason: an engine that calls its objects one by one has an order that no line of code tells.
-The schedule stops a system that touches what it did not state, and 2 systems in conflict with no order.
-Check: `csharp_style`, and the schedule when the program runs.
-
-```csharp
-public sealed class DecaySystem
-{
-	private readonly MatterTable _matter;
-	private readonly Query _pieces;
-
-	public DecaySystem( MatterTable matter )
-	{
-		_matter = matter;
-		_pieces = matter.WalkPieces();
-	}
-
-	public Work State( int stage )
-	{
-		return new Work( "decay", stage, Step ).Walks( _pieces ).Writes( _matter.MixStore );
-	}
-}
-```
 
 ### D11 - No `bool` in a row
 
@@ -230,9 +185,7 @@ Check: `csharp_style`.
 
 ### D12 - The removal of rows
 
-A system asks the world to remove an entity. The world does it at the end of the stage, thus no loop loses its place.
-
-In a table of its own, a loop that removes rows goes from the last row to the first.
+A loop that removes rows goes from the last row to the first.
 
 Reason: `RemoveAt` puts the last row into the free place. From the end, that row was read already.
 Check: a person.
@@ -247,51 +200,30 @@ for ( int at = table.Rows.Length - 1; at >= 0; at-- )
 }
 ```
 
-### D13 - The memory of a frame
-
-A function that runs in each frame takes no memory.
-Thus it has no new object, no new array, no collection, no LINQ, and no function that keeps a variable.
-A function that such a function calls obeys the rule too. Take the memory at the start.
-Only a function whose name starts with `Make` or `Grow` takes memory. It runs when an object is new or when a table is full, and never for each object of each frame.
-
-The rule starts at each function of a type `*System` that the code hands to another function, or that no code of the project calls.
-A function that overrides one of the engine is a start too. The rule ends at each `Make` and `Grow` function.
-
-Reason: the collector stops the game to free this memory.
-Check: `csharp_style`. It does not see the memory that a library or a text takes.
-
 ### D14 - The threads
 
-The code runs on 1 thread. The framework can give 2 ways to other threads. The first is 1 long job, from 1 step to the next. The second gives the rows of a walk to several threads.
-Each use of them needs a measure, in the header of the file. Only the framework starts a thread.
+The code runs on 1 thread. A second thread needs a measure of both forms, in the header of the file.
 
 Reason: with 100 objects, threads were 15 times slower than 1 thread. They were faster from 10000 objects.
-Check: `csharp_style` finds the start of a thread.
+Check: a person.
 
-### D15 - The messages between systems
+### D15 - No event, delegate or interface
 
-A system tells something to another system with a message of the world. It learns what came and what left from the arrivals.
-The events of an engine, such as contacts, come as rows of a table.
-No code declares an event, a delegate or an interface.
+No code declares an event, a delegate or an interface. The events of a library come as rows of a table.
 
-Reason: an event runs unknown code at an unknown time. A message shows what waits, and the schedule shows when it is read.
+Reason: an event runs unknown code at an unknown time. A row shows what waits, and the code shows when it is read.
 Check: S1.
 
 ### D16 - No base of our own
 
-No member is `virtual` or `abstract`, and each class is `sealed`. A class can wrap a base of an engine, and has no such member of its own.
+No class and no member is `virtual` or `abstract`, and each class is `sealed`. `code.md`, *A base of others*, tells when a class has a base.
 
 Reason: a call then always names the code that runs. Different kinds of object are different tables.
 Check: `csharp_style`.
 
-### D17 - No recursion
-
-The rule is `code.md`, *Recursion and loops*.
-Check: `csharp_style` finds recursion. A person checks the limit of each loop.
-
 ### D18 - The assertions
 
-A function with more than 7 statements has 1 assertion or more: a call of `Assert`. `code.md`, *Assertions*, tells what it examines.
+A function with more than 7 statements is long, so it has a call of `Assert`: `code.md`, *Assertions*.
 Check: `csharp_style`. A setting gives the limit.
 
 ### D19 - The layers
@@ -300,12 +232,12 @@ The code is in layers, 1 folder each. A layer uses only itself and the layers be
 Code that serves 2 concerns is divided, and each part goes to its layer.
 The project names its layers in a table: the concern of each one, and what it never knows.
 
-Only 1 layer speaks with an engine or a library of the outside. It wraps it, and holds no word of the project.
+Only 1 folder speaks with a library of others. It wraps it, and holds no word of the project.
 A type of the outside that holds only numbers is a value. Each layer can use it, for example a vector.
 
-Reason: a change of the engine then touches 1 folder, and a layer can be tested with no layer above it.
+Reason: a change of the library then touches 1 folder, and a layer can be tested with no layer above it.
 Source: "Normally upper layers depend on lower layers, but not vice versa", by Jason Gregory: https://www.routledge.com/rsc/downloads/K15874_sample.pdf.
-Check: `csharp_style` and `layers`.
+Check: `layers` and `outside_libraries`.
 
 ## The language
 
@@ -322,7 +254,7 @@ These are not in the list:
 | Local functions, and `delegate { }` | AV1150. A lambda is enough for a function of 1 expression. |
 | `goto` and labels | The order of the lines is the order of the work. |
 | `from ... select` | AV2220. |
-| `yield` | It makes an object, and runs later than the call: D13. |
+| `yield` | It makes an object, and runs later than the call. |
 | A finalizer | Nothing tells when it runs. |
 | A conversion operator | It changes a type with no sign in the code. |
 | An anonymous type | A row has a name. |
@@ -341,7 +273,7 @@ Check: `csharp_style`.
 - The limit of a line is 120 columns. A tab counts as 4. An address alone on its line can be longer, since nothing can divide it.
 - A file ends each line with LF.
 
-Reason: it is the form of the games and templates of s&box, so code from there needs no change. LF is the form of all other files.
+Reason: with 1 form for all files, a difference in Git shows only work. LF is the form of all other files.
 Check: `dotnet format`, with the settings of the toolchain, and `csharp_style` for the columns.
 
 ### L2 - The legal notice
@@ -365,7 +297,7 @@ Check: `license`.
 
 - Each of its 2 lines of `=` has 79 characters. The text has a tab before each line, and at most 79 characters after it.
 - The first word is the name of the file.
-- Each `*Rules.cs` has the part `Sources`. If no source exists, the part is 1 line with the reason: `Sources: none. Only geometry.`
+- A link is only in the part `Sources`. If a formula has no source, the part is 1 line with the reason: `Sources: none. Only geometry.`
 - The header is the only comment of a file: AV2310. That holds for a shader too.
 - A shader follows the same rule as a test: most of them need no header.
 
@@ -398,8 +330,8 @@ The decisions `Changed` and `Rejected` give the reason.
 
 | Rule | Decision | Check or reason |
 | --- | --- | --- |
-| AV0100 | Kept, person | A module of the game has one folder, and the others use only its functions. |
-| AV0105 | Changed | The patterns here are the forms of rule D1: row, table, rules and system. |
+| AV0100 | Kept, person | A part of the program has one folder, and the others use only its functions. |
+| AV0105 | Changed | The patterns here are the forms of rule D1. |
 | AV0110 | Kept | D1 refuses a class of the project as a base. |
 | AV0112 | Kept, person | A name and its effect agree. |
 | AV0115 | Kept, person | The simple form wins, unless a measure shows the need of another. |
@@ -408,27 +340,27 @@ The decisions `Changed` and `Rejected` give the reason.
 | AV0130 | Rejected | Rows are data and functions are apart, so the 4 pillars do not apply. D1 to D18 replace them. |
 | AV0135 | Kept, person | Each line gets the same check, whoever wrote it. |
 | AV1000 | Kept | AV1000 finds a name with "And". D1 gives each type 1 purpose. |
-| AV1001 | Changed | A row has no constructor. A table and a system are ready after their constructor. |
+| AV1001 | Changed | A row has no constructor. An object is ready after its constructor. |
 | AV1002 | Kept | AV1561 limits the parameters to 3. |
 | AV1003 | Rejected | The project declares no interface: S1. |
 | AV1004 | Rejected | The project declares no interface: S1. |
 | AV1005 | Rejected | Functions on rows need no interface to be apart: S1. |
-| AV1008 | Rejected | The rules of a game are functions with no state, and a static class holds them: D8. |
+| AV1008 | Rejected | Functions on rows have no state, and a static class holds them: D8. |
 | AV1010 | Kept | The analyzer reports `new` on a member that hides one. |
 | AV1011 | Rejected | No class of the project is a base: D16. |
 | AV1013 | Rejected | No class of the project is a base: D16. |
 | AV1014 | Kept, person | A function gets the row that it needs, and not the owner of the row. |
-| AV1020 | Kept, person | Rules never call a system, and a table never calls rules. |
+| AV1020 | Kept, person | Rules never change a table that they did not get, and a table never calls rules. |
 | AV1025 | Rejected | State is in rows and tables, and behavior is in rules: D1. |
 | AV1026 | Changed | The table keeps its count and its versions correct. A row has no rule of its own: D2. |
-| AV1030 | Changed | A value is a `readonly record struct`, and a class is a table or a system: D1. |
+| AV1030 | Changed | A value is a `readonly record struct`, and a class is a table or an object: D1. |
 | AV1032 | Rejected | The code calls the function by its name. S1 refuses a delegate type. |
-| AV1035 | Kept, person | A project whose engine refuses it says so. |
+| AV1035 | Kept, person | A project whose compiler refuses it says so. |
 | AV1100 | Kept, person | The properties of an object can be set in any order. |
 | AV1105 | Kept, person | A property costs no more than a field. Other work is a function. |
 | AV1110 | Kept, person | Two states that exclude each other are 2 tables: D11. |
 | AV1115 | Kept | AV1115 finds a name with "And". A person checks the rest. |
-| AV1125 | Changed | D8 refuses a static value that can change. A static clock is read only in a system. |
+| AV1125 | Changed | D8 refuses a static value that can change. The code reads a static clock 1 time, and gives the value to the rules. |
 | AV1130 | Changed | A table gives its rows as a `Span`, which costs no memory: D5. |
 | AV1135 | Kept | The nullable types of the compiler and AV1135 check it. |
 | AV1137 | Kept, person | A function takes the narrowest data that it needs. |
@@ -449,10 +381,10 @@ The decisions `Changed` and `Rejected` give the reason.
 | AV1500 | Kept | AV1500 checks the limit of 15. |
 | AV1501 | Changed | A member is private if no other type uses it. The types are public, since a test program is a different assembly. |
 | AV1502 | Kept | AV1502 checks it. |
-| AV1505 | Kept, person | A project whose engine compiles it alone can have no namespace, and says so. |
+| AV1505 | Kept, person | A library has a namespace with its name. A program can have none. |
 | AV1506 | Kept | AV1506 checks the form of the name. |
 | AV1507 | Kept | AV1507 checks it. |
-| AV1508 | Rejected | S1 allows `partial` only for a razor panel. |
+| AV1508 | Rejected | A type is in 1 file, so it needs no name for its parts. |
 | AV1515 | Kept, person | A number with a meaning is a constant with a name. |
 | AV1520 | Changed | Never use `var`: IDE0008. The type is a fact that the reader needs. |
 | AV1521 | Kept, person | A variable starts where its first value is known. |
@@ -464,7 +396,7 @@ The decisions `Changed` and `Rejected` give the reason.
 | AV1537 | Kept | AV1537 checks it. |
 | AV1540 | Changed | A function returns early for each wrong input, and then has 1 way to its end. |
 | AV1545 | Kept, person | Use a ternary for 2 short values. Never put a ternary in a ternary. |
-| AV1546 | Changed | IDE0071 checks the form. Code of a frame makes no text: D13. |
+| AV1546 | Changed | IDE0071 checks the form. |
 | AV1547 | Kept, person | A condition with more than 2 parts gets a name. |
 | AV1551 | Kept | AV1551 checks it. |
 | AV1553 | Kept | AV1553 checks a default of `null`. |
@@ -486,7 +418,7 @@ The decisions `Changed` and `Rejected` give the reason.
 | AV1615 | Kept, person | A case holds its values. |
 | AV1618 | Kept, person | The expected values of a case are written in its table. |
 | AV1620 | Kept, person | A group tests the code that its key `code` names. |
-| AV1622 | Kept, person | A group of a system runs with its table and its rules. |
+| AV1622 | Kept, person | A group of a table runs with its rules. |
 | AV1701 | Kept, person | All names are in US English. |
 | AV1702 | Kept | IDE1006 checks the case. `csharp_style` refuses a constant in upper case only. |
 | AV1704 | Kept | AV1704 checks it. |
@@ -508,7 +440,7 @@ The decisions `Changed` and `Rejected` give the reason.
 | AV1800 | Changed | A table has its count, so the code reads the count. |
 | AV1820 | Kept, person | Only a load and a request use `await`. |
 | AV1825 | Changed | D14 gives the way. |
-| AV1830 | Kept, person | A person looks for `Wait` and `Result`. A project tells which tasks its engine allows. |
+| AV1830 | Kept, person | A person looks for `Wait` and `Result`. The header tells which tasks can wait. |
 | AV1835 | Changed | The data has 1 thread. After an `await`, code that changes it is on that thread again. |
 | AV1840 | Kept | AV1840 checks it. |
 | AV2202 | Kept | AV2202 and the rules N check it. |

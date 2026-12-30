@@ -97,7 +97,7 @@ constexpr double GOLDEN_RATIO = 1.61803398875;
 
 A `static thread_local` pointer or count can name the call that runs on this thread. The start of the call sets it, and the end of the call sets it back.
 Use it only for a callback that has no argument for its user, since the thread is then the only link. It works as a value on the stack.
-The state of a module of Bridge is no such call. It goes into the world, since the workers of a split system share a static variable or each have their own.
+State that stays after the call is no such call. It goes into the object that the caller gives.
 
 This code obeys the rule:
 

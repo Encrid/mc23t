@@ -5,20 +5,19 @@
 /*
 ===============================================================================
 
-	Outside tells what comes from a library that is no part of .NET, and which
-	layer can use it.
+	Outside tells what comes from a library that is no part of .NET, and that no
+	artifact of the project makes.
 
-	Has       A library of [csharp] references has this symbol.
-	IsPlain   A value of numbers only, for example a vector. Each layer can use it.
-	IsFilled  An engine fills such a class from a file or from its editor. It
-	          looks for an attribute of its own on each property.
-
+	IsPlain   A value of numbers only, for example a vector. Each file can use it.
+	GetParts  The type, and the types in its brackets.
+	IsFilled  A library fills such a class from a file. It looks for an attribute
+	          of its own on each property.
 
 ===============================================================================
 */
 
-using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
@@ -33,10 +32,40 @@ public static class Outside
 
 	public static bool IsPlain( ITypeSymbol type )
 	{
-		List<IFieldSymbol> fields = [.. type.GetMembers().OfType<IFieldSymbol>().Where( one => !one.IsStatic )];
+		Stack<ITypeSymbol> left = new( [type] );
+		bool isPlain = type is { TypeKind: TypeKind.Struct, IsUnmanagedType: true };
 
-		return type is { TypeKind: TypeKind.Struct, IsUnmanagedType: true } && fields.Count > 0
-			&& fields.TrueForAll( one => IsNumber( one.Type ) || IsPlain( one.Type ) );
+		while ( isPlain && left.TryPop( out ITypeSymbol? one ) )
+		{
+			List<ITypeSymbol> fields = [.. one.GetMembers().OfType<IFieldSymbol>().Where( field => !field.IsStatic )
+				.Select( field => field.Type )];
+
+			isPlain = fields.Count > 0 && fields.TrueForAll( field => IsNumber( field )
+				|| (field.TypeKind == TypeKind.Struct && !SymbolEqualityComparer.Default.Equals( field, one )) );
+			fields.FindAll( field => !IsNumber( field ) ).ForEach( left.Push );
+		}
+		return isPlain;
+	}
+
+	public static List<INamedTypeSymbol> GetParts( ITypeSymbol? type )
+	{
+		Stack<ITypeSymbol?> left = new( [type] );
+		List<INamedTypeSymbol> found = [];
+
+		while ( left.TryPop( out ITypeSymbol? one ) )
+		{
+			if ( one is IArrayTypeSymbol array )
+			{
+				left.Push( array.ElementType );
+			}
+			if ( one is INamedTypeSymbol named )
+			{
+				found.Add( named );
+				named.TypeArguments.ToList().ForEach( left.Push );
+			}
+		}
+		Debug.Assert( type is not INamedTypeSymbol || found.Count > 0, "a type is a part of itself" );
+		return found;
 	}
 
 	private static bool IsNumber( ITypeSymbol type )
@@ -61,11 +90,5 @@ public static class Outside
 			}
 		}
 		return false;
-	}
-
-	public static bool IsIn( ISymbol symbol, string folder )
-	{
-		return folder.Length > 0 && symbol.Locations.FirstOrDefault()?.SourceTree?.FilePath
-			.StartsWith( folder + "/", StringComparison.Ordinal ) == true;
 	}
 }

@@ -102,11 +102,12 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `simplified_english`, `repeated_text`, `pseudo_code`, `file_headers` | The text of the documents and the headers. |
 | `forbidden_text`, `machine_paths`, `license` | What no file can hold, and what each file must hold. |
 | `style`, `atomics_and_extensions`, `call_graph`, `clang_tidy` | The C code. |
-| `csharp_style` | The C# code: the rules D, S1, L1 and AV2310. |
+| `csharp_style` | The C# code: the rules D, S1, L1 and AV2310, and recursion. |
 | `csharp_analyzers` | The C# code: the rules AV, CA, CS, IDE and N, with the analyzers of others. |
 | `shader_comments` | That a shader has no comment in its code. |
 | `python_style` | The tools. |
-| `layers` | The order of the layers, and that no circle of files is there. |
+| `layers`, `outside_libraries` | The order of the layers, that no circle of files is there, and that 1 folder speaks with each library of others. |
+| `stated_names` | That each name in the settings, the cases and the code is there. |
 | `environment_variables`, `handwritten_tests` | The tests. |
 | `compiler_flags` | That no flag hides a fault. |
 | `commit_messages`, `contributor_agreement` | The commits and the pull request. |

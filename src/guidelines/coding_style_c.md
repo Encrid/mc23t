@@ -60,7 +60,7 @@ If the state stays, ask who can make it:
 | Only a fault of this code, and the next step then reads or writes memory outside of its place, or memory that is free | `require`. It ends the process, in each build. |
 | Only a fault of this code, and the memory is in no danger | `assert`, F8. The release build drops it. |
 
-The OS layer gives `require`, for example `os_require` of mosl. `require` is the short name in this rule. It is not a short form of an error: if you are not sure who can make the state, give an error.
+The layer that speaks with the system gives `require`, also with a prefix in its name. `require` is the short name in this rule. It is not a short form of an error: if you are not sure who can make the state, give an error.
 Its argument is 1 condition with no `&&`, `||` or `?:`, and has no side effect. For 2 conditions, write 2 calls.
 
 Do not write an `if` for a state that cannot occur. No test can reach its branch.

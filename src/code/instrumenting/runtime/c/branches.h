@@ -118,8 +118,8 @@ typedef struct {
     *size = length > 0 ? (size_t)length : 0;
     if (!mapping)
         return (nullptr);
-    return (c23_branches_map_view(mapping, C23_BRANCHES_MAP_WRITE, 0u, 0u,
-        0));
+    return ((atomic_uchar *)c23_branches_map_view(mapping,
+        C23_BRANCHES_MAP_WRITE, 0u, 0u, 0));
 }
 
     #else
@@ -138,7 +138,7 @@ typedef struct {
     if (fd >= 0)
         close(fd);
     *size = length > 0 ? (size_t)length : 0;
-    return (all == MAP_FAILED ? nullptr : all);
+    return (all == MAP_FAILED ? nullptr : (atomic_uchar *)all);
 }
 
     #endif

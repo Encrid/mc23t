@@ -17,47 +17,48 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
 
 namespace Toolchain;
 
-public static class Counts
+public sealed class Counts
 {
-	private static readonly ConcurrentDictionary<(string Path, int Kind), long> Kept = new();
-	private static readonly ConcurrentDictionary<object, (string Path, int Kind)> Held =
+	private readonly ConcurrentDictionary<(string Path, int Kind), long> _kept = new();
+	private readonly ConcurrentDictionary<object, (string Path, int Kind)> _held =
 		new( ReferenceEqualityComparer.Instance );
-	private static int _slots;
+	private int _slots;
 
-	public static void Open( int slots )
+	public void Open( int slots )
 	{
 		_slots = int.Max( _slots, slots );
 	}
 
-	public static void Add( string path, int kind, int step )
+	public void Add( string path, int kind, int step )
 	{
-		_ = Kept.AddOrUpdate( (path, kind), step, ( _, count ) => count + step );
+		_ = _kept.AddOrUpdate( (path, kind), step, ( _, count ) => count + step );
 	}
 
-	public static void Take( string path, int kind, object? value )
+	public void Take( string path, int kind, object? value )
 	{
 		if ( value is not null )
 		{
 			Add( path, kind, 0 );
-			Held[value] = (path, kind);
+			_held[value] = (path, kind);
 		}
 	}
 
-	public static void Give( object? value )
+	public void Give( object? value )
 	{
 		if ( value is not null )
 		{
-			_ = Held.TryRemove( value, out _ );
+			_ = _held.TryRemove( value, out _ );
 		}
 	}
 
-	public static void Keep()
+	public void Keep()
 	{
 		string? path = Environment.GetEnvironmentVariable( "C23_LEAKS" );
 		StringBuilder lines = new();
@@ -66,21 +67,22 @@ public static class Counts
 		{
 			return;
 		}
-		foreach ( (string file, int kind) in Held.Values )
+		foreach ( (string file, int kind) in _held.Values )
 		{
 			Add( file, kind, 1 );
 		}
-		foreach ( string file in Kept.Keys.Select( one => one.Path ).Distinct() )
+		Debug.Assert( _kept.Keys.All( one => one.Kind < _slots ), "each kind has a count" );
+		foreach ( string file in _kept.Keys.Select( one => one.Path ).Distinct() )
 		{
 			_ = lines.Append( file ).Append( ' ' ).AppendJoin( ' ', Enumerable.Range( 0, _slots )
-				.Select( kind => Kept.GetValueOrDefault( (file, kind) ) ) ).Append( '\n' );
+				.Select( kind => _kept.GetValueOrDefault( (file, kind) ) ) ).Append( '\n' );
 		}
 		Write( path, lines.ToString() );
 	}
 
 	private static void Write( string path, string lines )
 	{
-		using FileStream file = Outcomes.OpenAlone( path );
+		using FileStream file = LockedFile.Open( path );
 
 		_ = file.Seek( 0, SeekOrigin.End );
 		file.Write( Encoding.UTF8.GetBytes( lines ) );

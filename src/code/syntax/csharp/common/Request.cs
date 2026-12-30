@@ -15,7 +15,7 @@ using System.Collections.Generic;
 
 namespace Syntax;
 
-public sealed record Result( string Key, string Value );
+public readonly record struct Result( string Key, string Value );
 
 public sealed class Request
 {
@@ -30,8 +30,6 @@ public sealed class Request
 	public List<string> Kinds { get; init; } = [];
 	public List<string> References { get; init; } = [];
 	public List<string> Libraries { get; init; } = [];
-	public string Framework { get; init; } = "";
-	public string Wrapper { get; init; } = "";
 	public List<string> Constructs { get; init; } = [];
 	public List<string> Disposables { get; init; } = [];
 	public Dictionary<string, int> Limits { get; init; } = [];

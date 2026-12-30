@@ -78,3 +78,7 @@ def lost_names(trees):
 def unknown(args, paths):
     trees = {path: ast.parse((Path(args.root) / path).read_bytes()) for path in paths}
     return ['%s:%d: %s' % fault for fault in lost_names(trees)]
+
+
+def library_uses(args, paths):
+    return {}

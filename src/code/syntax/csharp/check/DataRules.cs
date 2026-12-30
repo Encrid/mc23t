@@ -5,7 +5,7 @@
 /*
 ===============================================================================
 
-	DataRules checks D2, D3 and D11 on the rows of data.
+	DataRules checks D2 and D11 on the rows of data.
 
 ===============================================================================
 */
@@ -25,9 +25,6 @@ public static class DataRules
 
 	public static void Read( TypeDeclarationSyntax node, INamedTypeSymbol type, Report report )
 	{
-		int most = report.Request.Limits["row"];
-		int size = Sizes.GetSize( type ).Size;
-
 		foreach ( MemberDeclarationSyntax member in node.Members.Where( one => one is not FieldDeclarationSyntax ) )
 		{
 			report.Add( "D2", member, "a data struct holds only fields" );
@@ -35,10 +32,6 @@ public static class DataRules
 		foreach ( IFieldSymbol field in type.GetMembers().OfType<IFieldSymbol>().Where( one => !one.IsConst ) )
 		{
 			CheckField( field, report );
-		}
-		if ( size > most )
-		{
-			report.Add( "D3", node, $"'{type.Name}' has {size} bytes, and {most} is the most" );
 		}
 	}
 

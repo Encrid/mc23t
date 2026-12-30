@@ -10,15 +10,13 @@ A file of a test needs a header only for what no name tells.
 
 A row can give 1 text for more names, with a comma and a space between them.
 
-sourced  The rules of a game come from somewhere. So such a file of C# names
-         its sources, or says why it has none. A link stands only there.
+sourced  A link in a file of C# stands only in its part Sources. That part has
+         a link, or says why it has none.
 """
 import re
 
-from building.build_setup import ready
-from building.csharp.compile_groups import games_of
 from core.arguments import arguments
-from core.file_classes import CODE, languages_in, taken
+from core.file_classes import CODE, taken
 from core.headers import SOURCES, header_of, named_rows
 from core.report import report
 
@@ -28,7 +26,7 @@ LINK = re.compile(r'https?://')
 NONE = re.compile(re.escape(SOURCES) + r' none\. .+\.')
 
 
-def faults(path, text, game):
+def faults(path, text):
     found = header_of(path, text)
     if not found:
         return ['%s:1: the file has no header' % path]
@@ -41,16 +39,16 @@ def faults(path, text, game):
               for n, line in enumerate(lines, 1) if len(line) > WIDTH]
     wrong += [(n, 'the header names %s, and the code does not have it' % one) for n, names in named_rows(lines)
               for one in names.split(', ') if not re.search(r'(?<!\w)%s(?!\w)' % re.escape(one), code)]
-    wrong += sourced(lines, text, game and path.endswith('Rules.cs')) if path.endswith('.cs') else []
+    wrong += sourced(lines, text) if path.endswith('.cs') else []
     return ['%s:%d: %s' % (path, n, what) for n, what in wrong]
 
 
-def sourced(lines, text, rules):
+def sourced(lines, text):
     first = next((n for n, line in enumerate(lines, 1) if line.startswith(SOURCES)), None)
     found = [(n, 'a link outside of the part Sources') for n, line in enumerate(text.split('\n'), 1)
              if LINK.search(line) and not (first and first <= n <= len(lines))]
     if not first:
-        return found + ([(1, 'a file of rules with no part Sources')] if rules else [])
+        return found
     if NONE.fullmatch(lines[first - 1]) or any(map(LINK.search, lines[first - 1:])):
         return found
     return found + [(first, 'the part Sources has no link, and no line "Sources: none. <reason>."')]
@@ -59,7 +57,6 @@ def sourced(lines, text, rules):
 def main():
     args = arguments()
     root = args.root
-    games = games_of(*ready(args)) if 'csharp' in languages_in(root) else ()
     paths = taken(root, *READS)
     texts = {path: (root / path).read_text(encoding='utf-8').replace('\r\n', '\n') for path in paths}
-    report([fault for path, text in texts.items() for fault in faults(path, text, path in games)], len(paths))
+    report([fault for path, text in texts.items() for fault in faults(path, text)], len(paths))

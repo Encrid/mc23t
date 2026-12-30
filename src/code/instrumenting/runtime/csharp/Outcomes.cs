@@ -13,20 +13,19 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
-using System.Threading;
 
 namespace Toolchain;
 
-public static class Outcomes
+public sealed class Outcomes
 {
-	private static readonly ConcurrentBag<byte[]> Watched = [];
+	private readonly ConcurrentBag<byte[]> _watched = [];
 
-	public static void Watch( byte[] hits )
+	public void Watch( byte[] hits )
 	{
-		Watched.Add( hits );
+		_watched.Add( hits );
 	}
 
-	public static void Keep()
+	public void Keep()
 	{
 		string? path = Environment.GetEnvironmentVariable( "C23_BRANCHES" );
 
@@ -36,13 +35,13 @@ public static class Outcomes
 		}
 	}
 
-	private static void KeepHits( string path )
+	private void KeepHits( string path )
 	{
-		using FileStream file = OpenAlone( path );
+		using FileStream file = LockedFile.Open( path );
 		byte[] whole = new byte[file.Length];
 
 		file.ReadExactly( whole );
-		foreach ( byte[] hits in Watched )
+		foreach ( byte[] hits in _watched )
 		{
 			Join( whole, hits );
 		}
@@ -56,23 +55,5 @@ public static class Outcomes
 		{
 			whole[at] |= hits[at];
 		}
-	}
-
-	public static FileStream OpenAlone( string path )
-	{
-		FileStream? file = null;
-
-		while ( file is null )
-		{
-			try
-			{
-				file = new FileStream( path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None );
-			}
-			catch ( IOException ) when ( File.Exists( path ) )
-			{
-				Thread.Sleep( 1 );
-			}
-		}
-		return file;
 	}
 }

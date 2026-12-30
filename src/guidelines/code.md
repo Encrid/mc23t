@@ -60,3 +60,19 @@ A long function holds at least 1. The page of the language gives the length.
 An error that can occur in correct code is no assertion: it gets a result or a text.
 
 Reason: a wrong value stops at the place that made it. Source: rule 5 of the same page.
+
+## A base of others
+
+No type has a base type of the project. A library of others can demand a type that derives from a class of its own.
+Then each function of this type holds 1 statement: a call of a function of ours. If the library demands it, the call of the same function of the base stands before or after it, or is one of its arguments.
+Its only field is the pointer to our context. Its constructor only gives the base its arguments.
+
+Reason: a call through a base hides which code runs. So our code is in functions that a reader finds by their name, and that a test calls with no library.
+
+| Language | The form |
+| --- | --- |
+| C | It has no such type. A function that a library calls is already a function with a name. |
+| C++ | `struct window_events_t final : library::events` |
+| C# | `public sealed class WindowEvents( Context context ) : Events`. The field is a reference, and the constructor sets it. |
+
+Check: `csharp_style` for C#.

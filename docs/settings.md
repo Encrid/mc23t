@@ -91,7 +91,7 @@ A source with patches and `top = "{target}"` needs `{target}` in `into` too. Els
 ## [kinds.\<kind\>]
 
 A kind gives the steps that make an artifact. my_toolchain has `program`, `library`, `archive` and `file`. The first 3 have a form for each language, and the end of the sources selects it. So an artifact has sources of 1 language.
-A project can add its own. It needs one for an engine that compiles the game itself.
+A project can add its own. It needs one for a build system of others.
 
 | Key | Value |
 | --- | --- |
@@ -136,7 +136,7 @@ A step writes only into `{out}`. A script that a step runs must be an argument o
 | `folder` | Optional. The folder of the output, in `{out}`. |
 | `target` | Optional. Another target than the one of the build. |
 | `variants` | Optional. Copies of the artifact with a `name` and other keys. With `unstamped = true`, a variant gets no `section`. |
-| `test` | Optional. `true` for what only the tests use. The package does not hold it, and the rules for the design of a game in C# do not read it. They read it if it uses an engine. |
+| `test` | Optional. `true` for what only the tests use. The package does not hold it. |
 | `demand` | Optional. `true` for an output of the tests that takes long. A run builds it only if a chosen case names it. The same is true for each program of the tests. |
 | `path` | Optional. `true` for a module that a test loads: *Modules*. |
 | `part` | The part, in a project with parts. |
@@ -236,28 +236,24 @@ A repository can hold parts that build, test and release apart: `[parts.<part>]`
 
 ```toml
 [check]
-layers = [["src/core"], ["src/storage", "src/schedule"], ["src/bridge", "include"]]
+layers = [["src/text"], ["src/reader", "src/writer"], ["src/server", "include"]]
 ```
 
 2 folders of 1 level do not use each other. Each file of the code is in a level, but not the tests, the tools and the code of others.
 
 ## [csharp]
 
-Only a project with an engine needs these keys.
+Only a project that uses a library of .NET with no artifact and no source needs the first 2 keys.
 
 | Key | Value |
 | --- | --- |
-| `references` | The patterns of the libraries of the engine. |
-| `usings` | The namespaces that the compiler of the engine opens in each file. |
-| `outside` | The 1 folder that uses these libraries. A type that holds only numbers is free: D19. |
-| `framework` | The 1 folder of the framework, which starts the threads: D14. It is not `outside`. |
-| `rules` | The patterns of the rules that the project adds. |
+| `references` | The patterns of the libraries. |
+| `usings` | The namespaces that the compiler of others opens in each file. |
+| `rules` | The patterns of the rules that the project adds. They can only find more faults. |
 
 ```toml
 [csharp]
-references = ["{build}/engine/bin/managed/Sandbox.*.dll"]
-outside = "src/Code/Platform"
-framework = "src/Code/Framework"
+references = ["{build}/library/bin/Drawing.*.dll"]
 rules = ["tools/rules/*.cs"]
 ```
 

@@ -42,13 +42,12 @@ public static class Places
 
 	public static string GetName( SyntaxNode? node )
 	{
-		return node switch
+		return (node is AccessorDeclarationSyntax ? node.Parent?.Parent : node) switch
 		{
 			MethodDeclarationSyntax one => one.Identifier.Text,
 			ConstructorDeclarationSyntax one => one.Identifier.Text,
 			LocalFunctionStatementSyntax one => one.Identifier.Text,
 			PropertyDeclarationSyntax one => one.Identifier.Text,
-			AccessorDeclarationSyntax one => GetName( one.Parent?.Parent ),
 			_ => "",
 		};
 	}

@@ -73,10 +73,10 @@ debug_info = "-g0"
 jobs = 8
 undefined = ["-fsanitize=undefined", "-fno-sanitize=vptr", "-fno-sanitize=function", "-fsanitize-trap=undefined"]
 
-csharp = ["-nologo", "-utf8output", "-noconfig", "-nostdlib+", "-langversion:15.0", "-nullable:enable", "-warn:9999", "-warnaserror+", "-deterministic+"]
+csharp = ["-nologo", "-utf8output", "-noconfig", "-nostdlib+", "-langversion:15.0", "-nullable:enable", "-warn:9999", "-warnaserror+", "-nowarn:CS1701,CS1702", "-deterministic+"]
 csharp_optimize = ["-optimize+", "-debug-"]
 csharp_run = ["{dotnet}", "exec", "--runtimeconfig", "{toolchain}/testing/runtime/csharp/program.json"]
-csharp_test_sources = ["{toolchain}/instrumenting/runtime/csharp/Counts.cs", "{toolchain}/instrumenting/runtime/csharp/Host.cs", "{toolchain}/instrumenting/runtime/csharp/Outcomes.cs", "{toolchain}/instrumenting/runtime/csharp/Plan.cs", "{toolchain}/testing/runtime/csharp/Rows.cs"]
+csharp_test_sources = ["{toolchain}/instrumenting/runtime/csharp/Counts.cs", "{toolchain}/instrumenting/runtime/csharp/Host.cs", "{toolchain}/instrumenting/runtime/csharp/Outcomes.cs", "{toolchain}/instrumenting/runtime/csharp/Plan.cs", "{toolchain}/instrumenting/runtime/csharp/LockedFile.cs", "{toolchain}/testing/runtime/csharp/Rows.cs"]
 
 [debug]
 csharp_optimize = ["-optimize-", "-debug:embedded", "-define:DEBUG", "-checked+"]
@@ -173,7 +173,7 @@ endings = [".cs"]
 comment = "tabbed"
 fetch = ["dotnet", "csharp_guidelines"]
 lacks = ["hold"]
-settings = ["references", "usings", "rules", "framework", "outside"]
+settings = ["references", "usings", "rules"]
 
 [languages.python]
 title = "Python"
@@ -279,7 +279,6 @@ lines = 40
 
 [style.csharp]
 columns = 120
-row = 64
 asserted = 7
 constructs = [
     "AccessorDeclaration", "AccessorList", "AliasQualifiedName", "AllowsConstraintClause", "Argument", "ArgumentList",
@@ -340,10 +339,10 @@ on = [
 "AV1561.max_constructor_parameter_count" = 3
 
 [csharp_analyzers.off]
-AV1008 = "The rules of a game are static functions: D8."
+AV1008 = "Functions on rows have no state, so a static class holds them: D8."
 AV1130 = "A table gives its rows as a span: D5."
 AV1225 = "D15 and D16 refuse events and virtual members."
-AV1505 = "A project whose engine compiles it alone can have no namespace: AV1505."
+AV1505 = "It compares with the name of the assembly, and the check gives that one."
 AV1562 = "csharp_style gives a narrower rule: ref is for a data struct."
 AV1564 = "The condition is the whole meaning of an assertion, and an enum of 2 names says no more."
 AV1568 = "The guide of the rules removed it."
@@ -353,7 +352,7 @@ AV1755 = "The guide of the rules now asks for the opposite."
 AV2305 = "The block of a file describes it: L3."
 AV2310 = "csharp_style refuses each comment, also one that is outside of a function: L3."
 CA1002 = "A list is not a contract with other teams."
-CA1050 = "A project whose engine compiles it alone can have no namespace: AV1505."
+CA1050 = "Only a library needs a namespace. A program can have none: AV1505."
 CA1051 = "A data struct is its public fields: D2."
 CA1062 = "The nullable types of the compiler check it: AV2202 and the setting Nullables."
 CA1303 = "All text is in US English: AV1701."
@@ -361,7 +360,7 @@ CA1307 = "It asks for a comparison also where the culture has no effect. CA1310 
 CA1515 = "A test program is a different assembly, so the types are public: AV1501."
 CA1724 = "It compares with namespaces that the code does not open."
 CA1815 = "No code compares 2 rows: D2."
-CA2007 = "No caller waits with a context of its own, and an engine can refuse ConfigureAwait."
+CA2007 = "No caller waits with a context of its own."
 CA2225 = "A function beside each operator serves a language with no operators."
 IDE0005_gen = "It is the form of IDE0005 for generated code."
 IDE0007 = "Each type is written in full: AV1520."
@@ -374,12 +373,12 @@ IDE0053 = "The form of a lambda is a choice of its length."
 IDE0055 = "dotnet format checks the layout: AV2400."
 IDE0061 = "AV1150 refuses local functions."
 IDE0073 = "The check license reads the legal notice."
-IDE0130 = "A project whose engine compiles it alone can have no namespace: AV1505."
+IDE0130 = "A namespace names a program or a library, and no folder: AV1505."
 IDE0160 = "It is the opposite of N8."
-IDE0210 = "The code of a game has no main program."
+IDE0210 = "S1 refuses a statement outside of a type."
 IDE0211 = "It is the opposite of IDE0210."
-IDE0290 = "An engine can refuse a parameter of a type as the start value of a property."
-IDE0330 = "D14 refuses a lock."
+IDE0290 = "A person decides if the parameters of a type are clear."
+IDE0330 = "S1 refuses a lock."
 IDE0410 = "S1 refuses labels."
 
 [simplified_english]

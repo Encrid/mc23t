@@ -20,15 +20,30 @@ public static class Calls
 {
 	public static string GetName( ExpressionSyntax node )
 	{
-		return node switch
+		ExpressionSyntax? last = node;
+
+		while ( last is InvocationExpressionSyntax or AwaitExpressionSyntax
+			or ConditionalAccessExpressionSyntax { WhenNotNull: InvocationExpressionSyntax } )
 		{
-			InvocationExpressionSyntax one => GetName( one.Expression ),
-			AwaitExpressionSyntax one => GetName( one.Expression ),
-			ConditionalAccessExpressionSyntax { WhenNotNull: InvocationExpressionSyntax inner } => GetName( inner ),
+			last = GetInner( last );
+		}
+		return last switch
+		{
 			MemberAccessExpressionSyntax one => one.Name.Identifier.Text,
 			MemberBindingExpressionSyntax one => one.Name.Identifier.Text,
 			SimpleNameSyntax one => one.Identifier.Text,
 			_ => "",
+		};
+	}
+
+	private static ExpressionSyntax? GetInner( ExpressionSyntax node )
+	{
+		return node switch
+		{
+			InvocationExpressionSyntax one => one.Expression,
+			AwaitExpressionSyntax one => one.Expression,
+			ConditionalAccessExpressionSyntax one => one.WhenNotNull,
+			_ => null,
 		};
 	}
 
@@ -44,16 +59,21 @@ public static class Calls
 
 	public static bool IsBound( ExpressionSyntax node )
 	{
-		return node switch
+		ExpressionSyntax? first = node;
+
+		while ( first is not (null or MemberBindingExpressionSyntax or ElementBindingExpressionSyntax) )
 		{
-			MemberBindingExpressionSyntax or ElementBindingExpressionSyntax => true,
-			InvocationExpressionSyntax one => IsBound( one.Expression ),
-			MemberAccessExpressionSyntax one => IsBound( one.Expression ),
-			ElementAccessExpressionSyntax one => IsBound( one.Expression ),
-			ConditionalAccessExpressionSyntax one => IsBound( one.Expression ),
-			PostfixUnaryExpressionSyntax one => IsBound( one.Operand ),
-			_ => false,
-		};
+			first = first switch
+			{
+				InvocationExpressionSyntax one => one.Expression,
+				MemberAccessExpressionSyntax one => one.Expression,
+				ElementAccessExpressionSyntax one => one.Expression,
+				ConditionalAccessExpressionSyntax one => one.Expression,
+				PostfixUnaryExpressionSyntax one => one.Operand,
+				_ => null,
+			};
+		}
+		return first is not null;
 	}
 
 	public static bool IsVoid( SemanticModel model, ExpressionSyntax node )

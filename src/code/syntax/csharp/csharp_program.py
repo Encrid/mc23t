@@ -35,7 +35,7 @@ from core.variables import expanded
 SOURCES = SOURCE / 'syntax' / 'csharp'
 LIBRARIES = ('Microsoft.CodeAnalysis.dll', 'Microsoft.CodeAnalysis.CSharp.dll')
 KEPT = 32
-OURS = re.compile(r'Add\(\s*"((?:D|S|N|AV)\d+)"')
+OURS = re.compile(r'Add\(\s*"((?:D|S|N|AV)\d+|recursion)"')
 NONE = 'Rules = []'
 
 
@@ -52,7 +52,7 @@ def rules_added(config, values):
 def program(config, values):
     more, text = rules_added(config, values)
     sources = [path for path in sorted(SOURCES.glob('*/*.cs')) if path.name != 'Added.cs'] + more
-    argv = expanded(['{dotnet}', 'exec', '{csc}/csc.dll', '-target:exe', '{csharp}', '-optimize+', '-nowarn:CS1701'],
+    argv = expanded(['{dotnet}', 'exec', '{csc}/csc.dll', '-target:exe', '{csharp}', '-optimize+', '-define:DEBUG'],
                     values)
     state = sha256(json.dumps([argv, text, [sha256(path.read_bytes()) for path in sources]]).encode())
     folder = Path(values['build']) / 'csharp_program' / state[:16]

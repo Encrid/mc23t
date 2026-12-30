@@ -24,46 +24,46 @@ using System.Linq;
 
 namespace Toolchain;
 
-public static class Plan
+public sealed class Plan
 {
-	private static readonly ConcurrentDictionary<string, int> Counted = new();
-	private static readonly HashSet<string> Known = [];
-	private static Dictionary<string, int> _asked = Read( Environment.GetEnvironmentVariable( "C23_FAIL" ) ?? "" );
+	private readonly ConcurrentDictionary<string, int> _counted = new();
+	private readonly HashSet<string> _known = [];
+	private Dictionary<string, int> _asked = Read( Environment.GetEnvironmentVariable( "C23_FAIL" ) ?? "" );
 
-	[ThreadStatic]
-	private static Dictionary<string, int>? _numbers;
+	private readonly ConcurrentDictionary<(int Thread, string Call), int> _numbers = new();
 
-	public static void Open( string keys )
+	public void Open( string keys )
 	{
-		Known.UnionWith( keys.Split( ' ', StringSplitOptions.RemoveEmptyEntries ) );
+		_known.UnionWith( keys.Split( ' ', StringSplitOptions.RemoveEmptyEntries ) );
 		Check();
 	}
 
-	public static void Set( string calls )
+	public void Set( string calls )
 	{
-		Counted.Clear();
+		_counted.Clear();
 		_asked = Read( calls );
 		Check();
 	}
 
-	public static bool IsRefused( string call, string key, bool isNew )
+	public bool IsRefused( string call, string key, bool isNew )
 	{
-		_numbers ??= [];
+		(int, string) mine = (Environment.CurrentManagedThreadId, call);
+
 		if ( isNew )
 		{
-			_numbers[call] = Counted.AddOrUpdate( call, 1, ( _, count ) => count + 1 );
+			_numbers[mine] = _counted.AddOrUpdate( call, 1, ( _, count ) => count + 1 );
 		}
-		return _asked.TryGetValue( key, out int number ) && number == _numbers[call];
+		return _asked.TryGetValue( key, out int number ) && number == _numbers[mine];
 	}
 
-	private static void Check()
+	private void Check()
 	{
-		string? wrong = _asked.Keys.FirstOrDefault( key => Known.Count > 0 && !Known.Contains( key ) );
+		string? wrong = _asked.Keys.FirstOrDefault( key => _known.Count > 0 && !_known.Contains( key ) );
 
 		if ( wrong is not null )
 		{
 			Environment.FailFast( $"the plan of the refused calls names {wrong}, and its results are:"
-				+ string.Concat( Known.Order( StringComparer.Ordinal ).Select( key => " " + key ) ) );
+				+ string.Concat( _known.Order( StringComparer.Ordinal ).Select( key => " " + key ) ) );
 		}
 	}
 

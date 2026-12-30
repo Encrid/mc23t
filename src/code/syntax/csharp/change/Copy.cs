@@ -11,6 +11,7 @@
 */
 
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -35,9 +36,10 @@ public static class Copy
 		{
 			numbers = Number( root, path, answer );
 		}
-		copy = new Copier( model, request, numbers ).Visit( root );
+		copy = new Copier( new Numbered( new Report( model, request, answer ), numbers ) ).Visit( root );
+		Debug.Assert( copy is not null, path );
 		_ = Directory.CreateDirectory( Path.GetDirectoryName( place )! );
-		File.WriteAllText( place, copy!.ToFullString(), new UTF8Encoding( false ) );
+		File.WriteAllText( place, copy.ToFullString(), new UTF8Encoding( false ) );
 	}
 
 	private static Dictionary<SyntaxNode, int> Number( SyntaxNode root, string path, Answer answer )
@@ -69,6 +71,7 @@ public static class Copy
 		IEnumerable<(SyntaxNode, string)> found = Places.GetConditions( node ).Select( one
 			=> ((SyntaxNode)one, "condition") );
 
+		Debug.Assert( IsMeasured( node ), "only a branch that is measured has a number" );
 		if ( Places.GetBody( node ) is not null )
 		{
 			found = found.Append( (node, "function") );

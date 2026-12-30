@@ -14,6 +14,8 @@
 */
 
 using System;
+using System.Collections;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -24,6 +26,10 @@ namespace Toolchain;
 
 public static class Host
 {
+	public static readonly Plan Plan = new();
+	private static readonly Counts Counts = new();
+	private static readonly Outcomes Outcomes = new();
+
 	[ModuleInitializer]
 	public static void Start()
 	{
@@ -57,12 +63,18 @@ public static class Host
 		{
 			return;
 		}
-		probe.GetField( "Asked" )!.SetValue( null, new Func<string, string, bool, bool>( Plan.IsRefused ) );
-		probe.GetField( "Taken" )!.SetValue( null, new Action<string, int, object?>( Counts.Take ) );
-		probe.GetField( "Given" )!.SetValue( null, new Action<object?>( Counts.Give ) );
-		probe.GetField( "Counted" )!.SetValue( null, new Action<string, int, int>( Counts.Add ) );
+		Debug.Assert( probe.GetField( "Hits" ) is not null, "the copy has its own probe" );
+		Link( probe, "Asked", new Func<string, string, bool, bool>( Plan.IsRefused ) );
+		Link( probe, "Taken", new Action<string, int, object?>( Counts.Take ) );
+		Link( probe, "Given", new Action<object?>( Counts.Give ) );
+		Link( probe, "Counted", new Action<string, int, int>( Counts.Add ) );
 		Counts.Open( (int)probe.GetField( "Slots" )!.GetRawConstantValue()! );
 		Plan.Open( (string)probe.GetField( "Keys" )!.GetRawConstantValue()! );
 		Outcomes.Watch( (byte[])probe.GetField( "Hits" )!.GetValue( null )! );
+	}
+
+	private static void Link( Type probe, string name, Delegate function )
+	{
+		_ = ((IList)probe.GetField( name )!.GetValue( null )!).Add( function );
 	}
 }

@@ -7,9 +7,6 @@ the project.
 csharp_groups_of  A check reads the code before a build. So a library that the
                   build makes is not there, and its sources take its place.
 read_csharp       What a check asks for each group. The tests are not read.
-games_of          The code that a user gets or that an engine runs, also
-                  through a link. No setting names it: such a statement could
-                  be false, and nobody would see it.
 """
 from pathlib import Path
 
@@ -55,27 +52,13 @@ def request_of(group, **more):
             'program': group['artifact']['kind'] == 'program.csharp', **more}
 
 
-def outside_of(config, values):
-    layer = config.get('csharp', {}).get('outside', '')
-    if not isinstance(layer, str) or values['libraries'] and not layer:
-        die('[csharp] references names libraries of the outside: write the layer that uses them, outside = '
-            '"src/<folder>"')
-    return {'wrapper': layer, 'libraries': [Path(path).stem for path in values['libraries']]}
-
-
 def read_csharp(config, values):
     limits = {name: value for name, value in config['style']['csharp'].items() if isinstance(value, int)}
-    given = dict(outside_of(config, values), limits=limits, constructs=config['style']['csharp']['constructs'],
-                 framework=config.get('csharp', {}).get('framework', ''))
+    given = {'limits': limits, 'constructs': config['style']['csharp']['constructs']}
     asked, seen = [], set()
     for group in csharp_groups_of(config, values):
         fresh = [path for path in group['files'] if path not in seen and not path.startswith('tests/')]
         seen.update(fresh)
-        asked += [request_of(group, mode='check', written=fresh, **given)] if fresh else []
+        libraries = [Path(path).stem for path in group['references'] if path not in values['system_libraries']]
+        asked += [request_of(group, mode='check', written=fresh, libraries=libraries, **given)] if fresh else []
     return ask_csharp_all(config, values, asked)
-
-
-def games_of(config, values):
-    engine = {path for answer in read_csharp(config, values) for path in answer['engine']}
-    wholes = [(group, {*group['files'], *group['others']}) for group in csharp_groups_of(config, values)]
-    return {path for group, whole in wholes if not group['artifact'].get('test') or whole & engine for path in whole}

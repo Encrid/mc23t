@@ -12,3 +12,7 @@ def file_uses(args, paths, known):
 
 def unknown(args, paths):
     return includes.unknown(args, paths)
+
+
+def library_uses(args, paths):
+    return includes.library_uses(args, paths)

@@ -9,9 +9,9 @@ off. No project changes that.
 
 NEWER     The rules N: an older spelling, and the rules that find it.
 CHECKED   The names of the rules that are on without a list.
-FILLED    An engine sets each property that it fills from a file. So such a
+FILLED    A library sets each property that it fills from a file. So such a
           list has a setter, and the class shows it with the attribute of the
-          engine.
+          library.
 found_at  An analyzer names a file in 3 ways.
 """
 import json
@@ -66,7 +66,7 @@ def rules_of(config):
 
 def compile_of(config, values, group, folder):
     argv = expanded(['-target:' + ('exe' if group['artifact']['kind'] == 'program.csharp' else 'library'), '{csharp}',
-                     '-warnaserror-', '-nowarn:CS1701,CS1591,CS1573', '-analyzerconfig:' + LEVEL,
+                     '-warnaserror-', '-nowarn:CS1591,CS1573', '-analyzerconfig:' + LEVEL,
                      '-analyzerconfig:' + FORM, *('-analyzer:' + path for path in ANALYZERS)], values)
     argv += ['-doc:%s/code.xml' % folder, '-out:%s/code.dll' % folder, '-errorlog:%s/said.json,version=2.1' % folder,
              '-analyzerconfig:%s/own.globalconfig' % folder]

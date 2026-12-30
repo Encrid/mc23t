@@ -9,6 +9,8 @@ project with it.
 unknown   The compiler reads only the branches of #if for its target. This
           reads all of them. A header can be of the project, of its sources,
           of the build, or of zig for each system.
+library_uses  A file that includes a header of ours can use all that this
+              header includes. So it uses the library too.
 """
 from pathlib import Path
 
@@ -33,3 +35,15 @@ def unknown(args, paths):
     return ['%s: includes %s, and no file of the project, of its sources or of a system has that name' % (path, name)
             for path in paths if path not in others for name in includes.includes_of(root, path)
             if not includes.header_named(path, name, names)]
+
+
+def library_uses(args, paths):
+    root, folder = Path(args.root), Path(ready(args)[1]['build']) / 'third_party'
+    ours, names = includes.by_name(paths), includes.by_name([path.as_posix() for path in folder.rglob('*')])
+    direct = {path: {file for name in includes.includes_of(root, path) if not includes.header_named(path, name, ours)
+                     for file in includes.header_named(path, name, names)} for path in paths}
+    found = {path: set(files) for path, files in direct.items()}
+    for header, sources in includes.includers(root, paths, ()).items():
+        for path in sources:
+            found[path] |= direct[header]
+    return found

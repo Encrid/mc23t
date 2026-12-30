@@ -45,7 +45,7 @@ public static class Assertions
 				&& !node.ToString().StartsWith( "Debug.Write", StringComparison.Ordinal );
 	}
 
-	private static bool IsChange( SyntaxNode node )
+	public static bool IsChange( SyntaxNode node )
 	{
 		return node is AssignmentExpressionSyntax || node.IsKind( SyntaxKind.PreIncrementExpression )
 			|| node.IsKind( SyntaxKind.PostIncrementExpression ) || node.IsKind( SyntaxKind.PreDecrementExpression )
