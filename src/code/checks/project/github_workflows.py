@@ -16,9 +16,18 @@ unread_faults Also for the files of a project. GitHub starts no job of a file
 refused_faults
               A key of the file, of a job or of a step with a wrong name. Or
               a job in `needs` that is not there.
+skipping_faults
+              An edit of a pull request starts a workflow again. For GitHub, a
+              job that an `if` then skips is the last answer.
+
+triggers_of   The events that start a workflow. YAML has more than 1 form for
+              them. None: the form is a different one, and this is a fault.
+PULLED        A required check can come from each of these events.
 """
+import itertools
 import re
 
+from checks.project.given_files import CALLERS, FOLDER
 from core.arguments import arguments
 from core.file_classes import classes
 from core.files import files
@@ -30,7 +39,7 @@ WORKFLOW = re.compile(r'\.github/workflows/[^/]+\.yml')
 READ = re.compile(r'\.github/(?:[^/]+/)*[^/]+\.ya?ml')
 TOOLCHAIN = '.github/workflows/toolchain.yml'
 TARGET = re.compile(r'^\s*- target: (\S+)\s*$', re.M)
-KEY = re.compile(r'^(?P<before> *(?:- +)*)(?P<key>[\w.-]+):(?: +(?P<value>.*))?$')
+KEY = re.compile(r'^(?P<before> *(?:- +)*)(?P<quote>["\']?)(?P<key>[\w.-]+)(?P=quote) *:(?: +(?P<value>.*))?$')
 KEYS = {
     'file': 'name run-name on permissions env defaults concurrency jobs'.split(),
     'job': ('name permissions needs if runs-on snapshot environment concurrency outputs env defaults steps '
@@ -38,6 +47,10 @@ KEYS = {
     'step': 'id if name uses run working-directory shell with env continue-on-error timeout-minutes'.split()}
 BLOCK, QUOTED = re.compile(r'[|>][-+0-9]*'), ('"', "'", '[', '{', '|', '>', '&', '*', '!')
 MOVING = re.compile(r'\b\w+-latest\b')
+PULLED = {'pull_request', 'pull_request_target'}
+STARTS, EVENT = re.compile(r'''(["']?)on\1 *:(?: +(.*))?'''), r'''(?:"\w+"|'\w+'|\w+)'''
+LISTED = re.compile(r'%s|\[ *%s(?: *, *%s)* *\]' % (EVENT, EVENT, EVENT))
+ITEM, NAMED = re.compile(r'- +%s' % EVENT), re.compile(r'(%s) *:(?: .*)?' % EVENT)
 HASHED = re.compile(r'hashFiles\(([^)]*)\)')
 
 
@@ -99,6 +112,43 @@ def refused_faults(path, text):
     return ['%s:%d: GitHub refuses this file: %s' % (path, *one) for one in said]
 
 
+def triggers_of(text):
+    lines = [re.sub(r'(?:^|\s)#.*', '', line).rstrip() for line in text.splitlines()]
+    begins = [at for at, line in enumerate(lines) if STARTS.fullmatch(line)]
+    if len(begins) != 1:
+        return None
+    value, rest = STARTS.fullmatch(lines[begins[0]])[2], [line for line in lines[begins[0] + 1:] if line]
+    body = list(itertools.takewhile(lambda line: line[0] in ' -', rest))
+    if value:
+        return set(re.findall(r'\w+', value)) if LISTED.fullmatch(value) and not body else None
+    return events_of(body)
+
+
+def events_of(body):
+    depths = [len(line) - len(line.lstrip()) for line in body]
+    rows = [line.strip() for line, depth in zip(body, depths) if depth == depths[0]]
+    if not body or min(depths) < depths[0]:
+        return None
+    if len(rows) == len(body) and all(ITEM.fullmatch(row) for row in rows):
+        return {row.strip('- "\'') for row in rows}
+    return {NAMED.fullmatch(row)[1].strip('"\'') for row in rows} if all(map(NAMED.fullmatch, rows)) else None
+
+
+def skipping_faults(path, text):
+    caller = CALLERS.get(path.removeprefix(FOLDER).removesuffix('.yml'))
+    events = [triggers_of(one) for one in (text, *(['on:\n' + caller[0]] if caller else []))]
+    if None in events:
+        return ['%s: this check cannot read which events start it: write each event as a key below on' % path]
+    if not PULLED & set().union(*events):
+        return []
+    rows = [(number, keys, value) for number, keys, value in yaml_values(text) if keys[0] == 'jobs']
+    read = {keys[1] for _, keys, _ in rows if keys[2:]}
+    return ['%s:%d: this check cannot read this job: write each key of it in a line' % (path, number)
+            for number, keys, value in rows if not keys[2:] and (value or keys[1:] and keys[1] not in read)] + [
+        '%s:%d: this `if` can skip the job, and GitHub then takes the skipped check as its answer' % (path, number)
+        for number, keys, value in rows if keys[2:] == ['if'] and value != 'always()']
+
+
 def main():
     root = arguments().root
     texts = {path: (root / path).read_text(encoding='utf-8') for path in sorted(classes(root)) if READ.fullmatch(path)}
@@ -109,7 +159,7 @@ def main():
     texts = {path: text for path, text in texts.items() if WORKFLOW.fullmatch(path)}
     found = unread + target_faults(TOOLCHAIN, texts.get(TOOLCHAIN, ''))
     for path, text in texts.items():
-        found += hashed_faults(root, path, text) + moving_faults(path, text)
+        found += hashed_faults(root, path, text) + moving_faults(path, text) + skipping_faults(path, text)
     for target, row in tools_table()['targets'].items():
         found += moving_faults('src/code/toolchain.toml: %s' % target, row['runner'])
     return report(found, len(texts), 'workflows')

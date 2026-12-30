@@ -10,8 +10,8 @@ Each tool starts with a header that says why it works as it does. Read it before
 | Command | Result |
 | --- | --- |
 | `fetch` | Gets zig and the sources, and writes the hooks of git: one checks each commit message, the other runs `check` before a push. |
-| `build` | Builds each artifact, and lists the outputs in `package.txt`, for each part apart. |
-| `pack` | Builds, makes the zip and proves that a program can use it. |
+| `build` | Builds each artifact, and makes the deliverable. |
+| `pack` | Builds, makes the zip and proves that a program can use it. In the zip, `package.txt` gives the name, the target and the version. The version is `--tag`, or `none`. |
 | `join` | Makes 1 zip of the zips of all targets of a part. |
 | `test` | Builds, and runs the cases. |
 | `check` | Runs each check, and reads the case files as `test` does. Then it names the groups to run for the change. |
@@ -74,7 +74,7 @@ These options are for `test`:
 | Path | Content |
 | --- | --- |
 | `build/<target>` | The deliverable. |
-| `build/<target>/scratch` | The outputs, and `package.txt` with the digest of each one. In a project with parts, `packages/<part>` holds that of the part. |
+| `build/<target>/scratch` | The outputs. |
 | `build/<target>/scratch/cases` | A folder for each case that ran. |
 | `build/<target>/scratch/failed` | The folder of the last failed run of each case, from its next run on. |
 | `build/<project>-<target>.zip` | The package. |

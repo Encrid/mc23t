@@ -70,11 +70,9 @@ def maker_places(config, values):
 
 
 def packed_in(config, view, values):
-    root, out = Path(values['root']), Path(values['out'])
+    root = Path(values['root'])
     made = {output_of(config, values, one)[1].resolve(): one for one in artifacts(config)}
     waiting, found = [one for one in artifacts(view) if not one.get('test')], []
-    assets = [out / asset for table in view.get('compose', {}).values() for asset in table.get('assets', [])]
-    waiting += [made[path.resolve()] for path in assets if path.resolve() in made]
     while waiting:
         artifact = waiting.pop()
         if artifact in [one for one, _, _ in found]:

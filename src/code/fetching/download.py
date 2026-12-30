@@ -70,7 +70,8 @@ def shared_archive(url, digest, folder, fetch, mirrors=None):
             if not continued(url, part, had, fetch['timeout']):
                 now = size_of(part)
                 if now == had:
-                    die('%s stops at %d bytes: run fetch again' % (path.name, now))
+                    die('%s stops at %d bytes. Look if this machine has the network, and run the same command again. '
+                        'The store then keeps the file, so no later run needs the network for it' % (url, now))
                 continue
             found = digest_of(part, digest)
             if found != digest:

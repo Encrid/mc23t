@@ -14,7 +14,8 @@ lowered   Windows: the program takes the low integrity level. Windows then
           case keeps its label after the run. So a fault can still change the
           folder of another case or a store, and nothing else.
 limited   Linux: the program starts again in bwrap, where all else can only be
-          read. There is no network but 127.0.0.1.
+          read. There is no network but 127.0.0.1. /tmp is an empty folder in
+          memory, since .NET writes its locks there and takes no other place.
 INSIDE    The option -X of a program that is in bwrap now. The proof does not
           trust it.
 low       Refuses a folder that holds this program, a repository and a disk. The
@@ -129,8 +130,9 @@ def limited(folders):
     bwrap = shutil.which('bwrap')
     if not bwrap:
         ended('the tests of the tools need bwrap (bubblewrap), so no fault runs')
-    words = [bwrap, '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--unshare-all', '--die-with-parent',
-             '--chdir', os.getcwd()]
+    here = os.getcwd()
+    words = [bwrap, '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--ro-bind', here,
+             here, '--unshare-all', '--die-with-parent', '--chdir', here]
     for folder in folders:
         words += ['--bind', str(folder), str(folder)]
     sys.stdout.flush()

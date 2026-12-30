@@ -46,6 +46,6 @@ def main():
     for view in views(config, args.part):
         kit = kits[project_name(view)] = composed(config, view, values, args.leave)
         if args.pack:
-            packed(view, values, kit)
+            packed(view, values, kit, args.tag)
             prove(view, values)
     forget_old(values, 'dist', kits, [project_name(view) for view in views(config, None)])

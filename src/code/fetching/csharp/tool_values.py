@@ -12,6 +12,10 @@ libraries_file The libraries of a folder can need each other. So a test program
                gets the path of each one there.
 tool_values    The libraries of [csharp] references are those of an engine or
                of another maker. A project can name them with a pattern.
+taken_names    .NET looks for a program or a library by its name alone, with no
+               regard to case, and takes its own file first. So no output can
+               have the name of a library of .NET, or that of its runtime. A
+               name counts on each system, also if only 1 of them fails.
 dotnet_env     The SDK writes to the folder of the user, and changes its PATH.
                With these variables, it writes only to the output folder. It
                also needs no library of the system for the languages of people.
@@ -67,6 +71,13 @@ def tool_values(config, values):
             'csharp_usings': usings_file(config, values), 'system_libraries': system,
             'libraries': more, 'libraries_file': libraries_file(values, more),
             'references': ['-r:' + one for one in system + more]}
+
+
+def taken_names(config):
+    sdk = pinned(config, 'dotnet').parent
+    own, shared = sdk / 'packs' / 'Microsoft.NETCore.App.Ref', sdk / 'shared' / 'Microsoft.NETCore.App'
+    found = [*own.glob('*/ref/net*/*.dll'), *shared.glob('*/System.Private.*.dll'), *shared.glob('*/*coreclr.*')]
+    return {path.stem.lower().removeprefix('lib') for path in found}
 
 
 def dotnet_env(config, values):

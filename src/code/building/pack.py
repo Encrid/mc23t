@@ -11,11 +11,14 @@ prove               Builds a program with only the package, in a folder with
                     nothing of the project, and runs it if this machine can.
 bare_headers        A pattern that finds no header. The package would lack it
                     with no word.
-package_files       The outputs, the headers and the assets, each with its name
-                    in the package.
+package_files       The outputs and the headers, each with its name in the
+                    package.
 composed            Copies them and the licenses into dist. It stops with
                     each one that is not there, or that has the name of
                     another.
+NOTE                The package says its name, its target and its version. The
+                    version is the tag of the release. With no tag it is none,
+                    so nobody takes such a package for a release.
 NO_DATE             The same files give the same zip at any time.
 join                Puts the zips of the targets of a part into 1 zip.
 """
@@ -33,7 +36,7 @@ from core.settings import config_of, project_name
 from core.tool_commands import run
 from core.variables import expand, expanded, located, target_of, this_target, variables
 
-NO_DATE = (1980, 1, 1, 0, 0, 0)
+NOTE, NO_DATE = 'package.txt', (1980, 1, 1, 0, 0, 0)
 
 
 def leaked(values, kit):
@@ -46,7 +49,7 @@ def leaked(values, kit):
                 die('%s holds %s, a path of the machine that built it' % (name, form))
 
 
-def packed(config, values, kit):
+def packed(config, values, kit, tag):
     leaked(values, kit)
     dist = Path(values['dist'])
     zipped = Path(values['build']) / ('%s-%s.zip' % (project_name(config), values['target']))
@@ -55,8 +58,12 @@ def packed(config, values, kit):
             member = zipfile.ZipInfo(name, NO_DATE)
             member.external_attr = (dist / name).stat().st_mode << 16
             packing.writestr(member, (dist / name).read_bytes(), zipfile.ZIP_DEFLATED)
+        note = zipfile.ZipInfo(NOTE, NO_DATE)
+        note.external_attr = 0o100644 << 16
+        packing.writestr(note, 'package %s\ntarget %s\nversion %s\n' % (
+            project_name(config), values['target'], tag or 'none'), zipfile.ZIP_DEFLATED)
     print(zipped.as_posix())
-    print('\n'.join(kit))
+    print('\n'.join([*kit, NOTE]))
 
 
 def shipped_archives(config, values):
@@ -111,8 +118,6 @@ def package_files(view, values):
         start, into = located(table.get('from', ''), values), expand(table.get('into', ''), values)
         for name in files(start, table.get('headers', [])):
             yield (Path(into) / name).as_posix(), start / name
-        for asset in table.get('assets', []):
-            yield Path(asset).name, out / asset
 
 
 def composed(config, view, values, leave):
@@ -125,6 +130,8 @@ def composed(config, view, values, leave):
         if kit.setdefault(name, path).resolve() != path.resolve():
             wrong.append('2 files of the package have the name %s: %s and %s' % (name, kit[name].as_posix(),
                                                                                  path.as_posix()))
+    if NOTE in kit:
+        wrong.append('%s has the name of a file that pack writes: %s' % (kit[NOTE].as_posix(), NOTE))
     if wrong:
         die('\n'.join(wrong))
     if leave is not None:

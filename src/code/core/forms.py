@@ -82,7 +82,7 @@ TABLES = {
     'part': {'!name': TEXT, '!folder': TEXT, '!uses': TEXTS, '!third_party': TEXTS, 'package': 'package'},
     'module': MODULE,
     'artifact': {**MODULE, '!name': TEXT, '!kind': TEXT, '!sources': LINES},
-    'files of the deliverable': {'from': TEXT, 'headers': TEXTS, 'into': TEXT, 'assets': TEXTS, 'part': TEXT},
+    'files of the deliverable': {'from': TEXT, 'headers': TEXTS, 'into': TEXT, 'part': TEXT},
     'kind of a resource': {'takes': PLACES, 'gives': PLACES},
     'use': {'!files': TEXTS, '!slots': COUNT},
     **SETTINGS}

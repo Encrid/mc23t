@@ -27,10 +27,8 @@ graphed         Holds the folder of the outputs until the process ends.
                 time of a file too.
 staged          Moves the outputs into {out} after the last step. A host that
                 loads a module again sees all of them within milliseconds.
-packaged        package.txt, with the sha256 of each output. Each part has its
-                own, in packages/<part>. 1 for all parts would change with the
-                parts that a command builds. An old one goes, since an asset
-                could still take it.
+name_free       A language with its own tools can have libraries. An output
+                with the name of one of them would never be loaded.
 clashed         2 artifacts must not make the same file. 2 parts can, because
                 each part has a package of its own.
 TAKEN, PACKED   The names that the tools themselves use beside the outputs, and
@@ -47,19 +45,18 @@ from building.project_parts import artifacts
 from building.sanitizers import sanitized
 from building.step_inputs import (INPUT, MARKS, arg, copy_file, files_beside, makers_of, marked, links_of,
                                   object_names, output_of, rooted, searched, shaped, specified)
-from core.files import sha256, write_whole
 from core.folders import SOURCE
+from core.languages import language_module, language_named, title_of
 from core.locks import folder_held
 from core.report import die
-from core.settings import project_name
 from core.tool_commands import compiler_env, run
 from core.variables import NAME, expand, expanded
 from syntax.python.imports import reached_modules
 
 FEW = 100
 STAGE, COMMANDS = 'stage', SOURCE / 'commands.py'
-TAKEN = ('obj', STAGE, 'packages', 'package.txt', 'cases', 'failed', 'times.json', 'times_broken.json', 'passed.json')
-PACKED = ('scratch', 'license', 'readme.md', 'third_party')
+TAKEN = ('obj', STAGE, 'cases', 'failed', 'times.json', 'times_broken.json', 'passed.json')
+PACKED = ('scratch', 'license', 'readme.md', 'third_party', 'package.txt')
 
 
 def compile_steps(kind_name, kind, mine, inputs, index, values, root, memo):
@@ -236,17 +233,14 @@ def staged(out, done):
               % (len(times), (times[-1] - times[0]) * 1000))
 
 
-def packaged(config, values, built):
-    out, files = Path(values['out']), {} if config.get('parts') else {None: {}}
-    for artifact, paths in built:
-        files.setdefault(artifact.get('part') if config.get('parts') else None, {}).update(dict.fromkeys(paths))
-    for part, paths in files.items():
-        name = config['parts'][part]['name'] if part else project_name(config)
-        lines = ['package %s' % name, 'target %s' % values['target']]
-        lines += ['%s  %s' % (sha256(path.read_bytes()), path.relative_to(out).as_posix()) for path in paths]
-        write_whole(out / ('packages/%s' % part if part else '') / 'package.txt', '\n'.join(lines) + '\n')
-    if config.get('parts'):
-        (out / 'package.txt').unlink(missing_ok=True)
+def has_libraries(language):
+    return hasattr(language_module(language, 'tool_values'), 'taken_names')
+
+
+def name_free(config, language, name):
+    if has_libraries(language) and name.lower() in language_module(language, 'tool_values').taken_names(config):
+        die('the tools of %s have a file with the name %s, and a program would load that one: give the artifact a '
+            'different name' % (title_of(language), name))
 
 
 def clashed(config, values, chosen):
@@ -258,6 +252,8 @@ def clashed(config, values, chosen):
         if taken:
             die('the artifact %s makes %s, and the tools have an output with that name: give it a different name'
                 % (mine['name'], *taken))
+        for language in {language_named(path) for path in artifact['sources']} - {None}:
+            name_free(config, language, output.stem)
         makers.setdefault(output, []).append((mine['name'], artifact))
     for output, same in makers.items():
         parts = [artifact.get('part') for _, artifact in same]
@@ -270,7 +266,4 @@ def clashed(config, values, chosen):
 def made(config, values, tree=None, tests=True):
     chosen = [artifact for artifact in artifacts(config) if tests or not artifact.get('test')]
     clashed(config, values, chosen)
-    done = graphed(config, values, chosen, tree)
-    packaged(config, values, [(artifact, paths) for artifact, (_, paths) in zip(chosen, done)
-                              if not artifact.get('test')])
-    return done
+    return graphed(config, values, chosen, tree)

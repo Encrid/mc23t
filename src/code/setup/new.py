@@ -18,7 +18,8 @@ programs_of
       Each language gives its first source: first_files in its folder. No
       language has a special place: the first one that the person names gives
       the program with the name of the project. Each further program also has
-      its language in the name.
+      its language in the name. For a language with libraries, `new` fetches
+      its tools first, and refuses the name of a library.
 ARTIFACT, CASE
       The program, and its case on a machine that can run it. The first files
       of a language can hold different ones.
@@ -35,13 +36,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-from building.build_graph import PACKED, TAKEN
+from building.build_graph import PACKED, TAKEN, has_libraries, name_free
 from checks.project.given_files import given_texts
 from core.folders import HERE, SOURCE
 from core.git import repository
 from core.languages import LANGUAGES, language_module
 from core.report import die
 from core.settings import config_of, tools_table
+from core.variables import this_target
+from fetching.pins import fetch_pin
 
 NAME = re.compile(r'https://[^/\s]+/[^/\s]+/([a-z][a-z0-9_]{0,39})')
 HOLDER = re.compile(r'(?! )[ -)+-\[\]-~]{1,48}(?<! )')
@@ -134,7 +137,7 @@ def new_options():
     return ap.parse_args()
 
 
-def programs_of(languages, values):
+def programs_of(config, languages, values):
     twice = [language for at, language in enumerate(languages) if language in languages[:at]]
     if twice:
         die('--language %s comes 2 times, and a project gets 1 program of each language' % twice[0])
@@ -142,6 +145,9 @@ def programs_of(languages, values):
     for language in languages:
         first, name = language_module(language, 'first_files'), values['name']
         name += '_' + language if texts else ''
+        for pin in LANGUAGES[language]['fetch'] if has_libraries(language) else []:
+            fetch_pin(config, pin, this_target(config['targets']))
+        name_free(config, language, name)
         mine = {**values, 'name': name, 'title': name.title().replace('_', ''), 'source': first.SOURCE,
                 'ending': Path(first.SOURCE).suffix}
         mine['run'] = ', '.join('"%s"' % word.replace('{name}', name) for word in first.RUN)
@@ -163,11 +169,12 @@ def main():
             % ascii(args.holder))
     if args.folder.exists() and any(args.folder.iterdir()):
         die('%s holds files, and new makes a project only in an empty folder' % args.folder)
+    config = config_of(HERE, True)
     values = {'name': named.group(1), 'repository': args.repository, 'holder': args.holder, 'license': args.license,
               'address': ADDRESS, 'commit': own_commit(), 'year': datetime.date.today().year, 'bar': BAR,
-              'targets': ', '.join('"%s"' % one for one in config_of(HERE, True)['targets'])}
+              'targets': ', '.join('"%s"' % one for one in config['targets'])}
     texts = {'.toolchain/project.toml': SETTINGS.format(**values), 'readme.md': README.format(**values),
-             **programs_of(args.language, values)}
+             **programs_of(config, args.language, values)}
     texts['license'] = license_text(args.license)
     texts.update({name: (HERE / name).read_text(encoding='utf-8') for name in ('.gitattributes', '.gitignore')})
     pin = {'repository': ADDRESS, 'commit': values['commit']}

@@ -131,7 +131,7 @@ def given_name(folder, new):
         except PermissionError:
             if time.monotonic() > end:
                 die('%s cannot get the name %s: a program uses a file of it, or you cannot '
-                    'write there. Stop that program or change the rights, and run fetch again'
+                    'write there. Stop that program or change the rights, and run the same command again'
                     % (folder.as_posix(), new.name))
         time.sleep(0.2)
 

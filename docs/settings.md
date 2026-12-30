@@ -221,19 +221,18 @@ With `path = true`, a module `load_bad` gives the tests the macro `LOAD_BAD_PATH
 
 ## [compose]
 
-Each table `[compose.<name>]` adds files to the deliverable. The outputs and the licenses are there with no table. The licenses are that of the project, of each folder in `third_party`, and of each source in the deliverable.
+Each table `[compose.<name>]` adds headers to the deliverable. An artifact of the kind `file` adds 1 other file, and `beside` adds an output of another part. The outputs and the licenses are there with no table. The licenses are that of the project, of each folder in `third_party`, and of each source in the deliverable.
 An artifact brings the code of each source that its settings name, and that of the archives in it. A program of `[tools]` brings none, since it only runs.
 
 If such a program copies text of a source into the output, the step names that file, for example `{sample}/start.js`. Then the deliverable has the source too, with its license.
 
-`build` and `pack` stop if a pattern or an asset finds no file, and if 2 files get the same name.
+`build` and `pack` stop if a pattern finds no file, if a named file is not there, and if 2 files get the same name.
 
 | Key | Value |
 | --- | --- |
 | `from` | Optional. The folder that the patterns start from. The default is the root. |
 | `headers` | Optional. The patterns of the public headers. |
 | `into` | Optional. The folder of the deliverable that gets them. |
-| `assets` | Optional. Files of `{out}`. The list of the outputs is `package.txt`, and in a project with parts `packages/<part>/package.txt`. |
 | `part` | The part, in a project with parts. |
 
 ## [package]
