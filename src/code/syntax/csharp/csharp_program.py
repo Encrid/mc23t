@@ -14,6 +14,7 @@ program         Its folder has the digest of its files, so 2 runs that make it
 rules_added     A project adds rules with the files of [csharp] rules. Each
                 file has a class of its own name with the function Read, and
                 can only find more faults. The names of our rules are taken.
+fault_row       The program gives the parts of a fault, and not its text.
 kept_answer     3 checks ask the same, so the first answer stays for the
                 others. Only the newest answers stay.
 """
@@ -35,7 +36,7 @@ from core.variables import expanded
 SOURCES = SOURCE / 'syntax' / 'csharp'
 LIBRARIES = ('Microsoft.CodeAnalysis.dll', 'Microsoft.CodeAnalysis.CSharp.dll')
 KEPT = 32
-OURS = re.compile(r'Add\(\s*"((?:D|S|N|AV)\d+|recursion)"')
+OURS = re.compile(r'Add\(\s*"((?:D|S|N|AV)\d+|recursion|data|results|adapter) ')
 NONE = 'Rules = []'
 
 
@@ -81,10 +82,17 @@ def compile_program(argv, sources, text, folder, values):
         die('the program that reads C# does not compile:\n%s' % done.stdout.decode('utf-8', 'replace'))
 
 
+def fault_row(fault):
+    rule, _, what = fault['what'].partition(' ')
+    return fault['path'], fault['line'], rule, what.replace('{name}', fault['name']).replace(
+        '{count}', str(fault['count']))
+
+
 def ask_csharp(config, values, request):
-    given = {'root': values['root'], **request}
+    root = Path(values['root']).resolve()
+    given = {**request, 'references': [(root / path).as_posix() for path in request.get('references', [])]}
     done = subprocess.run([*expanded(['{csharp_run}'], values), str(program(config, values))],
-                          input=json.dumps(given).encode(), capture_output=True)
+                          input=json.dumps(given).encode(), capture_output=True, cwd=root)
     if done.returncode:
         die('the code of C# cannot be read:\n%s' % done.stderr.decode('utf-8', 'replace').replace('\r\n', '\n'))
     return json.loads(done.stdout)

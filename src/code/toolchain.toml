@@ -163,7 +163,7 @@ slang_run = ["{python}", "{toolchain}/commands.py", "run_shader", "{lavapipe}"]
 csharp = ["-nologo", "-utf8output", "-noconfig", "-nostdlib+", "-langversion:15.0", "-nullable:enable", "-warn:9999", "-warnaserror+", "-nowarn:CS1701,CS1702", "-deterministic+"]
 csharp_optimize = ["-optimize+", "-debug-"]
 csharp_run = ["{dotnet}", "exec", "--runtimeconfig", "{toolchain}/testing/runtime/csharp/program.json"]
-csharp_test_sources = ["{toolchain}/instrumenting/runtime/csharp/Counts.cs", "{toolchain}/instrumenting/runtime/csharp/Host.cs", "{toolchain}/instrumenting/runtime/csharp/Outcomes.cs", "{toolchain}/instrumenting/runtime/csharp/Plan.cs", "{toolchain}/instrumenting/runtime/csharp/LockedFile.cs", "{toolchain}/testing/runtime/csharp/Rows.cs"]
+csharp_test_sources = ["{toolchain}/instrumenting/runtime/csharp/Counts.cs", "{toolchain}/instrumenting/runtime/csharp/CountPage.cs", "{toolchain}/instrumenting/runtime/csharp/Host.cs", "{toolchain}/instrumenting/runtime/csharp/Outcomes.cs", "{toolchain}/instrumenting/runtime/csharp/Plan.cs", "{toolchain}/instrumenting/runtime/csharp/LockedFile.cs", "{toolchain}/testing/runtime/csharp/Rows.cs"]
 
 [debug]
 slang_optimize = ["-O0", "-g3"]

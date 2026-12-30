@@ -22,7 +22,7 @@ public static class ObjectRules
 	{
 		if ( IsKept( node, report ) )
 		{
-			report.Add( "D1", node, "an object of 1 piece of work: only a local variable of 1 function holds it" );
+			report.Add( "D1 an object of 1 piece of work: only a local variable of 1 function holds it", node );
 		}
 	}
 

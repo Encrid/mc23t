@@ -11,7 +11,6 @@
 */
 
 using System.Diagnostics;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -32,7 +31,7 @@ public static class TypeRules
 		}
 		if ( Kinds.Find( type, report ) == Kind.None )
 		{
-			report.Add( "D1", node, $"'{type.Name}' is none of the kinds of type of rule D1" );
+			report.Add( "D1 '{name}' is none of the kinds of type of rule D1", node, type.Name );
 		}
 		AdapterRules.ReadType( node, type, report );
 		foreach ( MemberDeclarationSyntax member in node.Members )
@@ -44,47 +43,55 @@ public static class TypeRules
 
 	private static void ReadFilled( MemberDeclarationSyntax member, Report report )
 	{
-		if ( report.Model.GetDeclaredSymbol( member ) is IPropertySymbol one
+		if ( member is PropertyDeclarationSyntax place && report.Model.GetDeclaredSymbol( place ) is IPropertySymbol one
 			&& Outside.IsFilled( one, report.Request ) )
 		{
-			report.Answer.Rows.Add( new Row( member.SyntaxTree.FilePath, "filled",
-				report.GetLine( ((PropertyDeclarationSyntax)member).Identifier ) ) );
+			report.Answer.Rows.Add( new Row( report.Path, "filled", report.GetLine( place.Identifier ) ) );
 		}
 	}
 
-	private static bool IsShouted( VariableDeclaratorSyntax node )
+	private static bool IsShouted( string name )
 	{
-		string name = node.Identifier.Text;
+		foreach ( char one in name )
+		{
+			if ( char.IsLower( one ) )
+			{
+				return false;
+			}
+		}
+		return name.Length > 1;
+	}
 
-		return name.Length > 1 && name.All( one => !char.IsLower( one ) );
+	private static bool CanChange( MemberDeclarationSyntax member )
+	{
+		if ( member is PropertyDeclarationSyntax { AccessorList: AccessorListSyntax list } )
+		{
+			return list.Accessors.Any( SyntaxKind.SetAccessorDeclaration );
+		}
+		return member is FieldDeclarationSyntax && !member.Modifiers.Any( SyntaxKind.ReadOnlyKeyword )
+			&& !member.Modifiers.Any( SyntaxKind.ConstKeyword );
 	}
 
 	private static void ReadMember( MemberDeclarationSyntax member, Report report )
 	{
-		bool fixedly = member.Modifiers.Any( SyntaxKind.ReadOnlyKeyword )
-			|| member.Modifiers.Any( SyntaxKind.ConstKeyword );
-
 		Debug.Assert( member.Parent is TypeDeclarationSyntax, "a member is in a type" );
 		if ( member is FieldDeclarationSyntax field && member.Modifiers.Any( SyntaxKind.ConstKeyword ) )
 		{
-			foreach ( VariableDeclaratorSyntax one in field.Declaration.Variables.Where( IsShouted ) )
+			foreach ( VariableDeclaratorSyntax one in field.Declaration.Variables )
 			{
-				report.Add( "AV1702", one, $"the constant '{one.Identifier.Text}' is not in PascalCase" );
+				if ( IsShouted( one.Identifier.Text ) )
+				{
+					report.Add( "AV1702 the constant '{name}' is not in PascalCase", one, one.Identifier.Text );
+				}
 			}
 		}
-		if ( member is FieldDeclarationSyntax && member.Modifiers.Any( SyntaxKind.StaticKeyword ) && !fixedly )
+		if ( member.Modifiers.Any( SyntaxKind.StaticKeyword ) && CanChange( member ) )
 		{
-			report.Add( "D8", member, "a static field that can change" );
-		}
-		if ( member is PropertyDeclarationSyntax { AccessorList: { } list }
-			&& member.Modifiers.Any( SyntaxKind.StaticKeyword )
-			&& list.Accessors.Any( one => one.IsKind( SyntaxKind.SetAccessorDeclaration ) ) )
-		{
-			report.Add( "D8", member, "a static property that can change" );
+			report.Add( "D8 a static value that can change", member );
 		}
 		if ( member.Modifiers.Any( SyntaxKind.VirtualKeyword ) || member.Modifiers.Any( SyntaxKind.AbstractKeyword ) )
 		{
-			report.Add( "D16", member, "a virtual or an abstract member" );
+			report.Add( "D16 a virtual or an abstract member", member );
 		}
 	}
 }

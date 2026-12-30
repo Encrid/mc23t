@@ -11,7 +11,7 @@
 */
 
 using System;
-using System.Linq;
+using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -20,29 +20,46 @@ namespace Syntax;
 
 public static class Assertions
 {
-	public static void Read( SyntaxNode function, Report report )
+	public static void Read( SyntaxNode function, SyntaxNode body, Report report )
 	{
-		SyntaxNode body = Places.GetBody( function )!;
-		int statements = body.DescendantNodes().Count( one => one is StatementSyntax and not BlockSyntax );
-		InvocationExpressionSyntax[] asserts = [.. body.DescendantNodes().OfType<InvocationExpressionSyntax>()
-			.Where( IsAssertion )];
+		Walk parts = report.Job.Parts;
+		int statements = 0;
+		int assertions = 0;
 
-		if ( statements > report.Request.Limits["asserted"] && asserts.Length == 0 )
+		parts.Start( body );
+		while ( parts.TryNext( out SyntaxNode? one ) )
 		{
-			report.Add( "D18", function, $"a function of {statements} statements with no assertion" );
+			statements += one is StatementSyntax and not BlockSyntax ? 1 : 0;
+			assertions += IsAssertion( one ) ? 1 : 0;
+			if ( IsChange( one ) && IsAsserted( one, body ) )
+			{
+				report.Add( "D18 an assertion that changes a value", one );
+			}
 		}
-		foreach ( InvocationExpressionSyntax one in asserts.Where( one
-			=> one.ArgumentList.DescendantNodes().Any( IsChange ) ) )
+		Debug.Assert( statements >= 0 && assertions >= 0, "the counts only grow" );
+		if ( statements > report.Request.Limits["asserted"] && assertions == 0 )
 		{
-			report.Add( "D18", one, "an assertion that changes a value" );
+			report.Add( "D18 a function of {count} statements with no assertion", function, statements );
 		}
 	}
 
-	private static bool IsAssertion( InvocationExpressionSyntax node )
+	private static bool IsAssertion( SyntaxNode node )
 	{
-		return node.Expression is MemberAccessExpressionSyntax { Expression: var owner }
-			&& owner.ToString().Split( '.' )[^1] is "Assert" or "Debug"
-				&& !node.ToString().StartsWith( "Debug.Write", StringComparison.Ordinal );
+		return node is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax call }
+			&& Calls.GetName( call.Expression ) is "Assert" or "Debug"
+			&& !call.Name.Identifier.Text.StartsWith( "Write", StringComparison.Ordinal );
+	}
+
+	private static bool IsAsserted( SyntaxNode node, SyntaxNode body )
+	{
+		for ( SyntaxNode? one = node; one is not null && one != body; one = one.Parent )
+		{
+			if ( one is ArgumentListSyntax { Parent: SyntaxNode call } && IsAssertion( call ) )
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static bool IsChange( SyntaxNode node )

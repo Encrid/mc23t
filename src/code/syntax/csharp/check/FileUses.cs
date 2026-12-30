@@ -8,15 +8,12 @@
 	FileUses lists which file uses which, and which one uses which library of the
 	outside. The tools layers and outside_libraries read it.
 
-	GetTypes  A file can hold a value of a type and never write its name, for
-	          example the result of a call.
+	Read  A file can hold a value of a type and never write its name, for example
+	      the result of a call. A comment uses nothing.
 
 ===============================================================================
 */
 
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -24,32 +21,46 @@ namespace Syntax;
 
 public static class FileUses
 {
-	public static void Read( SyntaxNode root, Report report, Answer answer )
+	public static void Read( SyntaxNode node, Report report )
 	{
-		string path = report.Model.SyntaxTree.FilePath;
-		INamedTypeSymbol[] types = [.. root.DescendantNodes().OfType<ExpressionSyntax>()
-			.SelectMany( one => GetTypes( one, report.Model ) )];
-		HashSet<string> files = [.. types.Select( one => one.Locations.FirstOrDefault()?.SourceTree?.FilePath )
-			.OfType<string>()];
-		HashSet<string> libraries = [.. types.Where( one => Outside.Has( one, report.Request ) )
-			.Where( one => !Outside.IsPlain( one ) ).Select( one => one.ContainingAssembly.Name )];
-
-		answer.Uses.AddRange( files.Where( one => one != path ).Select( one => new Use( path, one ) ) );
-		Debug.Assert( answer.Uses.TrueForAll( one => one.Path == path ), "each file has an answer of its own" );
-		answer.Outside.AddRange( libraries.Select( one => new Use( path, one ) ) );
-	}
-
-	private static List<INamedTypeSymbol> GetTypes( ExpressionSyntax node, SemanticModel model )
-	{
+		if ( node is not ExpressionSyntax || node.IsPartOfStructuredTrivia() )
+		{
+			return;
+		}
 		if ( node is SimpleNameSyntax )
 		{
-			ISymbol? symbol = model.GetSymbolInfo( node ).Symbol;
-
-			return (symbol as INamedTypeSymbol ?? symbol?.ContainingType) is INamedTypeSymbol one ? [one] : [];
+			AddName( report.Model.GetSymbolInfo( node ).Symbol, report );
+			return;
 		}
+		AddParts( report.Model.GetTypeInfo( node ).Type, report );
+		AddParts( report.Model.GetTypeInfo( node ).ConvertedType, report );
+	}
 
-		TypeInfo info = model.GetTypeInfo( node );
+	private static void AddName( ISymbol? symbol, Report report )
+	{
+		Add( symbol as INamedTypeSymbol ?? symbol?.ContainingType, report );
+	}
 
-		return [.. Outside.GetParts( info.Type ), .. Outside.GetParts( info.ConvertedType )];
+	private static void AddParts( ITypeSymbol? type, Report report )
+	{
+		report.Job.Types.Read( type );
+		foreach ( INamedTypeSymbol one in report.Job.Types.Found )
+		{
+			Add( one, report );
+		}
+	}
+
+	private static void Add( INamedTypeSymbol? type, Report report )
+	{
+		string path = Places.GetPath( type );
+
+		if ( path.Length > 0 && path != report.Path )
+		{
+			Answer.Add( report.Answer.Uses, new Use( report.Path, path ) );
+		}
+		if ( type is not null && Outside.Has( type, report.Request ) && !report.Job.Types.IsPlain( type ) )
+		{
+			Answer.Add( report.Answer.Outside, new Use( report.Path, type.ContainingAssembly.Name ) );
+		}
 	}
 }

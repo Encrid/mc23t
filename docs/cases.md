@@ -208,7 +208,7 @@ rows = [
 
 - Before an answer, the program writes `row <n>:`, with the number of the line from 1. After it, `row <n> done`. Then it flushes its output.
 - `src/code/testing/runtime/c/rows.h` does that for a program in C that takes arguments.
-- In C#, `return Rows.Run( words => words.Length );` does the same, with `using Toolchain;`.
+- In C#, an object `Rows` of the namespace `Toolchain` does the same. The program has the loop: `while ( rows.Read() )`. `rows[0]` is the first word as a range of letters, and `rows.Status` is the answer.
 - The program ends when its input ends. An answer with no end line is no answer, so a crash cannot look like a good row.
 - `false` of a row can be a list of inputs. Each one must fail.
 - A row claims only what its answer can show. The claims of the table are for the whole run.

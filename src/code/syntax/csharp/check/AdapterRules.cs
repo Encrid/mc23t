@@ -21,7 +21,6 @@
 */
 
 using System.Diagnostics;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -30,6 +29,8 @@ namespace Syntax;
 
 public static class AdapterRules
 {
+	private const string Start = "adapter '{name}' starts with more than constants and its own parameters";
+
 	public static void Read( SyntaxNode node, Report report )
 	{
 		ISymbol? symbol = Places.IsFunction( node ) ? report.Model.GetDeclaredSymbol( node ) : null;
@@ -40,38 +41,120 @@ public static class AdapterRules
 		}
 		if ( !IsDemanded( (symbol as IMethodSymbol)?.AssociatedSymbol ?? symbol, report ) )
 		{
-			report.Add( "adapter", node, $"the library does not demand '{Places.GetName( node )}'" );
+			report.Add( "adapter the library does not demand '{name}'", node, Places.GetName( node ) );
 		}
 		if ( Places.GetBody( node ) is SyntaxNode body && !IsEmpty( node, body, report ) )
 		{
-			report.Add( "adapter", node, $"'{Places.GetName( node )}' does more than calls" );
+			report.Add( "adapter '{name}' does more than calls", node, Places.GetName( node ) );
 		}
 	}
 
 	public static void ReadType( TypeDeclarationSyntax node, INamedTypeSymbol type, Report report )
 	{
-		ILookup<bool, IFieldSymbol> fields = type.GetMembers().OfType<IFieldSymbol>().Where( one => !one.IsStatic )
-			.ToLookup( one => IsMarked( one, report ) );
+		int plain = 0;
 
 		if ( Kinds.Find( type, report ) != Kind.Derived )
 		{
 			return;
 		}
 		Debug.Assert( type.BaseType is not null, "such a class has a base" );
-		if ( fields[false].Count() > 1 || !fields[false].All( one => IsContext( one.Type, report ) ) )
+		foreach ( ISymbol member in type.GetMembers() )
 		{
-			report.Add( "adapter", node, $"'{type.Name}' has a field with no mark that is not its 1 context" );
+			if ( member is IFieldSymbol { IsStatic: false } field )
+			{
+				plain += IsMarked( field, report ) ? 0 : 1;
+				ReadField( node, field, report );
+			}
 		}
-		if ( fields[false].Select( GetStart ).Any( one => one is not null && !IsGiven( one, report ) )
-			|| (node.BaseList?.Types.OfType<PrimaryConstructorBaseTypeSyntax>()
-				.Any( one => !AreStarts( one.ArgumentList, report ) ) ?? false) )
+		if ( plain > 1 )
 		{
-			report.Add( "adapter", node, $"'{type.Name}' starts with more than constants and its own parameters" );
+			report.Add( "adapter '{name}' has more than 1 field with no mark, and 1 context is the most", node,
+				type.Name );
 		}
-		if ( fields[true].Any( one => GetStart( one ) is not null ) )
+		foreach ( BaseTypeSyntax one in node.BaseList?.Types ?? default )
 		{
-			report.Add( "adapter", node, $"'{type.Name}' has a marked field with a value: its constructor gives it" );
+			if ( one is PrimaryConstructorBaseTypeSyntax made && !AreStarts( made.ArgumentList, report ) )
+			{
+				report.Add( Start, node, type.Name );
+			}
 		}
+	}
+
+	private static void ReadField( TypeDeclarationSyntax node, IFieldSymbol field, Report report )
+	{
+		ExpressionSyntax? start = GetStart( field );
+		bool isMarked = IsMarked( field, report );
+
+		Debug.Assert( !field.IsStatic, "a static value belongs to no object" );
+		if ( !isMarked && !IsContext( field.Type, report ) )
+		{
+			report.Add( "adapter '{name}' has no mark of the library, and is no context", node, field.Name );
+		}
+		if ( !isMarked && start is not null && !IsGiven( start, report ) )
+		{
+			report.Add( Start, node, field.ContainingType.Name );
+		}
+		if ( isMarked && start is not null )
+		{
+			report.Add( "adapter '{name}' has a mark and a value: the constructor gives the value", node, field.Name );
+		}
+	}
+
+	private static bool IsEmpty( SyntaxNode node, SyntaxNode body, Report report )
+	{
+		Debug.Assert( Places.GetBody( node ) == body, "the body is of this function" );
+		if ( node is ConstructorDeclarationSyntax maker && maker.Initializer is ConstructorInitializerSyntax first
+			&& !AreStarts( first.ArgumentList, report ) )
+		{
+			return false;
+		}
+		if ( body is ArrowExpressionClauseSyntax { Expression: ExpressionSyntax value } )
+		{
+			return IsConstant( value, report ) || IsLineEmpty( node, value, report );
+		}
+		foreach ( StatementSyntax line in ((BlockSyntax)body).Statements )
+		{
+			if ( !IsLineEmpty( node, GetValue( line ), report ) && !IsConstantOnly( (BlockSyntax)body, report ) )
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static bool IsConstantOnly( BlockSyntax body, Report report )
+	{
+		return body.Statements.Count == 1 && GetValue( body.Statements[0] ) is ExpressionSyntax value
+			&& IsConstant( value, report );
+	}
+
+	private static bool IsLineEmpty( SyntaxNode node, SyntaxNode? line, Report report )
+	{
+		if ( line is not InvocationExpressionSyntax || node is ConstructorDeclarationSyntax )
+		{
+			return node is ConstructorDeclarationSyntax && IsStart( line, report );
+		}
+		report.Job.Parts.Start( line );
+		while ( report.Job.Parts.TryNext( out SyntaxNode? one ) )
+		{
+			if ( !IsPlain( one ) )
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static bool AreStarts( ArgumentListSyntax list, Report report )
+	{
+		foreach ( ArgumentSyntax one in list.Arguments )
+		{
+			if ( !IsGiven( one.Expression, report ) )
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static bool IsMarked( IFieldSymbol field, Report report )
@@ -100,7 +183,7 @@ public static class AdapterRules
 
 	private static ExpressionSyntax? GetStart( IFieldSymbol field )
 	{
-		return (field.AssociatedSymbol ?? field).DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() switch
+		return Places.GetSyntax( field.AssociatedSymbol ?? field ) switch
 		{
 			VariableDeclaratorSyntax one => one.Initializer?.Value,
 			PropertyDeclarationSyntax one => one.Initializer?.Value,
@@ -108,21 +191,7 @@ public static class AdapterRules
 		};
 	}
 
-	private static bool IsEmpty( SyntaxNode node, SyntaxNode body, Report report )
-	{
-		SyntaxNode?[] lines = body is BlockSyntax block ? [.. block.Statements.Select( GetValue )]
-			: [((ArrowExpressionClauseSyntax)body).Expression];
-
-		if ( node is ConstructorDeclarationSyntax maker )
-		{
-			return lines.All( one => IsStart( one, report ) )
-				&& (maker.Initializer is null || AreStarts( maker.Initializer.ArgumentList, report ));
-		}
-		return (lines.Length == 1 && lines[0] is ExpressionSyntax value && IsConstant( value, report ))
-			|| lines.All( one => one is InvocationExpressionSyntax && one.DescendantNodesAndSelf().All( IsPlain ) );
-	}
-
-	private static SyntaxNode? GetValue( StatementSyntax line )
+	private static ExpressionSyntax? GetValue( StatementSyntax line )
 	{
 		return line switch
 		{
@@ -148,11 +217,6 @@ public static class AdapterRules
 				&& Outside.Has( type, report.Request ),
 			_ => false,
 		};
-	}
-
-	private static bool AreStarts( ArgumentListSyntax list, Report report )
-	{
-		return list.Arguments.All( one => IsGiven( one.Expression, report ) );
 	}
 
 	private static bool IsGiven( ExpressionSyntax node, Report report )

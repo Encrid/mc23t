@@ -5,7 +5,7 @@
 /*
 ===============================================================================
 
-	Copier walks through a file, and gives each node to Marks.
+	Copier goes through each part of a file. Marks changes what a test counts.
 
 ===============================================================================
 */
@@ -15,10 +15,12 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace Syntax;
 
-public sealed class Copier( Numbered file ) : CSharpSyntaxRewriter
+public sealed class Copier( Draft draft ) : CSharpSyntaxWalker
 {
-	public override SyntaxNode? Visit( SyntaxNode? node )
+	public override void Visit( SyntaxNode? node )
 	{
-		return Marks.Change( node, base.Visit( node ), file );
+		Marks.Open( node, draft );
+		base.Visit( node );
+		Marks.Close( node, draft );
 	}
 }

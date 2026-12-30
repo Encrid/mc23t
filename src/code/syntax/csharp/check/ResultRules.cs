@@ -28,11 +28,11 @@ public static class ResultRules
 	{
 		if ( IsDiscard( node, report ) )
 		{
-			report.Add( "results", node, "'_ =' drops a result: use it, or give nothing" );
+			report.Add( "results '_ =' drops a result: use it, or give nothing", node );
 		}
 		if ( IsLost( node, report ) )
 		{
-			report.Add( "results", node, "'=>' drops the result of its call: use it, or give nothing" );
+			report.Add( "results '=>' drops the result of its call: use it, or give nothing", node );
 		}
 	}
 

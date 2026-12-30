@@ -5,102 +5,157 @@
 /*
 ===============================================================================
 
-	Graph finds a function that calls itself, also through others.
+	Graph is the calls between the functions. 1 table has the functions, and 1 has
+	the calls. The numbers in them are places in these tables.
 
-	Trim  Removes what is in no circle. Few functions are left, so the walk from
-	      each of them costs little.
+	Graph    It takes memory.
+	Calls    The first call of a function. Next leads to the one after it.
+	Callers  The first call of the function by others. NextCaller leads on. A
+	         call from the start value of a field has no function.
+	Spread   A function that calls one which takes memory takes memory too.
+	IsRound  A function calls itself, also through others.
 
 ===============================================================================
 */
 
-using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Diagnostics;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Syntax;
 
-public readonly record struct Routine( SyntaxNode Node, HashSet<ISymbol> Calls );
-
-public static class Graph
+public readonly record struct Routine( ISymbol Symbol, SyntaxNode Node )
 {
-	public static void Read( Dictionary<SyntaxTree, SemanticModel> models, Request request, Answer answer )
-	{
-		Dictionary<ISymbol, Routine> functions = [with( SymbolEqualityComparer.Default )];
+	public int Calls { get; init; } = Graph.None;
+	public int Callers { get; init; } = Graph.None;
+	public bool IsTaker { get; init; }
+}
 
-		foreach ( (SyntaxTree tree, SemanticModel model) in models )
+public readonly record struct Edge( int To, SyntaxNode Node )
+{
+	public int Next { get; init; } = Graph.None;
+	public int NextCaller { get; init; } = Graph.None;
+}
+
+public sealed class Graph
+{
+	public const int None = -1;
+
+	private readonly Dictionary<ISymbol, int> _places = [with( SymbolEqualityComparer.Default )];
+	private readonly HashSet<int> _found = [];
+	private readonly Stack<int> _left = [];
+
+	public List<Routine> Routines { get; } = [];
+	public List<Edge> Edges { get; } = [];
+
+	public int Find( ISymbol? symbol )
+	{
+		return symbol is not null && _places.TryGetValue( symbol.OriginalDefinition, out int at ) ? at : None;
+	}
+
+	public void Add( ISymbol? symbol, SyntaxNode node )
+	{
+		if ( symbol is not null && _places.TryAdd( symbol, Routines.Count ) )
 		{
-			Collect( tree.GetRoot(), model, functions );
-		}
-		foreach ( (ISymbol symbol, Routine one) in Trim( functions ).Where( pair
-			=> Reach( [pair.Key], functions, _ => true ).Contains( pair.Key ) ) )
-		{
-			new Report( models[one.Node.SyntaxTree], request, answer ).Add( "recursion", one.Node,
-				$"'{symbol.Name}' calls itself, directly or through other functions" );
+			Routines.Add( new Routine( symbol, node ) );
 		}
 	}
 
-	private static Dictionary<ISymbol, Routine> Trim( Dictionary<ISymbol, Routine> functions )
+	public void AddCall( ISymbol? from, ISymbol? to, SyntaxNode node )
 	{
-		Dictionary<ISymbol, Routine> left = new( functions, SymbolEqualityComparer.Default );
-		int before = 0;
+		int called = Find( to );
+		int caller = Find( from );
 
-		while ( before != left.Count )
+		if ( called == None )
 		{
-			before = left.Count;
-			left = new( left.Where( pair => pair.Value.Calls.Any( left.ContainsKey ) ),
-				SymbolEqualityComparer.Default );
+			return;
 		}
-		return left;
-	}
-
-	public static void Collect( SyntaxNode root, SemanticModel model, Dictionary<ISymbol, Routine> functions )
-	{
-		foreach ( SyntaxNode node in root.DescendantNodes().Where( one => Places.GetBody( one ) is not null ) )
+		Debug.Assert( caller < Routines.Count, "the table has the function" );
+		Edges.Add( new Edge( called, node )
 		{
-			ISymbol? symbol = node is AccessorDeclarationSyntax
-				? model.GetDeclaredSymbol( node.Parent!.Parent! ) : model.GetDeclaredSymbol( node );
-
-			if ( symbol is null )
-			{
-				continue;
-			}
-			if ( functions.TryGetValue( symbol, out Routine known ) )
-			{
-				known.Calls.UnionWith( GetCalls( node, model ) );
-			}
-			else
-			{
-				functions[symbol] = new Routine( node, GetCalls( node, model ) );
-			}
+			Next = caller == None ? None : Routines[caller].Calls,
+			NextCaller = Routines[called].Callers,
+		} );
+		Routines[called] = Routines[called] with { Callers = Edges.Count - 1 };
+		if ( caller != None )
+		{
+			Routines[caller] = Routines[caller] with { Calls = Edges.Count - 1 };
 		}
 	}
 
-	private static HashSet<ISymbol> GetCalls( SyntaxNode node, SemanticModel model )
+	public void Mark( ISymbol? symbol )
 	{
-		IEnumerable<ISymbol> called = Places.GetBody( node )!.DescendantNodes()
-			.Where( one => one is SimpleNameSyntax or BaseObjectCreationExpressionSyntax )
-			.Select( one => model.GetSymbolInfo( one ).Symbol ).OfType<ISymbol>()
-			.Where( one => one is IMethodSymbol or IPropertySymbol ).Select( one => one.OriginalDefinition );
+		int at = Find( symbol );
 
-		return new HashSet<ISymbol>( called, SymbolEqualityComparer.Default );
+		if ( at != None )
+		{
+			Routines[at] = Routines[at] with { IsTaker = true };
+		}
 	}
 
-	public static HashSet<ISymbol> Reach( IEnumerable<ISymbol> first, Dictionary<ISymbol, Routine> functions,
-		Func<ISymbol, bool> passes )
+	public bool IsTaker( ISymbol? symbol )
 	{
-		HashSet<ISymbol> found = [with( SymbolEqualityComparer.Default )];
-		List<ISymbol> waiting = [.. first];
+		int at = Find( symbol );
 
-		for ( int at = 0; at < waiting.Count; at++ )
+		return at != None && Routines[at].IsTaker;
+	}
+
+	public void Spread()
+	{
+		bool isLeft = true;
+
+		while ( isLeft )
 		{
-			if ( passes( waiting[at] ) && functions.TryGetValue( waiting[at], out Routine known ) )
+			isLeft = SpreadOnce();
+		}
+	}
+
+	private bool SpreadOnce()
+	{
+		bool isFound = false;
+
+		for ( int at = 0; at < Routines.Count; at++ )
+		{
+			if ( !Routines[at].IsTaker && CallsTaker( at ) )
 			{
-				waiting.AddRange( known.Calls.Where( found.Add ) );
+				Routines[at] = Routines[at] with { IsTaker = true };
+				isFound = true;
 			}
 		}
-		return found;
+		return isFound;
+	}
+
+	private bool CallsTaker( int routine )
+	{
+		for ( int at = Routines[routine].Calls; at != None; at = Edges[at].Next )
+		{
+			if ( Routines[Edges[at].To].IsTaker )
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public bool IsRound( int routine )
+	{
+		_found.Clear();
+		_left.Push( routine );
+		while ( _left.TryPop( out int one ) )
+		{
+			PushCalls( one );
+		}
+		return _found.Contains( routine );
+	}
+
+	private void PushCalls( int routine )
+	{
+		for ( int at = Routines[routine].Calls; at != None; at = Edges[at].Next )
+		{
+			if ( _found.Add( Edges[at].To ) )
+			{
+				_left.Push( Edges[at].To );
+			}
+		}
 	}
 }

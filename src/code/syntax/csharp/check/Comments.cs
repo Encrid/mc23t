@@ -7,10 +7,13 @@
 
 	Comments finds each comment under the header of a file: AV2310.
 
+	GetEndOfHeader  The header is the notice of the license, which has 3 lines at
+	                most, and the first block after it.
+
 ===============================================================================
 */
 
-using System.Linq;
+using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -18,30 +21,62 @@ namespace Syntax;
 
 public static class Comments
 {
-	public static void Read( SyntaxTree tree, Answer answer )
+	private const int Notice = 3;
+
+	public static void Read( Report report )
 	{
-		SyntaxNode root = tree.GetRoot();
+		SyntaxNode root = report.Model.SyntaxTree.GetRoot();
 		int end = GetEndOfHeader( root.GetLeadingTrivia() );
 
-		foreach ( SyntaxTrivia one in root.DescendantTrivia().Where( one => one.SpanStart >= end && IsComment( one ) ) )
+		report.Job.Parts.Start( root );
+		while ( report.Job.Parts.TryNext( out SyntaxNode? node ) )
 		{
-			int line = tree.GetLineSpan( one.Span ).StartLinePosition.Line + 1;
+			ReadTokens( node, end, report );
+		}
+	}
 
-			answer.Faults.Add( new Fault( tree.FilePath, line )
+	private static void ReadTokens( SyntaxNode node, int end, Report report )
+	{
+		foreach ( SyntaxNodeOrToken one in node.ChildNodesAndTokens() )
+		{
+			if ( one.IsToken )
 			{
-				Rule = "AV2310",
-				What = "a comment in the code",
-			} );
+				ReadList( one.AsToken().LeadingTrivia, end, report );
+				ReadList( one.AsToken().TrailingTrivia, end, report );
+			}
+		}
+	}
+
+	private static void ReadList( SyntaxTriviaList list, int end, Report report )
+	{
+		foreach ( SyntaxTrivia one in list )
+		{
+			if ( one.SpanStart >= end && IsComment( one ) )
+			{
+				report.AddAt( "AV2310 a comment in the code", one.Span );
+			}
 		}
 	}
 
 	private static int GetEndOfHeader( SyntaxTriviaList first )
 	{
-		SyntaxTrivia block = first.FirstOrDefault( one => one.IsKind( SyntaxKind.MultiLineCommentTrivia ) );
-		SyntaxTrivia notice = first.Where( one => one.IsKind( SyntaxKind.SingleLineCommentTrivia ) )
-			.Take( 3 ).LastOrDefault();
+		int end = 0;
+		int lines = 0;
 
-		return int.Max( block.Span.End, notice.Span.End );
+		foreach ( SyntaxTrivia one in first )
+		{
+			if ( one.IsKind( SyntaxKind.MultiLineCommentTrivia ) )
+			{
+				return one.Span.End;
+			}
+			if ( one.IsKind( SyntaxKind.SingleLineCommentTrivia ) && lines < Notice )
+			{
+				lines++;
+				end = one.Span.End;
+			}
+		}
+		Debug.Assert( lines <= Notice, "the notice has an end" );
+		return end;
 	}
 
 	private static bool IsComment( SyntaxTrivia one )

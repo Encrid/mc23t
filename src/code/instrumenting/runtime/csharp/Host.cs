@@ -10,6 +10,10 @@
 	It finds the libraries of [csharp] references, connects the probe of a changed
 	copy, and writes what the probe counted when the program ends.
 
+	Host           It takes memory.
+	ReadLibraries  The build writes a file with the path of each library. It
+	               takes memory.
+
 ===============================================================================
 */
 
@@ -17,7 +21,6 @@ using System;
 using System.Collections;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
@@ -29,6 +32,12 @@ public static class Host
 	public static readonly Plan Plan = new();
 	private static readonly Counts Counts = new();
 	private static readonly Outcomes Outcomes = new();
+	private static readonly string List = Environment.GetEnvironmentVariable( "C23_LIBRARIES" ) ?? "";
+	private static readonly string[] Libraries = ReadLibraries();
+	private static readonly Func<string, string, bool, bool> Asked = Plan.IsRefused;
+	private static readonly Action<string, int, object?> Taken = Counts.Take;
+	private static readonly Action<object?> Given = Counts.Give;
+	private static readonly Action<string, int, int> Counted = Counts.Add;
 
 	[ModuleInitializer]
 	public static void Start()
@@ -46,13 +55,23 @@ public static class Host
 		Counts.Keep();
 	}
 
+	private static string[] ReadLibraries()
+	{
+		return List.Length == 0 ? [] : File.ReadAllLines( List );
+	}
+
 	private static Assembly? FindLibrary( AssemblyLoadContext context, AssemblyName name )
 	{
-		string folders = Environment.GetEnvironmentVariable( "C23_LIBRARIES" ) ?? "";
-		string? path = folders.Split( Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries )
-			.Select( folder => Path.Combine( folder, name.Name + ".dll" ) ).FirstOrDefault( File.Exists );
+		foreach ( string one in Libraries )
+		{
+			ReadOnlySpan<char> file = Path.GetFileNameWithoutExtension( one.AsSpan() );
 
-		return path is null ? null : context.LoadFromAssemblyPath( Path.GetFullPath( path ) );
+			if ( file.Equals( name.Name, StringComparison.OrdinalIgnoreCase ) )
+			{
+				return context.LoadFromAssemblyPath( one );
+			}
+		}
+		return null;
 	}
 
 	private static void Attach( Assembly assembly )
@@ -64,12 +83,12 @@ public static class Host
 			return;
 		}
 		Debug.Assert( probe.GetField( "Hits" ) is not null, "the copy has its own probe" );
-		Link( probe, "Asked", new Func<string, string, bool, bool>( Plan.IsRefused ) );
-		Link( probe, "Taken", new Action<string, int, object?>( Counts.Take ) );
-		Link( probe, "Given", new Action<object?>( Counts.Give ) );
-		Link( probe, "Counted", new Action<string, int, int>( Counts.Add ) );
+		Link( probe, "Asked", Asked );
+		Link( probe, "Taken", Taken );
+		Link( probe, "Given", Given );
+		Link( probe, "Counted", Counted );
 		Counts.Open( (int)probe.GetField( "Slots" )!.GetRawConstantValue()! );
-		Plan.Open( (string)probe.GetField( "Keys" )!.GetRawConstantValue()! );
+		Plan.Open( (string[])probe.GetField( "Keys" )!.GetValue( null )! );
 		Outcomes.Watch( (byte[])probe.GetField( "Hits" )!.GetValue( null )! );
 	}
 

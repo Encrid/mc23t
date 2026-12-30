@@ -54,9 +54,8 @@ def prepared(args, here=False):
     if getattr(args, 'sanitize', False):
         values['clang'] = sanitizer(config, home, target)
     values.update(fetch.language_values(config, values))
-    if values.get('libraries'):
-        folders = dict.fromkeys(os.path.dirname(one) for one in values['libraries'])
-        os.environ['C23_LIBRARIES'] = os.pathsep.join(folders)
+    if values.get('libraries_file'):
+        os.environ['C23_LIBRARIES'] = values['libraries_file']
     check_parts(config)
     values['paths'] = path_defines(config)
     return (parts_config(config, needed(config, args.part)) if args.part else config), values

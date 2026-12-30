@@ -14,8 +14,16 @@
 using System;
 using Toolchain;
 
-return Rows.Run( words =>
+Rows rows = new();
+
+while ( rows.Read() )
 {
-	Console.WriteLine( string.Join( ' ', words ) );
-	return words.Length;
-} );
+	for ( int at = 0; at < rows.Count; at++ )
+	{
+		Console.Out.Write( at == 0 ? "" : " " );
+		Console.Out.Write( rows[at] );
+	}
+	Console.WriteLine();
+	rows.Status = rows.Count;
+}
+return 0;

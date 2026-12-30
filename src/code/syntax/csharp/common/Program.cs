@@ -5,23 +5,18 @@
 /*
 ===============================================================================
 
-	Program reads the request, compiles the files in memory, and runs what the
-	request asks for.
+	Program reads C# with the compiler of others. A tool gives the request at
+	its input, and gets the answer at its output.
 
-	FindErrors  A name that the compiler does not know has no type. Then no rule
-	            can judge it, and the fault passes in silence.
-	Read        Each file has an answer of its own, so more files at the same time
-	            give the same bytes.
+	Main    A check reads all files together too, after each one by itself.
+	Follow  It takes memory.
 
 ===============================================================================
 */
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -30,80 +25,52 @@ namespace Syntax;
 
 public static class Program
 {
+	private const int Shown = 5;
+
 	public static int Main()
 	{
 		JsonSerializerOptions form = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 		using Stream input = Console.OpenStandardInput();
 		using Stream output = Console.OpenStandardOutput();
 		Request request = JsonSerializer.Deserialize<Request>( input, form )!;
-		CSharpCompilation whole = Compile( request );
-		string errors = request.Mode == "comments" ? "" : FindErrors( whole );
+		CSharpCompilation whole = new Sources( request ).Compile();
+		Readers readers = new( whole, request );
 
-		Debug.Assert( request.Written.TrueForAll( request.Files.Contains ), "a file that is not compiled is not read" );
-		if ( errors.Length > 0 )
+		Debug.Assert( request.Written.IsSubsetOf( request.Files ), "a file that is not compiled is not read" );
+		if ( request.Mode != "comments" && HasErrors( whole ) )
 		{
-			Console.Error.WriteLine( errors );
 			return 1;
 		}
-		JsonSerializer.Serialize( output, ReadAll( whole, request ), form );
+		readers.ReadAll();
+		if ( request.Mode == "check" )
+		{
+			Follow( whole, request, readers.Answer );
+		}
+		JsonSerializer.Serialize( output, readers.Answer, form );
 		return 0;
 	}
 
-	private static Answer ReadAll( CSharpCompilation whole, Request request )
+	private static void Follow( CSharpCompilation whole, Request request, Answer answer )
 	{
-		Dictionary<SyntaxTree, SemanticModel> models = whole.SyntaxTrees
-			.ToDictionary( tree => tree, tree => whole.GetSemanticModel( tree ) );
-		Answer answer = new();
+		using Layouts layouts = new( whole, request );
+		Code code = new( whole, request );
 
-		foreach ( Answer one in whole.SyntaxTrees.Where( tree => request.Written.Contains( tree.FilePath ) )
-			.AsParallel().AsOrdered().WithDegreeOfParallelism( request.Jobs )
-			.Select( tree => Read( models[tree], request ) ) )
-		{
-			answer.Join( one );
-		}
-		if ( request.Mode == "check" )
-		{
-			Graph.Read( models, request, answer );
-		}
-		return answer;
+		new DataReader( code, layouts ).Read();
+		answer.Join( code.Answer );
 	}
 
-	private static Answer Read( SemanticModel model, Request request )
+	private static bool HasErrors( CSharpCompilation whole )
 	{
-		Answer answer = new();
+		int count = 0;
 
-		if ( request.Mode == "comments" )
+		foreach ( Diagnostic one in whole.GetDeclarationDiagnostics() )
 		{
-			Comments.Read( model.SyntaxTree, answer );
+			if ( one.Severity == DiagnosticSeverity.Error && count < Shown )
+			{
+				count++;
+				Console.Error.WriteLine( one );
+			}
 		}
-		else if ( request.Mode == "copy" )
-		{
-			Copy.Write( model, request, answer );
-		}
-		else
-		{
-			Check.Read( model, request, answer );
-		}
-		return answer;
-	}
-
-	private static string FindErrors( CSharpCompilation whole )
-	{
-		return string.Join( '\n', whole.GetDeclarationDiagnostics()
-			.Where( one => one.Severity == DiagnosticSeverity.Error ).Take( 5 )
-			.Select( one => one.ToString() ) );
-	}
-
-	private static CSharpCompilation Compile( Request request )
-	{
-		CSharpParseOptions form = new( LanguageVersion.CSharp15, preprocessorSymbols: ["DEBUG"] );
-		OutputKind kind = request.Program ? OutputKind.ConsoleApplication : OutputKind.DynamicallyLinkedLibrary;
-
-		return CSharpCompilation.Create( "code",
-			request.Files.Select( path => CSharpSyntaxTree.ParseText(
-				File.ReadAllText( Path.Combine( request.Root, path ) ), form, path, Encoding.UTF8 ) ),
-			request.References.Select( path => MetadataReference.CreateFromFile( path ) ),
-			new CSharpCompilationOptions( kind, allowUnsafe: true,
-				metadataImportOptions: MetadataImportOptions.All ) );
+		return count > 0;
 	}
 }

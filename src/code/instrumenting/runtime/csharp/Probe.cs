@@ -10,9 +10,10 @@
 	It is a part of each program and library there, so it holds only bytes and
 	functions. Host adds the functions. Without a test program, it does nothing.
 
+	Probe              It takes memory.
 	Hits, Slots, Keys  changed_copy.py writes their real values into the copy.
-	Refuse             Counts the call. RefuseSame asks for the same call again.
-
+	Refuse             Counts the call. RefuseSame asks for the same call
+	                   again.
 
 ===============================================================================
 */
@@ -26,7 +27,7 @@ internal static class Probe
 {
 	public static readonly byte[] Hits = new byte[1];
 	public const int Slots = 1;
-	public const string Keys = "";
+	public static readonly string[] Keys = [];
 	public static readonly List<Func<string, string, bool, bool>> Asked = [];
 	public static readonly List<Action<string, int, object?>> Taken = [];
 	public static readonly List<Action<object?>> Given = [];
@@ -46,15 +47,27 @@ internal static class Probe
 
 	public static bool Refuse( string call, string key )
 	{
-		return Asked.Exists( one => one( call, key, true ) );
+		return Ask( call, key, true );
 	}
 
 	public static bool RefuseSame( string call, string key )
 	{
-		return Asked.Exists( one => one( call, key, false ) );
+		return Ask( call, key, false );
 	}
 
-	public static T Take<T>( string path, int kind, T value )
+	private static bool Ask( string call, string key, bool isNew )
+	{
+		foreach ( Func<string, string, bool, bool> one in Asked )
+		{
+			if ( one( call, key, isNew ) )
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static T Take<T>( string path, int kind, T value ) where T : class?
 	{
 		foreach ( Action<string, int, object?> one in Taken )
 		{
@@ -63,7 +76,7 @@ internal static class Probe
 		return value;
 	}
 
-	public static T Give<T>( string path, int kind, T value )
+	public static T Give<T>( string path, int kind, T value ) where T : class?
 	{
 		Count( path, kind, 0 );
 		foreach ( Action<object?> one in Given )

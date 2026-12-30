@@ -12,6 +12,7 @@ FORMS       The comment of [languages] decides: C++ has the one of C.
 LEADS       The characters before the text of each line.
 header_of   Gives the lines of the header, with an empty line for each line
             above it, and the text of the code below it. None: no header.
+rows_with   The names of the rows of a header whose text has these words.
 document_of Gives the header as the lines of a document. A row of a name
             becomes an item of a list, and an example becomes empty lines.
 """
@@ -49,6 +50,14 @@ def document_of(lines):
         row = ROW.match(line)
         found.append('' if example else '- ' + line[row.end():] if row else line)
     return found
+
+
+def rows_with(path, text, words):
+    found = header_of(path, text.replace('\r\n', '\n'))
+    lines = found[0] if found else []
+    rows = [*named_rows(lines), (len(lines) + 1, '')]
+    return {name for (start, names), (end, _) in zip(rows, rows[1:])
+            if words in ' '.join(' '.join(lines[start - 1:end - 1]).split()) for name in names.split(', ')}
 
 
 def named_rows(lines):

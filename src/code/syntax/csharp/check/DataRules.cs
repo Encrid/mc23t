@@ -5,12 +5,12 @@
 /*
 ===============================================================================
 
-	DataRules checks D2 and D11 on the rows of data.
+	DataRules checks D2 on the structures that hold the data of a row. TableRules
+	checks what is true for each row of each table.
 
 ===============================================================================
 */
 
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -20,18 +20,24 @@ public static class DataRules
 {
 	public static bool IsRow( ITypeSymbol? type )
 	{
-		return type is { TypeKind: TypeKind.Struct, IsRecord: false } && type.Locations.Any( one => one.IsInSource );
+		return type is { TypeKind: TypeKind.Struct, IsRecord: false } && Places.IsOurs( type );
 	}
 
 	public static void Read( TypeDeclarationSyntax node, INamedTypeSymbol type, Report report )
 	{
-		foreach ( MemberDeclarationSyntax member in node.Members.Where( one => one is not FieldDeclarationSyntax ) )
+		foreach ( MemberDeclarationSyntax member in node.Members )
 		{
-			report.Add( "D2", member, "a data struct holds only fields" );
+			if ( member is not FieldDeclarationSyntax )
+			{
+				report.Add( "D2 a data struct holds only fields", member );
+			}
 		}
-		foreach ( IFieldSymbol field in type.GetMembers().OfType<IFieldSymbol>().Where( one => !one.IsConst ) )
+		foreach ( ISymbol member in type.GetMembers() )
 		{
-			CheckField( field, report );
+			if ( member is IFieldSymbol { IsConst: false } field )
+			{
+				CheckField( field, report );
+			}
 		}
 	}
 
@@ -41,15 +47,11 @@ public static class DataRules
 
 		if ( field.DeclaredAccessibility != Accessibility.Public )
 		{
-			report.Add( "D2", place, $"the field '{field.Name}' is not public" );
+			report.Add( "D2 the field '{name}' is not public", place, field.Name );
 		}
 		if ( !field.Type.IsUnmanagedType )
 		{
-			report.Add( "D2", place, $"the field '{field.Name}' holds a reference" );
-		}
-		if ( field.Type.SpecialType == SpecialType.System_Boolean )
-		{
-			report.Add( "D11", place, $"the field '{field.Name}' is a bool" );
+			report.Add( "D2 the field '{name}' holds a reference", place, field.Name );
 		}
 	}
 }

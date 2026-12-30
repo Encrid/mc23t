@@ -5,23 +5,30 @@
 /*
 ===============================================================================
 
-	Answer is what the program gives back.
+	Answer holds what the program found: 1 for each thread, and 1 for all.
 
-	Rows     The branches of a changed copy, or what a rule wants to tell a tool.
-	Uses     Which file uses which.
-	Outside  Which file uses which library of the outside.
+	Answer  It takes memory.
+	Fault   What is a fixed sentence and starts with the name of the rule. The
+	        tool puts Name and Count into it, so no fault makes a text.
+	Uses    A file and a different one. Outside has a file and a library, and
+	        Takers a file and a function of it that takes memory.
+	Add     Each one is there 1 time.
+	Text    All changed copies, one after the other. A row of Copies has the
+	        end of its copy. The text is made 1 time, for the output.
 
 ===============================================================================
 */
 
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Text.Json.Serialization;
 
 namespace Syntax;
 
-public readonly record struct Fault( string Path, int Line )
+public readonly record struct Fault( string Path, string What, int Line )
 {
-	public string Rule { get; init; } = "";
-	public string What { get; init; } = "";
+	public string Name { get; init; } = "";
+	public int Count { get; init; }
 }
 
 public readonly record struct Row( string Path, string Kind, int Line )
@@ -31,18 +38,42 @@ public readonly record struct Row( string Path, string Kind, int Line )
 
 public readonly record struct Use( string Path, string Other );
 
+public readonly record struct Copied( string Path, int End );
+
 public sealed class Answer
 {
 	public List<Fault> Faults { get; } = [];
 	public List<Row> Rows { get; } = [];
-	public List<Use> Uses { get; } = [];
-	public List<Use> Outside { get; } = [];
+	public List<Copied> Copies { get; } = [];
+	public HashSet<Use> Takers { get; } = [];
+	public HashSet<Use> Uses { get; } = [];
+	public HashSet<Use> Outside { get; } = [];
+	public string Text => Written.ToString();
+
+	[JsonIgnore]
+	public Page Written { get; } = new();
+
+	public static void Add<T>( HashSet<T> known, T one )
+	{
+		bool isNew = known.Add( one );
+
+		Debug.Assert( isNew || known.Contains( one ), "each one is there" );
+	}
 
 	public void Join( Answer other )
 	{
+		int before = Written.Length;
+
 		Faults.AddRange( other.Faults );
 		Rows.AddRange( other.Rows );
-		Uses.AddRange( other.Uses );
-		Outside.AddRange( other.Outside );
+		Uses.UnionWith( other.Uses );
+		Outside.UnionWith( other.Outside );
+		Takers.UnionWith( other.Takers );
+		Written.Join( other.Written );
+		Debug.Assert( Written.Length >= before, "the text only grows" );
+		foreach ( Copied one in other.Copies )
+		{
+			Copies.Add( one with { End = before + one.End } );
+		}
 	}
 }

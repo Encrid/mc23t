@@ -53,11 +53,11 @@ Check: `csharp_style`.
 
 ### D2 - The contents of a row
 
-A row holds only public fields. Each field is a number, a set of names, or a struct of such fields.
-It holds no function, no property, no constructor, no text, no array and no object. No code compares 2 rows.
+A row holds only public fields. It has no function, no property and no constructor. No code compares 2 rows.
+A field is no reference at all: `code.md`, *A row owns no memory*.
 
-Reason: a row with no reference is one block of memory. The collector does not read it, and a program can copy it as a block.
-Check: `csharp_style`.
+Reason: the collector does not read a row with no reference.
+Check: `csharp_style`. It takes the size of a row from .NET.
 
 This code obeys the rule:
 
@@ -82,12 +82,10 @@ public struct Decay
 
 ### D4 - The table
 
-A table owns the array of its rows, and the number of rows in use. The rows in use are always at the start of the array.
-The table makes its array one time, in the start value of the field. `Add` asserts that there is room.
+The array of the rows is the start value of a private field. `Add` asserts that there is room, or calls `Array.Resize` with 2 times the length.
 A reference to an object of a library is in a second array of the table, at the same index.
 
-Reason: a loop reads only used rows, one after the other, and `Add` takes no memory.
-Check: a person.
+Check: a person. `csharp_style` finds an array that grows by a number of rows.
 
 ```csharp
 public sealed class DecayTable
@@ -126,13 +124,9 @@ Check: a person.
 
 ### D6 - The reference to a row
 
-The identifier of a row is a type of its own: the index and the version of the place.
-The identifier of an object of a library is a type of its own, for example `FontId`.
-A table that gives identifiers adds 1 to the version when it removes a row, and compares the version when it reads one.
-Never keep an index alone, and never keep a `ref` or a `Span` after the function.
+The identifier of a row is a type of its own. So is the identifier of an object of a library, for example `FontId`.
+`code.md`, *A reference that is kept is an identifier*, tells when it has a version.
 
-Reason: `RemoveAt` moves the last row, so an index alone can name a different object later.
-Source: https://floooh.github.io/2018/06/17/handles-vs-pointers.html.
 Check: a person. The compiler refuses a `Span` in a field of a class.
 
 ```csharp
@@ -172,20 +166,16 @@ Rules get each value as a parameter, also the time: they never read a clock, a f
 Reason: the result of a function depends only on what the reader sees in the call. Thus a test needs no other state.
 Check: `csharp_style` finds a static value that can change. A person checks what the rules read.
 
-### D11 - No `bool` in a row
+### D11 - The states of a row
 
-A state of an object is the table that holds its row. An object that burns has a row in `BurnTable`.
-If the state has no data and changes often, use a set of names.
-
-Reason: the loop then reads only the objects that it must change, and has no condition. Two `bool` fields can also state 4 cases when only 3 exist.
-Source: the chapter Existential Processing of the book of Richard Fabian.
+The states that exclude each other are an `enum`. The facts that do not are an `enum` with `[Flags]`.
+`code.md`, *A row has at most 1 flag*, gives the rule.
 Check: `csharp_style`.
 
 ### D12 - The removal of rows
 
-`RemoveAt` puts the last row into the free place. A loop that starts at the end has read that row already.
+This loop removes rows, and starts at the end:
 
-Check: a person.
 
 ```csharp
 for ( int at = table.Rows.Length - 1; at >= 0; at-- )
@@ -203,6 +193,29 @@ The code runs on 1 thread. A second thread needs a measure of both forms, in the
 
 Reason: with 100 objects, threads were 15 times slower than 1 thread. They were faster from 10000 objects.
 Check: a person.
+
+### D20 - What takes memory
+
+`code.md`, *Memory has an owner, and no loop takes it*, holds for each object that the collector frees. These forms take one:
+
+| Form | The repair |
+| --- | --- |
+| A text: `a + b`, `$"{a}"`, `ToString`, `text[1..]` | A `ReadOnlySpan<char>` for a part. `TryFormat`, or a `StringBuilder` that the object owns, for a new text. |
+| `new` of a class or an array, and a collection in brackets | A field of the object. |
+| A function of others that gives a text or a collection, also a lazy one | A plain loop over the items. Or the object holds the result, made 1 time. |
+| A lambda that uses a variable from outside of it | A `static` lambda that gets the value as a parameter. |
+| A function of an object as a delegate | A delegate in a field. |
+| A structure that is given as `object` or as an interface | A type parameter. |
+| `foreach` over an interface such as `IEnumerable` | The type of the collection itself, or an array. |
+
+- `Main` and a `[ModuleInitializer]` are the start of the program, and can take memory.
+- A new object with no items is a piece of work of its own, also in 1 function: a file that is open, for example. It is in no loop.
+- The header names the class for its constructor and its start values.
+
+Check: `csharp_style`. The compiler does not show 2 things, and a person looks for them:
+
+- the memory that a function of others takes and frees by itself,
+- an object of others with no items that a call or a property gives. It can be new or old.
 
 ### D15 - No event, delegate or interface
 

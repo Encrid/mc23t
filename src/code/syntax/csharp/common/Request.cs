@@ -5,8 +5,12 @@
 /*
 ===============================================================================
 
-	Request is what a tool asks. Files compile together, and only those in Written
-	are read.
+	Request is what a tool asks. The names of the files start at the folder where
+	the program runs.
+
+	Request  It takes memory.
+	Calls    The calls that a test can refuse. The rows of 1 call follow each
+	         other, in their order.
 
 ===============================================================================
 */
@@ -15,24 +19,22 @@ using System.Collections.Generic;
 
 namespace Syntax;
 
-public readonly record struct Result( string Key, string Value );
+public readonly record struct Result( string Call, string Key, string Value );
 
 public sealed class Request
 {
 	public string Mode { get; init; } = "";
-	public string Root { get; init; } = "";
-	public string Tree { get; init; } = "";
 	public bool Program { get; init; }
 	public int Jobs { get; init; } = 1;
 	public List<string> Files { get; init; } = [];
-	public List<string> Written { get; init; } = [];
-	public List<string> Measured { get; init; } = [];
+	public HashSet<string> Written { get; init; } = [];
+	public HashSet<string> Measured { get; init; } = [];
 	public List<string> Kinds { get; init; } = [];
 	public List<string> References { get; init; } = [];
-	public List<string> Libraries { get; init; } = [];
-	public List<string> Constructs { get; init; } = [];
-	public List<string> Disposables { get; init; } = [];
+	public HashSet<string> Libraries { get; init; } = [];
+	public HashSet<string> Constructs { get; init; } = [];
+	public HashSet<string> Disposables { get; init; } = [];
 	public Dictionary<string, int> Limits { get; init; } = [];
-	public Dictionary<string, List<Result>> Calls { get; init; } = [];
+	public List<Result> Calls { get; init; } = [];
 	public Dictionary<string, string> Pairs { get; init; } = [];
 }

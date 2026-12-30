@@ -8,6 +8,8 @@ each step, and each step runs again.
 
 usings_file    The namespaces that an engine opens in each file. Its name has
                the digest of its text, so a build sees a change.
+libraries_file The libraries of a folder can need each other. So a test program
+               gets the path of each one there.
 tool_values    The libraries of [csharp] references are those of an engine or
                of another maker. A project can name them with a pattern.
 dotnet_env     The SDK writes to the folder of the user, and changes its PATH.
@@ -41,6 +43,16 @@ def usings_file(config, values):
     return [path.as_posix()] if text else []
 
 
+def libraries_file(values, libraries):
+    folders = dict.fromkeys(Path(one).parent for one in libraries)
+    text = ''.join('%s\n' % path.as_posix() for folder in folders for path in sorted(folder.glob('*.dll')))
+    path = Path(values['build']) / 'csharp_program' / ('libraries_%s.txt' % sha256(text.encode())[:16])
+    if text and not path.is_file():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8', newline='\n')
+    return path.as_posix() if text else ''
+
+
 def tool_values(config, values):
     program, rules = pinned(config, 'dotnet'), pinned_folder(config['pins']['csharp_guidelines'])
     pinned(config, 'csharp_guidelines')
@@ -52,7 +64,8 @@ def tool_values(config, values):
     return {'dotnet': program.as_posix(), 'csc': (whole / 'Roslyn' / 'bincore').as_posix(),
             'analyzers': (whole / 'Sdks' / 'Microsoft.NET.Sdk').as_posix(), 'guidelines': rules.as_posix(),
             'csharp_usings': usings_file(config, values), 'system_libraries': system,
-            'libraries': more, 'references': ['-r:' + one for one in system + more]}
+            'libraries': more, 'libraries_file': libraries_file(values, more),
+            'references': ['-r:' + one for one in system + more]}
 
 
 def dotnet_env(config, values):

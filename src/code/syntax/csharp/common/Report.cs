@@ -5,31 +5,46 @@
 /*
 ===============================================================================
 
-	Report is a file with the request and its answer. It keeps the faults.
+	Report is 1 file that is read, and the place for what is found in it.
 
 ===============================================================================
 */
 
-using System;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Syntax;
 
-public readonly record struct Report( SemanticModel Model, Request Request, Answer Answer )
+public readonly record struct Report( SemanticModel Model, Job Job )
 {
-	public bool IsIn( string folder )
-	{
-		return folder.Length > 0
-			&& Model.SyntaxTree.FilePath.StartsWith( folder + "/", StringComparison.Ordinal );
-	}
+	public Request Request => Job.Request;
+	public Answer Answer => Job.Answer;
+	public string Path => Model.SyntaxTree.FilePath;
 
 	public int GetLine( SyntaxNodeOrToken node )
 	{
 		return Model.SyntaxTree.GetLineSpan( node.Span ).StartLinePosition.Line + 1;
 	}
 
-	public void Add( string rule, SyntaxNodeOrToken node, string what )
+	public void AddAt( string what, TextSpan place )
 	{
-		Answer.Faults.Add( new Fault( Model.SyntaxTree.FilePath, GetLine( node ) ) { Rule = rule, What = what } );
+		int line = Model.SyntaxTree.GetLineSpan( place ).StartLinePosition.Line + 1;
+
+		Answer.Faults.Add( new Fault( Path, what, line ) );
+	}
+
+	public void Add( string what, SyntaxNodeOrToken node )
+	{
+		Answer.Faults.Add( new Fault( Path, what, GetLine( node ) ) );
+	}
+
+	public void Add( string what, SyntaxNodeOrToken node, string name )
+	{
+		Answer.Faults.Add( new Fault( Path, what, GetLine( node ) ) { Name = name } );
+	}
+
+	public void Add( string what, SyntaxNodeOrToken node, int count )
+	{
+		Answer.Faults.Add( new Fault( Path, what, GetLine( node ) ) { Count = count } );
 	}
 }

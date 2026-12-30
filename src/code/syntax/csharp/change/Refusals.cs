@@ -5,15 +5,20 @@
 /*
 ===============================================================================
 
-	Refusals lets a case make a call fail. It stops where the copy cannot say so.
+	Refusals changes the calls that a test can refuse. The probe answers in place
+	of the call.
+
+	Open         A call with a result becomes a condition. Each result of the plan
+	             is a row, and the first one counts the call.
+	OpenLine     A call with no result becomes an `if`, and its results throw.
+	DropResult   A condition cannot stand alone on a line.
+	Check        A form that the change cannot write.
 
 ===============================================================================
 */
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Syntax;
@@ -22,68 +27,142 @@ public static class Refusals
 {
 	private const string Probe = "global::Toolchain.Probe.";
 
-	public static ExpressionSyntax Wrap( ExpressionSyntax node, ExpressionSyntax made, Report report )
+	private static bool IsListed( ExpressionSyntax node, Draft draft )
 	{
-		string name = Calls.GetName( node );
-		string tests = "";
-
-		if ( !Calls.IsCall( node ) || !report.Request.Calls.TryGetValue( name, out List<Result>? given ) )
+		if ( Calls.IsCall( node ) )
 		{
-			return made;
+			foreach ( Result one in draft.Request.Calls )
+			{
+				if ( one.Call == Calls.GetName( node ) )
+				{
+					return true;
+				}
+			}
 		}
+		return false;
+	}
+
+	private static bool IsVoid( ExpressionSyntax node, Draft draft )
+	{
+		return Calls.IsVoid( draft.Model, node );
+	}
+
+	private static void Check( ExpressionSyntax node, Draft draft )
+	{
+		draft.CopyTo( node.SpanStart );
 		if ( Calls.IsBound( node ) )
 		{
-			throw new NotSupportedException( $"{name} follows a ?. and one more member: divide the line" );
+			draft.Refuse( "copy the call of '{name}' follows a `?.` and one more member: divide the line",
+				Calls.GetName( node ) );
 		}
-		if ( Calls.IsVoid( report.Model, node ) )
+		if ( IsVoid( node, draft ) && node.Parent is not ExpressionStatementSyntax )
 		{
-			return node.Parent is ExpressionStatementSyntax
-				? made : throw new NotSupportedException( $"{name} has no result, and is not a statement" );
+			draft.Refuse( "copy the call of '{name}' has no result, and is no line of its own", Calls.GetName( node ) );
 		}
-		for ( int at = 0; at < given.Count; at++ )
-		{
-			string value = given[at].Value == "null" ? "default!" : given[at].Value;
-
-			if ( value.Length == 0 )
-			{
-				throw new NotSupportedException( $"{name} has a result, and its value is empty" );
-			}
-			tests += $"{GetTest( name, given, at )} ? {value} : ";
-		}
-		Debug.Assert( tests.Length > 0, name );
-		return Texts.Read( $"({tests}{made.WithoutTrivia().ToFullString()})", made );
 	}
 
-	public static StatementSyntax WrapStatement( StatementSyntax node, StatementSyntax made, Report report )
+	private static void SayTest( Result one, bool isFirst, Draft draft )
 	{
-		ExpressionSyntax inner = ((ExpressionStatementSyntax)node).Expression;
-		string name = Calls.GetName( inner );
-		string text = made.WithoutTrivia().ToFullString();
-
-		if ( inner is AwaitExpressionSyntax || !Calls.IsCall( inner )
-			|| !report.Request.Calls.TryGetValue( name, out List<Result>? given ) )
-		{
-			return made;
-		}
-		if ( !Calls.IsVoid( report.Model, inner ) )
-		{
-			return Texts.ReadStatement( $"_ = {text}", made );
-		}
-		Debug.Assert( given.Count > 0, name );
-		text = $"{{ {text} }}";
-		for ( int at = given.Count - 1; at >= 0; at-- )
-		{
-			if ( !given[at].Value.StartsWith( "throw ", StringComparison.Ordinal ) )
-			{
-				throw new NotSupportedException( $"{name} has no result, and its value does not throw" );
-			}
-			text = $"if ( {GetTest( name, given, at )} ) {{ {given[at].Value}; }} else {text}";
-		}
-		return Texts.ReadStatement( $"{{ {text} }}", made );
+		draft.Say( Probe );
+		draft.Say( isFirst ? "Refuse( \"" : "RefuseSame( \"" );
+		draft.Say( one.Call );
+		draft.Say( "\", \"" );
+		draft.Say( one.Key );
+		draft.Say( "\" )" );
 	}
 
-	private static string GetTest( string name, List<Result> given, int at )
+	public static void Open( ExpressionSyntax node, Draft draft )
 	{
-		return $"{Probe}{(at == 0 ? "Refuse" : "RefuseSame")}( \"{name}\", \"{given[at].Key}\" )";
+		string before = "";
+
+		if ( !IsListed( node, draft ) )
+		{
+			return;
+		}
+		Check( node, draft );
+		if ( IsVoid( node, draft ) )
+		{
+			return;
+		}
+		draft.SayAt( node.SpanStart, "(" );
+		foreach ( Result one in draft.Request.Calls )
+		{
+			if ( one.Call == Calls.GetName( node ) )
+			{
+				SayTest( one, before != one.Call, draft );
+				SayValue( one, draft );
+				before = one.Call;
+			}
+		}
+		Debug.Assert( before.Length > 0, "the plan has the call" );
+	}
+
+	public static void Close( ExpressionSyntax node, Draft draft )
+	{
+		if ( IsListed( node, draft ) && !IsVoid( node, draft ) )
+		{
+			draft.SayAt( node.Span.End, ")" );
+		}
+	}
+
+	public static void OpenLine( ExpressionStatementSyntax node, Draft draft )
+	{
+		string before = "";
+
+		if ( !IsListed( node.Expression, draft ) || !IsVoid( node.Expression, draft ) )
+		{
+			return;
+		}
+		draft.SayAt( node.SpanStart, "{ " );
+		foreach ( Result one in draft.Request.Calls )
+		{
+			if ( one.Call == Calls.GetName( node.Expression ) )
+			{
+				SayLine( one, before != one.Call, draft );
+				before = one.Call;
+			}
+		}
+		Debug.Assert( before.Length > 0, "the plan has the call" );
+		draft.Say( "{ " );
+	}
+
+	private static void SayValue( Result one, Draft draft )
+	{
+		if ( one.Value.Length == 0 )
+		{
+			draft.Refuse( "copy '{name}' has a result, and its value in [fail.calls] is empty", one.Call );
+		}
+		draft.Say( " ? " );
+		draft.Say( one.Value == "null" ? "default!" : one.Value );
+		draft.Say( " : " );
+	}
+
+	private static void SayLine( Result one, bool isFirst, Draft draft )
+	{
+		if ( !one.Value.StartsWith( "throw ", StringComparison.Ordinal ) )
+		{
+			draft.Refuse( "copy '{name}' has no result, and its value in [fail.calls] does not throw", one.Call );
+		}
+		draft.Say( "if ( " );
+		SayTest( one, isFirst, draft );
+		draft.Say( " ) { " );
+		draft.Say( one.Value );
+		draft.Say( "; } else " );
+	}
+
+	public static void DropResult( ExpressionStatementSyntax node, Draft draft )
+	{
+		if ( IsListed( node.Expression, draft ) && !IsVoid( node.Expression, draft ) )
+		{
+			draft.SayAt( node.SpanStart, "_ = " );
+		}
+	}
+
+	public static void CloseLine( ExpressionStatementSyntax node, Draft draft )
+	{
+		if ( IsListed( node.Expression, draft ) && IsVoid( node.Expression, draft ) )
+		{
+			draft.SayAt( node.Span.End, " } }" );
+		}
 	}
 }

@@ -8,11 +8,11 @@ TEXTS     The ends of a block that are faults: block_owners. A block that
 by_row    A table whose new size is its count and a number, with no factor. A
           count is a field, or a variable that the function counts with.
 outside   The language C++ gives each function of a project an allocator.
-rows_said    The rows of the header that say SAID. A function that calls for
-          memory needs such a row, and no other function has one.
+unsaid    A function that calls for memory needs a row in the header that says
+          SAID, and no other function has one.
 """
 from checks.c.data_model import data_checked
-from core.headers import header_of, named_rows
+from core.headers import rows_with
 from core.languages import language_named
 from syntax.c.allocators import roles
 from syntax.c.block_owners import BRIEF, GROWN, LATE, Owners
@@ -49,14 +49,6 @@ def by_row(memory, one, call):
         and not any(node['op'] in ('*', '/', '<<', '>>') and numbers(node) for node in sums)
 
 
-def rows_said(root, path):
-    found = header_of(path, (root / path).read_text(encoding='utf-8').replace('\r\n', '\n'))
-    lines = found[0] if found else []
-    rows = list(named_rows(lines)) + [(len(lines) + 1, '')]
-    return {name for (start, names), (end, _) in zip(rows, rows[1:])
-            if SAID in ' '.join(' '.join(lines[start - 1:end - 1]).split()) for name in names.split(', ')}
-
-
 def ends_of(memory):
     for one, call, ends in Owners(memory).ends():
         for end, other, at in ends:
@@ -68,7 +60,7 @@ def ends_of(memory):
 
 def unsaid(root, memory):
     for path in sorted({one.path for one in memory.functions}):
-        rows = rows_said(root, path)
+        rows = rows_with(path, (root / path).read_text(encoding='utf-8'), SAID)
         for one in (one for one in memory.functions if one.path == path):
             takes = any(name in TAKES + GROWS for name, _ in memory.calls[one])
             if takes != bool({one.said, one.said.rpartition('::')[2]} & rows):

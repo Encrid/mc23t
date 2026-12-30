@@ -114,7 +114,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `code_in_trees` | The C and the C++ code: that a compile reads each file, and that each header compiles alone. |
 | `style`, `call_graph`, `clang_tidy` | The C code. |
 | `data_rows`, `data_loops`, `data_memory` | The code of C and C++ together: the tables, the loops over them and the memory, as the section on the data of `code.md` says. |
-| `csharp_style` | The C# code: the rules D, S1, L1 and AV2310, and recursion. |
+| `csharp_style` | The C# code: the rules D, S1, L1 and AV2310, the section on the data of `code.md`, and recursion. |
 | `csharp_analyzers` | The C# code: the rules AV, CA, CS, IDE and N, with the analyzers of others. |
 | `cxx_style`, `cxx_constructs` | The C++ code. |
 | `dropped_results` | The C and the C++ code: that each result of a call is used. |

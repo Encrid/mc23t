@@ -7,6 +7,8 @@
 
 	LockedFile opens a file that several programs write, one after the other.
 
+	Open  It takes memory.
+
 ===============================================================================
 */
 
@@ -19,19 +21,16 @@ public static class LockedFile
 {
 	public static FileStream Open( string path )
 	{
-		FileStream? file = null;
-
-		while ( file is null )
+		while ( true )
 		{
 			try
 			{
-				file = new FileStream( path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None );
+				return new FileStream( path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None );
 			}
 			catch ( IOException ) when ( File.Exists( path ) )
 			{
 				Thread.Sleep( 1 );
 			}
 		}
-		return file;
 	}
 }

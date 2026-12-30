@@ -19,29 +19,36 @@ namespace Syntax;
 
 public static class Check
 {
-	public static void Read( SemanticModel model, Request request, Answer answer )
+	public static void Read( Report report )
 	{
-		SyntaxNode root = model.SyntaxTree.GetRoot();
-		Report report = new( model, request, answer );
+		Walk nodes = report.Job.Nodes;
 
-		FileUses.Read( root, report, answer );
-
-		Debug.Assert( request.Mode == "check", request.Mode );
-		foreach ( SyntaxNode node in root.DescendantNodesAndSelf( descendIntoTrivia: true ) )
+		Debug.Assert( report.Request.Mode == "check", report.Request.Mode );
+		nodes.Start( report.Model.SyntaxTree.GetRoot() );
+		while ( nodes.TryNext( out SyntaxNode? node ) )
 		{
+			FileUses.Read( node, report );
 			CodeRules.Read( node, report );
 			ObjectRules.Read( node, report );
 			AdapterRules.Read( node, report );
 			ResultRules.Read( node, report );
-			Array.ForEach( Added.Rules, rule => rule( node, report ) );
+			ReadAdded( node, report );
 			if ( node is TypeDeclarationSyntax type )
 			{
 				TypeRules.Read( type, report );
 			}
-			if ( Places.IsFunction( node ) && Places.GetBody( node ) is not null )
+			if ( Places.IsFunction( node ) && Places.GetBody( node ) is SyntaxNode body )
 			{
-				Assertions.Read( node, report );
+				Assertions.Read( node, body, report );
 			}
+		}
+	}
+
+	private static void ReadAdded( SyntaxNode node, Report report )
+	{
+		foreach ( Action<SyntaxNode, Report> rule in Added.Rules )
+		{
+			rule( node, report );
 		}
 	}
 }

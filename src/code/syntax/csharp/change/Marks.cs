@@ -5,14 +5,19 @@
 /*
 ===============================================================================
 
-	Marks changes 1 node of a file, and keeps it on its line.
+	Marks writes what stands before a part of the source and after it. A branch
+	gets a call of the probe in both ways.
 
-	Start  changed_copy.py puts the place of the first branch of the file here.
+	Open        The outer part comes first: the count of the branch, the call that
+	            can fail, the resource. Close goes the other way.
+	OpenCase    A value of a case gets brackets, and a condition after it.
+	OpenArrow   A function with `=>` gets a body. A property gets a reader too.
+	IsGiving    The function gives a value, so its body has a `return`.
 
 ===============================================================================
 */
 
-using System.Linq;
+using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -22,87 +27,200 @@ namespace Syntax;
 public static class Marks
 {
 	private const string Probe = "global::Toolchain.Probe.";
-	private const string Start = "C23_START";
+	private const string Start = "C23_START + ";
 
-	public static SyntaxNode? Change( SyntaxNode? node, SyntaxNode? made, Numbered file )
+	public static void Open( SyntaxNode? node, Draft draft )
 	{
-		if ( node is null || made is null )
+		Debug.Assert( node is null || draft.IsBefore( node.Span.End ), "the walk goes forward" );
+		if ( node is ArrowExpressionClauseSyntax arrow && IsNumbered( node.Parent, draft ) )
 		{
-			return made;
+			OpenArrow( arrow, draft );
 		}
-		made = made switch
+		if ( node is BlockSyntax block && IsNumbered( node.Parent, draft ) )
 		{
-			ExpressionSyntax value => Mark( node, Refusals.Wrap( (ExpressionSyntax)node,
-				Resources.Wrap( (ExpressionSyntax)node, value, file.Report ), file.Report ), file ),
-			ExpressionStatementSyntax line => Refusals.WrapStatement( (StatementSyntax)node,
-				Resources.WrapStatement( (StatementSyntax)node, line, file.Report ), file.Report ),
-			SwitchLabelSyntax or SwitchExpressionArmSyntax or CatchClauseSyntax or SwitchSectionSyntax
-				=> MarkCase( node, made, file ),
-			_ => made,
+			draft.CopyTo( block.OpenBraceToken.Span.End );
+			SayHit( node.Parent, draft );
+		}
+		if ( node is StatementSyntax && node.Parent is SwitchSectionSyntax section && section.Statements[0] == node )
+		{
+			OpenDefault( section, draft );
+		}
+		if ( node is ExpressionStatementSyntax line )
+		{
+			Refusals.OpenLine( line, draft );
+			Resources.OpenLine( line, draft );
+			Refusals.DropResult( line, draft );
+		}
+		if ( node is ExpressionSyntax value )
+		{
+			OpenValue( value, draft );
+		}
+	}
+
+	private static void OpenValue( ExpressionSyntax node, Draft draft )
+	{
+		OpenCase( node, draft );
+		OpenBranch( node, draft );
+		Refusals.Open( node, draft );
+		Resources.Open( node, draft );
+	}
+
+	private static void CloseValue( ExpressionSyntax node, Draft draft )
+	{
+		Resources.Close( node, draft );
+		Refusals.Close( node, draft );
+		CloseBranch( node, draft );
+		CloseCase( node, draft );
+	}
+
+	public static void Close( SyntaxNode? node, Draft draft )
+	{
+		Debug.Assert( node is null || draft.IsBefore( node.Span.End ), "the walk goes forward" );
+		if ( node is ExpressionSyntax value )
+		{
+			CloseValue( value, draft );
+		}
+		if ( node is ExpressionStatementSyntax line )
+		{
+			Resources.CloseLine( line, draft );
+			Refusals.CloseLine( line, draft );
+		}
+		if ( node is PatternSyntax && IsPatternAlone( node ) && IsNumbered( node.Parent, draft ) )
+		{
+			draft.SayAt( node.Span.End, " when " );
+			SayCall( node.Parent, draft );
+		}
+		if ( node is ArrowExpressionClauseSyntax arrow && IsNumbered( node.Parent, draft ) )
+		{
+			draft.SayAt( arrow.Expression.Span.End, node.Parent is BasePropertyDeclarationSyntax ? "; } }" : "; }" );
+			draft.Skip( node.Parent!.Span.End );
+		}
+	}
+
+	private static bool IsNumbered( SyntaxNode? node, Draft draft )
+	{
+		return node is not null && draft.Numbers.ContainsKey( node );
+	}
+
+	private static void SayCall( SyntaxNode? node, Draft draft )
+	{
+		draft.Say( Probe + "Hit( " + Start );
+		draft.Say( draft.Numbers[node!] + 1 );
+		draft.Say( " )" );
+	}
+
+	private static void SayHit( SyntaxNode? node, Draft draft )
+	{
+		draft.Say( " " );
+		SayCall( node, draft );
+		draft.Say( ";" );
+	}
+
+	private static void OpenDefault( SwitchSectionSyntax section, Draft draft )
+	{
+		foreach ( SwitchLabelSyntax one in section.Labels )
+		{
+			if ( one is DefaultSwitchLabelSyntax && IsNumbered( one, draft ) )
+			{
+				draft.CopyTo( section.Statements[0].SpanStart );
+				SayCall( one, draft );
+				draft.Say( "; " );
+			}
+		}
+	}
+
+	private static bool IsPatternAlone( SyntaxNode node )
+	{
+		return node.Parent is SwitchExpressionArmSyntax { WhenClause: null }
+			or CasePatternSwitchLabelSyntax { WhenClause: null };
+	}
+
+	private static SyntaxNode? GetCase( SyntaxNode node )
+	{
+		return node.Parent is WhenClauseSyntax ? node.Parent.Parent : node.Parent as CaseSwitchLabelSyntax;
+	}
+
+	private static void OpenCase( ExpressionSyntax node, Draft draft )
+	{
+		if ( IsNumbered( GetCase( node ), draft ) )
+		{
+			draft.SayAt( node.SpanStart, "(" );
+		}
+	}
+
+	private static void CloseCase( ExpressionSyntax node, Draft draft )
+	{
+		if ( IsNumbered( GetCase( node ), draft ) )
+		{
+			draft.SayAt( node.Span.End, node.Parent is WhenClauseSyntax ? ") && " : ") when " );
+			SayCall( GetCase( node ), draft );
+		}
+	}
+
+	private static void OpenBranch( ExpressionSyntax node, Draft draft )
+	{
+		if ( !IsNumbered( node, draft ) )
+		{
+			return;
+		}
+		Debug.Assert( draft.Numbers[node] % 2 == 0, "each branch has 2 places" );
+		if ( Places.IsCondition( node ) )
+		{
+			draft.SayAt( node.SpanStart, "(((" );
+			return;
+		}
+		draft.SayAt( node.SpanStart, Probe + "See( " + Start );
+		draft.Say( draft.Numbers[node] );
+		draft.Say( ", " );
+	}
+
+	private static void CloseBranch( ExpressionSyntax node, Draft draft )
+	{
+		if ( !IsNumbered( node, draft ) )
+		{
+			return;
+		}
+		Debug.Assert( draft.Numbers[node] % 2 == 0, "each branch has 2 places" );
+		if ( !Places.IsCondition( node ) )
+		{
+			draft.SayAt( node.Span.End, " )" );
+			return;
+		}
+		draft.SayAt( node.Span.End, ") && (" );
+		SayCall( node, draft );
+		draft.Say( " || true)) || (" + Probe + "Hit( " + Start );
+		draft.Say( draft.Numbers[node] );
+		draft.Say( " ) && false))" );
+	}
+
+	private static void OpenArrow( ArrowExpressionClauseSyntax node, Draft draft )
+	{
+		draft.SayAt( node.SpanStart, node.Parent is BasePropertyDeclarationSyntax ? "{ get {" : "{" );
+		SayHit( node.Parent, draft );
+		if ( node.Expression is not ThrowExpressionSyntax && IsGiving( node.Parent ) )
+		{
+			draft.Say( " return" );
+		}
+		draft.Skip( node.ArrowToken.Span.End );
+	}
+
+	private static bool IsGiving( SyntaxNode? node )
+	{
+		return node switch
+		{
+			MethodDeclarationSyntax one => IsValue( one.ReturnType, one.Modifiers ),
+			LocalFunctionStatementSyntax one => IsValue( one.ReturnType, one.Modifiers ),
+			AccessorDeclarationSyntax one => one.IsKind( SyntaxKind.GetAccessorDeclaration ),
+			ConstructorDeclarationSyntax or DestructorDeclarationSyntax => false,
+			_ => true,
 		};
-		return Places.GetBody( node ) is null ? made : Fill( node, made, file );
 	}
 
-	private static SyntaxNode Fill( SyntaxNode node, SyntaxNode made, Numbered file )
+	private static bool IsValue( TypeSyntax type, SyntaxTokenList modifiers )
 	{
-		string hit = GetHit( node, file );
-
-		return hit.Length == 0 ? made : Bodies.Fill( node, made, block => Bodies.Start( block, hit ) );
-	}
-
-	private static string GetHit( SyntaxNode node, Numbered file )
-	{
-		return file.Numbers.TryGetValue( node, out int at ) ? $"{Probe}Hit( {Start} + {at + 1} ); " : "";
-	}
-
-	private static ExpressionSyntax Mark( SyntaxNode node, ExpressionSyntax made, Numbered file )
-	{
-		string text = made.WithoutTrivia().ToFullString();
-
-		if ( !file.Numbers.TryGetValue( node, out int at ) )
-		{
-			return made;
-		}
-		if ( node.Parent is ConditionalAccessExpressionSyntax || node.Parent.IsKind( SyntaxKind.CoalesceExpression ) )
-		{
-			return Texts.Read( $"{Probe}See( {Start} + {at}, {text} )", made );
-		}
-		return Texts.Read( $"((({text}) && ({Probe}Hit( {Start} + {at + 1} ) || true))"
-			+ $" || ({Probe}Hit( {Start} + {at} ) && false))", made );
-	}
-
-	private static SyntaxNode MarkCase( SyntaxNode node, SyntaxNode made, Numbered file )
-	{
-		string hit = file.Numbers.TryGetValue( node, out int at ) ? $"{Probe}Hit( {Start} + {at + 1} )" : "";
-
-		if ( made is SwitchSectionSyntax section )
-		{
-			return MarkDefault( (SwitchSectionSyntax)node, section, file );
-		}
-		if ( hit.Length == 0 || made is DefaultSwitchLabelSyntax )
-		{
-			return made;
-		}
-		return made switch
-		{
-			CaseSwitchLabelSyntax one => Texts.ReadLabel( $"case ({one.Value.WithoutTrivia()}) when {hit}:", one ),
-			CasePatternSwitchLabelSyntax one => one.WithWhenClause( Texts.JoinWhen( one.WhenClause, hit ) ),
-			SwitchExpressionArmSyntax one => one.WithWhenClause( Texts.JoinWhen( one.WhenClause, hit ) ),
-			CatchClauseSyntax one => one.WithBlock( Bodies.Start( one.Block, hit + "; " ) ),
-			_ => made,
-		};
-	}
-
-	private static SwitchSectionSyntax MarkDefault( SwitchSectionSyntax node, SwitchSectionSyntax made,
-		Numbered file )
-	{
-		SwitchLabelSyntax? label = node.Labels.FirstOrDefault( one => one is DefaultSwitchLabelSyntax );
-
-		if ( label is null || !file.Numbers.ContainsKey( label ) )
-		{
-			return made;
-		}
-		return made.WithStatements( made.Statements.Insert( 0,
-			SyntaxFactory.ParseStatement( GetHit( label, file ) ) ) );
+		return type is not PredefinedTypeSyntax { Keyword.RawKind: (int)SyntaxKind.VoidKeyword }
+			&& (!modifiers.Any( SyntaxKind.AsyncKeyword )
+				|| type is GenericNameSyntax or QualifiedNameSyntax { Right: GenericNameSyntax }
+					or AliasQualifiedNameSyntax { Name: GenericNameSyntax });
 	}
 }

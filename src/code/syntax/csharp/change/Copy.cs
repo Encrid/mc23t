@@ -7,14 +7,14 @@
 
 	Copy writes the changed copy of a file, and the rows of what it changed.
 
+	GetKind     What a test counts at a place. A constant has no branch, since the
+	            compiler takes 1 way.
+	IsMeasured  The place is in the body of a function.
+
 ===============================================================================
 */
 
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
-using System.Linq;
-using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -24,72 +24,82 @@ namespace Syntax;
 
 public static class Copy
 {
-	public static void Write( SemanticModel model, Request request, Answer answer )
+	public static void Write( Report report )
 	{
-		SyntaxNode root = model.SyntaxTree.GetRoot();
-		string path = model.SyntaxTree.FilePath;
-		string place = Path.Combine( request.Tree, path );
-		Dictionary<SyntaxNode, int> numbers = [];
-		SyntaxNode? copy;
-		DirectoryInfo folder;
+		SyntaxNode root = report.Model.SyntaxTree.GetRoot();
+		Draft draft = report.Job.Draft;
 
-		if ( request.Measured.Contains( path ) )
+		draft.Start( report.Model );
+		if ( report.Request.Measured.Contains( report.Path ) )
 		{
-			numbers = Number( root, path, answer );
+			Number( root, report );
 		}
-		copy = new Copier( new Numbered( new Report( model, request, answer ), numbers ) ).Visit( root );
-		Debug.Assert( copy is not null, path );
-		folder = Directory.CreateDirectory( Path.GetDirectoryName( place )! );
-		place = Path.Combine( folder.FullName, Path.GetFileName( place ) );
-		File.WriteAllText( place, copy.ToFullString(), new UTF8Encoding( false ) );
+		report.Job.Copier.Visit( root );
+		draft.CopyTo( root.FullSpan.End );
+		Debug.Assert( report.Answer.Written.Length >= root.FullSpan.Length, report.Path );
+		report.Answer.Copies.Add( new Copied( report.Path, report.Answer.Written.Length ) );
 	}
 
-	private static Dictionary<SyntaxNode, int> Number( SyntaxNode root, string path, Answer answer )
+	private static void Number( SyntaxNode root, Report report )
 	{
-		Dictionary<SyntaxNode, int> numbers = [];
+		Draft draft = report.Job.Draft;
 
-		foreach ( (SyntaxNode one, string kind) in root.DescendantNodes().Where( IsMeasured ).SelectMany( Find ) )
+		report.Job.Parts.Start( root );
+		while ( report.Job.Parts.TryNext( out SyntaxNode? one ) )
 		{
-			LinePosition at = root.SyntaxTree.GetLineSpan( one.Span ).StartLinePosition;
+			string kind = GetKind( one );
 
-			if ( numbers.TryAdd( one, 2 * numbers.Count ) )
+			if ( kind.Length > 0 )
 			{
-				answer.Rows.Add( new Row( path, kind, at.Line + 1 ) { Col = at.Character + 1 } );
+				LinePosition at = root.SyntaxTree.GetLineSpan( one.Span ).StartLinePosition;
+
+				draft.Numbers[one] = 2 * draft.Numbers.Count;
+				report.Answer.Rows.Add( new Row( report.Path, kind, at.Line + 1 ) { Col = at.Character + 1 } );
 			}
 		}
-		return numbers;
+		Debug.Assert( draft.Numbers.Count <= report.Answer.Rows.Count, "each branch has a row" );
+	}
+
+	private static string GetKind( SyntaxNode node )
+	{
+		if ( Places.GetBody( node ) is not null )
+		{
+			return "function";
+		}
+		if ( !(Places.IsCondition( node ) || IsCase( node ) || IsValue( node )) || !IsMeasured( node ) )
+		{
+			return "";
+		}
+		return Places.IsCondition( node ) ? "condition" : IsCase( node ) ? "case" : "value";
+	}
+
+	private static bool IsCase( SyntaxNode node )
+	{
+		return node is SwitchLabelSyntax or SwitchExpressionArmSyntax or CatchClauseSyntax;
+	}
+
+	private static bool IsValue( SyntaxNode node )
+	{
+		return node.Parent switch
+		{
+			BinaryExpressionSyntax one => one.IsKind( SyntaxKind.CoalesceExpression ) && one.Left == node,
+			ConditionalAccessExpressionSyntax one => one.Expression == node && !Calls.IsBound( one.Expression ),
+			_ => false,
+		};
 	}
 
 	private static bool IsMeasured( SyntaxNode node )
 	{
-		return Places.GetBody( node ) is not null
-			|| (node.Ancestors().Any( one => Places.IsFunction( one )
-				&& Places.GetBody( one )?.Span.Contains( node.Span ) == true )
-			&& !node.Ancestors().Any( one => one is LocalDeclarationStatementSyntax { IsConst: true } ));
-	}
+		bool isInside = false;
 
-	private static IEnumerable<(SyntaxNode Node, string Kind)> Find( SyntaxNode node )
-	{
-		IEnumerable<(SyntaxNode, string)> found = Places.GetConditions( node ).Select( one
-			=> ((SyntaxNode)one, "condition") );
-
-		Debug.Assert( IsMeasured( node ), "only a branch that is measured has a number" );
-		if ( Places.GetBody( node ) is not null )
+		for ( SyntaxNode? one = node; one is not null; one = one.Parent )
 		{
-			found = found.Append( (node, "function") );
+			if ( one is LocalDeclarationStatementSyntax { IsConst: true } )
+			{
+				return false;
+			}
+			isInside |= Places.IsFunction( one ) && Places.GetBody( one )?.Span.Contains( node.Span ) == true;
 		}
-		if ( node is SwitchLabelSyntax or SwitchExpressionArmSyntax or CatchClauseSyntax )
-		{
-			found = found.Append( (node, "case") );
-		}
-		if ( node.IsKind( SyntaxKind.CoalesceExpression ) )
-		{
-			found = found.Append( (((BinaryExpressionSyntax)node).Left, "value") );
-		}
-		if ( node is ConditionalAccessExpressionSyntax access && !Calls.IsBound( access.Expression ) )
-		{
-			found = found.Append( (access.Expression, "value") );
-		}
-		return found;
+		return isInside;
 	}
 }

@@ -7,11 +7,15 @@
 
 	Places finds the functions, their bodies and their conditions.
 
+	GetPath       The file that declares a thing. A thing of others has an empty
+	              one, and IsOurs is false.
+	FindFunction  The function around a place. A start value of a field is in none.
+	IsCondition   The place decides alone which way the code goes. A part of `&&`
+	              or `||` does that, and not the whole.
+
 ===============================================================================
 */
 
-using System.Collections.Generic;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -20,6 +24,56 @@ namespace Syntax;
 
 public static class Places
 {
+	public static string GetPath( ISymbol? symbol )
+	{
+		foreach ( Location one in symbol?.Locations ?? [] )
+		{
+			if ( one.IsInSource )
+			{
+				return one.SourceTree!.FilePath;
+			}
+		}
+		return "";
+	}
+
+	public static bool IsOurs( ISymbol? symbol )
+	{
+		return GetPath( symbol ).Length > 0;
+	}
+
+	public static SyntaxNode? GetSyntax( ISymbol? symbol )
+	{
+		return symbol is null || symbol.DeclaringSyntaxReferences.IsEmpty
+			? null : symbol.DeclaringSyntaxReferences[0].GetSyntax();
+	}
+
+	public static SyntaxNode? FindFunction( SyntaxNode node )
+	{
+		for ( SyntaxNode? one = node; one is not null; one = one.Parent )
+		{
+			if ( IsFunction( one ) )
+			{
+				return one;
+			}
+		}
+		return null;
+	}
+
+	public static bool IsCondition( SyntaxNode node )
+	{
+		return node is ExpressionSyntax value && !IsLogical( value ) && node.Parent switch
+		{
+			IfStatementSyntax one => one.Condition == node,
+			WhileStatementSyntax one => one.Condition == node,
+			DoStatementSyntax one => one.Condition == node,
+			ForStatementSyntax one => one.Condition == node,
+			ConditionalExpressionSyntax one => one.Condition == node,
+			WhenClauseSyntax or CatchFilterClauseSyntax => true,
+			BinaryExpressionSyntax one => IsLogical( one ),
+			_ => false,
+		};
+	}
+
 	public static bool IsFunction( SyntaxNode node )
 	{
 		return node is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax or AccessorDeclarationSyntax
@@ -60,23 +114,5 @@ public static class Places
 				? inner.Expression : ((PrefixUnaryExpressionSyntax)node).Operand;
 		}
 		return node.IsKind( SyntaxKind.LogicalAndExpression ) || node.IsKind( SyntaxKind.LogicalOrExpression );
-	}
-
-	public static ExpressionSyntax[] GetConditions( SyntaxNode node )
-	{
-		IEnumerable<ExpressionSyntax?> found = node switch
-		{
-			IfStatementSyntax one => [one.Condition],
-			WhileStatementSyntax one => [one.Condition],
-			DoStatementSyntax one => [one.Condition],
-			ForStatementSyntax one => [one.Condition],
-			ConditionalExpressionSyntax one => [one.Condition],
-			WhenClauseSyntax one => [one.Condition],
-			CatchFilterClauseSyntax one => [one.FilterExpression],
-			BinaryExpressionSyntax one when IsLogical( one ) => [one.Left, one.Right],
-			_ => [],
-		};
-
-		return [.. found.OfType<ExpressionSyntax>().Where( one => !IsLogical( one ) )];
 	}
 }

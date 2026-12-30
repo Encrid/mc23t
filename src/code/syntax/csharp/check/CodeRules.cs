@@ -7,10 +7,13 @@
 
 	CodeRules checks S1, D7 and AV1562 in the code of the functions.
 
+	IsListed  The name of the compiler for a construct, with no `Syntax` at its
+	          end.
+
 ===============================================================================
 */
 
-using System.Linq;
+using System;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -21,17 +24,22 @@ public static class CodeRules
 {
 	public static void Read( SyntaxNode node, Report report )
 	{
-		string construct = node.GetType().Name.Replace( "Syntax", "", System.StringComparison.Ordinal );
-
-		if ( !report.Request.Constructs.Contains( construct ) )
+		if ( !IsListed( node.GetType().Name, report.Request ) )
 		{
-			report.Add( "S1", node, $"the construct {construct} is not in the list of the guide" );
+			report.Add( "S1 the construct {name} is not in the list of the guide", node, node.GetType().Name );
 		}
 		if ( node is ParameterSyntax one )
 		{
 			CheckParameter( one, report );
 		}
 		CheckCopy( node, report );
+	}
+
+	private static bool IsListed( string name, Request request )
+	{
+		int end = name.EndsWith( "Syntax", StringComparison.Ordinal ) ? name.Length - "Syntax".Length : name.Length;
+
+		return request.Constructs.GetAlternateLookup<ReadOnlySpan<char>>().Contains( name.AsSpan( 0, end ) );
 	}
 
 	private static void CheckParameter( ParameterSyntax node, Report report )
@@ -41,12 +49,11 @@ public static class CodeRules
 
 		if ( node.Modifiers.Any( SyntaxKind.RefKeyword ) && !DataRules.IsRow( type ) )
 		{
-			report.Add( "AV1562", node, "ref is only for a data struct" );
+			report.Add( "AV1562 ref is only for a data struct", node );
 		}
-		if ( node.Modifiers.Any( SyntaxKind.OutKeyword )
-			&& !owner.StartsWith( "Try", System.StringComparison.Ordinal ) )
+		if ( node.Modifiers.Any( SyntaxKind.OutKeyword ) && !owner.StartsWith( "Try", StringComparison.Ordinal ) )
 		{
-			report.Add( "AV1562", node, "out is only for a function whose name starts with Try" );
+			report.Add( "AV1562 out is only for a function whose name starts with Try", node );
 		}
 	}
 
@@ -55,12 +62,12 @@ public static class CodeRules
 		if ( node is ForEachStatementSyntax { Type: not RefTypeSyntax } loop
 			&& DataRules.IsRow( report.Model.GetForEachStatementInfo( loop ).ElementType ) )
 		{
-			report.Add( "D7", node, "the loop copies each row: write 'ref' or 'ref readonly'" );
+			report.Add( "D7 the loop copies each row: write 'ref' or 'ref readonly'", node );
 		}
 		if ( node is VariableDeclaratorSyntax { Initializer.Value: ElementAccessExpressionSyntax value }
 			&& DataRules.IsRow( report.Model.GetTypeInfo( value ).Type ) )
 		{
-			report.Add( "D7", node, "the variable is a copy of the row: write 'ref'" );
+			report.Add( "D7 the variable is a copy of the row: write 'ref'", node );
 		}
 	}
 }

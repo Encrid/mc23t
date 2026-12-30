@@ -276,7 +276,8 @@ references = ["{build}/library/bin/Drawing.*.dll"]
 rules = ["tools/rules/*.cs"]
 ```
 
-An own rule is a static class in the namespace `Syntax`, with the name of its file. It has `public static void Read( SyntaxNode node, Report report )`, and calls `report.Add( rule, node, what )`.
+An own rule is a static class in the namespace `Syntax`, with the name of its file. It has `public static void Read( SyntaxNode node, Report report )`, and calls `report.Add( what, node )`.
+The text `what` starts with the name of the rule, for example `"R1 a value has no unit"`. A name or a number of the place is a third parameter, and `{name}` or `{count}` in the text is its place.
 It can only add faults. The names of our rules, such as `D1`, are not free.
 
 ## [branch_coverage]

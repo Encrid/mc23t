@@ -22,7 +22,7 @@ from core.report import die
 from instrumenting.branch_places import parts
 from instrumenting.call_results import named_results
 from instrumenting.copied_trees import new_tree
-from syntax.csharp.csharp_program import ask_csharp_all
+from syntax.csharp.csharp_program import ask_csharp_all, fault_row
 
 MISSING = 'throw new System.IO.FileNotFoundException( "refused" )'
 UNWRITTEN = 'throw new System.IO.IOException( "refused" )'
@@ -37,11 +37,25 @@ START = 'C23_START'
 def probe_written(where, calls, kinds, size):
     source = SOURCE / 'instrumenting' / 'runtime' / 'csharp' / 'Probe.cs'
     text = source.read_text(encoding='utf-8')
-    keys = ' '.join(key for results in calls.values() for key, _ in results)
+    keys = ', '.join('"%s"' % key for results in calls.values() for key, _ in results)
     for old, new in (('new byte[1]', 'new byte[%d]' % max(1, size)), ('Slots = 1;', 'Slots = %d;' % (
-            len(kinds) + 1 if kinds else 0)), ('Keys = "";', 'Keys = "%s";' % keys)):
+            len(kinds) + 1 if kinds else 0)), ('Keys = [];', 'Keys = [%s];' % keys)):
         text = text.replace(old, new) if old in text else die('Probe.cs has no text %s' % old)
     (where / source.name).write_text(text, encoding='utf-8')
+
+
+def copies(answer):
+    start, units = 0, answer['text'].encode('utf-16-le')
+    for one in answer['copies']:
+        yield one['path'], units[2 * start:2 * one['end']].decode('utf-16-le')
+        start = one['end']
+
+
+def stop_at_faults(answers):
+    faults = {fault_row(one) for answer in answers for one in answer['faults']}
+    if faults:
+        die('no copy can have this code:\n%s' % '\n'.join('%s:%d: %s' % (path, line, what)
+                                                          for path, line, _, what in sorted(faults)))
 
 
 def changed_copy(config, values, change):
@@ -49,10 +63,10 @@ def changed_copy(config, values, change):
     calls = {name: named_results(name, value) for name, value in change.calls.items()}
     measured = [path for path in taken(Path(values['root']), (CODE,), ('csharp',))
                 if change.measures and change.claimed(path)]
-    given = {'mode': 'copy', 'tree': where.as_posix(), 'measured': measured, 'kinds': change.kinds,
+    given = {'mode': 'copy', 'measured': measured, 'kinds': change.kinds,
              'pairs': table.get('pairs', {}), 'disposables': table.get('disposables', []),
-             'calls': {name: [{'key': key, 'value': value} for key, value in results]
-                       for name, results in calls.items()}}
+             'calls': [{'call': name, 'key': key, 'value': value}
+                       for name, results in calls.items() for key, value in results]}
     runtime = runtime_of(values)
     for group in csharp_groups_of(config, values):
         fresh = [path for path in group['files'] if path not in paths
@@ -62,7 +76,14 @@ def changed_copy(config, values, change):
         whole = dict(group, others=list(dict.fromkeys(group['others'] + more)))
         asked += [request_of(whole, written=fresh, **given)] if fresh else []
     rows = {path: [] for path in measured}
-    for row in (row for answer in ask_csharp_all(config, values, asked) for row in answer['rows']):
+    answers = ask_csharp_all(config, values, asked)
+    stop_at_faults(answers)
+    rows = {path: [] for path in measured}
+    answers = ask_csharp_all(config, values, asked)
+    for path, text in (one for answer in answers for one in copies(answer)):
+        (where / path).parent.mkdir(parents=True, exist_ok=True)
+        (where / path).write_text(text, encoding='utf-8', newline='')
+    for row in (row for answer in answers for row in answer['rows']):
         rows[row['path']].append({key: row[key] for key in ('kind', 'line', 'col')})
     places, size = parts(rows, change.first)
     for path, (start, _) in places.items():
