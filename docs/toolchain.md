@@ -17,7 +17,7 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `check` | Runs each check, and reads the case files as `test` does. Then it names the groups to run for the change. |
 | `clean` | Removes the outputs. It keeps what `fetch` got, and the seeds that failed. |
 | `distclean` | Removes the whole output folder. |
-| `new <folder>` | Makes a project with a license, a readme, 1 program and its case. The program is in C, or in C# with `--language csharp`. |
+| `new <folder>` | Makes a project with a license, a readme, 1 program and its case. `--language` says which language the program is in. |
 | `message <file>` | Checks the message of a commit. The hook runs it. |
 | `cla` | Reads if an author signed `cla.md`. CI runs it. |
 

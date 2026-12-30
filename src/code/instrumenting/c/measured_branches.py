@@ -1,34 +1,23 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""branch_coverage writes a copy of the code that records which branches the cases
-reach.
+"""measured_branches writes the copy of the code of C that records which branches
+the cases reach.
 
-gets_probes     A file gets probes only if each group that tests it runs. Else
-                the report would blame the groups that run.
 headers_probed  A public header that no source includes gets its probes from
                 the tests that read it.
-csharp_probed   The rows and the copies of the files of C#. They have no layer.
 probed          Takes the layers of the leaks if 1 run shall count both.
                 2 builds can compile 1 file with different flags. The file then
                 gets the probes of both.
 """
 from pathlib import Path
 
-from building.syntax_tree_steps import EVERY, each
-from core.file_classes import CODE, taken
+from building.c.syntax_tree_steps import EVERY, each
 from core.report import die
-from core.settings import part_of
-from instrumenting import code_rewriter, csharp_rewriter, failing_calls, fault_switches, unmeasured_files
-from instrumenting.branch_probes import walked
-from instrumenting.branch_writer import parts, written
-
-
-def gets_probes(config, path, named, claimed=None):
-    top, _, inner = path.partition('/')
-    if named and not (top in ('src', 'include') and part_of(config, inner) in named):
-        return False
-    return not claimed or claimed(path)
+from instrumenting.c import code_rewriter, fault_switches, refused_calls, unmeasured_files
+from instrumenting.c.branch_probes import walked
+from instrumenting.c.branch_writer import written
+from instrumenting.copied_trees import new_tree
 
 
 def cut_files_of(config, root):
@@ -58,8 +47,8 @@ def headers_probed(config, values, found, cut_files):
     return unmeasured_files.rows_of(config, values, missing.difference(*found.values()))
 
 
-def probed(config, values, named=(), claimed=None, layers=None, kinds=()):
-    calls, root, ships = failing_calls.failing_calls(config, values), Path(values['root']), []
+def probed(config, values, change, layers=None):
+    calls, root, ships = change.calls, Path(values['root']), []
     found, failing, cut_files = {'edits': {}, 'skips': {}, 'decided': {}}, {}, cut_files_of(config, root)
     trees = each(config, values, lambda top, path, tree: (walked(top, path, tree, cut_files),
                                                              code_rewriter.found(top, path, tree, calls)), ships=ships)
@@ -69,26 +58,15 @@ def probed(config, values, named=(), claimed=None, layers=None, kinds=()):
     found['unprobed'] = headers_probed(config, values, found, cut_files)
     for (name, used, declared, _), named_parts in code_rewriter.united([(one, named_parts) for (_, one),
                                                                         named_parts in trees]):
-        failing[name] = failing_calls.layer((root / name).read_bytes(), used, declared, calls, named_parts,
+        failing[name] = refused_calls.layer((root / name).read_bytes(), used, declared, calls, named_parts,
                                            Path(name).as_posix())
     edits, skips, decided, missing = [{path: table for path, table in tables.items()
-                                       if gets_probes(config, path, named, claimed)} for tables in found.values()]
-    probes, gaps = written(root, code_rewriter.new_tree(values, 'branches'), edits, skips,
-                           failing if layers is None else layers, decided)
-    more, copies = csharp_probed(config, values, (calls, kinds, probes),
-                                 lambda path: gets_probes(config, path, named, claimed))
+                                       if change.claimed(path)} for tables in found.values()]
+    probes, gaps = written(root, new_tree(values, change.run), edits, skips,
+                           failing if layers is None else layers, decided, change.first)
     for path, rows in probes.items():
         mark_cuts(rows, edits[path], left.get(path, {}))
-    return {**probes, **more}, {**gaps, **missing}, copies
-
-
-def csharp_probed(config, values, given, claimed):
-    calls, kinds, probes = given
-    results = failing_calls.results_of_calls(calls)
-    measured = [path for path in taken(Path(values['root']), (CODE,), ('csharp',)) if claimed(path)]
-    rows, paths = csharp_rewriter.copied_csharp(config, values, 'branches', results, measured, kinds)
-    csharp_rewriter.finished(config, values, 'branches', results, kinds, parts({**probes, **rows}))
-    return rows, paths
+    return probes, {**gaps, **missing}
 
 
 def mark_cuts(rows, edits, left):

@@ -1,35 +1,26 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""unmeasured_files finds each file that has a condition and that no run measures.
+"""unmeasured_files finds each file of C with a condition that no run measures.
 
 Else the report says that all is reached, and is silent about that file.
 
 elsewhere  A file that only another target compiles is measured there. The
            report names it, and that is no fault.
-foreign    The branches of a file in another language are not counted. The
-           report says how many such files there are.
 """
 import re
-import shutil
-import subprocess
 from pathlib import Path
 
 from building.project_parts import artifacts
 from building.step_inputs import output_of
+from core.file_classes import CODE, taken
 from core.files import files
-from core.report import die
 from core.variables import expanded
+from instrumenting.branch_places import ELSEWHERE, UNPROBED
 from syntax.c import included_files
 
-KEPT = ('src', 'include')
-C = ('.c', '.h')
-KNOWN = (*C, '.cc', '.cpp', '.cxx', '.hh', '.hpp', '.hxx', '.inc', '.inl', '.ipp', '.tpp', '.wat')
-UNPROBED = 'unprobed'
-ELSEWHERE = 'elsewhere'
-SAYS = 'this file has a condition and no probe'
+KEPT = ('src/', 'include/')
 STATIC = re.compile(rb'\bstatic_assert\s*\(.*?\)\s*;', re.S)
-INCLUDED = re.compile(rb'^[ \t]*#[ \t]*include[ \t]*["<]([^">\n]+)[">]', re.M)
 LINES = re.compile(rb'^[ \t]*#.*$', re.M)
 CONDITION = re.compile(rb'\b(?:if|while|for|switch)\s*\(|\(if\b|\bbr_(?:if|table)\b|&&|\|\||\?')
 
@@ -39,20 +30,9 @@ def has_condition(text):
     return bool(CONDITION.search(STATIC.sub(b' ', LINES.sub(b'', bare))))
 
 
-def kept_files(root):
-    found = [path for path in files(root, [top + '/**/*' for top in KEPT]) if path.endswith(KNOWN)]
-    if not found or not (root / '.git').exists() or not shutil.which('git'):
-        return found
-    asked = ['git', '-C', str(root), 'ls-files', '-z', '-o', '-i', '--exclude-standard', '--', *KEPT]
-    done = subprocess.run(asked, capture_output=True)
-    if done.returncode:
-        die('git did not tell the files that it ignores: %s' % done.stderr.decode('utf-8', 'replace').strip())
-    left_out = set(done.stdout.decode().split('\0'))
-    return [path for path in found if path not in left_out and '.git' not in path.split('/')]
-
-
 def conditioned(root):
-    return {path for path in kept_files(root) if has_condition((root / path).read_bytes())}
+    return {path for path in taken(root, (CODE,), ('c',))
+            if path.startswith(KEPT) and has_condition((root / path).read_bytes())}
 
 
 def read_by(root, start, folders, memo):
@@ -93,28 +73,6 @@ def tests_reading(root, headers):
     return lambda source, command: source.startswith('tests/') and reads(root, command, headers, memo)
 
 
-def foreign(root, missing):
-    every = kept_files(root)
-    todo, left = [path for path in every if not path.endswith(C)], {path for path in every if path.endswith('.h')}
-    found = set(todo)
-    while todo:
-        named = {one.decode('utf-8', 'replace') for one in INCLUDED.findall((root / todo.pop()).read_bytes())}
-        more = {path for path in left if any(('/' + path).endswith('/' + name) for name in named)}
-        found, left, todo = found | more, left - more, todo + sorted(more)
-    return found & missing
-
-
 def rows_of(config, values, missing):
-    other, strange = missing and missing & elsewhere(config, values), missing and foreign(Path(values['root']), missing)
-    return {path: [{'kind': ELSEWHERE if path in other else UNPROBED, 'line': 0, 'col': 0, 'foreign': path in strange}]
-            for path in sorted(missing)}
-
-
-def tell(gaps):
-    other = sorted(path for path, rows in gaps.items() if any(row['kind'] == ELSEWHERE for row in rows))
-    if other:
-        print('branches: files that only a different target compiles, and this run does not measure: %s'
-              % ', '.join(other))
-    strange = sum(row['kind'] == UNPROBED and row['foreign'] for rows in gaps.values() for row in rows)
-    if strange:
-        print('branches: files of a different language, whose branches this run does not count: %d' % strange)
+    other = missing and missing & elsewhere(config, values)
+    return {path: [{'kind': ELSEWHERE if path in other else UNPROBED, 'line': 0, 'col': 0}] for path in sorted(missing)}

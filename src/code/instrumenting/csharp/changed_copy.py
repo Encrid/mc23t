@@ -1,27 +1,28 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""csharp_rewriter makes the changed copy of the code of C#, beside the copy that
-code_rewriter makes of the code of C.
+"""changed_copy lets the C# program of my_toolchain rewrite the sources of 1 run.
 
 A change adds no line, so each message names the right line.
 
 BUILT          The calls of .NET that always can fail. [fail.calls] adds more.
 DROPPED        An object that nobody frees, and an event that nobody leaves.
-copied_csharp  Gives the rows of the branches of each file. A file that 2
-               programs share is written 1 time. The tests are copied only for
-               the leaks, since a test can free what the code took.
-finished       Puts the places of the branches in, when the count of all
-               branches is known. Those of C come first in the results.
+HOLD           No call waits for another one.
+changed_copy   A file that 2 programs share is written 1 time. The tests are
+               copied only for the leaks, since a test can free what the code
+               took. The places of the branches go in last, when the count of
+               the branches is known.
 """
 from pathlib import Path
 
 from building.csharp.compile_groups import csharp_groups_of, request_of
-from core.file_classes import languages_in
+from core.file_classes import CODE, taken
 from core.folders import SOURCE
 from core.report import die
 from core.variables import expanded
-from instrumenting.code_rewriter import new_tree
+from instrumenting.branch_places import parts
+from instrumenting.call_results import named_results
+from instrumenting.copied_trees import new_tree
 from syntax.csharp.csharp_program import ask_csharp_all
 
 MISSING = 'throw new System.IO.FileNotFoundException( "refused" )'
@@ -30,14 +31,11 @@ BUILT = {'ReadAllText': MISSING, 'ReadAllBytes': MISSING, 'ReadAllLines': MISSIN
          'OpenText': MISSING, 'WriteAllText': UNWRITTEN, 'WriteAllBytes': UNWRITTEN, 'OpenWrite': UNWRITTEN,
          'CreateDirectory': UNWRITTEN}
 DROPPED = ('disposable', 'event')
+HOLD = False
 START = 'C23_START'
 
 
-def is_csharp(values):
-    return 'csharp' in languages_in(Path(values['root']))
-
-
-def probe_written(values, where, calls, kinds, size):
+def probe_written(where, calls, kinds, size):
     source = SOURCE / 'instrumenting' / 'runtime' / 'csharp' / 'Probe.cs'
     text = source.read_text(encoding='utf-8')
     keys = ' '.join(key for results in calls.values() for key, _ in results)
@@ -47,33 +45,28 @@ def probe_written(values, where, calls, kinds, size):
     (where / source.name).write_text(text, encoding='utf-8')
 
 
-def copied_csharp(config, values, run, calls, measured=(), kinds=()):
-    if not is_csharp(values):
-        return {}, []
-    where, asked, paths, table = new_tree(values, run), [], [], config.get('leaks', {})
-    given = {'mode': 'copy', 'tree': where.as_posix(), 'measured': list(measured), 'kinds': list(kinds),
+def changed_copy(config, values, change):
+    where, asked, paths, table = new_tree(values, change.run), [], [], config.get('leaks', {})
+    calls = {name: named_results(name, value) for name, value in change.calls.items()}
+    measured = [path for path in taken(Path(values['root']), (CODE,), ('csharp',))
+                if change.measures and change.claimed(path)]
+    given = {'mode': 'copy', 'tree': where.as_posix(), 'measured': measured, 'kinds': change.kinds,
              'pairs': table.get('pairs', {}), 'disposables': table.get('disposables', []),
              'calls': {name: [{'key': key, 'value': value} for key, value in results]
                        for name, results in calls.items()}}
     runtime = expanded(['{csharp_test_sources}'], values)
     for group in csharp_groups_of(config, values):
         fresh = [path for path in group['files'] if path not in paths
-                 and path.startswith(('src/', 'tests/') if kinds else 'src/')]
+                 and path.startswith(('src/', 'tests/') if change.kinds else 'src/')]
         paths += fresh
         whole = dict(group, others=list(dict.fromkeys(group['others'] + runtime)))
         asked += [request_of(whole, written=fresh, **given)] if fresh else []
     rows = {path: [] for path in measured}
     for row in (row for answer in ask_csharp_all(config, values, asked) for row in answer['rows']):
         rows[row['path']].append({key: row[key] for key in ('kind', 'line', 'col')})
-    probe_written(values, where, calls, kinds, 0)
-    return rows, paths
-
-
-def finished(config, values, run, calls, kinds, found):
-    if not is_csharp(values):
-        return
-    (places, size), where = found, new_tree(values, run)
-    for path in (path for path in places if path.endswith('.cs')):
+    places, size = parts(rows, change.first)
+    for path, (start, _) in places.items():
         text = (where / path).read_text(encoding='utf-8')
-        (where / path).write_text(text.replace(START, str(places[path][0])), encoding='utf-8', newline='')
-    probe_written(values, where, calls, kinds, size)
+        (where / path).write_text(text.replace(START, str(start)), encoding='utf-8', newline='')
+    probe_written(where, calls, change.kinds, size if change.measures else 0)
+    return rows, {}, paths if change.kinds else []

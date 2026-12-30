@@ -17,9 +17,10 @@ from pathlib import Path
 from building.build_setup import ready
 from core.arguments import arguments
 from core.files import files, own_places
+from core.languages import HEADERS, LANGUAGES, lacking, language_named
 from core.report import die, known, report
 from core.variables import expand
-from instrumenting import failing_calls
+from instrumenting import call_results, failing_calls
 from testing import process_signals
 
 NEEDS = ('llvm', 'sanitize')
@@ -41,10 +42,12 @@ def hold_checked(hold, name, path, calls, values):
         if hold[key] not in calls:
             die('%s: the case %s holds at %s %s, and [fail.calls] does not list it'
                 % (path, name, key, hold[key]))
-    if not (isinstance(hold['file'], str) and hold['file'].endswith('.c') and ' ' not in hold['file']
-            and (root / hold['file']).is_file()):
-        die('%s: the case %s holds in %s, and the file of a hold is a C file of the project' % (path, name,
+    language = language_named(hold['file']) if isinstance(hold['file'], str) else None
+    if not language or hold['file'].endswith(HEADERS) or ' ' in hold['file'] or not (root / hold['file']).is_file():
+        die('%s: the case %s holds in %s, and the file of a hold is a source of the project' % (path, name,
                                                                                                 hold['file']))
+    if set(LANGUAGES[language]['lacks']) & {'hold', 'changed_copy'}:
+        die('%s: %s: %s' % (path, lacking(language, 'hold'), name))
     for key in ('at', 'times'):
         if not (isinstance(hold[key], int) and not isinstance(hold[key], bool) and hold[key] >= 1):
             die('%s: the case %s states the hold %s %s, and it is a count of 1 or more' % (path, name, key, hold[key]))
@@ -153,7 +156,7 @@ def case_needs_checked(case, path, calls, values, systems):
         if call not in calls:
             die('%s: the case %s makes %s fail, and [fail.calls] does not list it'
                 % (path, case['name'], call))
-        sides = [side for side, _ in failing_calls.named_results(call, calls[call])]
+        sides = [side for side, _ in call_results.named_results(call, calls[call])]
         if word not in sides and word not in case.get('sweep', []):
             die('%s: the case %s makes %s fail, and its results are: %s' % (path, case['name'], word, ' '.join(sides)))
         if calls[call] == '':

@@ -164,7 +164,7 @@ title = "C++"
 endings = [".cpp", ".hpp", ".cppm"]
 headers = [".hpp"]
 comment = "block"
-lacks = ["checks", "changed_copy", "first_files"]
+lacks = ["checks", "changed_copy"]
 
 [languages.csharp]
 title = "C#"
@@ -172,6 +172,7 @@ endings = [".cs"]
 comment = "tabbed"
 fetch = ["dotnet", "csharp_guidelines"]
 lacks = ["hold"]
+settings = ["references", "usings", "rules", "framework", "outside"]
 
 [languages.python]
 title = "Python"

@@ -17,7 +17,7 @@ import fnmatch
 from pathlib import Path
 
 from building.build_setup import ready
-from building.syntax_tree_steps import each
+from building.c.syntax_tree_steps import each
 from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
 from core.report import report

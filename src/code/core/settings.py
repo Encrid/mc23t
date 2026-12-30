@@ -41,7 +41,6 @@ DEFAULTS = SOURCE / 'toolchain.toml'
 FREE = ('variables', 'debug', 'targets', 'kinds', 'tools', 'parts', 'module', 'compose', OWN)
 LISTS = ('artifact', 'modules', 'source')
 KEYS = {'project': ('name', 'license', 'notice', 'targets'),
-        'csharp': ('references', 'usings', 'rules', 'framework', 'outside'),
         'check': ('layers', 'init', 'refuse', 'retired', 'tags', 'more', 'ignore'),
         'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'slow', 'uses', 'refusal',
                  'masks', 'tables', 'no_reason', 'no_inputs'),
@@ -110,13 +109,14 @@ def no_exception(table, name, text, above=''):
 
 
 def no_unread(more, name):
+    known = {**KEYS, **{one: row['settings'] for one, row in tools_table()['languages'].items() if 'settings' in row}}
     for table, value in more.items():
         if table in LISTS or table in FREE:
             continue
-        if table not in KEYS:
+        if table not in known:
             die('.toolchain/%s: my_toolchain takes no table [%s] from a project. A tool of the project reads [%s.%s]'
                 % (name, table, OWN, table))
-        unread = sorted(set(value) - set(KEYS[table]))
+        unread = sorted(set(value) - set(known[table]))
         if unread:
             die('.toolchain/%s: nothing reads %s of [%s]' % (name, ' '.join(unread), table))
     if name.endswith(LOCAL) and (set(more) != {'check'} or set(more['check']) != {'retired'}):

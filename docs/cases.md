@@ -145,7 +145,7 @@ rows = [
 ```
 
 - Before an answer, the program writes `row <n>:`, with the number of the line from 1. After it, `row <n> done`. Then it flushes its output.
-- `src/code/testing/runtime/rows.h` does that for a program in C that takes arguments.
+- `src/code/testing/runtime/c/rows.h` does that for a program in C that takes arguments.
 - In C#, `return Rows.Run( words => words.Length );` does the same, with `using Toolchain;`.
 - The program ends when its input ends. An answer with no end line is no answer, so a crash cannot look like a good row.
 - `false` of a row can be a list of inputs. Each one must fail.
@@ -246,8 +246,8 @@ do {
 } while (sweep_is_refused());
 ```
 
-Each turn checks what the code does without that call, and writes a digest for `inputs`. `src/code/testing/runtime/sweep.h` gives the 2 functions.
-The artifact has `{toolchain}/testing/runtime` in `include`.
+Each turn checks what the code does without that call, and writes a digest for `inputs`. `src/code/testing/runtime/c/sweep.h` gives the 2 functions.
+The artifact has `{toolchain}/testing/runtime/c` in `include`.
 
 ### A hold
 

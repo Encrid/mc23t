@@ -24,7 +24,8 @@ from core.settings import tools_table
 LANGUAGES = tools_table()['languages']
 HEADERS = tuple(end for row in LANGUAGES.values() for end in row.get('headers', []))
 ENDINGS = {end: name for name, row in LANGUAGES.items() for end in row['endings']}
-MODULES = {'text_rules': 'syntax', 'file_uses': 'building', 'tool_values': 'fetching'}
+MODULES = {'text_rules': 'syntax', 'file_uses': 'building', 'tool_values': 'fetching',
+           'changed_copy': 'instrumenting', 'first_files': 'setup'}
 
 
 def unstated():

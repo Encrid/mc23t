@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 
 from building.build_setup import prepared, ready
-from building.syntax_tree_steps import dump_jobs
+from building.c.syntax_tree_steps import dump_jobs
 from core.arguments import arguments
 from core.report import die, report
 from fetching.pins import pinned

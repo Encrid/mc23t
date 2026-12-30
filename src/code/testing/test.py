@@ -27,7 +27,7 @@ from core.process_groups import own_group
 from core.report import Phases, die
 from core.settings import config_of
 from core.variables import expanded
-from instrumenting import branch_coverage, branch_writer, code_rewriter, failing_calls, resource_leaks, unreached
+from instrumenting import branch_places, changed_copies, copied_trees, resource_leaks, unreached
 from testing import affected_tests
 from testing.case_files import made_false
 from testing.case_seeds import seeds_added, seeds_told, swept
@@ -75,9 +75,9 @@ def changed(args, run, write, begun=None, phases=None, uses=None):
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
     scoped = parts_config(config, set(args.part)) if args.part else config
     written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else scoped, values)
-    code_rewriter.settled(values, run)
+    copied_trees.settled(values, run)
     start = time.monotonic()
-    built = made(needed_only(config, values, uses) if uses else config, values, code_rewriter.tree(values, run))
+    built = made(needed_only(config, values, uses) if uses else config, values, copied_trees.tree(values, run))
     print('the build of the tree %s took %.1f s' % (run, time.monotonic() - start), flush=True)
     if phases:
         phases.done('the build of the counted tree')
@@ -97,7 +97,7 @@ def measured(args):
     config, values, written, outputs, groups = measured_tree(args, phases)
     if args.branches:
         hits = Path(values['out']) / 'hits.bin'
-        hits.write_bytes(bytes(branch_writer.parts(written['probes'])[1]))
+        hits.write_bytes(bytes(branch_places.parts(written['probes'])[1]))
         os.environ['C23_BRANCHES'] = str(hits)
     cleared(Path(values['out']) / 'cases')
     wrong = test(config, values, outputs, groups, False, 1, args.leaks, workers=workers_of(args, config))
@@ -109,8 +109,11 @@ def measured(args):
     reports += [lambda: differed(wrong, False)] * args.leaks
     failures = [failure for failure in map(failure_of, reports) if failure]
     phases.done('the report')
+    unread = changed_copies.unread_said(written['unread']) if written['unread'] else ''
     if failures:
-        die('; '.join(failures))
+        die('; '.join(failures + [unread] * bool(unread)))
+    if unread:
+        print(unread)
 
 
 def failure_of(report):
@@ -136,27 +139,17 @@ def leaks_told(values, written, groups):
 
 
 def measured_tree(args, phases=None):
-    write = probed_of if args.branches else counted_of
-    return changed(args, 'branches' if args.branches else 'leaks',
-                   lambda config, values: write(args, config, values, phases), phases=phases)
+    run = 'branches' if args.branches else 'leaks'
 
-
-def counted_of(args, config, values, phases):
-    return dict(zip(('counting', 'kinds'), resource_leaks.counted(config, values, phases)))
-
-
-def probed_of(args, config, values, phases):
-    left, counted = {}, {}
-    layers, kinds = resource_leaks.layers_of(config, values, phases) if args.leaks else (None, None)
-    if args.leaks:
-        counted = {'counting': [path for path, layer in layers.items() if layer[1]], 'kinds': kinds}
-    claimed = args.group and affected_tests.group_filter(config, Path(values['root']), args.group, left)
-    probes, gaps, copies = branch_coverage.probed(config, values, args.part or [], claimed, layers, kinds or ())
-    if args.leaks:
-        counted['counting'] += copies
-    if not args.unmeasured:
-        unreached.measured_some(args.group or [], [*probes, *gaps], left)
-    return dict(counted, probes=probes, gaps=gaps, left=left)
+    def write(config, values):
+        left, root = {}, Path(values['root'])
+        claimed = args.branches and args.group and affected_tests.group_filter(config, root, args.group, left)
+        found = changed_copies.copies_made(config, values, run, args.leaks, args.branches, args.part or [], claimed,
+                                           phases)
+        if args.branches and not args.unmeasured:
+            unreached.measured_some(args.group or [], [*found['probes'], *found['gaps']], left)
+        return dict(found, left=left)
+    return changed(args, run, write, phases=phases)
 
 
 def trees_built(args, config, values):
@@ -206,7 +199,8 @@ def failing_of(args, config, values, groups, both=False):
                                               for use in (case, made_false(case)) for name in use.get('fail_parts',
                                                                                                       [])})
     sweeps = None if args.built else [use for use in uses if use.get('fail') or use.get('sweep') or use.get('hold')]
-    _, mine, _, outputs, _ = changed(wider, 'fail', failing_calls.failed, (config, values), uses=sweeps)
+    _, mine, _, outputs, _ = changed(wider, 'fail', lambda config, values: changed_copies.copies_made(
+        config, values, 'fail'), (config, values), uses=sweeps)
     if sweeps:
         values[LEFT] = sorted({*values.get(LEFT, []), *unbuilt(config, values, needed_only(config, values, sweeps))})
     return mine, outputs

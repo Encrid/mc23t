@@ -10,8 +10,7 @@ MACRO  A probe cannot stand in a part of a call of a macro. Such a branch is
        not measured, and that is a fault too.
 """
 from core.report import die
-from instrumenting import unmeasured_files
-from instrumenting.branch_writer import DECIDES, SIDES, parts
+from instrumenting.branch_places import DECIDES, ELSEWHERE, SIDES, UNPROBED, parts
 
 UNREACHED = {'true': 'no case makes this condition true',
             'false': 'no case makes this condition false',
@@ -45,6 +44,7 @@ def bits_of(probes, hits):
 
 
 MACRO = 'is in a macro, and is not measured'
+SAYS = 'this file has a condition and no probe'
 
 
 def unreached_of(probes, hits):
@@ -72,7 +72,10 @@ def said_first(gaps, named):
         print('%s:%d:%d: the build decides this condition, so it has no probe' % spot)
     if decided:
         print('branches: conditions with no probe, because the build decides them: %d' % len(decided))
-    unmeasured_files.tell(gaps)
+    other = sorted(path for path, rows in gaps.items() if any(row['kind'] == ELSEWHERE for row in rows))
+    if other:
+        print('branches: files that only a different target compiles, and this run does not measure: %s'
+              % ', '.join(other))
 
 
 def report_branches(probes, gaps, hits, named=()):
@@ -81,14 +84,14 @@ def report_branches(probes, gaps, hits, named=()):
     if cut:
         print('branches: branches left out, because the shipped build turns their cut off: %d' % cut)
     total = len(every)
-    gapped = [(name, row['line'], row['col'], unmeasured_files.SAYS if row['kind'] == unmeasured_files.UNPROBED
+    gapped = [(name, row['line'], row['col'], SAYS if row['kind'] == UNPROBED
                else 'this %s %s' % (row['kind'], MACRO))
               for name, rows in gaps.items() for row in rows
-              if row['kind'] not in (DECIDES, unmeasured_files.ELSEWHERE)]
+              if row['kind'] not in (DECIDES, ELSEWHERE)]
     for fault in sorted(unreached + gapped):
-        print('%s: %s' % (fault[0], fault[3]) if fault[3] == unmeasured_files.SAYS else '%s:%d:%d: %s' % fault)
+        print('%s: %s' % (fault[0], fault[3]) if fault[3] == SAYS else '%s:%d:%d: %s' % fault)
     print('branches: %d branches, %d reached' % (total, total - len(unreached)))
     if unreached or gapped:
-        whole = sum(fault[3] == unmeasured_files.SAYS for fault in gapped)
+        whole = sum(fault[3] == SAYS for fault in gapped)
         die('branches not reached: %d; branches not measured: %d%s' % (
             len(unreached), len(gapped) - whole, '; files with no probe: %d' % whole if whole else ''))

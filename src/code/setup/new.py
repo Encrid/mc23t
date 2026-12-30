@@ -9,10 +9,10 @@
 
 The project passes each check from the first day, so a fault is always new.
 
-main       It never writes into a folder that holds something, since it could
-           hide a file of a person.
-LANGUAGES  The files that only 1 language needs.
-NAME       The name is also the name of a program, so it is in snake_case.
+main  It never writes into a folder that holds something, since it could hide a
+      file of a person. Each language gives its first source: first_files in
+      its folder.
+NAME  The name is also the name of a program, so it is in snake_case.
 """
 import argparse
 import datetime
@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 from core.folders import HERE, SOURCE
+from core.languages import LANGUAGES, language_module
 from core.report import die
 from core.settings import config_of
 
@@ -70,75 +71,19 @@ The rules of the code, the documents and the tests: https://github.com/Encrid/mc
 ARTIFACT = '''[[artifact]]
 name = "{name}"
 kind = "program"
-sources = ["src/main.c"]
+sources = ["src/*{ending}"]
 '''
-C_SOURCE = '''/*
-** SPDX-FileCopyrightText: {year} {holder}
-**
-** SPDX-License-Identifier: {license}
-*/
-
-/*
-{bar}
-
-main writes the name of the project.
-
-{bar}
-*/
-
-#include <stdio.h>
-
-int main(void)
-{{
-    return (printf("{name}\\n") < 0);
-}}
-'''
-CASE = '''code = ["src/main.c"]
+CASE = '''code = ["{source}"]
 
 [[case]]
 name = "the program writes the name of the project"
-run = ["{{out}}/{name}{{exe}}"]
+run = [{run}]
 process = "status"
 kind = "whole"
 catches = "a program that does not start on this target"
 claims = {{ status = 0, line = ["{name}"] }}
 false = {{ run = ["{{python}}", "-c", "print()"] }}
 '''
-CSHARP_ARTIFACT = '''[[artifact]]
-name = "{name}"
-kind = "program"
-sources = ["src/*.cs"]
-'''
-CSHARP_SOURCE = '''// SPDX-FileCopyrightText: {year} {holder}
-//
-// SPDX-License-Identifier: {license}
-
-/*
-{bar}
-
-	Program writes the name of the project.
-
-{bar}
-*/
-
-using System;
-
-namespace {title};
-
-public static class Program
-{{
-	public static void Main()
-	{{
-		Console.WriteLine( "{name}" );
-	}}
-}}
-'''
-LANGUAGES = {
-    'c': {'.toolchain/config/artifacts.toml': ARTIFACT, 'src/main.c': C_SOURCE, 'tests/cases/main.toml': CASE},
-    'csharp': {'.toolchain/config/artifacts.toml': CSHARP_ARTIFACT, 'src/Program.cs': CSHARP_SOURCE,
-               'tests/cases/main.toml': CASE.replace('src/main.c', 'src/Program.cs').replace(
-                   '"{{out}}/{name}{{exe}}"', '"{{csharp_run}}", "{{out}}/{name}.dll"')},
-}
 
 
 def license_text(name):
@@ -153,7 +98,8 @@ def new_options():
     ap.add_argument('folder', type=Path)
     for name in ('--repository', '--holder', '--license'):
         ap.add_argument(name, required=True)
-    ap.add_argument('--language', choices=sorted(LANGUAGES), required=True)
+    ap.add_argument('--language', choices=[name for name in LANGUAGES if language_module(name, 'first_files')],
+                    required=True)
     return ap.parse_args()
 
 
@@ -163,12 +109,16 @@ def main():
                                                    'snake_case')
     if args.folder.exists() and any(args.folder.iterdir()):
         die('%s holds files, and new makes a project only in an empty folder' % args.folder)
+    first = language_module(args.language, 'first_files')
     values = {'name': named.group(1), 'repository': args.repository, 'holder': args.holder, 'license': args.license,
               'title': named.group(1).title().replace('_', ''),
               'year': datetime.date.today().year, 'bar': BAR,
-              'targets': ', '.join('"%s"' % one for one in config_of(HERE, True)['targets'])}
+              'targets': ', '.join('"%s"' % one for one in config_of(HERE, True)['targets']),
+              'source': first.SOURCE, 'ending': Path(first.SOURCE).suffix}
+    values['run'] = ', '.join('"%s"' % word.replace('{name}', values['name']) for word in first.RUN)
     texts = {name: text.format(**values) for name, text in {
-        '.toolchain/project.toml': SETTINGS, 'readme.md': README, **LANGUAGES[args.language]}.items()}
+        '.toolchain/project.toml': SETTINGS, 'readme.md': README, '.toolchain/config/artifacts.toml': ARTIFACT,
+        'tests/cases/main.toml': CASE, first.SOURCE: first.TEXT}.items()}
     texts['license'] = license_text(args.license)
     texts.update({name: (HERE / name).read_text(encoding='utf-8') for name in ('.gitattributes', '.gitignore')})
     for name, text in texts.items():

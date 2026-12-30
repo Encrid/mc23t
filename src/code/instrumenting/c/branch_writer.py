@@ -6,14 +6,13 @@
 The first line of the code keeps its number, so a message of the compiler names
 the correct line.
 
-parts    The branches of C# come after all those of C.
 inward   A macro can write a whole function. Each call of it is a function of
          its own, and __COUNTER__ tells them apart.
 """
-from instrumenting import code_rewriter
+from instrumenting.branch_places import DECIDES, parts
+from instrumenting.c import code_rewriter
 
 NO_LAYER = ([], '')
-SIDES = {'function': ('function',), 'case': ('case',), 'condition': ('false', 'true')}
 TOP = r'''#ifdef __wasm__
 [[gnu::section("c23b"), gnu::used]] static struct {
     unsigned bits;
@@ -94,10 +93,10 @@ def probed_text(text, path, edits, prefix, part, layer=NO_LAYER):
     return out, [dict(zip(('kind', 'line', 'col'), (kind,) + code_rewriter.placing(text, at))) for kind, at in rows]
 
 
-def written(root, where, edits, skips, layers, decided):
+def written(root, where, edits, skips, layers, decided, first):
     code_rewriter.copy_area(root, where, layers)
     headers = sorted(path for path in edits if path.endswith('.h'))
-    probes, (found, _) = {}, parts(edits)
+    probes, (found, _) = {}, parts(edits, first)
     for path in sorted(edits):
         prefix = 'c23b_h%d_' % headers.index(path) if path in headers else 'c23b_'
         out, probes[path] = probed_text((root / path).read_bytes(), path, edits[path], prefix, found[path],
@@ -113,14 +112,3 @@ def written(root, where, edits, skips, layers, decided):
     gaps = {path: [dict(zip(('kind', 'line', 'col'), (kind,) + code_rewriter.placing((root / path).read_bytes(), at)))
                    for at, kind in rows] for path, rows in found.items() if rows}
     return probes, gaps
-
-
-def parts(rows):
-    found, size = {}, 0
-    for path in sorted(rows, key=lambda path: (path.endswith('.cs'), path)):
-        found[path] = (size, 2 * max(1, len(rows[path])))
-        size += found[path][1]
-    return found, size
-
-
-DECIDES = 'decided'

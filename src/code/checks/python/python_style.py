@@ -7,7 +7,9 @@ the rule.
 again_of         The second definition of a name hides the first, and Python
                  says nothing.
 undefined_of     Python looks for a name only when it runs the line.
-missing_imports  An import of a name that its module does not have.
+missing_names    A name that its module does not have, in an import or after a
+                 point. Only a run knows the start of the path of a module, so
+                 each module that ends with that path counts.
 unique_of        A name that 2 tools have means 2 things to a reader. The
                  module of each language has the same names on purpose.
 shadows_of       A variable with the name of a function or an import hides
@@ -134,14 +136,29 @@ def module_names(tree):
                               and isinstance(name.ctx, ast.Store)}
 
 
-def missing_imports(trees):
-    found = []
+def module_of(trees, name):
+    return [tree for path, tree in trees.items() if ('/' + path).endswith('/' + name.replace('.', '/') + '.py')]
+
+
+def lacks_name(modules, name):
+    return modules and not any(name in module_names(tree) for tree in modules)
+
+
+def missing_names(trees):
+    found, folders = [], {name for path in trees for name in path.split('/')[:-1]} - set(sys.stdlib_module_names)
     for path, tree in trees.items():
+        modules = {}
         for node in (one for one in ast.walk(tree) if isinstance(one, ast.ImportFrom) and one.module):
-            whence = node.module.replace('.', '/')
+            first = module_of(trees, node.module) + module_of(trees, node.module + '.' + node.names[0].name)
+            if node.module.split('.')[0] in folders and not first:
+                found.append((path, node.lineno, 'P4', 'no module %s is there' % node.module))
             for alias in node.names:
-                if whence + '.py' in trees and alias.name not in module_names(trees[whence + '.py']):
+                modules[alias.asname or alias.name] = module_of(trees, node.module + '.' + alias.name)
+                if lacks_name(module_of(trees, node.module), alias.name):
                     found.append((path, node.lineno, 'P4', '%s has no %s' % (node.module, alias.name)))
+        found += [(path, node.lineno, 'P4', '%s has no %s' % (node.value.id, node.attr)) for node in ast.walk(tree)
+                  if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                  and lacks_name(modules.get(node.value.id), node.attr)]
     return found
 
 
@@ -226,5 +243,5 @@ def main():
         found += [(path,) + fault for fault in lines_of(text, limits) + sizes_of(tree, limits)
                   + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)
                   + undefined_of(text, tree)]
-    found += unique_of(trees) + missing_imports(trees)
+    found += unique_of(trees) + missing_names(trees)
     report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths), absent=none_of(READS[1]))

@@ -9,7 +9,7 @@ DECIDED      A condition that the build decides gets no probe, since no case
 UNMEASURED   A constant part never runs, so nothing in it is a branch.
 is_logical   The parts of && and || count, and not the whole.
 """
-from instrumenting import fault_switches
+from instrumenting.c import fault_switches
 from syntax.c.syntax_tree import is_macro, project_path
 
 DECIDED = {'IfStmt': 0, 'WhileStmt': 0, 'DoStmt': 1, 'ConditionalOperator': 0, 'ForStmt': 2}

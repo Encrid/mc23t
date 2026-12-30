@@ -4,8 +4,7 @@
 """code_rewriter makes a changed copy of the code for a run that counts, fails or
 measures calls.
 
-settled    Moves only the files that changed. zig sees a new file as a change,
-           also if its bytes are the same.
+copy_area  The folders of the tests that a layer changes go into the copy too.
 placing    Gives a function a new name after the last #include, so no header
            sees it.
 GIVES_POINTER
@@ -20,7 +19,6 @@ signed     Copies the types as the declaration spells them, so a typedef keeps
 """
 import hashlib
 import json
-import os
 import re
 import shutil
 from pathlib import Path
@@ -30,9 +28,9 @@ from core.report import die
 from core.text_splitting import split_top
 from syntax.c.syntax_tree import TOPS, is_macro, project_path
 
-RUNTIME = (SOURCE / 'instrumenting' / 'runtime').as_posix()
+RUNTIME = (SOURCE / 'instrumenting' / 'runtime' / 'c').as_posix()
 SHARED = hashlib.sha256(b''.join(path.read_bytes() for path in (
-    Path(__file__), Path(__file__).parents[1] / 'core' / 'text_splitting.py'))).hexdigest()
+    Path(__file__), SOURCE / 'core' / 'text_splitting.py'))).hexdigest()
 OPENS = ('if', 'ifdef', 'ifndef')
 DIRECTIVE = re.compile(rb'[ \t]*#[ \t]*(\w+)')
 GIVES_POINTER = re.compile(r'[^(]*\(\s*\*')
@@ -74,37 +72,6 @@ struct {
 """
 
 
-def tree(values, run):
-    return Path(values['build']) / run / 'tree'
-
-
-def new_tree(values, run):
-    return Path(values['build']) / run / 'tree.new'
-
-
-def settled(values, run):
-    fresh, where = new_tree(values, run), tree(values, run)
-    kept = {path.relative_to(fresh).as_posix() for path in fresh.rglob('*') if path.is_file()}
-    folders = {path.relative_to(fresh).as_posix() for path in fresh.rglob('*') if path.is_dir()}
-    for path in sorted(where.rglob('*'), reverse=True) if where.is_dir() else []:
-        name = path.relative_to(where).as_posix()
-        if path.is_file() and name not in kept:
-            path.unlink()
-        elif path.is_dir() and name not in folders and not any(path.iterdir()):
-            path.rmdir()
-    for name in sorted(folders):
-        (where / name).mkdir(parents=True, exist_ok=True)
-    for name in sorted(kept):
-        old, new = where / name, fresh / name
-        if old.is_dir():
-            shutil.rmtree(old)
-        if old.is_file() and old.read_bytes() == new.read_bytes():
-            continue
-        old.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(new, old)
-    shutil.rmtree(fresh)
-
-
 def mark_of(names, callbacks=()):
     return hashlib.sha256(json.dumps([SHARED, sorted(names), sorted(callbacks)]).encode()).hexdigest()[:16]
 
@@ -118,12 +85,7 @@ def united(files):
 
 
 def copy_area(root, where, more=()):
-    shutil.rmtree(where, ignore_errors=True)
-    where.mkdir(parents=True)
     (where / 'c23b_area.c').write_text(AREA, encoding='utf-8')
-    for top in ('src', 'include'):
-        if (root / top).is_dir():
-            shutil.copytree(root / top, where / top)
     for folder in sorted({Path(path).parent.as_posix() for path in more if not path.startswith(TOPS)}):
         shutil.copytree(root / folder, where / folder, dirs_exist_ok=True)
 
