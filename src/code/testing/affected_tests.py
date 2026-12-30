@@ -195,8 +195,8 @@ def scope_groups(settings, root, paths, into):
         names = failed_only(root, path, into) if mine else None
         if names is not None:
             callers = calling(root, names)
-            mine = [group['name'] for group in found if group['name'] in mine
-                    and any(tests(settings, root, found, group, caller) for caller in callers)]
+            mine = [group['name'] for group in found
+                    if any(tests(settings, root, found, group, caller) for caller in callers)]
         picked.update(mine)
         if path not in code:
             touched.update(mine)

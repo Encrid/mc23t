@@ -122,7 +122,7 @@ def main():
     config, values = ready(args)
     root = Path(values['root'])
     words = {word for path in taken(root, (CODE, TEST))
-             for word in WORD.findall((root / path).read_text(encoding='utf-8'))}
+             for word in WORD.findall((root / path).read_text(encoding='utf-8', errors='replace'))}
     paths, calls = [*files_named(config, values), *of_cases(config, root)], list(calls_named(config, values))
     found = ['%s names %s, and no file of the project has that name' % (where, name)
              for where, names in paths for name in names if not files(root, [name])]

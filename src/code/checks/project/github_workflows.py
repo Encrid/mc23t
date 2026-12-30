@@ -22,7 +22,7 @@ import re
 from core.arguments import arguments
 from core.file_classes import classes
 from core.files import files
-from core.folders import HERE
+from core.folders import holds_tools
 from core.report import report
 from core.settings import tools_table
 
@@ -104,7 +104,7 @@ def main():
     texts = {path: (root / path).read_text(encoding='utf-8') for path in sorted(classes(root)) if READ.fullmatch(path)}
     unread = [fault for path, text in texts.items()
               for fault in unread_faults(path, text) + (refused_faults(path, text) if WORKFLOW.fullmatch(path) else [])]
-    if root != HERE:
+    if not holds_tools(root):
         return report(unread, len(texts), 'files of GitHub', absent='the project has no file of GitHub')
     texts = {path: text for path, text in texts.items() if WORKFLOW.fullmatch(path)}
     found = unread + target_faults(TOOLCHAIN, texts.get(TOOLCHAIN, ''))

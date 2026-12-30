@@ -19,6 +19,9 @@ always_of       A kind whose steps write outside {out} runs on each build. zig
 artifact_step   The step that makes 1 artifact from its objects. The files of
                 {sources} are inputs and no arguments, for the reason of
                 LONGEST in build_steps.
+FEW             zig reads a file again if it is as new as its own record, and
+                then runs the step again. A list of the objects is written just
+                before its step, so only an artifact with more objects has one.
 graphed         Holds the folder of the outputs until the process ends.
                 Writes the graph only if its text changed, since zig reads the
                 time of a file too.
@@ -53,6 +56,7 @@ from core.tool_commands import compiler_env, run
 from core.variables import NAME, expand, expanded
 from syntax.python.imports import reached_modules
 
+FEW = 100
 STAGE, COMMANDS = 'stage', SOURCE / 'commands.py'
 TAKEN = ('obj', STAGE, 'packages', 'package.txt', 'cases', 'failed', 'times.json', 'times_broken.json', 'passed.json')
 PACKED = ('scratch', 'license', 'readme.md', 'third_party')
@@ -70,7 +74,7 @@ def compile_steps(kind_name, kind, mine, inputs, index, values, root, memo):
                       + [arg('input', path) for path in files_beside(mine, [source], include, memo)]
                       + [arg('input', module) for module in modules_run(argv[1:])]})
         objects.append('c%d_%d' % (index, number))
-    return steps, [arg('list', ' '.join(objects))] if objects else []
+    return steps, [arg('made', one) for one in objects] if len(objects) <= FEW else [arg('list', ' '.join(objects))]
 
 
 def modules_run(items):

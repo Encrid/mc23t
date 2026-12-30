@@ -18,7 +18,7 @@ catches = "a value of the group that the shader leaves out"
 claims = {{ status = 0 }}
 rows = [
     {{ name = "each value of a group is doubled", in = "values 1 2 3 4 5 6 7 8", \
-claims = {{ line = ["values 2 4 6 8 10 12 14 16"] }}, false = "values 1 2 3 4 5 6 7 9" }},
+claims = {{ line = ["values 2 4 6 8 10 12 14 16"] }}, false = {{ in = "values 1 2 3 4 5 6 7 9", breaks = "line" }} }},
 ]
 
 [[case]]
@@ -27,7 +27,8 @@ run = ["{{python}}", "{{toolchain}}/building/slang/shader_interface.py", "{{out}
 process = "status"
 kind = "wire"
 claims = {{ status = 0, line = ["entry double_values GLCompute 8 1 1", "set 0 binding 0 values"] }}
-false = {{ run = ["{{python}}", "-c", "print('entry main GLCompute 8 1 1')"] }}
+false = {{ run = ["{{python}}", "-c", "print('entry main GLCompute 8 1 1'); print('set 0 binding 0 values')"], \
+breaks = "entry double_values GLCompute 8 1 1" }}
 '''
 TEXT = '''/*
 ** SPDX-FileCopyrightText: {year} {holder}

@@ -12,7 +12,8 @@ had             Tells if the machine has what a case needs. The output names
 needed_only     A test program that no chosen case names is not built. A case
                 that names a folder, or {out}, needs each output in it. A
                 program can open a library whose name no case has, so each
-                library is built.
+                library is built. A program of each language is a program,
+                whatever the end of its name is.
 left_out_told   A program can open an output by a name in its code, and no tool
                 sees that. So the case must name it.
 ready_cases     Leaves out a case for another system, and writes its name.
@@ -20,7 +21,7 @@ ready_cases     Leaves out a case for another system, and writes its name.
 import re
 from pathlib import Path
 
-from building.project_parts import artifacts
+from building.project_parts import artifacts, is_kind
 from building.step_inputs import output_of
 from core.report import die
 from core.settings import in_part, part_of, tools_table
@@ -159,7 +160,8 @@ def needed_only(config, values, uses, shipped=False):
         for name in dict.fromkeys([stem(output.name), mine['name']]):
             named.setdefault(name, []).append(artifact)
         places.append((output.relative_to(values['out']).as_posix(), artifact))
-        linked = config['kinds'][artifact['kind']].get('output', '').endswith(('{exe}', '.a'))
+        linked = is_kind(artifact, 'program') or config['kinds'][artifact['kind']].get('output', '').endswith(
+            ('{exe}', '.a'))
         order.append((artifact, artifact.get('demand') or linked and (artifact.get('test') or not shipped)))
     kept, seen, waiting = set(), set(), [name for text in strings(uses) for name in stems(text)]
     todo = [artifact for artifact, droppable in order if not droppable] + held_in_folders(uses, places)

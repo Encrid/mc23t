@@ -56,7 +56,7 @@ def sources(config, values, fetching):
         tree, stamp = into / expand(source.get('top', ''), values), expand(source['sha256'], values)
         values[source['name']] = tree.as_posix()
         stamp = ' '.join([stamp, *(sha256(patch.read_bytes()) for patch in patches)]
-                         + [expand(source['top'], values)] * ('top' in source))
+                         + ([expand(source['top'], values)] if 'top' in source else []))
         if (into / 'fetched.txt').is_file() and (into / 'fetched.txt').read_text(encoding='utf-8') == stamp:
             licenses_there(source, values)
             continue

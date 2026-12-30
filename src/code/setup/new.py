@@ -106,7 +106,7 @@ process = "status"
 kind = "whole"
 catches = "a program that does not start on this target"
 claims = {{ status = 0, line = ["{name}"] }}
-false = {{ run = ["{{python}}", "-c", "print()"] }}
+false = {{ run = ["{{python}}", "-c", "print()"], breaks = "line" }}
 '''
 
 

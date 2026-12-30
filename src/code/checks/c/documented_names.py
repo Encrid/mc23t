@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 """documented_names checks that the page of each public header names each public
-name: functions, macros, constants, types and fields.
+name: functions, macros, constants, concepts, types and fields.
 
 It reads patterns and no syntax tree. So it does not see a bit field, or a type
 inside of a type.
@@ -16,9 +16,11 @@ import re
 from core.arguments import arguments
 from core.file_classes import CODE, taken
 from core.files import document
+from core.languages import HEADERS, LANGUAGES
 from core.report import report
 
 WORDED = re.compile(r'\w')
+TYPE = re.compile(r'\b(?:struct|union|enum(?:\s+class)?\b)\s*(\w*)\s*(?::[^{;]*)?\{([^}]*)\}[ \t]*(\w*)')
 PAIRED = re.compile(r'^\s*\w+_(TYPE|DESC(?:_\w+)?)\s*\(\s*(\w+)', re.M)
 
 
@@ -44,11 +46,10 @@ def names(text):
     found += [name + ('' if macro == 'TYPE' else '_desc') for macro, name in PAIRED.findall(text)]
     found += re.findall(r'^(?!typedef\b)[A-Za-z_][^;{}()#=\n]*?\b(\w+)\s*\(', text, re.M)
     found += re.findall(r'\bconstexpr\b[^;=]*?\b(\w+)\s*(?:\[[^\]]*\]\s*)*=', text)
-    for body in re.findall(r'\benum\b[^{;]*\{([^}]*)\}', text):
-        found += inside(body)
-    for tag, body, name in re.findall(r'\b(?:struct|union)\s*(\w*)\s*\{([^}]*)\}[ \t]*(\w*)', text):
+    found += re.findall(r'\bconcept\s+(\w+)\s*=', text)
+    for tag, body, name in TYPE.findall(text):
         found += [name or tag] + inside(body)
-    return list(dict.fromkeys(found))
+    return [name for name in dict.fromkeys(found) if name]
 
 
 def spans(root, doc):
@@ -58,7 +59,9 @@ def spans(root, doc):
 
 def main():
     root = arguments().root
-    headers = [path for path in taken(root, (CODE,), ('c',)) if path.startswith('include/') and path.endswith('.h')]
+    languages = [name for name, row in LANGUAGES.items() if row.get('headers')]
+    headers = [path for path in taken(root, (CODE,), languages)
+               if path.startswith('include/') and path.endswith(HEADERS)]
     found = []
     for path in headers:
         doc, source = document(path), (root / path).read_text(encoding='utf-8')
