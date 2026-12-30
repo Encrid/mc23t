@@ -47,6 +47,19 @@ file = "analyzers/dotnet/cs/CSharpGuidelinesAnalyzer.dll"
 url = "https://api.nuget.org/v3-flatcontainer/csharpguidelinesanalyzer/{version}/csharpguidelinesanalyzer.{version}.nupkg"
 digest = "dd59c2cf68be37dc50851f9bfd94aec46dccb6d3e2592ff18341a8c3e297c53f"
 
+[pins.slangc]
+title = "the compiler of Slang"
+file = "bin/slangc{exe}"
+version = "2026.24.2"
+folder = "build/slangc/{version}"
+url = "https://github.com/shader-slang/slang/releases/download/v{version}/slang-{version}-{host}.{format}"
+
+[pins.slangc.archives]
+x86_64-windows-gnu = { host = "windows-x86_64", format = "zip", digest = "fb138ece3d9d67ecd34006a19cd08e60e089e3bbe2fab6949f6ae7f09bada757" }
+x86_64-linux-gnu = { host = "linux-x86_64-glibc-2.28", format = "tar.gz", digest = "043e3a4e6ad9a22354e4eb7f4ee4738557f65c49bf6174d22b5369d45707c633" }
+aarch64-linux-gnu = { host = "linux-aarch64-glibc-2.28", format = "tar.gz", digest = "fd9cd662183037efcd58c477d2d72c946c9063faaff35d5f06c6ab8acb7a39ee" }
+aarch64-windows-gnu = { host = "windows-aarch64", format = "zip", digest = "0f4e74481824491232c5c58b7c73a88893436747ff17436f89f7772686bea05c" }
+
 [branches]
 work = "dev"
 release = "main"
@@ -73,12 +86,16 @@ debug_info = "-g0"
 jobs = 8
 undefined = ["-fsanitize=undefined", "-fno-sanitize=vptr", "-fno-sanitize=function", "-fsanitize-trap=undefined"]
 
+slang = ["-target", "spirv", "-profile", "spirv_1_6", "-std", "2026", "-warnings-as-errors", "all", "-Wall", "-Wextra", "-Wpedantic", "-restrictive-capability-check", "-fvk-use-entrypoint-name", "-validate-with-downstream-compiler", "-diagnostic-color", "never"]
+slang_optimize = ["-O2", "-g0"]
+
 csharp = ["-nologo", "-utf8output", "-noconfig", "-nostdlib+", "-langversion:15.0", "-nullable:enable", "-warn:9999", "-warnaserror+", "-nowarn:CS1701,CS1702", "-deterministic+"]
 csharp_optimize = ["-optimize+", "-debug-"]
 csharp_run = ["{dotnet}", "exec", "--runtimeconfig", "{toolchain}/testing/runtime/csharp/program.json"]
 csharp_test_sources = ["{toolchain}/instrumenting/runtime/csharp/Counts.cs", "{toolchain}/instrumenting/runtime/csharp/Host.cs", "{toolchain}/instrumenting/runtime/csharp/Outcomes.cs", "{toolchain}/instrumenting/runtime/csharp/Plan.cs", "{toolchain}/instrumenting/runtime/csharp/LockedFile.cs", "{toolchain}/testing/runtime/csharp/Rows.cs"]
 
 [debug]
+slang_optimize = ["-O0", "-g3"]
 csharp_optimize = ["-optimize-", "-debug:embedded", "-define:DEBUG", "-checked+"]
 optimize = ["-O0", "-g", "-fsanitize=undefined", "-fno-sanitize=vptr", "-fno-sanitize=function", "-fstack-protector-strong", "-fno-omit-frame-pointer"]
 strip = "-fno-strip"
@@ -189,6 +206,15 @@ endings = [".py"]
 comment = "docstring"
 lacks = ["changed_copy", "first_files"]
 
+[languages.slang]
+title = "Slang"
+endings = [".slang"]
+comment = "block"
+fetch = ["slangc"]
+searches = ["-I"]
+imports = true
+lacks = ["changed_copy"]
+
 [languages.webassembly]
 title = "the text of WebAssembly"
 endings = [".wat"]
@@ -200,6 +226,24 @@ title = "Zig"
 endings = [".zig"]
 comment = "slashes"
 lacks = ["checks", "text_rules", "file_uses", "changed_copy", "first_files"]
+
+[compilers.clang]
+names = ["cc", "c++", "clang", "clang++"]
+weakens = ['-w', '-Wno-(?!unused-command-line-argument$).+', '-fno-sanitize(?!=vptr$|=function$|=undefined$|-recover).*', '-fsanitize-recover.*', '-fpermissive', '-fno-stack-.+', '-fno-ubsan.*', '-U_FORTIFY_SOURCE', '-D_FORTIFY_SOURCE=0', '--no-warnings']
+weakens_debug = ["-fno-sanitize=undefined"]
+silent = ["-isystem-after", "-isystem", "-cxx-isystem", "-iframework", "-idirafter"]
+
+[compilers.csc]
+names = ["csc"]
+weakens = ['(?i:[-/](?:nowarn.*|warnaserror-.*|(?:w|warn):[0-8]|nullable-|nullable:(?!enable$).*))']
+weakens_debug = []
+silent = []
+
+[compilers.slangc]
+names = ["slangc"]
+weakens = ['-Wno-.+', '-warnings-disable', '-skip-spirv-validation', '-disable-non-essential-validations', '-ignore-capabilities', '-incomplete-library']
+weakens_debug = []
+silent = []
 
 [kinds.program.c]
 output = "{name}{exe}"
@@ -258,6 +302,13 @@ output = "{name}.dll"
 probed = ["-warnaserror-", "{tree}/Probe.cs"]
 steps = [
     { run = ["{dotnet}", "exec", "{csc}/csc.dll", "-target:library", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{sources}"] },
+]
+
+[kinds.program.slang]
+output = "{name}.spv"
+each = { run = ["{python}", "{toolchain}/building/slang/compile_shader.py", "{slangc}", "{slang}", "{slang_optimize}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-o", "{object}", "-depfile", "{deps}"] }
+steps = [
+    { run = ["{python}", "{toolchain}/building/slang/shader_output.py", "{slang_validator}", "{output}", "{objects}"] },
 ]
 
 [kinds.file]

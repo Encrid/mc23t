@@ -32,7 +32,7 @@ The code of another holder in `third_party/<source>` keeps its license beside it
 
 | Language | Before each line | For an empty line |
 | --- | --- | --- |
-| C and C++ | `** `, between a line `/*` and a line `*/` | `**` |
+| C, C++ and Slang | `** `, between a line `/*` and a line `*/` | `**` |
 | C# and Zig | `// ` | `//` |
 | Python | `# ` | `#` |
 

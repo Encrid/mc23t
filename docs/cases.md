@@ -75,6 +75,19 @@ A placed file of the build is a link. A case that writes into one changes the ou
 
 The other variables of `docs/settings.md` are there too.
 
+## Shaders
+
+A test runs no shader, since a machine of the tests can have no GPU. A case claims what the built file needs from the program that loads it:
+
+```toml
+[[case]]
+name = "blur gives its entry point and its buffer"
+run = ["{python}", "{toolchain}/building/slang/shader_interface.py", "{out}/blur.spv"]
+kind = "wire"
+claims = { status = 0, line = ["entry blur_rows GLCompute 8 1 1", "set 0 binding 0 pixels"] }
+false = { run = ["{python}", "{toolchain}/building/slang/shader_interface.py", "{out}/other.spv"] }
+```
+
 ## Claims
 
 | Key | It is true if |

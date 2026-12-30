@@ -91,6 +91,9 @@ A source with patches and `top = "{target}"` needs `{target}` in `into` too. Els
 ## [kinds.\<kind\>]
 
 A kind gives the steps that make an artifact. my_toolchain has `program`, `library`, `archive` and `file`. The first 3 have a form for each language, and the end of the sources selects it. So an artifact has sources of 1 language.
+
+In Slang, a `program` has 1 source and imports its modules from the folders of `include`. Slang has no `library`, since a program loads only the SPIR-V.
+
 A project can add its own. It needs one for a build system of others.
 
 | Key | Value |

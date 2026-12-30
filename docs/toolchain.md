@@ -31,7 +31,7 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `--target <target>` | Builds for this target. The default is this machine. |
 | `--part <part>` | Works on 1 part and what it uses. It can come more than 1 time. |
 | `--tag <tag>` | Takes the part from the tag of a release. |
-| `--debug` | Uses the values of `[debug]`: no optimization, and all debug information. C# also checks each sum, and defines `DEBUG`. |
+| `--debug` | Uses the values of `[debug]`: no optimization, and all debug information. C# also checks each sum, and defines `DEBUG`. The SPIR-V of a shader then holds its source. |
 | `--out <folder>` | Puts the output there. The default is `build`. |
 | `--set <name>=<value>` | Changes a variable for this run. |
 | `--sanitize` | Builds with the pinned LLVM and its sanitizers of memory and behavior. Only for a target of Linux, on a machine of that target. |
@@ -85,6 +85,11 @@ The number of jobs follows the machine: the processors, the free memory and the 
 Each program and library of Windows gets a random guard of the stack. The library of zig has a fixed one, which an attacker can know.
 A library of x86_64 Windows takes the functions of memory from `ntdll.dll`. The object of the compiler for them would add 60 KB to each library.
 
+### Shaders
+
+A program of Slang is 1 file of SPIR-V for Vulkan 1.4, with the names of its entry points. A change of a module builds each shader again that imports it, also through other modules.
+slangc checks its SPIR-V before it optimizes. So the build gives the final file to the validator of the same archive, and stops if the validator is not there.
+
 ### Floating point
 
 The flag `-ffp-contract=off` keeps a product and a sum apart. Else a processor with a joined instruction gives other bits than one without.
@@ -104,6 +109,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `style`, `atomics_and_extensions`, `call_graph`, `clang_tidy` | The C code. |
 | `csharp_style` | The C# code: the rules D, S1, L1 and AV2310, and recursion. |
 | `csharp_analyzers` | The C# code: the rules AV, CA, CS, IDE and N, with the analyzers of others. |
+| `slang_style` | The shaders in Slang. |
 | `python_style` | The tools. |
 | `layers`, `outside_libraries` | The order of the layers, that no circle of files is there, and that 1 folder speaks with each library of others. |
 | `stated_names` | That each name in the settings, the cases and the code is there. |
@@ -125,6 +131,8 @@ It writes no hook into a folder that other repositories use, and it keeps a hook
 Each archive has a pinned digest, so an address or a mirror cannot give other bytes. An archive of zig comes from a mirror of its community first.
 A download goes on after a stop with the bytes that it has. All worktrees of a clone share the archives.
 A project with C# gets a pinned .NET and its analyzers in the same way. No tool uses a .NET of the machine.
+
+A project with Slang gets a pinned slangc. The folder of the archive also holds its license and those of its parts.
 
 ## CI
 

@@ -12,6 +12,8 @@ The project passes each check from the first day, so a fault is always new.
 main  It never writes into a folder that holds something, since it could hide a
       file of a person. Each language gives its first source: first_files in
       its folder.
+CASE  The case of a program that this machine can run. The first files of a
+      language can hold a different one.
 NAME  The name is also the name of a program, so it is in snake_case.
 """
 import argparse
@@ -118,7 +120,7 @@ def main():
     values['run'] = ', '.join('"%s"' % word.replace('{name}', values['name']) for word in first.RUN)
     texts = {name: text.format(**values) for name, text in {
         '.toolchain/project.toml': SETTINGS, 'readme.md': README, '.toolchain/config/artifacts.toml': ARTIFACT,
-        'tests/cases/main.toml': CASE, first.SOURCE: first.TEXT}.items()}
+        'tests/cases/main.toml': getattr(first, 'CASE', CASE), first.SOURCE: first.TEXT}.items()}
     texts['license'] = license_text(args.license)
     texts.update({name: (HERE / name).read_text(encoding='utf-8') for name in ('.gitattributes', '.gitignore')})
     for name, text in texts.items():

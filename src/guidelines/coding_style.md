@@ -1,10 +1,9 @@
-# Coding style of C and C++
+# Shared coding style
 
-This page gives the rules that the C23 code and the C++23 code of a project share.
-`code.md` gives the rules for all languages. `coding_style_c.md` and `coding_style_cxx.md` each add the rules of 1 language.
+`code.md` gives the rules for all languages. This page gives the rules for each language whose own page refers to it.
 
 A rule keeps its name in each page. A rule that this page names and does not hold is in the page of the language.
-Each example is in C. A rule for both languages shows the same thing in C++.
+Each example is in C. The page of a language gives the form of a rule that is different there.
 
 ## O - The files
 
@@ -20,8 +19,14 @@ Each setting is in 1 file only. Two artifacts do not make the same file.
 
 ### O2 - The extension of a file
 
-A source in C has the extension `.c` or `.h`.
-A source in C++ has the extension `.cpp` or `.hpp`, or `.cppm` for the interface of a module.
+A file has the extension of its language:
+
+| Language | Source | Header |
+| --- | --- | --- |
+| C | `.c` | `.h` |
+| C++ | `.cpp` | `.hpp` |
+| Slang | `.slang` | |
+
 `include` holds only headers. `src` can also hold other inputs of a build.
 
 ### O3 - The coherence of a file

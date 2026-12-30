@@ -48,6 +48,7 @@ The rules that the projects share: how to decide, how to write the code and the 
 | `src/guidelines/coding_style_c.md` | The rules that only C has. |
 | `src/guidelines/coding_style_cxx.md` | The rules that only C++ has. |
 | `src/guidelines/coding_style_csharp.md` | How to write C#. |
+| `src/guidelines/coding_style_slang.md` | The form that the shared rules have in Slang. |
 
 A project follows these pages on the branch `main`. It links them, and does not copy them. Its readme names the pages that apply to it.
 It writes only what is its own: its needs, its targets, its layers and its limits.

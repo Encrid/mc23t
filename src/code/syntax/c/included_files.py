@@ -18,6 +18,7 @@ pastes          A name can come from 2 parts with ##. If both parts are
                 parameters, each name is possible, and it gives nothing.
 reached         For each name it takes the file in each folder. So the order
                 of the folders cannot give a file that the key does not hold.
+imported_in     A language whose row states imports reads them from its text.
 macro_files     #include NAME reads the values of NAME in the same file.
 unscannable     The compile can read a file that the scan did not find.
 read_files      The scanned files, without those that are only embedded.
@@ -36,6 +37,8 @@ import re
 import tempfile
 import threading
 from pathlib import Path
+
+from core.languages import LANGUAGES, language_module, language_named
 
 INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include(?:_next)?\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
 EMBED = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*embed\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
@@ -151,10 +154,22 @@ def scanned(source, dirs, memo, embeds=()):
                     todo += files
                 elif embed:
                     embedded.update(files)
+        for name in imported_in(one, text):
+            files = located_in(name, [one.parent] + dirs, memo)
+            looked.add((name, tuple(files)))
+            todo += files
     memo[('looked',) + dirs_key] = looked
     memo[('macros',) + dirs_key] = macros
     memo[('read',) + dirs_key] = seen
     return seen | embedded
+
+
+def imported_in(path, text):
+    language = language_named(path.name)
+    if not language or not LANGUAGES[language].get('imports'):
+        return []
+    rules = language_module(language, 'text_rules')
+    return [file for name in rules.names_in(text.decode('utf-8', 'replace')) for file in rules.files_of(name)]
 
 
 def macro_files(one, text, match, how, macros, memo):

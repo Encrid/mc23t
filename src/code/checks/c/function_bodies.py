@@ -261,21 +261,15 @@ def block_of(level, opened, control, do, switch):
             'switch': switch}
 
 
-def check_function(src, f):
-    first, opens, closes = src.line_of(f.start), src.line_of(f.open_at), src.line_of(f.close_at)
-    if not SNAKE.match(f.name):
-        src.say('F2', first, "the function '%s' is not in snake_case" % f.name, f.name)
-    if not f.macro:
-        check_parameters(src, first, f.params, f.name, is_callback(src, f))
+def check_body(src, f, walk):
+    opens, closes = src.line_of(f.open_at), src.line_of(f.close_at)
     if closes - opens - 1 > src.limits['lines']:
         src.say('F4', opens, 'the body is %d lines, and %d is the most' % (closes - opens - 1, src.limits['lines']),
                 f.name)
-    check_assertions(src, f, closes - opens - 1)
     if src.lines[opens - 1].strip() != '{':
         src.say('L4', opens, "a function's opening bracket is alone on its line", f.name)
     if src.lines[closes - 1].strip() != '}':
         src.say('L4', closes, "a function's closing bracket is alone on its line", f.name)
-    walk = Walk(src, f)
     walk.walk()
     empty = blank_lines(src, opens + 1, closes - 1)
     for n in empty:
@@ -283,3 +277,13 @@ def check_function(src, f):
             src.say('L6', n, 'an empty line inside a function', f.name)
     for n in sorted(walk.allowed - set(empty)):
         src.say('L6', n, 'no empty line after the declarations', f.name)
+
+
+def check_function(src, f):
+    first = src.line_of(f.start)
+    if not SNAKE.match(f.name):
+        src.say('F2', first, "the function '%s' is not in snake_case" % f.name, f.name)
+    if not f.macro:
+        check_parameters(src, first, f.params, f.name, is_callback(src, f))
+    check_assertions(src, f, src.line_of(f.close_at) - src.line_of(f.open_at) - 1)
+    check_body(src, f, Walk(src, f))
