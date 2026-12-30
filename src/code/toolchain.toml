@@ -292,6 +292,7 @@ comment = "block"
 fetch = ["slangc"]
 tests = ["lavapipe"]
 searches = ["-I"]
+includes = [".h", ".hpp"]
 imports = true
 lacks = ["hold"]
 nothing = { leaks = "a shader takes no resource that it must free", fail = "a shader calls nothing that can fail" }

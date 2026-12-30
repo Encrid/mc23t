@@ -9,7 +9,8 @@ by_row    A table whose new size is its count and a number, with no factor. A
           count is a field, or a variable that the function counts with.
 outside   The language C++ gives each function of a project an allocator.
 unsaid    A function that calls for memory needs a row in the header that says
-          SAID, and no other function has one.
+          SAID, and no other function has one. If 1 branch of #if takes
+          memory, the function does.
 """
 from checks.c.data_model import data_checked
 from core.headers import rows_with
@@ -17,7 +18,7 @@ from core.languages import language_named
 from syntax.c.allocators import roles
 from syntax.c.block_owners import BRIEF, GROWN, LATE, Owners
 from syntax.c.expressions import uncast, names_used, place, stepped, walk
-from syntax.c.memory_paths import GROWS, TAKES, Memory
+from syntax.c.memory_paths import GROWS, TAKES, Memory, taking_name
 
 SAID = 'It takes memory'
 TEXTS = {BRIEF: "'%s' takes a block for 1 call: its object owns the block, or the caller lends it",
@@ -62,7 +63,8 @@ def unsaid(root, memory):
     for path in sorted({one.path for one in memory.functions}):
         rows = rows_with(path, (root / path).read_text(encoding='utf-8'), SAID)
         for one in (one for one in memory.functions if one.path == path):
-            takes = any(name in TAKES + GROWS for name, _ in memory.calls[one])
+            takes = any(taking_name(call) in TAKES + GROWS for form in one.forms.values() for call in walk(form.node)
+                        if call['kind'] == 'CallExpr')
             if takes != bool({one.said, one.said.rpartition('::')[2]} & rows):
                 yield one, one.node['at'], "'%s' takes %s memory, and the header %s" % (
                     one.said, *(('new', 'does not say "%s"' % SAID) if takes else ('no', 'says "%s"' % SAID)))

@@ -9,9 +9,13 @@ leaked              A path of the machine in a file. A package with such a
 shipped_archives    The archives that the proof links.
 prove               Builds a program with only the package, in a folder with
                     nothing of the project, and runs it if this machine can.
-composed            Copies the outputs, the headers, the assets and the
-                    licenses into dist. A folder of third_party with no
-                    license stops it.
+bare_headers        A pattern that finds no header. The package would lack it
+                    with no word.
+package_files       The outputs, the headers and the assets, each with its name
+                    in the package.
+composed            Copies them and the licenses into dist. It stops with
+                    each one that is not there, or that has the name of
+                    another.
 NO_DATE             The same files give the same zip at any time.
 join                Puts the zips of the targets of a part into 1 zip.
 """
@@ -20,6 +24,7 @@ import zipfile
 from pathlib import Path
 
 from building.build_graph import graphed
+from building.code_of_others import licenses
 from building.project_parts import artifacts, formed, is_kind, part_table
 from building.step_inputs import copy_file, planned
 from core.files import LICENSE, files
@@ -88,28 +93,41 @@ def prove(config, values):
           'ran' if values['target'] == this_target(config['targets']) else 'built'))
 
 
-def composed(config, values, leave):
-    dist, out, root, kit = Path(values['dist']), Path(values['out']), Path(values['root']), {}
-    for artifact in artifacts(config):
-        if artifact.get('test'):
-            continue
-        _, mine = planned(config, values, artifact)
-        for path in [Path(mine['output'])] + [root / file for file in expanded(artifact.get('beside', []), mine)]:
-            kit[path.name] = path
-    for table in config.get('compose', {}).values():
+def bare_headers(config, values):
+    return [(start, '[compose.%s] headers names %s, and %s has no such file' % (name, pattern, start.as_posix()))
+            for name, table in config.get('compose', {}).items()
+            for start in [located(table.get('from', ''), values)]
+            for pattern in table.get('headers', []) if not files(start, [pattern])]
+
+
+def package_files(view, values):
+    out, root = Path(values['out']), Path(values['root'])
+    for artifact in artifacts(view):
+        if not artifact.get('test'):
+            _, mine = planned(view, values, artifact)
+            for path in [Path(mine['output'])] + [root / file for file in expanded(artifact.get('beside', []), mine)]:
+                yield path.name, path
+    for table in view.get('compose', {}).values():
         start, into = located(table.get('from', ''), values), expand(table.get('into', ''), values)
         for name in files(start, table.get('headers', [])):
-            kit[(Path(into) / name).as_posix()] = start / name
+            yield (Path(into) / name).as_posix(), start / name
         for asset in table.get('assets', []):
-            kit[Path(asset).name] = out / asset
-    named = ['third_party/%s/license' % folder for folder in config.get('third_party', ['*'])]
-    missing = [name for name in named if '*' not in name and not (root / name).is_file()]
-    if missing:
-        die('%s is not there, and the deliverable needs it' % missing[0])
-    for name in files(root, [LICENSE] + named):
-        kit[name] = root / name
-    if config.get('readme') and (root / config['readme']).is_file():
-        kit['readme.md'] = root / config['readme']
+            yield Path(asset).name, out / asset
+
+
+def composed(config, view, values, leave):
+    dist, root, kit = Path(values['dist']), Path(values['root']), {}
+    given, wrong = licenses(config, view, values)
+    wrong += [text for _, text in bare_headers(view, values)]
+    others = [(name, root / name) for name in [LICENSE] + given]
+    others += [('readme.md', root / view['readme'])] if view.get('readme') else []
+    for name, path in [*package_files(view, values), *others]:
+        wrong += [] if path.is_file() else ['%s is not there, and the package needs it' % path.as_posix()]
+        if kit.setdefault(name, path).resolve() != path.resolve():
+            wrong.append('2 files of the package have the name %s: %s and %s' % (name, kit[name].as_posix(),
+                                                                                 path.as_posix()))
+    if wrong:
+        die('\n'.join(wrong))
     if leave is not None:
         if leave not in kit:
             die('--leave %s: the deliverable holds no %s' % (leave, leave))

@@ -18,11 +18,15 @@ from core.file_classes import CODE, taken
 from core.files import document
 from core.report import report
 
+WORDED = re.compile(r'\w')
 PAIRED = re.compile(r'^\s*\w+_(TYPE|DESC(?:_\w+)?)\s*\(\s*(\w+)', re.M)
 
 
 def has_word(name, text):
-    return re.search(r'(?<!\w)%s(?!\w)' % re.escape(name), text) is not None
+    at = text.find(name)
+    while at >= 0 and WORDED.search(text[max(at - 1, 0):at] + ' ' + text[at + len(name):at + len(name) + 1]):
+        at = text.find(name, at + 1)
+    return at >= 0
 
 
 def inside(body):

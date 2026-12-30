@@ -5,7 +5,8 @@
 compile takes.
 
 Branch        at is the line of its directive, and lines are what stands in it
-              and in no branch inside it.
+              and in no branch inside it. names are in its condition, in those
+              before it and in those around it. A guard of a header is none.
 STOPS         A line that only refuses a compile, or gives it a hint. A branch
               with nothing else holds no code.
 branches_in   A bracket of extern "C" is no code either, as Source finds.
@@ -15,6 +16,7 @@ taken_lines   The preprocessor writes each line that it keeps, with its file
 """
 import dataclasses
 import hashlib
+import itertools
 import os
 import re
 from pathlib import Path
@@ -25,6 +27,7 @@ OPENS, TURNS = ('if', 'ifdef', 'ifndef'), ('elif', 'elifdef', 'elifndef', 'else'
 WORD = re.compile(r'\s*#\s*(\w+)\s*(.*)', re.S)
 STOPS = ('error', 'warning', 'pragma', 'line', 'ident')
 OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
+NAME = re.compile(r'\b(?!defined\b)[A-Za-z_]\w*')
 MARKER = re.compile(rb'# (\d+) "((?:\\.|[^"\\])*)"')
 
 
@@ -34,6 +37,7 @@ class Branch:
     at: int
     condition: str
     lines: list
+    names: frozenset
 
 
 def directives_in(plain, numbers):
@@ -49,13 +53,16 @@ def directives_in(plain, numbers):
 def branches_in(path, text):
     source, stack, found = Source(path, text), [], []
     code, words = source.code.split('\n'), directives_in(source.plain.split('\n'), source.directives)
+    guards = {second.group(2).strip() for first, second in itertools.pairwise(words.values())
+              if first.group(1) == 'ifndef' and second.group(1, 2) == ('define', first.group(2))}
     for number, line in enumerate(code, 1):
         word = words.get(number)
         name = word.group(1) if word else ''
         if name in OPENS + TURNS:
             said = ' '.join(('#%s %s' % word.groups()).split())
-            start = stack.pop()[0] if name in TURNS else said
-            stack.append((start, Branch(path, number, said + (' after ' + start if name in TURNS else ''), [])))
+            start, names = stack.pop() if name in TURNS else (said, stack[-1][1].names if stack else frozenset())
+            names = (names if name in OPENS else names.names) | set(NAME.findall(word.group(2))) - guards
+            stack.append((start, Branch(path, number, said + (' after ' + start if name in TURNS else ''), [], names)))
             found.append(stack[-1][1])
         elif name == 'endif':
             stack.pop()

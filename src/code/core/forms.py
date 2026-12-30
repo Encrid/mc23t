@@ -32,7 +32,7 @@ RUN = {'stdin': WORDS, 'script': ('list', 'step of a script'), 'files': NAMED, '
 FALSE = {**RUN, 'run': TEXTS, 'refused': TEXTS, 'crash': YES}
 PLACES = ('each', {str: TEXT, int: COUNT, list: TEXTS})
 MODULE = {**dict.fromkeys(('sources', 'link', 'archives', 'include', 'inputs', 'flags', 'defines', 'manifest',
-                           'beside'), LINES),
+                           'beside'), TEXTS),
           **dict.fromkeys(('name', 'kind', 'part', 'target', 'commands', 'folder'), TEXT),
           **dict.fromkeys(('test', 'demand', 'path', 'unstamped'), YES), 'variants': ('list', 'module')}
 SETTINGS = {

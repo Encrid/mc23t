@@ -19,10 +19,14 @@ check_given       The value of a parameter shows in each call, and a structure
 import re
 
 from core.text_splitting import split_top
-from syntax.c.c_source import ASSIGNS, closing
+from syntax.c.c_source import ASSIGNS, closing, statement_before
 
 NUMBERS = r'float|double|bool|char|int|short|long|unsigned|signed|\w+_t'
 CAST = re.compile(r'(?<![\w.:>])(%s)\s*([({])' % NUMBERS)
+OF_TYPE = re.compile(r'\s*(?:\w+::)*\*|\s*\)\s*\(')
+WHOLE = re.compile(r'(?<![\w.])(?<!->)(\w+)\b(?!\s*<)')
+LIKE_CALL = re.compile(r'(?<![\w.])(\w+)\s+(\w+)\s*\(')
+ENDED = re.compile(r'[^()]*(?:\([^()]*\)[^()]*)*\)\s*;')
 LISTED = re.compile(r'(?<![\w.])((?:\w+::)*\w+)(?:<[^<>;{}()]*>)?\s+[*\s]*(\w+)\s*(?:\[[^\]]*\]\s*)*\{')
 VALUED = re.compile(r'(?<![\w.])(\w+)(?:<[^<>;{}()]*>)?\s+(\w+)\s*((?:\[[^\]]*\]\s*)*)=\s*(\{)')
 STAYS = re.compile(r'(?m)(?:^|(?<=[;{}]))[ \t]*(?:\[\[[^\]]*\]\]\s*)*'
@@ -33,22 +37,22 @@ def check_qualifiers(src, facts):
     for m in re.finditer(r'(?<![\w.:~])([A-Za-z_]\w*)\s*\(', src.names):
         name = m.group(1)
         spaces = {one for one in facts.qualified.get(name, ()) if one.split('::')[-1] not in facts.types}
-        if not spaces or re.search(r'(?:->|::)\s*\Z', src.names[:m.start()]):
+        left = statement_before(src.names, m.start()) if spaces else ''
+        if not spaces or re.search(r'(?:->|::)\s*\Z', left):
             continue
-        before = re.search(r'([\w>*\]]+)\s*[*&\s]*\Z', src.names[:m.start()])
+        before = re.search(r'([\w>*\]]+)\s*[*&\s]*\Z', left)
         declares = before and before.group(1) not in ('return', 'else', 'do', 'case') and re.search(
-            r'[\w>\]]\s+[*&]*\Z|[*&]\Z', src.names[:m.start()]) and before.end() == m.start()
+            r'[\w>\]]\s+[*&]*\Z|[*&]\Z', left)
         if not declares:
             src.say('G5', src.line_of(m.start()), "'%s' with no qualifier: write %s::%s"
                     % (name, sorted(spaces)[0], name))
 
 
 def check_template_arguments(src, facts):
-    declared = [src.names.find(name, one.end) for one in src.templates for name in src.generics]
-    for name in sorted(facts.generics | src.generics):
-        for m in re.finditer(r'(?<![\w.])(?<!->)%s\b(?!\s*<)' % re.escape(name), src.names):
-            if m.start() not in declared:
-                src.say('A4', src.line_of(m.start()), "'%s' with no template arguments" % name)
+    declared = {src.names.find(name, one.end) for one in src.templates for name in src.generics}
+    for m in WHOLE.finditer(src.names):
+        if (m.group(1) in facts.generics or m.group(1) in src.generics) and m.start() not in declared:
+            src.say('A4', src.line_of(m.start()), "'%s' with no template arguments" % m.group(1))
 
 
 def items_named(text, dimensions):
@@ -69,19 +73,19 @@ def check_values(src, facts):
 
 def check_casts(src, facts):
     for m in CAST.finditer(src.names):
-        before, after = src.names[:m.start()], src.names[m.end():]
+        before = statement_before(src.names, m.start())
         if re.search(r'\b(?:struct|union|class|enum|concept|sizeof|alignof)\s+\Z|[:<]\s*\Z|\)\s*->\s*\Z', before) \
-                or m.group(2) == '(' and re.match(r'\s*(?:\w+::)*\*|\s*\)\s*\(', after):
+                or m.group(2) == '(' and OF_TYPE.match(src.names, m.end()):
             continue
         if m.group(1) not in facts.demanded:
             src.say('A6', src.line_of(m.start()), "'%s%s': write static_cast, or = {.field = value}" % m.groups())
     for m in LISTED.finditer(src.names):
         if m.group(1).split('::')[-1] in facts.structs and m.group(2) not in ('final', 'override', 'const'):
             src.say('V2', src.line_of(m.start()), "'%s' has its values with no =" % m.group(2))
-    for one in facts.structs:
-        for m in re.finditer(r'(?<![\w.])%s\s+(\w+)\s*\((?=[^()]*(?:\([^()]*\)[^()]*)*\)\s*;)' % one, src.names):
-            if any(f.open_at < m.start() < f.close_at for f in src.functions):
-                src.say('V2', src.line_of(m.start()), "'%s' looks like a call: write = {}" % m.group(1))
+    for m in LIKE_CALL.finditer(src.names):
+        if m.group(1) in facts.structs and ENDED.match(src.names, m.end()) \
+                and any(f.open_at < m.start() < f.close_at for f in src.functions):
+            src.say('V2', src.line_of(m.start()), "'%s' looks like a call: write = {}" % m.group(2))
 
 
 def check_constants(src):

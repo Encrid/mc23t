@@ -851,6 +851,7 @@ The rows of `coding_style_c.md`, *The parts that a person checks*, for O1 to F9 
 | A8 | `[[nodiscard]]`, no cast to `void`, and no call that stands alone. | That the caller uses the result. | A test of the result can do nothing. |
 | H5 | That a shared header has no body of a function. The compilers of both languages read it. | That the header needs both languages. | Only a person knows its users. |
 | The code of others | The form of the type, and who calls it. | That the library demands the class and each start value, and that it reads or writes each marked field. | The page of the library tells it. |
+| The tables | The arrays of our code. | A table in a container of others. It is only in an adapter. | The project does not declare that type. |
 | The data | The same as in C. Each instance of a template is a type and a function of its own. | The rows on A6 in `coding_style_c.md`, *The parts that a person checks*. | They need the meaning of the code. |
 
 ## Attribution

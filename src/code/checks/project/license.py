@@ -1,18 +1,23 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""license checks the text of the license, the notice of each source file, and the
-license of each third party.
+"""license checks the text of the license and the notice of each source file. It
+asks each [[source]] and each folder of third_party for a license too.
 
 published  The bytes are compared with the text of its authors, since 1 changed
            word makes it a different license.
 RESERVED   Such a sentence says the opposite of each license here.
 faults     If cla.md is there, the readme names it. A project with no such file
            asks for no signature.
+of_parts   A part states the licenses in its package. Code of others in it with
+           no license there is a fault here, and not only in pack.
 MARKS      The notice for each form of a comment.
 """
 import re
 
+from building.build_setup import ready
+from building.code_of_others import license_of, makers, unlicensed, unlisted
+from building.project_parts import views
 from core.arguments import arguments
 from core.file_classes import TEST, classes
 from core.files import LICENSE
@@ -62,8 +67,8 @@ def published(name):
 
 def faults(root, config, files):
     readme = (root / 'readme.md').read_text(encoding='utf-8') if 'readme.md' in files else ''
-    sources = sorted({path.split('/')[1] for path in files if path.startswith('third_party/') and path.count('/') > 1})
-    others = ['third_party/%s/license' % source for source in sources]
+    named = makers(config, files)
+    others = [license_of(maker) for maker in named]
     found, legal = silent_of(config), notices(config)
     signed = 'cla.md' in files
     if LICENSE not in files:
@@ -81,13 +86,20 @@ def faults(root, config, files):
         reserved = RESERVED.search(text)
         if reserved:
             found.append('%s:%d: says that all rights are reserved' % (path, text.count('\n', 0, reserved.start()) + 1))
-    found += ['%s is not there' % notice for notice in others if notice not in files]
+    found += unlicensed(named, files)
     found += ['readme.md does not name %s' % name for name in ['cla.md'] * signed + others
               if '`%s`' % name not in readme]
     return found
 
 
+def of_parts(args):
+    config, values = ready(args)
+    return [fault for view in views(config, None) for fault in unlisted(config, view, values)]
+
+
 def main():
-    root = arguments().root
+    args = arguments()
+    root, config = args.root, config_of(args.root)
     files = {path for path, (one, _) in classes(root).items() if one != TEST}
-    report(faults(root, config_of(root), files), len(files))
+    found = faults(root, config, files) + (of_parts(args) if config.get('parts') else [])
+    report(list(dict.fromkeys(found)), len(files))

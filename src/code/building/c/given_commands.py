@@ -39,6 +39,7 @@ from core.c.includes import INCLUDE
 from core.languages import HEADERS
 from core.tool_commands import compiler_env
 from core.variables import expand
+from syntax.c.front_commands import FRONT, shown_words
 from syntax.c.syntax_tree import read_tree, stored_at
 
 VALUED = ('-main-file-name', '-o', '-dependency-file', '-MT', '-MQ', '-dumpdir', '-ferror-limit',
@@ -50,7 +51,6 @@ FOLDERS = ('-I', '-isystem', '-iquote', '-idirafter', '-internal-isystem', '-int
 MACHINES = {'x64': 'x86_64', 'x86': 'i686', 'arm64': 'aarch64'}
 INNER = r'\\+(?!["\\])|(?:\\\\)*\\"|(?:\\\\)+(?=")'
 APART = re.compile(r'(?:[^\s"\\]|%s|"(?:[^"\\]|%s)*")+' % (INNER, INNER))
-SHOWN = re.compile(r'"((?:\\.|[^"\\])*)"')
 OWN = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 LANGUAGE = {'c': 'c', 'cxx': 'c++'}
 
@@ -124,13 +124,12 @@ def shown_command(zig, words, folder, store):
     done = subprocess.run([*driver(zig, words), '-###'], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           env=compiler_env())
     said = done.stderr.decode('utf-8', 'replace')
-    rows = [[re.sub(r'\\(.)', r'\1', word) for word in SHOWN.findall(line)] for line in said.splitlines()
-            if '"-cc1"' in line]
-    if not rows:
+    found = shown_words(said)
+    if not found:
         raise NotGiven('clang cannot read this command: %s' % next(
             (line for line in said.splitlines() if 'error:' in line), said[-200:] or ' '.join(words)[:200]))
-    stored_at(path, rows[-1])
-    return rows[-1]
+    stored_at(path, found)
+    return found
 
 
 def tracked_files(root, paths):
@@ -165,7 +164,7 @@ def commands_given(artifact, mine, values, ours):
         files = compiled_by(source, ours)
         if files & sources:
             shown = shown_command(values['zig'], words, folder, Path(values['build']) / 'trees')
-            flags, forced, language = plain_flags(shown[shown.index('-cc1') + 1:-1], folder)
+            flags, forced, language = plain_flags(shown[shown.index(FRONT) + 1:-1], folder)
             found.append(Command(source, flags, forced, language, files))
     return path, found
 

@@ -12,9 +12,13 @@ silenced        Spaces take the place of each comment and directive, and the
                 code is the same place in the file.
 say             Keeps 1 fault, with its rule and its line.
 file_scope      Divides the file into its functions and its statements.
+places_of_words Where each word of a text stands. A pattern for each name of
+                the project would read each file as often as names exist.
+statement_before  No pattern that ends at a place needs more than this.
 constant_in     A pointer to a constant is not a constant itself.
 parameters      The count of the parameters, or -1 for an empty list.
 """
+import functools
 import re
 
 from core.text_splitting import split_top
@@ -93,6 +97,18 @@ class Source:
 
 def same_length(text, char=' '):
     return re.sub(r'[^\n]', char, text)
+
+
+@functools.lru_cache(maxsize=2)
+def places_of_words(text):
+    found = {}
+    for m in re.finditer(r'\w+', text):
+        found.setdefault(m.group(), []).append(m.start())
+    return found
+
+
+def statement_before(text, at):
+    return text[max(text.rfind(char, 0, at) for char in ';{}') + 1:at]
 
 
 def tokens_of(code, start, end):

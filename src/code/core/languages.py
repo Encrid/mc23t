@@ -10,7 +10,9 @@ MODULES          The folder of each module that a language can have. No setting
                  names a module: its path does.
 unstated         A module that is not there must be in lacks, and one that is
                  there must not. So a language that misses something says it.
-                 A language with its own tools has tool_values.
+                 A language with its own tools has tool_values, and one that
+                 reads the headers of others has taken_headers.
+OF_A_KEY         The key of the row that says that a module is there.
 language_module  None: the language lacks it.
 language_named   The end of the name decides. None: no language has it.
 """
@@ -25,14 +27,15 @@ LANGUAGES = tools_table()['languages']
 HEADERS = tuple(end for row in LANGUAGES.values() for end in row.get('headers', []))
 ENDINGS = {end: name for name, row in LANGUAGES.items() for end in row['endings']}
 MODULES = {'text_rules': 'syntax', 'file_uses': 'building', 'tool_values': 'fetching',
-           'changed_copy': 'instrumenting', 'first_files': 'setup'}
+           'changed_copy': 'instrumenting', 'first_files': 'setup', 'taken_headers': 'building'}
+OF_A_KEY = {'tool_values': 'fetch', 'taken_headers': 'includes'}
 
 
 def unstated():
     for name, row in LANGUAGES.items():
         there = {module: SOURCE / folder / name / (module + '.py') for module, folder in MODULES.items()}
         there['checks'] = SOURCE / 'checks' / name
-        lacks = row['lacks'] + ['tool_values'] * ('fetch' not in row)
+        lacks = row['lacks'] + [module for module, key in OF_A_KEY.items() if key not in row]
         for module, path in there.items():
             if path.exists() == (module in lacks):
                 die('toolchain.toml: [languages.%s] lacks %s, and %s is there: correct one of the 2'
@@ -44,7 +47,7 @@ def unstated():
 def language_module(language, module):
     unstated()
     row = LANGUAGES[language]
-    if module in row['lacks'] or module == 'tool_values' and 'fetch' not in row:
+    if module in row['lacks'] or OF_A_KEY.get(module, 'lacks') not in row:
         return None
     return importlib.import_module('%s.%s.%s' % (MODULES[module], language, module))
 

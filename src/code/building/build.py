@@ -44,7 +44,7 @@ def main():
     print('\n'.join(paths[0].as_posix() for _, paths in built if paths))
     kits = {}
     for view in views(config, args.part):
-        kit = kits[project_name(view)] = composed(view, values, args.leave)
+        kit = kits[project_name(view)] = composed(config, view, values, args.leave)
         if args.pack:
             packed(view, values, kit)
             prove(view, values)

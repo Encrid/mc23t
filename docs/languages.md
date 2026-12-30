@@ -13,7 +13,7 @@ Each language has the same commands, the same cases and the same shared rules of
 | Compiler | zig | zig | The SDK of .NET | slangc | None: the Python that runs the tools |
 | Artifacts | `program`, `library`, `archive` | `program`, `library`, `archive` | `program`, `library` | `program`: 1 file of SPIR-V | None |
 | Rules | `coding_style.md`, `coding_style_c.md` | `coding_style.md`, `coding_style_cxx.md` | `coding_style_csharp.md` | `coding_style_slang.md` | `code.md` |
-| Checks of the style | `code_in_trees`, `style`, `call_graph`, `data_rows`, `data_loops`, `data_memory`, `dropped_results`, `clang_tidy` | `code_in_trees`, `cxx_style`, `cxx_constructs`, `data_rows`, `data_loops`, `data_memory`, `dropped_results` | `csharp_style`, `csharp_analyzers` | `slang_style` | `python_style` |
+| Checks of the style | `code_in_trees`, `style`, `call_graph`, `data_rows`, `data_loops`, `data_memory`, `dropped_results`, `clang_tidy` | `code_in_trees`, `cxx_style`, `cxx_constructs`, `data_rows`, `data_loops`, `data_memory`, `dropped_results` | `csharp_style`, `csharp_analyzers` | `slang_style`, `shader_branches` | `python_style` |
 | `test --branches` | Yes | Yes | Yes | Yes | No: the run says so |
 | `test --leaks` counts | Memory, and the calls of `[leaks]` | As C | Each object with `Dispose`, and each function that an event holds | Nothing, since a shader takes nothing that it must free | Nothing: the run says so |
 | `[fail]` | Yes | As C | Yes, but no case can hold a call | Nothing, since a shader calls nothing that can fail | No |

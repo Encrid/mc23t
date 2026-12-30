@@ -14,7 +14,7 @@ The tools read all these files and `src/code/toolchain.toml` as 1 configuration.
 - 2 files can give keys of the same table. 2 files that give the same key are a fault.
 - 2 files that give the same list, for example `[[artifact]]`, make 1 longer list.
 - No file of a project can give a key that `src/code/toolchain.toml` has.
-- An unknown table or key is a fault. Else a wrong name would have no effect, and nobody would see it.
+- An unknown table or key is a fault. Else a wrong name would have no effect, and nobody would see it. A value with a wrong form, for example a text for a list, is a fault too.
 - No rule has an exception, so a key `exception` stops each tool. Repair the code.
 
 A tool of the project reads its settings from `[own.<tool>]`.
@@ -98,6 +98,8 @@ patches = ["third_party/sample/fix.patch"]
 ```
 
 A source with patches and `top = "{target}"` needs `{target}` in `into` too. Else a fetch for 1 target patches only that one.
+
+Its license is in `third_party/<name>/license`. `check` asks each source for that file, also if git has no folder for it.
 
 Code of others comes only from a `[[source]]`, with its digest. `check` refuses each file of code that git holds in `third_party`.
 A wrapper of ours around a library of others is our own code. It is in `src`, and each rule reads it.
@@ -206,6 +208,7 @@ With `path = true`, a module `load_bad` gives the tests the macro `LOAD_BAD_PATH
 ## [compose]
 
 Each table `[compose.<name>]` adds files to the deliverable. The outputs, the license and the licenses of `third_party` are there with no table.
+`build` and `pack` stop if a pattern or an asset finds no file, and if 2 files get the same name. They also stop if the deliverable has code of a source and no license of it. An artifact brings the code of each source that its settings name, and that of the archives in it.
 
 | Key | Value |
 | --- | --- |
@@ -236,7 +239,7 @@ A repository can hold parts that build, test and release apart: `[parts.<part>]`
 | `name` | The name of its zips. |
 | `folder` | Its folder in `src`, `include`, `tests` and the documents. |
 | `uses` | The parts that it needs. They are built first. |
-| `third_party` | The folders of `third_party` whose license its zip holds. |
+| `third_party` | The folders of `third_party` whose license its zip holds. It names each source whose code is in the zip, else `check` is red. |
 | `package` | Optional. Its proof, with the keys of `[package]`. |
 
 ## [build]

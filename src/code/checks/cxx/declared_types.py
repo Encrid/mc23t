@@ -80,7 +80,7 @@ def check_parameter(src, line, piece, clause, concept, facts):
     elif named:
         if not TYPE_NAME.match(named.group(1)):
             src.say('V1', line, "the type parameter '%s' is not in snake_case with _t at the end" % named.group(1))
-        if not concept and not re.search(r'\b%s\b' % named.group(1), clause):
+        if not concept and named.group(1) not in re.findall(r'\w+', clause):
             src.say('A4', line, "the type parameter '%s' has no concept in the clause requires" % named.group(1))
     elif short and short.group(1) in facts.concepts:
         src.say('A4', line, 'a concept in the place of typename: write the clause requires')

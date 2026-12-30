@@ -9,7 +9,7 @@ A build of others can read thousands of headers, and can choose a header with
 a macro. No scan of the text follows that. So the compiler itself writes which
 files it read, and the record stays on the disk.
 
-FRONT         The start of each such command: clang with no driver.
+FRONTS        The start of each such command: clang with no driver.
 Reads         files and digest of 1 command. If a file of the record changed,
               the compiler writes a new record. It does not see a new file in
               an earlier folder with the name of a file that it read.
@@ -31,9 +31,10 @@ from pathlib import Path
 from core import locks
 from core.tool_commands import compiler_env
 from syntax.c import syntax_tree
+from syntax.c.front_commands import FRONT, launched
 from syntax.c.syntax_tree import UNSCANNED, read_tree, stored_at
 
-FRONT = ('clang', '-cc1')
+FRONTS = ('clang', FRONT)
 OWN = hashlib.sha256(Path(__file__).read_bytes() + syntax_tree.OWN).hexdigest()
 WORDS = re.compile(r'(?:\\[ #]|\$\$|[^\s\\]|\\(?!\r?\n))+')
 SHIFTED = re.compile(r'\\([ #])|\$(\$)')
@@ -52,12 +53,9 @@ class Reads:
         return whole.hexdigest()
 
     def run(self, words, out):
-        rows = out.with_suffix('.words')
-        rows.parent.mkdir(parents=True, exist_ok=True)
-        rows.write_text('\n'.join('"%s"' % re.sub(r'([\\"])', r'\\\1', word) for word in words), encoding='utf-8')
-        done = subprocess.run([self.zig, *FRONT, '@' + rows.as_posix()], stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, env=compiler_env())
-        rows.unlink()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with launched([self.zig, *FRONTS, *words], out.parent) as command:
+            done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=compiler_env())
         said = done.stderr.decode('utf-8', 'replace')
         return next((line for line in said.splitlines() if ' error: ' in line), None) \
             or (said.strip() or 'clang ended with %d' % done.returncode if done.returncode else None)
@@ -85,7 +83,7 @@ class Reads:
 
 def reads_key(reads, command, unowned):
     at = command.index('-o')
-    words = command[command.index('-cc1') + 1:at] + command[at + 2:]
+    words = command[command.index(FRONT) + 1:at] + command[at + 2:]
     stored, _ = reads.of([word for word in words if not word.startswith(('-ast-dump', '-fdump', '-fsyntax'))])
     if stored is None:
         return UNSCANNED + hashlib.sha256('\0'.join(words).encode()).hexdigest()

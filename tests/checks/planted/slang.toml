@@ -1,0 +1,366 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["slang_style"]
+names = ["good", "more", "order"]
+
+plants = [
+    ["O3", "whole", "void run_0(void)\n{\n    step();\n}\n\nvoid run_1(void)\n{\n    step();\n}\n\nvoid run_2(void)\n{\n    step();\n}\n\nvoid run_3(void)\n{\n    step();\n}\n\nvoid run_4(void)\n{\n    step();\n}\n\n@void run_5(void)\n{\n    step();\n}\n"],
+    ["G2", "whole", "void run(void)\n{\n    step();\n}\n@\n\nvoid go(void)\n{\n    step();\n}\n"],
+    ["G2", "whole", "void run(void)\n{\n    step();\n}\n@void go(void)\n{\n    step();\n}\n"],
+    ["G3", "whole", "#if A\n@#define X(a) a\n#endif\n"],
+    ["H3", "whole", "#define LIMIT 3\n"],
+    ["H3", "whole", "#define DO(a) a; a\n"],
+    ["V1", "whole", "#define half(a) ((a) * 0.5)\n"],
+    ["H5", "whole", "#define JOIN(a, b) a ## b\n"],
+    ["A4", "whole", "#pragma warning(disable: 30081)\n"],
+    ["G4", "whole", "static float held;\n"],
+    ["G4", "whole", "struct box_t {\n@    static float held;\n}\n"],
+    ["F2", "whole", "void runIt(void)\n{\n    step();\n}\n"],
+    ["F2", "whole", "struct box_t {\n@    float getIt(void)\n    {\n        return (1.0);\n    }\n}\n"],
+    ["F2", "whole", "interface shape_t {\n@    float getArea(float a);\n}\n"],
+    ["F3", "whole", "static const float LONG_NAME_OF_A_CONSTANT = 1.0 + 2.0 + 3.0 + 4.0 + 5.0 + 6.0 + 7.0;\n"],
+    ["F4", "whole", "void run(void)\n@{\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n    step();\n}\n"],
+    ["F4", "whole", "struct box_t {\n    property float twice {\n        get\n@        {\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n            step();\n        }\n    }\n}\n"],
+    ["F4", "whole", "void run(void)\n{\n@    apply((float x) => {\n        return (x);\n    });\n}\n"],
+    ["F5", "whole", "void run(float a, float b, float c, float d, float e)\n{\n    step();\n}\n"],
+    ["F5", "whole", "void run()\n{\n    step();\n}\n"],
+    ["F5", "whole", "struct box_t {\n@    __subscript(uint a, uint b, uint c, uint d, uint e) -> float {\n        get\n        {\n            return (1.0);\n        }\n    }\n}\n"],
+    ["L3", "whole", "void run(float a = 3.0)\n{\n    step();\n@    a=b;\n}\n"],
+    ["F6", "whole", "void run(void)\n{\n@    step(); // why\n}\n"],
+    ["F6", "whole", "static const float A = 1.0; /* x */\n"],
+    ["L1", "whole", "void run(void)\n{\n@    step(); step();\n}\n"],
+    ["L1", "whole", "void run(void)\n{\n@    if (a = b)\n        step();\n}\n"],
+    ["L1", "whole", "void run(void)\n{\n@    if (a) step();\n}\n"],
+    ["L1", "whole", "void run(void)\n{\n@    a = 1, b = 2;\n}\n"],
+    ["L2", "whole", "void run(void)\n{\n@      step();\n}\n"],
+    ["L2", "whole", "struct box_t {\n@  float value;\n}\n"],
+    ["L2", "whole", "struct box_t {\n    float get_it(void)\n    {\n@      return (1.0);\n    }\n}\n"],
+    ["L3", "whole", "void run(void)\n{\n@    step(a,b);\n}\n"],
+    ["L3", "whole", "void run(void)\n{\n@    return(a);\n}\n"],
+    ["L3", "whole", "void run(void)\n{\n@    a = b+c;\n}\n"],
+    ["L3", "whole", "void run(void)\n{\n@    step(); \n}\n"],
+    ["L4", "whole", "void run(void) {\n    step();\n}\n"],
+    ["L4", "whole", "void run(void)\n{\n    if (a)\n@    {\n        step();\n    }\n}\n"],
+    ["L5", "whole", "void run(void)\n{\n    step();\n@    float a = 1.0;\n}\n"],
+    ["L5", "whole", "void run(void)\n{\n    step();\n@    let a = 1.0;\n}\n"],
+    ["L5", "whole", "void run(void)\n{\n    step();\n@    var a : float = 1.0;\n}\n"],
+    ["L5", "whole", "void run(void)\n{\n    step();\n@    base.color a = 1.0;\n}\n"],
+    ["L5", "whole", "void run(void)\n{\n@    float a, b;\n}\n"],
+    ["L6", "whole", "void run(void)\n{\n    step();\n@\n    step();\n}\n"],
+    ["L6", "whole", "void run(void)\n{\n    float a = 1.0;\n@    step();\n}\n"],
+    ["L6", "whole", "void run(void)\n{\n    vector<float, 3> a = 1.0;\n@    step();\n}\n"],
+    ["V1", "whole", "struct Box {\n    float value;\n}\n"],
+    ["V1", "whole", "struct box {\n    float value;\n}\n"],
+    ["V1", "whole", "interface shape {\n    float get_area(float a);\n}\n"],
+    ["V1", "whole", "enum kind {\n    SMALL\n}\n"],
+    ["V1", "whole", "typealias color = float3;\n"],
+    ["V1", "whole", "interface shape_t {\n@    associatedtype unit;\n}\n"],
+    ["V1", "whole", "typedef float3 color;\n"],
+    ["V1", "whole", "item get_it<item>(item a)\n{\n    return (a);\n}\n"],
+    ["V1", "whole", "float get_it<let Count : int>(float a)\n{\n    return (a);\n}\n"],
+    ["V1", "whole", "float get_it<int Count>(float a)\n{\n    return (a);\n}\n"],
+    ["V1", "whole", "extension box_t : shape_t {\n@    typealias Unit = float;\n}\n"],
+    ["V1", "whole", "struct box_t : IDifferentiable {\n@    typealias Differential = box_t;\n}\n"],
+    ["V1", "whole", "struct box_t {\n@    float theValue;\n}\n"],
+    ["V1", "whole", "cbuffer frame {\n@    float theValue;\n}\n"],
+    ["V1", "whole", "RWStructuredBuffer<float> theValues;\n"],
+    ["V1", "whole", "[[vk::binding(0, 0)]]\nRWStructuredBuffer<float> theValues;\n"],
+    ["V1", "whole", "static const float limit = 1.0;\n"],
+    ["V1", "whole", "static const float limits[2] = { 1.0, 2.0 };\n"],
+    ["V1", "whole", "enum kind_t {\n    Small,\n    LARGE\n}\n"],
+    ["V5", "whole", "enum kind_t {\n    SMALL,\n    LARGE = 4\n}\n"],
+    ["V1", "whole", "void run(float theValue)\n{\n    step();\n}\n"],
+    ["V1", "whole", "void run(uint3 theId: SV_DispatchThreadID)\n{\n    step();\n}\n"],
+    ["V1", "whole", "func run(theValue: float) -> float\n{\n    return (1.0);\n}\n"],
+    ["V1", "whole", "void run(void)\n{\n@    float theValue = 1.0;\n\n    step();\n}\n"],
+    ["V1", "whole", "void run(void)\n{\n@    let theValue = 1.0;\n\n    step();\n}\n"],
+    ["V1", "whole", "T get_it<T>(T value)\n{\n    return (value);\n}\n"],
+    ["V1", "whole", "extension<Item : shape> Item : drawn {\n    float get_side(void)\n    {\n        return (1.0);\n    }\n}\n"],
+    ["V1", "whole", "__generic<Item : shape>\nItem get_it(Item a)\n{\n    return (a);\n}\n"],
+    ["V1", "whole", "item_t get_it<item_t : shape & drawn>(item_t theValue)\n{\n    return (theValue);\n}\n"],
+    ["V1", "whole", "typealias Color = float3;\n"],
+    ["V1", "whole", "struct box_t {\n@    property float theTwice {\n        get\n        {\n            return (1.0);\n        }\n    }\n}\n"],
+    ["V3", "whole", "void run(box* a)\n{\n    step();\n}\n"],
+    ["V3", "whole", "struct box_t {\n@    node* next;\n}\n"],
+    ["V3", "whole", "void run(void)\n{\n@    box* a = b;\n\n    step();\n}\n"],
+    ["V4", "whole", "struct box_t {\n@    node ***next;\n}\n"],
+    ["C1", "whole", "void run(void)\n{\n    if (a)\n        step();\n    else if (b)\n        step();\n    else if (c)\n        step();\n@    else\n        step();\n}\n"],
+    ["C1", "whole", "void run(void)\n{\n    while (a)\n        for (int i = 0; i < b; i++)\n@            if (c)\n                step();\n}\n"],
+    ["C1", "whole", "void run(void)\n{\n    __target_switch {\n        case spirv:\n            if (a) {\n@                if (b)\n                    step();\n            }\n            break;\n    }\n}\n"],
+    ["C2", "whole", "void run(void)\n{\n@    a = b ? c ? 1 : 2 : 3;\n}\n"],
+    ["C4", "whole", "void run(void)\n{\n    run();\n}\n"],
+    ["C4", "whole", "void run(void)\n{\n    go();\n}\n\nvoid go(void)\n{\n    run();\n}\n"],
+    ["C4", "whole", "item_t get_it<item_t>(item_t a)\n{\n    return (get_it<item_t>(a));\n}\n"],
+    ["C5", "whole", "void run(void)\n{\n@    while (true)\n        step();\n}\n"],
+    ["C5", "whole", "void run(void)\n{\n@    for (int i = 0; ; i++)\n        step();\n}\n"],
+    ["A2", "whole", "void run(void)\n{\n@    unsigned int a = 1;\n\n    step();\n}\n"],
+    ["H6", "whole", "static const float A = 1.0;\n\n@import base;\n"],
+    ["H6", "whole", "static const float A = 1.0;\n\n@#include \"x.slang\"\n"],
+    ["L1", "whole", "strange {\n    step();\n}\n"],
+    ["L1", "whole", "struct box_t {\n    float value;\n@} held;\n"],
+    ["F2", "whole", "extension box_t : shape {\n@    float getArea(void)\n    {\n        return (1.0);\n    }\n}\n"],
+    ["L3", "whole", "void run(void)\n{\n@    step (a);\n}\n"],
+    ["L3", "whole", "void run(void)\n{\n@    a ++;\n}\n"],
+    ["L3", "whole", "void run(void)\n{\n@    a = ~ b;\n}\n"],
+    ["L3", "whole", "void run(void)\n{\n@    a = b<<1;\n}\n"],
+    ["L3", "whole", "void run(void)\n{\n    if (a)\n        step();\n@    while(b)\n        step();\n}\n"],
+    ["L2", "whole", "void run(void)\n{\n@\tstep();\n}\n"],
+    ["L2", "whole", "void run(void)\n{\n    if (a) {\n        step();\n@      }\n}\n"],
+    ["L2", "whole", "struct box_t {\n    float value;\n@  }\n"],
+    ["L4", "whole", "struct box_t {\n@    float value; }\n"],
+    ["L4", "whole", "void run(void)\n{\n@    step(); }\n"],
+    ["L4", "whole", "void run(void)\n{\n    if (a) {\n@        step(); }\n}\n"],
+    ["L4", "whole", "void run(void)\n{\n    if (a) {\n        step();\n@    } step();\n}\n"],
+    ["L4", "whole", "void run(void)\n{\n@    if (a) { step();\n    }\n}\n"],
+    ["L1", "whole", "void run(void)\n{\n@    a = b = 1;\n}\n"],
+    ["L1", "whole", "void run(void)\n{\n@    while (a = b)\n        step();\n}\n"],
+    ["L1", "whole", "static const float A = 1.0; static const float B = 2.0;\n"],
+    ["L5", "whole", "void run(void)\n{\n    switch (a) {\n        case 1:\n@            float b = 1.0;\n            step();\n    }\n}\n"],
+    ["C2", "whole", "void run(void)\n{\n@    a ? step() : run_all();\n}\n"],
+    ["C2", "whole", "void run(void)\n{\n@    if (a ? b ? c : d : e)\n        step();\n}\n"],
+    ["C5", "whole", "void run(void)\n{\n    do {\n        step();\n@    } while (true);\n}\n"],
+    ["C5", "whole", "void run(void)\n{\n@    while (1)\n        step();\n}\n"],
+    ["F5", "whole", "interface shape_t {\n@    float get_area(float a, float b, float c, float d, float e);\n}\n"],
+    ["F5", "whole", "interface shape_t {\n@    float get_area();\n}\n"],
+    ["H5", "whole", "#define LOG(...) step(__VA_ARGS__)\n"],
+    ["H5", "whole", "#undef HALF\n"],
+    ["G3", "whole", "#if A\n@  #define X(a) a\n#endif\n"],
+    ["V4", "whole", "typedef float *place_t;\n"],
+    ["V1", "whole", "cbuffer theFrame {\n    float value;\n}\n"],
+    ["V1", "whole", "groupshared float theValues[4];\n"],
+    ["V1", "whole", "struct box_t {\n@    static const float ratio = 2.0;\n}\n"],
+    ["G4", "whole", "static groupshared float held[4];\n"],
+    ["V3", "whole", "struct box_t {\n@    node * next;\n}\n"],
+    ["F6", "whole", "void run(void)\n{\n@    /* why */\n    step();\n}\n"],
+    ["H6", "whole", "static const float A = 1.0;\n\n@__include base;\n"],
+    ["C4", "whole", "struct box_t {\n@    void run(void)\n    {\n        this.run();\n    }\n}\n"],
+]
+
+[files]
+"good.slang" = '''
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+good is what the check reads.
+
+===============================================================================
+*/
+
+module good;
+
+#if defined(HALF)
+    #define SCALED(x) ((x) * 0.5)
+#else
+    #define SCALED(x) ((x) * 2.0)
+#endif
+
+typealias color_t = float3;
+
+static const uint COUNT = 4;
+static const float WEIGHTS[2] = { 0.5, 0.25 };
+
+[[vk::binding(0, 0)]]
+RWStructuredBuffer<vector<float, 4>, ScalarDataLayout> values;
+groupshared float shared_values[COUNT];
+[[vk::constant_id(0)]] const int QUALITY = 2;
+
+enum kind_t : uint {
+    SMALL,
+    LARGE
+}
+
+enum fault_t {
+    NONE,
+    BAD
+}
+
+interface shape_t {
+    associatedtype unit_t;
+    float get_area(void);
+    static float get_ratio(int first, float second = 1.0);
+}
+
+struct box_t : shape_t {
+    typealias unit_t = float;
+    float side;
+    static const float RATIO = 2.0;
+
+    __init(float given)
+    {
+        side = given;
+    }
+
+    float get_area(void)
+    {
+        return (side * side);
+    }
+
+    static float get_ratio(int first, float second)
+    {
+        return (first * second * RATIO);
+    }
+
+    property float twice {
+        get
+        {
+            return (side * 2.0);
+        }
+
+        set
+        {
+            side = newValue * 0.5;
+        }
+    }
+
+    __subscript(uint at) -> float {
+        get
+        {
+            return (side + at);
+        }
+    }
+}
+
+cbuffer frame {
+    float4x4 projection;
+    float time;
+    box_t *stored;
+}
+'''
+"order.slang" = '''
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+order is what the check reads.
+
+===============================================================================
+*/
+
+module order;
+
+extension box_t : IComparable {
+    bool equals(This other)
+    {
+        return (side == other.side);
+    }
+
+    bool lessThan(This other)
+    {
+        return (side < other.side);
+    }
+
+    bool lessThanOrEquals(This other)
+    {
+        return (side <= other.side);
+    }
+}
+
+extension box_t : IDifferentiable {
+    typealias Differential = box_t;
+}
+
+void set_total(inout int total, int limit)
+{
+    defer {
+        total--;
+    }
+    do {
+        total++;
+        if (total == limit)
+            break;
+        else if (total == 7)
+            total += 2;
+        else
+            total += 1;
+    } while (total < limit);
+}
+'''
+"more.slang" = '''
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+more is what the check reads.
+
+===============================================================================
+*/
+
+module more;
+
+float get_total<item_t : shape_t, let count : int>(item_t first, box_t *second)
+    where item_t : IComparable
+{
+    let start = first.get_area();
+    var total : float = start;
+    vector<float, 3> parts = { 1.0, 2.0, 3.0 };
+
+    [ForceUnroll]
+    for (int i = 0; i < count; i++)
+        total += parts[i] * WEIGHTS[i & 1];
+    __target_switch {
+        case spirv:
+            total += second->side;
+            break;
+        default:
+            break;
+    }
+    return (total);
+}
+
+float get_checked(float value) throws fault_t
+{
+    if (value > 1.0)
+        throw fault_t.BAD;
+    return (value);
+}
+
+float get_safe(float value)
+{
+    do {
+        return (try get_checked(value));
+    } catch (error: fault_t) {
+        return (0.0);
+    }
+}
+
+float get_native(float value)
+{
+    float result = 0.0;
+
+    result = spirv_asm {
+        OpExtInst $$float result glsl450 Sqrt $value
+    };
+    return (result);
+}
+
+[shader("compute")]
+[numthreads(8, 1, 1)]
+void run_all(uint3 id: SV_DispatchThreadID, uint at: SV_GroupIndex)
+{
+    box_t one = box_t(SCALED(time));
+
+    shared_values[at % COUNT] = one.twice + one[at] + QUALITY;
+    values[id.x] = get_total<box_t, 3>(one, stored) + get_safe(1.0);
+}
+'''
+
+[places]
+whole = ["module good;\n\n#if defined(HALF)\n    #define SCALED(x) ((x) * 0.5)\n#else\n    #define SCALED(x) ((x) * 2.0)\n#endif\n\ntypealias color_t = float3;\n\nstatic const uint COUNT = 4;\nstatic const float WEIGHTS[2] = { 0.5, 0.25 };\n\n[[vk::binding(0, 0)]]\nRWStructuredBuffer<vector<float, 4>, ScalarDataLayout> values;\ngroupshared float shared_values[COUNT];\n[[vk::constant_id(0)]] const int QUALITY = 2;\n\nenum kind_t : uint {\n    SMALL,\n    LARGE\n}\n\nenum fault_t {\n    NONE,\n    BAD\n}\n\ninterface shape_t {\n    associatedtype unit_t;\n    float get_area(void);\n    static float get_ratio(int first, float second = 1.0);\n}\n\nstruct box_t : shape_t {\n    typealias unit_t = float;\n    float side;\n    static const float RATIO = 2.0;\n\n    __init(float given)\n    {\n        side = given;\n    }\n\n    float get_area(void)\n    {\n        return (side * side);\n    }\n\n    static float get_ratio(int first, float second)\n    {\n        return (first * second * RATIO);\n    }\n\n    property float twice {\n        get\n        {\n            return (side * 2.0);\n        }\n\n        set\n        {\n            side = newValue * 0.5;\n        }\n    }\n\n    __subscript(uint at) -> float {\n        get\n        {\n            return (side + at);\n        }\n    }\n}\n\ncbuffer frame {\n    float4x4 projection;\n    float time;\n    box_t *stored;\n}\n", "{}"]

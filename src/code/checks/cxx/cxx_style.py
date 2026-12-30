@@ -74,7 +74,7 @@ def check_spaces(src):
     for m in re.finditer(r'(?<=\w)< +(?=[\w:])|(?<=[\w*]) +>(?=[(>\s])(?=\(|>)', src.names):
         src.say('L3', src.line_of(m.start()), 'a space beside the arguments of a template')
     for m in re.finditer(r'\w\s+::|::\s', src.names):
-        if not re.search(r'\b(?:return|case)\Z', src.names[:m.start() + 1]):
+        if not re.search(r'\b(?:return|case)\Z', src.names[max(m.start() - 7, 0):m.start() + 1]):
             src.say('L3', src.line_of(m.start()), 'a space at ::')
     for m in re.finditer(r'\bfor\s*\([^();]*?(\S?)(?<!:):(?!:)(\S?)', src.names):
         if m.group(1) or m.group(2):
@@ -122,7 +122,8 @@ def main():
     facts.declared, facts.public = declared, facts.public | public
     facts.function_types.update(types)
     found = [fault for src in sources for fault in file_faults_of(src, facts)]
-    found += [fault for fault in overloads(facts) if fault[0] in paths]
+    judged = set(paths)
+    found += [fault for fault in overloads(facts) if fault[0] in judged]
     found += check_shared(root) if paths else []
     report(['%s:%d: %s %s' % fault[:4] for fault in sorted(set(fault[:4] for fault in found))], len(paths),
            absent=none_of(READS[1]))

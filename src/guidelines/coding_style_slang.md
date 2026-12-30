@@ -105,3 +105,5 @@ A file that no program imports is a fault, since no compiler reads it.
 ## The rules with no place in Slang
 
 G5, F7, A1, A3, H1 and H2 speak of headers, of results that a caller drops, of pointers and of atomic types of C.
+A header that a shader shares with a program is a file of C or C++, so it follows the rules of that language.
+It also compiles alone in Slang. `#ifndef __SLANG__` keeps an include of the C library away from the shader.

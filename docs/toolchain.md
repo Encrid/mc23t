@@ -114,7 +114,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `document_links`, `documented_names` | That each name in a document is there, and each public name has a document. |
 | `simplified_english`, `repeated_text`, `pseudo_code`, `file_headers` | The text of the documents and the headers. |
 | `forbidden_text`, `machine_paths`, `license` | What no file can hold, and what each file must hold. |
-| `code_in_trees` | The C and the C++ code: that a compile reads each file and each branch of `#if`, and that each header compiles alone. |
+| `code_in_trees` | The C and the C++ code: that a compile reads each file and each branch of `#if`, and that each header compiles alone. A shader that takes a branch of a header counts as a compile. |
 | `style`, `call_graph`, `clang_tidy` | The C code. |
 | `data_rows`, `data_loops`, `data_memory` | The code of C and C++ together: the tables, the loops over them and the memory, as the section on the data of `code.md` says. |
 | `csharp_style` | The C# code: the rules D, S1, L1 and AV2310, the section on the data of `code.md`, and recursion. |
@@ -122,6 +122,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `cxx_style`, `cxx_constructs` | The C++ code. |
 | `dropped_results` | The C and the C++ code: that each result of a call is used. |
 | `slang_style` | The shaders in Slang. |
+| `shader_branches` | The shaders in Slang: that a compile reads each file and each branch of `#if`, and that each header they include compiles alone in Slang. |
 | `python_style` | The tools. |
 | `layers`, `outside_libraries` | The order of the layers, that no circle of files is there, and that 1 folder speaks with each library of others. |
 | `stated_names` | That each name in the settings, the cases and the code is there. |

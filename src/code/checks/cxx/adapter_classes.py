@@ -26,6 +26,7 @@ ACCESS = re.compile(r'\s*(?:public|private|protected)\s*:(?!:)')
 EMPTY_LINE = re.compile(r'\n[ \t]*\n')
 LAST_NAME = re.compile(r'[\s*]*\w+\s*(?:\Z|[=\[,(]|:(?!:))')
 CALLED = re.compile(r'(~?\w+)\s*\((?![^<>]*(?<!-)>)')
+BEFORE_BRACKET = re.compile(r'(\w+)\s*\(')
 OUTSIDE = re.compile(r'\b(\w+)\s*::\s*(~?\w+)\s*(\()')
 FIELD = re.compile(r'\s*(?:const\s+)?(?:struct\s+)?[\w:]+(?:\s+const)?\s*\*\s*(?:const\s+)?\w+\s*\Z')
 PLAIN = re.compile(r'(?!.*\b(?:static|mutable|constexpr|constinit|inline|friend|using|typedef|volatile)\b)'
@@ -106,7 +107,7 @@ def check_item(src, one, item, facts):
         return not mark
     elif called.group(1) == one.name:
         if open_at:
-            check_builder(src, one.name, head, (open_at, end), facts)
+            check_builder(src, one.name, start, (open_at, end), facts)
     elif not re.search(r'\boverride\b', head) and not mark:
         src.say('V2', line, "the library does not demand '%s' of '%s'" % (called.group(1), one.name))
     elif open_at:
@@ -140,7 +141,7 @@ def add_demanded(src, one):
     src.demanded.append((one.begun, one.open_at))
     for begun, open_at, end in pieces_of(one):
         src.demanded.append((begun, open_at or end))
-        if open_at and not re.search(r'\b%s\s*\(' % one.name, src.names[begun:open_at]):
+        if open_at and one.name not in BEFORE_BRACKET.findall(src.names, begun, open_at):
             src.bodies.append((one.name, begun, open_at, end, 1))
 
 
@@ -158,7 +159,7 @@ def check_classes(src, facts):
         src.demanded.append((begun, open_at))
         src.bodies.append((m.group(1), begun, open_at, end, 0))
         if m.group(2) == m.group(1):
-            check_builder(src, m.group(1), src.names[m.start(2):open_at], (open_at, end), facts)
+            check_builder(src, m.group(1), m.start(2), (open_at, end), facts)
         else:
             check_held(src, m.group(1), open_at, end, facts)
     return found

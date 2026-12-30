@@ -60,7 +60,9 @@ A branch that only stops the compile, as with `#error`, holds no code.
 Remove a branch that no build takes.
 
 Reason: the checks read what a build compiles. No check and no test sees the rest, so its faults stay hidden.
-`code_in_trees` finds such code in C and C++.
+`code_in_trees` finds such code in C and C++, and `shader_branches` in Slang.
+A program and its shader can share a header. A branch in it needs 1 language that takes it, and `code_in_trees` asks them all.
+If only a test takes a branch of C or C++, each check reads the branch with the command of that test.
 
 ## Assertions
 

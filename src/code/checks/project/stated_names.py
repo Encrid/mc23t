@@ -6,6 +6,8 @@ files and in the uses of the code. A tool that looks for it finds nothing, and
 is silent.
 
 files_named  Each path and each pattern that must name a file of the project.
+headers_of_package  A pattern for a header of the package that finds none. In a
+             folder that the build makes, only pack knows it, and stops.
 own_paths    A user of the package gets no file of our folders, so a proof that
              reads one there proves nothing.
 unused_of    An output that nothing starts or loads can break, and no run tells
@@ -21,6 +23,7 @@ import re
 from pathlib import Path
 
 from building.build_setup import ready
+from building.pack import bare_headers
 from building.project_parts import artifacts
 from building.step_inputs import output_of
 from core.arguments import arguments
@@ -51,6 +54,11 @@ def links_named(config, values):
     return bare + ['[package] link names %s, which is no file and no artifact' % path
                    for path in expanded(config.get('package', {}).get('link', []), values) if not path.startswith('-')
                    and Path(values['root'], path).resolve() not in made and not Path(values['root'], path).is_file()]
+
+
+def headers_of_package(config, values):
+    out = Path(values['out']).resolve()
+    return [text for start, text in bare_headers(config, values) if not start.resolve().is_relative_to(out)]
 
 
 def own_paths(config, values):
@@ -108,7 +116,8 @@ def main():
     paths, calls = [*files_named(config, values), *of_cases(config, root)], list(calls_named(config, values))
     found = ['%s names %s, and no file of the project has that name' % (where, name)
              for where, names in paths for name in names if not files(root, [name])]
-    found += links_named(config, values) + own_paths(config, values) + unused_of(config, values, words)
+    found += headers_of_package(config, values) + links_named(config, values) + own_paths(config, values)
+    found += unused_of(config, values, words)
     found += ['%s names %s, and no code of the project writes that name' % (where, name)
               for where, names in calls for name in names if name.rpartition('.')[2] not in words]
     found += [fault for language in LANGUAGES if language_module(language, 'file_uses')

@@ -6,6 +6,8 @@ joins the trees of a project to 1 model.
 
 NODE        The parts of a node that stay, each with its short name here.
 model_of    The part of 1 tree: its functions, its types and its variables.
+one_table   Most of a tree is in the headers, and is the same in each tree. So
+            each part stays a text, and join_models reads only the new ones.
 is_dead     Code after a condition that is always false never runs.
 plain_type  A type with no const and no tag. The name of a typedef becomes the
             name of its structure, so 1 type has 1 name.
@@ -15,7 +17,12 @@ names_given The names of the parameters of a pointer to a function. clang does
             type of others has no list.
 size_name   A type with no tag has its place as its name.
 record_of   The type of ours that a value holds itself, also in an array.
-join_models A header is in many trees. Its functions and types come 1 time.
+join_models A header is in many trees. Its functions and types come 1 time. A
+            branch of #if can change them from tree to tree. So there is 1
+            model for each form: the first one has the first form of each.
+apart       2 files can each have a structure of the same name, and they are 2
+            types. Each file but the first one gets its path into the name:
+            OWNER. The text of a fault leaves that part out.
 said        A fault names a template 1 time, and not each instance of it.
 callees     A call means the function of its own tree, if another file has a
             static one of the same name.
@@ -23,6 +30,8 @@ callees     A call means the function of its own tree, if another file has a
 import collections
 import dataclasses
 import functools
+import hashlib
+import json
 import posixpath
 import re
 from pathlib import Path
@@ -32,9 +41,12 @@ from syntax.c.syntax_tree import project_path
 
 NODE = {'opcode': 'op', 'castKind': 'cast', 'isArrow': 'arrow', 'value': 'value', 'name': 'name'}
 CARRIED = ('VarDecl', 'ParmVarDecl')
+ID = re.compile(r'"0x[0-9a-f]+"')
 WORDS = re.compile(r'\b(?:const|volatile|restrict|struct|union|enum|_Nonnull|_Nullable)\b')
 UNNAMED = re.compile(r'\((?:unnamed|anonymous)[^()]* at ([^()]+)\)')
 NAME = r'\b[A-Za-z_][\w:]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?'
+OWNER = re.compile(r'<in [^<>]*>')
+TYPED = re.compile(r'("(?:type|whole|of)": ")([^"]+)')
 BASE = re.compile(r'(?:\([^()]*\)|%s)?' % NAME)
 PARAMETER = re.compile(r'(?:^|(?<=[\s*]))(\w*)\s*(?:\[[^\]]*\]\s*)?$')
 
@@ -46,6 +58,7 @@ class Function:
     static: bool
     unit: str
     node: dict
+    forms: dict
 
     @property
     def said(self):
@@ -104,16 +117,16 @@ def names_given(node, lists):
     return [named.group(1) if named else '' for named in (PARAMETER.search(one.strip()) for one in parts)]
 
 
-def fields_of(node, names, lists, path, record, places):
+def fields_of(node, plain, lists, path, record, places):
     found = []
     for one in node.get('inner', []):
         if one.get('kind') == 'RecordDecl' and not one.get('name'):
-            found += fields_of(one, names, lists, path, record, places)
+            found += fields_of(one, plain, lists, path, record, places)
         elif one.get('kind') == 'FieldDecl' and one.get('name'):
             places[one['id']] = [record, one['name']]
             kind = one.get('type', {})
             text = kind.get('desugaredQualType') or kind.get('qualType')
-            found.append({'name': one['name'], 'type': plain_type(text, names), 'whole': text,
+            found.append({'name': one['name'], 'type': plain(text), 'whole': text,
                           'const': kind.get('qualType', '').startswith('const '), 'at': offset_of(one),
                           'given': names_given(dict(one, _path=path), lists)})
     return found
@@ -136,12 +149,12 @@ def is_dead(node):
         or node.get('kind') == 'IntegerLiteral' and node.get('value') == '0'
 
 
-def slim(node, names, places, lists, path):
+def slim(node, plain, places, lists, path):
     kind = node.get('type', {})
     row = {'kind': node.get('kind', ''), 'at': offset_of(node)}
     row.update({short: node[key] for key, short in NODE.items() if key in node})
     if kind:
-        row['type'] = plain_type(kind.get('desugaredQualType') or kind.get('qualType'), names)
+        row['type'] = plain(kind.get('desugaredQualType') or kind.get('qualType'))
         row['const'] = 'const ' in kind.get('qualType', '')
     if row['kind'] in CARRIED:
         row['id'], row['given'] = node['id'], names_given(dict(node, _path=path), lists)
@@ -153,14 +166,14 @@ def slim(node, names, places, lists, path):
     inner = [one for one in node.get('inner', []) if isinstance(one, dict)]
     if row['kind'] == 'IfStmt' and is_dead(inner[0]):
         inner = inner[:1] + inner[2:]
-    row['inner'] = [slim(one, names, places, lists, path) if one else {'kind': '', 'at': 0, 'inner': []}
+    row['inner'] = [slim(one, plain, places, lists, path) if one else {'kind': '', 'at': 0, 'inner': []}
                     for one in inner]
     return row
 
 
 def model_of(root, path, tree):
-    names, places, lists = type_names(tree), {}, {}
-    known = names, places, lists
+    plain, places, lists = functools.cache(functools.partial(plain_type, names=type_names(tree))), {}, {}
+    known = plain, places, lists
     found = {'unit': path, 'functions': [], 'types': {}, 'variables': []}
     typedefs = {owned_name(node): node['name'] for node in tree.get('inner', [])
                 if node.get('kind') == 'TypedefDecl' and owned_name(node)}
@@ -173,7 +186,7 @@ def model_of(root, path, tree):
         if kind == 'RecordDecl' and name and node.get('completeDefinition'):
             found['types'][name] = {'path': where, 'at': offset_of(node),
                                     'size': tree['sizes'].get(size_name(node, root)),
-                                    'fields': fields_of(node, names, lists, Path(root) / where, name, places)}
+                                    'fields': fields_of(node, plain, lists, Path(root) / where, name, places)}
         elif kind == 'TypedefDecl' and '(' in node.get('type', {}).get('qualType', ''):
             lists[name] = names_given(dict(node, _path=Path(root) / where), {})
         elif kind == 'FunctionDecl' and any(one.get('kind') == 'CompoundStmt' for one in node.get('inner', [])):
@@ -181,19 +194,65 @@ def model_of(root, path, tree):
                                        slim(node, *known, Path(root) / where)])
         elif kind == 'VarDecl':
             found['variables'].append([where, slim(node, *known, Path(root) / where)])
-    return in_plain_calls(found)
+    return one_table(in_plain_calls(found))
+
+
+def one_table(found):
+    rows = [[*row, node['at'], json.dumps(node)] for *row, node in found['functions']]
+    return {'unit': found['unit'], 'types': {name: json.dumps(one) for name, one in found['types'].items()},
+            'functions': [[*row, hashlib.sha256(ID.sub('', row[-1]).encode()).hexdigest()] for row in rows],
+            'variables': [[path, node.get('name'), json.dumps(node)] for path, node in found['variables']]}
+
+
+def renamed(own, text):
+    return re.sub(r'(?<![\w:])[A-Za-z_][\w:]*', lambda match: own.get(match.group(), match.group()), text)
+
+
+def in_place(own, text):
+    return TYPED.sub(lambda match: match.group(1) + renamed(own, match.group(2)), text) if own else text
+
+
+def apart(parts):
+    homes, home_of = collections.defaultdict(set), functools.cache(lambda text: json.loads(text)['path'])
+    for part in parts:
+        for name, text in part['types'].items():
+            homes[name].add(home_of(text))
+    first = {name: min(found) for name, found in homes.items() if len(found) > 1}
+    for part in parts:
+        yield part, {name: '%s<in %s>' % (name, home_of(text)) for name, text in part['types'].items()
+                     if home_of(text) != first.get(name, home_of(text))}
+
+
+def add_type(forms, one):
+    alike = next((form for form in forms if form['at'] == one['at'] and form['fields'] == one['fields']
+                  and None in (form['size'], one['size']) or form == one), None)
+    if alike:
+        alike['size'] = alike['size'] or one['size']
+    else:
+        forms.append(one)
 
 
 def join_models(parts):
-    functions, types, variables = {}, {}, {}
-    for part in parts:
-        for path, name, static, node in part['functions']:
-            functions.setdefault((path, name, node['at']), Function(path, name, static, part['unit'], node))
-        for name, one in part['types'].items():
-            types.setdefault(name, one)
-        for path, node in part['variables']:
-            variables.setdefault((path, node.get('name')), (path, node))
-    return list(functions.values()), types, list(variables.values())
+    functions, types, variables, seen = {}, collections.defaultdict(list), {}, set()
+    for part, own in apart(list(parts)):
+        for path, name, static, at, text, digest in part['functions']:
+            forms, text = functions.setdefault((path, name, at), {}), in_place(own, text)
+            digest += ''.join(OWNER.findall(text) if own else ())
+            if digest not in forms:
+                forms[digest] = Function(path, name, static, part['unit'], json.loads(text), forms)
+        for name, text in part['types'].items():
+            name, text = renamed(own, name), in_place(own, text)
+            if (name, text) not in seen:
+                seen.add((name, text))
+                add_type(types[name], json.loads(text))
+        for path, name, text in part['variables']:
+            if (path, name) not in variables:
+                variables[path, name] = path, json.loads(in_place(own, text))
+    functions = [list(forms.values()) for forms in functions.values()]
+    worlds = max(map(len, [*functions, *types.values()]), default=1)
+    return [([forms[min(at, len(forms) - 1)] for forms in functions],
+             {name: forms[min(at, len(forms) - 1)] for name, forms in types.items()}, list(variables.values()))
+            for at in range(worlds)]
 
 
 @functools.lru_cache

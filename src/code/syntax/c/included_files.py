@@ -129,6 +129,16 @@ def reached(source, dirs, memo, embeds=()):
     return memo[known]
 
 
+def asks_of(path, memo):
+    known = ('asks', path)
+    if known not in memo:
+        text = SPLICE.sub(b'', facts(path, memo)[0])
+        found = [(hit, 'read', 1) for hit in INCLUDE.finditer(text)] + \
+            [(hit, 'embed', 1) for hit in EMBED.finditer(text)]
+        memo[known] = text, found + [(hit, 'probe', 2) for hit in PROBED.finditer(text)], imported_in(path, text)
+    return memo[known]
+
+
 def scanned(source, dirs, memo, embeds=()):
     seen, todo, looked, embedded, macros = set(), [source], set(), set(), {}
     dirs_key = (source, tuple(dirs), tuple(embeds))
@@ -137,10 +147,8 @@ def scanned(source, dirs, memo, embeds=()):
         if one in seen:
             continue
         seen.add(one)
-        text = SPLICE.sub(b'', facts(one, memo)[0])
-        found = [(hit, 'read', 1) for hit in INCLUDE.finditer(text)] + \
-            [(hit, 'embed', 1) for hit in EMBED.finditer(text)]
-        for match, how, at in found + [(hit, 'probe', 2) for hit in PROBED.finditer(text)]:
+        text, asks, imported = asks_of(one, memo)
+        for match, how, at in asks:
             spelled = [match.group(at, at + 1)] if match.group(at) else macro_files(one, text, match, how, macros, memo)
             if spelled is None:
                 return None
@@ -154,7 +162,7 @@ def scanned(source, dirs, memo, embeds=()):
                     todo += files
                 elif embed:
                     embedded.update(files)
-        for name in imported_in(one, text):
+        for name in imported:
             files = located_in(name, [one.parent] + dirs, memo)
             looked.add((name, tuple(files)))
             todo += files

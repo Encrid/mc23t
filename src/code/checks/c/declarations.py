@@ -18,9 +18,10 @@ import re
 from core.languages import HEADERS
 from core.text_splitting import split_top
 from syntax.c.c_source import (ASSIGNS, BLOCK_TYPE, DECLARES, KEYWORDS, LABELS, QUALIFIER, SNAKE, UPPER, closing,
-                               constant_in, parameters)
+                               constant_in, parameters, places_of_words, same_length)
 
 ENUM = re.compile(r'\benum\b[^{};()]*\{([^{}]*)\}')
+NEXT_ARGUMENT = re.compile(r'\s*[,})]')
 CHAIN = re.compile(r'(?:->\s*\w+\s*(?:\[[^\]]*\]\s*)*){3}')
 HIDDEN = re.compile(r'\btypedef\b[^;(){}]*\*\s*\w+\s*;')
 CALL_MARK = re.compile(r'\s*(?=[^=]*\bstatic\b)(?=[^=]*\bthread_local\b)(?:[^=(\[]*\*|(?:static|thread_local|\s)+'
@@ -42,13 +43,14 @@ def check_hidden(src):
         src.say('V4', src.line_of(m.start()), 'more than 2 levels of dereference in one expression')
 
 
-def check_kind(src, line, text, bare, declared):
+def check_kind(src, lines, text, bare, declared):
+    line, last_line = lines
     in_header = src.path.endswith(HEADERS)
     if bare.startswith('typedef'):
         last = re.search(r'(\w+)\s*(?:\[[^\]]*\])?\Z', bare)
         name = last if '{' in bare else re.search(r'\(\s*\*\s*(\w+)\s*\)\s*\(', bare) or last
         if name and not name.group(1).endswith('_t'):
-            src.say('V1', line, "the type '%s' does not end with _t" % name.group(1))
+            src.say('V1', last_line if '{' in bare else line, "the type '%s' does not end with _t" % name.group(1))
         if not in_header:
             src.say('H1', line, 'a type is declared in a source file')
     elif re.match(r'(?:(?:%s)\s+)*(?:struct|enum|union)\b[^=(]*\{' % QUALIFIER, bare):
@@ -81,20 +83,25 @@ def check_global(src, line, bare, declared):
         src.say('G5', line, "'%s' is used in this file alone, and is not static" % named.group('name'))
 
 
-def check_tags(src, line, bare):
+def check_tags(src, begun, end):
+    bare = re.sub(r'\[\[[^\]]*\]\]', lambda m: same_length(m.group()), src.code[begun:end])
     for m in re.finditer(r'\b(?:struct|union|enum)\s+([A-Za-z_]\w*)', bare):
         if not SNAKE.match(m.group(1)):
-            src.say('V1', line, "the tag '%s' is not in snake_case" % m.group(1))
+            src.say('V1', src.line_of(begun + m.start(1)), "the tag '%s' is not in snake_case" % m.group(1))
     for m in re.finditer(r'\b(?:struct|union)\b[^{;]*\{', bare):
+        at = begun + m.end()
         for field in split_top(bare[m.end():closing(bare, m.end() - 1)], ';'):
-            named = re.search(r'([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?::\s*\d+\s*)?\Z', field.strip())
+            named = re.search(r'([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?::\s*\d+\s*)?\Z', field)
             if named and '{' not in field and not SNAKE.match(named.group(1)):
-                src.say('V1', line, "the field '%s' is not in snake_case" % named.group(1))
+                src.say('V1', src.line_of(at + named.start(1)), "the field '%s' is not in snake_case" % named.group(1))
+            at += len(field) + 1
     for m in re.finditer(r'\benum\b[^{;]*\{([^}]*)\}', bare):
+        at = begun + m.start(1)
         for item in m.group(1).split(','):
             name = item.split('=')[0].strip()
             if name and not UPPER.match(name):
-                src.say('V1', line, "'%s', of an enum, is not in UPPER_CASE" % name)
+                src.say('V1', src.line_of(at + item.index(name)), "'%s', of an enum, is not in UPPER_CASE" % name)
+            at += len(item) + 1
 
 
 def check_prototypes(src, statements):
@@ -116,8 +123,8 @@ def check_prototypes(src, statements):
 def is_callback(src, f):
     if not re.search(r'\bstatic\b', f.prefix) or not f.name:
         return False
-    uses = [m for m in re.finditer(r'\b%s\b' % re.escape(f.name), src.code) if not f.start <= m.start() < f.open_at]
-    return bool(uses) and all(re.match(r'\s*[,})]', src.code[m.end():]) for m in uses)
+    uses = [at for at in places_of_words(src.code).get(f.name, ()) if not f.start <= at < f.open_at]
+    return bool(uses) and all(NEXT_ARGUMENT.match(src.code, at + len(f.name)) for at in uses)
 
 
 def check_defined(src, functions, declared):
@@ -144,8 +151,9 @@ def check_outside(src, statements, functions, declared):
         line = src.line_of(begun + len(code[begun:end]) - len(code[begun:end].lstrip()))
         if text:
             bare = re.sub(r'\[\[[^\]]*\]\]\s*', '', text)
-            check_kind(src, line, text, bare, declared)
-            check_tags(src, line, bare)
+            last_line = src.line_of(begun + len(code[begun:end].rstrip()))
+            check_kind(src, (line, last_line), text, bare, declared)
+            check_tags(src, begun, end)
     check_prototypes(src, statements)
     check_defined(src, functions, declared)
 

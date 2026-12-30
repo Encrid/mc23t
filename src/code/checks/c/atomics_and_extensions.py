@@ -18,6 +18,8 @@ import re
 EXPLICIT = ('atomic_store', 'atomic_load', 'atomic_exchange', 'atomic_compare_exchange_strong',
             'atomic_compare_exchange_weak', 'atomic_fetch_add', 'atomic_fetch_sub', 'atomic_fetch_or',
             'atomic_fetch_xor', 'atomic_fetch_and', 'atomic_flag_test_and_set', 'atomic_flag_clear')
+CHANGED = re.compile(r'\b(\w+)\s*(?:\+\+|--|[-+*/%&|^]?=(?!=))')
+STEPPED = re.compile(r'(?:\+\+|--)\s*((?:\w+\s*(?:->|\.)\s*)*\w+)')
 IMPLICIT = re.compile(r'\b(%s)\s*\(' % '|'.join(EXPLICIT))
 ATOMIC = re.compile(r'\b(?:atomic_(?:bool|char|schar|uchar|short|ushort|int|uint|long|ulong|llong|ullong|char8_t|'
                     r'char16_t|char32_t|wchar_t|\w+_t)|_Atomic)\b(?:\s+const\b)?\s*(\w+)\s*(?=[;,=\[)])')
@@ -45,12 +47,9 @@ def check_atomics(src):
     for m in IMPLICIT.finditer(code):
         src.say('A3', src.line_of(m.start()), '%s: call %s_explicit with the memory order' % (m.group(1), m.group(1)))
     declared = {m.group(1): m.end(1) for m in ATOMIC.finditer(code)}
-    for name, at in declared.items():
-        member = r'(?:\b|(?<=->)|(?<=\.))'
-        changed = re.compile(r'%s%s\b\s*(?:\+\+|--|[-+*/%%&|^]?=(?!=))|(?:\+\+|--)\s*(?:\w+\s*(?:->|\.)\s*)*%s\b'
-                             % (member, re.escape(name), re.escape(name)))
-        for m in changed.finditer(code):
-            if m.start() != at - len(name):
+    for m in [*CHANGED.finditer(code), *STEPPED.finditer(code)] if declared else ():
+        for name in re.findall(r'\w+', m.group(1)):
+            if name in declared and m.start() != declared[name] - len(name):
                 src.say('A3', src.line_of(m.start()),
                         "an operator on the atomic value '%s': call a function of <stdatomic.h>" % name)
 

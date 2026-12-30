@@ -12,34 +12,18 @@ claimed       The command whose flags a header gets. A header of such an
               gets them only if no source of ours includes it.
 tree_words    The command that writes a tree. All sources with the same flags
               share 1 compile of the headers that the build forces in.
-without_made  A file that the build made can be in a folder of ours. No person
-              wrote it, so no rule reads what it holds.
 """
 import concurrent.futures
 import os
 from pathlib import Path
 
 from building.c.given_commands import LANGUAGE, NotGiven, commands_given, digests_beside, old_header, tracked_files
+from building.c.taken_branches import Compile
 from core.languages import language_named
-from syntax.c.recorded_reads import FRONT, Reads, precompiled, reads_key
-from syntax.c.syntax_tree import DECLARED, HOLDERS, SLIM, project_path
+from syntax.c.recorded_reads import FRONTS, Reads, precompiled, reads_key
+from syntax.c.syntax_tree import TREE
 
-TREE = ['-fsyntax-only', '-fdump-record-layouts-complete', '-ast-dump=json']
 INCLUDED = ('-I', '-isystem', '-iquote', '-idirafter')
-
-
-def without_made(root, nodes, every):
-    kept = []
-    for node in nodes:
-        path = project_path(node.get('loc', {}).get('expansionLoc', node.get('loc', {})), root) \
-            if isinstance(node, dict) else None
-        if isinstance(node, dict) and node.get('kind') in HOLDERS:
-            kept.append(dict(node, inner=without_made(root, node.get('inner', []), every)))
-        elif path is None or path in every:
-            kept.append(node)
-        elif node['kind'] in DECLARED:
-            kept.append({key: node[key] for key in SLIM if key in node})
-    return kept
 
 
 def error_in(said):
@@ -48,9 +32,9 @@ def error_in(said):
 
 class Given:
     def __init__(self, values, found, every):
-        self.root, self.values, self.every, self.faults = Path(values['root']), values, set(every), []
+        self.root, self.values, self.every, self.faults = Path(values['root']), values, frozenset(every), []
         self.ours, self.files, self.rows = tracked_files(self.root, every), {}, []
-        self.digests, self.keys, self.reads = {}, {}, Reads(values['zig'], Path(values['build']) / 'trees')
+        self.digests, self.reads = {}, Reads(values['zig'], Path(values['build']) / 'trees')
         for artifact, mine in found:
             mine = dict(mine, sources=[path for path in mine['sources'] if language_named(path) in LANGUAGE])
             self.files.update(dict.fromkeys(mine['sources'], artifact['name']) if mine['sources'] else {})
@@ -100,21 +84,21 @@ class Given:
         for one in forced:
             flags += ['-include', one]
         work = Path(self.values['out']) / 'obj' / 'given' / ('%d.dump' % number)
-        return [self.values['zig'], *FRONT, *flags, '-x', command.language, '-o', work.as_posix(), source]
+        return [self.values['zig'], *FRONTS, *flags, '-x', command.language, '-o', work.as_posix(), source]
 
-    def jobs(self, language, headers):
-        wanted = [(command, command.source) for *_, command in self.rows if command.language == LANGUAGE[language]]
+    def compiles(self, language, headers):
+        wanted = [(command, command.source, command.files) for *_, command in self.rows
+                  if command.language == LANGUAGE[language]]
         jobs = []
-        for number, (command, source) in enumerate(wanted + headers):
+        for number, (command, source, files) in enumerate(wanted + headers):
             try:
-                jobs.append((source, self.tree_words(command, source, number)))
+                jobs.append((source, self.tree_words(command, source, number), files))
             except NotGiven as why:
                 self.faults += ['X2 no tree shows a part of the code: %s' % why] * (not any(
                     str(why) in one for one in self.faults))
         with concurrent.futures.ThreadPoolExecutor(self.values['jobs']) as pool:
-            keys = pool.map(self.key_of, [command for _, command in jobs])
-            self.keys = dict(zip([tuple(command) for _, command in jobs], keys))
-        return jobs
+            keys = list(pool.map(self.key_of, [command for _, command, _ in jobs]))
+        return [Compile(source, command, key, files, self.every) for (source, command, files), key in zip(jobs, keys)]
 
     def unusable(self, failed, headers):
         return ['X2 clang cannot read %s as the build does: %s' % (source, error_in(said))

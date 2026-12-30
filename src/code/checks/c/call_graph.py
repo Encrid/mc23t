@@ -7,11 +7,10 @@ itself, and none leaves through a jump.
 It reads the syntax trees of clang, since a call through 3 files shows in no
 text.
 
-references  An address of a function counts as a call. Else a table of
-            functions could hide a cycle.
 JUMPS       A C library can give setjmp another name, for example _setjmpex.
 key_of      2 files can each have a static function with 1 name, so the file
-            is a part of its key.
+            is a part of its key. 2 trees can take different branches of 1
+            function, so it has the calls of both.
 """
 from pathlib import Path
 
@@ -20,38 +19,11 @@ from building.c.code_trees import code_of
 from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
 from core.report import report
-from syntax.c.code_model import offset_of
-from syntax.c.syntax_tree import project_path
 
 READS = ((CODE,), ('c',))
 JUMPS = ('setjmp', 'longjmp', '_setjmp', '_longjmp', 'sigsetjmp', 'siglongjmp', '__sigsetjmp', '__builtin_setjmp',
          '__builtin_longjmp', '_setjmp3', '_setjmpex', '__mingw_setjmp', '__mingw_longjmp', '__intrinsic_setjmp',
          '__intrinsic_setjmpex')
-
-
-def references(node, found):
-    if node.get('kind') == 'DeclRefExpr' and node.get('referencedDecl', {}).get('kind') == 'FunctionDecl':
-        found.append((node['referencedDecl'].get('name'), offset_of(node)))
-    for one in node.get('inner', []):
-        if isinstance(one, dict):
-            references(one, found)
-    return found
-
-
-def has_body(node):
-    return any(isinstance(one, dict) and one.get('kind') == 'CompoundStmt' for one in node.get('inner', []))
-
-
-def defined(root, tree):
-    functions = []
-    for node in tree.get('inner', []):
-        if node.get('kind') != 'FunctionDecl' or node.get('isImplicit') or not has_body(node):
-            continue
-        path = project_path(node.get('loc', {}), root)
-        if path:
-            functions.append((path, node['name'], node.get('storageClass') == 'static', offset_of(node),
-                              references(node, [])))
-    return functions
 
 
 def key_of(path, name, static):
@@ -62,7 +34,8 @@ def graph_of(files):
     nodes, statics = {}, set()
     for functions in files:
         for path, name, static, at, calls in functions:
-            nodes[key_of(path, name, static)] = (path, name, at, calls)
+            known = nodes.setdefault(key_of(path, name, static), (path, name, at, {}))
+            known[3].update(dict.fromkeys(map(tuple, calls)))
             if static:
                 statics.add((path, name))
     edges = {key: [(key_of(path, callee, (path, callee) in statics), callee, at) for callee, at in calls]
@@ -130,6 +103,6 @@ def main():
         return report([], 0, absent=none_of(READS[1]))
     config, values = ready(args)
     root = Path(values['root'])
-    code = code_of(args, config, values, {'c': lambda top, path, tree: defined(top, tree)})
+    code = code_of(args, config, values, 'calls', ('c',))
     nodes, edges = graph_of(code.found['c'])
     report(['%s:%d: %s %s' % fault[:4] for fault in faults(root, nodes, edges)] + code.said(), len(code.seen))

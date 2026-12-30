@@ -5,7 +5,7 @@
 each include.
 
 used_by        Each name with the files that it can mean, or with none.
-compiled_with  The modules that slangc compiles with the sources. It looks
+compiled_with  The files that slangc compiles with the sources. It looks
                beside the file, then in each folder of -I. A module that a
                different one hides is not among them.
 library_uses   A module can pass a library of others on to each file that
@@ -25,15 +25,23 @@ COMPILED = '.slang-module'
 
 def used_by(root, path, names):
     text = (root / path).read_text(encoding='utf-8', errors='replace')
-    asked = [(name, text_rules.files_of(name)) for name in text_rules.names_in(text)]
-    asked += [(name, [name]) for name in includes.includes_of(root, path)]
-    for name, spelled in asked:
-        yield name, next((mine for one in spelled if (mine := includes.header_named(path, one, names))), ())
+    for name, asked in names_asked(root, path, text):
+        yield name, next((mine for one in asked if (mine := includes.header_named(path, one, names))), ())
 
 
 def file_uses(args, paths, known):
     root, names = Path(args.root), includes.by_name(known)
     return {path: [mine for _, mine in used_by(root, path, names) if mine] for path in paths}
+
+
+def names_asked(root, path, text):
+    return [(name, text_rules.files_of(name)) for name in text_rules.names_in(text)] + [
+        (name, [name]) for name in includes.includes_of(root, path)]
+
+
+def file_in(folders, names):
+    places = [folder / one for folder in folders for one in names]
+    return next((place.resolve() for place in places if place.is_file()), None)
 
 
 def compiled_with(root, sources, command):
@@ -42,10 +50,8 @@ def compiled_with(root, sources, command):
     while waiting:
         path = waiting.pop()
         text = (root / path).read_text(encoding='utf-8', errors='replace')
-        for name in text_rules.names_in(text):
-            places = [folder / one for folder in ((root / path).parent, *(root / one for one in folders))
-                      for one in text_rules.files_of(name)]
-            first = next((place.resolve() for place in places if place.is_file()), None)
+        for _, names in names_asked(root, path, text):
+            first = file_in([(root / path).parent, *(root / one for one in folders)], names)
             if first and first.is_relative_to(root) and (mine := first.relative_to(root).as_posix()) not in found:
                 found.add(mine)
                 waiting.append(mine)
