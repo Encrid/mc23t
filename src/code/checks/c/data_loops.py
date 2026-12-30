@@ -11,22 +11,13 @@ skipped     The test of a place at the start of a turn: an empty address, or
 single      A call through an address of ours, the same one in each turn, with
             an argument that changes. An address that others declare is their
             interface, so only they can repair it.
-taking      The functions that take a new block, also through others.
 new_blocks  1 fault for each call, at the innermost loop.
 """
-from pathlib import Path
-
-from building.build_setup import ready
-from building.c.syntax_tree_steps import each
-from core.arguments import arguments
-from core.file_classes import CODE, none_of, taken
-from core.report import report
-from syntax.c.code_model import join_models, line_in, model_of
+from checks.c.data_model import data_checked
 from syntax.c.expressions import (LOOPS, body_of, called, is_open, moving, names_used, settings_of, stepped, uncast,
                                   walk)
 from syntax.c.memory_paths import NOTHING, TAKES, Memory
 
-READS = ((CODE,), ('c',))
 LEADING = ('DeclStmt', 'BinaryOperator', 'UnaryOperator', 'CompoundAssignOperator', 'NullStmt')
 COUNTS = ('count', 'len', 'length', 'size', 'max', 'most')
 STOPS = ('ReturnStmt', 'BreakStmt', 'GotoStmt')
@@ -103,46 +94,29 @@ def single(loop, known):
             yield call, start.get('name') or start['to'][1]
 
 
-def taking(memory):
-    found = {one for one in memory.functions if any(name in TAKES for name, _ in memory.calls[one])}
-    grown = True
-    while grown:
-        more = {one for one in memory.functions if one not in found and any(
-            other in found for name, _ in memory.calls[one] for other in memory.callee(name, one))}
-        found, grown = found | more, bool(more)
-    return found
-
-
 def new_blocks(one, memory, takers):
     seen = {id(call): (call, called(call)) for loop in loops_in(one.node) for call in walk(loop)
             if call['kind'] == 'CallExpr'}
-    return [(call, name) for call, name in seen.values()
+    return [(call, call.get('name', name)) for call, name in seen.values()
             if name in TAKES or any(other in takers for other in memory.callee(name, one))]
 
 
-def faults(functions, types, variables):
+def faults(_, functions, types, variables):
     memory, known = Memory(functions), lists_of(functions, types, variables)
-    takers = taking(memory)
+    takers = memory.reaching(TAKES)
     for one in functions:
         for loop in loops_in(one.node):
             first = skipped(loop)
             if first:
                 yield one, first['at'], "a loop of '%s' asks if a place is in use: walk a list of the rows in use" \
-                    % one.name
+                    % one.said
             for call, name in single(loop, known):
-                yield one, call['at'], "'%s' calls %s for each row: give it the first row and their count" % (one.name,
+                yield one, call['at'], "'%s' calls %s for each row: give it the first row and their count" % (one.said,
                                                                                                               name)
         for call, name in new_blocks(one, memory, takers):
-            yield one, call['at'], "a loop of '%s' takes a new block with %s: take 1 block before the loop" % (one.name,
+            yield one, call['at'], "a loop of '%s' takes a new block with %s: take 1 block before the loop" % (one.said,
                                                                                                                name)
 
 
 def main():
-    args = arguments()
-    if not taken(args.root, *READS):
-        return report([], 0, absent=none_of(READS[1]))
-    config, values = ready(args)
-    root = Path(values['root'])
-    model = join_models(part for part, _ in each(config, values, model_of, mark='model'))
-    found = {'%s:%d: %s' % (one.path, line_in(root, one.path, at), text) for one, at, text in faults(*model)}
-    return report(sorted(found), len({one.path for one in model[0]}))
+    return data_checked(faults)

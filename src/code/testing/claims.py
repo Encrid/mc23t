@@ -81,7 +81,7 @@ REFUSAL = '[test] refusal is a regular expression that matches a line of output 
 
 
 def refusal_of(config):
-    found = config.get('test', {}).get('refusal', '')
+    found = config['test'].get('refusal', '')
     if not isinstance(found, str):
         die(REFUSAL)
     try:

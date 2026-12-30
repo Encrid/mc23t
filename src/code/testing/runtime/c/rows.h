@@ -18,10 +18,13 @@ rows_run_row    The program defines it. Each row starts from a clean state, so
                 needs no global variable.
 ROWS_WORDS      A row has at most 61 words of its own.
 rows_split      The word "" is an empty argument.
-rows_refuse     The calls of 1 mark have a comma between them.
 rows_mark       +refuse <function>=<number> at the start of a row makes that
                 call of the function fail in this row only. Another word that
-                begins with + is an argument.
+                begins with + is an argument. The calls of 1 mark have a comma
+                between them.
+rows_give       The words of the row itself, with a name before them.
+rows_say        Takes the answer of printf. The answer must reach the runner
+                before the code runs, since the code can end the program.
 rows_run        Writes "row <n>:" before a row, then "status <result>" and
                 "row <n> done". The runner cuts the answers at these lines.
 
@@ -52,35 +55,42 @@ constexpr int32_t ROWS_LINE = 16'384;
     return (count);
 }
 
-static inline void rows_refuse(char *calls, bool on)
+static inline void rows_mark(char **words, int32_t count, bool on)
 {
-    char *comma = strchr(calls, ',');
+    char *comma = nullptr;
 
-    while (comma) {
-        *comma = ' ';
-        comma = strchr(comma, ',');
+    assert(words != nullptr);
+    for (int32_t at = 0; at + 1 < count && !strcmp(words[at], "+refuse");
+        at += 2) {
+        comma = strchr(words[at + 1], ',');
+        while (comma) {
+            *comma = ' ';
+            comma = strchr(comma, ',');
+        }
+        sweep_plan(on ? words[at + 1] : "");
     }
-    sweep_plan(on ? calls : "");
 }
 
-[[nodiscard]] static inline int32_t rows_mark(char **words, int32_t count,
-    bool on, char **given)
+[[nodiscard]] static inline int32_t rows_give(char **words, int32_t count,
+    char **given)
 {
     static char name[] = "row";
     int32_t at = 0;
 
     assert(words != nullptr);
-    while (at + 1 < count && !strcmp(words[at], "+refuse")) {
-        rows_refuse(words[at + 1], on);
+    while (at + 1 < count && !strcmp(words[at], "+refuse"))
         at += 2;
-    }
-    for (int32_t i = at; given && i < count; i++)
+    given[0] = name;
+    for (int32_t i = at; i < count; i++)
         given[i - at + 1] = words[i];
-    if (given) {
-        given[0] = name;
-        given[count - at + 1] = nullptr;
-    }
+    given[count - at + 1] = nullptr;
     return (count - at + 1);
+}
+
+static inline void rows_say(int32_t length)
+{
+    if (length < 0 || fflush(stdout) != 0)
+        sweep_stop("the answer of a row cannot be written");
 }
 
 [[nodiscard]] static inline int32_t rows_run(void *held)
@@ -93,16 +103,15 @@ static inline void rows_refuse(char *calls, bool on)
 
     static_assert(ROWS_WORDS > 2);
     while (fgets(line, sizeof(line), stdin)) {
-        printf("row %d:\n", ++row);
-        (void)fflush(stdout);
+        rows_say(printf("row %d:\n", ++row));
         if (!strchr(line, '\n') && !feof(stdin))
-            return (printf("a row is too long\n"), 1);
+            sweep_stop("a row is too long");
         count = rows_split(line, words);
-        printf("status %d\n", rows_run_row(held,
-            rows_mark(words, count, true, given), given));
-        printf("row %d done\n", row);
-        (void)rows_mark(words, count, false, nullptr);
-        (void)fflush(stdout);
+        rows_mark(words, count, true);
+        rows_say(printf("status %d\n", rows_run_row(held,
+            rows_give(words, count, given), given)));
+        rows_mark(words, count, false);
+        rows_say(printf("row %d done\n", row));
     }
     return (0);
 }

@@ -122,7 +122,7 @@ def groups(settings, root):
 
 
 def folder_of(settings, root):
-    return root / settings.get('test', {}).get('cases', 'tests/cases')
+    return root / settings['test'].get('cases', 'tests/cases')
 
 
 def group_of(settings, root, file, table):

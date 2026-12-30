@@ -87,7 +87,7 @@ def config_of(root, every=False):
             no_unread(more, name)
     if own.is_file() and not every:
         whole['targets'] = targets_of(whole)
-    whole['kinds'] = kinds_of(whole['kinds'])
+    whole['kinds'], whole['test'] = kinds_of(whole['kinds']), whole.get('test', {})
     return whole
 
 

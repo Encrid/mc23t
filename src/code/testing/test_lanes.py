@@ -82,7 +82,7 @@ SLOTS = {'free': None, 'count': os.cpu_count() or 1}
 
 
 def uses_of(config, values, running):
-    table = config.get('test', {}).get('uses', {})
+    table = config['test'].get('uses', {})
     if not table:
         return {}
     if not isinstance(table, dict):
@@ -113,7 +113,7 @@ def uses_of(config, values, running):
 
 def slots_of(config):
     found = {}
-    for name, use in config.get('test', {}).get('uses', {}).items():
+    for name, use in config['test'].get('uses', {}).items():
         if not isinstance(use, dict):
             continue
         count = use.get('slots')
@@ -147,7 +147,7 @@ def lanes_of(jobs, uses, times, slots):
 
 
 def workers_of(args, config):
-    count = args.workers if args.workers is not None else config.get('test', {}).get('workers', os.cpu_count() or 1)
+    count = args.workers if args.workers is not None else config['test'].get('workers', os.cpu_count() or 1)
     if not (isinstance(count, int) and not isinstance(count, bool) and count > 0):
         die('[test] workers and --workers are a count of 1 or more')
     return count

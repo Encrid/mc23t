@@ -9,11 +9,14 @@ model_of    The part of 1 tree: its functions, its types and its variables.
 is_dead     Code after a condition that is always false never runs.
 plain_type  A type with no const and no tag. The name of a typedef becomes the
             name of its structure, so 1 type has 1 name.
+NAME        A type of C++ can have a namespace and the arguments of a template.
 names_given The names of the parameters of a pointer to a function. clang does
             not give them, so they come from the text of its declaration. A
             type of others has no list.
+size_name   A type with no tag has its place as its name.
 record_of   The type of ours that a value holds itself, also in an array.
 join_models A header is in many trees. Its functions and types come 1 time.
+said        A fault names a template 1 time, and not each instance of it.
 callees     A call means the function of its own tree, if another file has a
             static one of the same name.
 """
@@ -24,12 +27,15 @@ import posixpath
 import re
 from pathlib import Path
 
+from syntax.c.allocators import in_plain_calls
 from syntax.c.syntax_tree import project_path
 
 NODE = {'opcode': 'op', 'castKind': 'cast', 'isArrow': 'arrow', 'value': 'value', 'name': 'name'}
 CARRIED = ('VarDecl', 'ParmVarDecl')
 WORDS = re.compile(r'\b(?:const|volatile|restrict|struct|union|enum|_Nonnull|_Nullable)\b')
 UNNAMED = re.compile(r'\((?:unnamed|anonymous)[^()]* at ([^()]+)\)')
+NAME = r'\b[A-Za-z_][\w:]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?'
+BASE = re.compile(r'(?:\([^()]*\)|%s)?' % NAME)
 PARAMETER = re.compile(r'(?:^|(?<=[\s*]))(\w*)\s*(?:\[[^\]]*\]\s*)?$')
 
 
@@ -41,6 +47,10 @@ class Function:
     unit: str
     node: dict
 
+    @property
+    def said(self):
+        return self.name.partition('<')[0]
+
 
 def offset_of(node):
     begin = node.get('range', {}).get('begin', {})
@@ -50,11 +60,11 @@ def offset_of(node):
 def plain_type(text, names):
     text = re.sub(r'_Atomic\((.*?)\)', r'\1', text or '')
     text = ' '.join(WORDS.sub(' ', text).split())
-    base, seen = re.match(r'(?:\([^()]*\)|\w+)?', text).group(), set()
+    base, seen = BASE.match(text).group(), set()
     while base in names and base not in seen:
         seen.add(base)
         text = names[base] + text[len(base):]
-        base = re.match(r'(?:\([^()]*\)|\w+)?', text).group()
+        base = BASE.match(text).group()
     return text.replace(' *', '*').replace(' [', '[')
 
 
@@ -103,10 +113,19 @@ def fields_of(node, names, lists, path, record, places):
             places[one['id']] = [record, one['name']]
             kind = one.get('type', {})
             text = kind.get('desugaredQualType') or kind.get('qualType')
-            found.append({'name': one['name'], 'type': plain_type(text, names),
+            found.append({'name': one['name'], 'type': plain_type(text, names), 'whole': text,
                           'const': kind.get('qualType', '').startswith('const '), 'at': offset_of(one),
                           'given': names_given(dict(one, _path=path), lists)})
     return found
+
+
+def size_name(node, root):
+    if node.get('name'):
+        return node['name']
+    loc = node['loc'].get('expansionLoc', node['loc'])
+    path = Path(root) / loc['_file']
+    line = line_in(path.parent, path.name, loc['offset']) if path.is_file() else 0
+    return '(unnamed at %s:%d:%d)' % (loc['_file'], line, loc['col'])
 
 
 def is_dead(node):
@@ -152,7 +171,8 @@ def model_of(root, path, tree):
         where = posixpath.normpath(where)
         kind, name = node.get('kind'), node.get('name') or typedefs.get(node.get('id'))
         if kind == 'RecordDecl' and name and node.get('completeDefinition'):
-            found['types'][name] = {'path': where, 'at': offset_of(node), 'size': node.get('size'),
+            found['types'][name] = {'path': where, 'at': offset_of(node),
+                                    'size': tree['sizes'].get(size_name(node, root)),
                                     'fields': fields_of(node, names, lists, Path(root) / where, name, places)}
         elif kind == 'TypedefDecl' and '(' in node.get('type', {}).get('qualType', ''):
             lists[name] = names_given(dict(node, _path=Path(root) / where), {})
@@ -161,7 +181,7 @@ def model_of(root, path, tree):
                                        slim(node, *known, Path(root) / where)])
         elif kind == 'VarDecl':
             found['variables'].append([where, slim(node, *known, Path(root) / where)])
-    return found
+    return in_plain_calls(found)
 
 
 def join_models(parts):

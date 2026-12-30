@@ -83,7 +83,7 @@ def ready_cases(config, values, group, cases):
 
 def groups_of(config, values, broken=False):
     found = [(group, ready_cases(config, values, group, cases)) for group, cases in read_cases(
-        config, values, config.get('test', {}).get('cases', 'tests/cases'), broken)]
+        config, values, config['test'].get('cases', 'tests/cases'), broken)]
     return [(group, cases) for group, cases in found if cases]
 
 

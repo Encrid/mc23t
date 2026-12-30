@@ -96,7 +96,7 @@ def faults(root, paths):
 
 
 def case_files(root, settings):
-    folder = settings.get('test', {}).get('cases', 'tests/cases')
+    folder = settings['test'].get('cases', 'tests/cases')
     where = (root / folder).resolve()
     if not where.is_relative_to(root.resolve()):
         die('[test] cases names %s, which is outside the project' % folder)

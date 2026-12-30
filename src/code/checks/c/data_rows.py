@@ -16,22 +16,16 @@ faults      A field with the address of a row is no fault if it is freed, since
             a range.
 """
 import re
-from pathlib import Path
 
-from building.build_setup import ready
-from building.c.syntax_tree_steps import each
-from core.arguments import arguments
-from core.file_classes import CODE, none_of, taken
-from core.report import report
-from syntax.c.code_model import join_models, line_in, model_of, record_of
+from checks.c.data_model import data_checked
+from syntax.c.code_model import NAME, record_of
 from syntax.c.expressions import LOOPS, field_of, is_number, is_open, place, settings_of, uncast, walk
 from syntax.c.memory_paths import Memory, stays
 
-READS = ((CODE,), ('c',))
 ROW_BYTES = 64
 COUNTS = re.compile(r'(?:.*_)?(?:count|len|length|size|room|most|max)')
-ADDRESS = re.compile(r'(\w+)\*')
-LIST = re.compile(r'(\w+)\*(?:\*|\[\d*\])+')
+ADDRESS = re.compile(r'(%s)\*' % NAME)
+LIST = re.compile(r'(%s)\*(?:\*|\[\d*\])+' % NAME)
 
 
 def indexings(node):
@@ -126,7 +120,7 @@ def type_faults(name, one, owned):
             yield one, field['at'], '%s.%s is memory that 1 row owns: keep a range of 1 store' % (name, field['name'])
 
 
-def faults(functions, types, variables):
+def faults(_, functions, types, variables):
     memory, listed, ranged = Memory(functions), rows(functions, types), ranges(functions)
     freed, held = memory.freed(), stays(memory, types, variables, listed)
     leads = led_to(functions, types, held)
@@ -150,11 +144,4 @@ def faults(functions, types, variables):
 
 
 def main():
-    args = arguments()
-    if not taken(args.root, *READS):
-        return report([], 0, absent=none_of(READS[1]))
-    config, values = ready(args)
-    root = Path(values['root'])
-    model = join_models(part for part, _ in each(config, values, model_of, mark='model'))
-    found = {'%s:%d: %s' % (one['path'], line_in(root, one['path'], at), text) for one, at, text in faults(*model)}
-    return report(sorted(found), len({one.path for one in model[0]}))
+    return data_checked(faults)

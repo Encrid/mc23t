@@ -127,14 +127,14 @@ class Times:
 
 
 def limit_of(config):
-    limit = config.get('test', {}).get('timeout')
+    limit = config['test'].get('timeout')
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MOST:
         die('[test] timeout is a count of seconds from 1 to %d' % MOST)
     return limit
 
 
 def start_of(config):
-    seconds = config.get('test', {}).get('thread_start', time_limits.START)
+    seconds = config['test'].get('thread_start', time_limits.START)
     if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or seconds <= 0:
         die('[test] thread_start is a count of seconds above 0')
     return seconds

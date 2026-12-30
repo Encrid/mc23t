@@ -860,11 +860,11 @@ The rows of `coding_style_c.md`, *The parts that a person checks*, for O1 to F9 
 | A4 | The parameters, the concepts and the arguments. | That the type is generic. | It needs the use of the type. |
 | A5 | That no `operator` is declared. | A `*` of 2 matrices out of its function. | No check of these types exists. |
 | A6 | The form of each cast. The compiler finds a conversion that loses a value. | The member of a union that was written last. | No program can follow each value. |
-| A7 | Nothing. | That the functions of an allocator are the only callers of `malloc`, that the parameter is an allocator, and that each value is released. The runs of `--leaks` help. | It needs the meaning of the code. |
+| A7 | That only the functions of an allocator call `malloc` and the others. An allocator is a table with a function that gives an address for a size, and a function that takes it back. | That the parameter is an allocator, and that each value is released. The runs of `--leaks` help. | It needs the meaning of the code. |
 | A8 | `[[nodiscard]]`, and no cast to `void`. | That the caller uses the result. | A test of the result can do nothing. |
 | H5 | That a shared header has no body of a function. The compilers of both languages read it. | That the header needs both languages. | Only a person knows its users. |
 | The code of others | The form of the type, and who calls it. | That the library demands the type, the constructor and the call of the base. | The page of the library tells it. |
-| The data | The tools check none of it in C++ yet. | Each row of the table. | A later version of the tools checks it. |
+| The data | The same as in C. Each instance of a template is a type and a function of its own. | The rows on A6 in `coding_style_c.md`, *The parts that a person checks*. | They need the meaning of the code. |
 
 ## Attribution
 

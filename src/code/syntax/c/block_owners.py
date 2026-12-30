@@ -59,10 +59,8 @@ def fields(way):
 
 class Owners:
     def __init__(self, memory):
-        self.memory = memory
-        self.locals = {one: {node['id']: node for node in walk(one.node) if node['kind'] == 'VarDecl'}
-                       for one in memory.functions}
-
+        self.memory, self.locals = memory, memory.locals
+        self.copying = memory.reaching(COPIES)
     def is_address(self, one, name):
         return self.locals[one].get(name, {'type': '*'}).get('type', '').endswith('*')
 
@@ -203,8 +201,12 @@ class Owners:
             start, path = place(call['inner'][1])
             before = fields(path)[-1:] == last and call['at'] < node['at']
             if last and start and (before or not path and start[2] in olds):
-                return {(GROWN if any(what in COPIES for what, _ in calls) else LATE, one, node['at'])}
+                return {(GROWN if self.is_copied(one) else LATE, one, node['at'])}
         return set()
+
+    def is_copied(self, one):
+        return one in self.copying or any(way[-1:] == ['[]'] and any('[]' in was for _, was in held_by(value))
+                                          for _, way, value, _ in self.memory.sets[one])
 
     def returned(self, one, seen):
         found = set() if self.memory.callers[one] else {(MADE, one, one.node['at'])}

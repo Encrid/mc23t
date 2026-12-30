@@ -229,7 +229,7 @@ def read_cases(config, values, folder, broken=False):
         for case in (case for faults in every for case in faults):
             case_checked(case, path, config)
             case_needs_checked(case, path, calls, values, systems)
-        if config.get('test', {}).get('tables'):
+        if config['test'].get('tables'):
             ruled(path, cases)
         found.append((Path(path).relative_to(folder).with_suffix('').as_posix(),
                       [case for faults in every for case in faults] if broken else
@@ -239,5 +239,5 @@ def read_cases(config, values, folder, broken=False):
 
 def main():
     config, values = ready(arguments())
-    groups = read_cases(config, values, config.get('test', {}).get('cases', 'tests/cases'))
+    groups = read_cases(config, values, config['test'].get('cases', 'tests/cases'))
     report([], sum(len(cases) for _, cases in groups), 'cases')

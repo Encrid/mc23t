@@ -14,6 +14,7 @@ inside    The object that a call gets a part of: the function returns a place
           in what its parameter names.
 returned  The parameters that a function gives back. A new block stays new when
           it goes through such a function.
+reaching  The functions that call one of these, also through others.
 same      The variables of a function that can hold the address of 1 of them.
 frees     If a function gives its parameter to free, also through others.
 closers   The parameters whose object loses a block to free in the function.
@@ -43,6 +44,8 @@ class Memory:
         self.functions, self.callee = functions, callees(functions)
         self.calls = {one: [(taking_name(call), call) for call in walk(one.node) if call['kind'] == 'CallExpr']
                       for one in functions}
+        self.locals = {one: {node['id']: node for node in walk(one.node) if node['kind'] == 'VarDecl'}
+                       for one in functions}
         self.sets = {one: list(settings_of(one.node)) for one in functions}
         self.params = {one: [node['id'] for node in one.node['inner'] if node['kind'] == 'ParmVarDecl']
                        for one in functions}
@@ -110,6 +113,15 @@ class Memory:
                     and any(start and start[2] in found and not steps for start, steps in map(place, values(value)))}
             found, grown = found | more, bool(more)
         self.alike[one, name] = found
+        return found
+
+    def reaching(self, names):
+        found = {one for one in self.functions if any(name in names for name, _ in self.calls[one])}
+        grown = True
+        while grown:
+            more = {one for one in self.functions if one not in found and any(
+                other in found for name, _ in self.calls[one] for other in self.callee(name, one))}
+            found, grown = found | more, bool(more)
         return found
 
     def frees(self, one, at, above=()):

@@ -20,6 +20,7 @@ system_posix.h is the part of system.h for a system with the calls of POSIX.
     #include <stdatomic.h>
     #include <stddef.h>
     #include <stdint.h>
+    #include <stdlib.h>
     #include <sys/mman.h>
     #include <unistd.h>
 
@@ -34,8 +35,8 @@ system_posix.h is the part of system.h for a system with the calls of POSIX.
     if (length > 0)
         all = mmap(nullptr, (size_t)length, PROT_READ | PROT_WRITE,
             MAP_SHARED, fd, 0);
-    if (fd >= 0)
-        close(fd);
+    if (fd >= 0 && close(fd) != 0)
+        all = MAP_FAILED;
     *size = length > 0 ? (size_t)length : 0;
     return (all == MAP_FAILED ? nullptr : (atomic_uchar *)all);
 }
@@ -49,13 +50,13 @@ system_posix.h is the part of system.h for a system with the calls of POSIX.
     if (fd < 0)
         return (false);
     written = write(fd, line, length) == (ssize_t)length;
-    close(fd);
-    return (written);
+    return (close(fd) == 0 && written);
 }
 
 static inline void c23_system_give_turn(void)
 {
-    (void)sched_yield();
+    if (sched_yield() != 0)
+        abort();
 }
 
 #endif

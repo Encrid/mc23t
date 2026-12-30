@@ -28,7 +28,6 @@ c23_counts_keep         The line is the path, then each count after a space. It
     #include <stddef.h>
     #include <stdint.h>
     #include <stdlib.h>
-    #include <string.h>
 
     #include "system.h"
 
@@ -57,9 +56,11 @@ c23_counts_keep         The line is the path, then each count after a space. It
     const int64_t *counts, size_t slots)
 {
     const char *into = getenv("C23_LEAKS");
-    size_t at = strlen(path);
+    size_t at = 0;
 
-    memcpy(line, path, at);
+    assert(line != path);
+    for (; path[at]; at++)
+        line[at] = path[at];
     for (size_t i = 0; i < slots; i++) {
         line[at++] = ' ';
         at = c23_counts_put_number(line, at, counts[i]);
