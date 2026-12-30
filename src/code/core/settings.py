@@ -32,7 +32,7 @@ import re
 import tomllib
 
 from core.files import files, own_places, toml_of
-from core.folders import SOURCE, store_folder
+from core.folders import DEFAULTS, store_folder
 from core.forms import SETTINGS, TEXTS, WHOLE, fault, known
 from core.report import die
 from core.variables import located
@@ -40,7 +40,6 @@ from core.variables import located
 LOCAL = '.local.toml'
 WORDS = 'words.local.toml'
 OWN = 'own'
-DEFAULTS = SOURCE / 'toolchain.toml'
 EXCEPTION = re.compile(r'^[^#\n]*\bexception\b', re.M)
 
 

@@ -22,7 +22,7 @@ from pathlib import Path
 
 from core.arguments import arguments
 from core.file_classes import classes
-from core.folders import HERE, SOURCE
+from core.folders import HERE, SOURCE, holds_tools
 from core.languages import language_named
 from core.report import report
 
@@ -62,7 +62,7 @@ def copy_of(path, data, tools, runs):
 
 def main():
     root = arguments().root
-    if root == HERE:
+    if holds_tools(root):
         return report([], 0, absent='these are the tools themselves')
     tools, found = ours(), []
     runs = {run: name for name, mine in tools.items() if language_named(name) for run in line_runs(name, mine)}

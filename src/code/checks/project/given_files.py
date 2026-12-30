@@ -9,6 +9,8 @@ The command `pin` writes them again.
 given_texts
           Each path with its text. A project on a different server than GitHub
           gets only project.py.
+compared  The files whose bytes this check compares, so no other check reads
+          them. my_toolchain itself gets none.
 CALLERS   A workflow of a project only says when it runs. The work is in the
           workflow with the same name, at the commit that the project names. A
           changed base branch starts no gate: the name of the check holds the
@@ -18,7 +20,7 @@ AGREED    A project has this workflow only if it has cla.md.
 import re
 
 from core.arguments import arguments
-from core.folders import HERE
+from core.folders import HERE, holds_tools
 from core.report import report
 from core.settings import config_of
 
@@ -58,9 +60,17 @@ def given_texts(config, agreed):
     return texts
 
 
+def compared(root, config):
+    if holds_tools(root) or set(config.get('toolchain', ())) != {'repository', 'commit'}:
+        return {}
+    folder, texts = root / FOLDER, given_texts(config, (root / 'cla.md').is_file())
+    mine = folder.is_dir() and any(folder.iterdir())
+    return {path: text for path, text in texts.items() if path == STARTER or mine}
+
+
 def main():
     root = arguments().root
-    if root == HERE:
+    if holds_tools(root):
         return report([], 0, absent='these are the tools themselves')
     config = config_of(root)
     if set(config.get('toolchain', ())) != {'repository', 'commit'}:
@@ -69,13 +79,12 @@ def main():
     texts, found = given_texts(config, (root / 'cla.md').is_file()), []
     folder = root / FOLDER
     mine = [FOLDER + path.name for path in sorted(folder.iterdir())] if folder.is_dir() else []
-    for path, text in texts.items():
-        if path == STARTER or mine:
-            if not (root / path).is_file():
-                found.append('%s is not there: python project.py pin writes it' % path)
-            elif (root / path).read_text(encoding='utf-8', errors='replace') != text:
-                found.append('%s is not the file of the commit that the project names: python project.py pin '
-                             'writes it' % path)
+    for path, text in compared(root, config).items():
+        if not (root / path).is_file():
+            found.append('%s is not there: python project.py pin writes it' % path)
+        elif (root / path).read_text(encoding='utf-8', errors='replace') != text:
+            found.append('%s is not the file of the commit that the project names: python project.py pin '
+                         'writes it' % path)
     found += ['%s: the tools give no workflow with this name. A check of the project goes in [check] more' % path
               for path in mine if path not in texts]
     return report(found, len(texts))

@@ -6,7 +6,7 @@ sources = ["src/code/syntax/csharp/*/*.cs"]
 link = ["{csc}/Microsoft.CodeAnalysis.dll", "{csc}/Microsoft.CodeAnalysis.CSharp.dll"]
 
 [[artifact]]
-name = "csharp_rows"
+name = "csharp_runtime"
 kind = "program"
-test = true
-sources = ["tests/csharp_rows/Main.cs", "src/code/instrumenting/runtime/csharp/Probe.cs"]
+sources = ["src/code/syntax/csharp/*/*.cs", "src/code/*/runtime/csharp/*.cs"]
+link = ["{csc}/Microsoft.CodeAnalysis.dll", "{csc}/Microsoft.CodeAnalysis.CSharp.dll"]

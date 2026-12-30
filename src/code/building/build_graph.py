@@ -30,6 +30,9 @@ packaged        package.txt, with the sha256 of each output. Each part has its
                 could still take it.
 clashed         2 artifacts must not make the same file. 2 parts can, because
                 each part has a package of its own.
+TAKEN, PACKED   The names that the tools themselves use beside the outputs, and
+                in the deliverable. A program has no ending on some targets,
+                so it could take the place of such a file or folder.
 """
 import json
 import os
@@ -51,6 +54,8 @@ from core.variables import NAME, expand, expanded
 from syntax.python.imports import reached_modules
 
 STAGE, COMMANDS = 'stage', SOURCE / 'commands.py'
+TAKEN = ('obj', STAGE, 'packages', 'package.txt', 'cases', 'failed', 'times.json', 'times_broken.json', 'passed.json')
+PACKED = ('scratch', 'license', 'readme.md', 'third_party')
 
 
 def compile_steps(kind_name, kind, mine, inputs, index, values, root, memo):
@@ -244,6 +249,11 @@ def clashed(config, values, chosen):
     makers = {}
     for artifact in chosen:
         mine, output = output_of(config, values, artifact)
+        taken = {output.relative_to(values['out']).parts[0]}.intersection(TAKEN)
+        taken |= set() if artifact.get('test') else {output.name}.intersection(PACKED)
+        if taken:
+            die('the artifact %s makes %s, and the tools have an output with that name: give it a different name'
+                % (mine['name'], *taken))
         makers.setdefault(output, []).append((mine['name'], artifact))
     for output, same in makers.items():
         parts = [artifact.get('part') for _, artifact in same]

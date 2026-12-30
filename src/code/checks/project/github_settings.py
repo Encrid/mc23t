@@ -21,7 +21,7 @@ import subprocess
 from pathlib import Path
 
 from core.arguments import arguments
-from core.folders import HERE
+from core.folders import holds_tools
 from core.report import report
 from core.settings import config_of
 
@@ -44,7 +44,7 @@ def ask(root, path, answers):
 
 
 def checks_of(root, active, cla, branch):
-    if root == HERE:
+    if holds_tools(root):
         names = ['toolchain (%s)' % target for target in ROW.findall((root / TOOLCHAIN).read_text(encoding='utf-8'))]
         names += ['description']
     else:

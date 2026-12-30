@@ -15,7 +15,9 @@ tools_of    The hash of a commit proves each byte of its files. A rename gives
             the folder its name, so another run never sees it half made.
             No file of it can change later.
 chosen_tools
-            my_toolchain itself has the tools in its own files.
+            my_toolchain itself has the tools in its own files. Their settings
+            are the sign of it, since a project can have a file of any other
+            name.
 """
 import importlib
 import os
@@ -30,7 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 CODE = Path('src') / 'code'
-FIRST = CODE / 'commands.py'
+SIGN = CODE / 'toolchain.toml'
 PARTS = (CODE.as_posix(), 'project.py', 'license', '.gitattributes', '.gitignore')
 STATED = Path('.toolchain') / 'project.toml'
 LOCAL = Path('.toolchain') / 'config' / 'toolchain.local.toml'
@@ -112,14 +114,14 @@ def named(tree, place):
 
 def chosen_tools(given, store):
     stated = table(ROOT / STATED, ('repository', 'commit'))
-    if (ROOT / FIRST).is_file():
+    if (ROOT / SIGN).is_file():
         return stop('the project names a commit of my_toolchain and holds a copy of it: remove %s' % CODE.as_posix()) \
             if stated else ROOT
     if 'folder' in given:
         print('project.py: the tools come from %s, and not from the commit of the project'
               % given['folder'].as_posix(), file=sys.stderr, flush=True)
-        return given['folder'] if (given['folder'] / FIRST).is_file() else stop('that folder has no %s'
-                                                                                 % FIRST.as_posix())
+        return given['folder'] if (given['folder'] / SIGN).is_file() \
+            else stop('that folder has no %s' % SIGN.as_posix())
     if not re.fullmatch('[0-9a-f]{40}', stated.get('commit', '')) or 'repository' not in stated:
         stop('%s: write the repository of my_toolchain and 1 commit of it, with its 40 characters, in [toolchain]'
              % STATED.as_posix())

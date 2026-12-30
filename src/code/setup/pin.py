@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 from checks.project.given_files import given_texts
-from core.folders import HERE, start_root
+from core.folders import HERE, holds_tools, start_root
 from core.report import die
 from core.settings import config_of
 
@@ -38,7 +38,7 @@ def main():
     ap = argparse.ArgumentParser(prog='project.py pin', allow_abbrev=False)
     ap.add_argument('commit', nargs='?')
     asked, root = ap.parse_args(), start_root()
-    if root == HERE:
+    if holds_tools(root):
         die('these are the tools themselves, and they name no commit')
     if asked.commit:
         repinned(root, asked.commit)

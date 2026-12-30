@@ -28,7 +28,7 @@ import subprocess
 from pathlib import Path
 
 from core.c.includes import includers
-from core.folders import HERE
+from core.folders import holds_tools
 from core.git import repository
 from core.languages import ENDINGS, HEADERS, LANGUAGES, language_named, title_of
 from core.settings import LOCAL, config_of
@@ -89,11 +89,11 @@ def shared_ones(root, found):
 
 @functools.cache
 def classes(root):
-    found = {}
+    found, own = {}, holds_tools(root)
     for path in files_listed(root):
         language = language_named(path)
         folder = next((name for start, name in FOLDERS.items() if path.startswith(start)), None)
-        folder = START if path == 'project.py' and HERE != Path(root).resolve() else folder
+        folder = START if path == 'project.py' and not own else folder
         found[path] = (folder or (CODE if language else class_of(root, path)), language)
     return found | {path: (found[path][0], language) for path, language in shared_ones(root, found).items()}
 

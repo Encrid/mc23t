@@ -21,7 +21,11 @@ programs_of
       its language in the name.
 CASE  The case of a program that this machine can run. The first files of a
       language can hold a different one.
-NAME  The name is also the name of a program, so it is in snake_case.
+NAME  The name is also the name of a program, so it is in snake_case. A longer
+      name makes a line of the first source too long.
+HOLDER
+      The name stands in a comment of each file. So it has only characters of
+      ASCII, no end of a comment, and no more than its line can hold.
 """
 import argparse
 import datetime
@@ -30,6 +34,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from building.build_graph import PACKED, TAKEN
 from checks.project.given_files import given_texts
 from core.folders import HERE, SOURCE
 from core.git import repository
@@ -37,7 +42,8 @@ from core.languages import LANGUAGES, language_module
 from core.report import die
 from core.settings import config_of, tools_table
 
-NAME = re.compile(r'https://[^/\s]+/[^/\s]+/([a-z][a-z0-9_]*)')
+NAME = re.compile(r'https://[^/\s]+/[^/\s]+/([a-z][a-z0-9_]{0,39})')
+HOLDER = re.compile(r'(?! )[ -)+-\[\]-~]{1,48}(?<! )')
 BAR = '=' * 79
 ADDRESS = 'https://github.com/Encrid/mc23t'
 SETTINGS = '''[toolchain]
@@ -148,7 +154,13 @@ def programs_of(languages, values):
 def main():
     args = new_options()
     named = NAME.fullmatch(args.repository) or die('--repository is https://<host>/<owner>/<name>, with the name in '
-                                                   'snake_case')
+                                                   'snake_case and at most 40 characters')
+    if named.group(1) in TAKEN + PACKED:
+        die('the tools have an output with the name %s, so no project can have it: %s' % (
+            named.group(1), ' '.join(sorted(TAKEN + PACKED))))
+    if not HOLDER.fullmatch(args.holder):
+        die('--holder is 1 to 48 characters of ASCII, with no * and no \\, and no space at an end: %s'
+            % ascii(args.holder))
     if args.folder.exists() and any(args.folder.iterdir()):
         die('%s holds files, and new makes a project only in an empty folder' % args.folder)
     values = {'name': named.group(1), 'repository': args.repository, 'holder': args.holder, 'license': args.license,

@@ -48,8 +48,8 @@ These options are for `new`, and it needs each of them:
 
 | Option | Result |
 | --- | --- |
-| `--repository <address>` | The address of the project. Its last word is the name. |
-| `--holder <name>` | Who holds the rights. |
+| `--repository <address>` | The address of the project. Its last word is the name, with at most 40 characters. |
+| `--holder <name>` | Who holds the rights, in at most 48 characters of ASCII. |
 | `--license <license>` | The text of this license goes into the project. |
 | `--language <language>` | Adds a program in this language. It can come 1 time for each language, in any order. The first program has the name of the project. Each further one is `<name>_<language>`. |
 

@@ -146,7 +146,7 @@ A step writes only into `{out}`. A script that a step runs must be an argument o
 
 | Key | Value |
 | --- | --- |
-| `name` | The name. 2 artifacts cannot make 1 file, unless 2 parts ship it apart. |
+| `name` | The name. 2 artifacts cannot make 1 file, unless 2 parts ship it apart. No output can have the name of one of the tools, for example `obj` or `license`. |
 | `kind` | The kind. |
 | `sources` | The patterns of the sources. A file of C# that no artifact has is a fault, since no type in it is known. |
 | `include` | Optional. The folders of the headers. |

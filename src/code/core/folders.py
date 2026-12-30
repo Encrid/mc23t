@@ -12,6 +12,8 @@ SOURCE       The folder of the tools and of their settings.
 HERE         The folder that holds SOURCE. It is the root of the project only
              in my_toolchain itself.
 WAIT         Seconds between 2 looks at a thing that another run holds.
+DEFAULTS     The settings of all projects. This file is the sign of the tools,
+             so holds_tools finds also the tools of a different version.
 start_root   The project of this run. --root names a different one.
 keep_inside  Gives each program that this run starts its temporary folder and
              the 2 caches of zig.
@@ -24,8 +26,13 @@ from core.report import die
 
 SOURCE = Path(__file__).resolve().parents[1]
 HERE = SOURCE.parents[1]
+DEFAULTS = SOURCE / 'toolchain.toml'
 WAIT = 0.2
 TEMPS = ('TMP', 'TEMP', 'TMPDIR')
+
+
+def holds_tools(root):
+    return (Path(root) / DEFAULTS.relative_to(HERE)).is_file()
 
 
 def folder_in(name):
@@ -41,7 +48,7 @@ def store_folder():
 
 
 def keep_inside(root, temporary=True):
-    build = tomllib.loads((SOURCE / 'toolchain.toml').read_text(encoding='utf-8'))['build']
+    build = tomllib.loads(DEFAULTS.read_text(encoding='utf-8'))['build']
     os.environ.update(C23_ROOT=str(root), ZIG_GLOBAL_CACHE_DIR=str(store_folder() / 'zig-cache'),
                       ZIG_LOCAL_CACHE_DIR=str(root / build['cache']))
     if temporary:

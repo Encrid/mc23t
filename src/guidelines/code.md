@@ -20,7 +20,7 @@ If only that place has it, the code changes.
 
 ## The legal notice
 
-Each file of code starts with the legal notice of the project. It names the holder of the rights and the license, in the form of SPDX.
+Each file of code starts with a legal notice. It names the holder of the rights in the file and the license of the file, in the form of SPDX. A file from another project keeps its notice.
 
 - `<year>` is the year of the first version of the file: four digits, or two years with a `-` between them.
 - `<holder>` is a holder of the rights in the file. Code of a different holder adds 1 more line of the copyright, below the first.

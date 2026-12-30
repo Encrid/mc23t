@@ -8,7 +8,8 @@ published  The bytes are compared with the text of its authors, since 1 changed
            word makes it a different license.
 RESERVED   Such a sentence says the opposite of each license here.
 faults     If cla.md is there, the readme names it. A project with no such file
-           asks for no signature.
+           asks for no signature. A file that given_files compares keeps
+           the notice of the project that it comes from.
 kept_licenses
            Those of third_party. The license in the files of a [[source]] is
            not in git, and a run with none there stops before this check.
@@ -22,6 +23,7 @@ from pathlib import Path
 from building.build_setup import ready
 from building.code_of_others import license_files, unlisted
 from building.project_parts import views
+from checks.project.given_files import compared
 from core.arguments import arguments
 from core.file_classes import TEST, classes
 from core.files import LICENSE
@@ -79,7 +81,7 @@ def faults(root, config, values, files):
     readme = (root / 'readme.md').read_text(encoding='utf-8') if 'readme.md' in files else ''
     others = kept_licenses(root, config, values, files)
     found, legal = silent_of(config), notices(config)
-    signed = 'cla.md' in files
+    signed, given = 'cla.md' in files, compared(root, config)
     if LICENSE not in files:
         found.append('%s is not there' % LICENSE)
     elif (root / LICENSE).read_bytes() != published(required_of(config, 'license', str)):
@@ -89,7 +91,7 @@ def faults(root, config, values, files):
         if path == LICENSE or path.startswith('third_party/') or b'\0' in raw[:4096]:
             continue
         text = raw.decode('utf-8', 'replace').replace('\r\n', '\n')
-        language = language_named(path)
+        language = language_named(path) if path not in given else None
         if language and not legal[LANGUAGES[language]['comment']].match(text):
             found.append('%s:1: the file does not start with the legal notice' % path)
         reserved = RESERVED.search(text)
