@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""clang_tidy runs clang-tidy of the pinned LLVM on each source, 1 time for each
-target.
+"""clang_tidy runs clang-tidy of the pinned LLVM on each source of C and C++, 1
+time for each target.
 
 cppcheck is not used, since it has no binary to pin for Linux and does
 not read C23.
@@ -10,18 +10,15 @@ not read C23.
 DEMAND     check does not run it.
 CHECKS     2 checks are off. One reports each 2 parameters of 1 type. The other
            asks for the functions of Annex K, which no target has.
-system_of  Asks zig for its own command, so each #if of a target is read with
-           the headers of that target.
-DROPPED    The headers of the compiler of zig do not fit another clang.
 """
 import concurrent.futures
 import re
 import subprocess
-import tempfile
 from pathlib import Path
 
 from building.build_setup import prepared, ready
 from building.c.syntax_tree_steps import dump_jobs
+from building.c.zig_headers import system_of
 from core.arguments import arguments
 from core.report import die, report
 from fetching.pins import pinned
@@ -31,31 +28,11 @@ CHECKS = ('-*,clang-analyzer-*,cert-*,bugprone-*,readability-non-const-parameter
           '-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling')
 SAID = re.compile(r'^(?P<path>.+?):(?P<line>\d+):\d+: (?:warning|error): (?P<what>.+?) \[(?P<check>[\w.,-]+)\]$')
 DROPPED = ('-fsyntax-only',)
+DRIVERS = {'c': 'cc', 'cxx': 'c++'}
 
 
-def system_of(zig, values):
-    with tempfile.TemporaryDirectory() as folder:
-        empty = Path(folder) / 'empty.c'
-        empty.write_text('', encoding='utf-8')
-        asked = [zig, 'cc', '-target', values['triple'], '-###', '-c', str(empty), '-o', str(empty.with_suffix('.o'))]
-        said = subprocess.run(asked, capture_output=True, text=True)
-    line = next((one for one in said.stderr.splitlines() if '"-cc1"' in one), None) or \
-        die('zig cc gives no command for %s:\n%s' % (values['triple'], said.stderr))
-    words = re.findall(r'"((?:[^"\\]|\\.)*)"', line)
-    words = [word.replace('\\\\', '\\') for word in words]
-    triple = words[words.index('-triple') + 1]
-    found = []
-    for at, word in enumerate(words[:-1]):
-        nxt = words[at + 1]
-        if word == '-isystem' and not Path(nxt).as_posix().endswith('/lib/include'):
-            found += ['-isystem', Path(nxt).resolve().as_posix()]
-        elif word == '-D':
-            found += ['-D' + nxt]
-    return ['--target=' + triple, '-nostdlibinc'] + found
-
-
-def flags_of(command, zig):
-    at = command.index('cc') + 1 if command[0] == zig else 1
+def flags_of(command, zig, driver):
+    at = command.index(driver) + 1 if command[0] == zig else 1
     rest, kept = command[at:-1], []
     skip = 0
     for word in rest:
@@ -73,8 +50,12 @@ def flags_of(command, zig):
 
 
 def tidy_jobs(config, values, zig):
-    system = system_of(zig, values)
-    return [(command[-1], system + flags_of(command, zig)) for command, _ in dump_jobs(config, values).values()]
+    jobs = []
+    for language, driver in DRIVERS.items():
+        commands = [command for command, _ in dump_jobs(config, values, language=language).values()]
+        system = system_of(zig, driver, values['triple']) if commands else []
+        jobs += [(command[-1], system + flags_of(command, zig, driver)) for command in commands]
+    return jobs
 
 
 def faults_of(tidy, root, source, flags):

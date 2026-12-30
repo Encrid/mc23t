@@ -20,7 +20,7 @@ file = "*/bin/clang{exe}"
 version = "23.1.7"
 folder = "llvm/{version}"
 url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/{archive}"
-keep = ["bin/clang", "bin/clang++", "bin/clang-[0-9]*", "bin/clang.exe", "bin/clang-tidy", "bin/clang-tidy.exe", "lib/clang/**", "lib/libLLVM*", "lib/libclang-cpp*"]
+keep = ["bin/clang", "bin/clang++", "bin/clang-[0-9]*", "bin/clang.exe", "bin/clang-tidy", "bin/clang-tidy.exe", "bin/llvm-symbolizer", "lib/clang/**", "lib/libLLVM*", "lib/libclang-cpp*"]
 
 [pins.llvm.archives]
 x86_64-linux-gnu = { archive = "LLVM-23.1.7-Linux-X64.tar.xz", digest = "18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78" }
@@ -285,7 +285,7 @@ settings = ["references", "usings", "rules"]
 title = "Python"
 endings = [".py"]
 comment = "docstring"
-lacks = ["changed_copy", "first_files"]
+lacks = ["changed_copy"]
 
 [languages.slang]
 title = "Slang"

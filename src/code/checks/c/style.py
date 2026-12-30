@@ -18,7 +18,7 @@ prototypes   Reads all headers first. G5 needs each name that a header
 import re
 
 from checks.c import atomics_and_extensions
-from checks.c.declarations import check_enums, check_hidden, check_outside
+from checks.c.declarations import check_enums, check_hidden, check_outside, check_tags
 from checks.c.directives import check_directives, check_guard, check_includes
 from checks.c.function_bodies import check_function
 from checks.c.line_layout import check_lines
@@ -70,6 +70,7 @@ def file_faults(path, text, declared, limits, types, public):
     check_lines(src)
     check_file(src, functions)
     check_outside(src, statements, functions, declared)
+    check_tags(src, statements)
     atomics_and_extensions.advanced_faults(src, functions, statements)
     check_older(src)
     for f in functions:

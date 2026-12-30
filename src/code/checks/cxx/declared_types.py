@@ -23,6 +23,7 @@ TYPE_NAME = re.compile(r'[a-z_][a-z0-9_]*_t\Z')
 ENUM = re.compile(r'\benum\b(\s+class\b|\s+struct\b)?\s*(\w*)\s*(:(?!:)[^{;]*)?([{;])')
 SHORT = re.compile(r'\s*(\w+)\s+\w+\s*\Z')
 VALUE = re.compile(r'\s*(?:const\s+)?(?:bool|char|int|\w+_t)\s+\w+\s*\Z')
+TOLD = re.compile(r'\b(?:struct|union|class)\s+(\w+)\s*;')
 REPEATED = re.compile(r'\b(struct|union|enum)\s+(\w+_t)\b(?=\s*[*)&,>]|\s+(?!final\b)\w)')
 
 
@@ -53,6 +54,9 @@ def check_records(src, others):
         src.say('V1', src.line_of(m.start()), 'a %s with no name' % m.group(1))
     for m in re.finditer(r'\btypedef\s+(?:struct|union|enum)\b', src.names):
         src.say('V1', src.line_of(m.start()), 'a second name for a type: give the name to the type itself')
+    for m in TOLD.finditer(src.names):
+        if not SNAKE.match(m.group(1)):
+            src.say('V1', src.line_of(m.start()), "the type '%s' is not in snake_case" % m.group(1))
     for m in REPEATED.finditer(src.names):
         src.say('V1', src.line_of(m.start()), 'the keyword %s before the name of a type' % m.group(1))
 

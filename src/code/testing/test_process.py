@@ -34,7 +34,8 @@ WAITING = 2
 
 
 def environment(changes, values):
-    env = dict(os.environ, PYTHONUNBUFFERED='1', C23_TEST='1')
+    env = dict(os.environ, PYTHONUNBUFFERED='1', C23_TEST='1',
+               **values.get('program_environment', {}))
     for name, value in changes.items():
         env.pop(name, None)
         if value is not False:

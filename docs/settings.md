@@ -84,7 +84,7 @@ A source is an archive of another maker. `fetch` gets it, and a build with a sou
 | `url` | The address. A text with no `://` is a file of the project. |
 | `sha256` | The digest of the archive. |
 | `into` | The folder that gets the files. |
-| `license` | The file of its license, for example `{sample}/LICENSE`. If the archive has none, write `third_party/sample/license`, and keep the text there. |
+| `license` | The file of its license, for example `{sample}/LICENSE`. If the archive has none, write `third_party/sample/license`, and keep the text there. A list names more than 1: *Code of others in a source*. |
 | `top` | Optional. The folder of the archive that holds them. With `{target}`, 1 archive serves each target. |
 | `patches` | Optional. The patches of the project, in their order. A patch whose lines do not fit is a fault. |
 
@@ -103,6 +103,17 @@ A source with patches and `top = "{target}"` needs `{target}` in `into` too. Els
 
 The archive holds its license in most cases, and a copy in the project can differ from it. So name the file of the archive.
 A run stops if that file is not there, for example after a new version moved it. A package with the code of the source gets it as `third_party/<name>/license`.
+
+### Code of others in a source
+
+An archive can hold code of others with a license of its own. If the package gets that code, name each license in a list:
+
+```toml
+license = ["{sample}/LICENSE", "{sample}/external/part/LICENSE"]
+```
+
+The first one is that of the source. The package gets the others as `license_2`, `license_3` and so on, in the same folder.
+No tool finds such code. So read the archive before you add the source, and again with each new version.
 
 Code of others comes only from a `[[source]]`, with its digest. `check` refuses each file of code that git holds in `third_party`.
 A wrapper of ours around a library of others is our own code. It is in `src`, and each rule reads it.
@@ -211,7 +222,10 @@ With `path = true`, a module `load_bad` gives the tests the macro `LOAD_BAD_PATH
 ## [compose]
 
 Each table `[compose.<name>]` adds files to the deliverable. The outputs and the licenses are there with no table. The licenses are that of the project, of each folder in `third_party`, and of each source in the deliverable.
-An artifact brings the code of each source that its settings name, and that of the archives in it. A program of `[tools]` brings none.
+An artifact brings the code of each source that its settings name, and that of the archives in it. A program of `[tools]` brings none, since it only runs.
+
+If such a program copies text of a source into the output, the step names that file, for example `{sample}/start.js`. Then the deliverable has the source too, with its license.
+
 `build` and `pack` stop if a pattern or an asset finds no file, and if 2 files get the same name.
 
 | Key | Value |

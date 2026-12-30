@@ -83,11 +83,16 @@ def check_global(src, line, bare, declared):
         src.say('G5', line, "'%s' is used in this file alone, and is not static" % named.group('name'))
 
 
-def check_tags(src, begun, end):
+def check_tags(src, statements):
+    for begun, end in statements:
+        bare = re.sub(r'\[\[[^\]]*\]\]', lambda m: same_length(m.group()), src.code[begun:end])
+        for m in re.finditer(r'\b(?:struct|union|enum)\s+([A-Za-z_]\w*)', bare):
+            if not SNAKE.match(m.group(1)):
+                src.say('V1', src.line_of(begun + m.start(1)), "the tag '%s' is not in snake_case" % m.group(1))
+
+
+def check_field_names(src, begun, end):
     bare = re.sub(r'\[\[[^\]]*\]\]', lambda m: same_length(m.group()), src.code[begun:end])
-    for m in re.finditer(r'\b(?:struct|union|enum)\s+([A-Za-z_]\w*)', bare):
-        if not SNAKE.match(m.group(1)):
-            src.say('V1', src.line_of(begun + m.start(1)), "the tag '%s' is not in snake_case" % m.group(1))
     for m in re.finditer(r'\b(?:struct|union)\b[^{;]*\{', bare):
         at = begun + m.end()
         for field in split_top(bare[m.end():closing(bare, m.end() - 1)], ';'):
@@ -153,7 +158,7 @@ def check_outside(src, statements, functions, declared):
             bare = re.sub(r'\[\[[^\]]*\]\]\s*', '', text)
             last_line = src.line_of(begun + len(code[begun:end].rstrip()))
             check_kind(src, (line, last_line), text, bare, declared)
-            check_tags(src, begun, end)
+            check_field_names(src, begun, end)
     check_prototypes(src, statements)
     check_defined(src, functions, declared)
 

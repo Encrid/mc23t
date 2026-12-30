@@ -81,6 +81,8 @@ These options are for `test`:
 
 `--debug` and `--sanitize` have folders of their own, so no build removes the output of another.
 
+The reports of `--sanitize` name the file and the line of the fault. It needs no package of the system: `fetch --llvm` gets all of it.
+
 Only 1 run at a time uses `build`. A second one waits, and `clean` stops. A run that a case started goes on, since its parent holds the folder.
 
 A package holds no path of the machine that built it. `pack` reads each file, and stops at such a path.
@@ -124,7 +126,8 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `simplified_english`, `repeated_text`, `pseudo_code`, `file_headers` | The text of the documents and the headers. |
 | `forbidden_text`, `machine_paths`, `license` | What no file can hold, and what each file must hold. |
 | `code_in_trees` | The C and the C++ code: that a compile reads each file and each branch of `#if`, and that each header compiles alone. A shader that takes a branch of a header counts as a compile. |
-| `style`, `call_graph`, `clang_tidy` | The C code. |
+| `style`, `call_graph` | The C code. |
+| `clang_tidy` | The C and the C++ code: a null pointer, a value that nobody wrote and more, on each target. |
 | `data_rows`, `data_loops`, `data_memory` | The code of C and C++ together: the tables, the loops over them and the memory, as the section on the data of `code.md` says. |
 | `csharp_style` | The C# code: the rules D, S1, L1 and AV2310, the section on the data of `code.md`, and recursion. |
 | `csharp_analyzers` | The C# code: the rules AV, CA, CS, IDE and N, with the analyzers of others. |

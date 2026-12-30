@@ -6,11 +6,14 @@
 A folder that is whole stays, since the zig in it can run at this moment. A
 new folder gets its name in 1 rename, so no run sees a half of it.
 
-STAMP       The file with the digests of the archives that made the folder.
+STAMP       The file that states all that decides what is in the folder: the
+            digest of each archive, and which of its files the folder gets. So
+            a new `keep` unpacks the archive again.
 Pack        An archive, and which of its files the folder gets.
 RENAMING    The seconds to wait for a program that uses a file of the folder.
 is_whole    Reads names and sizes only. A file of the right size with other
-            bytes stays if the program still answers.
+            bytes stays if the program still answers. A file that `keep` does
+            not name must not be there.
 readable    Python reads zstd only from 3.14 on, and the tools run from 3.11.
             So the system changes such an archive into a plain one first.
 unpacked    The filter data refuses a path outside the folder. Python drops
@@ -19,6 +22,7 @@ unpacked    The filter data refuses a path outside the folder. Python drops
 import contextlib
 import dataclasses
 import fnmatch
+import json
 import os
 import shutil
 import tarfile
@@ -26,6 +30,7 @@ import time
 import zipfile
 from pathlib import Path
 
+from core.files import sha256
 from core.machine import SYSTEM
 from core.report import die
 from fetching.download import archive_folder, lock_file, shared_archive
@@ -44,8 +49,9 @@ class Pack:
     mirrors: object = None
 
 
-def digests_of(packs):
-    return ' '.join(pack.digest for pack in packs)
+def folder_stamp(packs):
+    return ' '.join(pack.digest + (':' + sha256(json.dumps(pack.keep).encode())[:16] if pack.keep else '')
+                    for pack in packs)
 
 
 def fetched(url, digest, folder, fetch, keep=None, mirrors=None):
@@ -71,16 +77,16 @@ def made_whole(packs, folder, fetch, found):
     for left in (fresh, old):
         if left.exists():
             shutil.rmtree(left)
-    if all(is_whole(archive, folder, keep) for archive, keep in archives):
+    if is_whole(archives, folder):
         part = folder / (STAMP + '.part')
-        part.write_text(digests_of(packs), encoding='utf-8')
+        part.write_text(folder_stamp(packs), encoding='utf-8')
         part.replace(folder / STAMP)
         if found():
             return
     fresh.mkdir()
     for archive, keep in archives:
         unpacked(archive, fresh, keep)
-    (fresh / STAMP).write_text(digests_of(packs), encoding='utf-8')
+    (fresh / STAMP).write_text(folder_stamp(packs), encoding='utf-8')
     if folder.exists():
         given_name(folder, old)
     given_name(fresh, folder)
@@ -98,9 +104,11 @@ def readable(archive):
     return plain
 
 
-def is_whole(archive, folder, keep):
-    return folder.is_dir() and all(has_size(folder / name, size) for name, size in packed_files(archive)
-                                   if wanted(name, keep))
+def is_whole(archives, folder):
+    rows = [(name, size, wanted(name, keep)) for archive, keep in archives for name, size in packed_files(archive)]
+    kept = {name for name, _, mine in rows if mine}
+    return folder.is_dir() and all(has_size(folder / name, size) if mine else name in kept or not os.path.lexists(
+        folder / name) for name, size, mine in rows)
 
 
 def has_size(path, size):
@@ -142,7 +150,7 @@ def unpacked(path, folder, keep=None):
             except tarfile.FilterError as error:
                 die('%s: %s' % (path.name, error))
     with zipfile.ZipFile(path) as zipped:
-        for member in zipped.infolist():
+        for member in (one for one in zipped.infolist() if wanted(one.filename, keep)):
             made = Path(zipped.extract(member, folder))
             if member.external_attr >> 16 & 0o111:
                 made.chmod(made.stat().st_mode | member.external_attr >> 16 & 0o111)

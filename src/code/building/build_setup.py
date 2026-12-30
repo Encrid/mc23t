@@ -49,7 +49,7 @@ def prepared(args, here=False):
         die('%s does not run here: build it, and test it where it runs' % target)
     values = variables(config, args, target, pinned(config, 'zig').as_posix())
     if getattr(args, 'sanitize', False):
-        values['clang'] = sanitizer(config, home, target)
+        values.update(sanitizer(config, home, values))
     values.update(fetch.language_values(config, values))
     if values.get('libraries_file'):
         os.environ['C23_LIBRARIES'] = values['libraries_file']

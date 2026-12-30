@@ -8,10 +8,13 @@ cache of the CI holds it.
 
 language_values  What a build must know about the tools of each language.
 sources          The stamp of a source has the sha256 of the archive and of
-                 each patch, so a changed patch gets the source again. Without
-                 fetching, a source that is not there stops the tool.
-license_there    The archive can move its license in a new version. So each run
-                 looks for the file.
+                 each patch, and the folder that gets the patches. So a change
+                 of one of them gets the source again. Without fetching, a
+                 source that is not there stops the tool.
+license_paths    The first file is the license of the source itself. Each other
+                 one is that of code of others in the same archive.
+licenses_there   The archive can move a license in a new version. So each run
+                 looks for the files.
 """
 from pathlib import Path
 
@@ -35,10 +38,16 @@ def language_values(config, values):
     return found
 
 
-def license_there(source, values):
-    path = located(source['license'], values)
-    if not path.is_file():
-        die('%s has no license at %s: its key license names the file' % (source['name'], path.as_posix()))
+def license_paths(source, values):
+    stated = source['license']
+    return [located(path, values) for path in ([stated] if isinstance(stated, str) else stated)]
+
+
+def licenses_there(source, values):
+    paths = license_paths(source, values) or die('%s names no file of a license' % source['name'])
+    for path in paths:
+        if not path.is_file():
+            die('%s has no license at %s: its key license names the file' % (source['name'], path.as_posix()))
 
 
 def sources(config, values, fetching):
@@ -46,10 +55,10 @@ def sources(config, values, fetching):
         into, patches = located(source['into'], values), [located(p, values) for p in source.get('patches', [])]
         tree, stamp = into / expand(source.get('top', ''), values), expand(source['sha256'], values)
         values[source['name']] = tree.as_posix()
-        stamp = ' '.join([stamp] + [sha256(patch.read_bytes()) for patch in patches]
-                         + [expand(source.get('top', ''), values)] * bool(patches and '{' in source.get('top', '')))
+        stamp = ' '.join([stamp, *(sha256(patch.read_bytes()) for patch in patches)]
+                         + [expand(source['top'], values)] * ('top' in source))
         if (into / 'fetched.txt').is_file() and (into / 'fetched.txt').read_text(encoding='utf-8') == stamp:
-            license_there(source, values)
+            licenses_there(source, values)
             continue
         if not fetching:
             die('%s is not fetched as project.toml states: run fetch' % source['name'])
@@ -59,7 +68,7 @@ def sources(config, values, fetching):
             die('%s: the archive has no folder %s' % (source['name'], expand(source['top'], values)))
         for patch in patches:
             patched(tree, patch)
-        license_there(source, values)
+        licenses_there(source, values)
         write_whole(into / 'fetched.txt', stamp)
 
 

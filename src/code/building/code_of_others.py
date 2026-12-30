@@ -5,9 +5,11 @@
 license of each. The settings of what is in the package decide, and no license
 that happens to be there.
 
-license_files   The file of each maker: a [[source]] or a folder of
-                third_party. The key license of a source names its file, so no
-                copy of a license can differ from its source.
+member_of       The place of a license in the package. A source with code of
+                others in it has more than 1, and each one gets a number.
+license_files   The files of each maker: a [[source]] or a folder of
+                third_party. The key license of a source names them, so no copy
+                of a license can differ from its source.
 maker_places    The texts that name the files of each maker in a setting. The
                 folder of a source differs for each target.
 packed_in       The artifacts whose code is in the package. An archive goes
@@ -34,12 +36,13 @@ from building.project_parts import artifacts, is_kind
 from building.step_inputs import output_of, planned
 from core.settings import project_name
 from core.variables import NAME, expand, expanded, located
+from fetching.fetch import license_paths
 
 ENDED = r'(?![\w.-])'
 
 
-def member_of(maker):
-    return 'third_party/%s/license' % maker
+def member_of(maker, number=1):
+    return 'third_party/%s/license%s' % (maker, '_%d' % number if number > 1 else '')
 
 
 def kept_folders(paths):
@@ -47,9 +50,9 @@ def kept_folders(paths):
 
 
 def license_files(config, values, paths):
-    root, named = Path(values['root']), {one['name']: one['license'] for one in config.get('source', [])}
-    found = {maker: root / member_of(maker) for maker in kept_folders(paths) - {*named}}
-    return {**found, **{maker: located(path, values) for maker, path in named.items()}}
+    root, named = Path(values['root']), {one['name']: license_paths(one, values) for one in config.get('source', [])}
+    found = {maker: [root / member_of(maker)] for maker in kept_folders(paths) - {*named}}
+    return {**found, **named}
 
 
 def on_disk(root):
@@ -131,4 +134,5 @@ def licenses(config, view, values):
     if given is None:
         sources = {source['name'] for source in config.get('source', [])}
         given = {*known} - sources | {*contained(config, view, values)}
-    return {member_of(maker): known[maker] for maker in sorted(given) if maker in known}
+    return {member_of(maker, number): path for maker in sorted(given) if maker in known
+            for number, path in enumerate(known[maker], 1)}

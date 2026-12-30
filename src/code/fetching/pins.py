@@ -20,7 +20,7 @@ from core.report import die
 from core.settings import pinned_folder, tools_table
 from core.variables import this_target
 from fetching.download import mirrors_of
-from fetching.unpack import STAMP, Pack, made_whole, one_run, digests_of
+from fetching.unpack import STAMP, Pack, folder_stamp, made_whole, one_run
 
 FILLS, SYSTEM = ('host', 'format', 'archive'), machine_file('fetching')
 
@@ -46,7 +46,7 @@ def packs_of(config, name, home):
 def pin_found(config, name):
     pin, targets = config['pins'][name], tools_table()['targets']
     folder, home = pinned_folder(pin), this_target(targets)
-    stamps = [digests_of(packs_of(config, name, one)) for one in pin.get('archives', {'': pin})]
+    stamps = [folder_stamp(packs_of(config, name, one)) for one in pin.get('archives', {'': pin})]
     stamp = folder / STAMP
     if not stamp.is_file() or stamp.read_text(encoding='utf-8') not in stamps:
         return None

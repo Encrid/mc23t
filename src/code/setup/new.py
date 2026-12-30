@@ -19,8 +19,9 @@ programs_of
       language has a special place: the first one that the person names gives
       the program with the name of the project. Each further program also has
       its language in the name.
-CASE  The case of a program that this machine can run. The first files of a
-      language can hold a different one.
+ARTIFACT, CASE
+      The program, and its case on a machine that can run it. The first files
+      of a language can hold different ones.
 NAME  The name is also the name of a program, so it is in snake_case. A longer
       name makes a line of the first source too long.
 HOLDER
@@ -145,7 +146,7 @@ def programs_of(languages, values):
         mine = {**values, 'name': name, 'title': name.title().replace('_', ''), 'source': first.SOURCE,
                 'ending': Path(first.SOURCE).suffix}
         mine['run'] = ', '.join('"%s"' % word.replace('{name}', name) for word in first.RUN)
-        artifacts.append(ARTIFACT.format(**mine))
+        artifacts.append(getattr(first, 'ARTIFACT', ARTIFACT).format(**mine))
         texts['tests/cases/%s.toml' % (language if texts else 'main')] = getattr(first, 'CASE', CASE).format(**mine)
         texts[first.SOURCE] = first.TEXT.format(**mine)
     return {'.toolchain/config/artifacts.toml': '\n'.join(artifacts), **texts}

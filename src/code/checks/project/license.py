@@ -72,7 +72,7 @@ def published(name):
 
 def kept_licenses(root, config, values, files):
     build = Path(values['build'])
-    paths = [path.resolve() for path in license_files(config, values, files).values()]
+    paths = [path.resolve() for each in license_files(config, values, files).values() for path in each]
     return sorted(path.relative_to(root.resolve()).as_posix() for path in paths
                   if path.is_relative_to(root.resolve()) and not path.is_relative_to(build))
 
