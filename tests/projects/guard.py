@@ -30,6 +30,11 @@ second_names
           A right belongs to the file and not to its name. So a hard link in the
           folder would open the file of another folder. A file whose names are
           all in the folder is safe.
+no_network
+          A rule needs nothing of the network, since fetch --toolchain gets its
+          tools. Windows has no box that stops a request, so each program gets a
+          proxy. A request ends the rule with 2 and with the address. An address
+          with the end .invalid never exists, so a rule can ask for it.
 refused   A guard that does not hold leaves no file, and gives False.
 tempdir   The tools set the 3 names again when they load, so tempfile gets the
           folder itself.
@@ -39,6 +44,7 @@ import ctypes
 import errno
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -47,11 +53,12 @@ from pathlib import Path
 
 from core.files import own_name
 from core.machine import SYSTEM
-
+from projects.proxy import Proxy
 
 LOW, LEVEL, INTEGRITY, ADJUST = 'S-1-16-4096', 25, 0x20, 0x88
 REFUSALS = errno.EACCES, errno.EPERM, errno.EROFS
 INSIDE = 'in_bwrap'
+NEAR, NOWHERE = '127.0.0.1,localhost', re.compile(r'\.invalid(?::\d+)?(?:/|$)')
 
 
 def ended(why):
@@ -185,10 +192,17 @@ def on_windows(case, stores):
     lowered()
 
 
+def no_network(address):
+    if not NOWHERE.search(address):
+        print('guard.py: a rule asks the network for %s, and fetch --toolchain did not get it' % address, flush=True)
+        os._exit(2)
+
+
 def guarded(case, stores):
     (on_windows if platform.system() == 'Windows' else on_linux)(Path(case).resolve(), stores)
     temporary(Path(case).resolve())
     here = Path(__file__).resolve().parent
     if not refused(own_name(here / 'guard.txt')):
         ended('%s does not refuse a write into %s, so no fault runs' % (platform.system(), here))
+    os.environ.update(Proxy(no_network, NEAR).names)
     print('the guard: %s refuses each write outside of the folders of the cases and the stores' % platform.system())

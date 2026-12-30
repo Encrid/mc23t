@@ -15,8 +15,11 @@ row_faults    The CI makes a job for each gate and each target, on a machine of
               that target. 1 project has C and a shader, and 1 has only Python.
 fetch_faults  Only 1 gate needs LLVM, and it is for Linux. So the rule runs the
               fetch step of each gate on each machine.
-run_faults    The commands of CI and of a person are the same. The project of
-              Python has fewer jobs, and no command of its own.
+gate_faults   Each gate of CI runs its commands. A branch of the releases has all
+              gates, so the rule runs these steps and the fetch steps for it.
+person_faults A person gets the commands of all gates of that branch, for each
+              branch. The project of Python has fewer jobs, and no command of
+              its own.
 red_faults    Each command of the first gate ends red 1 time. Then the gate is
               red, and it still runs the commands after it.
 wrong_parts   A run with a planted fault needs only the part with its claim.
@@ -30,7 +33,8 @@ import platform
 import tomllib
 
 from projects.claims import claim
-from projects.small_projects import draw_project
+from projects.drawn_repository import committed, pointed, repository
+from projects.small_projects import draw_project, files_of, write
 from setup.git_repository import GIT, git_done
 from setup.workflow_files import LINUX, READABLE, SAID, Job, filled, workflow_read
 
@@ -151,25 +155,26 @@ def called(path):
     return [' '.join(json.loads(line)) for line in lines]
 
 
+def commands_run(calls):
+    return [one for one in called(calls) if not one.startswith('fetch')]
+
+
 def cases_of(draw, world, name, only_python, branches, targets):
     tools, languages = world.tools, ('python',) if only_python else ('c', 'slang')
-    root = world.place / name / 'work'
-    world.folder('%s/work' % name, draw_project(draw, least=len(languages), languages=languages))
-    stated = root / '.toolchain' / 'project.toml'
-    lines = stated.read_text(encoding='utf-8').splitlines()
-    stated.write_text('\n'.join('targets = %s' % json.dumps(targets) if line.startswith('targets = ') else line
-                                for line in lines) + '\n', encoding='utf-8')
+    root, texts = world.place / name / 'work', files_of(draw_project(draw, least=len(languages), languages=languages))
+    stated = '.toolchain/project.toml'
+    texts[stated] = '\n'.join('targets = %s' % json.dumps(targets) if line.startswith('targets = ') else line
+                              for line in texts[stated].splitlines()) + '\n'
+    source = next(path for path in sorted(texts) if path.startswith('src/') and path.endswith(('.c', '.py')))
+    changed = {**texts, source: texts[source] + '\n'}
+    write(root, changed)
     (root / '.toolchain' / 'config' / 'toolchain.local.toml').write_text(
         LOCAL % (tools.home.as_posix(), tools.store.as_posix()), encoding='utf-8')
-    git_done(root, 'init', '-q', '-b', branches['release'])
-    git_done(root, 'add', '-A')
-    git_done(root, 'commit', '-q', '-m', 'the first one')
-    git_done(root, 'branch', branches['work'])
-    git_done(root, 'switch', '-q', '-c', 'mine')
-    source = next(path for path in sorted((root / 'src').rglob('*')) if path.suffix in ('.c', '.py'))
-    source.write_text(source.read_text(encoding='utf-8') + '\n', encoding='utf-8')
-    git_done(root, 'commit', '-q', '-a', '-m', 'the second one')
-    base, head = (git_done(root, 'rev-parse', one) for one in (branches['release'], 'HEAD'))
+    repository(root)
+    base = committed(root, 'the first one', texts=texts)
+    head = committed(root, 'the second one', base, texts=changed)
+    pointed(root, 'mine', {'heads/mine': head, **{'heads/' + one: base for one in branches.values()}})
+    git_done(root, 'read-tree', 'HEAD')
     return [Case(root, side, into, base, head, tuple(targets), only_python) for side, into in branches.items()]
 
 
@@ -193,21 +198,22 @@ def fetch_faults(workflow, case, rows, calls):
             yield '%s: the gate %s gets %s' % (FETCHES, row['gate'], ran)
 
 
-def run_faults(world, workflow, case, mine, calls):
-    seen = []
+def gate_faults(workflow, case, mine, calls):
     for row in mine:
         passes, said = Job(workflow, 'gate', case.root, case.names(row)).step('Gate')
         claim(passes, '%s: Gate: %s' % (STEPS, said[-2000:]))
-        ran = called(calls)
-        ran, wanted = [one for one in ran if not one.startswith('fetch')], case.commands(row['gate'], row['target'])
-        seen += wanted
+        ran, wanted = commands_run(calls), case.commands(row['gate'], row['target'])
         if ran != wanted:
             yield '%s: %s runs %s, and not %s' % (RUNS, row['gate'], ran, wanted)
+
+
+def person_faults(world, case, mine, calls):
     said = world.run(case.root, 'gate', '--into', case.into)
-    ran = [one.replace('..HEAD', '..' + case.head) for one in called(calls) if not one.startswith('fetch')]
-    if said.status or sorted(ran) != sorted(seen):
+    ran = [one.replace('..HEAD', '..' + case.head) for one in commands_run(calls)]
+    wanted = [one for row in mine for one in case.commands(row['gate'], row['target'])]
+    if said.status or sorted(ran) != sorted(wanted):
         yield '%s: into %s it is %s, and not %s: %s' % (
-            PERSON, case.side, ran, seen, said.text[-1000:])
+            PERSON, case.side, ran, wanted, said.text[-1000:])
 
 
 def red_faults(workflow, case, mine, calls):
@@ -217,7 +223,7 @@ def red_faults(workflow, case, mine, calls):
             calls.with_name('red.txt').write_text(red, encoding='utf-8')
             passes, _ = Job(workflow, 'gate', case.root, case.names(row)).step('Gate')
             calls.with_name('red.txt').unlink()
-            ran = [one for one in called(calls) if not one.startswith('fetch')]
+            ran = commands_run(calls)
             if passes:
                 yield '%s: %s is green, and %s is red' % (RED, row['gate'], red)
             if ran != wanted:
@@ -243,8 +249,9 @@ def wrong_parts(world, workflow, case, jobs, calls):
     rows, mine = jobs
     first = case.side == 'work'
     for claims, runs, part in (
-            ((FETCHES, STEPS), True, lambda: fetch_faults(workflow, case, rows, calls)),
-            ((RUNS, PERSON, STEPS), True, lambda: run_faults(world, workflow, case, mine, calls)),
+            ((FETCHES, STEPS), not first, lambda: fetch_faults(workflow, case, rows, calls)),
+            ((RUNS, STEPS), not first, lambda: gate_faults(workflow, case, mine, calls)),
+            ((PERSON,), True, lambda: person_faults(world, case, mine, calls)),
             ((RED, AFTER), first, lambda: red_faults(workflow, case, mine, calls)),
             ((LAST, RESULT, NAME, LISTED), first, lambda: last_faults(workflow, case))):
         if runs and (not world.aimed or world.aimed in claims):

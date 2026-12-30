@@ -21,8 +21,8 @@ KINDS         The text to find, the text in its place, and the words of the
 import re
 
 from projects.claims import claim
+from projects.drawn_repository import repository
 from projects.small_projects import draw_project, files_of, write
-from setup.git_repository import GIT, git_done
 
 GIVEN, OWN = 'checks/project/given_files.py', 'checks/project/github_workflows.py'
 FOUND = 'the check finds %s'
@@ -67,7 +67,8 @@ jobs:
     steps:
       - run: true
 '''
-CLAIMS = (*(SKIPS % one for one in FORMS), *(REFUSES % one for one in UNREAD), GOOD, CHANGE, LOST, MORE, BACK, GIT, *(FOUND % what for what, *_ in KINDS), 'pin writes the workflows of a project',
+CLAIMS = (*(SKIPS % one for one in FORMS), *(REFUSES % one for one in UNREAD), GOOD, CHANGE, LOST, MORE, BACK,
+          *(FOUND % what for what, *_ in KINDS), 'pin writes the workflows of a project',
           'the files that pin writes are no fault', 'the workflows of the tools are no fault',
           'each kind of change has a place')
 FAULTS = {
@@ -146,7 +147,7 @@ def given_faults(draw, world, kit):
     texts['.toolchain/project.toml'] = re.sub(r'repository = .*\ncommit = .*', PIN % commit, settings)
     root.mkdir()
     write(root, {**texts, 'cla.md': '# The agreement\n'})
-    git_done(root, 'init', '-q')
+    repository(root)
     said = kit.run(root, 'pin')
     paths = [line.removeprefix('wrote ') for line in said.lines() if line.startswith('wrote ')]
     claim(said.status == 0 and len(paths) > 5, 'pin writes the workflows of a project: %s' % said.text)
@@ -219,7 +220,7 @@ def holds(draw, world):
     for path in ('.toolchain/project.toml', '.toolchain/config/c.toml', '.toolchain/config/csharp.toml'):
         (kit.home / path).parent.mkdir(parents=True, exist_ok=True)
         (kit.home / path).write_text('' if 'config' in path else OWN_SETTINGS, encoding='utf-8')
-    git_done(kit.home, 'init', '-q')
+    repository(kit.home)
     given, wrong = (CHANGE, LOST, MORE, BACK), []
     if world.aimed in ('', *given):
         wrong += given_faults(draw.inner('given'), world, kit)

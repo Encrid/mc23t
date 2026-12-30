@@ -4,7 +4,8 @@
 """fetch gets zig, the tools that each language of the project needs, and the
 sources of the project. With --llvm it gets LLVM too, for clang_tidy and for
 --sanitize. With --tests it gets what the cases of a language need, so the
-cache of the CI holds it.
+cache of the CI holds it. With --toolchain it gets what the tests of the tools
+need, and these have code of each language.
 
 language_values  What a build must know about the tools of each language.
 sources          The stamp of a source has the sha256 of the archive and of
@@ -80,19 +81,23 @@ def sources(config, values, fetching):
         write_whole(into / 'fetched.txt', stamp)
 
 
+def pins_needed(config, args):
+    here, every = languages_in(args.root), args.toolchain
+    stated = [name for name, pin in config['pins'].items() if 'option' in pin and getattr(args, pin['option'])]
+    return dict.fromkeys(stated + ['zig'] + [
+        name for language, row in sorted(LANGUAGES.items()) if every or language in here
+        for name in row.get('fetch', []) + row.get('tests', []) * args.tests])
+
+
 def main():
     args = arguments(toolchain='--toolchain', llvm='--llvm', tests='--tests')
+    args.tests = args.tests or args.toolchain
     config = config_of(args.root, args.toolchain)
     home = this_target(config['targets']) or die('fetch runs on a machine of a target')
     target = target_of(config, args)
-    if args.llvm:
-        print(fetch_pin(config, 'llvm', home).as_posix())
-    zig = fetch_pin(config, 'zig', home).as_posix()
-    print(zig)
-    for language in sorted(languages_in(args.root)):
-        row = LANGUAGES[language]
-        for name in row.get('fetch', []) + row.get('tests', []) * args.tests:
-            fetch_pin(config, name, home)
+    found = {name: fetch_pin(config, name, home).as_posix() for name in pins_needed(config, args)}
+    print('\n'.join(found.values()))
+    zig = found['zig']
     for one in config['targets'] if args.llvm else []:
         sources(config, variables(config, args, one, zig), True)
     values = variables(config, args, target, zig)

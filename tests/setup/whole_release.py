@@ -31,9 +31,9 @@ import tomllib
 import zipfile
 
 from projects.claims import claim
+from projects.drawn_repository import committed, configured, pointed, repository, tagged
 from projects.small_projects import draw_project
 from projects.toml_text import toml_text
-from setup.git_repository import GIT, git_done
 from setup.workflow_files import LINUX, READABLE, SAID, Job, workflow_read
 
 FLOW = '../../.github/workflows/release.yml'
@@ -49,7 +49,7 @@ TAGS = ('a tag that is only a name', 'a tag on another branch', 'a tag on no mer
 VERSION = 'each package has the version of its tag'
 RIGHT_TAG, TAG = 'a right tag makes a release', 'the release has its tag'
 CLAIMS = (TARGETS, BYTES, *(NEED % one for one in NEEDS), WRITER, GREEN, LOST, STEPS, NOTES, SUMS, TITLE,
-          *(NO_TAG % one for one in TAGS), RIGHT_TAG, TAG, VERSION, GIT, *READABLE)
+          *(NO_TAG % one for one in TAGS), RIGHT_TAG, TAG, VERSION, *READABLE)
 SHELL = {
     'a tag with no text of its own makes a release': (
         FLOW, 'if [ "$(git cat-file -t "refs/tags/$TAG")" != tag ]', 'if false', NO_TAG % 'a tag that is only a name'),
@@ -203,39 +203,34 @@ def zip_faults(jobs_file, root, names, env, made, kept, part):
         yield '%s: it holds %s' % (BYTES, ' '.join(sorted(held)))
 
 
-def tagged(draw, root, tag):
+def tag_rows(draw, root, tag):
     far, notes = root.with_name('far'), 'The notes of %s.\n\n- 1 more line.' % draw.word()
     text = '%s\n\n%s' % (tag, notes)
-    git_done(root, 'init', '-q', '-b', 'main')
-    git_done(root, 'init', '-q', '--bare', far.as_posix())
-    git_done(root, 'remote', 'add', 'origin', far.as_posix())
-    git_done(root, 'add', '-A')
-    git_done(root, 'commit', '-q', '-m', 'one')
-    git_done(root, 'switch', '-q', '-c', 'side')
-    git_done(root, 'commit', '-q', '--allow-empty', '-m', 'two')
-    git_done(root, 'switch', '-q', 'main')
-    git_done(root, 'merge', '-q', '--no-ff', '-m', text, 'side')
-    git_done(root, 'switch', '-q', '-c', 'far_side', 'side')
-    git_done(root, 'merge', '-q', '--no-ff', '-m', 'four', 'main')
-    git_done(root, 'commit', '-q', '--allow-empty', '-m', 'five')
-    git_done(root, 'switch', '-q', 'main')
-    rows = {'a tag that is only a name': ('tag', '-f', tag, 'main'),
-            'a tag on another branch': ('tag', '-f', '-a', '-m', text, tag, 'far_side~1'),
-            'a tag on no merge': ('tag', '-f', '-a', '-m', text, tag, 'side'),
-            'a tag with another name in its text': ('tag', '-f', '-a', '-m', 'other\n\n' + notes, tag, 'main'),
-            'a tag with no notes': ('tag', '-f', '-a', '-m', tag, tag, 'main')}
-    return far, rows, ('tag', '-f', '-a', '-m', text, tag, 'main'), notes
+    repository(root)
+    one = committed(root, 'one')
+    side = committed(root, 'two', one)
+    main = committed(root, text, one, side)
+    beside = committed(root, 'four', side, main)
+    rows = {'a tag that is only a name': main,
+            'a tag on another branch': tagged(root, tag, beside, text),
+            'a tag on no merge': tagged(root, tag, side, text),
+            'a tag with another name in its text': tagged(root, tag, main, 'other\n\n' + notes),
+            'a tag with no notes': tagged(root, tag, main, tag)}
+    names = {'heads/main': main, 'heads/far_side': committed(root, 'five', beside), 'remotes/origin/main': main}
+    right = tagged(root, tag, main, text)
+    configured(root, **{'remote "origin"': {'url': far.as_posix(), 'fetch': '+refs/heads/*:refs/remotes/origin/*'}})
+    shutil.copytree(root / '.git', far / '.git')
+    return far, rows, right, names, notes
 
 
 def tag_faults(draw, jobs_file, root, names, env, tag):
-    far, rows, right, notes = tagged(draw, root, tag)
-    for what, words in (*draw.order(rows.items()), ('a right tag', right)):
-        git_done(root, *words)
-        git_done(root, 'push', '-q', '-f', far.as_posix(), 'refs/tags/' + tag, 'main', 'far_side')
-        git_done(root, 'fetch', '-q', 'origin')
+    far, rows, right, names_there, notes = tag_rows(draw, root, tag)
+    for what, commit in (*draw.order(rows.items()), ('a right tag', right)):
+        for place in (root, far):
+            pointed(place, 'main', {**names_there, 'tags/' + tag: commit})
         passes, said = Job(jobs_file, 'verify', root, names, env).step('The tag')
-        if passes != (words == right):
-            yield '%s: %s' % (RIGHT_TAG if words == right else NO_TAG % what, said)
+        if passes != (commit == right):
+            yield '%s: %s' % (RIGHT_TAG if commit == right else NO_TAG % what, said)
     passes, said = Job(jobs_file, 'join', root, names, env).step('The notes of the tag')
     held = (root / 'release' / 'notes.txt').read_text(encoding='utf-8')
     if not passes or held.strip() != notes:

@@ -39,6 +39,7 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `--sanitize` | Builds with the pinned LLVM and its sanitizers of memory and behavior. Only on Linux: `docs/languages.md`. |
 | `--llvm` | Gets LLVM too. For `fetch`. |
 | `--tests` | Also gets the driver that runs the shaders of the cases, if the project has shaders. For `fetch`. |
+| `--toolchain` | Gets each tool that the tests of my_toolchain itself need. For `fetch`. With `test`, it runs these tests. |
 | `--commits <range>` | Checks the messages of these commits. For `check`. |
 | `--only <check>` | Runs only the named check. It can come more than 1 time. For `check`. |
 | `--leave <file>` | Leaves 1 file out of the deliverable, so a case can prove that its loss is noticed. For `build` and `pack`. |
@@ -208,8 +209,6 @@ The rules of a branch ask for the check `ci / check (<branch>)`. If a pull reque
 It runs the groups of the changed files only, and stops at a file of the code that has no group.
 
 my_toolchain runs its own tests too: `python project.py test --toolchain`, and into `main` also `python project.py test --toolchain --break --masks all`. On Linux these tests need bubblewrap (`bwrap`). It lets a planted fault write only into the folder of its test.
-
-The last version of my_toolchain builds, checks and tests the next one. So the tools learn a new word of the settings in 1 pull request, and the settings of my_toolchain use it in the next one.
 
 A machine cannot run the tests of another target. It can build them: `fetch --target <target>`, then `test --build --branches --leaks --target <target>`.
 

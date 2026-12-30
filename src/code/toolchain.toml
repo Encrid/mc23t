@@ -107,6 +107,21 @@ aarch64-windows-gnu = [
     { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-mesa-26.2.3-1-any.pkg.tar.zst", digest = "c094254ff1874909216ee59f93429f2a7cb41768a989f989ee00fb8390ff4e80", keep = ["bin/vulkan_lvp.dll", "share/licenses/*"], license = "clangarm64/share/licenses/mesa/**/*" },
 ]
 
+[pins.wasmtime]
+option = "toolchain"
+title = "the engine that runs the modules of WebAssembly in our tests"
+file = "*/lib/*wasmtime.*"
+version = "48.0.5"
+folder = "wasmtime/{version}"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v{version}/wasmtime-v{version}-{host}-c-api.{format}"
+keep = ["lib/wasmtime.dll", "lib/libwasmtime.so", "LICENSE"]
+
+[pins.wasmtime.archives]
+x86_64-windows-gnu = { host = "x86_64-mingw", format = "zip", digest = "7842335b4199bb5cdf3031c0d9084db17ab3d0619829726ed19576d48b5b8ead" }
+x86_64-linux-gnu = { host = "x86_64-linux", format = "tar.xz", digest = "81fffe5fe895c7f8f84a744f4d4d165dda28793d00ee943ee71fcfb6ab5ed923" }
+aarch64-linux-gnu = { host = "aarch64-linux", format = "tar.xz", digest = "3fd35813cf4a922b968fa3dbd12a300ecea032181a895c4ffe7b1f6f2824fca6" }
+aarch64-windows-gnu = { host = "aarch64-windows", format = "zip", digest = "a1b598234681cc04f56f7cb79bcd83f8e001f5545c26ad51363c38102c0065d8" }
+
 [branches]
 work = "dev"
 release = "main"

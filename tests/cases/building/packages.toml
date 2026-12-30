@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 [[case]]
-name = "a package is enough, exact, the same in the zip of all targets, and has each license"
+name = "a program needs only the package, and it has each file and license, also in the zip of all targets"
 run = ["{python}", "tests/projects/rule.py", "building/packages", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }

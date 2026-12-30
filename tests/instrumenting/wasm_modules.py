@@ -10,23 +10,24 @@ the module, and then gives each chunk of the area to the files of the run. The
 module takes a block for each number that it gets. It drops the block only for a
 number over a drawn limit.
 
-HOST     The host in Python. It starts the module with the engine wasmtime, which
-         is a source of the project.
+HOST     The host in Python. It starts the module with the engine wasmtime,
+         which fetch --toolchain gets. The project itself fetches nothing.
 KEEPER   A library with the 3 functions of the headers that write the files.
 cases    `high` and `low` reach the 2 sides, and `low` leaves blocks. In some
          seeds there is no `high`. `refused` makes the call fail, and `trapped`
          must be red.
-STORES   The guard lets no fetch write into the usual archives, so the engine is
-         in a store of its own.
 area     A module of a plain build shows no area.
 """
 import hashlib
 import json
 import re
 
+from core.settings import tools_table
+from fetching.pins import pin_found
 from projects.claims import claim
 from projects.small_projects import Project
 from projects.toml_text import toml_text
+from projects.tools import stopped
 
 MODULE = '''#include "{name}_heap.h"
 
@@ -103,8 +104,7 @@ class Value(ctypes.Structure):
 
 class Module:
     def __init__(self, engine, path):
-        self.engine = ctypes.CDLL(str(next(one for one in sorted(Path(engine).glob('lib/*wasmtime*'))
-                                           if one.suffix in ('.dll', '.so'))))
+        self.engine = ctypes.CDLL(engine)
         data = Path(path).read_bytes()
         store = self.asked('wasm_store_new', self.asked('wasm_engine_new'))
         binary = ctypes.create_string_buffer(data, len(data))
@@ -182,6 +182,7 @@ main()
 '''
 KIND = '''
 [variables]
+wasmtime = "%s"
 module = ["-target", "wasm32-freestanding", "-O2", "-nostdlib", "-Wl,--no-entry", "{c}",
           "-Wno-unused-command-line-argument"]
 [kinds.wasm_module]
@@ -193,28 +194,10 @@ steps = [
     { run = ["{zig}", "cc", "{module}", "-o", "{output}", "{objects}", "{probed}"] },
 ]
 '''
-ENGINE = '''
-[[source]]
-name = "wasmtime"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v48.0.5/{wasmtime_archive}"
-sha256 = "{wasmtime_sha256}"
-into = "{build}/third_party/wasmtime"
-top = "{wasmtime_top}"
-license = "{wasmtime}/LICENSE"
-'''
-ARCHIVES = {
-    'x86_64-windows-gnu': (
-        'x86_64-mingw-c-api', 'zip', '7842335b4199bb5cdf3031c0d9084db17ab3d0619829726ed19576d48b5b8ead'),
-    'x86_64-linux-gnu': (
-        'x86_64-linux-c-api', 'tar.xz', '81fffe5fe895c7f8f84a744f4d4d165dda28793d00ee943ee71fcfb6ab5ed923'),
-    'aarch64-linux-gnu': (
-        'aarch64-linux-c-api', 'tar.xz', '3fd35813cf4a922b968fa3dbd12a300ecea032181a895c4ffe7b1f6f2824fca6'),
-    'aarch64-windows-gnu': (
-        'aarch64-windows-c-api', 'zip', 'a1b598234681cc04f56f7cb79bcd83f8e001f5545c26ad51363c38102c0065d8')}
+ENGINE = pin_found(tools_table(), 'wasmtime')
 SIDES, KEPT = 'the branches of a module reach the report', 'the counts of a module reach the report'
 REFUSED, TRAPPED = 'a call of a module fails at its place', 'a call of a module at a trap makes the case red'
 PLAIN, NOBODY = 'a module of a plain build shows no area', 'the run judges each case'
-STORES = {'engine': ('archives',)}
 CLAIMS = SIDES, KEPT, REFUSED, TRAPPED, PLAIN, NOBODY
 AREA = '__start_c23b, __stop_c23b, __start_c23l, __stop_c23l, c23b_plan, sizeof'
 FAULTS = {
@@ -242,26 +225,20 @@ def files_for(name, limit):
         {'name': name, 'kind': 'wasm_module', 'sources': [top + '.c', top + '_heap.c'], 'include': ['src/' + name]},
         {'name': name + '_keeper', 'kind': 'library', 'test': True, 'sources': ['tests/keeper.c'],
          'include': ['{toolchain}/instrumenting/runtime/c']}]
-    targets = {target: {'wasmtime_archive': 'wasmtime-v48.0.5-%s.%s' % (kind, ending), 'wasmtime_sha256': digest,
-                        'wasmtime_top': 'wasmtime-v48.0.5-' + kind}
-               for target, (kind, ending, digest) in ARCHIVES.items()}
     return {top + '.c': MODULE.format(**words), top + '_heap.c': HEAP.format(**words), top + '_heap.h': HEADER,
-            'tests/keeper.c': KEEPER, 'tests/host.py': HOST, '.toolchain/config/kinds.toml': KIND + ENGINE,
-            '.toolchain/config/targets.toml': toml_text({'targets': targets}),
+            'tests/keeper.c': KEEPER, 'tests/host.py': HOST, '.toolchain/config/kinds.toml': KIND % ENGINE.as_posix(),
             '.toolchain/config/artifacts.toml': toml_text({'artifact': artifacts})}
 
 
 def tested(world, name, files, cases, *more):
     text = 'code = ["src/*/*"]\n' + toml_text({'case': cases})
     root = world.folder('project', Project(name, (), tuple({**files, 'tests/cases/main.toml': text}.items())))
-    tools = world.tools.with_store('engine')
-    if not more:
-        fetched = tools.run(root, 'fetch')
-        claim(not fetched.status, '%s: %s' % (PLAIN, fetched.text[-2000:]))
-    return tools.run(root, 'test', *more)
+    return world.tools.run(root, 'test', *more)
 
 
 def holds(draw, world):
+    if not ENGINE:
+        stopped('the engine wasmtime is not there: run fetch --toolchain')
     name, limit, with_high = draw.word(), 5 + draw.below(50), int(draw.seed) % 2 == 0
     files, place = files_for(name, limit), 'src/%s/%s.c:%s_pick:malloc' % (name, name, name)
     high, low = [limit + 1 + draw.below(9) for _ in range(2)], [draw.below(limit) for _ in range(1 + draw.below(4))]

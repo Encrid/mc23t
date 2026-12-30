@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""pull_requests gives refused_commits the texts of pull requests, and says what
+"""pull_requests gives read_commits the texts of pull requests, and says what
 the check must tell of each one.
 
 BEFORE      What can stand before a mark at the start of a line.

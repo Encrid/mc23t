@@ -42,7 +42,7 @@ HERE = Path(__file__).resolve().parents[2]
 CODE = Path('src') / 'code'
 OWN = 'tests/projects/tools.py'
 SINCE, SPAN = 10 ** 9, 6 * 10 ** 8
-SHARED = ('archives', 'csharp_guidelines', 'dotnet', 'lavapipe', 'llvm', 'slangc', 'zig')
+SHARED = ('archives', 'csharp_guidelines', 'dotnet', 'lavapipe', 'llvm', 'slangc', 'wasmtime', 'zig')
 COUNTED = re.compile(r'^faults: [1-9][0-9]*$', re.M)
 
 
