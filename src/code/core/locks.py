@@ -11,9 +11,6 @@ the tools look there too.
 
 MC23T_LOCKS     A different folder for the uses. A case of the tools sets it.
 MC23T_MACHINE   A different folder for the slots of the machine.
-BUSY        Only these errors mean that another run holds the lock. Each other
-            error stops the run.
-stated_temp TEMP of the user in the registry, or of the system. /tmp on Linux.
 opened      On Linux, each user can open the lock. It asks to make the file
             only if it is not there. Linux can refuse that flag in /tmp for a
             file of a different user.
@@ -34,60 +31,27 @@ folder_held Only 1 run at a time uses an output folder. A run that a case of
 WAITED      The seconds that this run waited for other runs.
 """
 import contextlib
-import errno
 import os
 import sys
 import threading
 import time
 from pathlib import Path
 
-if os.name == 'nt':
-    import msvcrt
-    import winreg
-else:
-    import fcntl
+from core.machine import SYSTEM
 
-WAIT, SYSTEM = 0.2, r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
-BUSY = (errno.EACCES, errno.EDEADLOCK) if os.name == 'nt' else (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK)
+WAIT = 0.2
 
 
 def folder():
     return Path(os.environ.get('MC23T_LOCKS') or machine())
 
 
-def stated_temp():
-    if os.name != 'nt':
-        return '/tmp'
-    with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment') as key:
-        stated = os.path.expandvars(winreg.QueryValueEx(key, 'TEMP')[0])
-        if stated:
-            return stated
-    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SYSTEM) as key:
-        return os.path.expandvars(winreg.QueryValueEx(key, 'TEMP')[0])
-
-
 def machine():
-    return Path(os.environ.get('MC23T_MACHINE') or stated_temp()) / 'mc23t-locks'
-
-
-def took(handle):
-    try:
-        if os.name == 'nt':
-            os.lseek(handle, 0, os.SEEK_SET)
-            msvcrt.locking(handle, msvcrt.LK_NBLCK, 1)
-        else:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError as error:
-        if error.errno in BUSY:
-            return False
-        raise
-    return True
+    return Path(os.environ.get('MC23T_MACHINE') or SYSTEM.temp_folder()) / 'mc23t-locks'
 
 
 def gave(handle):
-    if os.name == 'nt':
-        os.lseek(handle, 0, os.SEEK_SET)
-        msvcrt.locking(handle, msvcrt.LK_UNLCK, 1)
+    SYSTEM.give_lock(handle)
     os.close(handle)
 
 
@@ -126,7 +90,7 @@ def paused():
 
 def waited_for(handle):
     start = time.monotonic()
-    while not took(handle):
+    while not SYSTEM.take_lock(handle):
         paused()
     add_wait(time.monotonic() - start)
 
@@ -137,7 +101,7 @@ def at_gate(name, place=None):
     with inner:
         handle = opened(name + '.gate', place)
         try:
-            if not took(handle):
+            if not SYSTEM.take_lock(handle):
                 waited_for(handle)
         except BaseException:
             os.close(handle)
@@ -150,7 +114,7 @@ def at_gate(name, place=None):
 
 def folder_free(place):
     handle = opened('folder', Path(place))
-    if os.environ.get('C23_FOLDER') == str(place) or took(handle):
+    if os.environ.get('C23_FOLDER') == str(place) or SYSTEM.take_lock(handle):
         return handle
     os.close(handle)
     return None
@@ -160,7 +124,7 @@ def folder_held(place):
     if os.environ.get('C23_FOLDER') == str(place):
         return
     handle = opened('folder', Path(place))
-    if not took(handle):
+    if not SYSTEM.take_lock(handle):
         print('waits for another run in %s' % place, flush=True)
         waited_for(handle)
     HELD.append(handle)
@@ -178,7 +142,7 @@ def uses_locked(names, group, place=None):
             handle = opened(name, place)
             try:
                 with at_gate(name, place):
-                    if not took(handle):
+                    if not SYSTEM.take_lock(handle):
                         print('%s: waits for the use %s, which another run holds' % (group, name), flush=True)
                         waited_for(handle)
             except BaseException:
@@ -205,7 +169,7 @@ def free_one(name, count):
             continue
         handle = opened('%s.%d' % (name, at), machine())
         try:
-            if took(handle):
+            if SYSTEM.take_lock(handle):
                 return inner, handle
         except BaseException:
             os.close(handle)

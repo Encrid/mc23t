@@ -2,7 +2,7 @@
 name = "my_toolchain"
 license = "AGPL-3.0-only"
 notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: AGPL-3.0-only"]
-targets = ["x86_64-windows-gnu", "x86_64-linux-gnu"]
+targets = ["x86_64-windows-gnu", "x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-windows-gnu"]
 
 [check]
 layers = [["src/code/core"], ["src/code/syntax"], ["src/code/fetching"], ["src/code/building"], ["src/code/instrumenting"], ["src/code/checks", "src/code/testing"], ["src/code/setup"], ["project.py"]]

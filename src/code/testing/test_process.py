@@ -23,10 +23,11 @@ import time
 from pathlib import Path
 
 from core import time_limits
+from core.machine import SYSTEM
 from core.report import die
 from core.variables import expand, located
 from testing import process_signals
-from testing.test_files import renamed, source_of
+from testing.test_files import source_of
 
 MARK = re.compile(rb'row \d+:')
 WAITING = 2
@@ -160,7 +161,10 @@ def scripted(running, script, outputs, values):
         for spare, _, source in spares:
             shutil.copy(source, spare)
         for spare, path, _ in reversed(spares):
-            renamed(spare, located(path, values))
+            try:
+                SYSTEM.rename_file(spare, located(path, values))
+            except PermissionError:
+                script_stop(running, 'the script puts %s, and a program holds that file' % expand(path, values))
         for path in gone:
             path.unlink()
         if 'type' in step:
@@ -168,7 +172,7 @@ def scripted(running, script, outputs, values):
         if 'close' in step:
             running['proc'].stdout.close()
         if 'signal' in step:
-            process_signals.sent(running['proc'], step['signal'])
+            process_signals.CALLS.send_signal(running['proc'], step['signal'])
         if 'pause' in step:
             time.sleep(step['pause'])
 

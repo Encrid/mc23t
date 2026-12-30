@@ -6,35 +6,14 @@
 A compiler that gets no memory ends with an error that looks like a fault of
 the code.
 
-free_memory The bytes that the machine can still give. On Windows it is the
-            smaller one of the free memory and the free commit. None: this
-            system does not tell.
-floor_of    The bytes that must stay free, 2 GiB by default. 0: no wait.
-Room        The first job always starts, so a small machine goes on too.
+floor_of  The bytes that must stay free, 2 GiB by default. 0: no wait.
+Room      The first job always starts, so a small machine goes on too.
 """
-import ctypes
-import os
 import threading
 
 from core.folders import WAIT
+from core.machine import SYSTEM
 from core.report import die
-
-
-def free_memory():
-    if os.name == 'nt':
-        class Status(ctypes.Structure):
-            _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong)] + [
-                (name, ctypes.c_ulonglong) for name in ('phys', 'free_phys', 'commit', 'free_commit', 'virtual',
-                                                        'free_virtual', 'free_extended')]
-        code = Status(length=ctypes.sizeof(Status))
-        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(code)):
-            return None
-        return min(code.free_phys, code.free_commit)
-    try:
-        with open('/proc/meminfo', encoding='ascii') as info:
-            return next(int(line.split()[1]) * 1024 for line in info if line.startswith('MemAvailable:'))
-    except (OSError, StopIteration, ValueError):
-        return None
 
 
 def floor_of(config):
@@ -50,7 +29,7 @@ class Room:
 
     def __enter__(self):
         with self.gate:
-            while self.floor and self.busy and (free_memory() or self.floor) < self.floor:
+            while self.floor and self.busy and (SYSTEM.free_memory() or self.floor) < self.floor:
                 self.gate.wait(WAIT)
             self.busy += 1
 

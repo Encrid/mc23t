@@ -8,22 +8,16 @@ failure_kept
             runs again. So the logs of a rare failure stay until the next one.
 place_file  Links a file of the build. A copied program costs a scan of the
             antivirus at its start.
-renamed     Changes a file in 1 step, also while a program holds it open. So a
-            program sees the old file or the new one, and never a part.
 stamp       Tells if a case wrote into a file that it only got as a link.
 """
 import contextlib
-import ctypes
 import os
 import shutil
-import stat
 from pathlib import Path
 
+from core.machine import SYSTEM
 from core.report import die
 from core.variables import expand, located
-
-if os.name == 'nt':
-    from ctypes import wintypes as w
 
 
 FAILED = '.failed'
@@ -38,8 +32,7 @@ def cleared(folder):
     if not folder.exists():
         return
     for path in folder.rglob('*'):
-        if os.name == 'nt' and path.is_file() and not os.access(path, os.W_OK):
-            os.chmod(path, stat.S_IWRITE)
+        SYSTEM.let_delete(path)
     shutil.rmtree(folder)
 
 
@@ -102,26 +95,3 @@ def place_files(use, outputs, values):
         located(path, values).unlink(missing_ok=True)
         located(path, values).write_text(expand(text, values), encoding='utf-8', newline='\n')
     return linked
-
-
-def renamed(source, target):
-    if os.name == 'nt':
-        name = os.path.abspath(target)
-
-        class Rename(ctypes.Structure):
-            _fields_ = [('flags', w.DWORD), ('root', w.HANDLE), ('length', w.DWORD), ('name',
-                                                                                      w.WCHAR * (len(name) + 1))]
-        k = ctypes.WinDLL('kernel32', use_last_error=True)
-        k.CreateFileW.restype = w.HANDLE
-        k.CreateFileW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, ctypes.c_void_p, w.DWORD, w.DWORD, w.HANDLE]
-        k.SetFileInformationByHandle.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
-        k.CloseHandle.argtypes = [w.HANDLE]
-        info = Rename(3, None, 2 * len(name), name)
-        handle = k.CreateFileW(os.path.abspath(source), 0x10000, 7, None, 3, 0, None)
-        done = handle not in (None, w.HANDLE(-1).value) and k.SetFileInformationByHandle(
-            handle, 22, ctypes.byref(info), ctypes.sizeof(info))
-        if handle not in (None, w.HANDLE(-1).value):
-            k.CloseHandle(handle)
-        if done:
-            return
-    os.replace(source, target)

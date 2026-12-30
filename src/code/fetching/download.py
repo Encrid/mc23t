@@ -30,15 +30,16 @@ import time
 import urllib.request
 from pathlib import Path
 
-from core.folders import HERE
+from core.folders import HERE, WAIT
+from core.machine import SYSTEM
 from core.report import die
 
-if os.name == 'nt':
-    import msvcrt
-else:
-    import fcntl
-
 MIRRORS = 'zig-mirrors.txt'
+
+
+def lock_file(lock):
+    while not SYSTEM.take_lock(lock.fileno()):
+        time.sleep(WAIT)
 
 
 def archive_folder(fetch):
@@ -159,14 +160,3 @@ def copied(got, out, grace, rate, most):
         if (most and size > most) or (spent > grace and size < rate * spent):
             return False
     return not getattr(got, 'length', 0)
-
-
-def lock_file(lock):
-    if os.name != 'nt':
-        return fcntl.flock(lock, fcntl.LOCK_EX)
-    lock.seek(0)
-    while True:
-        try:
-            return msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
-        except OSError:
-            pass

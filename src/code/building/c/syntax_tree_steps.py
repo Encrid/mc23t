@@ -48,8 +48,6 @@ def tree_command(run):
 def dumped_rows(config, values, tests):
     rows = []
     for artifact in artifacts(config):
-        if 'target' in artifact:
-            continue
         kind, mine = planned(config, values, artifact)
         if 'each' not in kind:
             continue
@@ -104,7 +102,7 @@ def inputs_made(config, values, needing):
         raise
 
 
-def copied_inputs(values, files):
+def copied_inputs(values, files, kind_name):
     folders = []
     for file in files:
         folder = Path(values['out']) / 'obj' / 'inputs' / hashlib.sha256(file.as_posix().encode()).hexdigest()[:16]
@@ -112,7 +110,7 @@ def copied_inputs(values, files):
         if file.is_file():
             shutil.copyfile(file, folder / file.name)
         folders.append(folder.as_posix())
-    return searched(dict.fromkeys(folders))
+    return searched(dict.fromkeys(folders), kind_name)
 
 
 def dump_jobs(config, values, tests=False, shipped=None):
@@ -122,7 +120,7 @@ def dump_jobs(config, values, tests=False, shipped=None):
     for artifact, kind, mine, sources in rows:
         Path(mine['work']).parent.mkdir(parents=True, exist_ok=True)
         if sources:
-            mine['inputs'] = copied_inputs(values, input_files(narrow, values, artifact))
+            mine['inputs'] = copied_inputs(values, input_files(narrow, values, artifact), artifact['kind'])
         for source in sources:
             command = expanded(tree_command(kind['each']['run']), dict(mine, source=source))
             at = command.index('-o')

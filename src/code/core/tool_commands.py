@@ -4,9 +4,7 @@
 """tool_commands starts other programs and other tools.
 
 tool_command  A tool runs in a process of its own, so it reads its own options.
-compiler_env  On Windows, each start of clang looks for gcc in each folder of
-              PATH. With 27 folders, that is half of its time. So it gets the
-              folder of the system only.
+compiler_env  A compiler gets only the folders of PATH that it needs.
 whole_path    Gives a step of the build the PATH of the user again.
 status        Windows gives a crash as a large number. Its hexadecimal form is
               the one that its documents name.
@@ -18,6 +16,7 @@ import subprocess
 import sys
 
 from core.folders import HERE
+from core.machine import SYSTEM
 from core.report import die
 
 
@@ -29,11 +28,8 @@ WHOLE_PATH = 'C23_WHOLE_PATH'
 
 
 def compiler_env():
-    env = dict(os.environ)
-    if os.name == 'nt':
-        env.setdefault(WHOLE_PATH, env.get('PATH', ''))
-        env['PATH'] = os.path.join(env.get('SYSTEMROOT', ''), 'System32')
-    return env
+    whole = os.environ.get('PATH', '')
+    return {WHOLE_PATH: whole, **os.environ, 'PATH': SYSTEM.compiler_path(whole)}
 
 
 def whole_path():

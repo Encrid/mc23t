@@ -15,17 +15,20 @@ from pathlib import Path
 from building.build_graph import made
 from building.build_setup import ready
 from building.build_steps import build_one
+from building.old_outputs import forget_old, output_names
 from building.pack import composed, join, packed, prove
 from building.project_parts import views
 from core.arguments import arguments
 from core.locks import folder_held
 from core.report import die
-from core.settings import config_of
+from core.settings import config_of, project_name
 
 
 def build(args, here=False, tests=True):
     config, values = ready(args, here)
     folder_held(Path(values['build']).resolve())
+    project = project_name(config)
+    forget_old(values, 'out', {project: output_names(config, values)}, [project])
     return config, values, made(config, values, tests=tests)
 
 
@@ -39,8 +42,10 @@ def main():
         die('the project has parts, so the tag %s must name a part: <part>-v<major>.<minor>.<patch>' % args.tag)
     config, values, built = build(args, tests=False)
     print('\n'.join(paths[0].as_posix() for _, paths in built if paths))
+    kits = {}
     for view in views(config, args.part):
-        kit = composed(view, values, args.leave)
+        kit = kits[project_name(view)] = composed(view, values, args.leave)
         if args.pack:
             packed(view, values, kit)
             prove(view, values)
+    forget_old(values, 'dist', kits, [project_name(view) for view in views(config, None)])

@@ -24,13 +24,13 @@ from pathlib import Path
 from building.project_parts import artifacts
 from building.step_inputs import output_of
 from core.report import die
-from core.settings import in_part, part_of
+from core.settings import in_part, part_of, tools_table
 from core.variables import expand
 from fetching.pins import pin_found
 from testing.case_files import expanded_hold, made_false, read_cases
 from testing.case_seeds import NARROWED
 
-SANITIZED = 'x86_64-linux-gnu'
+ENDS = {row['exe'] for row in tools_table()['targets'].values()}
 
 
 def hold_text(hold, values):
@@ -90,7 +90,8 @@ def groups_of(config, values, broken=False):
 
 def had(config, values, need):
     found = pin_found(config, 'llvm')
-    return bool(found) and (need == 'llvm' or values.get('home') == SANITIZED)
+    home = config['targets'].get(values.get('home'), {})
+    return bool(found) and (need == 'llvm' or bool(home.get('sanitize')))
 
 
 def narrowed(case, texts):
@@ -137,7 +138,7 @@ def strings(item):
 
 def stem(text):
     name = text.replace(chr(92), '/').rsplit('/', 1)[-1].replace('{exe}', '')
-    return name[:-4] if name.endswith('.exe') else name
+    return next((name.removesuffix(end) for end in ENDS if end and name.endswith(end)), name)
 
 
 def stems(text):

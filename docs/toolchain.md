@@ -34,7 +34,7 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `--debug` | Uses the values of `[debug]`: no optimization, and all debug information. C# also checks each sum, and defines `DEBUG`. |
 | `--out <folder>` | Puts the output there. The default is `build`. |
 | `--set <name>=<value>` | Changes a variable for this run. |
-| `--sanitize` | Builds with the pinned LLVM and its sanitizers of memory and behavior. Only for x86_64 Linux. |
+| `--sanitize` | Builds with the pinned LLVM and its sanitizers of memory and behavior. Only for a target of Linux, on a machine of that target. |
 | `--llvm` | Gets LLVM too. For `fetch`. |
 | `--commits <range>` | Checks the messages of these commits. For `check`. |
 | `--remote` | Checks the settings on GitHub. For `check`. |
@@ -104,7 +104,6 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `style`, `atomics_and_extensions`, `call_graph`, `clang_tidy` | The C code. |
 | `csharp_style` | The C# code: the rules D, S1, L1 and AV2310, and recursion. |
 | `csharp_analyzers` | The C# code: the rules AV, CA, CS, IDE and N, with the analyzers of others. |
-| `shader_comments` | That a shader has no comment in its code. |
 | `python_style` | The tools. |
 | `layers`, `outside_libraries` | The order of the layers, that no circle of files is there, and that 1 folder speaks with each library of others. |
 | `stated_names` | That each name in the settings, the cases and the code is there. |
@@ -154,8 +153,8 @@ These are the commands of CI, so a person can find each fault before the push:
 | `python project.py test --branches --leaks` | On each target, into `main`. |
 | `python project.py pack --target <target>` | On each target. |
 | `python project.py test --build --target <target>` | On each target, to fill the caches. |
-| `python project.py test --sanitize` | On x86_64 Linux. |
-| `python project.py clang_tidy` | On x86_64 Linux. |
+| `python project.py test --sanitize` | On Linux. |
+| `python project.py clang_tidy` | On Linux. |
 
 my_toolchain runs its own tests too: `python project.py test --toolchain`, and into `main` also `python project.py test --toolchain --break --masks all`.
 

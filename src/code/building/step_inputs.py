@@ -13,6 +13,8 @@ probed          The step gets it only in a run that measures, with the changed
                 copy of the sources in {tree}.
 tested          The step gets it in such a run too, and for each artifact of
                 the tests.
+searched        The flags before the folder of a made file. A language whose
+                compiler has other flags states searches.
 leb             A number as an unsigned LEB128, the form of the numbers of
                 WebAssembly.
 copy_file       The owner can write the copy, so that a later build replaces
@@ -45,13 +47,14 @@ import stat
 from pathlib import Path
 
 from core.files import files
-from core.languages import language_named, title_of
+from core.languages import LANGUAGES, language_named, title_of
 from core.report import die
 from core.variables import expand, expanded
 from syntax.c import included_files
 
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
 INPUT = '\x01input\x01'
+SEARCHES = ('-I', '--embed-dir=')
 
 
 def leb(n):
@@ -131,7 +134,8 @@ def planned(config, values, artifact, tree=None):
     if other:
         die('%s compiles %s only, and its source %s is of %s' % (name, title_of(form), other,
                                                                  title_of(language_named(other))))
-    mine['inputs'] = searched(dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine)))
+    mine['inputs'] = searched(dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine)),
+                              artifact['kind'])
     mine.update(step_values(values, artifact, kind, mine, output, sources, tree))
     looked = [Path(values['root'], folder) for folder in expanded(artifact.get('include', []), mine)]
     if '{inputs}' in json.dumps(kind):
@@ -174,8 +178,9 @@ def named_in(folder, leaf):
     return [entry for entry in folder.iterdir() if entry.name.casefold() == leaf and entry.is_file()]
 
 
-def searched(folders):
-    return [flag + folder for folder in folders for flag in ('-I', '--embed-dir=')]
+def searched(folders, kind_name):
+    flags = LANGUAGES.get(kind_name.partition('.')[2], {}).get('searches', SEARCHES)
+    return [flag + folder for folder in folders for flag in flags]
 
 
 def read(artifact, mine):

@@ -100,6 +100,8 @@ errno = "-fmath-errno"
 imports = ["{zig}", "dlltool", "-m", "i386:x86-64", "-d", "{toolchain}/building/runtime/windows_x86_64.def", "-l", "{work}.imports.a"]
 runtime = ["{toolchain}/building/runtime/windows_x86_64_move.c", "{toolchain}/building/runtime/windows_x86_64_fill.c", "{work}.imports.a"]
 guard = ["{toolchain}/building/runtime/windows_guard.c"]
+sanitize = []
+install = []
 
 [targets.x86_64-linux-gnu]
 runs_on = ["Linux", "x86_64"]
@@ -117,6 +119,8 @@ errno = "-fmath-errno"
 imports = []
 runtime = []
 guard = []
+sanitize = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+install = ["sudo apt-get update", "sudo apt-get install -y {packages}"]
 
 [targets.aarch64-linux-gnu]
 runs_on = ["Linux", "aarch64"]
@@ -134,6 +138,8 @@ errno = "-fmath-errno"
 imports = []
 runtime = []
 guard = []
+sanitize = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+install = ["sudo apt-get update", "sudo apt-get install -y {packages}"]
 
 [targets.aarch64-windows-gnu]
 runs_on = ["Windows", "ARM64"]
@@ -151,6 +157,8 @@ errno = "-fmath-errno"
 imports = []
 runtime = []
 guard = ["{toolchain}/building/runtime/windows_guard.c"]
+sanitize = []
+install = []
 
 [languages.c]
 title = "C"
@@ -180,12 +188,6 @@ title = "Python"
 endings = [".py"]
 comment = "docstring"
 lacks = ["changed_copy", "first_files"]
-
-[languages.shaders]
-title = "the shaders"
-endings = [".shader"]
-comment = "tabbed"
-lacks = ["text_rules", "file_uses", "changed_copy", "first_files"]
 
 [languages.webassembly]
 title = "the text of WebAssembly"

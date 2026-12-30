@@ -7,48 +7,31 @@ that part and the parts that it uses.
 A part that includes a file of another one builds in the full tree, and fails
 only for the person who gets it alone.
 
-link    A link to a folder needs no copy of the files.
-unlink  Removes the link and never the files behind it.
+The folder gets a link to the libraries, so it needs no copy of them. The end
+removes the link and never the files behind it.
 """
-import os
 import shutil
 import subprocess
 
 from core.arguments import arguments
+from core.machine import SYSTEM
 from core.report import die, report
 from core.settings import config_of
 from core.tool_commands import tool_command
 from core.variables import this_target
 
-if os.name == 'nt':
-    import _winapi
-
 FOLDER = 'alone'
-
-
-def link(source, place):
-    if os.name == 'nt':
-        _winapi.CreateJunction(str(source), str(place))
-    else:
-        os.symlink(source, place, target_is_directory=True)
-
-
-def unlink(place):
-    if os.name == 'nt':
-        os.rmdir(place)
-    else:
-        os.unlink(place)
 
 
 def alone(root, build, target, part):
     out = build / FOLDER
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
-    link(build / 'third_party', out / 'third_party')
+    SYSTEM.link_folder(build / 'third_party', out / 'third_party')
     done = subprocess.run(tool_command('build') + ['--pack', '--root', str(root), '--target', target, '--part', part,
                                               '--out', str(out)],
                           capture_output=True, text=True, encoding='utf-8', errors='replace')
-    unlink(out / 'third_party')
+    SYSTEM.unlink_folder(out / 'third_party')
     shutil.rmtree(out, ignore_errors=True)
     lines = (done.stdout + done.stderr).strip().splitlines() or ['no output']
     return [] if done.returncode == 0 else ['%s: the pack of the part alone fails: %s' % (part, lines[-1])]

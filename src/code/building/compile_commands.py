@@ -20,7 +20,7 @@ from pathlib import Path
 
 from building.build_setup import path_defines
 from building.project_parts import artifacts
-from building.sanitizers import SANITIZED, sanitized
+from building.sanitizers import sanitized
 from building.step_inputs import made_source, output_of, step_values
 from core.files import files
 from core.variables import expand, expanded, located, variables
@@ -33,7 +33,7 @@ BUILDS = ((False, False), (True, False), (True, True))
 def builds_of(args, config):
     more = None
     for target in config['targets']:
-        for debug, sanitize in BUILDS if target == SANITIZED else BUILDS[:2]:
+        for debug, sanitize in BUILDS if config['targets'][target]['sanitize'] else BUILDS[:2]:
             given = argparse.Namespace(**{**vars(args), 'debug': debug, 'sanitize': sanitize, 'set': []})
             values = variables(config, given, target, 'zig')
             more = language_values(config, values) if more is None else more

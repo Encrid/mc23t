@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """other_builds finds the files that a build system of others compiles.
 
-An artifact that no tool of [pins] makes is the work of an other build system.
+An artifact whose steps name no tool of [pins] is the work of an other system.
 Its sources in a compiled language, which no artifact of ours compiles, are for
 that system. So their names follow its rules, and so do those of its sources
 with no code beside or above them. Nothing else in them is free.
@@ -23,7 +23,7 @@ VARIABLE = re.compile(r'\{[^{}]*\}')
 
 
 def runs_of(kind):
-    return [step['run'][0] for step in [kind.get('each', {}), *kind.get('steps', [])] if step.get('run')]
+    return [word for step in [kind.get('each', {}), *kind.get('steps', [])] for word in step.get('run', [])]
 
 
 def artifact_rows(config):

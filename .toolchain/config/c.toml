@@ -1,5 +1,20 @@
 [[artifact]]
-name = "windows_runtime"
+name = "windows_memory"
 kind = "archive"
 test = true
-sources = ["src/code/building/runtime/*.c"]
+target = "x86_64-windows-gnu"
+sources = ["src/code/building/runtime/windows_x86_64_*.c"]
+
+[[artifact]]
+name = "windows_guard"
+kind = "archive"
+test = true
+target = "x86_64-windows-gnu"
+sources = ["src/code/building/runtime/windows_guard.c"]
+
+[[artifact]]
+name = "windows_guard_aarch64"
+kind = "archive"
+test = true
+target = "aarch64-windows-gnu"
+sources = ["src/code/building/runtime/windows_guard.c"]

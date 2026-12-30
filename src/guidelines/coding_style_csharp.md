@@ -298,8 +298,7 @@ Check: `license`.
 - Each of its 2 lines of `=` has 79 characters. The text has a tab before each line, and at most 79 characters after it.
 - The first word is the name of the file.
 - A link is only in the part `Sources`. If a formula has no source, the part is 1 line with the reason: `Sources: none. Only geometry.`
-- The header is the only comment of a file: AV2310. That holds for a shader too.
-- A shader follows the same rule as a test: most of them need no header.
+- The header is the only comment of a file: AV2310.
 
 Check: `file_headers`, `simplified_english` and `repeated_text`.
 
@@ -452,7 +451,7 @@ The decisions `Changed` and `Rejected` give the reason.
 | AV2305 | Changed | The header describes the file, and only the names that need it: L3. |
 | AV2306 | Kept, person | The header of the file is for the other developers. |
 | AV2308 | Kept, person | The header tells the purpose. |
-| AV2310 | Changed | No comment is in the code. `csharp_style` finds each one in C#, and `shader_comments` in a shader. |
+| AV2310 | Changed | No comment is in the code. `csharp_style` finds each one. |
 | AV2316 | Changed | A reason that the code cannot show is a row of the header: L3. |
 | AV2318 | Kept | AV2318 checks it. |
 | AV2400 | Changed | L1 gives the layout. A line has at most 120 columns. |

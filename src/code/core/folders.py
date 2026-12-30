@@ -10,7 +10,6 @@ of the user. A child of a tool gets the same variables.
 HERE        The folder of my_toolchain. It is not always the root of a project.
 SOURCE      The folder of the tools and of their settings.
 WAIT        Seconds between 2 looks at a thing that another run holds.
-FOLD        True where 2 paths that differ only in their case are 1 file.
 OUTSIDE     clean.py removes the build folder, so it makes none.
 INSIDE      Holds the call that runs when a tool loads this file.
 local       Reads the settings of 1 machine. It refuses the home folder and
@@ -21,6 +20,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+from core.machine import SYSTEM
 from core.report import die
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -30,7 +30,6 @@ LOCAL = 'toolchain.local.toml'
 CACHES = {'ZIG_GLOBAL_CACHE_DIR': 'global', 'ZIG_LOCAL_CACHE_DIR': 'local'}
 TEMPS = ('TMP', 'TEMP', 'TMPDIR')
 OUTSIDE = ('clean.py',)
-FOLD = os.name == 'nt'
 
 
 def home_folder():
@@ -42,7 +41,7 @@ def home_folder():
 
 def folded(path):
     text = path.as_posix().rstrip('/')
-    return text.casefold() if FOLD else text
+    return text.casefold() if SYSTEM.folds_case() else text
 
 
 def user_caches(home, env=None):

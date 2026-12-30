@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 from core.folders import SOURCE
-from core.memory import free_memory
+from core.machine import SYSTEM
 from core.report import die
 
 NAME = re.compile(r'\{([a-z_][a-z0-9_]*)(?::([^{}]*))?\}')
@@ -92,5 +92,5 @@ def jobs_of(config, most):
     each = config.get('build', {}).get('job_memory', 3 << 29)
     if not (isinstance(each, int) and not isinstance(each, bool) and each > 0):
         die('[build] job_memory is a count of bytes above 0')
-    free = free_memory()
+    free = SYSTEM.free_memory()
     return max(1, min(most, os.cpu_count() or 1, most if free is None else free // each))

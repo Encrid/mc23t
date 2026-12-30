@@ -8,7 +8,10 @@ again_of         The second definition of a name hides the first, and Python
                  says nothing.
 undefined_of     Python looks for a name only when it runs the line.
 unique_of        A name that 2 tools have means 2 things to a reader. The
-                 module of each language has the same names on purpose.
+                 module of each language or system has the same names.
+lone_of          The files of the systems, as windows.py and posix.py, have the
+                 same functions. Else a tool stops on 1 system only. A function
+                 that its file alone uses starts with _.
 shadows_of       A variable with the name of a function or an import hides
                  it, also outside of each function.
 calls_of         A file that is opened with no encoding has another text on
@@ -26,11 +29,12 @@ from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
 from core.languages import LANGUAGES
 from core.report import report
-from core.settings import config_of
+from core.settings import config_of, tools_table
 from syntax.python.imports import own_names
 
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
 ROLES = ('main', 'faults')
+SYSTEMS = {row['system'] + '.py' for row in tools_table()['targets'].values()}
 LOWER = re.compile(r'(?:_?[a-z][a-z0-9_]*|_)\Z')
 UPPER = re.compile(r'_?[A-Z][A-Z0-9_]*\Z')
 CLASS = re.compile(r'_?[A-Z][A-Za-z0-9]*\Z')
@@ -173,7 +177,7 @@ def again_of(tree):
 
 
 def shared_name(path):
-    return '/'.join('*' if name in LANGUAGES else name for name in path.split('/'))
+    return '/'.join('*' if name in LANGUAGES or name in SYSTEMS else name for name in path.split('/'))
 
 
 def unique_of(trees):
@@ -186,6 +190,18 @@ def unique_of(trees):
         other for other, _ in places if other != path))) for name, places in where.items()
         if len({shared_name(path) for path, _ in places}) > 1
         for path, line in places]
+
+
+def lone_of(trees):
+    folders = collections.defaultdict(dict)
+    for path, tree in trees.items():
+        folder, _, name = path.rpartition('/')
+        if name in SYSTEMS:
+            folders[folder][name] = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)
+                                     and not node.name.startswith('_')}
+    return [('%s/%s' % (folder, name), 1, 'P6', "it has no function '%s', and the file of a different system has it"
+             % lone) for folder, files in folders.items() if len(files) > 1 for name, names in files.items()
+            for lone in sorted(set().union(*files.values()) - names)]
 
 
 def main():
@@ -201,5 +217,5 @@ def main():
         found += [(path,) + fault for fault in lines_of(text, limits) + sizes_of(tree, limits)
                   + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)
                   + undefined_of(text, tree)]
-    found += unique_of(trees)
+    found += unique_of(trees) + lone_of(trees)
     report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths), absent=none_of(READS[1]))
