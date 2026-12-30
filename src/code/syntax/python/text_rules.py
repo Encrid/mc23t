@@ -7,6 +7,7 @@ ENVIRONMENT  A copy of all variables for a child is no read.
 """
 import re
 
-ENVIRONMENT = re.compile(r'\b(?:getenvb?\b|environb?\s*(?:\.\s*(?:get|setdefault|pop)\b|\[[^\]]*\](?!\s*=(?!=))))'
-                         r'|\bin\s+(?:os\.)?environb?\b')
+ENVIRONMENT = re.compile(r'\b(?:getenvb?|expandvars)\b|\bin\s+(?:os\.)?environb?\b'
+                         r'|\benvironb?\s*(?:\.\s*(?:get|setdefault|pop|popitem|items|keys|values)\b'
+                         r'|\[[^\]]*\](?!\s*=(?!=)))')
 PASCAL = None

@@ -21,6 +21,10 @@ divided   The settings can stand in any files. 2 files with 1 key are a fault.
 options   Options that exclude each other stop before a build.
 floats    A processor with a joined instruction gives other bits for 1 of these
           products and sums. Only the flag of an artifact asks for it.
+targets   A list with no target, 2 times the same one or an unknown one is refused.
+          So is a target that the project does not list.
+unstarted A system with no memory starts no thread, and then Python waits. LATE does
+          the same for the thread of 1 name. The run must end and name it.
 STORES    fetch keeps the drawn archives in a store of the rules.
 MAKE      A script of a drawn project. It counts its runs beside the output, so
           the rule sees a step that runs again.
@@ -46,7 +50,9 @@ STEPS, ALWAYS = 'a step does what the page states', 'a kind runs its steps as of
 SET, PLACES = 'a value of 1 run is for that run', 'each form of a build has its own folder'
 DIVIDED, TWICE = 'the settings can stand in each file', 'a key in 2 files is a fault'
 APART, JOINED = 'options that exclude each other stop', 'a product and a sum stay apart'
-CLAIMS = WORDS, UNKNOWN, KEPT, GONE, STEPS, ALWAYS, SET, PLACES, DIVIDED, TWICE, APART, JOINED, GOOD
+TARGETS = 'only a known target of the project is built, and each one stands 1 time'
+STARTED = 'a run names a thread that does not start'
+CLAIMS = WORDS, UNKNOWN, KEPT, GONE, STEPS, ALWAYS, SET, PLACES, DIVIDED, TWICE, APART, JOINED, GOOD, STARTED, TARGETS
 FAULTS = {
     'an unknown word starts nothing and is good': (
         'commands.py', "or sys.exit('project.py: name a command: ' + ' '.join(COMMANDS))", 'or sys.exit(0)', UNKNOWN),
@@ -72,7 +78,11 @@ FAULTS = {
         'testing/test.py', "        die('--masks sets the worlds of the tables of --break: give --break too')",
         '        pass', APART),
     'a product and a sum are joined': (
-        'toolchain.toml', '"-ffp-contract=off"', '"-ffp-contract=fast"', JOINED)}
+        'toolchain.toml', '"-ffp-contract=off"', '"-ffp-contract=fast"', JOINED),
+    'a target can stand 2 times': (
+        'core/settings.py', "die('[project] targets: %s comes 2 times' % name)", 'pass', TARGETS),
+    'a run waits for a thread that does not start': (
+        'core/time_limits.py', 'limit = WATCH.add(Limit(START, lambda', 'limit = WATCH.add(Limit(900, lambda', STARTED)}
 ROW = re.compile(r'^\| `([a-z]+)(?: <\w+>)?` \|', re.M)
 TOOLS = 'new', 'pin', 'gate'
 EXCLUDED = (('--masks', '2'), ('--branches', '--break'), ('--leaks', '--copies', '2'), ('--seeds', '2', '--break'),
@@ -261,8 +271,52 @@ def floats(draw, world):
     claim(found == wanted and wanted[0] != wanted[1], '%s: %s, and not %s' % (JOINED, found, wanted))
 
 
+def targets(draw, world):
+    project = draw_project(draw, languages=('python',))
+    text = files_of(project)[SETTINGS]
+    line = re.search(r'targets = \[.*\]\n', text).group()
+    known = re.findall('"(.*?)"', line)
+    two, other = draw.order(known)[:2], draw.word()
+    for at, (listed, words, said) in enumerate((
+            ([], (), 'targets'), ([two[0], *two], (), two[0] + ' comes 2 times'),
+            ([*two, other], (), other + ' is not a target'),
+            (two, ('--target', next(one for one in known if one not in two)), two[1]), (two, ('--target', other), other))):
+        new = 'targets = [%s]\n' % ', '.join('"%s"' % one for one in listed)
+        root = world.folder('targets%d' % at, project.changed(more=((SETTINGS, text.replace(line, new)),)))
+        end = world.run(root, 'build', *words)
+        claim(end.status == 1 and said in end.text and 'Traceback' not in end.text and not world.outputs(root),
+              '%s: not %s with %s: %d: %s' % (TARGETS, listed, words, end.status, end.text[-900:]))
+
+
+LATE = '''import os, runpy, sys, threading, time
+real, sys.argv = threading.Thread._bootstrap, sys.argv[1:]
+
+
+def late(thread):
+    if getattr(thread._target, '__name__', '') == '%s':
+        time.sleep(20)
+    real(thread)
+
+
+threading.Thread._bootstrap = late
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
+runpy.run_path(sys.argv[0], run_name='__main__')
+'''
+THREADS = {'fed': 'the input of a command', '_worker': 'a worker'}
+
+
+def unstarted(draw, world):
+    project = draw_project(draw, languages=('python',))
+    settings = files_of(project)[SETTINGS] + 'thread_start = 1\n'
+    root = world.folder('unstarted', project.changed(more=((SETTINGS, settings),)))
+    for name, what in THREADS.items():
+        said = world.run(root, 'test', hook=('-c', LATE % name))
+        claim(said.status == 1 and 'the thread of %s did not start in 1 seconds' % what in said.text,
+              '%s: not %s: %d: %s' % (STARTED, name, said.status, said.text[-1500:]))
+
+
 PARTS = {words: (WORDS, UNKNOWN), cleaned: (KEPT, GONE), kind: (STEPS, ALWAYS), variable: (SET,), places: (PLACES,),
-         divided: (DIVIDED, TWICE), options: (APART,), floats: (JOINED,)}
+         divided: (DIVIDED, TWICE), options: (APART,), floats: (JOINED,), unstarted: (STARTED,), targets: (TARGETS,)}
 
 
 def holds(draw, world):

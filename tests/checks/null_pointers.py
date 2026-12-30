@@ -117,7 +117,7 @@ def holds(draw, world):
         artifacts += [{'name': name, 'kind': 'apart', 'sources': ['src/%s/*' % name]}] if kind == 'apart' else []
     files.update(dict.fromkeys(unread, 'static int unread;\n'))
     files['.toolchain/config/artifacts.toml'] = toml_text({'artifact': artifacts}) + KIND
-    said = world.run(world.folder('project', Project(draw.word(), (), tuple(files.items()))), 'clang_tidy')
+    said = world.checked(world.folder('project', Project(draw.word(), (), tuple(files.items()))), 'clang_tidy')
     told, tail = set(READ.findall(said.text)), said.text[-3000:]
     claim(reads <= told, '%s: %s: %s' % (LOST, sorted(reads - told), tail))
     claim(told <= reads, '%s: %s: %s' % (GOOD_CODE, sorted(told - reads), tail))

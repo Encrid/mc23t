@@ -167,6 +167,7 @@ def built_of(args):
         die('--build builds each artifact and runs no case: it takes no --toolchain or --break')
     if args.toolchain:
         config, values = prepared(args, True)
+        folder_held(Path(values['build']).resolve())
         return config, values, []
     start = time.monotonic()
     config, values = ready(args, not args.built)

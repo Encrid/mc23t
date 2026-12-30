@@ -36,6 +36,30 @@ plants = [
     ["a test reads the environment: environ.get", "return more_python('PLANT')", "return os.environ.get('PLANT')"],
     ["a test reads the environment: environ['PLANT']", "return more_python('PLANT')", "return os.environ['PLANT']"],
     ["a test reads the environment: in os.environ", "return more_python('PLANT')", "return 'PLANT' in os.environ"],
+    ["a test reads the environment: _environ", "return more_c(\"PLANT\");", "return _environ[0];"],
+    ["a test reads the environment: _wenviron", "return more_c(\"PLANT\");", "return (const char *)_wenviron[0];"],
+    ["a test reads the environment: environ", "return more_c(\"PLANT\");", "return environ[0];"],
+    ["a test reads the environment: _get_environ", "return more_c(\"PLANT\");", "return _get_environ(&more) ? nullptr : more[0];"],
+    ["a test reads the environment: int main(int count, char **words, char **envp", "int main(int count, char *words[])", "int main(int count, char **words, char **envp)"],
+    ["a test reads the environment: int main(int count, char *words[], char *envp[]", "int main(int count, char *words[])", "int main(int count, char *words[], char *envp[])"],
+    ["a test reads the environment: int main(int count, char **words, char **more", "int main(int count, char *words[])", "int main(int count, char **words, char **more)"],
+    ["a test reads the environment: int main(int count, char **words, char **envp", "int main(int count, char *words[])", "int main(int count, char **words,\n    char **envp)"],
+    ["a test reads the environment: int main(int count, char **words, char *const *envp", "int main(int count, char *words[])", "int main(int count, char **words, char *const *envp)"],
+    ["a test reads the environment: int main(int, char **, const char *const envp[]", "int main(int count, char *words[])", "int main(int, char **, const char *const envp[])"],
+    ["a test reads the environment: int main(int count, char **words, char **envp", "int main(int count, char *words[])", "int\nmain(int count, char **words, char **envp)"],
+    ["a test reads the environment: int main(int count /* of all, and 1 */, char **words, char **envp", "int main(int count, char *words[])", "int main(int count /* of all, and 1 */, char **words, char **envp)"],
+    ["a test reads the environment: int wmain(int count, wchar_t **words, wchar_t **envp", "int main(int count, char *words[])", "int wmain(int count, wchar_t **words, wchar_t **envp)"],
+    ["a test reads the environment: int main(int count, char **lines, char **envp", "int main(int count, char *lines[])", "int main(int count, char **lines, char **envp)"],
+    ["a test reads the environment: auto main(int count, char **lines, char *envp[]", "int main(int count, char *lines[])", "auto main(int count, char **lines, char *envp[]) -> int"],
+    ["a test reads the environment: extern \"C\" int wmain(int count, wchar_t **lines, wchar_t **envp", "int main(int count, char *lines[])", "extern \"C\" int wmain(int count, wchar_t **lines, wchar_t **envp)"],
+    ["a test reads the environment: .Environment[\"PLANT\"]", "MoreSharp( \"PLANT\" )", "new ProcessStartInfo().Environment[\"PLANT\"]"],
+    ["a test reads the environment: .EnvironmentVariables[\"PLANT\"]", "MoreSharp( \"PLANT\" )", "new ProcessStartInfo().EnvironmentVariables[\"PLANT\"]"],
+    ["a test reads the environment: .Environment.TryGetValue", "MoreSharp( \"PLANT\" )", "More( new ProcessStartInfo().Environment.TryGetValue( \"PLANT\", out _ ) )"],
+    ["a test reads the environment: AddEnvironmentVariables", "MoreSharp( \"PLANT\" )", "new ConfigurationBuilder().AddEnvironmentVariables().Build()[\"PLANT\"]"],
+    ["a test reads the environment: GetEnvironmentVariableW", "MoreSharp( \"PLANT\" )", "GetEnvironmentVariableW( \"PLANT\" )"],
+    ["a test reads the environment: environ.items", "return more_python('PLANT')", "return list(os.environ.items())"],
+    ["a test reads the environment: environ.popitem", "return more_python('PLANT')", "return os.environ.popitem()"],
+    ["a test reads the environment: expandvars", "return more_python('PLANT')", "return os.path.expandvars('$PLANT')"],
 ]
 
 [files]
@@ -150,17 +174,42 @@ const char *plant_name(void)
 {
     return more_c("PLANT");
 }
+
+int plant_ends(int count, char **words, char **envp)
+{
+    return count + (words == envp);
+}
+
+int main(int count, char *words[])
+{
+    return plant_ends(count, words, words);
+}
 """
 "tests/plant_cxx_test.cpp" = """
 const char *plant_name()
 {
     return more_cxx("PLANT");
 }
+
+class Plant {
+    int main(int count, char **lines, char **envp);
+};
+
+int Plant::main(int count, char **lines, char **envp)
+{
+    return count + (lines == envp);
+}
+
+int main(int count, char *lines[])
+{
+    return Plant().main(count /* of all, and 1 */, lines, lines);
+}
 """
 "tests/PlantSharpTest.cs" = """
 static class PlantSharpTest
 {
 	static string Name() => MoreSharp( "PLANT" );
+	static void Give( ProcessStartInfo child ) => child.Environment["MORE"] = "1";
 }
 """
 "tests/plant_python_test.py" = """

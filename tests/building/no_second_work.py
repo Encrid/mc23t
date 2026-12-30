@@ -18,6 +18,9 @@ RECORDS   Files that say when something ran, also those of zig. Each run can
           write them.
 USED      A kept answer gets the time of its last use, so an old one can go. Only
           a new name or a new size shows work there.
+ahead     `test --build` builds each tree that a run needs, also the one whose
+          calls fail. The runs after it then make no program. What a step said
+          in its last run is in a file .said, and it goes when the step has no work.
 """
 import dataclasses
 import hashlib
@@ -28,12 +31,12 @@ import zipfile
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.rule import GOOD
-from projects.small_projects import draw_project, only_tested
+from projects.small_projects import Project, draw_project, only_tested
 from projects.toml_text import toml_text
 
 SECOND, OWN = 'a second run writes nothing', 'a change makes only its own output'
-NEEDED = 'a case builds only what it needs'
-CLAIMS = SECOND, OWN, NEEDED, GOOD
+NEEDED, AHEAD = 'a case builds only what it needs', 'a run after test --build builds nothing'
+CLAIMS = SECOND, OWN, NEEDED, GOOD, AHEAD
 FAULTS = {
     'a file is written again with the same text': (
         'core/files.py', '    if has_text(path, text):\n        return\n', '', SECOND),
@@ -41,9 +44,23 @@ FAULTS = {
         'building/build_graph.py', '    if always_of(artifact, kind):', '    if True:', OWN),
     'a run of 1 case builds each program': (
         'testing/test.py', 'needed_only(config, values, cases_of(config, values, args), True)', 'config', NEEDED),
+    'test --build leaves out the tree of the cases that fail': (
+        'testing/test.py', "    if failing_of(args, config, values, chosen_groups(config, groups, args) if groups else groups, True):",
+        '    if False:', AHEAD),
     'a source with no top has no stamp': (
         'fetching/fetch.py', "([expand(source['top'], values)] if 'top' in source else [])",
         "[expand(source['top'], values)]", GOOD)}
+MEMORY = '''#include <stdlib.h>
+
+int main(void)
+{
+    void *some = malloc(9);
+    const int end = some == NULL ? 3 : 0;
+
+    free(some);
+    return (end);
+}
+'''
 LIBRARY, STORE = 'tests/%s.zip', 'own_archives'
 STORES = {STORE: ('archives',)}
 COMMANDS = ('fetch', 'build', 'check')
@@ -120,7 +137,37 @@ def needed(world, project, built, one):
     return made
 
 
+def ahead(draw, world):
+    name = draw.word()
+    path = 'src/%s/%s.c' % (name, name)
+    run = {'run': ['{out}/%s{exe}' % name], 'process': 'status', 'kind': 'whole', 'catches': 'a tree that is not built'}
+    cases = [{**run, 'name': draw.word(), 'claims': {'status': 0}, 'false': {'run': ['{python}', '-c', 'exit(1)'],
+                                                                           'breaks': 'status'}},
+             {**run, 'name': draw.word(), 'claims': {'status': 3}, 'fail': [{'at': path + ':main:malloc'}],
+              'false': {'fail': [], 'breaks': 'status'}}]
+    root = world.folder('ahead', Project(draw.word(), (), (
+        (path, MEMORY), ('tests/cases/ahead.toml', toml_text({'case': cases})),
+        ('.toolchain/config/artifacts.toml', toml_text({'artifact': [
+            {'name': name, 'kind': 'program', 'sources': [path]}]})))))
+
+    def programs():
+        return {one: seen for one, seen in state(root).items() if one.startswith('build/') and '/cases/' not in one
+                and re.fullmatch(name + r'(\.\w+)?', one.rpartition('/')[2]) and '/zig-cache/' not in one and not one.endswith('.said')}
+    world.good(root, 'test', '--build', '--branches', '--leaks')
+    before = programs()
+    for words in draw.order(((), ('--branches', '--leaks', '--unmeasured'))):
+        world.good(root, 'test', *words)
+        after = programs()
+        new = sorted(one for one in {*before, *after} if before.get(one) != after.get(one))
+        claim(len(before) > 2 and not new, '%s: not test %s: %s, and %d files were there' % (
+            AHEAD, ' '.join(words), new, len(before)))
+
+
 def holds(draw, world):
+    if world.aimed in ('', AHEAD):
+        ahead(draw, world)
+    if world.aimed == AHEAD:
+        return ''
     world.tools = world.tools.with_store(STORE)
     project = with_libraries(draw, draw_project(draw, least=2))
     built = [one for one in project.programs if LANGUAGES[one.language].built]

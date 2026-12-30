@@ -292,6 +292,17 @@ check = "project_layout"
 files = { ".toolchain/config/parts.toml" = "[parts.one]\nname = \"one\"\nfolder = \"one\"\nthird_party = []\nuses = []\n", ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"none_a.txt\"\nkind = \"file\"\nsources = [\"readme.md\"]\npart = \"one\"\n", "docs/usage/one.md" = "# one\n" }
 
 [[row]]
+name = "a test that includes the headers of the tools"
+check = "stated_names"
+files = { "tests/none_a.c" = "#include \"rows.h\"\n#include \"sweep.h\"\n" }
+
+[[row]]
+name = "a test that includes a header that nothing has"
+check = "stated_names"
+files = { "tests/none_a.c" = "#include \"rows_none.h\"\n" }
+said = "tests/none_a.c: includes rows_none.h, and no file of the project"
+
+[[row]]
 name = "an output with the name of a file of the tools"
 check = "build"
 files = { ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"obj\"\nkind = \"file\"\nsources = [\"readme.md\"]\n" }

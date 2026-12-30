@@ -26,6 +26,7 @@ import dataclasses
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import Program, draw_program, draw_project
+from projects.toml_text import toml_text
 
 FILES, ANSWER = 'the files are those of a new build', 'a check answers as in a new build'
 FAULTS = {
@@ -85,7 +86,23 @@ def no_program(draw, project):
     return dataclasses.replace(project, programs=tuple(one for one in programs if one is not gone))
 
 
-CHANGES = (new_number, new_part, new_program, no_program)
+def with_made(draw, project):
+    kept = tuple(row for row in project.more if row[0] != DATA)
+    return project.changed(more=(*kept, (DATA, '#pragma once\n\n#define MADE %d\n' % (1 + draw.below(9999)))))
+
+
+def started_made(draw, project):
+    name = draw.word()
+    return with_made(draw, project.changed(more=(
+        ('src/%s/%s.c' % (name, name), '#include "%s_made.h"\n\nint main(void)\n{\n    return (MADE);\n}\n' % name),
+        ('.toolchain/config/made.toml', toml_text({'artifact': [
+            {'name': name + '_made.h', 'kind': 'file', 'sources': [DATA]},
+            {'name': name, 'kind': 'program', 'sources': ['src/%s/%s.c' % (name, name)], 'include': ['{out}'],
+             'inputs': ['{out}/%s_made.h' % name]}]})))))
+
+
+DATA = 'data/made.h'
+CHANGES = (new_number, new_part, new_program, no_program, with_made)
 
 
 READER = 'syntax/csharp/check/Comments.cs', 'return one.Span.End;', 'return 0;'
@@ -109,7 +126,7 @@ def started(draw):
 def answers(world, root, project):
     world.good(root, 'build')
     languages = {one.language for one in project.programs}
-    return [world.run(root, check).text for language, check in CHECKS.items() if language in languages]
+    return [world.checked(root, check).text for language, check in CHECKS.items() if language in languages]
 
 
 def same(world, root, project, name, made):
@@ -126,7 +143,7 @@ def same(world, root, project, name, made):
 
 
 def holds(draw, world):
-    tool, project, made = world.own_tools(), started(draw), []
+    tool, project, made = world.own_tools(), started_made(draw, started(draw)), []
     root = world.folder('changed', project)
     answers(world, root, project)
     for change in draw.order(CHANGES):

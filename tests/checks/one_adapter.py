@@ -27,6 +27,7 @@ import zipfile
 from checks.folder_order import USES, Folders, stated, text_of, words_of
 from projects.claims import claim
 from projects.languages import C_NOTICE, PYTHON_NOTICE, SHARP_NOTICE
+from projects.rule import ENDED, ended
 from projects.small_projects import Project
 from projects.toml_text import toml_text
 
@@ -58,7 +59,7 @@ FAULTS = {
 FAULTS |= {
     'the program that reads C# gets all paths in its command': (
         'syntax/csharp/csharp_program.py', "'@%s' % (folder / 'given.rsp').as_posix()", '*given, *map(str, sources)',
-        RED)} if sys.platform == 'win32' else {}
+        ENDED)} if sys.platform == 'win32' else {}
 STORE = 'archives_of_a_store_that_has_a_long_path'
 STORES = {STORE: ('archives',)}
 NOTICES = {'csharp': SHARP_NOTICE, 'python': PYTHON_NOTICE}
@@ -188,6 +189,6 @@ def holds(draw, world):
         said = tools.run(root, 'fetch')
         claim(said.status == 0, '%s: %d %s' % (
             REFUSED, said.status, said.text[-2000:]))
-        judged(folders, libraries, uses, tools.run(root, 'outside_libraries'))
+        judged(folders, libraries, uses, ended(tools.run(root, 'outside_libraries'), 'outside_libraries'))
         answers.append((libraries, uses))
     return repr(answers)

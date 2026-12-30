@@ -35,11 +35,20 @@ warmed   zig compiles the program that runs a graph 1 time for each place of
          the tools, and that takes 8 seconds. So each folder starts with that
          program, and with nothing of its own project. Windows gives a folder no
          new name while a program reads a file of it, so that is tried again.
+         The changed tools of all faults stand in 1 place, one after the other.
+         So they need this program 1 time.
 World    The folder and the tools of 1 seed. A rule that changes the tools
          takes a copy of its own. `aimed` is the claim that the fault of the
          run breaks, or an empty text. A rule with independent parts can then
          run only the part of that claim.
 RECORDS  Files with the times and the results of this PC. They can differ.
+told_whole
+         A claim shows only a part of a text. If a seed is red, or misses its
+         fault, each command of it goes whole into a file of the store. The end
+         of the run names the file, and no later run takes it away.
+checked  Runs a check. A rule that reads only its text would not see that it
+         stopped, so it claims first that the check ended by itself. `ends` is
+         the name of that claim.
 shown    The text of a tool gets 4 spaces, so an error of a tool with a fault does
          not look like an error of the rule. A case refuses the second one, also
          in its false variant. For the same reason, a word such as `runtime
@@ -60,7 +69,7 @@ import traceback
 from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / one) for one in ('', '../src/code')]
-from core.files import own_name
+from core.files import own_name, own_word
 from core.folders import store_folder
 from fetching.unpack import given_name
 from projects.claims import Broken, claim
@@ -75,6 +84,14 @@ WIDTH = 4
 RECORDS = ('times.json', 'times_broken.json', 'passed.json')
 STOPPED = 'the rule itself stopped:\n'
 GOOD = 'a good project gives no error'
+ENDED = 'a check ends by itself'
+SHARED_CLAIMS = GOOD, ENDED
+WHOLE = []
+
+
+def ended(said, check, ends=ENDED):
+    claim(said.by_itself(), '%s: %s ended with %d: %s' % (ends, check, said.status, said.text[-3000:]))
+    return said
 
 
 class World:
@@ -111,6 +128,9 @@ class World:
             GOOD, ' '.join(words), said.status, said.text[-3000:]))
         return said
 
+    def checked(self, root, *words, ends=ENDED, **how):
+        return ended(self.run(root, *words, **how), ' '.join(words), ends)
+
 
 def warmed(tools):
     graph = tools.home / 'src' / 'code' / 'building' / 'graph.zig'
@@ -130,20 +150,30 @@ def warmed(tools):
     return warm
 
 
+def told_whole(name, seed, store, texts, aimed):
+    path = store / 'red' / ('%s_%s_seed%s_%s.txt' % (
+        time.strftime('%Y%m%d_%H%M%S'), name.replace('/', '_'), seed, own_word()))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('\n'.join(['the claim that a fault breaks: %s' % (aimed or 'none'), *texts]), encoding='utf-8')
+    WHOLE.append(path)
+
+
 def judged(rule, name, seed, case, tools, warm, aimed):
     place = case / ('seed%s' % seed)
     cleared(place)
-    world = World(place, tools, warm, aimed)
+    world = World(place, tools.of_seed(), warm, aimed)
     try:
         answer, names = rule.holds(Draw(seed, name), world), ()
         fault = ''
     except Broken as broken:
         answer = fault = '\n'.join(broken.args)
         names = {text.partition(': ')[0] for text in broken.args}
-        if not names <= {GOOD, *rule.CLAIMS}:
-            fault = '%sno claim has the name %s' % (STOPPED, sorted(names - {GOOD, *rule.CLAIMS}))
+        if not names <= {*SHARED_CLAIMS, *rule.CLAIMS}:
+            fault = '%sno claim has the name %s' % (STOPPED, sorted(names - {*SHARED_CLAIMS, *rule.CLAIMS}))
     except Exception:
         answer, fault, names = '', STOPPED + traceback.format_exc(), ()
+    if (fault and not aimed) or aimed not in ('', *names) or fault.startswith(STOPPED):
+        told_whole(name, seed, tools.store, [*world.tools.told, fault or 'the seed holds'], aimed)
     return seed, hashlib.sha256(answer.encode()).hexdigest()[:16], names, fault, world.spent
 
 
@@ -154,15 +184,15 @@ def named(rule):
         if rule.CLAIMS.count(name) > 1 or sum(str(one).startswith(name + ': ') for one in words) > 1:
             stopped('2 claims have the name "%s"' % name)
     for fault, (*_, name) in rule.FAULTS.items():
-        if name not in rule.CLAIMS:
+        if name not in (*SHARED_CLAIMS, *rule.CLAIMS):
             stopped('the fault "%s" names no claim: "%s"' % (fault, name))
 
 
-def asked(name, rule, case, store, numbers, fault):
+def asked(name, rule, case, store, numbers, fault, place):
     start, tools, broken_claim = time.monotonic(), Tools(store), ''
     if fault:
         *change, broken_claim = rule.FAULTS[fault]
-        tools = tools.copied(case / 'tools').changed(*change)
+        tools = tools.copied(place).changed(*change)
     warm = warmed(tools)
     with concurrent.futures.ThreadPoolExecutor(WIDTH) as pool:
         rows = list(pool.map(lambda seed: judged(rule, name, seed, case, tools, warm, broken_claim), numbers))
@@ -223,7 +253,7 @@ def each_fault(name, rule, case, store, numbers):
     ends = []
     for at, fault in enumerate(rule.FAULTS):
         print('the fault: %s' % fault)
-        ends.append(asked(name, rule, case / str(at), store, numbers, fault))
+        ends.append(asked(name, rule, case / str(at), store, numbers, fault, case / 'tools'))
     left = [fault for fault, end in zip(rule.FAULTS, ends) if end != 1]
     print('%d of %d faults NOT NOTICED: %s' % (len(left), len(ends), ' / '.join(left)) if left else
           'each fault is noticed: %d' % len(ends))
@@ -240,9 +270,11 @@ def main():
     case, store = Path(case).resolve(), Path(build) / 'rule_store'
     numbers = Path(seeds).read_text(encoding='utf-8').split()
     guarded(case, stores_of(rule, store))
-    if fault == ['faults']:
-        return each_fault(name, rule, case, store, numbers)
-    return asked(name, rule, case, store, numbers, *(fault or ['']))
+    end = each_fault(name, rule, case, store, numbers) if fault == ['faults'] else asked(
+        name, rule, case, store, numbers, *(fault or ['']), case / 'tools')
+    for path in WHOLE:
+        print('the whole text of a red seed: %s' % path)
+    return end
 
 
 if __name__ == '__main__':

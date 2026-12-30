@@ -10,9 +10,17 @@ case.
 
 Tools    The tools of this repository, or a copy of them.
 changed  Changes 1 text of a copy. The tools of the repository never change.
+by_itself
+         A check that stops with an error can have told some faults before, and
+         its status is 1 too. So the status 1 needs the count of the faults,
+         which a check prints last. An error of Python is never an end.
 stopped  Ends the rule with 2, since a rule with no tools proves nothing.
 with_store
          One of the STORES of the rule, in place of the usual store.
+told     The whole text of each command that ended, with its status and its
+         time. A claim shows only a part of a text.
+end      Reads a command to its end. After `most` seconds it stops the command, and
+         the status is then None.
 start    Starts a command and gives the process. The rule can stop it, start it
          in another place, or give it more variables of the environment.
 SHARED   The folders of the store that no command here changes. A link leads to
@@ -20,14 +28,17 @@ SHARED   The folders of the store that no command here changes. A link leads to
 """
 import dataclasses
 import os
+import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[2]
 CODE = Path('src') / 'code'
 SHARED = ('archives', 'csharp_guidelines', 'dotnet', 'lavapipe', 'llvm', 'slangc', 'zig')
+COUNTED = re.compile(r'^faults: [1-9][0-9]*$', re.M)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -37,6 +48,14 @@ class Said:
 
     def lines(self):
         return self.text.splitlines()
+
+    def by_itself(self):
+        return self.status in (0, 1) and 'Traceback (most recent call last)' not in self.text and (
+            self.status == len(COUNTED.findall(self.text)))
+
+
+def clock(at):
+    return time.strftime('%H:%M:%S', time.localtime(at)) if at else 'no known time'
 
 
 def stopped(why):
@@ -49,8 +68,8 @@ def store_named(store, name):
 
 
 class Tools:
-    def __init__(self, store, home=HERE):
-        self.home, self.store = Path(home), Path(store)
+    def __init__(self, store, home=HERE, told=None):
+        self.home, self.store, self.told = Path(home), Path(store), [] if told is None else told
 
     def copied(self, place):
         shutil.rmtree(place, ignore_errors=True)
@@ -59,10 +78,13 @@ class Tools:
             shutil.copy2(self.home / name, place / name)
         for name in ('.github', '.toolchain'):
             shutil.copytree(self.home / name, place / name)
-        return Tools(self.store, place)
+        return Tools(self.store, place, self.told)
 
     def with_store(self, name):
-        return Tools(store_named(self.store, name), self.home)
+        return Tools(store_named(self.store, name), self.home, self.told)
+
+    def of_seed(self):
+        return Tools(self.store, self.home, [])
 
     def changed(self, path, old, new):
         file = self.home / CODE / path
@@ -77,12 +99,25 @@ class Tools:
                'PYTHONPYCACHEPREFIX': str(self.store / 'python'), 'PYTHONUTF8': '1', 'PYTHONUNBUFFERED': '',
                'MC23T_LOCKS': str(self.store), 'MC23T_MACHINE': str(self.store), **(more or {})}
         argv = [sys.executable, *hook, str(self.home / CODE / 'commands.py'), *words]
-        return subprocess.Popen(argv, cwd=place or root, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=errors)
+        running = subprocess.Popen(argv, cwd=place or root, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=errors)
+        running.since = time.time(), root
+        return running
 
-    def end(self, running):
-        said = running.communicate()[0].decode('utf-8', 'replace').replace('\r\n', '\n')
+    def end(self, running, most=None):
+        try:
+            said = running.communicate(timeout=most)[0]
+        except subprocess.TimeoutExpired:
+            running.kill()
+            said = b'it did not end, so the rule stopped it'
+        said = said.decode('utf-8', 'replace').replace('\r\n', '\n')
+        self.tell(running, said)
         return Said(running.returncode, said)
+
+    def tell(self, running, said):
+        start, root = getattr(running, 'since', (None, 'no known folder'))
+        self.told.append('== %s\nin %s, from %s to %s, ended with %s\n%s' % (
+            running.args, root, clock(start), clock(time.time()), running.returncode, said))
 
     def run(self, root, *words, **how):
         return self.end(self.start(root, *words, **how))

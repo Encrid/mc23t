@@ -140,7 +140,7 @@ def holds(draw, world):
         for path in folder.glob('*.json') if 'half' in step else ():
             path.write_bytes(path.read_bytes()[:path.stat().st_size // 2])
         trees = [aged(folder, OLD + 1 + draw.below(9)), aged(folder, 1 + draw.below(OLD - 2))] if step == 'same' else []
-        said = world.run(root, 'dropped_results')
+        said = world.checked(root, 'dropped_results')
         found, wanted = set(FOUND.findall(said.text)), set().union(*map(dropped, every))
         answers.append((step, sorted(found)))
         if found != wanted or said.status != bool(wanted):

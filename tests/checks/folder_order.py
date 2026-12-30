@@ -198,7 +198,7 @@ def holds(draw, world):
     world.good(root, 'layers')
     world.folder('project', project_of(draw, folders, folders.texts(
         any_uses, twins[0][0] | twins[1][0]), folders.levels))
-    judged(folders, any_uses, twins, world.run(root, 'layers'))
+    judged(folders, any_uses, twins, world.checked(root, 'layers'))
     for way in SETTINGS:
         levels = broken_setting(draw, folders, way)
         world.folder('project', project_of(draw, folders, folders.texts(down), levels))

@@ -27,6 +27,8 @@ changes Where a row is a table: each change with its file, its old text and its
 artifact
         The settings that each copy has for itself. {folder} is its folder in
         `src`, and a file of `tests` stands in the same folder there.
+ENDS    A check that stops says nothing of the rows that it did not reach, and
+        the other checks of its table hide that. So each one must end first.
 MARK    Starts the line where the check must show the fault. With no mark, it is
         the first line that differs. A row about a whole file states its line.
 """
@@ -40,6 +42,7 @@ from projects.languages import LANGUAGES
 from projects.small_projects import Project
 
 FOUND, OFTEN = '%s of %s is found', '%s of %s is found as often as it is there'
+ENDS = 'each check of %s ends by itself'
 ROW = 'the row %s of %s gives its faults'
 GOOD = 'good code of %s gives no fault'
 FAULTS = {
@@ -65,6 +68,15 @@ FAULTS = {
     'a header can name what the code does not have': (
         'checks/documents/file_headers.py', "' % one) for n, names in named_rows(lines)", "' % one) for n, names in ()",
         FOUND % ('the header names plant_none, and the code does not have it', 'headers')),
+    'C: the third argument of main reads nothing': (
+        'syntax/c/text_rules.py', "|' + MAIN, re.M)", "|' + '(?!)', re.M)",
+        FOUND % ('a test reads the environment int main(int count, char **words, char **envp', 'headers')),
+    'a check stops with an error of Python after it told its faults': (
+        'core/report.py', "        print('faults: %d' % len(faults))", '        raise ValueError(faults)',
+        ENDS % 'headers'),
+    'a check stops in its own words after it told its faults': (
+        'core/report.py', "        print('faults: %d' % len(faults))", "        die('it cannot go on')",
+        ENDS % 'headers'),
     'C++: each cast is a fault': (
         'checks/cxx/uses_in_code.py', ' and OF_TYPE.match(src.names, m.end())', ' and False', GOOD % 'cxx')}
 TABLES = {path.stem: tomllib.loads(path.read_text(encoding='utf-8'))
@@ -133,7 +145,7 @@ def claims_of(name, table):
     for row in table['plants']:
         found += [ROW % (row['name'], name)] if isinstance(row, dict) else [
             form % (rule_of(row)[0], name) for form in (FOUND, OFTEN)]
-    return dict.fromkeys([*found, GOOD % name, 'a check of %s finds something' % name])
+    return dict.fromkeys([*found, GOOD % name, ENDS % name, 'a check of %s finds something' % name])
 
 
 CLAIMS = (*(one for name, table in TABLES.items() for one in claims_of(name, table)),
@@ -204,7 +216,7 @@ def holds(draw, world):
         inner = draw.inner(name)
         copies = [copy_of(inner, table, at, row) for at, row in enumerate([*inner.order(table['plants']), None])]
         root = world.folder(name, Project('planted', (), tuple(texts_of_all(table, copies).items())))
-        said = [world.run(root, check).text for check in table['checks']]
+        said = [world.checked(root, check, ends=ENDS % name).text for check in table['checks']]
         found = found_in(table, copies, '\n'.join(said))
         answers += [fault for copy in copies for fault in wrong(name, copy, found)]
         answers += [] if found else ['a check of %s finds something: %s' % (name, '\n'.join(said)[-2000:])]

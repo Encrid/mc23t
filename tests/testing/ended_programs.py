@@ -34,7 +34,6 @@ SOON     The most seconds from the start of the case to the end of the tool.
 ALONE    Each program ends itself after so many seconds, also if the rule fails.
 """
 import concurrent.futures
-import subprocess
 import sys
 import time
 
@@ -134,12 +133,8 @@ def stopped_in_time(tools, root, folder, end, count):
         while len(sizes(folder)) < count and running.poll() is None and time.monotonic() - start < SOON:
             time.sleep(0.05)
         running.terminate()
-    try:
-        said = running.communicate(timeout=SOON)[0].decode('utf-8', 'replace')
-    except subprocess.TimeoutExpired:
-        running.kill()
-        return None, ''
-    return running.returncode, said
+    said = tools.end(running, SOON)
+    return said.status, said.text
 
 
 def ended(draw, world, at):

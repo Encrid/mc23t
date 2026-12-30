@@ -18,13 +18,16 @@ limited   Linux: the program starts again in bwrap, where all else can only be
           memory, since .NET writes its locks there and takes no other place.
 INSIDE    The option -X of a program that is in bwrap now. The proof does not
           trust it.
-low       Refuses a folder that holds this program, a repository and a disk. The
-          owner of a folder does not always have the right to change its label,
+safe      Refuses a folder that holds this program, a repository and a disk.
+low       The owner of a folder does not always have the right to change its label,
           so the owner takes that right first. The files in the folder take both
           changes from it. The option /T of icacls must not be here: it goes
           through a link, and gives the label to the files outside.
+linked    2 copies of a rule can make the same link at the same time. So each
+          one makes a link with a name of its own, and the first one gives it
+          the name. No copy sees a link that is not whole.
 second_names
-          A label belongs to the file and not to its name. So a hard link in the
+          A right belongs to the file and not to its name. So a hard link in the
           folder would open the file of another folder. A file whose names are
           all in the folder is safe.
 refused   A guard that does not hold leaves no file, and gives False.
@@ -43,6 +46,7 @@ import tempfile
 from pathlib import Path
 
 from core.files import own_name
+from core.machine import SYSTEM
 
 
 LOW, LEVEL, INTEGRITY, ADJUST = 'S-1-16-4096', 25, 0x20, 0x88
@@ -92,16 +96,6 @@ def refused(path):
     return False
 
 
-def low(folder):
-    path = Path(folder).resolve()
-    if Path(__file__).resolve().is_relative_to(path):
-        ended('%s holds the program itself, so no fault runs' % folder)
-    if path == Path(path.anchor) or (path / '.git').exists():
-        ended('%s is a disk or a repository, so no fault runs' % folder)
-    for change in (['/grant', '*S-1-3-4:(OI)(CI)F'], ['/setintegritylevel', '(OI)(CI)L']):
-        subprocess.run(['icacls', str(folder)] + change + ['/Q'], check=True, capture_output=True)
-
-
 def second_names(folder):
     found = collections.defaultdict(list)
     for at, _, names in os.walk(folder):
@@ -117,15 +111,32 @@ def second_names(folder):
         ended('%s is also the file of another folder, so no fault runs' % linked[0])
 
 
+def safe(folder):
+    path = Path(folder).resolve()
+    if Path(__file__).resolve().is_relative_to(path):
+        ended('%s holds the program itself, so no fault runs' % folder)
+    if path == Path(path.anchor) or (path / '.git').exists():
+        ended('%s is a disk or a repository, so no fault runs' % folder)
+    second_names(folder)
+
+
+def low(folder):
+    for change in (['/grant', '*S-1-3-4:(OI)(CI)F'], ['/setintegritylevel', '(OI)(CI)L']):
+        subprocess.run(['icacls', str(folder)] + change + ['/Q'], check=True, capture_output=True)
+
+
 def linked(store, links):
     for name, folder in links.items():
         if os.path.lexists(store / name) or not Path(folder).is_dir():
             continue
-        if platform.system() == 'Windows':
-            import _winapi
-            _winapi.CreateJunction(str(folder), str(store / name))
-        else:
-            os.symlink(folder, store / name)
+        own = own_name(store / name)
+        SYSTEM.link_folder(folder, own)
+        try:
+            os.rename(own, store / name)
+        except OSError:
+            SYSTEM.unlink_folder(own)
+            if not os.path.lexists(store / name):
+                raise
 
 
 def limited(folders):
@@ -152,6 +163,8 @@ def on_linux(case, stores):
     for folder in (case, *stores):
         folder.mkdir(parents=True, exist_ok=True)
     if INSIDE not in sys._xoptions:
+        for folder in (case, *stores):
+            safe(folder)
         limited([case, *stores])
     for store, links in stores.items():
         linked(store, links)
@@ -160,14 +173,14 @@ def on_linux(case, stores):
 def on_windows(case, stores):
     for store, links in stores.items():
         store.mkdir(parents=True, exist_ok=True)
-        second_names(store)
+        safe(store)
         if not (store / 'guard.txt').is_file():
             low(store)
             (store / 'guard.txt').write_text('A rule program with a guard can write into this folder.\n',
                                              encoding='utf-8')
         linked(store, links)
     case.mkdir(parents=True, exist_ok=True)
-    second_names(case)
+    safe(case)
     low(case)
     lowered()
 

@@ -148,7 +148,7 @@ def holds(draw, world):
     project = project.changed(more=(*more.items(), ('.toolchain/config/artifacts.toml', artifacts)))
     said = world.run(world.folder('project', project), 'build')
     checks = ['compiler_flags'] + [STYLES[one.language] for one, (way, *_) in ways.items() if way == 'pragma']
-    told = '\n'.join(world.run(root, check).text for check in checks)
+    told = '\n'.join(world.checked(root, check).text for check in checks)
     for program, (way, _, words, _) in ways.items():
         path = found[program][0]
         line = more[path].split('\n').index(found[program][1].split('\n')[found[program][2] - 1]) + 1

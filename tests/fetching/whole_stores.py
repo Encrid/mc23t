@@ -18,6 +18,8 @@ stamped   The time and the size of each file. A file that fetch writes again has
           a new time.
 BLOCK     The pin of the analyzers of C#, which the rule replaces. Each project
           with C# fetches it.
+stopped   fetch starts in empty folders and stops in the middle of a write, for
+          each kind of file that it writes. The next fetch must give all files.
 """
 import hashlib
 import io
@@ -27,11 +29,13 @@ import tarfile
 import zipfile
 
 from projects.claims import claim
-from projects.small_projects import draw_project
+from projects.small_projects import HERE, draw_project
 
 LACKS, SURPLUS = 'the folder has each file that keep names', 'a file that keep no longer names is gone'
 PATCHED, AGAIN = 'the patch is in the folder that top names', 'a fetch with no change writes no file'
-CLAIMS = LACKS, SURPLUS, PATCHED, AGAIN
+STOPPED = 'a fetch after a stopped one gives all files'
+CLAIMS = LACKS, SURPLUS, PATCHED, AGAIN, STOPPED
+STOPPER = (HERE / 'tests' / 'projects' / 'stopper.py').as_posix()
 FAULTS = {
     'the stamp does not state what keep names': (
         'fetching/unpack.py', "if pack.keep else ''", "if False else ''", LACKS),
@@ -41,7 +45,32 @@ FAULTS = {
     'the stamp does not state the folder of the patches': (
         'fetching/fetch.py', "if 'top' in source else []", "if '{' in source.get('top', '') else []", PATCHED),
     'a source that is there is fetched again': (
-        'fetching/fetch.py', "return (into / 'fetched.txt').is_file() and", 'return False and', AGAIN)}
+        'fetching/fetch.py', "return (into / 'fetched.txt').is_file() and", 'return False and', AGAIN),
+    'a source has its stamp before its patch': (
+        'fetching/fetch.py', '''\
+        for patch in patches:
+            patched(tree, patch)
+        licenses_there(source, values)
+        write_whole(into / 'fetched.txt', stamp)
+''', '''\
+        write_whole(into / 'fetched.txt', stamp)
+        for patch in patches:
+            patched(tree, patch)
+''', STOPPED),
+    'a tool is unpacked in its place': (
+        'fetching/unpack.py', '''\
+    fresh.mkdir()
+    for archive, keep in archives:
+        unpacked(archive, fresh, keep)
+    (fresh / STAMP).write_text(folder_stamp(packs), encoding='utf-8')
+''', '''\
+    fresh = shutil.rmtree(folder, ignore_errors=True) or folder
+    fresh.mkdir()
+    (fresh / STAMP).write_text(folder_stamp(packs), encoding='utf-8')
+    for archive, keep in archives:
+        unpacked(archive, fresh, keep)
+    return
+''', STOPPED)}
 STORES = {'archives': ('archives',)}
 BLOCK = re.compile(r'\[pins\.csharp_guidelines\]\n(?:.+\n)+')
 PIN = '''[pins.csharp_guidelines]
@@ -102,6 +131,28 @@ def fetched(tools, root, *folders):
     claim(before == after, '%s: %s' % (AGAIN, sorted(str(path) for path in after if after[path] != before.get(path))))
 
 
+def files_in(folder):
+    return {path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob('*') if path.is_file()}
+
+
+def stopped(draw, tools, root, *folders):
+    whole, record = [files_in(folder) for folder in folders], root.with_name('writes.txt')
+
+    def run(kind):
+        for folder in folders:
+            shutil.rmtree(folder)
+        tools.run(root, 'fetch', hook=(STOPPER, record, kind))
+        return dict.fromkeys(record.read_text(encoding='utf-8').splitlines())
+    found = {(kind.rpartition('/')[0], kind.partition(' ')[2]): kind for kind in draw.order(run('none')) if not kind.startswith('*/')}
+    for kind in found.values():
+        run(kind)
+        said = tools.run(root, 'fetch')
+        differ = [name for folder, old in zip(folders, whole)
+                  for name in old if not (folder / name).is_file() or (folder / name).read_bytes() != old[name]]
+        claim(said.status == 0 and not differ, '%s: after a stop in %s, it ended with %d, and these differ: %s: %s' % (
+            STOPPED, kind, said.status, differ, said.text[-900:]))
+
+
 def holds(draw, world):
     form = ('zip', 'tar')[int(draw.seed) % 2]
     names = {letter: '%s_%s.bin' % (letter, draw.word()) for letter in 'abcd'}
@@ -133,4 +184,5 @@ def holds(draw, world):
         claim(there <= kept, '%s: with keep %s, there: %s' % (SURPLUS, keep, sorted(there - kept)))
         changed = [one for one in tops if b'changed' in (into / one / 'text.txt').read_bytes()]
         claim(changed == [top], '%s: top is %s, and these have the patch: %s' % (PATCHED, top, changed))
+    stopped(draw, tools, root, folder, into)
     return repr((digest, tops))

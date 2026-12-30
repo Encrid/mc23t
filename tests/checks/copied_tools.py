@@ -72,7 +72,7 @@ def holds(draw, world):
            for word in [draw.word()]}
     more = {**{path: text for path, (*_, text) in copies.items()}, **own}
     root = world.folder('project', draw_project(draw).changed(more=tuple(more.items())))
-    said = world.run(root, 'copied_tools')
+    said = world.checked(root, 'copied_tools')
     found = {line.partition(' is a copy of ')[0] for line in said.lines() if ' is a copy of ' in line}
     wrong = ['%s: not %s with the change %s' % (SETTING if name.endswith(SETTINGS) else FOUND, name, change)
              for path, (name, change, _) in copies.items() if path not in found]

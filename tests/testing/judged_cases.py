@@ -21,18 +21,35 @@ counted  The run that counts the branches judges the cases too, and ends with th
 stay     A red case keeps its files, and also those of its last red run.
 STOPS    Statuses of a program that somebody ended. They count only if a claim
          names the status.
+several  A program sees the first file of a step last. So when it is there, the
+         others are there too.
+others   Cases of another system or target. They must not run, and the run names
+         each of them.
+drawn_ones
+         A fault breaks 1 claim, so its run has only the cases of that shape.
+LIMIT    The seconds of a case in the run of a fault. A fault that makes a program
+         wait for ever then costs less.
+repeated A case that is right only 1 time in a folder. So 1 of its copies is right,
+         and a run of rounds is red in its second round.
+held     Windows cannot put a file in the place of one that a program holds. The
+         run must then stop and name the file. Linux can.
 """
 import dataclasses
 import re
+import sys
 import tomllib
 
 from projects.claims import claim
 from projects.languages import LANGUAGES
-from projects.small_projects import HERE, draw_project
+from projects.small_projects import HERE, draw_project, files_of
 from projects.speaker import SPLIT
 from projects.toml_text import toml_text
 
-RIGHT = '%s has its right result'
+RIGHT, PORTS = '%s has its right result', 'each run of a case has a port of its own'
+OTHERS, HELD = 'only the cases of this system run', 'a run names the file that a program holds'
+SLOWEST = 'a run names its 10 slowest cases in their order'
+COUNTS, ROUNDS = 'a red case tells how many of its copies are bad', 'a run of rounds ends at its first red round'
+WINDOWS = sys.platform == 'win32'
 FAULTS = {
     'a crash is not seen': ('testing/claims.py', 'elif crashed_unstated(claim, code, said):', 'elif False:',
                             RIGHT % 'a crash'),
@@ -54,24 +71,56 @@ FAULTS = {
                                       RIGHT % 'a table that ends early'),
     'the next run removes the files of a red case': (
         'testing/test_files.py', 'os.replace(folder, kept)', 'cleared(folder)', 'a red case keeps its files'),
+    'the first file of a step comes first': (
+        'testing/test_process.py', 'for spare, path, _ in reversed(spares):',
+        'for spare, path, _ in (time.sleep(number) or one for number, one in enumerate(spares)):',
+        RIGHT % 'a step that puts several files'),
+    'a case can change the output of the build': (
+        'testing/claims.py', 'if mine[WROTE]:', 'if False:', RIGHT % 'a case that writes into a built file'),
+    'the output stays open': (
+        'testing/test_process.py', "            running['proc'].stdout.close()\n", '            pass\n',
+        RIGHT % 'a step that closes the output'),
+    'a program keeps its text back': (
+        'testing/test_process.py', "PYTHONUNBUFFERED='1'", "PYTHONUNBUFFERED=''", RIGHT % 'a case that flushes nothing'),
+    'the input goes in before an answer is read': (
+        'testing/test_process.py', '        feed.start()\n', '        feed.run()\n        feed.start()\n',
+        RIGHT % 'a case with a long answer'),
+    'the count of the bad copies is wrong': (
+        'testing/test_runner.py', '% (len(bad), copies) if copies > 1', '% (copies, copies) if copies > 1', COUNTS),
+    'a red round does not end the run': (
+        'testing/test.py', '        differed(wrong, args.broken)\n', '    differed(wrong, args.broken)\n', ROUNDS),
+    'a step makes no pause': (
+        'testing/test_process.py', "time.sleep(step['pause'])", 'pass', RIGHT % 'a step that pauses'),
+    'the command starts before its helper is ready': (
+        'testing/case_runs.py', "waited(beside, expand(helper['wait'], mine))", 'pass', RIGHT % 'a case with a helper'),
+    'all runs of a case have 1 port': (
+        'testing/case_runs.py', "mine['port'] = free_port()", "mine['port'] = 45123", PORTS),
+    'the cases of another system run': (
+        'testing/cases.py', "if 'systems' not in case or here & set(case['systems'])]", ']', OTHERS),
     'a step sends no signal': ('testing/test_process.py',
                                "process_signals.CALLS.send_signal(running['proc'], step['signal'])", 'pass',
                                RIGHT % 'a step that sends a signal'),
     'the run that counts the branches hides the red cases': (
         'testing/test.py', 'reports += [lambda: differed(wrong, False)]',
         'reports += [lambda: differed(wrong, False)] * args.leaks', 'the run of the branches ends with the red cases')}
-TABLES, ROWS, COPIES = 5, 5, 2
+FAULTS |= {
+    'a held file stops the tool with its own error': (
+        'testing/test_process.py', 'except PermissionError:', 'except KeyError:', HELD)} if WINDOWS else {}
+TABLES, ROWS, COPIES, LIMIT = 5, 5, 2, 20
 REFUSED = ('Traceback (most recent call last):', 'runtime error: ', 'Assertion failed: ')
 STOPS = (129, 130, 137, 143)
-SPEAKER = 'tests/speaker.py'
+SPEAKER, SETTINGS = 'tests/speaker.py', '.toolchain/project.toml'
 WORDS = 'tests/words.txt'
+PLACED, PORT, ARTIFACTS = 'placed.txt', 'port.txt', '.toolchain/config/artifacts.toml'
+PLACING = '\n[[artifact]]\nname = "%s"\nkind = "file"\nsources = ["%s"]\n' % (PLACED, WORDS)
+SYSTEMS = [['windows', 'x86_64-windows-gnu', 'aarch64-windows-gnu'], ['posix', 'x86_64-linux-gnu', 'aarch64-linux-gnu']]
 
 
 class Case:
     def __init__(self, draw):
         self.draw, self.name = draw, draw.word()
         self.acts, self.lines, self.script, self.files, self.made = [], [], [], {}, {}
-        self.crash, self.status, self.texts = False, 0, {}
+        self.crash, self.status, self.signal = False, 0, draw.pick(('interrupt', 'termination'))
 
 
 def say(case):
@@ -105,7 +154,23 @@ def remove(case):
 
 def hear(case):
     ready = case.draw.word()
-    return ['hear=' + ready], [ready, 'heard 1'], [{'wait': ready, 'signal': 'interrupt'}]
+    return ['hear=' + ready], [ready, 'heard ' + case.signal], [{'wait': ready, 'signal': case.signal}]
+
+
+def several(case):
+    ready, names = case.draw.word(), ['{case}/%s.txt' % case.draw.word() for _ in range(3)]
+    return (['say=' + ready, 'meet=' + names[0], 'there=' + '|'.join(names)],
+            [ready, 'met', 'there 3'], [{'wait': ready, 'put': dict.fromkeys(names, WORDS)}])
+
+
+def spoil(case):
+    return ['add={case}/held/' + PLACED], [], []
+
+
+def bind(case):
+    if 'bind={port}' in case.acts:
+        return say(case)
+    return ['bind={port}', 'make={case}/%s_%s=port {port}' % (case.draw.word(), PORT)], ['bound'], []
 
 
 def make(case):
@@ -114,7 +179,7 @@ def make(case):
     return ['make=%s=%s' % (name, text)], [], []
 
 
-ACTS = (say, say, say, read, put, remove, hear, make, refuse)
+ACTS = (say, say, say, read, put, several, remove, hear, make, bind, refuse)
 ROW_ACTS = (say, say, say, say, refuse)
 
 
@@ -145,6 +210,8 @@ def claims_of(case):
 
 
 MOST = 3
+AIMED = {'a red case keeps its files': 'a red case with a file',
+         'the run of the branches ends with the red cases': 'a red case with a file', PORTS: 'a case with a port'}
 
 
 def broken_by(claims):
@@ -171,12 +238,18 @@ SHAPES = (Shape('a crash', crash=True),
           Shape('a stop that a claim names', statuses=STOPS, claimed='status'),
           Shape('a refusal that no claim names', refuse, named=False),
           Shape('a false order', claimed='order', wrong=True), Shape('a step that puts a file', put),
+          Shape('a step that puts several files', several), Shape('a case with a port', bind),
+          Shape('a case that writes into a built file', spoil),
           Shape('a step that removes a file', remove), Shape('a step that sends a signal', hear),
           Shape('a red case with a file', make, wrong=True))
 ENDED, WHOLE = Shape('a table that ends early', ends=True), Shape('a table that runs to its end')
-CLAIMS = (*(RIGHT % shape.name for shape in (ENDED, *SHAPES)), RIGHT % 'a drawn table', RIGHT % 'a drawn case',
-          'a run with a red case ends with 1', 'the run of the branches ends with the red cases',
-          'a red case keeps its files')
+STATED = HANGS, IGNORES, CUTS, PAUSES, MUTES, LONG, RAW, HELPS = (
+    'a step that hangs up', 'a case that ignores the interrupt', 'a step that closes the output', 'a step that pauses',
+    'a case that flushes nothing', 'a case with a long answer', 'an output that is no text', 'a case with a helper')
+CLAIMS = (*(RIGHT % name for name in STATED), *(RIGHT % shape.name for shape in (ENDED, *SHAPES)),
+          RIGHT % 'a drawn table', RIGHT % 'a drawn case', 'a run with a red case ends with 1',
+          'the run of the branches ends with the red cases', 'a red case keeps its files',
+          PORTS, OTHERS, HELD, SLOWEST, COUNTS, ROUNDS)
 
 
 def keys_of(case, kinds, shape):
@@ -198,6 +271,7 @@ def drawn_claims(case, shape):
         found['refused'] = named
     if case.script:
         found.setdefault('line', case.lines)
+        found.update({'line': case.lines} if shape and not shape.wrong else {})
     return found, true, len(named) == len(refusals)
 
 
@@ -219,7 +293,11 @@ def drawn_case(draw, first, shape=None):
            'script': case.script, 'files': case.files, 'stdin': ''.join(line + '\n' for line in stdin),
            'claims': claims, 'process': 'command',
            'false': {'run': ['{python}', '-c', 'print()'], 'breaks': broken_by(claims)}}
-    return {key: value for key, value in row.items() if value}, {case.name: bool(true and named and ended)}
+    spoils = any(act.startswith('add=') for act in case.acts)
+    if spoils:
+        row['folders'] = {'{case}/held': [PLACED]}
+    return {key: value for key, value in row.items() if value}, {
+        case.name: bool(true and named and ended and not spoils)}
 
 
 def drawn_table(draw, shape=None):
@@ -246,19 +324,96 @@ def drawn_table(draw, shape=None):
              'rows': rows}, {name: False} if crash else {row: right and good for row, good in wanted.items()})
 
 
-def holds(draw, world):
-    project, wanted, text = draw_project(draw.inner('project'), languages=draw.some(LANGUAGES, 1)[:1]), {}, ''
+def stated_cases(draw):
+    ready, word = draw.word(), draw.word()
+    one = {'wait': ready}
+    yield HANGS, ['say=' + word, 'hear=' + ready, 'say=never'], {
+        'status': 0, 'line': [word, ready, 'heard hang-up'], 'lacks': ['never']}, {
+        'script': [{**one, 'signal': 'hang-up'}]}
+    yield IGNORES, ['quiet=' + ready], {'line': ['heard nothing']}, {
+        'script': [{**one, 'signal': 'interrupt'}], 'ignore': ['interrupt']}
+    yield CUTS, ['cut=' + ready], {'status': 3}, {'script': [{**one, 'close': 'output'}]}
+    yield PAUSES, ['timed=' + ready], {'line': ['late']}, {'script': [one, {'pause': 2}, {'type': word}]}
+    yield MUTES, ['mute=' + ready, 'read'], {'line': [ready, 'read ' + word]}, {'script': [{**one, 'type': word}]}
+    yield LONG, ['long=300', 'say=' + word, 'read'], {'line': [word, 'read ' + word]}, {'stdin': word + '\n'}
+    yield RAW, ['raw=61ff62'], {'line': ['a\ufffdb']}, {}
+    yield HELPS, ['show={case}/made.txt'], {'line': ['shown ' + word]}, {'helper': {
+        'run': ['{python}', '{root}/' + SPEAKER, 'nap=1', 'make={case}/made.txt=' + word, 'say=' + ready, 'read'],
+        'wait': ready, 'stdin': word + '\n', 'claims': {'status': 0, 'line': ['read ' + word]}}}
+
+
+def stated_ones(draw):
+    for shape, acts, claims, more in stated_cases(draw):
+        name = draw.word()
+        yield shape, {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, *acts], 'claims': claims, **more,
+                      'process': 'command', 'false': {
+                          'run': ['{python}', '-c', 'print()'], 'breaks': broken_by(claims)}}, {name: True}
+
+
+def here_or_else(draw, every):
+    mine, theirs = SYSTEMS if WINDOWS else SYSTEMS[::-1]
+    for _, case, _ in every:
+        if draw.happens(4):
+            case['systems'] = [mine[0], *draw.some(theirs, 1)]
+    others = [drawn_case(draw, say)[0] for _ in range(2)]
+    for case, systems in zip(others, (theirs[:1], theirs[1:])):
+        case['systems'] = systems
+    return others
+
+
+def ports(root, count):
+    found = [path.read_text(encoding='utf-8') for path in (root / 'build').rglob('*_' + PORT)]
+    claim(len(set(found)) == len(found) == COPIES * count, '%s: %s' % (PORTS, sorted(found)))
+
+
+def held(draw, world, root):
+    ready, name = draw.word(), draw.word()
+    path = '{case}/%s.txt' % name
+    case = {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'hold=' + path, 'say=' + ready, 'read'],
+            'files': {path: 'old'}, 'script': [{'wait': ready, 'put': {path: WORDS}, 'type': ready}],
+            'claims': {'line': ['read ' + ready]}, 'process': 'command',
+            'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line read ' + ready}}
+    (root / 'tests/cases/held.toml').write_text(toml_text({'case': [case]}), encoding='utf-8')
+    said = world.run(root, 'test', '--group', 'held')
+    words = '/%s.txt, and a program holds that file' % name if WINDOWS else name + ': as written'
+    claim(words in said.text and (said.status != 0) == WINDOWS and 'Traceback' not in said.text,
+          '%s: %d: %s' % (HELD, said.status, said.text[-2000:]))
+
+
+def repeated(draw, world, root):
+    count, name = 2 + draw.below(4), draw.word()
+    for group, words, wanted in (('copied', ('--copies', count), 'in %d of %d copies' % (count - 1, count)),
+                                 ('rounds', ('--copies', 1, '--rounds', count + 1), 'round 2 of %d' % (count + 1))):
+        case = {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'first={root}/%s.txt' % group],
+                'claims': {'line': ['first']}, 'process': 'command',
+                'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line first'}}
+        (root / 'tests' / 'cases' / (group + '.toml')).write_text(toml_text({'case': [case]}), encoding='utf-8')
+        said = world.run(root, 'test', '--group', group, *map(str, words))
+        claim(said.status != 0 and wanted in said.text and 'round 3 of' not in said.text, '%s: not %s: %d: %s' % (
+            COUNTS if group == 'copied' else ROUNDS, wanted, said.status, said.text[-2000:]))
+
+
+def drawn_ones(draw, aimed):
     every = [(ENDED.name, *drawn_table(draw, ENDED))] + [('a drawn table', *drawn_table(draw)) for _ in range(TABLES)]
     every += [(shape.name, *drawn_case(draw, shape.act, shape)) for shape in SHAPES]
     every += [('a drawn case', *drawn_case(draw, act)) for act in ACTS]
-    shapes = {name: shape for shape, _, results in every for name in results}
-    for _, case, results in every:
-        wanted.update(results)
-        text += toml_text({'case': [case]}) + '\n'
-    speaker = (HERE / 'tests' / 'projects' / 'speaker.py').read_text(encoding='utf-8')
-    root = world.folder('project', project.changed(more=(
-        ('tests/cases/drawn.toml', text), (SPEAKER, speaker), (WORDS, 'the words'))))
-    said = world.run(root, 'test', '--group', 'drawn')
+    every += stated_ones(draw)
+    shape = AIMED.get(aimed, aimed.removesuffix(RIGHT % ''))
+    return [one for one in every if one[0] == shape] or every
+
+
+def named_ones(others, said):
+    names = {case['name'] for case in others}
+    told = {name for line in said.lines() if 'cases for another system: ' in line
+            for name in line.rpartition(': ')[2].split(', ')}
+    claim(told == names and not names & {line.partition(': ')[0] for line in said.lines()},
+          '%s: not %s, and it names %s: %s' % (OTHERS, sorted(names), sorted(told), said.text[-2000:]))
+    took = [float(line.split()[0]) for line in said.text.partition(' slowest cases:\n')[2].split('\n')
+            if re.match(r'  \d', line)]
+    claim(took == sorted(took, reverse=True) and 0 < len(took) <= 10, '%s: %s' % (SLOWEST, took))
+
+
+def judged(root, said, wanted, shapes):
     results = {name: how for name, _, how in (line.partition(': ') for line in said.lines()) if name in wanted}
     wrong = ['%s: %s must be %s: %s' % (
         RIGHT % shapes[name], name, 'green' if green else 'red', results.get(name, 'no line'))
@@ -266,8 +421,34 @@ def holds(draw, world):
     claim(not wrong, *wrong[:-1], *('%s\n%s\n%s' % (one, said.text[-6000:], root) for one in wrong[-1:]))
     claim(said.status == (not all(wanted.values())), 'a run with a red case ends with 1: %d: %s' % (
         said.status, said.text[-3000:]))
-    stay(root, wanted, world.run(root, 'test', '--group', 'drawn'), text)
-    counted(wanted, world.run(root, 'test', '--group', 'drawn', '--branches', '--unmeasured'))
+
+
+def holds(draw, world):
+    project, wanted, text = draw_project(draw.inner('project'), languages=draw.some(LANGUAGES, 1)[:1]), {}, ''
+    every = drawn_ones(draw, world.aimed)
+    shapes, others = {name: shape for shape, _, results in every for name in results}, here_or_else(draw, every)
+    for _, case, results in every:
+        wanted.update(results)
+        text += toml_text({'case': [case]}) + '\n'
+    text += toml_text({'case': others})
+    speaker = (HERE / 'tests' / 'projects' / 'speaker.py').read_text(encoding='utf-8')
+    settings = files_of(project)[SETTINGS].replace('timeout = 60', 'timeout = %d' % (LIMIT if world.aimed else 60))
+    root = world.folder('project', project.changed(more=(
+        (SETTINGS, settings), ('tests/cases/drawn.toml', text), (SPEAKER, speaker), (WORDS, 'the words'),
+        (ARTIFACTS, files_of(project)[ARTIFACTS] + PLACING))))
+    if world.aimed not in (HELD, COUNTS, ROUNDS):
+        said = world.run(root, 'test', '--group', 'drawn')
+        if world.aimed in ('', PORTS):
+            ports(root, sum('bind={port}' in case.get('run', ()) for _, case, _ in every))
+        judged(root, said, wanted, shapes)
+        named_ones(others, said)
+    if world.aimed in ('', *list(AIMED)[:2]):
+        stay(root, wanted, world.run(root, 'test', '--group', 'drawn'), text)
+        counted(wanted, world.run(root, 'test', '--group', 'drawn', '--branches', '--unmeasured'))
+    if world.aimed in ('', COUNTS, ROUNDS):
+        repeated(draw, world, root)
+    if world.aimed in ('', HELD):
+        held(draw, world, root)
     return repr(sorted(wanted.items()))
 
 

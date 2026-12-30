@@ -22,6 +22,13 @@ KINDS    The 3 sources of a project, in their order: what the first request
          there.
 STORES   The archives of the rule are in a store of its own, since a download
          writes there. An archive of an earlier run goes first.
+mirrored A pin with 3 mirrors and its maker. Each of them can fail, but for 1. In
+         1 round it is the last mirror, in the other one the maker. An address
+         of a mirror must start with https, so AWAY brings it to this machine,
+         and also keeps the order of the list. The seeds share a store, so each
+         one has its own name of the list.
+OUTSIDE  An archive with a file that would land beside the folder of its source:
+         by its name, by a whole path, or through a link. Nothing may be there.
 """
 import hashlib
 import http.server
@@ -36,8 +43,9 @@ from projects.claims import claim
 from projects.small_projects import draw_project
 
 BYTES, REST = 'a source has its right bytes', 'fetch takes the rest of a stopped download'
-END = 'a patch with no end is refused'
-CLAIMS = (BYTES, REST, END, 'a patch of another file is refused', 'a source from a good server is there',
+END, SECOND = 'a patch with no end is refused', 'fetch asks each address until 1 is good'
+OUT = 'an archive writes only into its folder'
+CLAIMS = (BYTES, REST, END, SECOND, OUT, 'a patch of another file is refused', 'a source from a good server is there',
           'fetch has no error of its own', 'fetch ends with 1 for a refused patch')
 FAULTS = {
     'no digest is compared': (
@@ -46,7 +54,11 @@ FAULTS = {
     'a stopped download ends fetch': (
         'fetching/download.py', 'if now == had:', 'if True:', REST),
     'a patch that ends inside a hunk is whole': (
-        'fetching/patches.py', '            if not whole:', '            if False:', END)}
+        'fetching/patches.py', '            if not whole:', '            if False:', END),
+    'only the first mirror is asked': (
+        'fetching/download.py', 'for address in mirrors())', 'for address in mirrors()[:1])', SECOND),
+    'an archive can write outside': (
+        'fetching/unpack.py', "filter='data')", "filter='fully_trusted')", OUT)}
 STORES = {'archives': ('archives',)}
 RESTS = ('cut', 'whole', 'again')
 ACTS = (*RESTS, 'cut', 'wrong', 'gone', 'none')
@@ -73,6 +85,41 @@ PATCH = '''diff --git a/{name} b/{name}
 '''
 
 
+AWAY = '''import os, random, runpy, sys, urllib.request
+real, sys.argv = urllib.request.urlopen, sys.argv[1:]
+random.sample = lambda items, count: list(items)
+
+
+def opened(asked, **how):
+    asked.full_url = asked.full_url.replace('https://mirror.example.org', 'http://127.0.0.1:%d')
+    return real(asked, **how)
+
+
+urllib.request.urlopen = opened
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
+runpy.run_path(sys.argv[0], run_name='__main__')
+'''
+BLOCK = re.compile(r'\[pins\.csharp_guidelines\]\n(?:.+\n)+')
+PIN = '''[pins.csharp_guidelines]
+title = "a drawn archive"
+version = "1"
+folder = "%s/{version}"
+file = "%s"
+url = "http://127.0.0.1:%d%s"
+mirrors = "http://127.0.0.1:%d/mirrors.txt"
+source = "drawn"
+digest = "%s"
+'''
+FAILS = (('gone',), ('wrong', 40), ('none',), ('cut', 50))
+LOCAL = '''[[source]]
+name = "%s"
+url = "third_party/drawn.%s"
+sha256 = "%s"
+into = "{build}/sources/%s"
+license = "license"
+'''
+
+
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
 
@@ -86,7 +133,8 @@ class Answer(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        data, acts = self.server.files[self.path], self.server.acts[self.path]
+        path = self.path.partition('?')[0]
+        data, acts = self.server.files[path], self.server.acts[path]
         act = acts.pop(0) if acts else ('whole',)
         asked = re.fullmatch(r'bytes=(\d+)-', self.headers.get('Range', ''))
         start = int(asked.group(1)) if asked and act[0] != 'again' else 0
@@ -168,6 +216,66 @@ def compared(root, sources, said, healthy):
               'a source from a good server is there: not %s: %s' % (name, said.text))
 
 
+def mirrored(draw, world, server):
+    for at in range(2):
+        inner, made, name = 'in/%s.bin' % draw.word(), bytes(draw.below(256) for _ in range(400)), draw.word()
+        data, form = packed('tar', {inner: made}), '/%s.tar' % name
+        rows, good = ['/%s%d' % (draw.word(), one) for one in range(3)], 2 if at == 0 else 3
+        for one, path in enumerate([row + form for row in rows] + [form]):
+            server.files[path], server.acts[path] = data, [('whole',) if one == good else draw.pick(FAILS)] * 9
+        server.files['/mirrors.txt'] = ''.join('https://mirror.example.org%s\n' % row for row in rows).encode()
+        server.acts['/mirrors.txt'] = []
+        tools = world.tools.with_store('archives').copied(world.place / ('tools%d' % at))
+        table = tools.home / 'src' / 'code' / 'toolchain.toml'
+        pin = PIN % (name, inner, server.server_port, form, server.server_port, hashlib.sha256(data).hexdigest())
+        table.write_text(BLOCK.sub(lambda _: pin, table.read_text(encoding='utf-8')), encoding='utf-8', newline='\n')
+        mirrors = name + '-mirrors.txt'
+        tools.changed('fetching/download.py', "MIRRORS = 'zig-mirrors.txt'", "MIRRORS = '%s'" % mirrors)
+        (tools.store / 'archives' / mirrors).unlink(missing_ok=True)
+        shutil.rmtree(tools.store / 'archives' / hashlib.sha256(data).hexdigest(), ignore_errors=True)
+        shutil.rmtree(tools.store / name, ignore_errors=True)
+        root = world.folder('mirrored%d' % at, draw_project(draw, languages=('csharp',)))
+        said = tools.run(root, 'fetch', hook=('-c', AWAY % server.server_port))
+        there = tools.store / name / '1' / inner
+        claim(said.status == 0 and there.is_file() and there.read_bytes() == made,
+              '%s: not %s, with the good one at %d: %s' % (SECOND, name, good, said.text[-2000:]))
+
+
+def outside_of(draw, root):
+    for form in ('zip', 'tar'):
+        near, far = draw.word(), draw.word()
+        yield form, near, [('../%s.txt' % near, None)]
+        yield form, far, [((root / 'far' / far).as_posix() + '.txt', None)]
+    word = draw.word()
+    yield 'tar', word, [('door', '../..'), ('door/%s.txt' % word, None)]
+
+
+def with_members(form, members):
+    if form == 'zip':
+        return packed(form, {name: b'far' for name, _ in members})
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode='w') as archive:
+        for name, link in members:
+            member = tarfile.TarInfo(name)
+            member.type, member.linkname, member.size = (tarfile.SYMTYPE, link, 0) if link else (
+                tarfile.REGTYPE, '', 3)
+            archive.addfile(member, None if link else io.BytesIO(b'far'))
+    return out.getvalue()
+
+
+def outside(draw, world, tools):
+    start = draw_project(draw.inner('outside'), languages=('c',))
+    for at, (form, word, members) in enumerate(outside_of(draw, world.place)):
+        name, data = draw.word(), with_members(form, members)
+        root = world.folder('outside%d' % at, start.changed(more=(
+            ('.toolchain/config/sources.toml', LOCAL % (name, form, hashlib.sha256(data).hexdigest(), name)),
+            ('third_party/drawn.' + form, data))))
+        said, into = tools.run(root, 'fetch'), root / 'build' / 'sources' / name
+        out = [path.as_posix() for path in world.place.rglob(word + '.txt') if not path.is_relative_to(into)]
+        claim(not out and 'Traceback' not in said.text, '%s: with %s, there is %s: %s' % (
+            OUT, members, out, said.text[-2000:]))
+
+
 def holds(draw, world):
     server = Server()
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -187,6 +295,8 @@ def holds(draw, world):
         said = tools.run(root, 'fetch')
         compared(root, sources, said, True)
         claim(said.status == 1, 'fetch ends with 1 for a refused patch: %d: %s' % (said.status, said.text))
+        mirrored(draw, world, server)
+        outside(draw, world, tools)
     finally:
         server.shutdown()
         server.server_close()

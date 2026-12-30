@@ -17,6 +17,7 @@ wrong    What is no whole commit: a name, a short hash and one with other
 SERVED   git gives the repository through http, as a real one does. git starts a
          shell for a repository in a folder, and the shell of Windows does not
          start inside the guard.
+local    A setting of 1 machine with a wrong text stops the project.
 2 runs   They get the same commit at the same time, and both must work.
 """
 import contextlib
@@ -26,18 +27,22 @@ import os
 import subprocess
 import sys
 import threading
+import time
 
 from projects.claims import claim
 
 OWN, WHOLE = 'a project runs the tools of its commit', 'only a whole commit is a commit'
-CLAIMS = OWN, WHOLE, 'git works', 'a run with a commit ends well'
+LOCAL = 'the settings of 1 machine hold whole paths'
+CLAIMS = OWN, WHOLE, LOCAL, 'git works', 'a run with a commit ends well'
 FAULTS = {
     'the tools of 1 commit serve each other one': (
         '../../project.py', "place = store / 'commits' / commit", "place = store / 'commits' / 'now'",
         OWN),
     'the name of a branch is a commit': (
         '../../project.py', "re.fullmatch('[0-9a-f]{40}', stated.get('commit', ''))", "stated.get('commit', '')",
-        WHOLE)}
+        WHOLE),
+    'the store can be a part of a path': (
+        '../../project.py', 'if not folder.is_absolute():', 'if False:', LOCAL)}
 COMMITS = 3
 TOOL = '''import hashlib
 import sys
@@ -123,12 +128,15 @@ def commits_of(draw, world, origin):
 
 
 def started(root, *words):
-    return subprocess.Popen([sys.executable, 'project.py', *words], cwd=root, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    running = subprocess.Popen([sys.executable, 'project.py', *words], cwd=root, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    running.since = time.time(), root
+    return running
 
 
-def ended(running):
+def ended(tools, running):
     said, errors = (text.decode('utf-8', 'replace').replace('\r', '') for text in running.communicate())
+    tools.tell(running, said + errors)
     return running.returncode, said, errors
 
 
@@ -141,6 +149,18 @@ def holds(draw, world):
         return pinned(draw, world, address, asked)
 
 
+def local(root, world, word, asked):
+    path, store = root / '.toolchain' / 'config' / 'toolchain.local.toml', (world.place / 'store').as_posix()
+    good = path.read_text(encoding='utf-8')
+    for text in (*('%s = "%s"' % (key, value) for key in ('store', 'folder') for value in ('here', '', '~/here')),
+                 'store = 1', 'cache = "%s"' % store, 'store = "%s' % store):
+        path.write_text('[toolchain]\n%s\n' % text, encoding='utf-8')
+        status, said, errors = ended(world.tools, started(root, word))
+        claim(status and not said and not asked and errors.startswith('project.py: ') and path.name in errors,
+              '%s: %s: %s%s' % (LOCAL, text, said, errors))
+    path.write_text(good, encoding='utf-8')
+
+
 def pinned(draw, world, address, asked):
     origin, root = world.place / 'origin', world.place / draw.pick(('project', 'my project'))
     commits, word = commits_of(draw, world, origin), draw.word()
@@ -148,10 +168,11 @@ def pinned(draw, world, address, asked):
     (root / 'project.py').write_bytes((world.tools.home / 'project.py').read_bytes())
     (root / '.toolchain' / 'config' / 'toolchain.local.toml').write_text(
         '[toolchain]\nstore = "%s"\n' % (world.place / 'store').as_posix(), encoding='utf-8')
+    local(root, world, word, asked)
     commit = draw.pick(list(commits))
     for name in ('main', 'HEAD', commit[:12], commit[:39] + 'A', NONE):
         named(root, address, name)
-        status, said, errors = ended(started(root, word))
+        status, said, errors = ended(world.tools, started(root, word))
         claim(status and not said and errors.startswith('project.py: ') and 'Traceback' not in errors,
               '%s: %s is taken: %s%s' % (WHOLE, name, said, errors))
         claim(name == NONE or not asked, '%s: the repository is asked for %s' % (WHOLE, name))
@@ -160,7 +181,7 @@ def pinned(draw, world, address, asked):
         if at == len(order):
             origin.rename(world.place / 'gone')
         named(root, address, commit)
-        for status, said, errors in [ended(one) for one in [started(root, word, 'more') for _ in range(2)]]:
+        for status, said, errors in [ended(world.tools, one) for one in [started(root, word, 'more') for _ in range(2)]]:
             wanted = ['%s %s' % one for one in sorted(commits[commit].items())] + ['words %s more' % word]
             claim(status == 0, 'a run with a commit ends well: %d ends with %d: %s' % (at, status, errors))
             claim(sorted(said.splitlines()) == sorted(wanted), '%s: commit %d runs %s, and not %s'

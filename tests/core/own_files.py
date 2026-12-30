@@ -30,7 +30,9 @@ FAULTS = {
         "    path.parent.mkdir(parents=True, exist_ok=True)\n    open('kept.txt', 'w').close()\n    part =",
         'a command changes no file of a project')}
 CLAIMS = ('the hook of a person stays', 'a command changes no file of a project',
-          'a command writes nothing into the folder of the user', 'an output with a folder of its own stays')
+          'a command writes nothing into the folder of the user', 'an output with a folder of its own stays',
+          'git lists no settings of 1 machine')
+LOCAL = '.toolchain/config/words.local.toml'
 COMMANDS = (('fetch',), ('build',), ('test',), ('test', '--break'), ('check', '--only', 'stated_names'), ('pack',),
             ('clean',), ('distclean',))
 HOMES = ('HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME')
@@ -53,13 +55,16 @@ def holds(draw, world):
     project = draw_project(draw, languages=draw.some(LANGUAGES, 1)[:2])
     texts, home, wrong = files_of(project), world.place / 'home', []
     name = '.toolchain/config/artifacts.toml'
-    root = world.folder('project', project.changed(more=((name, texts[name] + NOTE),)))
+    root = world.folder('project', project.changed(more=((name, texts[name] + NOTE), (LOCAL, '[check.retired]\n%s = "%s"\n' % (
+        draw.word(), draw.word())))))
     home.mkdir()
     subprocess.run(['git', 'init', '-q', str(root)], check=True)
     hook = root / '.git' / 'hooks' / draw.pick(('commit-msg', 'pre-push'))
     hook.parent.mkdir(exist_ok=True)
     hook.write_text(HOOK, encoding='utf-8', newline='\n')
     before = files_in(root)
+    listed = subprocess.run(['git', '-C', str(root), 'ls-files', '-co', '--exclude-standard'], check=True,
+                            capture_output=True, encoding='utf-8').stdout.splitlines()
     chosen = [*COMMANDS[:2], *sorted(draw.order(COMMANDS[2:])[:2], key=COMMANDS.index)]
     for words in chosen:
         world.good(root, *words, more=dict.fromkeys(HOMES, str(home)))
@@ -72,6 +77,7 @@ def holds(draw, world):
         if words[0] in ('build', 'test'):
             notes = [path for path in (root / 'build').rglob('notes.txt') if path.parent.name == 'notes']
             wrong += [] if notes else ['an output with a folder of its own stays: not after %s' % ' '.join(words)]
+    wrong += [] if set(listed) == {*before} - {LOCAL} else ['git lists no settings of 1 machine: %s' % listed]
     wrong += [] if hook.read_text(encoding='utf-8') == HOOK else ['the hook of a person stays: %s' % hook.name]
     claim(not wrong, *wrong)
     return repr((chosen, sorted(before)))

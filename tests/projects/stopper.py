@@ -10,7 +10,8 @@ list     Gets the kind of each file that the tool opens for a write.
 kind     The stop is at the first file of this kind. With "none", the tool runs
          to its end.
 kind_of  The name with no part that a run draws or computes, so that 2 runs
-         give 1 kind to the same file.
+         give 1 kind to the same file. A file that a run writes again has the
+         number of the write behind its name, so a stop can come at each one.
 """
 import os
 import re
@@ -29,6 +30,7 @@ def kind_of(path):
 
 def main():
     record, stop, seen = open(sys.argv[1], 'w', encoding='utf-8'), sys.argv[2], []
+    turns = {}
 
     def heard(event, given):
         if event != 'open' or not isinstance(given[0], (str, bytes, os.PathLike)) or not (given[2] or 0) & WRITES:
@@ -36,9 +38,11 @@ def main():
         path = os.fsdecode(given[0])
         if seen or path.endswith(('.lock', '.pyc')) or path == os.devnull:
             return
-        record.write(kind_of(path) + '\n')
+        turns[path] = turns.get(path, 0) + 1
+        kind = kind_of(path) + (' %d' % turns[path] if turns[path] > 1 else '')
+        record.write(kind + '\n')
         record.flush()
-        if kind_of(path) == stop:
+        if kind == stop:
             seen.append(path)
             os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666))
             os._exit(STOPPED)

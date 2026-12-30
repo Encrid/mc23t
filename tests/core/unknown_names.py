@@ -12,7 +12,8 @@ NAMES    `none_a` is the name that means nothing, and {end} is the end of a sour
          puts 1 more item at the end. A row starts with the commands that
          must refuse the name. `case_files` is the part of check that reads
          the cases.
-FORCED   Each seed has these: a key, and a source.
+FORCED   Each seed has these: a key, a source, and a list of exceptions, since no
+         rule has one.
 READERS  The checks that read names. The others need no run here.
 """
 import tomllib
@@ -43,6 +44,8 @@ NAMES = (
     ('check build', PROJECT, ('project', 'targets', '+'), 'none_a'),
     ('check', ARTIFACTS, ('artifact', '*', 'include'), ['src/none_a']),
     ('check', PROJECT, ('check', 'layers', '+'), ['src/none_a']),
+    ('check build', PROJECT, ('check', 'exception'), {'none_a': 'a reason'}),
+    ('check build', ARTIFACTS, ('paths', 'exception'), {'none_a': 'a reason'}),
     ('check', PROJECT, ('check', 'refuse'), ['none_a.txt']),
     ('check', PROJECT, ('check', 'more'), ['tools/none_a.py']),
     ('check', PROJECT, ('branch_coverage', 'cuts'), ['src/none_a.h']),
@@ -62,7 +65,7 @@ NAMES = (
 BUILT = [name for name, row in LANGUAGES.items() if row.built]
 READERS = ('stated_names', 'compiler_flags', 'layers', 'forbidden_text')
 TURNS = 3
-FORCED = NAMES[0], NAMES[3]
+FORCED = NAMES[0], NAMES[3], *(row for row in NAMES if 'exception' in row[2])
 
 
 def put(draw, table, way, value):
@@ -77,7 +80,7 @@ def put(draw, table, way, value):
 
 
 def claim_of(way):
-    return KEY if 'none_a' in way else FILE if 'sources' in way else NAME
+    return KEY if {'none_a', 'exception'} & set(way) else FILE if 'sources' in way else NAME
 
 
 def holds(draw, world):
@@ -93,7 +96,7 @@ def holds(draw, world):
         root = world.folder('project%d' % turn, project.changed(more=((file, toml_text(table)),)))
         for words in [('check', *checks) if word == 'check' else (word,) for word in commands.split()]:
             said = world.run(root, *words)
-            if said.status != 1 or 'none_a' not in said.text or 'Traceback' in said.text:
+            if said.status != 1 or ('none_a' not in said.text and way[-1] != 'exception') or 'Traceback' in said.text:
                 wrong.append('%s: %s takes %s = %r: it ended with %d: %s' % (
                     claim_of(way), words[0], '.'.join(way), value, said.status, said.text[-700:]))
         built = sorted(world.outputs(root)) if claim_of(way) == KEY else []

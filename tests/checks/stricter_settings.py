@@ -22,6 +22,7 @@ import tomllib
 
 from core import forms
 from projects.claims import claim
+from projects.rule import ended
 from projects.small_projects import Project, draw_project, files_of
 from projects.toml_text import toml_text
 
@@ -94,9 +95,11 @@ def checked(world, texts, drawn, check, before):
         root = world.folder('project', project_of(with_settings(texts, left)))
         said = world.run(root, check)
         found = faults_of(said, CHECKS[check])
+        refused = said.status and not found and named_in(said, left)
+        if not refused:
+            ended(said, check)
         if found >= before:
             return len(left)
-        refused = said.status and not found and named_in(said, left)
         claim(refused, '%s: %s loses %s: %s' % (STAYS, check, sorted(before - found), said.text[-2500:]))
         del left[refused]
 
@@ -108,7 +111,7 @@ def project_of(texts):
 def holds(draw, world):
     texts = {**files_of(draw_project(draw.inner('project'), least=2)), **PLANTED}
     root, drawn = world.folder('project', project_of(texts)), drawn_settings(draw)
-    before = {check: faults_of(world.run(root, check), word) for check, word in CHECKS.items()}
+    before = {check: faults_of(world.checked(root, check), word) for check, word in CHECKS.items()}
     claim(all(before.values()), '%s: %s' % (FOUND, before))
     counts = [checked(world, texts, drawn, check, before[check]) for check in CHECKS]
     return repr((sorted(drawn.items()), counts))
