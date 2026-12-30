@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from core import time_limits
+from core.files import write_whole
 from core.memory import Room, floor_of
 from core.process_groups import end_all
 from core.report import die
@@ -122,22 +123,18 @@ class Times:
 
     def stored(self, took):
         self.known.update({'%s: %s' % (group, name): round(seconds, 3) for seconds, group, name in took})
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(self.known, sort_keys=True, indent=1), encoding='utf-8', newline='\n')
+        write_whole(self.path, json.dumps(self.known, sort_keys=True, indent=1))
 
 
 def limit_of(config):
     limit = config['test'].get('timeout')
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MOST:
+    if not limit or limit > MOST:
         die('[test] timeout is a count of seconds from 1 to %d' % MOST)
     return limit
 
 
 def start_of(config):
-    seconds = config['test'].get('thread_start', time_limits.START)
-    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or seconds <= 0:
-        die('[test] thread_start is a count of seconds above 0')
-    return seconds
+    return config['test'].get('thread_start', time_limits.START)
 
 
 def tables_of(groups):

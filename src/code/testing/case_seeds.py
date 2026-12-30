@@ -17,7 +17,7 @@ import shutil
 import time
 from pathlib import Path
 
-from core.files import sha256
+from core.files import sha256, write_whole
 from core.report import die
 from testing.case_files import TOP
 
@@ -69,9 +69,8 @@ def noted(file, case, failed):
 def seeds_failed(values, group, file, case, ends):
     named = [int(seed) for seed in SEED.findall('\n'.join(said for _, said in ends))]
     path, failed = failed_file(values, group, case), list(dict.fromkeys(named)) or case['seeds']
-    path.parent.mkdir(parents=True, exist_ok=True)
     kept = dict.fromkeys(failed_before(values, group, case) + failed)
-    path.write_text(''.join('%d\n' % seed for seed in kept), encoding='utf-8', newline='\n')
+    write_whole(path, ''.join('%d\n' % seed for seed in kept))
     line = noted(file, case, failed)
     NOTES.extend(['a seed failed. Write this line into the case file: ' + line] if line and named else [])
     return ': the seeds that fail are %s' % ', '.join(map(str, failed)) if named \

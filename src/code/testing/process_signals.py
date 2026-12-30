@@ -11,7 +11,7 @@ allowed  Refuses on each system what 1 system cannot do. So a case that is good
 import subprocess
 
 from core.machine import machine_file
-from core.report import die, known
+from core.report import die
 
 CALLS, NAMES = machine_file('testing'), ('interrupt', 'termination', 'hang-up')
 
@@ -21,7 +21,6 @@ def allowed(use, path):
     if use.get('ignore', []) not in ([], ['interrupt']):
         die('%s: the case %s ignores %s, and only interrupt can be ignored' % (path, name, use['ignore']))
     for step in use.get('script', []):
-        known(step, 'script', path)
         if 'wait' in step and closed:
             die('%s: the case %s waits for a line after it closes the output' % (path, name))
         if step.get('close', 'output') != 'output':
@@ -32,9 +31,6 @@ def allowed(use, path):
         if 'signal' in step and hung:
             die('%s: the case %s sends a signal after a hang-up, and on Windows a hang-up ends the console'
                 % (path, name))
-        pause = step.get('pause', 1)
-        if isinstance(pause, bool) or not isinstance(pause, (int, float)) or pause <= 0:
-            die('%s: the case %s pauses %s, and a pause is a number of seconds above 0' % (path, name, pause))
         closed = closed or 'close' in step
         hung = hung or step.get('signal') == 'hang-up'
         signals_sent.add(step.get('signal'))

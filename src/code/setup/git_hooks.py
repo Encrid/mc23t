@@ -10,7 +10,8 @@ MARK    The hook with this text is ours. A hook without it is of the user, and
 HOOKS   For each hook of git: the command of project.py that it runs, and the
         arguments that the command gets.
 SCRIPT  Runs the tools of the worktree that makes the commit. An old branch
-        without them passes, with a message.
+        without them passes, with a message. The project.py of a project with a
+        pin has chosen_tools, and an older one names each command itself.
 main    project.py runs it after each fetch.
 hooked  Writes no hook into a folder outside the repository. Each repository
         of the machine can use that folder, and would run this code.
@@ -30,7 +31,7 @@ SCRIPT = """#!/bin/sh
 # -E and -s keep the variables and the site of the user out of Python.
 python={python}
 project="$(git rev-parse --show-toplevel)/project.py"
-if ! grep -q -F -e "'{command}'" "$project" 2>/dev/null; then
+if ! grep -q -F -e "'{command}'" -e "def chosen_tools(" "$project" 2>/dev/null; then
     echo "{command} did not run: the worktree has no project.py with this command" >&2
     exit 0
 fi

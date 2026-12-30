@@ -12,7 +12,6 @@ prepared        The configuration and the variables, with no source and no
 ready           prepared, then the sources and the tools.
 """
 import os
-import platform
 import shutil
 from pathlib import Path
 
@@ -20,7 +19,7 @@ from building.project_parts import artifacts, check_parts, is_kind, needed, part
 from building.sanitizers import sanitizer
 from core.report import die
 from core.settings import config_of
-from core.variables import expand, located, this_target, variables
+from core.variables import expand, located, target_of, this_target, variables
 from fetching import fetch
 from fetching.pins import pinned
 
@@ -45,9 +44,7 @@ def path_defines(config):
 def prepared(args, here=False):
     config = config_of(args.root, getattr(args, 'toolchain', False))
     home = this_target(config['targets'])
-    target = args.target or home or die('no target runs on %s %s: name one' % (platform.system(), platform.machine()))
-    if target not in config['targets']:
-        die('no target %s; the targets: %s' % (target, ' '.join(config['targets'])))
+    target = target_of(config, args)
     if here and target != home:
         die('%s does not run here: build it, and test it where it runs' % target)
     values = variables(config, args, target, pinned(config, 'zig').as_posix())

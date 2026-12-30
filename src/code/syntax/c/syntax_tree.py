@@ -22,8 +22,9 @@ UNREAD_DAYS     A tree that no run read for so many days goes.
 SLOTS           The trees that the whole machine makes at the same time.
 layout_sizes    clang writes the layout of each type before the tree. So the
                 size of a type is the size that the compiler gives it.
-dumped          clang can end with an error of zig although the tree is good,
-                so the errors of its text decide, and not its status.
+dumped          zig can fail to move an output that a tree does not have, and
+                says FileNotFound. The tree is good then. Each other error,
+                and each other status than 0, stops the run.
 tree_key        The sha256 of the source, of each file and of each flag that
                 can change the tree.
 kept_tree       2 runs that need the same tree make it 1 time.
@@ -38,6 +39,7 @@ import contextlib
 import hashlib
 import json
 import os
+import posixpath
 import re
 import subprocess
 import tempfile
@@ -148,18 +150,29 @@ def project_path(loc, root, tops=TOPS):
     whole = root.as_posix() + '/'
     if path.lower().startswith(whole.lower()):
         path = path[len(whole):]
-    while path.startswith('./'):
-        path = path[2:]
+    if '/../' in path or '/./' in path or path.startswith('./'):
+        path = posixpath.normpath(path)
     return path if tops is None or path.startswith(tops) else None
+
+
+def launched(command, work):
+    if '-cc1' not in command:
+        return command
+    at, words = command.index('-cc1') + 1, Path(work + '.words')
+    words.write_text('\n'.join('"%s"' % re.sub(r'([\\"])', r'\\\1', one) for one in command[at:]), encoding='utf-8')
+    return [*command[:at], '@' + words.as_posix()]
 
 
 def dumped(command, root):
     folder = (Path(root) / command[command.index('-o') + 1]).parent
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=folder, suffix='.tree', delete=False) as out:
-        done = subprocess.run(command, cwd=root, stdout=out, stderr=subprocess.PIPE, env=compiler_env())
+        done = subprocess.run(launched(command, out.name), cwd=root, stdout=out, stderr=subprocess.PIPE,
+                              env=compiler_env())
     top, said = Path(out.name), done.stderr.decode('utf-8', 'replace').splitlines()
     errors = [line for line in said if ' error: ' in line and not line.endswith('FileNotFound')]
+    if done.returncode and not errors and not any(line.endswith('FileNotFound') for line in said):
+        errors = said or ['the compiler ended with %s and said nothing' % status(done.returncode)]
     try:
         if errors:
             die('the tree of %s cannot be read:\n%s' % (command[-1], '\n'.join(errors)))
@@ -173,6 +186,7 @@ def dumped(command, root):
         die('the tree of %s needs more memory than this machine has free' % command[-1])
     finally:
         top.unlink(missing_ok=True)
+        top.with_name(top.name + '.words').unlink(missing_ok=True)
     return hits
 
 
@@ -313,9 +327,9 @@ def nameless(root, folder, job, mark, names, memo):
         and not can_name(root, command, names, memo)
 
 
-def dumps(root, jobs, width, folder, use, mark=None, names=None, failed=None):
+def dumps(root, jobs, width, folder, use, mark=None, names=None, failed=None, key_of=None):
     memo = {}
-    keys = [tree_key(root, command, memo) for _, command in jobs]
+    keys = [key_of(command) if '-cc1' in command else tree_key(root, command, memo) for _, command in jobs]
     first = dict(reversed(list(zip(keys, jobs))))
     bare = {key for key in first if nameless(root, folder, (key, first[key]), mark, names, memo)}
     told = Told(len(first) - len(bare))

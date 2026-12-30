@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 
 from building.c.syntax_tree_steps import each
-from core.report import die, known
+from core.report import die
 from core.settings import tables
 from instrumenting.c import code_rewriter, refused_calls
 
@@ -65,7 +65,6 @@ def counted_effects(config, values):
 
 
 def kinded(names, kind, acts):
-    known(acts, 'kind of a resource', '[leaks.kinds.%s]' % kind)
     for act in ('take', 'give'):
         for name, places in acts.get(act + 's', {}).items():
             for place in map(str, places if isinstance(places, list) else [places]):

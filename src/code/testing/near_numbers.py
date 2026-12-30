@@ -12,10 +12,9 @@ INEXACT      A number with a point or an exponent. Each other word of the line
 near_checked check asks it, so a claim that says nothing stops before a build.
 near_lines   A relative tolerance is a part of the number that the case states.
 """
-import math
 import re
 
-from core.report import die, known
+from core.report import die
 from core.variables import expand
 
 INEXACT = re.compile(r'[-+]?(?:\d+\.\d*|\.\d+|\d+(?=[eE]))(?:[eE][-+]?\d+)?')
@@ -24,13 +23,12 @@ SIZES = ('absolute', 'relative')
 
 def near_checked(claims, where):
     for one in claims.get('near', []):
-        known(one, 'near claim', where)
         sizes = [one[key] for key in SIZES if key in one]
-        if len(sizes) != 1 or type(sizes[0]) not in (int, float) or not 0 < sizes[0] < math.inf:
-            die('%s: a near claim states absolute or relative, and it is a number above 0' % where)
-        if not isinstance(one.get('line'), str) or not any(map(INEXACT.fullmatch, one['line'].split())):
+        if len(sizes) != 1:
+            die('%s: a near claim states absolute or relative' % where)
+        if not any(map(INEXACT.fullmatch, one['line'].split())):
             die('%s: a near claim has a line with a number that has a point or an exponent: %s'
-                % (where, one.get('line')))
+                % (where, one['line']))
 
 
 def is_near(wanted, word, claim):

@@ -21,7 +21,7 @@ from core.arguments import arguments
 from core.file_classes import CODE, TEST, classes, taken
 from core.report import die, report
 from core.settings import config_of
-from core.variables import located, this_target, variables
+from core.variables import located, target_of, variables
 from fetching import fetch
 
 QUOTED = re.compile(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\'|#')
@@ -68,8 +68,7 @@ def refused_names(args, settings):
     lists = settings.get('check', {}).get('refuse', [])
     if not lists:
         return []
-    target = args.target or this_target(settings['targets']) or die('no target runs here: name one')
-    values = variables(settings, args, target, '')
+    values = variables(settings, args, target_of(settings, args), '')
     fetch.sources(settings, values, False)
     names = []
     for written in lists:

@@ -12,6 +12,7 @@ located     A path below the root of the project.
 expanded    A list that is a full item gives each of its items. Inside a text,
             a list needs a separator: {name:separator}.
 this_target None: no target of the project runs on this machine.
+target_of   The target of a command: the named one, or the one of this machine.
 dist        The deliverable of 1 target.
 out         The scratch of 1 target: each artifact, and what the tests make.
 jobs_of     At most 1 job for each processor, and for each job_memory of free
@@ -61,6 +62,14 @@ def expanded(items, values):
 def this_target(targets):
     machine = [platform.system(), platform.machine()]
     return next((name for name, row in targets.items() if row['runs_on'] == machine), None)
+
+
+def target_of(config, args):
+    target = args.target or this_target(config['targets'])
+    if target not in config['targets']:
+        die('no target %s; the targets: %s' % (target or 'runs on %s %s: name one with --target' % (
+            platform.system(), platform.machine()), ' '.join(config['targets'])))
+    return target
 
 
 def variables(config, args, target, zig):

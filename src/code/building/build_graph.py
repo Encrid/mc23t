@@ -38,7 +38,7 @@ from building.project_parts import artifacts
 from building.sanitizers import sanitized
 from building.step_inputs import (INPUT, MARKS, arg, copy_file, files_beside, makers_of, marked, links_of,
                                   object_names, output_of, rooted, searched, shaped, specified)
-from core.files import sha256
+from core.files import sha256, write_whole
 from core.folders import SOURCE
 from core.locks import folder_held
 from core.report import die
@@ -228,8 +228,7 @@ def packaged(config, values, built):
     out = Path(values['out'])
     lines = ['package %s' % project_name(config), 'target %s' % values['target']]
     lines += ['%s  %s' % (sha256(path.read_bytes()), path.relative_to(out).as_posix()) for path in dict.fromkeys(built)]
-    out.mkdir(parents=True, exist_ok=True)
-    (out / 'package.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
+    write_whole(out / 'package.txt', '\n'.join(lines) + '\n')
 
 
 def clashed(config, values, chosen):

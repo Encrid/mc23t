@@ -21,9 +21,9 @@ import subprocess
 import tomllib
 
 from core.arguments import arguments
-from core.files import files, own_places
+from core.files import own_places
 from core.report import report
-from core.settings import config_of
+from core.settings import case_tables, config_of
 
 KINDS = ('message', 'format', 'wire', 'code', 'whole')
 RULE, SEEDED, BARE = ('rule',), ('seeded',), ('whole',)
@@ -164,9 +164,9 @@ def raised(root, span):
 def main():
     args = arguments('--commits')
     own_places(args.root, [TOOL])
-    stated = config_of(args.root).get('test', {})
-    rows = [(path, case, row) for path in files(args.root, [stated.get('cases', 'tests/cases') + '/**/*.toml'])
-            for case in tomllib.loads((args.root / path).read_text(encoding='utf-8')).get('case', [])
+    config = config_of(args.root)
+    stated = config['test']
+    rows = [(path, case, row) for path, table in case_tables(args.root, config) for case in table.get('case', [])
             for row in case.get('rows', [case])]
     faults = ['%s: the row %s claims the number of its seeds, so --seeds cannot add seeds: write the number '
               'as [0-9]+ in matches' % (path, row['name']) for path, case, row in rows if fixed_count(case, row)]

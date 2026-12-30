@@ -33,6 +33,7 @@ A text can hold a variable, for example `{out}`. Its value can hold variables to
 | `{dist}` | The folder of the deliverable, `{build}/{target}`. |
 | `{out}` | The folder of the outputs that are no deliverable, `{dist}/scratch`. |
 | `{target}`, `{home}` | The target of the build, and the target of this machine. |
+| `{toolchain}` | The folder of the tools that run. |
 | `{python}`, `{zig}` | The programs that run the tools and compile the code. |
 | `{paths}` | The macros of the test modules: *Modules*. |
 
@@ -107,7 +108,7 @@ A kind gives the steps that make an artifact. my_toolchain has `program`, `libra
 
 `docs/languages.md` says which kinds each language has. A shader has 1 source, and imports its modules from the folders of `include`.
 
-A project can add its own. It needs one for a build system of others.
+A project can add its own. It needs one for a build system of others: *A build of others*.
 
 A source of C++ has no library of C++. If it includes a header of a C++ library of others, its artifact gets that library, and so does each program that links the artifact.
 Such an artifact keeps the information about its types. If its `flags` hold `-fno-rtti` and a library asks an object for its type, the link stops with a text.
@@ -149,6 +150,7 @@ A step writes only into `{out}`. A script that a step runs must be an argument o
 | `link` | Optional. The files that it links. In C#, the library of an artifact above it in the list. |
 | `archives` | Optional. The static libraries for a kind that links them apart from `link`. |
 | `inputs` | Optional. The files that another artifact makes and that the sources read: *Made files*. |
+| `commands` | The file of the compile commands, for sources of C or C++ that a build of others compiles: *A build of others*. |
 | `beside` | Optional. The files to copy beside the output. |
 | `manifest` | Optional. Texts for the steps. |
 | `folder` | Optional. The folder of the output, in `{out}`. |
@@ -164,6 +166,31 @@ A step writes only into `{out}`. A script that a step runs must be an argument o
 A flag cannot hide a fault of our own code. `check` refuses `-w`, each `-Wno-` and what turns off a sanitizer or the guard of the stack.
 It also refuses `-isystem` for a folder of the project, and a kind that leaves out the flags of its language, as `{c}`.
 The files of `third_party` and of a source are free, since we do not repair them.
+
+### A build of others
+
+A kind with no `each` runs a build tool of others. The checks on syntax trees need the flags of its compiler, to read the code as that build reads it.
+So its artifact states in `commands` a `compile_commands.json`. Most build tools can write one. For another one, the project writes a small tool that does it after the build.
+
+```toml
+[[artifact]]
+name = "sample_plugin"
+kind = "sample_build"
+sources = ["src/plugin/*.cpp", "src/plugin/*.h"]
+commands = "{build}/sample/compile_commands.json"
+```
+
+- The build must run before `check`, on each machine. If the file is not there, `check` is red and says so.
+- `cl`, `gcc`, `clang` and `zig` can be the compiler. clang reads their flags, also from a response file. A flag that it does not know is a fault.
+- A source can have more than 1 command, for example for 2 configurations. The checks read it with each of them.
+- A command can name a source of the build that includes several of ours.
+- Each source needs a command, and each header compiles alone with the flags of a source near it.
+- A header can include a file that the build made. If the header changed after the build, it is a fault until the build runs again.
+
+For that last rule, the build can write the digests of the headers beside the file, as `compile_commands.json.sha256`. It has the form of `sha256sum`: the digest, and the path from the folder of that file. A header with no digest there counts as changed.
+With no such file, the rule compares times. A checkout gives new times, and the rule then asks for a build with no need. A copy that keeps old times can hide a change.
+
+my_toolchain compiles the forced headers of such a build itself, into the folder of the build. It does this again when a flag or one of them changes.
 
 ### Made files
 

@@ -20,7 +20,7 @@ from core.arguments import arguments
 from core.locks import folder_free
 from core.report import die
 from core.settings import config_of
-from core.variables import located, this_target, variables
+from core.variables import located, target_of, variables
 
 
 
@@ -49,8 +49,7 @@ def removed(folder, kept):
 def main():
     args = arguments(everything='--all')
     config = config_of(args.root)
-    target = args.target or this_target(config['targets']) or die('no target runs here: name one')
-    values = variables(config, args, target, '')
+    values = variables(config, args, target_of(config, args), '')
     build = Path(values['build']).resolve()
     if not build.is_dir():
         return print('nothing to clean: %s is not there' % build.as_posix())

@@ -141,12 +141,13 @@ def dump_jobs(config, values, tests=False, shipped=None, language='c', rows=None
 
 
 def each(config, values, use, tests=False, ships=None, picked=None, mark=None, names=None, language='c', rows=None,
-         failed=None):
+         failed=None, given=(), key_of=None):
     root, shipped = Path(values['root']), set()
     jobs = [job for job in dump_jobs(config, values, tests, shipped, language, rows).items()
             if picked is None or picked(job[0][0], job[1][0])]
+    jobs += [((source, tuple(command)), (command, set())) for source, command in given]
     if ships is not None:
         ships += [job in shipped for job, _ in jobs]
     keys, trees = dumps(root, [(source, command) for (source, _), (command, _) in jobs], values['jobs'],
-                        Path(values['build']) / 'trees', use, mark, names, failed)
+                        Path(values['build']) / 'trees', use, mark, names, failed, key_of)
     return [(trees[key], sorted(parts)) for key, (_, (_, parts)) in zip(keys, jobs)]

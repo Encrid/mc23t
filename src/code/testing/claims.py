@@ -17,7 +17,6 @@ varied     A rule shows for each seed what its generator made. If all are
 import re
 from pathlib import Path
 
-from core.report import die, known
 from core.tool_commands import status
 from core.variables import expand, located
 from testing.cases import flipped_of
@@ -55,7 +54,6 @@ def same(path, said):
 
 def holds(claims, code, said, values):
     lines = said.split('\n')
-    known(claims, 'claims', 'a case')
     return all([code == claims.get('status', code), code != claims.get('status_not', None),
                 all(expand(line, values) in lines for line in claims.get('line', [])),
                 all(near_lines(claim, lines, values) for claim in claims.get('near', [])),
@@ -77,17 +75,11 @@ def claims_hold(claims, code, answer, values):
 
 REFUSED = (r'^Traceback \(most recent call last\):|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:'
            r'|Assertion failed:|Assertion .+ failed\.')
-REFUSAL = '[test] refusal is a regular expression that matches a line of output that names a refusal'
 
 
 def refusal_of(config):
     found = config['test'].get('refusal', '')
-    if not isinstance(found, str):
-        die(REFUSAL)
-    try:
-        return re.compile('%s|(?:%s)' % (REFUSED, found) if found else REFUSED)
-    except re.error:
-        return die(REFUSAL)
+    return re.compile('%s|(?:%s)' % (REFUSED, found) if found else REFUSED)
 
 
 def named_of(claims, values):
@@ -154,7 +146,7 @@ def crashed_unstated(claim, code, said):
 
 def end_claimed(claims, code):
     asked = {key: claims[key] for key in ('status', 'status_not') if key in claims}
-    return bool(asked) and holds(asked, [], code, '', {})
+    return bool(asked) and holds(asked, code, '', {})
 
 
 def no_result(claims, code, reached, rows, order):

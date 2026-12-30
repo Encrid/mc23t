@@ -15,8 +15,9 @@ kinds_of     A kind of the tools has 1 form for each language, as program.c. A
 no_exception Stops if a table states an exception. No check reads one, so it
             would look as if the fault was excused.
 part_of     The part whose folder holds the path. The longest folder wins.
-no_unread   Stops at a table or a key that no tool reads. A wrong name would
-            else turn a check off with no word.
+no_unread   Stops at a table or a key that no tool reads, and at a value with
+            another form. A wrong name would else turn a check off silently.
+case_tables Each file of cases with its table.
 WORDS       git ignores each file with the end LOCAL. This one is read with the
             others, and can only refuse more words.
 tables      Gives the table of the project, then the same table of each file
@@ -30,23 +31,16 @@ import functools
 import re
 import tomllib
 
+from core.files import files, own_places, toml_of
 from core.folders import SOURCE, store_folder
-from core.report import die, known
+from core.forms import SETTINGS, TEXTS, WHOLE, fault, known
+from core.report import die
 from core.variables import located
 
 LOCAL = '.local.toml'
 WORDS = 'words.local.toml'
 OWN = 'own'
 DEFAULTS = SOURCE / 'toolchain.toml'
-FREE = ('variables', 'debug', 'targets', 'kinds', 'tools', 'parts', 'module', 'compose', OWN)
-LISTS = ('artifact', 'modules', 'source')
-KEYS = {'toolchain': ('repository', 'commit'), 'project': ('name', 'license', 'notice', 'targets'),
-        'check': ('layers', 'refuse', 'retired', 'tags', 'more', 'ignore'),
-        'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'uses', 'refusal',
-                 'tables', 'no_reason', 'no_inputs'),
-        'fail': ('calls', 'with'), 'leaks': ('memory', 'pairs', 'kinds', 'with', 'disposables'),
-        'branch_coverage': ('cuts',),
-        'package': ('include', 'link', 'proof'), 'ci': ('packages',), 'build': ('staged', 'job_memory')}
 EXCEPTION = re.compile(r'^[^#\n]*\bexception\b', re.M)
 
 
@@ -74,18 +68,20 @@ def tools_table():
 def config_of(root, every=False):
     whole, whence = {}, {}
     own = root / '.toolchain' / 'project.toml'
+    if not own.is_file() and not every:
+        die('%s is no project: it has no file .toolchain/project.toml' % root.as_posix())
     matched = [('toolchain.toml', DEFAULTS)] + [('project.toml', own)] * own.is_file()
     where = root / '.toolchain' / 'config'
     matched += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))
                 if path.name == WORDS or not path.name.endswith(LOCAL)]
     for name, path in matched:
-        text = path.read_text(encoding='utf-8')
-        more = tomllib.loads(text)
-        no_exception(more, name if path == DEFAULTS else '.toolchain/' + name, text)
-        merged(whole, more, name, whence)
+        name = name if path == DEFAULTS else '.toolchain/' + name
+        more, text = toml_of(path, name)
+        no_exception(more, name, text)
         if path != DEFAULTS:
             no_unread(more, name)
-    if own.is_file() and not every:
+        merged(whole, more, name, whence)
+    if not every:
         whole['targets'] = targets_of(whole)
     whole['kinds'], whole['test'] = kinds_of(whole['kinds']), whole.get('test', {})
     return whole
@@ -111,18 +107,27 @@ def no_exception(table, name, text, above=''):
 
 
 def no_unread(more, name):
-    taken = {**KEYS, **{one: row['settings'] for one, row in tools_table()['languages'].items() if 'settings' in row}}
+    own = {one: row['settings'] for one, row in tools_table()['languages'].items() if 'settings' in row}
     for table, value in more.items():
-        if table in LISTS or table in FREE:
-            continue
-        if table not in taken:
-            die('.toolchain/%s: my_toolchain takes no table [%s] from a project. A tool of the project reads [%s.%s]'
+        if table not in {**SETTINGS, **WHOLE, **own}:
+            die('%s: my_toolchain takes no table [%s] from a project. A tool of the project reads [%s.%s]'
                 % (name, table, OWN, table))
-        unread = sorted(set(value) - set(taken[table]))
-        if unread:
-            die('.toolchain/%s: nothing reads %s of [%s]' % (name, ' '.join(unread), table))
+        found = fault(value, dict.fromkeys(own[table], TEXTS) if table in own else WHOLE.get(table, table),
+                      '%s: [%s]' % (name, table))
+        if found:
+            die(found)
     if name.endswith(LOCAL) and (set(more) != {'check'} or set(more['check']) != {'retired'}):
-        die('.toolchain/%s: it states only [check.retired], the words that no file of this machine can have' % name)
+        die('%s: it states only [check.retired], the words that no file of this machine can have' % name)
+
+
+def case_tables(root, config):
+    found, folder = [], config['test'].get('cases', 'tests/cases')
+    if not (root / folder).resolve().is_relative_to(root.resolve()):
+        die('[test] cases names %s, which is outside the project' % folder)
+    own_places(root, [folder + '/**/*.toml'])
+    for path in files(root, [folder + '/**/*.toml']):
+        found.append((path, known(toml_of(root / path, path)[0], 'file of cases', path)))
+    return found
 
 
 def targets_of(whole):
@@ -154,12 +159,11 @@ def tables(config, values, name):
         path = located(one, values)
         if not path.is_file():
             die('[%s] with: %s is not there' % (name, path.as_posix()))
-        text = path.read_text(encoding='utf-8')
-        more = tomllib.loads(text)
+        more, text = toml_of(path, path.as_posix())
         no_exception(more, path.as_posix(), text)
         if name not in more:
             die('[%s] with: %s has no table [%s]' % (name, path.as_posix(), name))
-        found.append(more[name])
+        found.append(known(more[name], name, path.as_posix() + ': [%s]' % name))
     return found
 
 

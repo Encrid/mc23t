@@ -18,7 +18,6 @@ of_cases     code of a case file, and the files that a case takes. A name with
              a variable is known only in the run, which stops if it is wrong.
 """
 import re
-import tomllib
 from pathlib import Path
 
 from building.build_setup import ready
@@ -30,7 +29,7 @@ from core.files import files
 from core.languages import LANGUAGES, language_module
 from core.other_builds import globbed
 from core.report import report
-from core.settings import tables
+from core.settings import case_tables, tables
 from core.variables import expanded
 
 WORD = re.compile(r'\w+')
@@ -92,8 +91,7 @@ def calls_named(config, values):
 
 def of_cases(config, root):
     made = {artifact['name'] for artifact in artifacts(config)}
-    for path in files(root, [config['test'].get('cases', 'tests/cases') + '/**/*.toml']):
-        table = tomllib.loads((root / path).read_text(encoding='utf-8'))
+    for path, table in case_tables(root, config):
         yield path + ': code', table.get('code') or []
         for case in table.get('case', []):
             for use in (case, case.get('false', {}) if isinstance(case.get('false'), dict) else {}):

@@ -11,14 +11,13 @@ faulted        A list of faults is 1 case for each fault. Else 1 fault that the
                claims miss could hide behind another one that they find.
 read_cases     Reads each fault, also when the run needs only the first one.
 """
-import tomllib
 from pathlib import Path
 
 from building.build_setup import ready
 from core.arguments import arguments
-from core.files import files, own_places
 from core.languages import HEADERS, LANGUAGES, lacking, language_named
-from core.report import die, known, report
+from core.report import die, report
+from core.settings import case_tables
 from core.variables import expand
 from instrumenting import call_results, failing_calls
 from testing import process_signals
@@ -35,23 +34,17 @@ def expanded_hold(hold, values):
 
 
 def hold_checked(hold, name, path, calls, values):
-    if not isinstance(hold, dict) or set(hold) != {'file', 'call', 'at', 'until', 'times'}:
-        die('%s: the case %s states hold, and a hold has exactly the keys file, call, at, until and times' % (path,
-                                                                                                              name))
     hold, root = expanded_hold(hold, values), Path(values['root'])
     for key in ('call', 'until'):
         if hold[key] not in calls:
             die('%s: the case %s holds at %s %s, and [fail.calls] does not list it'
                 % (path, name, key, hold[key]))
-    language = language_named(hold['file']) if isinstance(hold['file'], str) else None
+    language = language_named(hold['file'])
     if not language or hold['file'].endswith(HEADERS) or ' ' in hold['file'] or not (root / hold['file']).is_file():
         die('%s: the case %s holds in %s, and the file of a hold is a source of the project' % (path, name,
                                                                                                 hold['file']))
     if set(LANGUAGES[language]['lacks']) & {'hold', 'changed_copy'}:
         die('%s: %s: %s' % (path, lacking(language, 'hold'), name))
-    for key in ('at', 'times'):
-        if not (isinstance(hold[key], int) and not isinstance(hold[key], bool) and hold[key] >= 1):
-            die('%s: the case %s states the hold %s %s, and it is a count of 1 or more' % (path, name, key, hold[key]))
 
 
 def made_false(case):
@@ -64,8 +57,7 @@ def made_false(case):
 
 def seeds_checked(case, path):
     seeds = case['seeds']
-    if not (isinstance(seeds, list) and seeds and all(isinstance(one, int) and not isinstance(one, bool)
-                                                       and 0 <= one < TOP for one in seeds)):
+    if not seeds or not all(0 <= one < TOP for one in seeds):
         die('%s: the case %s states seeds, and seeds is a list of 1 or more whole numbers from 0 to 2^63 - 1'
             % (path, case['name']))
     if '{seeds}' not in str(case.get('run')):
@@ -83,11 +75,7 @@ def rowed(case, path):
     if not case['rows']:
         die('%s: the table %s has no row' % (path, case['name']))
     for row in case['rows']:
-        known(row, 'row', path)
-        missing = [key for key in ('name', 'in', 'claims', 'false') if key not in row]
-        if missing:
-            die('%s: a row of the table %s has no key %s' % (path, case['name'], missing[0]))
-        if not known(row['claims'], 'claim of a row', path):
+        if not row['claims']:
             die('%s: the row %s claims nothing' % (path, row['name']))
         near_checked(row['claims'], '%s: the row %s' % (path, row['name']))
 
@@ -109,31 +97,14 @@ def ruled(path, cases):
                 % (path, len(names), call, names[0]))
 
 
-def refusals_checked(case, path):
-    uses = [case, case.get('false', {}), case.get('helper', {})] + case.get('rows', [])
-    texts = [text for use in uses for claims in (use, use.get('claims', {})) for text in claims.get('refused', [])]
-    if not all(isinstance(text, str) and text.strip() for text in texts):
-        die('%s: the case %s has a refused text that is empty, and an empty text names each line'
-            % (path, case['name']))
-
-
 def case_checked(case, path, config):
-    known(case, 'case', path)
-    known(case.get('false', {}), 'false', path)
-    known(case.get('helper', {}), 'helper', path)
     for use in (case, case.get('false', {})):
-        known(use.get('helper', {}).get('claims', {}), 'claim of a helper', path)
         near_checked(use.get('helper', {}).get('claims', {}), '%s: the helper of %s' % (path, case['name']))
     near_checked(case.get('claims', {}), '%s: the case %s' % (path, case['name']))
     process_signals.allowed(case, path)
     process_signals.allowed(made_false(case), path)
     if not case.get('claims'):
         die('%s: the case %s claims nothing' % (path, case['name']))
-    for key in ('alone', 'apart'):
-        if not isinstance(case.get(key, False), bool):
-            die('%s: the case %s states %s %r, and it must be true or false' % (path, case['name'], key, case[key]))
-    if not isinstance(case.get('false', {}).get('crash', False), bool):
-        die('%s: the false variant of the case %s states crash, and it must be true or false' % (path, case['name']))
     if 'apart' in case and 'rows' not in case:
         die('%s: the case %s states apart, and it has no rows' % (path, case['name']))
     if 'rows' in case:
@@ -142,7 +113,6 @@ def case_checked(case, path, config):
         die('%s: the case %s has no false variant' % (path, case['name']))
     if 'seeds' in case:
         seeds_checked(case, path)
-    refusals_checked(case, path)
     if case.get('process', PROCESS[0]) not in PROCESS:
         die('%s: the case %s states the process %s, and a process is %s'
             % (path, case['name'], case['process'], ', '.join(PROCESS)))
@@ -169,18 +139,16 @@ def case_needs_checked(case, path, calls, values, systems):
     for hold in (case.get('hold'), case.get('false', {}).get('hold')):
         if hold is not None:
             hold_checked(hold, case['name'], path, calls, values)
-    if not isinstance(case.get('needs', []), list) or set(case.get('needs', [])) - set(NEEDS):
+    if set(case.get('needs', [])) - set(NEEDS):
         die('%s: the case %s states needs %s, and each need is %s'
             % (path, case['name'], case.get('needs'), ', '.join(NEEDS)))
-    if 'systems' in case and not (isinstance(case['systems'], list) and case['systems']
-                                  and all(system in systems for system in case['systems'])):
+    if 'systems' in case and not (case['systems'] and set(case['systems']) <= systems):
         die('%s: the case %s states systems %s, and each must be the system of a target: %s'
             % (path, case['name'], case['systems'], ' '.join(sorted(systems))))
 
 
 def faults_checked(faults, name, path):
-    good = [one for one in faults if isinstance(one, dict) and isinstance(one.get('name'), str) and len(one) > 1]
-    if not faults or len({one['name'] for one in good}) < len(faults):
+    if not faults or len({one['name'] for one in faults if len(one) > 1}) < len(faults):
         die('%s: the case %s states a list of faults, and each fault is a table with a name of its own and a change'
             % (path, name))
 
@@ -198,7 +166,7 @@ def row_faulted(row, path):
     inputs = row.get('false')
     if not isinstance(inputs, list):
         return [row]
-    if not inputs or not all(isinstance(one, str) for one in inputs) or len(set(inputs)) < len(inputs):
+    if not inputs or len(set(inputs)) < len(inputs):
         die('%s: the row %s states a list of faults, and each fault is an input of its own' % (path, row.get('name')))
     return [dict(row, name='%s, by the fault %s' % (row.get('name'), one), false=one) for one in inputs]
 
@@ -219,12 +187,8 @@ def first_fault(case, faults):
 def read_cases(config, values, folder, broken=False):
     root, found, calls = Path(values['root']), [], failing_calls.failing_calls(config, values)
     systems = {target.get('system') for target in config['targets'].values()}
-    own_places(root, [folder + '/**/*.toml'])
-    for path in files(root, [folder + '/**/*.toml']):
-        try:
-            cases = tomllib.loads((root / path).read_text(encoding='utf-8')).get('case', [])
-        except tomllib.TOMLDecodeError as error:
-            die('%s: the case file is not TOML: %s' % (path, error))
+    for path, table in case_tables(root, config):
+        cases = table.get('case', [])
         every = [each_fault(case, path) for case in cases]
         for case in (case for faults in every for case in faults):
             case_checked(case, path, config)

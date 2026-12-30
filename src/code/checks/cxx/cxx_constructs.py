@@ -136,7 +136,7 @@ def main():
     config, values = ready(args)
     root, texts = Path(values['root']), {}
     code = code_of(args, config, values, {'c': lambda top, path, tree: defined(top, tree), 'cxx': found_in})
-    trees = code.found['cxx']
+    trees, paths = code.found['cxx'], sorted(code.files['cxx'])
     nodes, edges = graph_of([functions for _, functions, *_ in trees] + code.found['c'])
     demanded = marked_types(root, paths)[1] | {DERIVED}
     placed = [(path, at, 'X1', 'the construct %s is not in the list of the guide' % kind)
@@ -145,4 +145,4 @@ def main():
     placed += library_headers(config, values, paths)
     found = {(path, line_of(root, path, at, texts), rule, what) for path, at, rule, what in placed}
     found |= {fault[:4] for fault in faults(root, nodes, edges) if fault[0] in paths}
-    return report(['%s:%d: %s %s' % fault for fault in sorted(found)] + code.said(), len(code.seen & set(paths)))
+    return report(['%s:%d: %s %s' % fault for fault in sorted(found)] + code.said(), len(code.seen & code.files['cxx']))

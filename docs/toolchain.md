@@ -40,6 +40,8 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `--llvm` | Gets LLVM too. For `fetch`. |
 | `--tests` | Also gets the driver that runs the shaders of the cases, if the project has shaders. For `fetch`. |
 | `--commits <range>` | Checks the messages of these commits. For `check`. |
+| `--only <check>` | Runs only the named check. It can come more than 1 time. For `check`. |
+| `--leave <file>` | Leaves 1 file out of the deliverable, so a case can prove that its loss is noticed. For `build` and `pack`. |
 | `--remote` | Checks the settings on GitHub. For `check`. |
 
 These options are for `test`:
@@ -55,6 +57,7 @@ These options are for `test`:
 | `--seeds <n>` | Adds new seeds to the rules. |
 | `--rounds <n>`, `--copies <n>`, `--workers <n>` | How often and how many at the same time. |
 | `--build` | Builds all that the tests need, and runs no case. With `-k` or `--group`, it builds what those cases need. |
+| `--unmeasured` | Lets `--branches` and `--leaks` pass if the groups measure no file. `check` prints it for a change of documents alone. |
 
 ## The outputs
 
@@ -111,7 +114,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `document_links`, `documented_names` | That each name in a document is there, and each public name has a document. |
 | `simplified_english`, `repeated_text`, `pseudo_code`, `file_headers` | The text of the documents and the headers. |
 | `forbidden_text`, `machine_paths`, `license` | What no file can hold, and what each file must hold. |
-| `code_in_trees` | The C and the C++ code: that a compile reads each file, and that each header compiles alone. |
+| `code_in_trees` | The C and the C++ code: that a compile reads each file and each branch of `#if`, and that each header compiles alone. |
 | `style`, `call_graph`, `clang_tidy` | The C code. |
 | `data_rows`, `data_loops`, `data_memory` | The code of C and C++ together: the tables, the loops over them and the memory, as the section on the data of `code.md` says. |
 | `csharp_style` | The C# code: the rules D, S1, L1 and AV2310, the section on the data of `code.md`, and recursion. |

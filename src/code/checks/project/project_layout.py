@@ -13,19 +13,18 @@ misnamed   A language can have its names in PascalCase: text_rules says so. If
            each compiled language of the project has them, so have the
            folders in src, also those of other files. Else each folder is in
            snake_case.
-unparsed   A case file that is no TOML tests nothing.
+main       Reads the case files too: one that is no TOML tests nothing.
 """
 import re
-import tomllib
 
 from building.project_parts import check_parts
 from core.arguments import arguments
-from core.file_classes import OTHERS, TEST, classes, languages_in, taken
-from core.files import document, own_places
+from core.file_classes import OTHERS, TEST, classes, languages_in
+from core.files import document
 from core.languages import LANGUAGES, language_module
 from core.other_builds import other_builds
-from core.report import die, report
-from core.settings import config_of
+from core.report import report
+from core.settings import case_tables, config_of
 
 NEEDED = ('.gitattributes', '.gitignore', 'project.py', '.toolchain/project.toml', 'readme.md', 'license')
 FLOWS = ('ci', 'release', 'warm', 'pull_request')
@@ -37,7 +36,6 @@ SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
 PASCAL = re.compile(r'[A-Z][A-Za-z0-9]*')
 DOTTED = ('.github', '.gitattributes', '.gitignore', '.toolchain')
 LOCAL = '.local.toml'
-PLACE = re.compile(r' \(at line (\d+), column \d+\)$')
 
 
 def own(root, paths):
@@ -95,30 +93,8 @@ def faults(root, paths):
     return found
 
 
-def case_files(root, settings):
-    folder = settings['test'].get('cases', 'tests/cases')
-    where = (root / folder).resolve()
-    if not where.is_relative_to(root.resolve()):
-        die('[test] cases names %s, which is outside the project' % folder)
-    prefix = where.relative_to(root.resolve()).as_posix() + '/'
-    own_places(root, [prefix + '**/*.toml'])
-    return sorted(path for path in taken(root, (TEST,)) if path.endswith('.toml') and path.startswith(prefix))
-
-
-def unparsed(text):
-    try:
-        tomllib.loads(text)
-    except tomllib.TOMLDecodeError as error:
-        place = PLACE.search(str(error))
-        line = getattr(error, 'lineno', None) or (int(place.group(1)) if place else 1)
-        return [(line, 'the case file is not TOML: %s' % PLACE.sub('', str(error)))]
-    return []
-
-
 def main():
     root = arguments().root
     paths = [path for path, (one, _) in classes(root).items() if one not in (TEST, OTHERS)]
-    cases = case_files(root, config_of(root))
-    broken = ['%s:%d: %s' % (path, n, what) for path in cases
-              for n, what in unparsed((root / path).read_text(encoding='utf-8', errors='replace'))]
-    report(sorted(faults(root, set(paths))) + broken, len(paths) + len(cases))
+    cases = case_tables(root, config_of(root))
+    report(sorted(faults(root, set(paths))), len(paths) + len(cases))

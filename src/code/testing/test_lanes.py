@@ -85,8 +85,6 @@ def uses_of(config, values, running):
     table = config['test'].get('uses', {})
     if not table:
         return {}
-    if not isinstance(table, dict):
-        die('[test] uses: write a table of the uses')
     root = Path(values['root'])
     paths = files(root, [top + '**/*' for top in affected_tests.CODE + affected_tests.BUILT])
     paths += files(root, list(affected_tests.FILES))
@@ -95,9 +93,7 @@ def uses_of(config, values, running):
     for name, patterns in sorted(table.items()):
         if not USE.fullmatch(name):
             die('[test] uses: %s is not a name of letters, digits, _ and -' % name)
-        patterns = patterns.get('files') if isinstance(patterns, dict) else patterns
-        if not (isinstance(patterns, list) and all(isinstance(pattern, str) for pattern in patterns)):
-            die('[test] uses: %s is a list of patterns' % name)
+        patterns = patterns['files'] if isinstance(patterns, dict) else patterns
         if not patterns:
             die('[test] uses: %s has no pattern' % name)
         for pattern in patterns:
@@ -112,15 +108,7 @@ def uses_of(config, values, running):
 
 
 def slots_of(config):
-    found = {}
-    for name, use in config['test'].get('uses', {}).items():
-        if not isinstance(use, dict):
-            continue
-        count = use.get('slots')
-        if set(use) != {'files', 'slots'} or isinstance(count, bool) or not isinstance(count, int) or count < 1:
-            die('[test] uses: %s has the keys files and slots, and slots is a count of 1 or more' % name)
-        found[name] = count
-    return found
+    return {name: use['slots'] for name, use in config['test'].get('uses', {}).items() if isinstance(use, dict)}
 
 
 @contextlib.contextmanager

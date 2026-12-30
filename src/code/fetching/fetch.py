@@ -15,11 +15,11 @@ from pathlib import Path
 
 from core.arguments import arguments
 from core.file_classes import languages_in
-from core.files import sha256
+from core.files import sha256, write_whole
 from core.languages import LANGUAGES, language_module
-from core.report import die, known
+from core.report import die
 from core.settings import config_of
-from core.variables import expand, located, this_target, variables
+from core.variables import expand, located, target_of, this_target, variables
 from fetching.patches import patched
 from fetching.pins import fetch_pin
 from fetching.unpack import fetched
@@ -35,7 +35,6 @@ def language_values(config, values):
 
 def sources(config, values, fetching):
     for source in config.get('source', []):
-        known(source, 'source', 'a source')
         into, patches = located(source['into'], values), [located(p, values) for p in source.get('patches', [])]
         tree, stamp = into / expand(source.get('top', ''), values), expand(source['sha256'], values)
         values[source['name']] = tree.as_posix()
@@ -51,13 +50,14 @@ def sources(config, values, fetching):
             die('%s: the archive has no folder %s' % (source['name'], expand(source['top'], values)))
         for patch in patches:
             patched(tree, patch)
-        (into / 'fetched.txt').write_text(stamp, encoding='utf-8')
+        write_whole(into / 'fetched.txt', stamp)
 
 
 def main():
     args = arguments(toolchain='--toolchain', llvm='--llvm', tests='--tests')
     config = config_of(args.root, args.toolchain)
     home = this_target(config['targets']) or die('fetch runs on a machine of a target')
+    target = target_of(config, args)
     if args.llvm:
         print(fetch_pin(config, 'llvm', home).as_posix())
     zig = fetch_pin(config, 'zig', home).as_posix()
@@ -68,8 +68,5 @@ def main():
             fetch_pin(config, name, home)
     for one in config['targets'] if args.llvm else []:
         sources(config, variables(config, args, one, zig), True)
-    target = args.target or home
-    if target not in config['targets']:
-        die('no target %s; the targets: %s' % (target, ' '.join(config['targets'])))
     values = variables(config, args, target, zig)
     sources(config, values, True)

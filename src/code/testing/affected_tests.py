@@ -26,7 +26,7 @@ from core.arguments import arguments
 from core.files import files, own_places
 from core.git import base, repository
 from core.report import die
-from core.settings import config_of, part_of
+from core.settings import case_tables, config_of, part_of
 
 TOPS = ('src/', 'include/', 'tests/')
 CONFIG = '.toolchain/config/'
@@ -109,13 +109,7 @@ def calling(root, names):
 
 def groups(settings, root):
     found = []
-    for path in sorted(folder_of(settings, root).rglob('*.toml')):
-        file, table = path.relative_to(root).as_posix(), tomllib.loads(path.read_text(encoding='utf-8'))
-        code, whole = table.get('code'), table.get('whole', False)
-        if code is not None and not (isinstance(code, list) and all(isinstance(item, str) for item in code)):
-            die('%s: code is a list of patterns' % file)
-        if not isinstance(whole, bool):
-            die('%s: whole is true or false' % file)
+    for file, table in case_tables(root, settings):
         if table.get('case'):
             found.append(group_of(settings, root, file, table))
     return found

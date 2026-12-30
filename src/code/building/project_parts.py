@@ -15,8 +15,9 @@ viewed          The configuration of 1 part as the configuration of a project,
 """
 import graphlib
 
+from core.forms import known
 from core.languages import language_named, title_of
-from core.report import die, known
+from core.report import die
 
 
 def artifacts(config):
@@ -24,7 +25,7 @@ def artifacts(config):
     for row in [dict(defaults, **module) for module in config.get('modules', [])] + config.get('artifact', []):
         found += [row] + [dict(row, **variant) for variant in row.get('variants', [])]
     for row in found:
-        known(row, 'artifact', row.get('name', 'an artifact with no name'))
+        known(row, 'artifact', '[[artifact]]')
         if row.get('target', next(iter(config['targets']))) not in config['targets']:
             die('%s: no target %s; the targets: %s' % (row['name'], row['target'], ' '.join(config['targets'])))
     rank, found = ranked(config), [dict(artifact, kind=formed(config['kinds'], artifact)) for artifact in found]
@@ -32,7 +33,7 @@ def artifacts(config):
 
 
 def formed(kinds, artifact):
-    name, kind = artifact['name'], artifact.get('kind') or die('%s states no kind' % artifact['name'])
+    name, kind = artifact['name'], artifact['kind']
     if kind in kinds:
         return kind
     if not any(form.startswith(kind + '.') for form in kinds):
@@ -62,11 +63,7 @@ def part_table(config, part):
     for name in [part] + parts.get(part, {}).get('uses', []):
         if name not in parts:
             die('no part %s; the parts: %s' % (name, ' '.join(parts)))
-    table = known(parts[part], 'part', '[parts.%s]' % part)
-    missing = [key for key in ('name', 'folder', 'uses', 'third_party') if key not in table]
-    if missing:
-        die('[parts.%s] states no %s' % (part, missing[0]))
-    return table
+    return parts[part]
 
 
 def check_parts(config):
@@ -74,8 +71,7 @@ def check_parts(config):
     for part in parts:
         part_table(config, part)
     tables = [(artifact['name'], artifact) for artifact in artifacts(config)]
-    tables += [('[compose.%s]' % name, table) for name, table in config.get('compose', {}).items()
-               if isinstance(table, dict)]
+    tables += [('[compose.%s]' % name, table) for name, table in config.get('compose', {}).items()]
     for name, table in tables:
         if parts and 'part' not in table:
             die('%s states no part, and the project has parts' % name)
@@ -98,7 +94,7 @@ def parts_config(config, parts):
                 artifact=[dict(artifact,
                                variants=[]) for artifact in artifacts(config) if artifact.get('part') in parts],
                 compose={name: table for name, table in config.get('compose', {}).items()
-                         if isinstance(table, dict) and table.get('part') in parts})
+                         if table.get('part') in parts})
 
 
 def viewed(config, part):

@@ -28,7 +28,7 @@ import tempfile
 from pathlib import Path
 
 from core import locks
-from core.files import files, sha256
+from core.files import files, sha256, write_whole
 from core.folders import SOURCE
 from core.report import die
 from core.variables import expanded
@@ -111,9 +111,7 @@ def kept_answer(config, values, request, jobs):
     with locks.uses_locked(['csharp.' + path.stem[-2:]], 'the code of C#', folder / 'locks'):
         if not path.is_file():
             answer = json.dumps(ask_csharp(config, values, dict(request, jobs=jobs)))
-            part = path.with_suffix('.part')
-            part.write_text(answer, encoding='utf-8')
-            part.replace(path)
+            write_whole(path, answer)
             for old in sorted(folder.glob('*.json'), key=lambda one: one.stat().st_mtime_ns)[:-KEPT]:
                 old.unlink(missing_ok=True)
         return json.loads(path.read_text(encoding='utf-8'))

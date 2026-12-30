@@ -12,6 +12,7 @@ prove               Builds a program with only the package, in a folder with
 composed            Copies the outputs, the headers, the assets and the
                     licenses into dist. A folder of third_party with no
                     license stops it.
+NO_DATE             The same files give the same zip at any time.
 join                Puts the zips of the targets of a part into 1 zip.
 """
 import shutil
@@ -25,7 +26,9 @@ from core.files import LICENSE, files
 from core.report import die
 from core.settings import config_of, project_name
 from core.tool_commands import run
-from core.variables import expand, expanded, located, this_target, variables
+from core.variables import expand, expanded, located, target_of, this_target, variables
+
+NO_DATE = (1980, 1, 1, 0, 0, 0)
 
 
 def leaked(values, kit):
@@ -44,7 +47,9 @@ def packed(config, values, kit):
     zipped = Path(values['build']) / ('%s-%s.zip' % (project_name(config), values['target']))
     with zipfile.ZipFile(zipped, 'w', zipfile.ZIP_DEFLATED) as packing:
         for name in kit:
-            packing.write(dist / name, name)
+            member = zipfile.ZipInfo(name, NO_DATE)
+            member.external_attr = (dist / name).stat().st_mode << 16
+            packing.writestr(member, (dist / name).read_bytes(), zipfile.ZIP_DEFLATED)
     print(zipped.as_posix())
     print('\n'.join(kit))
 
@@ -92,8 +97,6 @@ def composed(config, values, leave):
         for path in [Path(mine['output'])] + [root / file for file in expanded(artifact.get('beside', []), mine)]:
             kit[path.name] = path
     for table in config.get('compose', {}).values():
-        if not isinstance(table, dict):
-            continue
         start, into = located(table.get('from', ''), values), expand(table.get('into', ''), values)
         for name in files(start, table.get('headers', [])):
             kit[(Path(into) / name).as_posix()] = start / name
@@ -119,8 +122,7 @@ def composed(config, values, leave):
 
 def join(args):
     config = config_of(args.root)
-    target = args.target or this_target(config['targets']) or die('no target runs here: name one')
-    builder = Path(variables(config, args, target, '')['build'])
+    builder = Path(variables(config, args, target_of(config, args), '')['build'])
     for part in args.part or []:
         name = part_table(config, part)['name']
         zips = {each: builder / ('%s-%s.zip' % (name, each)) for each in config['targets']}
@@ -132,7 +134,7 @@ def join(args):
             for each, zipped in zips.items():
                 with zipfile.ZipFile(zipped) as packing:
                     for member in packing.infolist():
-                        copy = zipfile.ZipInfo('%s/%s' % (each, member.filename), member.date_time)
+                        copy = zipfile.ZipInfo('%s/%s' % (each, member.filename), NO_DATE)
                         copy.external_attr = member.external_attr
                         joining.writestr(copy, packing.read(member), zipfile.ZIP_DEFLATED)
         print(archive.as_posix())

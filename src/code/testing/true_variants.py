@@ -19,7 +19,7 @@ import os
 import threading
 from pathlib import Path
 
-from core.files import files
+from core.files import files, write_whole
 from testing.cases import run_of
 
 FILE = 'passed.json'
@@ -81,6 +81,4 @@ class TrueVariants:
         return self.failed.get(key)
 
     def stored(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps({'stamp': self.stamp, 'passed': sorted(self.passed)}, indent=1),
-                             encoding='utf-8', newline='\n')
+        write_whole(self.path, json.dumps({'stamp': self.stamp, 'passed': sorted(self.passed)}, indent=1))

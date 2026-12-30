@@ -53,6 +53,15 @@ Each loop has an end that the reader can see, for example a constant, a paramete
 Reason: the depth of the stack then has a limit that a tool can find.
 Source: rules 1 and 2 of https://spinroot.com/gerard/pdf/P10.pdf.
 
+## The branches of a build
+
+Each file of code, and each branch of `#if` that holds code, has a build that compiles it. It can be the build of only 1 target or of only 1 configuration.
+A branch that only stops the compile, as with `#error`, holds no code.
+Remove a branch that no build takes.
+
+Reason: the checks read what a build compiles. No check and no test sees the rest, so its faults stay hidden.
+`code_in_trees` finds such code in C and C++.
+
 ## Assertions
 
 An assertion examines a condition that is always true in correct code, for example a parameter or a result. It changes nothing.

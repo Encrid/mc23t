@@ -13,7 +13,7 @@
 	             forms take one with no `new` in the text.
 	IsGiven      A function of others gives a block. A function whose result has
 	             the type of an item gives an item that exists. A function that
-	             gives its own object back takes none.
+	             gives its own buffer back takes none, but a list gives a new one.
 	IsGathered   The arguments become an array.
 	IsJoined     A text of parts. If a different type takes the parts, the code
 	             makes no text.
@@ -90,7 +90,7 @@ public static class Blocks
 		return code.GetSymbol( node ) is IMethodSymbol { MethodKind: not MethodKind.DelegateInvoke } one
 			&& !Places.IsOurs( one ) && IsBlock( one.ReturnType )
 			&& one.OriginalDefinition.ReturnType is not ITypeParameterSymbol
-			&& (one.ReturnType.SpecialType == SpecialType.System_String
+			&& (one.ReturnType.SpecialType == SpecialType.System_String || HasItems( one.ReturnType )
 				|| !SymbolEqualityComparer.Default.Equals( one.ReturnType, one.ContainingType ));
 	}
 

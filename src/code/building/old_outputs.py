@@ -16,6 +16,7 @@ from pathlib import Path
 
 from building.project_parts import artifacts
 from building.step_inputs import output_of
+from core.files import write_whole
 from core.variables import expanded
 
 
@@ -34,5 +35,4 @@ def forget_old(values, place, now, every):
     for name in set(chain(*old.values())) - set(chain(*lists.values())):
         (Path(values[place]) / name).unlink(missing_ok=True)
         print('removed %s: no artifact makes it now' % name)
-    record.parent.mkdir(parents=True, exist_ok=True)
-    record.write_text(json.dumps(lists, sort_keys=True), encoding='utf-8', newline='\n')
+    write_whole(record, json.dumps(lists, sort_keys=True))

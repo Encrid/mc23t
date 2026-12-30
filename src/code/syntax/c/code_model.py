@@ -101,7 +101,7 @@ def names_given(node, lists):
             parts.append(text[start:n])
             start = n + 1
         depth += one == '('
-    return [PARAMETER.search(one.strip()).group(1) for one in parts]
+    return [named.group(1) if named else '' for named in (PARAMETER.search(one.strip()) for one in parts)]
 
 
 def fields_of(node, names, lists, path, record, places):

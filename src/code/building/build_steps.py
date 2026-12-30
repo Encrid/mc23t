@@ -24,7 +24,7 @@ from pathlib import Path
 from building.cxx.library_forms import check_information
 from building.sanitizers import sanitized
 from building.step_inputs import leb, rooted, searched, wrote
-from core.report import die, known
+from core.report import die
 from core.tool_commands import compiler_env, run, whole_path
 from core.variables import expand, expanded, located
 
@@ -98,5 +98,5 @@ def build_one(spec, paths_of_spec):
                 inputs=searched(folders, held['kind_name']))
     check_information(mine)
     for step in kind['steps']:
-        do(known(step, 'step', held['kind_name']), mine, held['unstamped'])
+        do(step, mine, held['unstamped'])
     wrote(mine['name'], mine['output'])
