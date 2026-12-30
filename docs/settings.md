@@ -8,11 +8,11 @@ If a project needs something that no key gives, my_toolchain gets a new key, or 
 ## The files
 
 `.toolchain/project.toml` holds `[project]`, `[test]` and `[ci]`. Each other table is in a file of `.toolchain/config`, 1 file for each concern.
-The tools read all these files and `toolchain.toml` as 1 configuration.
+The tools read all these files and `src/code/toolchain.toml` as 1 configuration.
 
 - 2 files can give keys of the same table. 2 files that give the same key are a fault.
 - 2 files that give the same list, for example `[[artifact]]`, make 1 longer list.
-- No file of a project can give a key that `toolchain.toml` has.
+- No file of a project can give a key that `src/code/toolchain.toml` has.
 - An unknown table or key is a fault. Else a wrong name would have no effect, and nobody would see it.
 - No rule has an exception, so a key `exception` stops each tool. Repair the code.
 
@@ -46,7 +46,7 @@ A value can be a list. As a whole item, `"{list}"` gives each of its items. As a
 | `name` | The name of the project, for the readme, `package.txt` and the zips. |
 | `license` | The SPDX name of the license, for example `AGPL-3.0-only`. |
 | `notice` | The lines that start each file of code. `<year>` and `<holder>` stand for the year of the first version and the holder of the rights. |
-| `languages` | Optional. `["c"]` is the default. For code of C#: `docs/csharp.md`. |
+| `languages` | Optional. `["c"]` is the default. The other one is `"csharp"`. |
 | `targets` | The names of the targets. A build, a fetch and the workflows see only these. |
 
 ```toml
@@ -91,7 +91,8 @@ A source with patches and `top = "{target}"` needs `{target}` in `into` too. Els
 
 ## [kinds.\<kind\>]
 
-A kind gives the steps that make an artifact. my_toolchain has `program`, `library`, `archive` and `file`, and 2 kinds for C#. A project can add its own.
+A kind gives the steps that make an artifact. my_toolchain has `program`, `library`, `archive` and `file`. `csharp_program` and `csharp_library` give `<name>.dll`.
+A project can add its own. It needs one for an engine that compiles the game itself.
 
 | Key | Value |
 | --- | --- |
@@ -125,11 +126,11 @@ A step writes only into `{out}`. A script that a step runs must be an argument o
 | --- | --- |
 | `name` | The name. 2 artifacts cannot make 1 file, unless 2 parts ship it apart. |
 | `kind` | The kind. |
-| `sources` | The patterns of the sources. |
+| `sources` | The patterns of the sources. A file of C# that no artifact has is a fault, since no type in it is known. |
 | `include` | Optional. The folders of the headers. |
 | `defines` | Optional. The macros, with no `-D`. |
 | `flags` | Optional. More flags of the compiler and the linker: *Flags*. |
-| `link` | Optional. The files that it links. |
+| `link` | Optional. The files that it links. In C#, the library of an artifact above it in the list. |
 | `archives` | Optional. The static libraries for a kind that links them apart from `link`. |
 | `inputs` | Optional. The files that another artifact makes and that the sources read: *Made files*. |
 | `beside` | Optional. The files to copy beside the output. |
@@ -137,7 +138,7 @@ A step writes only into `{out}`. A script that a step runs must be an argument o
 | `folder` | Optional. The folder of the output, in `{out}`. |
 | `target` | Optional. Another target than the one of the build. |
 | `variants` | Optional. Copies of the artifact with a `name` and other keys. With `unstamped = true`, a variant gets no `section`. |
-| `test` | Optional. `true` for what only the tests use. The package does not hold it. |
+| `test` | Optional. `true` for what only the tests use. The package does not hold it, and the rules for the design of a game in C# do not read it. They read it if it uses an engine. |
 | `demand` | Optional. `true` for an output of the tests that takes long. A run builds it only if a chosen case names it. The same is true for each program of the tests. |
 | `path` | Optional. `true` for a module that a test loads: *Modules*. |
 | `part` | The part, in a project with parts. |
@@ -242,6 +243,29 @@ layers = [["src/core"], ["src/storage", "src/schedule"], ["src/bridge", "include
 
 2 folders of 1 level do not use each other. Each file of the code is in a level, but not the tests, the tools and the code of others.
 
+## [csharp]
+
+Only a project with an engine needs these keys.
+
+| Key | Value |
+| --- | --- |
+| `references` | The patterns of the libraries of the engine. |
+| `usings` | The namespaces that the compiler of the engine opens in each file. |
+| `outside` | The 1 folder that uses these libraries. A type that holds only numbers is free: D19. |
+| `framework` | The 1 folder of the framework, which starts the threads: D14. It is not `outside`. |
+| `rules` | The patterns of the rules that the project adds. |
+
+```toml
+[csharp]
+references = ["{build}/engine/bin/managed/Sandbox.*.dll"]
+outside = "src/Code/Platform"
+framework = "src/Code/Framework"
+rules = ["tools/rules/*.cs"]
+```
+
+An own rule is a static class in the namespace `Syntax`, with the name of its file. It has `public static void Read( SyntaxNode node, Report report )`, and calls `report.Add( rule, node, what )`.
+It can only add faults. The names of our rules, such as `D1`, are not free.
+
 ## [branch_coverage]
 
 `cuts` names the files that declare the faults that a test can turn on. A shipped build has each one as a constant.
@@ -249,13 +273,15 @@ layers = [["src/core"], ["src/storage", "src/schedule"], ["src/bridge", "include
 
 ## [leaks]
 
-`test --leaks` counts the memory of the C library. A project adds what its own functions take:
+`test --leaks` counts the memory of the C library. In C#, it counts each object with `Dispose` and each function that an event holds.
+A project adds what its own functions take:
 
 | Key | Value |
 | --- | --- |
 | `memory` | Functions that give memory for `free`. |
 | `pairs` | A function that takes a resource, and the one that gives it back. |
 | `kinds` | The same for a value that is no result: `takes` and `gives` name each function with a place. |
+| `disposables` | In C#, functions whose result needs `Dispose`. |
 | `with` | Files that give more of these keys, for example of a package. |
 
 A place is `result`, `result.<field>`, `<n>` for an argument, `*<n>` for the value behind it, or `*<n>.<field>`. The first argument is 1.
@@ -273,11 +299,11 @@ If a call can fail and leave `*<n>` as it was, the code clears that value before
 
 ## [fail]
 
-A test can make a call fail. The functions of memory are there with no setting.
+A test can make a call fail. The functions of memory are there with no setting. In C#, these are the functions of `File` that open, read or write.
 
 | Key | Value |
 | --- | --- |
-| `calls` | A function, and what it gives when it fails, as a text of C. `a0` is its first argument. |
+| `calls` | A function, and what it gives when it fails, as a text of its language. In C, `a0` is its first argument. In C#, a text that starts with `throw` makes the call throw. |
 | `with` | Files that give more `calls`. |
 
 A function that can fail in 2 ways has a table of names. A function with no result has an empty text: a test can hold it, and cannot make it fail.

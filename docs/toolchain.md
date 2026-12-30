@@ -9,7 +9,7 @@ Each tool starts with a header that says why it works as it does. Read it before
 
 | Command | Result |
 | --- | --- |
-| `fetch` | Gets zig and the sources, and writes the hook of git. |
+| `fetch` | Gets zig and the sources, and writes the hooks of git: one checks each commit message, the other runs `check` before a push. |
 | `build` | Builds each artifact, and lists the outputs in `package.txt`. |
 | `pack` | Builds, makes the zip and proves that a program can use it. |
 | `join` | Makes 1 zip of the zips of all targets of a part. |
@@ -17,7 +17,7 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `check` | Runs each check, and reads the case files as `test` does. Then it names the groups to run for the change. |
 | `clean` | Removes the outputs. It keeps what `fetch` got, and the seeds that failed. |
 | `distclean` | Removes the whole output folder. |
-| `new <folder>` | Makes a project with a license, a readme, 1 program and its case. |
+| `new <folder>` | Makes a project with a license, a readme, 1 program and its case. The program is in C, or in C# with `--language csharp`. |
 | `message <file>` | Checks the message of a commit. The hook runs it. |
 | `cla` | Reads if an author signed `cla.md`. CI runs it. |
 
@@ -31,7 +31,7 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `--target <target>` | Builds for this target. The default is this machine. |
 | `--part <part>` | Works on 1 part and what it uses. It can come more than 1 time. |
 | `--tag <tag>` | Takes the part from the tag of a release. |
-| `--debug` | Uses the values of `[debug]`: no optimization, and all debug information. |
+| `--debug` | Uses the values of `[debug]`: no optimization, and all debug information. C# also checks each sum, and defines `DEBUG`. |
 | `--out <folder>` | Puts the output there. The default is `build`. |
 | `--set <name>=<value>` | Changes a variable for this run. |
 | `--sanitize` | Builds with the pinned LLVM and its sanitizers of memory and behavior. Only for x86_64 Linux. |
@@ -92,7 +92,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 
 ## The checks
 
-`check` runs these tools. A fault of the style names its rule in `guidelines/`.
+`check` runs these tools. A fault of the style names its rule in `src/guidelines/`.
 
 | Tool | What it reads |
 | --- | --- |
@@ -102,9 +102,11 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `simplified_english`, `repeated_text`, `pseudo_code`, `file_headers` | The text of the documents and the headers. |
 | `forbidden_text`, `machine_paths`, `license` | What no file can hold, and what each file must hold. |
 | `style`, `atomics_and_extensions`, `call_graph`, `clang_tidy` | The C code. |
-| `csharp_style`, `csharp_analyzers`, `shader_comments` | The C# code: `docs/csharp.md`. |
+| `csharp_style` | The C# code: the rules D, S1, L1 and AV2310. |
+| `csharp_analyzers` | The C# code: the rules AV, CA, CS, IDE and N, with the analyzers of others. |
+| `shader_comments` | That a shader has no comment in its code. |
 | `python_style` | The tools. |
-| `layers` | That no file uses a layer above it. |
+| `layers` | The order of the layers, and that no circle of files is there. |
 | `environment_variables`, `handwritten_tests` | The tests. |
 | `compiler_flags` | That no flag hides a fault. |
 | `commit_messages`, `contributor_agreement` | The commits and the pull request. |
@@ -122,6 +124,7 @@ It writes no hook into a folder that other repositories use, and it keeps a hook
 
 Each archive has a pinned digest, so an address or a mirror cannot give other bytes. An archive of zig comes from a mirror of its community first.
 A download goes on after a stop with the bytes that it has. All worktrees of a clone share the archives.
+A project with C# gets a pinned .NET and its analyzers in the same way. No tool uses a .NET of the machine.
 
 ## CI
 

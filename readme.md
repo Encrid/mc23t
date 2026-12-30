@@ -1,6 +1,6 @@
 # my_toolchain
 
-Builds, tests and checks a project of C with 1 command each, and with nothing to install but Python.
+Builds, tests and checks a project of C or C# with 1 command each, and with nothing to install but Python.
 
 ## Security
 
@@ -25,19 +25,42 @@ python project.py pack
 | --- | --- |
 | `docs/toolchain.md` | The commands, the options and what the tools do. |
 | `docs/settings.md` | What a project states. |
-| `docs/csharp.md` | The same for code of C#. |
 | `docs/cases.md` | How to write a case of the tests. |
 
 A project never changes my_toolchain, and holds no copy of a tool: `docs/settings.md`.
 
 A tool only prints, and never sends anything. `fetch` reads the network.
 
+## Guidelines
+
+The rules that the projects share: how to decide, how to write the code and the documents, how to test, and how to contribute.
+
+| Page | Content |
+| --- | --- |
+| `src/guidelines/needs.md` | The needs that each decision meets. |
+| `src/guidelines/decisions.md` | The steps of a decision. |
+| `src/guidelines/documentation_style.md` | How to write the documents, and the header of a file. |
+| `src/guidelines/tests.md` | How to test. |
+| `src/guidelines/commits.md` | How to write a commit. |
+| `src/guidelines/pull_request.md` | How to write a pull request. |
+| `src/guidelines/code.md` | The rules for code in each language. |
+| `src/guidelines/coding_style.md` | The rules that C and C++ share. |
+| `src/guidelines/coding_style_c.md` | The rules that only C has. |
+| `src/guidelines/coding_style_cxx.md` | The rules that only C++ has. |
+| `src/guidelines/coding_style_csharp.md` | How to write C#. |
+
+A project follows these pages on the branch `main`. It links them, and does not copy them. Its readme names the pages that apply to it.
+It writes only what is its own: its needs, its targets, its layers and its limits.
+No page of a project changes a rule of a page here. If a rule is wrong, it changes here, for each project.
+
+A page tells the rule. The documents of the tools tell the command, the setting and the message.
+
 ## Contributing
 
 Report a bug or ask for a change in an issue: https://github.com/Encrid/mc23t/issues.
 Before the first pull request, sign `cla.md`: `docs/agreement.md`.
 
-`guidelines/readme.md` lists the rules for the code, the documents, the tests and the commits. The tools here check them.
+Your change follows the pages of *Guidelines*, and the tools here check them.
 
 A change of a rule and of its check is 1 commit.
 

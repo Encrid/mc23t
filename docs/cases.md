@@ -1,6 +1,6 @@
 # Cases
 
-This page tells how to write a case, the unit that `test` runs. `guidelines/tests.md` tells what gets a test.
+This page tells how to write a case, the unit that `test` runs. `src/guidelines/tests.md` tells what gets a test.
 
 A case runs a command, and claims what the command must do. `test --break` runs its false variant, and the claims must then be false.
 
@@ -69,6 +69,7 @@ A placed file of the build is a link. A case that writes into one changes the ou
 | `{out}` | The folder of the outputs. |
 | `{root}` | The folder of the project. |
 | `{exe}`, `{library}` | The extension of a program and of a shared library. |
+| `{csharp_run}` | The start of a program in C#: `run = ["{csharp_run}", "{out}/greet.dll"]`. |
 | `{port}` | A free port, a new one for each case. |
 | `{seeds}` | The file of the seeds. |
 
@@ -144,7 +145,8 @@ rows = [
 ```
 
 - Before an answer, the program writes `row <n>:`, with the number of the line from 1. After it, `row <n> done`. Then it flushes its output.
-- `testing/runtime/rows.h` does that for a program in C that takes arguments.
+- `src/code/testing/runtime/rows.h` does that for a program in C that takes arguments.
+- In C#, `return Rows.Run( words => words.Length );` does the same, with `using Toolchain;`.
 - The program ends when its input ends. An answer with no end line is no answer, so a crash cannot look like a good row.
 - `false` of a row can be a list of inputs. Each one must fail.
 - A row claims only what its answer can show. The claims of the table are for the whole run.
@@ -159,7 +161,7 @@ So `--break` gives only some rows their false input in each run. These rows must
 
 ## The reason of a row
 
-A row is a rule, or it says why a person wrote its result: `message`, `format`, `wire`, `code` or `whole`. `guidelines/tests.md`, *The outcomes*, tells each word.
+A row is a rule, or it says why a person wrote its result: `message`, `format`, `wire`, `code` or `whole`. `src/guidelines/tests.md`, *The outcomes*, tells each word.
 A row of the kind `whole` also states `catches`, the fault that no rule can see. A table can state both for all its rows.
 
 A row counts as a rule in 2 cases:
@@ -217,6 +219,8 @@ false = { fail = {} }
 
 The functions of memory can always fail. `[fail]` of `docs/settings.md` adds others. Only calls from `src` count, and not those of a test.
 A function with 2 ways to fail takes the name of 1 of them, for example `sendto:full`.
+
+In C#, a call that fails cannot follow `?.` and one more member. Divide such a line.
 Only the programs of the own part fail. `fail_parts` names other parts, for a program that links their code.
 
 ### A sweep
@@ -242,12 +246,12 @@ do {
 } while (sweep_is_refused());
 ```
 
-Each turn checks what the code does without that call, and writes a digest for `inputs`. `testing/runtime/sweep.h` gives the 2 functions.
+Each turn checks what the code does without that call, and writes a digest for `inputs`. `src/code/testing/runtime/sweep.h` gives the 2 functions.
 The artifact has `{toolchain}/testing/runtime` in `include`.
 
 ### A hold
 
-A race that shows only by chance is no test. `hold` gives 2 threads 1 order: a call waits until another call ran.
+A race that shows only by chance is no test. `hold` gives 2 threads 1 order: a call waits until another call ran. It works only in C.
 
 ```toml
 [[case]]

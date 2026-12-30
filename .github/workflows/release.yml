@@ -42,8 +42,8 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
-          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
+          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-
       - name: Fetch
         run: python project.py fetch
       - name: Check
@@ -87,8 +87,8 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
-          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
+          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-
       - name: Fetch
         run: python project.py fetch
       - name: Pack

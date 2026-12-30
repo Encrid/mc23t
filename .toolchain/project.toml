@@ -6,7 +6,7 @@ notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifie
 targets = ["x86_64-windows-gnu", "x86_64-linux-gnu"]
 
 [check]
-layers = [["core"], ["syntax"], ["building"], ["checks", "testing"], ["project.py"]]
+layers = [["src/code/core"], ["src/code/syntax"], ["src/code/fetching"], ["src/code/building"], ["src/code/instrumenting"], ["src/code/checks", "src/code/testing"], ["src/code/setup"], ["project.py"]]
 ignore = ["tests/data"]
 
 [test]

@@ -44,22 +44,22 @@ jobs:
           path: |
             build/zig-cache
             build/trees
-          key: zig-${{ hashFiles('toolchain.toml', 'building/graph.zig', 'building/runtime/**', 'testing/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('core/**', 'syntax/**', 'building/**', 'checks/**', 'testing/**') }}-${{ github.sha }}
+          key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('src/code/**') }}-${{ github.sha }}
           restore-keys: |
-            zig-${{ hashFiles('toolchain.toml', 'building/graph.zig', 'building/runtime/**', 'testing/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('core/**', 'syntax/**', 'building/**', 'checks/**', 'testing/**') }}-
-            zig-${{ hashFiles('toolchain.toml', 'building/graph.zig', 'building/runtime/**', 'testing/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-
+            zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('src/code/**') }}-
+            zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: archive
         with:
           path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
-          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
+          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-
       - name: Fetch
         run: python project.py fetch
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         if: steps.archive.outputs.cache-hit != 'true'
         with:
           path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
       - name: Build
         run: python project.py test --build --target ${{ matrix.target }}

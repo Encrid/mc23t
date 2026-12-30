@@ -1,0 +1,160 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""settings reads toolchain.toml, then the settings of the project, as 1 table.
+
+2 files never state 1 key, or the reader could not tell which one wins. Only
+tables and lists of tables grow together. The files of .toolchain/config come
+in the order of their paths.
+
+config_of   Keeps only the targets that the project names. With every, it
+            keeps each target of the tools.
+no_exception Stops if a table states an exception. No check reads one, so it
+            would look as if the fault was excused.
+part_of     The part whose folder holds the path. The longest folder wins.
+no_unread   Stops at a table or a key that no tool reads. A wrong name would
+            else turn a check off with no word.
+WORDS       git ignores each file with the end LOCAL. This one is read with the
+            others, and can only refuse more words.
+tables      Gives the table of the project, then the same table of each file
+            of its key with. Such a file comes from a released package, so
+            the names in it can never change. A file with no such table stops
+            the run, since it would count nothing.
+pinned_folder
+            Below the folder of the tools, and not of the project.
+"""
+import re
+import tomllib
+
+from core.folders import HERE, SOURCE
+from core.report import die
+from core.variables import located
+
+LOCAL = '.local.toml'
+WORDS = 'words.local.toml'
+OWN = 'own'
+DEFAULTS = SOURCE / 'toolchain.toml'
+FREE = ('variables', 'debug', 'targets', 'kinds', 'tools', 'parts', 'module', 'compose', OWN)
+LANGUAGES = ('c', 'csharp')
+LISTS = ('artifact', 'modules', 'source')
+KEYS = {'project': ('name', 'license', 'notice', 'targets', 'languages'),
+        'csharp': ('references', 'usings', 'rules', 'framework', 'outside'),
+        'check': ('layers', 'init', 'refuse', 'retired', 'tags', 'more', 'ignore'),
+        'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'slow', 'uses', 'refusal',
+                 'masks', 'tables', 'no_reason', 'no_inputs'),
+        'fail': ('calls', 'with'), 'leaks': ('memory', 'pairs', 'kinds', 'with', 'disposables'),
+        'branch_coverage': ('cuts',),
+        'package': ('include', 'link', 'proof'), 'ci': ('packages',), 'build': ('staged', 'job_memory')}
+EXCEPTION = re.compile(r'^[^#\n]*\bexception\b', re.M)
+
+
+def merged(into, more, name, whence, above=()):
+    for key, value in more.items():
+        at = above + (key,)
+        if isinstance(into.get(key), dict) and isinstance(value, dict):
+            merged(into[key], value, name, whence, at)
+        elif isinstance(into.get(key), list) and isinstance(value, list) \
+                and all(isinstance(item, dict) for item in into[key] + value):
+            into[key] = into[key] + value
+        elif key in into:
+            first = next(whence[at[:n]] for n in range(len(at), 0, -1) if at[:n] in whence)
+            die('%s states %s, and %s states it too' % (name, '.'.join(at), first))
+        else:
+            into[key], whence[at] = value, name
+    return into
+
+
+def config_of(root, every=False):
+    whole, whence = {}, {}
+    own = root / '.toolchain' / 'project.toml'
+    matched = [('toolchain.toml', DEFAULTS)] + [('project.toml', own)] * own.is_file()
+    where = root / '.toolchain' / 'config'
+    matched += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))
+                if path.name == WORDS or not path.name.endswith(LOCAL)]
+    for name, path in matched:
+        text = path.read_text(encoding='utf-8')
+        more = tomllib.loads(text)
+        no_exception(more, name if path == DEFAULTS else '.toolchain/' + name, text)
+        merged(whole, more, name, whence)
+        if path != DEFAULTS:
+            no_unread(more, name)
+    if own.is_file() and not every:
+        whole['targets'] = targets_of(whole)
+    return whole
+
+
+def no_exception(table, name, text, above=''):
+    for key, value in table.items():
+        if key == 'exception':
+            found = EXCEPTION.search(text)
+            die('%s:%d: [%s] states an exception, and no rule has one: repair the code'
+                % (name, text.count('\n', 0, found.start()) + 1 if found else 1, above[:-1]))
+        if isinstance(value, dict):
+            no_exception(value, name, text, above + key + '.')
+
+
+def no_unread(more, name):
+    for table, value in more.items():
+        if table in LISTS or table in FREE:
+            continue
+        if table not in KEYS:
+            die('.toolchain/%s: my_toolchain takes no table [%s] from a project. A tool of the project reads [%s.%s]'
+                % (name, table, OWN, table))
+        unread = sorted(set(value) - set(KEYS[table]))
+        if unread:
+            die('.toolchain/%s: nothing reads %s of [%s]' % (name, ' '.join(unread), table))
+    if name.endswith(LOCAL) and (set(more) != {'check'} or set(more['check']) != {'retired'}):
+        die('.toolchain/%s: it states only [check.retired], the words that no file of this machine can have' % name)
+
+
+def targets_of(whole):
+    names = whole.get('project', {}).get('targets')
+    if names is None:
+        die('.toolchain/project.toml: write the targets of the project in [project] targets')
+    for name in names:
+        if name not in whole['targets']:
+            die('[project] targets: %s is not a target of the toolchain' % name)
+        if names.count(name) > 1:
+            die('[project] targets: %s comes 2 times' % name)
+    return {name: row for name, row in whole['targets'].items() if name in names}
+
+
+def in_part(path, folder):
+    return path == folder or path.startswith(folder + '/')
+
+
+def part_of(config, path):
+    found = [(len(table['folder']), part) for part, table in config.get('parts', {}).items()
+             if in_part(path, table['folder'])]
+    return max(found)[1] if found else None
+
+
+def tables(config, values, name):
+    own = config.get(name, {})
+    found = [own]
+    for one in own.get('with', []):
+        path = located(one, values)
+        if not path.is_file():
+            die('[%s] with: %s is not there' % (name, path.as_posix()))
+        text = path.read_text(encoding='utf-8')
+        more = tomllib.loads(text)
+        no_exception(more, path.as_posix(), text)
+        if name not in more:
+            die('[%s] with: %s has no table [%s]' % (name, path.as_posix(), name))
+        found.append(more[name])
+    return found
+
+
+def pinned_folder(pin):
+    return HERE / pin['folder'].format(version=pin['version'])
+
+
+def languages_of(config):
+    found = config.get('project', {}).get('languages', ['c'])
+    return found if found and isinstance(found, list) and set(found) <= set(LANGUAGES) \
+        else die('[project] languages is a list, and the languages are: ' + ' '.join(LANGUAGES))
+
+
+def project_name(config):
+    return config.get('project',
+                      {}).get('name') or die('.toolchain/project.toml: write the name of the project in [project] name')
