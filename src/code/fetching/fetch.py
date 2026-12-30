@@ -10,6 +10,8 @@ language_values  What a build must know about the tools of each language.
 sources          The stamp of a source has the sha256 of the archive and of
                  each patch, so a changed patch gets the source again. Without
                  fetching, a source that is not there stops the tool.
+license_there    The archive can move its license in a new version. So each run
+                 looks for the file.
 """
 from pathlib import Path
 
@@ -33,6 +35,12 @@ def language_values(config, values):
     return found
 
 
+def license_there(source, values):
+    path = located(source['license'], values)
+    if not path.is_file():
+        die('%s has no license at %s: its key license names the file' % (source['name'], path.as_posix()))
+
+
 def sources(config, values, fetching):
     for source in config.get('source', []):
         into, patches = located(source['into'], values), [located(p, values) for p in source.get('patches', [])]
@@ -41,6 +49,7 @@ def sources(config, values, fetching):
         stamp = ' '.join([stamp] + [sha256(patch.read_bytes()) for patch in patches]
                          + [expand(source.get('top', ''), values)] * bool(patches and '{' in source.get('top', '')))
         if (into / 'fetched.txt').is_file() and (into / 'fetched.txt').read_text(encoding='utf-8') == stamp:
+            license_there(source, values)
             continue
         if not fetching:
             die('%s is not fetched as project.toml states: run fetch' % source['name'])
@@ -50,6 +59,7 @@ def sources(config, values, fetching):
             die('%s: the archive has no folder %s' % (source['name'], expand(source['top'], values)))
         for patch in patches:
             patched(tree, patch)
+        license_there(source, values)
         write_whole(into / 'fetched.txt', stamp)
 
 

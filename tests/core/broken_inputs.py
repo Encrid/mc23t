@@ -1,0 +1,191 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""broken_inputs: a command ends with a result, or with a message that names the
+cause. It never ends with a crash of the tool.
+
+The rule breaks 1 input of a good project and runs a command. The command can
+still pass, if it does not need the input. If it stops, its message has the name
+of the file, of the key or of the option.
+
+VALUES   What can stand in the place of a value.
+WHOLE    What can happen to a file.
+OPTIONS  Words after the command, each with the text that the message must have.
+READERS  The commands that read the cases.
+CRASH    The words of a crash, in Python, C# and zig.
+drawn    A value of the right form with a content that means nothing. The forms
+         are those of the tools, so a new key is in the draw at once.
+unread   The program that reads the output stops before the first byte.
+locked   The system refuses the file of a lock: a folder has its name.
+"""
+import re
+import shutil
+import tomllib
+
+from core import forms
+from projects.claims import claim
+from projects.small_projects import draw_project, files_of
+from projects.toml_text import toml_text
+
+FAULTS = {
+    'a file that is no text stops the tool': (
+        'core/files.py', 'except UnicodeDecodeError as error:', 'except ZeroDivisionError as error:',
+        'UnicodeDecodeError'),
+    'a value with another form reaches the tools': (
+        'core/settings.py', '        if found:\n            die(found)\n', '', 'takes a table in place of a text'),
+    'a case with another form reaches the tools': (
+        'core/settings.py', "known(toml_of(root / path, path)[0], 'file of cases', path)",
+        'toml_of(root / path, path)[0]',
+        'crashed with'),
+    'a file that the system refuses stops the tool': (
+        'commands.py', 'except OSError as error:\n        return refused',
+        'except ZeroDivisionError as error:\n        return refused', 'with a lock that the system refuses'),
+    'nobody reads the output': (
+        'commands.py', 'sys.exit(status if output_read() else 1)', 'sys.exit(status)', 'nobody reads its output')}
+VALUES = ('', 'a b', '../..', '{none}', 'x' * 300, 0, -1, 2.5, True, [], [''], [[]], [1], ['{out'], {},
+          {'a': 1}, '/none/a')
+WHOLE = ('gone', 'a folder', 'no text', 'empty', 'no TOML')
+OPTIONS = ((('--none',), '--none'), (('--target', 'x86_65-none'), 'x86_65-none'), (('--target',), '--target'),
+           (('--set', 'a'), '--set'), (('--set', 'none=1'), 'none'), (('--root', 'none/none'), 'none'))
+COMMANDS = ('build', 'test', 'pack', 'clean', 'layers', 'project_layout', 'style', 'stated_names', 'compiler_flags',
+            'license')
+READERS = ('test', 'stated_names', 'handwritten_tests', 'project_layout')
+CRASH = re.compile(r'Traceback \(most recent|Unhandled exception|panic: |^\s+File ".+", line \d+|'
+                   r'Exception ignored', re.M)
+TURNS = (*WHOLE, 'no text', 'a type', 'a type',
+         'an option', 'a new key', 'a new key', 'a value', 'a value', 'a value', 'a case', 'a case', 'a case')
+TEXTS = ('none', '../..', '{none}', 'x' * 300, '/none/a', '**/*', 'a b')
+PLAIN = {forms.COUNT: (1, 3, 10 ** 9), forms.NUMBER: (0, 1, -1, 10 ** 9), forms.SIZE: (0.001, 7, 10 ** 9),
+         forms.YES: (True, False), forms.PATTERN: ('none', '.*', '(a)'), forms.TABLE: ({}, {'none': 'none'}),
+         **dict.fromkeys((forms.TEXT, forms.WORDS, forms.VALUE), TEXTS)}
+
+
+def leaves(value, path=()):
+    items = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()
+    found = [path] if path else []
+    for key, one in items:
+        found += leaves(one, (*path, key))
+    return found
+
+
+def other_type(draw, text):
+    tables, name = tomllib.loads(text), draw.word()
+    path = draw.pick([path for path in leaves(tables) if isinstance(value_at(tables, path), str)])
+    value_at(tables, path[:-1])[path[-1]] = {name: draw.pick(VALUES)}
+    return toml_text(tables), '.'.join(map(str, path)), [name]
+
+
+def value_at(tables, path):
+    for key in path:
+        tables = tables[key]
+    return tables
+
+
+def changed(draw, text):
+    tables = tomllib.loads(text)
+    path = draw.pick(leaves(tables))
+    at = tables
+    for key in path[:-1]:
+        at = at[key]
+    kind = draw.below(6)
+    if kind == 0:
+        del at[path[-1]]
+    elif kind == 1 and isinstance(at, dict):
+        at[path[-1] + 'x'] = at.pop(path[-1])
+    else:
+        at[path[-1]] = draw.pick(VALUES)
+    return toml_text(tables), '.'.join(map(str, path)), [str(key) for key in path if not isinstance(key, int)]
+
+
+def drawn(draw, form):
+    if isinstance(form, dict):
+        return drawn(draw, draw.pick(form.values()))
+    if isinstance(form, tuple):
+        items = [drawn(draw, form[1]) for _ in range(draw.below(3))]
+        return items if form[0] == 'list' else {'none%d' % at: item for at, item in enumerate(items)}
+    if form in PLAIN:
+        return draw.pick(PLAIN[form])
+    return {key.lstrip('!'): drawn(draw, one) for key, one in forms.TABLES[form].items()
+            if key[0] == '!' or draw.happens(4)}
+
+
+def added(draw, root):
+    tables = {**{name: name for name in forms.SETTINGS}, **forms.WHOLE}
+    name = draw.pick(sorted(tables))
+    value = drawn(draw, tables[name])
+    path = root / '.toolchain' / 'config' / 'added.toml'
+    path.write_text(toml_text({name: value}), encoding='utf-8', newline='\n')
+    keys = map(str, value if isinstance(value, dict) else ())
+    return '[%s] %r' % (name, value), (), [path.name, '[' + name, *keys, 'none']
+
+
+def spoiled(kind, root, name):
+    path = root / name
+    data = path.read_bytes()
+    path.unlink()
+    if kind == 'a folder':
+        path.mkdir()
+    elif kind != 'gone':
+        path.write_bytes({'no text': b'\xff\xfe\x00' + data, 'empty': b'', 'no TOML': data + b'\n[[[\n'}[kind])
+
+
+def broken(draw, root, texts, turn):
+    settings = [name for name in texts if name.endswith('.toml')]
+    if turn in WHOLE:
+        name = draw.pick(settings if turn == 'no text' or draw.happens() else sorted(texts))
+        spoiled(turn, root, name)
+        silent = turn == 'empty' or turn == 'gone' and name in settings
+        return '%s is %s' % (name, turn), (), [''] if silent else [name, name.rpartition('/')[2]]
+    if turn == 'an option':
+        words, named = draw.pick(OPTIONS)
+        return ' '.join(words), words, [named]
+    if turn == 'a new key':
+        return added(draw, root)
+    name = draw.pick([name for name in settings if name.startswith('tests/') == (turn == 'a case')])
+    text, path, keys = (other_type if turn == 'a type' else changed)(draw, texts[name])
+    (root / name).write_text(text, encoding='utf-8', newline='\n')
+    return '%s of %s' % (path, name), (), [name.rpartition('/')[2], *keys]
+
+
+def unread(draw, world, root):
+    command, errors = draw.pick(COMMANDS), world.place / 'errors.txt'
+    with open(errors, 'wb') as file:
+        running = world.tools.start(root, command, errors=file)
+        running.stdout.close()
+        status = running.wait()
+    said = errors.read_text(encoding='utf-8', errors='replace')
+    return ['%s, and nobody reads its output: it ended with %d: %s' % (command, status, said[-600:])] \
+        if CRASH.search(said) or status not in (0, 1) else []
+
+
+def locked(draw, world, root):
+    lock, command = root / 'build' / 'folder.lock', draw.pick(COMMANDS[:3])
+    lock.unlink(missing_ok=True)
+    lock.mkdir()
+    said = world.run(root, command)
+    lock.rmdir()
+    return [] if said.status == 1 and lock.name in said.text and not CRASH.search(said.text) else [
+        '%s with a lock that the system refuses ended with %d: %s' % (command, said.status, said.text[-600:])]
+
+
+def holds(draw, world):
+    project = draw_project(draw)
+    root, texts, said_all = world.folder('project', project), files_of(project), []
+    found = locked(draw, world, root) + unread(draw, world, root)
+    for turn in TURNS:
+        what, words, names = broken(draw, root, texts, turn)
+        command = draw.pick(READERS if 'tests/cases/' in what else COMMANDS)
+        said = world.run(root, command, *words)
+        said_all.append((what, command, said.status))
+        if CRASH.search(said.text) or said.status not in (0, 1, 2):
+            found.append('%s: %s crashed with %d: %s' % (what, command, said.status, said.text[-900:]))
+        elif turn == 'a type' and not said.status:
+            found.append('%s: %s takes a table in place of a text' % (what, command))
+        elif said.status and not any(name in said.text for name in names):
+            found.append('%s: %s does not name it: %s' % (what, command, said.text[-300:]))
+        for name in texts:
+            if (root / name).is_dir():
+                shutil.rmtree(root / name)
+        world.folder('project', project)
+    claim(not found, '\n'.join(found))
+    return repr(said_all)

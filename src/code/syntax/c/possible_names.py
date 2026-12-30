@@ -9,6 +9,8 @@ hides a call.
 
 can_name      The names of the source, with those of each macro that it can
               expand, also through other macros.
+header_code   A function in a header of the project can make the call too. The
+              macros there count only if somebody expands them.
 joins         A macro can make a name from parts with ##.
 unknown_header
               A header that is neither found here nor a header of zig. Nobody
@@ -29,6 +31,7 @@ BODY = re.compile(rb'(?:#|%:)(?:[ \t]|/\*.*?\*/)*define(?:[ \t]|/\*.*?\*/)+([A-Z
                   rb'((?:/\*.*?\*/|[^\n/]+|/)*)', re.S)
 PASTED = (b'##', b'%:%:')
 SYSTEM, GATE = {}, threading.Lock()
+PROJECT = ('src', 'include', 'tests')
 
 
 def bodies_of(texts):
@@ -68,13 +71,24 @@ def unknown_header(files, headers, memo):
     return any(not any(end.endswith('/' + name) for end in ends) for name in names - headers)
 
 
-def reached_names(source, files, flags, macros, memo):
+def header_code(root, path, memo):
+    if not any(path.is_relative_to(root / top) for top in PROJECT):
+        return b''
+    if ('code', path) not in memo:
+        text = SPLICED.sub(b'', included_files.facts(path, memo)[0])
+        plain = included_files.COMMENT.sub(lambda match: match.group(1) or b' ', text)
+        memo['code', path] = BODY.sub(b' ', plain)
+    return memo['code', path]
+
+
+def reached_names(root, source, files, flags, macros, memo):
     for path in files:
         if ('bodies', path) not in memo:
             memo['bodies', path] = bodies_of([included_files.facts(path, memo)[0]])
     given = bodies_of(b'#define ' + flag[2:].replace('=', ' ', 1).encode() for flag in flags if flag.startswith('-D'))
     tables = [given, macros] + [memo['bodies', path] for path in files]
     text = SPLICED.sub(b'', included_files.facts(source, memo)[0])
+    text = b' '.join([text, *(header_code(root, path, memo) for path in files if path != source)])
     todo, seen, pasted = set(TOKEN.findall(text)), set(), any(mark in text for mark in PASTED)
     while todo:
         one = todo.pop()
@@ -100,6 +114,6 @@ def can_name(root, command, names, memo):
     system = system_macros(command[0], command[command.index('-target') + 1] if '-target' in command else '')
     if system is None or unknown_header(files, system[1], memo):
         return True
-    found, pasted = reached_names(source, files, flags, system[0], memo)
+    found, pasted = reached_names(included_files.full(root), source, files, flags, system[0], memo)
     wanted = {name.encode() for name in names}
     return not found.isdisjoint(wanted) or pasted and any(joins(name, found) for name in wanted)

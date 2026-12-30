@@ -1,19 +1,24 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""new makes the files of a new project, with 1 small program and its case.
+"""new makes the files of a new project, with a small program and its case for
+each language.
 
     python project.py new <folder>
         --repository https://github.com/<owner>/<name> --holder <name>
-        --license AGPL-3.0-only
+        --license AGPL-3.0-only --language <language>
 
 The project passes each check from the first day, so a fault is always new.
 
 own_commit
       The folder of the store has the hash of the commit as its name.
 main  It never writes into a folder that holds something, since it could hide a
-      file of a person. Each language gives its first source: first_files in
-      its folder.
+      file of a person.
+programs_of
+      Each language gives its first source: first_files in its folder. No
+      language has a special place: the first one that the person names gives
+      the program with the name of the project. Each further program also has
+      its language in the name.
 CASE  The case of a program that this machine can run. The first files of a
       language can hold a different one.
 NAME  The name is also the name of a program, so it is in snake_case.
@@ -119,8 +124,25 @@ def new_options():
     for name in ('--repository', '--holder', '--license'):
         ap.add_argument(name, required=True)
     ap.add_argument('--language', choices=[name for name in LANGUAGES if language_module(name, 'first_files')],
-                    required=True)
+                    required=True, action='append')
     return ap.parse_args()
+
+
+def programs_of(languages, values):
+    twice = [language for at, language in enumerate(languages) if language in languages[:at]]
+    if twice:
+        die('--language %s comes 2 times, and a project gets 1 program of each language' % twice[0])
+    texts, artifacts = {}, []
+    for language in languages:
+        first, name = language_module(language, 'first_files'), values['name']
+        name += '_' + language if texts else ''
+        mine = {**values, 'name': name, 'title': name.title().replace('_', ''), 'source': first.SOURCE,
+                'ending': Path(first.SOURCE).suffix}
+        mine['run'] = ', '.join('"%s"' % word.replace('{name}', name) for word in first.RUN)
+        artifacts.append(ARTIFACT.format(**mine))
+        texts['tests/cases/%s.toml' % (language if texts else 'main')] = getattr(first, 'CASE', CASE).format(**mine)
+        texts[first.SOURCE] = first.TEXT.format(**mine)
+    return {'.toolchain/config/artifacts.toml': '\n'.join(artifacts), **texts}
 
 
 def main():
@@ -129,17 +151,11 @@ def main():
                                                    'snake_case')
     if args.folder.exists() and any(args.folder.iterdir()):
         die('%s holds files, and new makes a project only in an empty folder' % args.folder)
-    first = language_module(args.language, 'first_files')
     values = {'name': named.group(1), 'repository': args.repository, 'holder': args.holder, 'license': args.license,
-              'address': ADDRESS, 'commit': own_commit(),
-              'title': named.group(1).title().replace('_', ''),
-              'year': datetime.date.today().year, 'bar': BAR,
-              'targets': ', '.join('"%s"' % one for one in config_of(HERE, True)['targets']),
-              'source': first.SOURCE, 'ending': Path(first.SOURCE).suffix}
-    values['run'] = ', '.join('"%s"' % word.replace('{name}', values['name']) for word in first.RUN)
-    texts = {name: text.format(**values) for name, text in {
-        '.toolchain/project.toml': SETTINGS, 'readme.md': README, '.toolchain/config/artifacts.toml': ARTIFACT,
-        'tests/cases/main.toml': getattr(first, 'CASE', CASE), first.SOURCE: first.TEXT}.items()}
+              'address': ADDRESS, 'commit': own_commit(), 'year': datetime.date.today().year, 'bar': BAR,
+              'targets': ', '.join('"%s"' % one for one in config_of(HERE, True)['targets'])}
+    texts = {'.toolchain/project.toml': SETTINGS.format(**values), 'readme.md': README.format(**values),
+             **programs_of(args.language, values)}
     texts['license'] = license_text(args.license)
     texts.update({name: (HERE / name).read_text(encoding='utf-8') for name in ('.gitattributes', '.gitignore')})
     pin = {'repository': ADDRESS, 'commit': values['commit']}

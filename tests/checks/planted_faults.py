@@ -1,0 +1,169 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""planted_faults: a fault against a rule of the guides is found, at its line, in
+each language that has the rule.
+
+Each file of `planted` has some good files of 1 language or more, and a row for
+each fault. The rule makes a copy of the good files for each row, plants the
+fault, and gives new names to the copy. A last copy has no fault. The checks
+must then name each fault, and nothing in the last copy. A new fault needs only
+a row.
+
+names   The words of the good files that get a drawn word in each copy.
+project Files that the whole project has 1 time.
+row     Its fault comes exactly 1 time at its line. If the text breaks 2 parts of 1
+        rule, the row states how often: `P4 2`. Else 1 of them can go, and the
+        other one hides that.
+places  Where a row puts its text: a text of a good file, and what comes in its
+        place. A row can also name the text itself.
+changes Where a row is a table: each change with its file, its old text and its
+        new one. An empty old text makes a file. `faults` of such a row are all
+        that the checks tell of its copy, each 1 time, and none for good code.
+artifact
+        The settings that each copy has for itself. {folder} is its folder in
+        `src`, and a file of `tests` stands in the same folder there.
+MARK    Starts the line where the check must show the fault. With no mark, it is
+        the first line that differs. A row about a whole file states its line.
+"""
+import dataclasses
+import re
+import tomllib
+from pathlib import Path
+
+from projects.claims import claim
+from projects.languages import LANGUAGES
+from projects.small_projects import Project
+
+FAULTS = {
+    'C: a line that is 1 column too long is no fault': (
+        'checks/c/line_layout.py', "> src.limits['columns']:", "> src.limits['columns'] + 1:", "c: not found: (['F3'"),
+    'C: each fault is shown 1 line too late': (
+        'checks/c/style.py', "'%s:%d: %s %s' % fault[:4] for",
+        "'%s:1%d: %s %s' % fault[:4] for", 'c: not found: '),
+    'Slang: a pointer beside the type is no fault': (
+        'checks/slang/slang_style.py', "self.say('V3', n, 'the pointer symbol belongs on the name')", 'pass',
+        "slang: not found: (['V3'"),
+    'C#: a list that gives a new list takes no memory': (
+        'syntax/csharp/check/Blocks.cs', '|| HasItems( one.ReturnType )', '', "csharp: not found: (['data'"),
+    'C++: a cast in the form of C is no fault': (
+        'checks/cxx/uses_in_code.py', 'if m.group(1) not in facts.demanded:', 'if False:', "cxx: not found: (['A6'"),
+    'Python: an import that nothing uses is no fault': (
+        'checks/python/python_style.py', 'found += [] if name in used else', 'found += [] if name else',
+        "python: not found: (['P4'"),
+    'C++: a struct with the word final is a list of values': (
+        'checks/cxx/uses_in_code.py', "('final', 'override', 'const')", '()', 'cxx: found 2 times'),
+    'C++: each cast is a fault': (
+        'checks/cxx/uses_in_code.py', ' and OF_TYPE.match(src.names, m.end())', ' and False', 'cxx: not a fault: ')}
+TABLES = {path.stem: tomllib.loads(path.read_text(encoding='utf-8'))
+          for path in sorted((Path(__file__).parent / 'planted').glob('*.toml'))}
+MARK = re.compile(r'^@', re.M)
+FAULT = re.compile(r'((?:src|tests)/\S+?):(\d+): (\w+) ', re.M)
+ARTIFACTS = '.toolchain/config/artifacts.toml'
+LETTERS = 'bdfgklmnprstvz', 'aeiou'
+
+
+@dataclasses.dataclass(frozen=True)
+class Copy:
+    folder: str
+    row: object
+    texts: dict
+    settings: str
+    faults: list
+
+
+def short_word(draw):
+    while True:
+        word = ''.join(draw.pick(LETTERS[at % 2]) for at in range(5))
+        if word not in draw.words:
+            draw.words.add(word)
+            return word
+
+
+def renamed(text, words):
+    for old, new in words.items():
+        for form in (str.lower, str.upper, str.title):
+            text = re.sub(r'(?<![A-Za-z])%s(?![a-z])' % form(old), form(new), text)
+    return text
+
+
+def planted(table, row):
+    _, place, text, *line = row
+    old, form = table.get('places', {}).get(place, (place, '{}'))
+    name = next((name for name, good in table['files'].items() if old in good), None)
+    claim(name, 'no good file has the text of the row %s' % row)
+    good = table['files'][name]
+    new = good.replace(old, form.replace('{}', text), 1)
+    marks = [new.count('\n', 0, mark.start()) + 1 for mark in MARK.finditer(new)]
+    new = MARK.sub('', new)
+    same = next((at for at, pair in enumerate(zip(good.splitlines(), new.splitlines()), 1) if pair[0] != pair[1]), 0)
+    return name, new, (line or marks or [same])[0]
+
+
+def changed(table, row):
+    texts = dict(table['files'])
+    for name, old, new in row['changes']:
+        claim(texts.get(name, '').count(old) == 1 if old else name not in texts,
+              'the row %s has a change that does not fit: %s %s' % (row['name'], name, old))
+        texts[name] = texts[name].replace(old, new) if old else new
+    return texts, [tuple(fault) for fault in row['faults']]
+
+
+def texts_of(table, row):
+    if isinstance(row, dict):
+        return changed(table, row)
+    if not row:
+        return table['files'], []
+    name, new, line = planted(table, row)
+    return {**table['files'], name: new}, [(row[0].split()[0], name, line)]
+
+
+def path_of(name, folder, words):
+    top = 'tests' if name.startswith('tests/') else 'src'
+    return '%s/%s/%s' % (top, folder, renamed(name.removeprefix('tests/'), words))
+
+
+def copy_of(draw, table, at, row):
+    texts, faults = texts_of(table, row)
+    words, folder = {name: short_word(draw) for name in table['names']}, short_word(draw)
+
+    def filled(text):
+        return renamed(text.replace('NN', str(at)), words).replace('{folder}', folder)
+    settings = row.get('artifact') if isinstance(row, dict) else None
+    return Copy(folder, row, {path_of(name, folder, words): filled(text) for name, text in texts.items()},
+                filled(settings or table.get('artifact', '')),
+                sorted((path_of(name, folder, words), line, rule) for rule, name, line in faults))
+
+
+def texts_of_all(table, copies):
+    texts = {**table.get('project', {}), **{path: text for copy in copies for path, text in copy.texts.items()}}
+    settings = ''.join(copy.settings for copy in copies)
+    return {**texts, ARTIFACTS: texts.get(ARTIFACTS, '') + settings} if settings else texts
+
+
+def wrong(name, copy, found):
+    mine = sorted(one for one in found if one[0].split('/')[1] == copy.folder)
+    if isinstance(copy.row, dict):
+        return [] if mine == copy.faults else ['%s: the row %s gives %s, and not %s' % (
+            name, copy.row['name'], mine, copy.faults)]
+    if not copy.row:
+        return ['%s: not a fault: %s:%d %s' % (name, *one) for one in mine]
+    count = mine.count(copy.faults[0])
+    return [] if count == int(copy.row[0].partition(' ')[2] or 1) else ['%s: %s: %s' % (name, 'found %d times' % count if count else 'not found', (
+        copy.row, copy.faults[0], [one[1:] for one in mine if one[0] == copy.faults[0][0]]))]
+
+
+def holds(draw, world):
+    answers = ['%s has no file in planted' % language for language in sorted({*LANGUAGES} - {*TABLES})]
+    every = []
+    for name, table in TABLES.items():
+        inner = draw.inner(name)
+        copies = [copy_of(inner, table, at, row) for at, row in enumerate([*inner.order(table['plants']), None])]
+        root = world.folder(name, Project('planted', (), tuple(texts_of_all(table, copies).items())))
+        said = [world.run(root, check).text for check in table['checks']]
+        found = [(path, int(line), rule) for text in said for path, line, rule in FAULT.findall(text)]
+        answers += [fault for copy in copies for fault in wrong(name, copy, found)]
+        answers += [] if found else ['%s: %s' % (name, '\n'.join(said)[-2000:])]
+        every += sorted(found)
+    claim(not answers, '\n'.join(answers))
+    return repr(every)

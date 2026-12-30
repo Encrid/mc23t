@@ -28,7 +28,7 @@ Each file of code starts with the legal notice of the project. It names the hold
 The notice gives no path and no description of the file. The header comes after it: `documentation_style.md`, *The header of a file*.
 
 No file says that all rights are reserved. The project holds the text of its license, as published.
-The code of another holder in `third_party/<source>` keeps its license beside it, and `readme.md` names that file.
+The code of another holder keeps its license. If the project holds that text in `third_party/<source>/license`, `readme.md` names the file.
 
 | Language | Before each line | For an empty line |
 | --- | --- | --- |

@@ -7,7 +7,9 @@ must fail.
 changed        The steps that --branches, --leaks and the failing calls share:
                a changed copy of the code, and a build of it.
 measured       Writes each report of --branches and --leaks, also when the
-               first one has faults.
+               first one has faults. A case that is not as written ends each
+               run with an error, also if the reports have no fault.
+some_groups    A run with no case tests nothing, so it is not green.
 made_only      Removes each output that this run does not need. Else a case
                could pass with a program that it does not name.
 built_of       Builds only what the chosen cases use. --build builds all.
@@ -75,6 +77,7 @@ def measured(args):
         die('--branches and --leaks run each case one time: they take no --break, --toolchain, --copies or --rounds')
     phases = Phases('branches and leaks' if args.branches and args.leaks else 'leaks' if args.leaks else 'branches')
     config, values, written, outputs, groups = measured_tree(args, phases)
+    some_groups(config, groups)
     if args.branches:
         changed_copies.places_settled(values, 'branches', written)
         hits = Path(values['out']) / 'hits.bin'
@@ -83,11 +86,12 @@ def measured(args):
     cleared(Path(values['out']) / 'cases')
     wrong = test(config, values, outputs, groups, False, 1, args.leaks, workers=workers_of(args, config))
     swept(values, wrong)
+    seeds_told()
     report_possible('--branches and --leaks', wrong)
     phases.done('the cases')
     reports = [lambda: branches_told(args, written, hits)] * args.branches
     reports += [lambda: leaks_told(values, written, groups)] * args.leaks
-    reports += [lambda: differed(wrong, False)] * args.leaks
+    reports += [lambda: differed(wrong, False)]
     failures = [failure for failure in map(failure_of, reports) if failure]
     phases.done('the report')
     unread = changed_copies.unread_said(written['unread']) if written['unread'] else ''
@@ -144,6 +148,10 @@ def trees_built(args, config, values):
         measured_tree(args)
         names.append('branches' if args.branches else 'leaks')
     return ', and the trees %s' % ', '.join(names) if names else ''
+
+
+def some_groups(config, groups):
+    return groups or die('%s holds no case, so nothing is tested' % config['test'].get('cases', 'tests/cases'))
 
 
 def differed(wrong, broken):
@@ -213,9 +221,7 @@ def main():
     if args.built:
         return print('built %d artifacts%s' % (len(built), trees_built(args, config, values)))
     groups = groups_of(config, values, args.broken)
-    if not groups:
-        die('%s holds no case, so nothing is tested' % config['test'].get('cases', 'tests/cases'))
-    groups = chosen_groups(config, groups, args)
+    groups = chosen_groups(config, some_groups(config, groups), args)
     groups = groups if args.broken else seeds_added(values, groups, args.seeds)
     copies = args.copies or config['test'].get('copies') or die('.toolchain/project.toml: write [test] copies')
     rounds, failing = args.rounds or 1, failing_of(args, config, values, groups, args.broken)

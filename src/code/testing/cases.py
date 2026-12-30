@@ -70,7 +70,8 @@ def masks_of():
 
 
 def ready_cases(config, values, group, cases):
-    mine = [case for case in cases if values.get('system') in case.get('systems', [values.get('system')])]
+    here = {values.get('system'), values.get('target')}
+    mine = [case for case in cases if 'systems' not in case or here & set(case['systems'])]
     if len(mine) < len(cases):
         print('%s: %d cases for another system: %s' % (group, len(cases) - len(mine),
                                                        ', '.join(case['name'] for case in cases if case not in mine)))

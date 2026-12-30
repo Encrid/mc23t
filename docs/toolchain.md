@@ -10,14 +10,14 @@ Each tool starts with a header that says why it works as it does. Read it before
 | Command | Result |
 | --- | --- |
 | `fetch` | Gets zig and the sources, and writes the hooks of git: one checks each commit message, the other runs `check` before a push. |
-| `build` | Builds each artifact, and lists the outputs in `package.txt`. |
+| `build` | Builds each artifact, and lists the outputs in `package.txt`, for each part apart. |
 | `pack` | Builds, makes the zip and proves that a program can use it. |
 | `join` | Makes 1 zip of the zips of all targets of a part. |
 | `test` | Builds, and runs the cases. |
 | `check` | Runs each check, and reads the case files as `test` does. Then it names the groups to run for the change. |
 | `clean` | Removes the outputs. It keeps the sources, and the seeds that failed. |
 | `distclean` | Removes the whole output folder. The store stays: *The store*. |
-| `new <folder>` | Makes a project with a license, a readme, 1 program and its case. `--language` says which language the program is in. |
+| `new <folder>` | Makes a project with a license, a readme, and 1 program with its case for each `--language`. |
 | `pin <commit>` | Gives the project the tools of a different commit of my_toolchain, and writes the files that come from it. |
 | `gate` | Runs what CI runs for a pull request: *The full gate*. |
 | `message <file>` | Checks the message of a commit. The hook runs it. |
@@ -44,6 +44,15 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `--leave <file>` | Leaves 1 file out of the deliverable, so a case can prove that its loss is noticed. For `build` and `pack`. |
 | `--remote` | Checks the settings on GitHub. For `check`. |
 
+These options are for `new`, and it needs each of them:
+
+| Option | Result |
+| --- | --- |
+| `--repository <address>` | The address of the project. Its last word is the name. |
+| `--holder <name>` | Who holds the rights. |
+| `--license <license>` | The text of this license goes into the project. |
+| `--language <language>` | Adds a program in this language. It can come 1 time for each language, in any order. The first program has the name of the project. Each further one is `<name>_<language>`. |
+
 These options are for `test`:
 
 | Option | Result |
@@ -52,7 +61,7 @@ These options are for `test`:
 | `-k <text>` | Runs the cases with this text in their name. |
 | `--break` | Runs the false variants. Each one must fail. If the true variant did not pass with the same files, it runs first and must pass. |
 | `--masks <n>` | Mixes the false rows of a table in more ways. |
-| `--branches` | Fails if a branch of the code did not run. It gives no report if the time limit ended a case. |
+| `--branches` | Fails if a branch of the code did not run, or if a case is not as written. It gives no report if the time limit ended a case. |
 | `--leaks` | Fails if a case keeps what the code took, or is not as written. With `--branches`, 1 run and 1 build give both reports. |
 | `--seeds <n>` | Adds new seeds to the rules. |
 | `--rounds <n>`, `--copies <n>`, `--workers <n>` | How often and how many at the same time. |
@@ -64,7 +73,7 @@ These options are for `test`:
 | Path | Content |
 | --- | --- |
 | `build/<target>` | The deliverable. |
-| `build/<target>/scratch` | The outputs and `package.txt`, with the digest of each file. |
+| `build/<target>/scratch` | The outputs, and `package.txt` with the digest of each one. In a project with parts, `packages/<part>` holds that of the part. |
 | `build/<target>/scratch/cases` | A folder for each case that ran. |
 | `build/<target>/scratch/failed` | The folder of the last failed run of each case, from its next run on. |
 | `build/<project>-<target>.zip` | The package. |

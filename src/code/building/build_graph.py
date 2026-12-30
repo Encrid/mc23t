@@ -24,7 +24,10 @@ graphed         Holds the folder of the outputs until the process ends.
                 time of a file too.
 staged          Moves the outputs into {out} after the last step. A host that
                 loads a module again sees all of them within milliseconds.
-packaged        package.txt, with the sha256 of each output.
+packaged        package.txt, with the sha256 of each output. Each part has its
+                own, in packages/<part>. 1 for all parts would change with the
+                parts that a command builds. An old one goes, since an asset
+                could still take it.
 clashed         2 artifacts must not make the same file. 2 parts can, because
                 each part has a package of its own.
 """
@@ -225,10 +228,16 @@ def staged(out, done):
 
 
 def packaged(config, values, built):
-    out = Path(values['out'])
-    lines = ['package %s' % project_name(config), 'target %s' % values['target']]
-    lines += ['%s  %s' % (sha256(path.read_bytes()), path.relative_to(out).as_posix()) for path in dict.fromkeys(built)]
-    write_whole(out / 'package.txt', '\n'.join(lines) + '\n')
+    out, files = Path(values['out']), {} if config.get('parts') else {None: {}}
+    for artifact, paths in built:
+        files.setdefault(artifact.get('part') if config.get('parts') else None, {}).update(dict.fromkeys(paths))
+    for part, paths in files.items():
+        name = config['parts'][part]['name'] if part else project_name(config)
+        lines = ['package %s' % name, 'target %s' % values['target']]
+        lines += ['%s  %s' % (sha256(path.read_bytes()), path.relative_to(out).as_posix()) for path in paths]
+        write_whole(out / ('packages/%s' % part if part else '') / 'package.txt', '\n'.join(lines) + '\n')
+    if config.get('parts'):
+        (out / 'package.txt').unlink(missing_ok=True)
 
 
 def clashed(config, values, chosen):
@@ -248,6 +257,6 @@ def made(config, values, tree=None, tests=True):
     chosen = [artifact for artifact in artifacts(config) if tests or not artifact.get('test')]
     clashed(config, values, chosen)
     done = graphed(config, values, chosen, tree)
-    packaged(config, values, [path for artifact, (_, paths) in zip(chosen, done) if not artifact.get('test')
-                              for path in paths])
+    packaged(config, values, [(artifact, paths) for artifact, (_, paths) in zip(chosen, done)
+                              if not artifact.get('test')])
     return done

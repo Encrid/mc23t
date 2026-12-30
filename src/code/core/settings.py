@@ -112,8 +112,10 @@ def no_unread(more, name):
         if table not in {**SETTINGS, **WHOLE, **own}:
             die('%s: my_toolchain takes no table [%s] from a project. A tool of the project reads [%s.%s]'
                 % (name, table, OWN, table))
-        found = fault(value, dict.fromkeys(own[table], TEXTS) if table in own else WHOLE.get(table, table),
-                      '%s: [%s]' % (name, table))
+        found = fault(value, ('each', TEXTS) if table in own else WHOLE.get(table, table), '%s: [%s]' % (name, table))
+        unknown = sorted(set(value) - set(own[table])) if table in own and not found else []
+        if unknown:
+            die('%s: [%s] has no key %s' % (name, table, ' '.join(unknown)))
         if found:
             die(found)
     if name.endswith(LOCAL) and (set(more) != {'check'} or set(more['check']) != {'retired'}):

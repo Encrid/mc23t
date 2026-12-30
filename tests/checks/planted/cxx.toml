@@ -1,0 +1,422 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["cxx_style"]
+names = ["good", "point", "storage", "events", "panel", "list", "mask", "frame", "weight", "library"]
+
+plants = [
+    ["A2", "    point->x += step;\n", "    auto size = step;\n"],
+    ["A2", "    point->x += step;\n", "    decltype(step) size = step;\n"],
+    ["A2", "    point->x += step;\n", "    typeof(step) size = step;\n"],
+    ["G5", "static constexpr float", "using library::size;\n\nstatic constexpr float"],
+    ["G5", "static constexpr float", "using namespace library;\n\nstatic constexpr float"],
+    ["G5", "static constexpr float", "namespace {\nconstexpr float A = 1.0f;\n}\n\nstatic constexpr float"],
+    ["G5", "!storage::is_alive", "!is_alive"],
+    ["G5", "constexpr uint32_t LIMIT", "inline constexpr uint32_t LIMIT"],
+    ["V2", "struct point_t {", "class point_t {"],
+    ["V2", "struct point_t {", "struct point_t final {"],
+    ["V2", "    int32_t y;", "    int32_t y;\n    int32_t get(void);"],
+    ["V2", "    int32_t y;", "    int32_t y = 0;"],
+    ["V2", "    int32_t y;", "    int32_t y;\n    point_t(void);"],
+    ["V2", "    int32_t y;", "    int32_t y;\n    static int32_t z;"],
+    ["V2", "    int32_t y;", "private:\n    int32_t y;"],
+    ["V2", "    int32_t y;", "    int32_t y;\n    struct in_t {\n        int32_t z;\n    } z;"],
+    ["V2 2", "    int32_t y;", "    int32_t y;\n    ~point_t(void) = default;"],
+    ["V2", "struct ops_t {", "struct ops_t : point_t {"],
+    ["V2 2", "    int32_t y;", "    int32_t y;\n    virtual void run(void);"],
+    ["A5", "void point_add", "point_t operator+(point_t a, point_t b);\nvoid point_add"],
+    ["V2", "{.x = 1, .y = static_cast<int32_t>(id)}", "{1, 2}"],
+    ["V2", "{{.x = 1, .y = 2}, {}}", "{{1, 2}, {}}"],
+    ["V2", "    point->x += step;\n", "    point_t other{.x = 1, .y = 2};\n"],
+    ["V2", "    point->x += step;\n", "    point_t other(1, 2);\n"],
+    ["A6", "    point->x += step;\n", "    *point = point_t{1, 2};\n"],
+    ["A6", "    point->x += step;\n", "    point->x = int32_t(step);\n"],
+    ["A6", "    point->x += step;\n", "    point->x = float(step);\n"],
+    ["A6", "    point->x += step;\n", "    use(const_cast<point_t *>(point));\n"],
+    ["A6", "    point->x += step;\n", "    use(dynamic_cast<point_t *>(point));\n"],
+    ["A6", "    point->x += step;\n", "    use(reinterpret_cast<uint32_t *>(point));\n"],
+    ["A6", "    point->x += step;\n", "    use(typeid(point_t));\n"],
+    ["A7", "    point->x += step;\n", "    use(new point_t);\n"],
+    ["A7", "    point->x += step;\n", "    use(new (point) point_t);\n"],
+    ["A7", "    point->x += step;\n", "    delete point;\n"],
+    ["A7", "    point->x += step;\n", "    delete[] point;\n"],
+    ["A7", "    point->x += step;\n", "    atexit(use);\n"],
+    ["A8", "    point->x += step;\n", "    throw step;\n"],
+    ["A8", "    point->x += step;\n", "    static_cast<void>(use(step));\n"],
+    ["A8", "int32_t step)\n{", "int32_t step) noexcept\n{"],
+    ["F2", "    point->x += step;\n", "    use([point] { point->x++; });\n"],
+    ["F2", "    point->x += step;\n", "    use([](int32_t a) { use(a); });\n"],
+    ["F2", "    point->x += step;\n", "    int32_t places[2] = {[0] = 1};\n"],
+    ["F5", "int32_t step);", "int32_t step = 1);"],
+    ["F5", "point_t *point, int32_t", "point_t point, int32_t"],
+    ["V3", "point_t *point, int32_t", "point_t &point, int32_t"],
+    ["V3", "point_t *point, int32_t", "point_t& point, int32_t"],
+    ["V3", "point_t *point, int32_t", "point_t &&point, int32_t"],
+    ["V3", "    point->x += step;\n", "    point_t &other = *point;\n"],
+    ["V4", "    point->x += step;\n", "    int32_t point_t::*place = nullptr;\n"],
+    ["V4", "    point->x += step;\n", "    point->*place = 1;\n"],
+    ["L5", "    point->x += step;\n", "    if (int32_t a = step; a > 1)\n        use(a);\n"],
+    ["L5", "    point->x += step;\n", "    for (int32_t a = step; float b : WEIGHTS)\n        use(b + a);\n"],
+    ["C3", "    point->x += step;\n", "    if consteval {\n        use(step);\n    }\n"],
+    ["C3", "    point->x += step;\n", "    co_return step;\n"],
+    ["C3", "    point->x += step;\n", "    goto end;\n"],
+    ["A9", "    point->x += step;\n", "    int32_t *__restrict place = &step;\n"],
+    ["A2", "    point->x += step;\n", "    use(u8\"a\");\n"],
+    ["A2", "    point->x += step;\n", "    char8_t letter = 1;\n"],
+    ["A4", "    point->x += step;\n", "    __builtin_assume(step > 0);\n"],
+    ["A4", "    point->x += step;\n", "    use(__builtin_foo(step));\n"],
+    ["A9", "    point->x += step;\n", "    [[assume(step > 0)]];\n"],
+    ["A5", "    point->x += step;\n", "    __asm__(\"pause\");\n"],
+    ["A5", "    point->x += step;\n", "    use(step <=> 2);\n"],
+    ["H5", "static constexpr float", "extern \"C\" void use(void);\n\nstatic constexpr float"],
+    ["H1", "#include <string.h>", "#include <string>"],
+    ["H1", "#include <string.h>", "#include <cstring>"],
+    ["H1", "#include <string.h>", "#include <setjmp.h>"],
+    ["H1", "#include <string.h>", "#include <string.h>\n\nimport storage;"],
+    ["H1", "static constexpr float", "struct own_t {\n    int32_t a;\n};\n\nstatic constexpr float"],
+    ["A2", "#endif", "    #define SIZE(a) auto a = 1\n#endif"],
+    ["V1", "struct point_t {", "struct point {"],
+    ["V1", "enum class kind_t : uint32_t", "enum class kind_t"],
+    ["V1", "enum class kind_t : uint32_t", "enum kind_t : uint32_t"],
+    ["V1", "enum class kind_t :", "enum class kind :"],
+    ["V1", "    SOME,", "    some,"],
+    ["V1", "struct point_t {", "typedef struct point_t {"],
+    ["V1", "    point->x += step;\n", "    struct point_t *other = point;\n"],
+    ["A4", "template <typename item_t>\n    requires list_item<item_t>\nstruct", "@template <typename item_t>\nstruct"],
+    ["A4", "template <typename item_t>\n    requires list_item<item_t>\nstruct", "template <list_item item_t>\nstruct"],
+    ["A4", "ZERO<float>", "ZERO"],
+    ["A4", "static constexpr float", "template struct list_t<float>;\n\nstatic constexpr float"],
+    ["A4", "void point_add", "template <>\nstruct list_t<float> {\n    float x;\n};\n\nvoid point_add"],
+    ["A4", "sizeof(item_t) > 4", "sizeof(void *) > 4"],
+    ["F5", "template <typename item_t>\n    requires list_item<item_t>\nconstexpr", "template <typename... item_t>\n    requires list_item<item_t>\nconstexpr"],
+    ["A4", "template <typename item_t>\n    requires list_item<item_t>\nconstexpr", "template <typename item_t = float>\n    requires list_item<item_t>\nconstexpr"],
+    ["A4", "template <typename item_t>\n    requires list_item<item_t>\nconstexpr", "template <float item_t>\nconstexpr"],
+    ["A4 2", "template <typename item_t>\n    requires list_item<item_t>\nconstexpr", "template <template <typename> typename item_t>\nconstexpr"],
+    ["L3", "template <typename item_t>\n    requires list_item<item_t>\nstruct", "template <typename item_t> requires list_item<item_t>\nstruct"],
+    ["L3", "template <typename item_t>\nconcept", "template<typename item_t>\nconcept"],
+    ["L3", "float weight :", "float weight:"],
+    ["L3", "kind_t::SOME", "kind_t:: SOME"],
+    ["L3", "static_cast<int32_t>(id)", "static_cast< int32_t >(id)"],
+    ["G4", "static constinit uint32_t", "static uint32_t"],
+    ["G4", "static constexpr float", "static constinit uint32_t total = 0;\n\nstatic constexpr float"],
+    ["F2", "void point_add", "void point_add(point_t *point);\nvoid point_add"],
+    ["V2", "    LIBRARY_CALL(slow)\n    void press", "    void press"],
+    ["V2", "    LIBRARY_CALL(fast)\n    void leave", "    void leave"],
+    ["V2", "LIBRARY_TYPE(shown)\nclass Panel", "class Panel"],
+    ["V2", "LIBRARY_CALL(slow)", "#define LIBRARY_CALL(a)\n@    LIBRARY_CALL(slow)"],
+    ["V2", "point_add(context, key);", "point_add(context, key ? 1 : 2);"],
+    ["V2", "point_add(context, key);", "if (key)\n        point_add(context, key);"],
+    ["V2", "    void press(int key);", "    void press(int key);\n    void more(void);"],
+    ["F2", "point_add(point_t *point", "pointAdd(point_t *point"],
+    ["F4", "int32_t step)\n{\n    point->x += step;\n", "int32_t step)\n@{\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n"],
+    ["F6", "    point->x += step;\n", "    point->x += step;\n    // more\n"],
+    ["F7", "[[nodiscard]] static", "static"],
+    ["F8", "int32_t step)\n{\n    point->x += step;\n", "int32_t step)\n@{\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n    point->x += step;\n"],
+    ["L1", "    point->x += step;\n", "    point->x++; point->y++;\n"],
+    ["L2", "    point->x += step;\n", "  point->x += step;\n"],
+    ["L4", "int32_t step)\n{", "int32_t step) {"],
+    ["L6", "\n    frames++", "    frames++"],
+    ["C1", "    point->x += step;\n", "    if (step)\n        if (step > 1)\n@            if (step > 2)\n                point->x++;\n"],
+    ["C5", "    point->x += step;\n", "    while (true)\n        point->x++;\n"],
+    ["N1", "nullptr", "NULL"],
+    ["N12", "    point->x += step;\n", "    point->x += step;\n    (void)step;\n"],
+    ["A2", "const uint8_t *bytes", "const unsigned long *bytes"],
+    ["H2", "#ifndef GOOD_HPP\n    #define GOOD_HPP", "#pragma once\n#ifdef GOOD_HPP"],
+    ["H6", "constexpr point_t", "#include <time.h>\nconstexpr point_t"],
+    ["V2", "final : library", ": library"],
+    ["V2", "struct events_t", "class events_t"],
+    ["V2", "point_t *context;", "point_t *context;\n    int32_t count;"],
+    ["V2", "point_t *context;", "int32_t count;"],
+    ["V2", "point_add(context, size.width);", "if (size.width > 1)\n            point_add(context, size.width);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, size.width > 1 ? 1 : 2);"],
+    ["V2", "point_add(context, size.width);", "context->x++;"],
+    ["V2", "window) {}", "window), context(point_get()) {}"],
+    ["V2", " override\n    {\n        point_add", "\n    {\n        point_add"],
+    ["V2", "point_t *context;", "point_t *context;\n    enum class a_t : uint32_t { A };"],
+    ["V1", "struct events_t final", "struct Events final"],
+    ["L4", "override\n    {\n        point_add", "override {\n        point_add"],
+    ["V2", "point_add(context, size.width);", "point_add(context, [&] { return (1); });"],
+    ["V2", "    LIBRARY_CALL(fast)\n", "#define LIBRARY_CALL(kind)\n@    LIBRARY_CALL(fast)\n"],
+    ["V2", "    float step;", "    float step = 64.0f;"],
+    ["V2", "    float step;", "    float step{64.0f};"],
+    ["V2", "    float step;", "    float step = get_total_weight();"],
+    ["V2", "    float step;", "    float step, more;"],
+    ["V2", "    float step;", "    static float step;"],
+    ["V2", "    float step;", "    mutable float step;"],
+    ["V2", "    float step;", "\n@    float step;"],
+    ["V2", "    LIBRARY_FIELD(shown, \"a = b\")\n", ""],
+    ["V2", "LIBRARY_FIELD() HANDLE", "HANDLE"],
+    ["V2", "LIBRARY_FIELD() uint8_t", "uint8_t"],
+    ["V2", "    LIBRARY_FIELD(shown, \"a = b\")\n", "#define LIBRARY_FIELD(...)\n@    LIBRARY_FIELD(shown, \"a = b\")\n"],
+    ["V2", "    LIBRARY_CALL(slow)\n    void", "    LIBRARY_BODY()\n\n@    int32_t count;\n    LIBRARY_CALL(slow)\n    void"],
+    ["V2", "    LIBRARY_FIELD(edit)\n    library::name First;", "    library::name First;"],
+    ["V2", "library::name First;", "library::name First = 1;"],
+    ["V2", "library::name First;", "library::name First{1};"],
+    ["V2", "library::name First;", "library::name First;\n    void press(int key);"],
+    ["V2", "library::name First;", "library::name First;\n    LIBRARY_CALL(slow)\n    bool press(int key)\n    {\n@        return (key > 1);\n    }"],
+    ["V2", "library::name First;", "library::name First;\n    enum class a_t : uint32_t { A };"],
+    ["V2", "second[2];", "second[2];\n    int32_t count;"],
+    ["V1 2", "LIBRARY_STRUCT(shown)\nstruct LIBRARY_API", "struct"],
+    ["V1 2", "LIBRARY_STRUCT(shown)\nstruct LIBRARY_API", "LIBRARY_STRUCT(shown)\n\n@struct LIBRARY_API"],
+    ["V2", "LIBRARY_CALL(slow)\n    void press", "BOOL press"],
+    ["V2", "period = -0.5f;", "period = 1.0f / 64.0f;"],
+    ["V2", "period = -0.5f;", "period = get_total_weight();"],
+    ["V2", "period = -0.5f;", "if (step)\n        period = 1.0f;"],
+    ["V2", "period = -0.5f;", "context->x = 1;"],
+    ["V2", "set_shared(true);", "set_shared(get_total_weight());"],
+    ["V2", "set_shared(true);", "point_add(true);"],
+    ["V2", "set_shared(true);", "float a = 1.0f;"],
+    ["V2", "set_shared(true);", "period++;"],
+    ["V2", ": step(64.0f)", ": step(get_total_weight())"],
+    ["V2", "        return (true);\n    }\n    library", "        return (step);\n    }\n    library"],
+    ["V2", "(library::kind::SOME)", "(library::kind::SOME | 1)"],
+    ["V2", "        return (true);\n    }\n    library", "        point_add(context, 1);\n@        return (true);\n    }\n    library"],
+    ["V2", "point_add(context, size.width);", "MOST(context, size.width);\n#define MOST(a, b) point_add(a, b)"],
+    ["V2", "point_add(context, size.width);", "point_add(context, size.width + 1);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, size.width * 2);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, -size.width - 1);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, !size.width);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, size.width == 2);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, size.width && 1);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, size.width << 1);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, size.width > 1);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, step = 2);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, step++);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, ~size.width);"],
+    ["V2", "point_add(context, size.width);", "point_add(context, point_get(size.width / 2));"],
+    ["V2", "point_add(context, size.width);", "for (;;)\n            point_add(context, 1);"],
+    ["V2", "point_add(context, size.width);", "while (size.width)\n            point_add(context, 1);"],
+    ["V2", "point_add(context, size.width);", "int32_t a = size.width;"],
+]
+
+[files]
+"good.hpp" = '''
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+good is what the check reads.
+
+===============================================================================
+*/
+
+#ifndef GOOD_HPP
+    #define GOOD_HPP
+
+    #include <stddef.h>
+    #include <stdint.h>
+
+constexpr uint32_t LIMIT = 4;
+
+enum class kind_t : uint32_t {
+    NONE = 0,
+    SOME,
+};
+
+struct point_t {
+    int32_t x;
+    int32_t y;
+};
+
+struct ops_t {
+    size_t (*read)(void *context, uint8_t *data, size_t size);
+    void (*close)(void *context);
+};
+
+typedef float [[clang::ext_vector_type(3)]] vec3_t;
+
+template <typename item_t>
+concept list_item = requires (item_t a, item_t b) {
+    a = b;
+};
+
+template <typename item_t>
+    requires list_item<item_t>
+struct list_t {
+    item_t *items;
+    size_t count;
+};
+
+template <typename item_t>
+    requires list_item<item_t>
+constexpr item_t ZERO = static_cast<item_t>(0);
+
+template <typename item_t>
+    requires list_item<item_t>
+[[nodiscard]] bool list_push(list_t<item_t> *list, const item_t *item)
+{
+    if constexpr (sizeof(item_t) > 4)
+        list->count++;
+    list->items[list->count] = *item;
+    return (true);
+}
+
+[[nodiscard]] static constexpr uint32_t get_mask(uint32_t bits)
+{
+    return ((1u << bits) - 1u);
+}
+
+namespace storage {
+
+[[nodiscard]] bool is_alive(const point_t *storage, uint64_t id);
+
+}
+
+void events_open(void *memory, library::window *window, point_t *context);
+void point_add(point_t *point, int32_t step);
+
+#endif
+'''
+"good.cpp" = '''
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+good is what the check reads.
+
+===============================================================================
+*/
+
+#include "good.hpp"
+
+#include <assert.h>
+#include <string.h>
+
+struct events_t final : library::events {
+    point_t *context;
+
+    explicit events_t(library::window &window) : library::events(window) {}
+    void resize(const library::size &size) override
+    {
+        point_add(context, size.width);
+    }
+    bool key(int key) override
+    {
+        return (storage::is_alive(context, library::events::key(key)));
+    }
+};
+
+LIBRARY_TYPE(shown)
+class Panel final : public library::panel {
+    LIBRARY_BODY()
+
+public:
+    point_t *context;
+
+    LIBRARY_FIELD(shown, "a = b")
+    float step;
+    LIBRARY_FIELD()
+    library::list<library::ref<point_t>> items;
+    LIBRARY_FIELD() HANDLE file;
+    LIBRARY_FIELD() uint8_t bits : 1;
+
+    Panel();
+    LIBRARY_CALL(slow)
+    void press(int key);
+    LIBRARY_CALL(fast)
+    void leave(void)
+    {
+        point_add(context, 1);
+    }
+    void open(void) override
+    {
+        library::panel::open();
+        point_add(context, static_cast<int32_t>(get_total_weight()));
+        this->show(point_get(context, -1), &step, *context, items[0]);
+        show(TEXT("a + b"));
+    }
+    bool can_tick(void) const override
+    {
+        return (true);
+    }
+    library::kind get_kind(void) const override
+    {
+        return (library::kind::SOME);
+    }
+    void shut(void) override
+    {
+    }
+};
+
+LIBRARY_STRUCT(shown)
+struct LIBRARY_API FPair {
+    LIBRARY_BODY()
+
+    LIBRARY_FIELD(edit)
+    library::name First;
+
+    LIBRARY_FIELD(edit)
+    library::name second[2];
+};
+
+static constexpr float WEIGHTS[] = {0.5f, 0.25f};
+constexpr point_t CORNERS[] = {{.x = 1, .y = 2}, {}};
+
+[[nodiscard]] static uint32_t count_frame(void)
+{
+    static constinit uint32_t frames = 0;
+
+    frames++;
+    return (frames);
+}
+
+[[nodiscard]] static float get_total_weight(void)
+{
+    float total = 0.0f;
+
+    for (float weight : WEIGHTS)
+        total += weight;
+    return (total);
+}
+
+Panel::Panel() : step(64.0f)
+{
+    ticking.can_tick = false;
+    period = -0.5f;
+    set_shared(true);
+    library::panel::set_name(TEXT("a"));
+}
+
+void Panel::press(int key)
+{
+    point_add(context, key);
+}
+
+void events_open(void *memory, library::window *window, point_t *context)
+{
+    events_t *events = new (memory) events_t(*window);
+
+    events->context = context;
+}
+
+bool storage::is_alive(const point_t *storage, uint64_t id)
+{
+    point_t point = {.x = 1, .y = static_cast<int32_t>(id)};
+    const uint8_t *bytes = reinterpret_cast<const uint8_t *>(&point);
+    kind_t kind = kind_t::SOME;
+    float total = get_total_weight() * ZERO<float>;
+
+    assert(storage != nullptr);
+    if (kind == kind_t::NONE && !storage::is_alive(&point, id & 3))
+        return (false);
+    if (bytes[0] == count_frame())
+        return (storage->x > CORNERS[0].x);
+    return (total > 0.0f);
+}
+
+void point_add(point_t *point, int32_t step)
+{
+    point->x += step;
+}
+'''

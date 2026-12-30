@@ -24,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 from building.build_graph import graphed
-from building.code_of_others import licenses
+from building.code_of_others import licenses, unlisted
 from building.project_parts import artifacts, formed, is_kind, part_table
 from building.step_inputs import copy_file, planned
 from core.files import LICENSE, files
@@ -117,9 +117,8 @@ def package_files(view, values):
 
 def composed(config, view, values, leave):
     dist, root, kit = Path(values['dist']), Path(values['root']), {}
-    given, wrong = licenses(config, view, values)
-    wrong += [text for _, text in bare_headers(view, values)]
-    others = [(name, root / name) for name in [LICENSE] + given]
+    wrong = unlisted(config, view, values) + [text for _, text in bare_headers(view, values)]
+    others = [(LICENSE, root / LICENSE), *licenses(config, view, values).items()]
     others += [('readme.md', root / view['readme'])] if view.get('readme') else []
     for name, path in [*package_files(view, values), *others]:
         wrong += [] if path.is_file() else ['%s is not there, and the package needs it' % path.as_posix()]

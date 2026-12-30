@@ -50,7 +50,7 @@ If no group names a file of the code, the run stops.
 | `sweep` | Calls that fail one after the other: *A sweep*. |
 | `hold` | A call that waits for another thread: *A hold*. |
 | `crash` | Only in `false`. `true` if the false variant must crash. |
-| `systems` | The systems that run the case, for example `["windows"]`. |
+| `systems` | The systems or the targets that run the case, for example `["windows"]` or `["x86_64-windows-gnu"]`. |
 | `needs` | `llvm` or `sanitize`, for a case that needs the pinned LLVM or its sanitizers. |
 | `alone` | `true` if 2 copies of the case cannot run at the same time. |
 | `apart` | `true` if the program runs each row in a process and a folder of its own. |
@@ -331,7 +331,7 @@ The waiting call cannot hold a lock that the other thread needs. Else both wait 
 
 ## The branches and the leaks
 
-`test --branches` and `test --leaks` run each case 1 time on a changed copy of the code. Only `--leaks` judges the claims.
+`test --branches` and `test --leaks` run each case 1 time on a changed copy of the code. Both judge the claims, and fail if one is false.
 
 For a branch that no case reaches, find the input that reaches it, and make a generator draw it. If no input can, remove the branch.
 A condition inside of a macro cannot be measured, so write it outside of the macro. A header needs a source or a test that includes it.

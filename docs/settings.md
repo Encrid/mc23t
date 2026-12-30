@@ -67,7 +67,7 @@ notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifie
 targets = ["x86_64-windows-gnu", "x86_64-linux-gnu"]
 ```
 
-The line of the copyright can come 1 time for each holder. The code of another person keeps its notice in `third_party/<source>/license`.
+The line of the copyright can come 1 time for each holder. The code of another person keeps its own notice: *[[source]]*.
 
 ## [variables] and [tools]
 
@@ -84,6 +84,7 @@ A source is an archive of another maker. `fetch` gets it, and a build with a sou
 | `url` | The address. A text with no `://` is a file of the project. |
 | `sha256` | The digest of the archive. |
 | `into` | The folder that gets the files. |
+| `license` | The file of its license, for example `{sample}/LICENSE`. If the archive has none, write `third_party/sample/license`, and keep the text there. |
 | `top` | Optional. The folder of the archive that holds them. With `{target}`, 1 archive serves each target. |
 | `patches` | Optional. The patches of the project, in their order. A patch whose lines do not fit is a fault. |
 
@@ -93,13 +94,15 @@ name = "sample"
 url = "https://example.org/sample-1.0.tar.gz"
 sha256 = "<digest>"
 into = "{build}/third_party/sample"
+license = "{sample}/LICENSE"
 top = "sample-1.0"
 patches = ["third_party/sample/fix.patch"]
 ```
 
 A source with patches and `top = "{target}"` needs `{target}` in `into` too. Else a fetch for 1 target patches only that one.
 
-Its license is in `third_party/<name>/license`. `check` asks each source for that file, also if git has no folder for it.
+The archive holds its license in most cases, and a copy in the project can differ from it. So name the file of the archive.
+A run stops if that file is not there, for example after a new version moved it. A package with the code of the source gets it as `third_party/<name>/license`.
 
 Code of others comes only from a `[[source]]`, with its digest. `check` refuses each file of code that git holds in `third_party`.
 A wrapper of ours around a library of others is our own code. It is in `src`, and each rule reads it.
@@ -207,15 +210,16 @@ With `path = true`, a module `load_bad` gives the tests the macro `LOAD_BAD_PATH
 
 ## [compose]
 
-Each table `[compose.<name>]` adds files to the deliverable. The outputs, the license and the licenses of `third_party` are there with no table.
-`build` and `pack` stop if a pattern or an asset finds no file, and if 2 files get the same name. They also stop if the deliverable has code of a source and no license of it. An artifact brings the code of each source that its settings name, and that of the archives in it.
+Each table `[compose.<name>]` adds files to the deliverable. The outputs and the licenses are there with no table. The licenses are that of the project, of each folder in `third_party`, and of each source in the deliverable.
+An artifact brings the code of each source that its settings name, and that of the archives in it. A program of `[tools]` brings none.
+`build` and `pack` stop if a pattern or an asset finds no file, and if 2 files get the same name.
 
 | Key | Value |
 | --- | --- |
 | `from` | Optional. The folder that the patterns start from. The default is the root. |
 | `headers` | Optional. The patterns of the public headers. |
 | `into` | Optional. The folder of the deliverable that gets them. |
-| `assets` | Optional. Files of `{out}`. |
+| `assets` | Optional. Files of `{out}`. The list of the outputs is `package.txt`, and in a project with parts `packages/<part>/package.txt`. |
 | `part` | The part, in a project with parts. |
 
 ## [package]
@@ -239,7 +243,7 @@ A repository can hold parts that build, test and release apart: `[parts.<part>]`
 | `name` | The name of its zips. |
 | `folder` | Its folder in `src`, `include`, `tests` and the documents. |
 | `uses` | The parts that it needs. They are built first. |
-| `third_party` | The folders of `third_party` whose license its zip holds. It names each source whose code is in the zip, else `check` is red. |
+| `third_party` | The sources and the folders of `third_party` whose license its zip holds. It names each source whose code is in the zip, else `check` is red. |
 | `package` | Optional. Its proof, with the keys of `[package]`. |
 
 ## [build]

@@ -14,6 +14,8 @@ program         Its folder has the digest of its files, so 2 runs that make it
 rules_added     A project adds rules with the files of [csharp] rules. Each
                 file has a class of its own name with the function Read, and
                 can only find more faults. The names of our rules are taken.
+compile_program A command of Windows ends at 32767 letters. A store with a long
+                path passes that, so the paths go through a file.
 fault_row       The program gives the parts of a fault, and not its text.
 kept_answer     3 checks ask the same, so the first answer stays for the
                 others. Only the newest answers stay.
@@ -74,10 +76,11 @@ def compile_program(argv, sources, text, folder, values):
     for name in LIBRARIES:
         shutil.copyfile(Path(values['csc']) / name, folder / name)
     (folder / 'Added.cs').write_text(text, encoding='utf-8')
-    argv = argv + ['-r:' + path for path in values['system_libraries'] + [(folder / name).as_posix()
-                                                                         for name in LIBRARIES]]
-    argv += ['-out:%s' % (folder / 'csharp_program.dll').as_posix(), (folder / 'Added.cs').as_posix()]
-    done = subprocess.run(argv + [str(path) for path in sources], capture_output=True)
+    libraries = [*values['system_libraries'], *((folder / name).as_posix() for name in LIBRARIES)]
+    given = ['-r:' + path for path in libraries]
+    given += ['-out:%s' % (folder / 'csharp_program.dll').as_posix(), (folder / 'Added.cs').as_posix()]
+    (folder / 'given.rsp').write_text(''.join('"%s"\n' % one for one in [*given, *map(str, sources)]), encoding='utf-8')
+    done = subprocess.run([*argv, '@%s' % (folder / 'given.rsp').as_posix()], capture_output=True)
     if done.returncode:
         die('the program that reads C# does not compile:\n%s' % done.stdout.decode('utf-8', 'replace'))
 

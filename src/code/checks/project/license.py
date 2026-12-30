@@ -2,21 +2,25 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 """license checks the text of the license and the notice of each source file. It
-asks each [[source]] and each folder of third_party for a license too.
+asks each license that the project keeps for others too.
 
 published  The bytes are compared with the text of its authors, since 1 changed
            word makes it a different license.
 RESERVED   Such a sentence says the opposite of each license here.
 faults     If cla.md is there, the readme names it. A project with no such file
            asks for no signature.
-of_parts   A part states the licenses in its package. Code of others in it with
-           no license there is a fault here, and not only in pack.
+kept_licenses
+           Those of third_party. The license in the files of a [[source]] is
+           not in git, and a run with none there stops before this check.
+main       A part names the code of others in its package. A name that lacks is
+           a fault here, and not only in pack.
 MARKS      The notice for each form of a comment.
 """
 import re
+from pathlib import Path
 
 from building.build_setup import ready
-from building.code_of_others import license_of, makers, unlicensed, unlisted
+from building.code_of_others import license_files, unlisted
 from building.project_parts import views
 from core.arguments import arguments
 from core.file_classes import TEST, classes
@@ -24,7 +28,6 @@ from core.files import LICENSE
 from core.folders import SOURCE
 from core.languages import LANGUAGES, language_named
 from core.report import die, report
-from core.settings import config_of
 
 TEXTS = SOURCE / 'checks' / 'project' / 'licenses'
 C = (r'/\*\n', '**', r'\*/\n')
@@ -65,10 +68,16 @@ def published(name):
     return path.read_bytes() if path.is_file() else die('[project] license: the toolchain has no text of %s' % name)
 
 
-def faults(root, config, files):
+def kept_licenses(root, config, values, files):
+    build = Path(values['build'])
+    paths = [path.resolve() for path in license_files(config, values, files).values()]
+    return sorted(path.relative_to(root.resolve()).as_posix() for path in paths
+                  if path.is_relative_to(root.resolve()) and not path.is_relative_to(build))
+
+
+def faults(root, config, values, files):
     readme = (root / 'readme.md').read_text(encoding='utf-8') if 'readme.md' in files else ''
-    named = makers(config, files)
-    others = [license_of(maker) for maker in named]
+    others = kept_licenses(root, config, values, files)
     found, legal = silent_of(config), notices(config)
     signed = 'cla.md' in files
     if LICENSE not in files:
@@ -86,20 +95,15 @@ def faults(root, config, files):
         reserved = RESERVED.search(text)
         if reserved:
             found.append('%s:%d: says that all rights are reserved' % (path, text.count('\n', 0, reserved.start()) + 1))
-    found += unlicensed(named, files)
+    found += ['%s is not there' % notice for notice in others if notice not in files]
     found += ['readme.md does not name %s' % name for name in ['cla.md'] * signed + others
               if '`%s`' % name not in readme]
     return found
 
 
-def of_parts(args):
-    config, values = ready(args)
-    return [fault for view in views(config, None) for fault in unlisted(config, view, values)]
-
-
 def main():
     args = arguments()
-    root, config = args.root, config_of(args.root)
+    root, (config, values) = args.root, ready(args)
     files = {path for path, (one, _) in classes(root).items() if one != TEST}
-    found = faults(root, config, files) + (of_parts(args) if config.get('parts') else [])
-    report(list(dict.fromkeys(found)), len(files))
+    lost = [fault for view in views(config, None) for fault in unlisted(config, view, values)]
+    report(faults(root, config, values, files) + lost, len(files))

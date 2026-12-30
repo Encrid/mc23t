@@ -143,7 +143,7 @@ def case_needs_checked(case, path, calls, values, systems):
         die('%s: the case %s states needs %s, and each need is %s'
             % (path, case['name'], case.get('needs'), ', '.join(NEEDS)))
     if 'systems' in case and not (case['systems'] and set(case['systems']) <= systems):
-        die('%s: the case %s states systems %s, and each must be the system of a target: %s'
+        die('%s: the case %s states systems %s, and each must be a target or the system of one: %s'
             % (path, case['name'], case['systems'], ' '.join(sorted(systems))))
 
 
@@ -186,7 +186,7 @@ def first_fault(case, faults):
 
 def read_cases(config, values, folder, broken=False):
     root, found, calls = Path(values['root']), [], failing_calls.failing_calls(config, values)
-    systems = {target.get('system') for target in config['targets'].values()}
+    systems = {*config['targets'], *(target.get('system') for target in config['targets'].values())}
     for path, table in case_tables(root, config):
         cases = table.get('case', [])
         every = [each_fault(case, path) for case in cases]
