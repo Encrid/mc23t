@@ -225,3 +225,15 @@ name = "a list of refused names that is not there"
 check = "forbidden_text"
 files = { ".toolchain/config/words.toml" = "[check]\nrefuse = [\"{root}/none_a.txt\"]\n" }
 said = "[check] refuse: "
+
+[[row]]
+name = "a compiled file"
+check = "unread_files"
+files = { "docs/page.pyc" = "it\n" }
+said = "docs/page.pyc: a compiled or temporary file"
+
+[[row]]
+name = "a file that an editor left"
+check = "unread_files"
+files = { "src/{name}/page.txt~" = "it\n" }
+said = "src/{name}/page.txt~: a compiled or temporary file"

@@ -319,13 +319,14 @@ def wrappers(rows, loaded, declared, calls, path):
             out += wrapper_body(item, calls[item], at, aim, EMPTY if calls[item] == '' else WRAP)
             stands.append((item, pointer, stand))
             places.append((at, item))
-        head, call = code_rewriter.signed(name, declared[name], code_rewriter.prefix_of(PREFIX, number))
+        signed = code_rewriter.each_signed(name, declared, code_rewriter.prefix_of(PREFIX, number))
         places.append((place, name))
         if stands:
             result = code_rewriter.spelled(declared[name][0])
-            out += head + loader_body(name, calls[name], place, call, result, stands)
+            out += ''.join(head + loader_body(name, calls[name], place, call, result, stands) for head, call in signed)
         else:
-            out += head + wrapper_body(name, calls[name], place, call, EMPTY if calls[name] == '' else WRAP)
+            form = EMPTY if calls[name] == '' else WRAP
+            out += ''.join(head + wrapper_body(name, calls[name], place, call, form) for head, call in signed)
     return out, {place + end for place, name in places
                  for end in ('', *(''.join(one) for one in result_words(name, calls[name])))}
 

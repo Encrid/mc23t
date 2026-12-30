@@ -8,13 +8,23 @@ own_places  Stops if a pattern names no file of the tools. Else a tool whose
 write_whole A file that a later run reads. A run that stops in the middle
             leaves the old file or the new one, and never a part. A file with
             the same text stays, so nobody takes it for a new one.
+own_word    A word that no other run has. The number of a process is no such
+            word: in 2 containers with 1 store, 2 processes can have the same.
+own_name    A name beside a path for the work of 1 run, until the path gets it.
+            A run that stopped leaves its file or folder there. Nobody has that
+            name again, so this function removes what is OLD.
+OLD         The seconds after which no run still works on such a file.
 toml_of     A table and its text. A file that is no TOML stops the tool with
             its name.
 document    The page of a public header. Any other source file has a header.
 """
+import contextlib
+import glob
 import hashlib
 import os
 import re
+import shutil
+import time
 import tomllib
 from pathlib import Path
 
@@ -22,6 +32,7 @@ from core.folders import HERE
 from core.report import die
 
 LICENSE = 'license'
+OLD = 86400
 
 
 def files(root, patterns):
@@ -43,6 +54,18 @@ def write_whole(path, text):
     part = path.with_name(path.name + '.part')
     part.write_text(text, encoding='utf-8', newline='\n')
     os.replace(part, path)
+
+
+def own_word():
+    return os.urandom(8).hex()
+
+
+def own_name(path):
+    for left in path.parent.glob(glob.escape(path.name) + '.*.part'):
+        with contextlib.suppress(OSError):
+            if time.time() - left.stat().st_mtime > OLD:
+                shutil.rmtree(left) if left.is_dir() else left.unlink()
+    return path.with_name('%s.%s.part' % (path.name, own_word()))
 
 
 def toml_of(path, name):

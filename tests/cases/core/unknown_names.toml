@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "a name that means nothing stops the command before a build"
+run = ["{python}", "tests/projects/rule.py", "core/unknown_names", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "core/unknown_names", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

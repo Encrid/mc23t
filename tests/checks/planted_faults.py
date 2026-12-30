@@ -60,6 +60,11 @@ FAULTS = {
         FOUND % ('P4', 'python')),
     'C++: a struct with the word final is a list of values': (
         'checks/cxx/uses_in_code.py', "('final', 'override', 'const')", '()', OFTEN % ('V2', 'cxx')),
+    'C: a loop can ask for each place if it is in use': (
+        'checks/c/data_loops.py', '            if first:', '            if False:', FOUND % ('asks if a place is in use', 'c_trees')),
+    'a header can name what the code does not have': (
+        'checks/documents/file_headers.py', "' % one) for n, names in named_rows(lines)", "' % one) for n, names in ()",
+        FOUND % ('the header names plant_none, and the code does not have it', 'headers')),
     'C++: each cast is a fault': (
         'checks/cxx/uses_in_code.py', ' and OF_TYPE.match(src.names, m.end())', ' and False', GOOD % 'cxx')}
 TABLES = {path.stem: tomllib.loads(path.read_text(encoding='utf-8'))

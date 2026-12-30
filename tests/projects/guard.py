@@ -42,6 +42,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from core.files import own_name
+
 
 LOW, LEVEL, INTEGRITY, ADJUST = 'S-1-16-4096', 25, 0x20, 0x88
 REFUSALS = errno.EACCES, errno.EPERM, errno.EROFS
@@ -174,6 +176,6 @@ def guarded(case, stores):
     (on_windows if platform.system() == 'Windows' else on_linux)(Path(case).resolve(), stores)
     temporary(Path(case).resolve())
     here = Path(__file__).resolve().parent
-    if not refused(here / ('guard-%d.txt' % os.getpid())):
+    if not refused(own_name(here / 'guard.txt')):
         ended('%s does not refuse a write into %s, so no fault runs' % (platform.system(), here))
     print('the guard: %s refuses each write outside of the folders of the cases and the stores' % platform.system())

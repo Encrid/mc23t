@@ -105,8 +105,13 @@ def tested(effect, kinds):
     return TESTED % (guard, value, value, PREFIX, kinds.index(kind), '++' if act == 'take' else '--')
 
 
-def counter_of(name, effects, kinds, declaration, prefix=PREFIX):
-    head, call = code_rewriter.signed(name, declaration, prefix)
+def counting_code(name, effects, kinds, declared, prefix=PREFIX):
+    return ''.join(counter_of(name, effects, kinds, declaration, signed) for declaration, signed in zip(
+        code_rewriter.versions_of(name, declared), code_rewriter.each_signed(name, declared, prefix)))
+
+
+def counter_of(name, effects, kinds, declaration, signed):
+    head, call = signed
     returned, parameters, _, _, _ = declaration
     fitted(name, effects, returned, parameters)
     if effects[0][0] == 'move':
@@ -130,11 +135,11 @@ def counting_layer(text, path, used, ends, declared, names, kinds, rows):
     blocks = [(places[name], ''.join((code_rewriter.DECLARED, code_rewriter.SAVED, code_rewriter.NAMED))
                % {'p': PREFIX, 'n': name}) for name in used]
     tail = ''.join('#pragma pop_macro("%s")\n' % name for name in used) + COUNTS % values
-    tail += ''.join(counter_of(name, names[name], kinds, declared[name]) for name in used)
+    tail += ''.join(counting_code(name, names[name], kinds, declared) for name in used)
     for (name, _), number in rows.items():
         tail += '#undef %s\n' % name + code_rewriter.NAMED % {
             'n': name, 'p': code_rewriter.prefix_of(refused_calls.PREFIX, number)}
-        tail += counter_of(name, names[name], kinds, declared[name], code_rewriter.prefix_of(PREFIX, number))
+        tail += counting_code(name, names[name], kinds, declared, code_rewriter.prefix_of(PREFIX, number))
     return blocks, tail, code_rewriter.writer(values)
 
 

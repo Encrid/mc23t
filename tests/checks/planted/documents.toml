@@ -73,6 +73,9 @@ plants = [
     ["none.md is not a file of the project", "`page.md`, *The plant\npage*", "`none.md`, *The plant\npage*"],
     ["this document has no heading None", "and *The plant page*. A star", "and *None*. A star"],
     ["this document has no heading No heading", "and *The plant page*. A star", "and *No heading*. A star"],
+    ["this document has no heading Seven marks", "*The last plant*. A star at", "*Seven marks*. A star at"],
+    ["root.md has no heading The plant page", "`root.md`, *The page of the root*", "`root.md`, *The plant page*"],
+    ["'greenold' is retired: write 'new'", "This word is old.", "This word is greenold."],
     ["the link goes to docs/{folder}/none.md", "The page is short.\n", "The page is short. See [it](none.md).\n", 8],
     ["it starts src/{folder}/none.py", "The page is short.\n", "The page is short. Run `python src/{folder}/none.py`.\n", 8],
     ["project.py has no command none", "The page is short.\n", "The page is short. Run `python project.py none`.\n", 8],
@@ -91,7 +94,19 @@ gone
 none_a
 '''
 
+"root.md" = """
+# The page of the root
+"""
+"page.md" = """
+# A page that is not beside the other one
+"""
+
 [files]
+"tests/page.md" = """
+# A page of the tests
+
+This word is old. A document of the tests has no limit for a sentence, so this one can have more than 25 words, and `docs/none.md` needs no file.
+"""
 "docs/page.md" = '''
 # The plant page
 
@@ -117,6 +132,17 @@ It is a paragraph of its own, since it stands at the start of the line, so this 
 
 See `docs/{folder}/page.md`, *The plant page*, and `page.md`, *The plant
 page*, and *The plant page*. A star in `*.md` or 3 * 4 * 5 starts no reference, and `docs/{folder}` is a folder.
+A name of a folder as `docs/{folder}/none`, a path of no folder of the project as `more/none.md`, and `at docs/none.md` are no files. See `root.md`, *The page of the root*, and
+*The last plant*. A star at * the start and at the end * of a text starts no reference.
+
+This text ends with a star, *The first
+
+part* of the page starts no reference.
+
+####### Seven marks
+
+###### The last plant  
+
 The address http://[::1]/home/y, the text %d:/n and D:/ are no paths.
 
 ```text

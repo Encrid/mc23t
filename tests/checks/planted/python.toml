@@ -23,6 +23,8 @@ plants = [
     ["P6", "body", "@    subprocess = 1\n    count += subprocess\n"],
     ["P6", "end", "@def plant_run(words):\n    return words\n"],
     ["P6", "end", "@def plant_other():\n    return 1\n"],
+    ["P6", "body", "    if count:\n        count += 1\n    else:\n        def more():\n            return 1\n\n@        def more():\n            return 2\n        count += more()\n"],
+    ["P6", "body", "    try:\n        count += 1\n    finally:\n        def more():\n            return 1\n\n@        def more():\n            return 2\n        count += more()\n"],
     ["P6", "\n\ndef plant_free():\n    return 2\n", "", 1],
     ["P7", "body", "    try:\n        count += 1\n@    except:\n        count += 2\n"],
     ["P7", "body", "@    subprocess.run(text, shell=True)\n"],

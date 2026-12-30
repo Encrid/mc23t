@@ -25,6 +25,10 @@ layered    A layer is its blocks, each with its place, and the text for the end
 called_by  In a template of C++, a call names a function that nobody chose yet.
 declaration
            The types of a function, and the namespace of C++ that it is in.
+versions_of
+           A name of C++ can have more than 1 declaration, as memchr in glibc.
+           The second one has the key `<name> 1`. Each one gets a wrapper with
+           its name, so the compiler chooses it as it chooses the function.
 signed     Copies the types as the declaration spells them, so a typedef keeps
            its meaning on each target.
 """
@@ -49,6 +53,7 @@ GIVES_POINTER = re.compile(r'[^(]*\(\s*\*')
 POINTER = re.compile(r'(.+?)\(\s*\*\s*\)\s*\((.*)\)')
 NULLABILITY = re.compile(r'\b_(?:Nonnull|Nullable_result|Nullable|Null_unspecified)\b'
                          r'|__attribute__\(\((?:cdecl|stdcall|fastcall|thiscall)\)\)')
+ON_TOP = re.compile(r'(?:\s*\b(?:const|volatile|restrict|__restrict)\b)+$|^(?:const|volatile) (?!.*[*&])')
 DECLARED = '[[maybe_unused]] static typeof(*%(n)s) %(p)s%(n)s;\n'
 SAVED = '#pragma push_macro("%(n)s")\n#undef %(n)s\n'
 NAMED = '#define %(n)s %(p)s%(n)s\n'
@@ -188,6 +193,20 @@ def called_by(node, declared):
     return None
 
 
+def types_of(declared, typedefs):
+    names = []
+    for name in declared[1]:
+        while name in typedefs and typedefs[name] != name:
+            name = typedefs[name]
+        names.append(ON_TOP.sub('', name))
+    return names
+
+
+def versions_of(name, declared):
+    names = name, *('%s %d' % (name, at) for at in range(1, len(declared)))
+    return [declared[one] for one in names if one in declared]
+
+
 class Where(typing.NamedTuple):
     space: str = ''
     inside: str = ''
@@ -214,6 +233,10 @@ class Uses:
         name, home = node['name'], self.spaces.get(node.get('parentDeclContextId'), space)
         if self.declared.setdefault(name, declaration(node, self.typedefs, home))[-1] != home:
             die('%s: 2 functions have the name %s, and a call is counted and refused by its name' % (self.path, name))
+        told = declaration(node, self.typedefs, home)
+        known = versions_of(name, self.declared)
+        if all(types_of(one, self.typedefs) != types_of(told, self.typedefs) for one in known):
+            self.declared['%s %d' % (name, len(known))] = told
         body = any(isinstance(one, dict) and one.get('kind') == 'CompoundStmt' for one in node.get('inner', []))
         if body and project_path(node.get('loc', {}), self.root, None) == self.path:
             self.defined.add(name)
@@ -289,14 +312,20 @@ def included(text):
     return sum(len(line) + 1 for line in lines[:end + 1])
 
 
-def signed(name, declared, prefix):
+def signed(name, declared, prefix, several=False):
     _, _, variadic, parameters, _ = declared
     if variadic:
         die('%s takes a list of arguments of no fixed length' % name)
     arguments = ', '.join('typeof(%s) a%d' % (one, n) for n, one in enumerate(parameters)) or 'void'
     call = '(%s)(%s)' % (name, ', '.join('a%d' % n for n in range(len(parameters))))
-    result = '((typeof(*%s) *)nullptr)(%s)' % (name, ', '.join('(%s){}' % one for one in parameters))
+    asked = '(%s)' if several else '((typeof(*%s) *)nullptr)'
+    result = '%s(%s)' % (asked % name, ', '.join('(%s){}' % one for one in parameters))
     return 'static typeof(%s) %s%s(%s)\n{\n' % (result, prefix, name, arguments), call
+
+
+def each_signed(name, declared, prefix):
+    known = versions_of(name, declared)
+    return [signed(name, one, prefix, len(known) > 1) for one in known]
 
 
 def placing(text, at):

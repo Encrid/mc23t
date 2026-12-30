@@ -52,7 +52,6 @@ import concurrent.futures
 import contextlib
 import hashlib
 import importlib
-import os
 import re
 import shutil
 import sys
@@ -61,6 +60,7 @@ import traceback
 from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / one) for one in ('', '../src/code')]
+from core.files import own_name
 from core.folders import store_folder
 from fetching.unpack import given_name
 from projects.claims import Broken, claim
@@ -116,7 +116,7 @@ def warmed(tools):
     graph = tools.home / 'src' / 'code' / 'building' / 'graph.zig'
     warm = tools.store / 'warm' / hashlib.sha256(graph.as_posix().encode() + graph.read_bytes()).hexdigest()[:16]
     if not warm.is_dir():
-        root = warm.with_name('%s.%d' % (warm.name, os.getpid()))
+        root = own_name(warm)
         root.mkdir(parents=True)
         write(root, files_of(draw_project(Draw(0, 'warm'), languages=('c',))))
         made = tools.run(root, 'build')
@@ -191,7 +191,7 @@ def copied_or_left(source, place):
 def cache_copied(cache):
     if cache.is_dir():
         return
-    fresh, real = cache.with_name('zig-cache.%d' % os.getpid()), store_folder() / 'zig-cache'
+    fresh, real = own_name(cache), store_folder() / 'zig-cache'
     fresh.mkdir(parents=True)
     try:
         for name in ('h', 'b', 'o', 'z'):

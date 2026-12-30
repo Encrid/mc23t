@@ -37,7 +37,7 @@ HOMES = ('HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_CACHE_HOME', 'XD
 HOOK = '#!/bin/sh\nexit 0\n'
 NOTE = """
 [[artifact]]
-name = "package.txt"
+name = "notes.txt"
 kind = "file"
 folder = "notes"
 sources = ["readme.md"]
@@ -63,14 +63,14 @@ def holds(draw, world):
     chosen = [*COMMANDS[:2], *sorted(draw.order(COMMANDS[2:])[:2], key=COMMANDS.index)]
     for words in chosen:
         world.good(root, *words, more=dict.fromkeys(HOMES, str(home)))
-        after, more = files_in(root), files_in(home)
+        after, more = files_in(root), [path.relative_to(home).as_posix() for path in home.rglob('*')]
         differ = sorted(one for one in {*before, *after} if before.get(one) != after.get(one))
         wrong += ['a command changes no file of a project: not %s: %s' % (' '.join(words), differ)] if differ else []
         if more:
             wrong.append('a command writes nothing into the folder of the user: not %s: %s' % (
                 ' '.join(words), sorted(more)[:5]))
         if words[0] in ('build', 'test'):
-            notes = [path for path in (root / 'build').rglob('package.txt') if path.parent.name == 'notes']
+            notes = [path for path in (root / 'build').rglob('notes.txt') if path.parent.name == 'notes']
             wrong += [] if notes else ['an output with a folder of its own stays: not after %s' % ' '.join(words)]
     wrong += [] if hook.read_text(encoding='utf-8') == HOOK else ['the hook of a person stays: %s' % hook.name]
     claim(not wrong, *wrong)

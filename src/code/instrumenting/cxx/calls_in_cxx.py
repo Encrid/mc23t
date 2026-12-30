@@ -58,9 +58,8 @@ def worded(layer, declared):
 
     def head_of(match):
         name, wrapper = match.groups()
-        head = re.search(HEAD % wrapper, tail, re.M)
-        return spaced('[[maybe_unused]] %s;\n' % head.group(0) if head else die('%s has no wrapper' % name),
-                      declared[name][-1])
+        heads = re.findall(HEAD % wrapper, tail, re.M) or die('%s has no wrapper' % name)
+        return spaced(''.join('[[maybe_unused]] %s;\n' % head for head in heads), declared[name][-1])
 
     def told(block):
         text = RENAMED.sub(head_of, block)

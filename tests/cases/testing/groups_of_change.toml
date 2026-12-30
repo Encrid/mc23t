@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "the groups of a change have each case that it can break, and no other group"
+run = ["{python}", "tests/projects/rule.py", "testing/groups_of_change", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "testing/groups_of_change", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

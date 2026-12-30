@@ -62,7 +62,7 @@ def written(root, before):
 
 
 def is_output(name):
-    return re.fullmatch(r'build/[^/]+-[^/]+/(scratch/)?[^/]+', name) and not name.endswith(('.json', 'package.txt'))
+    return re.fullmatch(r'build/[^/]+-[^/]+/(scratch/)?[^/]+', name) and not name.endswith('.json')
 
 
 def library(name, top):

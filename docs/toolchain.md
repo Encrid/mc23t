@@ -143,7 +143,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `compiler_flags` | That no flag hides a fault. |
 | `commit_messages`, `contributor_agreement` | The commits and the pull request. |
 
-`clang_tidy` runs only in CI or by its name, since its archive has 2 GB.
+`clang_tidy` runs only in CI or by its name, since its archive has 2 GB. It names each source that it does not read, with the reason: a build of others compiles it, or no artifact does.
 
 No rule has an exception. If a rule is wrong for good code, the rule changes for all projects.
 

@@ -18,7 +18,6 @@ variable  A value of 1 run changes the output, and the next run has the value of
           the settings again.
 places    Each form of a build has a folder of its own, and leaves the others.
 divided   The settings can stand in any files. 2 files with 1 key are a fault.
-          Only the order of the outputs in package.txt comes from the files.
 options   Options that exclude each other stop before a build.
 floats    A processor with a joined instruction gives other bits for 1 of these
           products and sums. Only the flag of an artifact asks for it.
@@ -210,15 +209,11 @@ def places(draw, world):
           PLACES + ', also with --out')
 
 
-def files_made(world, root):
-    return {name: data for name, data in world.outputs(root).items() if not name.endswith('package.txt')}
-
-
 def divided(draw, world):
     project = draw_project(draw, least=2)
     root = world.folder('divided', project)
     world.good(root, 'build')
-    before, artifacts = files_made(world, root), files_of(project)[ARTIFACTS].split('[[artifact]]')
+    before, artifacts = world.outputs(root), files_of(project)[ARTIFACTS].split('[[artifact]]')
     own, check = files_of(project)[SETTINGS].split('[check]\n')
     check, test = check.split('[test]\n')
     own, targets = own.split('targets = ')
@@ -230,7 +225,7 @@ def divided(draw, world):
     texts[ARTIFACTS] = texts[ARTIFACTS] or '\n'
     world.folder('divided', project.changed(more=tuple(texts.items())))
     said = world.run(root, 'build')
-    claim(said.status == 0 and files_made(world, root) == before, '%s: %s' % (DIVIDED, said.text[-2000:]))
+    claim(said.status == 0 and world.outputs(root) == before, '%s: %s' % (DIVIDED, said.text[-2000:]))
     said = world.run(root, 'test', '--build')
     claim(said.status == 0, '%s: test: %s' % (DIVIDED, said.text[-2000:]))
     again = '.toolchain/config/%s.toml' % draw.word()

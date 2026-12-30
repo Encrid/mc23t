@@ -20,12 +20,12 @@ copied          The limit of the speed starts after grace seconds. It does not
 """
 import hashlib
 import http.client
-import os
 import random
 import sys
 import time
 import urllib.request
 
+from core.files import own_name
 from core.folders import WAIT, store_folder
 from core.machine import SYSTEM
 from core.report import die
@@ -92,7 +92,7 @@ def mirrors_of(zig, fetch, file):
     kept = archive_folder(fetch) / MIRRORS
     if not kept.is_file() or time.time() - kept.stat().st_mtime > fetch['mirrors_age']:
         kept.parent.mkdir(parents=True, exist_ok=True)
-        part = kept.with_name('%s.%d.part' % (kept.name, os.getpid()))
+        part = own_name(kept)
         try:
             if mirror_gives(zig['mirrors'], part, 0, fetch) and mirror_lines(part):
                 part.replace(kept)

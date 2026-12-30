@@ -17,8 +17,9 @@ taken_names    .NET looks for a program or a library by its name alone, with no
                have the name of a library of .NET, or that of its runtime. A
                name counts on each system, also if only 1 of them fails.
 dotnet_env     The SDK writes to the folder of the user, and changes its PATH.
-               With these variables, it writes only to the output folder. It
-               also needs no library of the system for the languages of people.
+               With these variables, it writes only to the output folder. On
+               Linux, .NET puts the lock of a name into HOME. The SDK also
+               needs no library of the system for the languages of people.
 """
 import os
 from pathlib import Path
@@ -82,7 +83,8 @@ def taken_names(config):
 
 def dotnet_env(config, values):
     sdk, home = pinned_folder(config['pins']['dotnet']), Path(values['build']) / 'dotnet_home'
-    return {**os.environ, 'DOTNET_ROOT': str(sdk), 'DOTNET_CLI_HOME': str(home), 'NUGET_PACKAGES': str(home / 'nuget'),
-            'DOTNET_CLI_TELEMETRY_OPTOUT': '1', 'DOTNET_NOLOGO': '1', 'DOTNET_GENERATE_ASPNET_CERTIFICATE': 'false',
-            'DOTNET_ADD_GLOBAL_TOOLS_TO_PATH': 'false', 'MSBUILDDISABLENODEREUSE': '1',
-            'UseSharedCompilation': 'false', 'DOTNET_SYSTEM_GLOBALIZATION_INVARIANT': '1'}
+    return {**os.environ, 'DOTNET_ROOT': str(sdk), 'DOTNET_CLI_HOME': str(home), 'HOME': str(home),
+            'NUGET_PACKAGES': str(home / 'nuget'), 'DOTNET_CLI_TELEMETRY_OPTOUT': '1', 'DOTNET_NOLOGO': '1',
+            'DOTNET_GENERATE_ASPNET_CERTIFICATE': 'false', 'DOTNET_ADD_GLOBAL_TOOLS_TO_PATH': 'false',
+            'MSBUILDDISABLENODEREUSE': '1', 'UseSharedCompilation': 'false',
+            'DOTNET_SYSTEM_GLOBALIZATION_INVARIANT': '1'}

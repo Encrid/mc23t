@@ -8,7 +8,8 @@ headers_probed  A public header that no source includes gets its probes from
                 the tests that read it.
 TABLES          What a probing finds in each file. A file with a table is seen,
                 so nobody tells that it has no probe.
-owned_once      The probes of C and C++ differ, so 1 header cannot have both.
+owned_once      The probes of C and C++ differ, so 1 header cannot have both. A
+                file whose ending is of no language can have neither.
 probed          Takes the layers of the leaks if 1 run shall count both.
                 2 builds can compile 1 file with different flags. The file then
                 gets the probes of both.
@@ -17,6 +18,7 @@ from pathlib import Path
 
 from building.c.syntax_tree_steps import EVERY, each
 from core.file_classes import CODE, taken
+from core.languages import language_named
 from core.report import die
 from instrumenting.c import code_rewriter, fault_switches, refused_calls, unmeasured_files
 from instrumenting.c.branch_writer import written
@@ -43,6 +45,10 @@ def gathered(found, probings, only=None):
 
 def owned_once(edits, root, forms):
     shared = sorted(set(edits).difference(taken(root, (CODE,), (forms.language,))))
+    unnamed = [path for path in shared if not language_named(path)]
+    if unnamed:
+        die('the ending of these files names no language, and a source includes their code: %s. Give them the ending '
+            'of a header' % ', '.join(unnamed))
     if shared:
         die('C and C++ both read a header with a function that has a body: %s. Keep only the declaration in the header'
             % ', '.join(shared))

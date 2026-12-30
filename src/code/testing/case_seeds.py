@@ -13,14 +13,13 @@ failed_file  The seeds that failed. Each later run takes them first, until the
 seeds_told   The lines for the case files, at the end of the run. No run writes
              into a file of the project.
 """
-import os
 import random
 import re
 import shutil
 import time
 from pathlib import Path
 
-from core.files import sha256, write_whole
+from core.files import own_word, sha256, write_whole
 from core.report import die
 from testing.case_files import TOP
 
@@ -28,7 +27,7 @@ SEED = re.compile(r'^seed (\d+): ', re.M)
 NARROWED, STATED = 'some rows of a table', 'the seeds of the case file'
 SHARES = 'the digests of each copy'
 NOTES = []
-RUN = time.strftime('%Y%m%d-%H%M%S') + '-%d-%s' % (os.getpid(), os.urandom(4).hex())
+RUN = time.strftime('%Y%m%d-%H%M%S') + '-' + own_word()
 
 
 def failed_file(values, group, case):

@@ -48,7 +48,7 @@ def heard(text):
 
 
 def during(place):
-    start, name = time.time(), '%d_%d' % (os.getpid(), time.time_ns())
+    start, name = time.time(), os.urandom(8).hex()
     Path(place, name + '.start').touch()
     while not Path(place).with_name('go.txt').is_file() and time.time() < start + LONGEST:
         time.sleep(0.02)
@@ -58,7 +58,7 @@ def during(place):
 
 
 def beside(place):
-    start, mine = time.time(), Path(place, '%d_%d.start' % (os.getpid(), time.time_ns()))
+    start, mine = time.time(), Path(place, os.urandom(8).hex() + '.start')
     mine.touch()
     while time.time() < start + SECOND and len(list(Path(place).glob('*.start'))) < 2 + len(
             list(Path(place).glob('*.end'))):
