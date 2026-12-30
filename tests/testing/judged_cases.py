@@ -23,8 +23,8 @@ STOPS    Statuses of a program that somebody ended. They count only if a claim
          names the status.
 several  A program sees the first file of a step last. So when it is there, the
          others are there too.
-others   Cases of another system or target. They must not run, and the run names
-         each of them.
+others   Cases of another system or target, and 1 that needs what the store of
+         this rule lacks. They must not run, and the last lines name each one.
 drawn_ones
          A fault breaks 1 claim, so its run has only the cases of that shape.
 LIMIT    The seconds of a case in the run of a fault. A fault that makes a program
@@ -46,7 +46,7 @@ from projects.speaker import SPLIT
 from projects.toml_text import toml_text
 
 RIGHT, PORTS = '%s has its right result', 'each run of a case has a port of its own'
-OTHERS, HELD = 'only the cases of this system run', 'a run names the file that a program holds'
+OTHERS, HELD = 'the last lines name each case that does not run here', 'a run names the file that a program holds'
 SLOWEST = 'a run names its 10 slowest cases in their order'
 COUNTS, ROUNDS = 'a red case tells how many of its copies are bad', 'a run of rounds ends at its first red round'
 WINDOWS = sys.platform == 'win32'
@@ -100,13 +100,15 @@ FAULTS = {
     'a step sends no signal': ('testing/test_process.py',
                                "process_signals.CALLS.send_signal(running['proc'], step['signal'])", 'pass',
                                RIGHT % 'a step that sends a signal'),
+    'nobody names a case that lacks something': ('testing/cases.py', 'LEFT_OUT[group, 1] = ', 'lost = ', OTHERS),
     'the run that counts the branches hides the red cases': (
-        'testing/test.py', 'reports += [lambda: differed(wrong, False)]',
-        'reports += [lambda: differed(wrong, False)] * args.leaks', 'the run of the branches ends with the red cases')}
+        'testing/test.py', 'reports += [left_told, lambda: differed(wrong, False)]', 'reports += [left_told]',
+        'the run of the branches ends with the red cases')}
 FAULTS |= {
     'a held file stops the tool with its own error': (
         'testing/test_process.py', 'except PermissionError:', 'except KeyError:', HELD)} if WINDOWS else {}
 TABLES, ROWS, COPIES, LIMIT = 5, 5, 2, 20
+STORES = {'no_llvm': ('llvm',)}
 REFUSED = ('Traceback (most recent call last):', 'runtime error: ', 'Assertion failed: ')
 STOPS = (129, 130, 137, 143)
 SPEAKER, SETTINGS = 'tests/speaker.py', '.toolchain/project.toml'
@@ -358,6 +360,7 @@ def here_or_else(draw, every):
     others = [drawn_case(draw, say)[0] for _ in range(2)]
     for case, systems in zip(others, (theirs[:1], theirs[1:])):
         case['systems'] = systems
+    others.append(dict(drawn_case(draw, say)[0], needs=[draw.pick(('llvm', 'sanitize'))]))
     return others
 
 
@@ -404,7 +407,8 @@ def drawn_ones(draw, aimed):
 
 def named_ones(others, said):
     names = {case['name'] for case in others}
-    told = {name for line in said.lines() if 'cases for another system: ' in line
+    tail = said.text.rpartition(' slowest cases:\n')[2]
+    told = {name.partition(' (')[0] for line in tail.split('\n') if line.startswith('did not run: ')
             for name in line.rpartition(': ')[2].split(', ')}
     claim(told == names and not names & {line.partition(': ')[0] for line in said.lines()},
           '%s: not %s, and it names %s: %s' % (OTHERS, sorted(names), sorted(told), said.text[-2000:]))
@@ -424,6 +428,7 @@ def judged(root, said, wanted, shapes):
 
 
 def holds(draw, world):
+    world.tools = world.tools.with_store('no_llvm')
     project, wanted, text = draw_project(draw.inner('project'), languages=draw.some(LANGUAGES, 1)[:1]), {}, ''
     every = drawn_ones(draw, world.aimed)
     shapes, others = {name: shape for shape, _, results in every for name in results}, here_or_else(draw, every)

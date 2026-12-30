@@ -20,9 +20,8 @@ import json
 from pathlib import Path
 
 from building.slang.shader_counters import FLAGS, counters_in, own_file
-from core.file_classes import CODE, taken
 from instrumenting.branch_places import DECIDES, parts
-from instrumenting.copied_trees import new_tree, tree
+from instrumenting.copied_trees import copied_ones, new_tree, tree
 from instrumenting.slang.condition_text import counted_text
 
 BUILT, DROPPED, HOLD = {}, (), False
@@ -37,7 +36,7 @@ def counted_texts(root, paths):
 
 def changed_copy(config, values, change):
     root, where = Path(values['root']), new_tree(values, change.run)
-    measured = [path for path in taken(root, (CODE,), ('slang',)) if change.measures and change.claimed(path)]
+    measured = [path for path in copied_ones(root, 'slang') if change.measures and change.claimed(path)]
     (where / FLAGS_FILE).write_text(' '.join(FLAGS) if change.measures else '', encoding='utf-8')
     for path, text in counted_texts(root, measured).items():
         (where / path).write_text(text.text, encoding='utf-8', newline='')

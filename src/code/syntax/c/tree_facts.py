@@ -34,11 +34,13 @@ from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 from core import locks, time_limits
+from core.files import when_free
 from core.folders import SOURCE
 from core.memory import Room
 from core.report import die
 from core.settings import tools_table
 from syntax.c import code_model as of_c
+from syntax.c.bit_operators import signed_bits_in
 from syntax.c.called_names import defined
 from syntax.c.dropped_calls import dropped_in
 from syntax.c.syntax_tree import (DECLARED, HOLDERS, SLIM, UNSCANNED, Told, run_alone, dumped, dumping, project_path,
@@ -46,8 +48,8 @@ from syntax.c.syntax_tree import (DECLARED, HOLDERS, SLIM, UNSCANNED, Told, run_
 from syntax.cxx import code_model as of_cxx
 from syntax.cxx.constructs import found_in
 
-FACTS = {'c': {'calls': defined, 'dropped': dropped_in, 'data': of_c.model_of},
-         'cxx': {'calls': found_in, 'dropped': dropped_in, 'data': of_cxx.model_of}}
+FACTS = {'c': {'calls': defined, 'dropped': dropped_in, 'bits': signed_bits_in, 'data': of_c.model_of},
+         'cxx': {'calls': found_in, 'dropped': dropped_in, 'bits': signed_bits_in, 'data': of_cxx.model_of}}
 MARK = hashlib.sha256(json.dumps(tools_table()['style']['cxx']['constructs']).encode() + b''.join(
     path.read_bytes() for part in FACTS for path in sorted((SOURCE / 'syntax' / part).glob('*.py')))).hexdigest()[:16]
 
@@ -162,7 +164,7 @@ def facts_of(maker, jobs, front, name, failed):
                     failed.update({job.source: why} if why else {})
     for key, path in paths.items():
         if path.is_file():
-            texts[key] = path.read_text(encoding='utf-8')
+            texts[key] = when_free(path.read_bytes).decode()
             os.utime(path)
     pruned(maker.folder, {path.stem for path in paths.values()})
     found = {key: text and one_fact(text, maker.language, name) for key, text in texts.items()}

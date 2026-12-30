@@ -52,7 +52,7 @@ checked  Runs a check. A rule that reads only its text would not see that it
 shown    The text of a tool gets 4 spaces, so an error of a tool with a fault does
          not look like an error of the rule. A case refuses the second one, also
          in its false variant. For the same reason, a word such as `runtime
-         error:` gets a space after its first letter.
+         error:` or `can't open file` gets a space after its first letter.
 STOPPED  A rule with an error of its own proves nothing, so it ends with 2.
 WIDTH    So many seeds run at the same time.
 """
@@ -77,7 +77,7 @@ from projects.draw import Draw
 from projects.guard import guarded
 from projects.small_projects import draw_project, files_of, write
 from projects.tools import SHARED, Tools, stopped, store_named
-from testing.claims import REFUSED
+from testing.claims import REFUSED, UNSTARTED
 from testing.test_files import cleared
 
 WIDTH = 4
@@ -246,7 +246,8 @@ def stores_of(rule, store):
 def shown(broken):
     if broken.startswith(STOPPED):
         return broken
-    return re.sub(REFUSED, lambda found: found.group()[:1] + ' ' + found.group()[1:], broken).replace('\n', '\n    ')
+    told = re.sub('%s|%s' % (REFUSED, UNSTARTED.pattern), lambda found: found[0][:1] + ' ' + found[0][1:], broken)
+    return told.replace('\n', '\n    ')
 
 
 def each_fault(name, rule, case, store, numbers):

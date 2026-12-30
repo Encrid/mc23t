@@ -16,6 +16,8 @@ start_options The program waits until it is in its group, which is a job. Else
               it could start another one before that.
 new_group     The job of a program can hold it and its children on 1 processor.
               No child can leave it.
+cores         The processors of each core. A row of another kind tells about a
+              cache or a package.
 hold_children Puts the tool itself into a job. If a person kills the tool,
               Windows ends all that it started.
 
@@ -47,7 +49,7 @@ from core.report import die
 
 KILL_ON_CLOSE, ONE_SET, EXTENDED_LIMITS, SUSPENDED = 0x2000, 0x10, 9, 0x4
 PROGRAMS, MOST, ASKS, LONGEST = 3, 1024, 0x1000, 32768
-FLAGS_AT, FILLED = 0xBC, 0x20
+FLAGS_AT, FILLED, A_CORE = 0xBC, 0x20, 0
 BUSY = (errno.EACCES, errno.EDEADLOCK)
 MACHINE = r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
 DELETE, SHARED, EXISTING, REPLACES, RENAMES = 0x10000, 7, 3, 3, 22
@@ -63,6 +65,10 @@ class Limits(ctypes.Structure):
 
 class Members(ctypes.Structure):
     _fields_ = [('all', ctypes.c_uint32), ('given', ctypes.c_uint32), ('pids', ctypes.c_size_t * MOST)]
+
+
+class Shared(ctypes.Structure):
+    _fields_ = [('processors', ctypes.c_size_t), ('kind', ctypes.c_int), ('more', ctypes.c_uint64 * 2)]
 
 
 class Basic(ctypes.Structure):
@@ -126,6 +132,7 @@ def _job_calls():
     k.TerminateJobObject.argtypes = [handle, ctypes.c_uint]
     k.CloseHandle.argtypes = [handle]
     k.GetProcessAffinityMask.argtypes = [handle, handle, handle]
+    k.GetLogicalProcessorInformation.argtypes = [handle, handle]
     return k
 
 
@@ -168,7 +175,20 @@ def processors():
     k = _job_calls()
     if not k.GetProcessAffinityMask(k.GetCurrentProcess(), ctypes.byref(mine), ctypes.byref(all_of_them)):
         die('Windows does not tell the processors of this program: error %d' % ctypes.get_last_error())
-    return [number for number in range(mine.value.bit_length()) if mine.value >> number & 1]
+    return _numbers_of(mine.value)
+
+
+def _numbers_of(mask):
+    return [number for number in range(mask.bit_length()) if mask >> number & 1]
+
+
+def cores():
+    k, size = _job_calls(), ctypes.c_uint32()
+    k.GetLogicalProcessorInformation(None, ctypes.byref(size))
+    rows = (Shared * (size.value // ctypes.sizeof(Shared)))()
+    if not k.GetLogicalProcessorInformation(rows, ctypes.byref(size)):
+        die('Windows does not tell the cores of the machine: error %d' % ctypes.get_last_error())
+    return [_numbers_of(row.processors) for row in rows if row.kind == A_CORE]
 
 
 def starting_on(processor):

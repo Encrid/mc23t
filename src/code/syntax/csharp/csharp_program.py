@@ -8,9 +8,10 @@ finds faults, change writes changed copies for the tests, and both use common.
 It reads 1 request and writes 1 answer. Request.cs and Answer.cs give their
 keys.
 
-program         Its folder has the digest of its files, so 2 runs that make it
-                at the same time make the same bytes. The first folder that is
-                ready wins.
+program         It is in the store, so 1 is enough for all projects. Its folder
+                has the digest of its files, so 2 runs that make it at the
+                same time make the same bytes. The first folder that is ready
+                wins. The place of the tools changes nothing in it.
 rules_added     A project adds rules with the files of [csharp] rules. Each
                 file has a class of its own name with the function Read, and
                 can only find more faults. The names of our rules are taken.
@@ -26,12 +27,11 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 from core import locks
-from core.files import files, sha256, write_whole
-from core.folders import SOURCE
+from core.files import files, only_newest, own_name, sha256, write_whole
+from core.folders import SOURCE, store_folder
 from core.report import die
 from core.variables import expanded
 
@@ -57,17 +57,21 @@ def program(config, values):
     sources = [path for path in sorted(SOURCES.glob('*/*.cs')) if path.name != 'Added.cs'] + more
     argv = expanded(['{csharp_run}', '{csc}/csc.dll', '-target:exe', '{csharp}', '-optimize+', '-define:DEBUG'],
                     values)
-    state = sha256(json.dumps([argv, text, [sha256(path.read_bytes()) for path in sources]]).encode())
-    folder = Path(values['build']) / 'csharp_program' / state[:16]
+    own = [Path(one) for one in argv if one.startswith(values['toolchain'])]
+    texts = [sha256(path.read_bytes()) for path in [*own, *sources]]
+    state = sha256(json.dumps([[one.replace(values['toolchain'], '') for one in argv], text, texts]).encode())
+    folder = store_folder() / 'csharp_program' / state[:16]
     if not (folder / 'csharp_program.dll').is_file():
         folder.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=folder.parent) as fresh:
-            compile_program(argv, sources, text, Path(fresh) / 'made', values)
-            try:
-                os.rename(Path(fresh) / 'made', folder)
-            except OSError:
-                if not (folder / 'csharp_program.dll').is_file():
-                    raise
+        fresh = own_name(folder)
+        try:
+            compile_program(argv, sources, text, fresh, values)
+            os.rename(fresh, folder)
+        except OSError:
+            if not (folder / 'csharp_program.dll').is_file():
+                raise
+        finally:
+            shutil.rmtree(fresh, ignore_errors=True)
     return folder / 'csharp_program.dll'
 
 
@@ -115,8 +119,7 @@ def kept_answer(config, values, request, jobs):
         if not path.is_file():
             answer = json.dumps(ask_csharp(config, values, dict(request, jobs=jobs)))
             write_whole(path, answer)
-            for old in sorted(folder.glob('*.json'), key=lambda one: one.stat().st_mtime_ns)[:-KEPT]:
-                old.unlink(missing_ok=True)
+            only_newest(folder.glob('*.json'), KEPT)
         return json.loads(path.read_text(encoding='utf-8'))
 
 

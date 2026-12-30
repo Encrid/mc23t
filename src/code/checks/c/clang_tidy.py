@@ -12,8 +12,10 @@ name_unread
            is not read. The run names each one with the reason. It stays green,
            since the build that compiles it has warnings of its own.
 DEMAND     check does not run it.
-CHECKS     2 checks are off. One reports each 2 parameters of 1 type. The other
-           asks for the functions of Annex K, which no target has.
+CHECKS     3 checks are off. One reports each 2 parameters of 1 type. The other
+           asks for the functions of Annex K, which no target has. The third
+           reports a small type with no sign at each bit operator, and
+           signed_bits does its work.
 """
 import concurrent.futures
 import re
@@ -33,7 +35,7 @@ from fetching.pins import pinned
 
 DEMAND = 'its archive is large, and 1 job of CI can analyze each target'
 CHECKS = ('-*,clang-analyzer-*,cert-*,bugprone-*,readability-non-const-parameter,-bugprone-easily-swappable-parameters,'
-          '-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling')
+          '-bugprone-signed-bitwise,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling')
 SAID = re.compile(r'^(?P<path>.+?):(?P<line>\d+):\d+: (?:warning|error): (?P<what>.+?) \[(?P<check>[\w.,-]+)\]$')
 DROPPED = ('-fsyntax-only',)
 DRIVERS = {'c': 'cc', 'cxx': 'c++'}

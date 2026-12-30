@@ -9,12 +9,18 @@ project with it.
 unknown   The compiler reads only the branches of #if for its target. This
           reads all of them. A header can be of the project, of its sources,
           of the build, of the tools for its tests, or of zig for each system.
+          A header of the build counts also before the first build.
+in_zig    zig has 24,000 headers. So it looks only for this 1 name, in each
+          folder that a compiler of zig gets with -I.
 library_uses  A file that includes a header of ours can use all that this
               header includes. So it uses the library too.
 """
+import functools
 from pathlib import Path
 
 from building.build_setup import ready
+from building.project_parts import artifacts
+from building.step_inputs import output_of
 from core.c import includes
 from core.file_classes import classes
 from core.folders import SOURCE
@@ -27,15 +33,23 @@ def file_uses(args, paths, known):
                    if (mine := includes.header_named(path, name, names))] for path in paths}
 
 
+@functools.cache
+def in_zig(zig, name):
+    ends = '/'.join(part for part in name.split('/') if part not in ('.', '..'))
+    return any((folder / ends).is_file() for form in ('include', '*/include', 'libc/include/*')
+               for folder in (Path(zig).parent / 'lib').glob(form))
+
+
 def unknown(args, paths):
     config, values = ready(args)
     root, others = Path(args.root), other_builds(args.root)
     names = includes.by_name([path for path in classes(root)] + [
-        path.as_posix() for folder in (values['build'] + '/third_party', values['out'], SOURCE / 'testing' / 'runtime',
-                                       Path(values['zig']).parent / 'lib') for path in Path(folder).rglob('*')])
+        path.as_posix() for folder in (values['build'] + '/third_party', SOURCE / 'testing' / 'runtime')
+        for path in Path(folder).rglob('*')] + [
+            output_of(config, values, artifact)[1].as_posix() for artifact in artifacts(config)])
     return ['%s: includes %s, and no file of the project, of its sources or of a system has that name' % (path, name)
             for path in paths if path not in others for name in includes.includes_of(root, path)
-            if not includes.header_named(path, name, names)]
+            if not (includes.header_named(path, name, names) or in_zig(values['zig'], name))]
 
 
 def library_uses(args, paths):

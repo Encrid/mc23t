@@ -40,10 +40,10 @@ FAULTS = {
         'checks/documents/repeated_text.py', "said_words[i:i + size])]}) > 1", "said_words[i:i + size])]}) > 9",
         '8 words in 2 documents'),
     'a header of the tools is unknown': (
-        'building/c/file_uses.py', "SOURCE / 'testing' / 'runtime',", '',
+        'building/c/file_uses.py', "SOURCE / 'testing' / 'runtime')", ')',
         'a test that includes the headers of the tools'),
     'each header is known': (
-        'building/c/file_uses.py', 'if not includes.header_named(path, name, names)]', 'if False]',
+        'building/c/file_uses.py', 'if not (includes.header_named(path, name, names) or', 'if not (True or',
         'a test that includes a header that nothing has'),
     'a file that git does not know yet is not read': (
         'core/file_classes.py', "'-z', '-co', '--exclude", "'-z', '-c', '--exclude", LISTED)}

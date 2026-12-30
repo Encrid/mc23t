@@ -12,38 +12,72 @@ folder.
 
 COMMANDS  In the order in which a person runs them.
 CHECKS    The check of a language. Each seed has a program for it. The check stops
-          1 time in each folder that it writes to, so it always stops while it
-          makes its reader.
-KEPT      Each run reads this list again, so a stop in its middle is in each
-          seed. The other stop of a command is drawn, and so is the command
+          1 time in each folder that it writes to.
+OWN       The reader is in the store of all projects. So each folder adds a rule
+          with a text that no run had, and gets a reader of its own. The rule
+          removes the ones of its last run, and after LEFT seconds each one
+          that a stop left with no list.
+KEPT      A list that each run reads again, and a file of the reader of C#. A
+          stop in the middle of each one is in each seed. The other stop of a command is drawn, and so is the command
           after `build`. All stops of a project would take minutes.
 """
+import contextlib
+import time
 from pathlib import Path
 
+from core.files import sha256
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import draw_project
+from testing.test_files import cleared
 
 WORKS = '%s works after a stop'
 FAULTS = {
     'a kept file is written in its place': (
-        'core/files.py', 'part = own_name(path)', 'part = path', WORKS % 'build'),
+        'core/files.py', 'part = own_name(path)',
+        "part = own_name(path)\n    path.write_text(text, encoding='utf-8')", WORKS % 'build'),
     'the reader of C# is made in its place': ('syntax/csharp/csharp_program.py', '''\
-        with tempfile.TemporaryDirectory(dir=folder.parent) as fresh:
-            compile_program(argv, sources, text, Path(fresh) / 'made', values)
-            try:
-                os.rename(Path(fresh) / 'made', folder)
-            except OSError:
-                if not (folder / 'csharp_program.dll').is_file():
-                    raise
+        fresh = own_name(folder)
+        try:
+            compile_program(argv, sources, text, fresh, values)
+            os.rename(fresh, folder)
 ''', '''\
-        compile_program(argv, sources, text, folder, values)
+        fresh = folder / 'none'
+        try:
+            compile_program(argv, sources, text, folder, values)
 ''', WORKS % 'csharp_style')}
 COMMANDS = (('build',), ('test',), ('data_rows',), ('test', '--break'), ('test', '--branches', '--leaks'), ('pack',))
 CHECKS = {'csharp': ('csharp_style',)}
-KEPT = 'out_files.json'
+LEFT, KEPT = 3600, ('out_files.json', 'given.rsp')
+OWN = 'tools/rules/Own.cs', '''using Microsoft.CodeAnalysis;
+
+namespace Syntax;
+
+public static class Own
+{
+	public static void Read( SyntaxNode node, Report report )
+	{
+		if ( node.RawKind < 0 )
+		{
+			report.Add( "R1 a node has no kind: %s", node );
+		}
+	}
+}
+'''
 CLAIMS = (*dict.fromkeys(WORKS % words[0] for words in (*COMMANDS, *CHECKS.values())), 'a stop changes no file')
 STOPPER = (Path(__file__).resolve().parents[1] / 'projects' / 'stopper.py').as_posix()
+
+
+def with_reader(world, name, project):
+    root, own = world.place / name, '%s %d' % (world.place / name, time.time_ns())
+    for made in (world.tools.store / 'csharp_program').glob('*'):
+        with contextlib.suppress(OSError):
+            given = ''.join(path.read_text(encoding='utf-8') for path in made.glob('given.rsp'))
+            if str(root / OWN[0]) in given if given else time.time() - made.stat().st_mtime > LEFT:
+                cleared(made)
+    return world.folder(name, project.changed(more=(
+        (OWN[0], OWN[1] % sha256(own.encode())[:16]),
+        ('.toolchain/config/csharp.toml', '[csharp]\nrules = ["%s"]\n' % OWN[0]))))
 
 
 def one_of_each_folder(draw, kinds):
@@ -53,14 +87,14 @@ def one_of_each_folder(draw, kinds):
 def holds(draw, world):
     more = draw.pick(one for one in LANGUAGES if one not in CHECKS)
     project = draw_project(draw, len(CHECKS) + 1, (*CHECKS, more))
-    whole, root, stops, found = world.folder('whole', project), world.folder('stopped', project), [], []
+    whole, root, stops, found = with_reader(world, 'whole', project), with_reader(world, 'stopped', project), [], []
     record = world.place / 'writes.txt'
     checks = [CHECKS[one.language] for one in project.programs if one.language in CHECKS]
     for words in [*checks, COMMANDS[0], draw.pick(COMMANDS[1:])]:
         world.good(whole, *words, hook=(STOPPER, record, 'none'))
         kinds = list(dict.fromkeys(record.read_text(encoding='utf-8').splitlines()))
-        chosen = one_of_each_folder(draw, kinds) if words in checks else {
-            *(kind for kind in kinds if KEPT in kind), draw.pick(kinds)}
+        chosen = {kind for kind in kinds if any(name in kind for name in KEPT)}
+        chosen |= {*one_of_each_folder(draw, kinds)} if words in checks else {draw.pick(kinds)}
         for kind in sorted(chosen, key=kinds.index):
             said = world.run(root, *words, hook=(STOPPER, record, kind))
             stops += ['%s in %s' % (words[0], kind)] if said.status == 86 else []

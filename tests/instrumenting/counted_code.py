@@ -16,6 +16,7 @@ LABELS   A label of a switch is counted apart from the conditions, so a fault
          reaches, 4 conditions that are always true, and 1 that the build
          decides, if its language has those.
 DECIDED  A line about a condition that the build decides.
+TOOLS    The own tools of a project are code too, but no run measures them.
 """
 import collections
 import re
@@ -28,8 +29,11 @@ SAME, LINE = 'the counted code does not do the same', 'the last line of the repo
 LOST, STATUS = 'the report of the branches is there', 'the run is red if a side is left'
 SIDES, LABELED = ('the report %%s %s that no case reaches' % one for one in ('a condition', 'a label'))
 BUILT = 'the report %s a condition that the build decides'
-CLAIMS = SAME, LINE, LOST, STATUS, *(one % how for one in (SIDES, LABELED, BUILT) for how in ('lacks', 'gives also'))
+OUTSIDE = 'no run measures a tool of the project'
+CLAIMS = SAME, LINE, LOST, STATUS, OUTSIDE, *(one % how for one in (SIDES, LABELED, BUILT) for how in ('lacks', 'gives also'))
 LABELS = 'no case reaches this case'
+BODY = 'int own(int a)\n{\n    if (a > 1)\n        return (2);\n    return (a);\n}\n'
+TOOLS = {'c': BODY, 'cpp': BODY, 'slang': BODY, 'cs': 'static class Own\n{\n    static ' + BODY + '}\n'}
 FAULTS = {
     'a probe of C changes a condition': (
         'instrumenting/c/branch_writer.py', '    return (c);\n', '    return (c && (id & 3u) != 2u);\n', SAME),
@@ -44,7 +48,9 @@ FAULTS = {
         '        if False:\n            return', BUILT % 'lacks'),
     'a label of C# is no branch': (
         'syntax/csharp/change/Copy.cs', 'node is SwitchLabelSyntax or SwitchExpressionArmSyntax',
-        'node is SwitchExpressionArmSyntax', LABELED % 'lacks')}
+        'node is SwitchExpressionArmSyntax', LABELED % 'lacks'),
+    'each file of code is measured': (
+        'instrumenting/copied_trees.py', "if path.partition('/')[0] in TOPS", 'if True', OUTSIDE)}
 SIDE = re.compile(r'^(src/\S+?):(\d+):\d+: (no case .+)$', re.M)
 DECIDED = re.compile(r'^(src/\S+?):(\d+):\d+: the build decides', re.M)
 
@@ -60,10 +66,12 @@ def holds(draw, world):
     files = {path: text for one in programs for path, text in one.files.items()}
     files['.toolchain/config/artifacts.toml'] = '\n'.join(one.artifacts for one in programs)
     files['tests/cases/main.toml'] = 'code = ["src/*/*"]\n\n' + ''.join(one.cases for one in programs)
+    files |= {'tools/own/%s_own.%s' % (draw.word(), ending): text for ending, text in TOOLS.items()}
     root = world.folder('project', Project(draw.word(), (), tuple(files.items())))
     world.good(root, 'test')
     said = world.run(root, 'test', '--branches', '--leaks')
     claim('not as written' not in said.text, '%s: %s' % (SAME, said.text[-3000:]))
+    claim(not re.search(r'\btools\Wown\b', said.text), '%s: %s' % (OUTSIDE, said.text[-3000:]))
     sides = [side for one in programs for side in one.sides]
     left = collections.Counter((path, str(line), text) for (path, line, text), reached in sides if not reached)
     told, found = collections.Counter(SIDE.findall(said.text)), []

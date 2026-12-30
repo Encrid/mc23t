@@ -10,6 +10,8 @@ case.
 
 Tools    The tools of this repository, or a copy of them.
 changed  Changes 1 text of a copy. The tools of the repository never change.
+         Python takes a compiled file for the source with the same size and the
+         same second. 2 faults can have both, so the time comes from the text.
 by_itself
          A check that stops with an error can have told some faults before, and
          its status is 1 too. So the status 1 needs the count of the faults,
@@ -27,6 +29,7 @@ SHARED   The folders of the store that no command here changes. A link leads to
          them. The cache of zig is not one: a fault must not reach the real one.
 """
 import dataclasses
+import hashlib
 import os
 import re
 import shutil
@@ -37,6 +40,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[2]
 CODE = Path('src') / 'code'
+OWN = 'tests/projects/tools.py'
+SINCE, SPAN = 10 ** 9, 6 * 10 ** 8
 SHARED = ('archives', 'csharp_guidelines', 'dotnet', 'lavapipe', 'llvm', 'slangc', 'zig')
 COUNTED = re.compile(r'^faults: [1-9][0-9]*$', re.M)
 
@@ -74,7 +79,8 @@ class Tools:
     def copied(self, place):
         shutil.rmtree(place, ignore_errors=True)
         shutil.copytree(self.home / CODE, place / CODE, ignore=shutil.ignore_patterns('__pycache__'))
-        for name in ('project.py', 'license', '.gitattributes', '.gitignore'):
+        (place / OWN).parent.mkdir(parents=True)
+        for name in ('project.py', 'license', '.gitattributes', '.gitignore', OWN):
             shutil.copy2(self.home / name, place / name)
         for name in ('.github', '.toolchain'):
             shutil.copytree(self.home / name, place / name)
@@ -92,6 +98,8 @@ class Tools:
         if self.home == HERE or text.count(old) != 1:
             stopped('the change finds its text %d times in %s: %s' % (text.count(old), file, old))
         file.write_text(text.replace(old, new), encoding='utf-8', newline='\n')
+        seconds = SINCE + int(hashlib.sha256(file.read_bytes()).hexdigest(), 16) % SPAN
+        os.utime(file, (seconds, seconds))
         return self
 
     def start(self, root, *words, hook=(), errors=subprocess.STDOUT, place=None, more=None):

@@ -28,6 +28,8 @@ paused      The wait of a run that a case started does not count for the time
             limit of the case. The file C23_WAITS shows that it waits.
 folder_held Only 1 run at a time uses an output folder. A run that a case of
             this run started can use it too: C23_FOLDER names the folder.
+folders_left
+            Gives back the folders that this process holds.
 WAITED      The seconds that this run waited for other runs.
 """
 import contextlib
@@ -135,6 +137,12 @@ def folder_held(place):
         waited_for(handle)
     HELD.append(handle)
     os.environ['C23_FOLDER'] = str(place)
+
+
+def folders_left():
+    while HELD:
+        gave(HELD.pop())
+        os.environ.pop('C23_FOLDER', None)
 
 
 @contextlib.contextmanager

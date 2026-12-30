@@ -10,6 +10,18 @@ serves all the commands with the same key.
 CODE_ONLY       Flags that change the code, and never the tree.
 HOLDERS         In C++, a header of the system declares its functions inside of
                 these.
+VALUES          Of an enumeration of others, only its type and the numbers of
+                its names stay. scope has the names that stand around it.
+given_value     The compiler counts a constant and writes it. In a template it
+                can have none, and a number inside of its text is not its
+                value.
+triple          The processor and the system of a tree, since they decide the
+                size of some types.
+hidden_enums    A tree does not show what a precompiled header holds. So 1 more
+                tree for each such header gives its enumerations.
+enums_of        The tree of such a header can have 10 GB. So this reads it as a
+                text, and holds only 1 part of it. The spaces before a line
+                show which scopes are open.
 MACROS          Flags that define a macro. They count only if a file names it.
 PROBES          If a file asks for a header with these, each folder counts.
 UNSCANNED       The mark of a key that cannot name all its files. Its tree is
@@ -61,6 +73,13 @@ TOPS = ('src/', 'include/')
 KEPT = TOPS + ('tests/',)
 DECLARED = ('FunctionDecl', 'VarDecl', 'TypedefDecl')
 HOLDERS = ('LinkageSpecDecl', 'NamespaceDecl')
+TRUTHS, WHOLE = {'true': 1, 'false': 0}, re.compile(r'-?\d+')
+AROUND = ('ConstantExpr', 'ImplicitCastExpr', 'ParenExpr')
+VALUES, ENUM = 'EnumValues', ('name', 'fixedUnderlyingType')
+RECORDS = ('CXXRecordDecl', 'ClassTemplateDecl', 'ClassTemplateSpecializationDecl')
+SCOPED = re.compile(rb'"kind": "(Enum|Namespace|%s)Decl"' % '|'.join(
+    one.removesuffix('Decl') for one in RECORDS).encode())
+FACT = rb'\n {%d}"(name|isInline)": (?:"([^"]*)")?'
 SLIM = ('id', 'kind', 'name', 'type', 'isImplicit', 'loc', 'range')
 CHUNK = 1 << 24
 TREE = ['-fsyntax-only', '-fdump-record-layouts-complete', '-ast-dump=json']
@@ -90,13 +109,83 @@ def is_ours(node, root):
                for side in sides)
 
 
-def top_nodes(node, root):
+def written_number(node):
+    text = str(node.get('value', '')).lower()
+    return TRUTHS[text] if text in TRUTHS else int(text) if WHOLE.fullmatch(text) else None
+
+
+def given_value(node):
+    while 'value' not in node and len(children(node)) == 1 and node['kind'] in AROUND:
+        node = children(node)[0]
+    return written_number(node)
+
+
+def enum_values(node):
+    found, last = {}, -1
+    for one in children(node):
+        if one['kind'] == 'EnumConstantDecl':
+            start = [part for part in children(one) if not part['kind'].endswith(('Attr', 'Comment'))]
+            value = given_value(start[0]) if start else None if last is None else last + 1
+            found[one['id']], last = [one['name'], value], value
+    return found
+
+
+def inner_scope(node, scope):
+    name = node.get('name') if node['kind'] in RECORDS or node['kind'] == 'NamespaceDecl' else None
+    return scope + name + '::' if name and not node.get('isInline') and node['kind'] != 'ClassTemplateDecl' else scope
+
+
+def enums_in(node, scope):
+    if node.get('kind') == 'EnumDecl':
+        kept = {key: node[key] for key in ENUM if key in node}
+        return [dict(kept, kind=VALUES, scope=scope, values=enum_values(node))]
+    return [found for one in children(node) for found in enums_in(one, inner_scope(node, scope))] \
+        if node.get('kind') in ('RecordDecl', *RECORDS) else []
+
+
+def end_of(depth):
+    return b'\n' + b' ' * (depth - 2) + b'}'
+
+
+def open_scopes(text, around, to):
+    kept = [(depth, name) for depth, name, since in around if text.find(end_of(depth), since, to) < 0]
+    return [(depth, name, to) for depth, name in kept]
+
+
+def enums_of(file, _):
+    found, around, text, at, got = [], [], b'', 0, True
+    while got:
+        got = file.read(CHUNK)
+        text, around = text[at:] + got, [(depth, name, 0) for depth, name, _ in open_scopes(text, around, at)]
+        at = max(0, text.rfind(b'{'))
+        for m in SCOPED.finditer(text, 0, at):
+            depth = m.start() - text.rfind(b'\n', 0, m.start()) - 1
+            end = text.find(end_of(depth), m.end())
+            head = text.find(b'\n' + b' ' * depth + b'"inner"', m.end(), end if end > 0 else len(text))
+            if end < 0 and got and (head < 0 or m[1] == b'Enum'):
+                at = text.rfind(b'{', 0, m.start())
+                break
+            around = open_scopes(text, around, m.start())
+            scope = ''.join(name for _, name, _ in around)
+            if m[1] == b'Enum':
+                node = json.loads(text[text.rfind(b'{', 0, m.start()):end + depth])
+                found += [one for one in enums_in(node, scope) if one['values']]
+            else:
+                facts = dict(re.findall(FACT % depth, text[m.end():head if head > 0 else end]))
+                node = {'kind': m[1].decode() + 'Decl', 'name': facts.get(b'name', b'').decode(),
+                        'isInline': b'isInline' in facts}
+                around.append((depth, inner_scope(node, ''), m.start()))
+    return found
+
+
+def top_nodes(node, root, scope=''):
     if is_ours(node, root):
         return [node]
     if node.get('kind') in HOLDERS:
-        return [one for inner in node.get('inner', []) if isinstance(inner, dict) for one in top_nodes(inner, root)]
+        return [one for inner in node.get('inner', []) if isinstance(inner, dict)
+                for one in top_nodes(inner, root, inner_scope(node, scope))]
     if node.get('kind') not in DECLARED:
-        return []
+        return enums_in(node, scope)
     slim = {key: node[key] for key in SLIM if key in node}
     slim['inner'] = [{'kind': one['kind'], 'type': one.get('type', {})} for one in node.get('inner', [])
                      if isinstance(one, dict) and one.get('kind') == 'ParmVarDecl']
@@ -175,13 +264,13 @@ def run_alone(command, root, folder):
     check_ended(command, ran.stderr.decode('utf-8', 'replace').splitlines(), ran.returncode)
 
 
-def dumped(command, root, folder):
+def dumped(command, root, folder, read=parsed):
     folder.mkdir(parents=True, exist_ok=True)
     hits, why = None, None
     with tempfile.TemporaryFile(dir=folder) as errors, launched(command, folder) as words:
         with subprocess.Popen(words, cwd=root, stdout=subprocess.PIPE, stderr=errors, env=compiler_env()) as ran:
             try:
-                hits = parsed(ran.stdout, Path(root))
+                hits = read(ran.stdout, Path(root))
             except ValueError as error:
                 why = 'the tree of %s is not JSON: %s' % (command[-1], error)
             except MemoryError:
@@ -189,8 +278,29 @@ def dumped(command, root, folder):
         errors.seek(0)
         said = errors.read().decode('utf-8', 'replace').splitlines()
     check_ended(command, said, ran.returncode if not why else 0)
+    if isinstance(hits, dict):
+        hits['triple'] = command[command.index('-triple') + 1]
+    if hits and '-include-pch' in command:
+        hits['inner'] = hidden_enums(command, root, folder) + hits['inner']
     return hits if not why else die('%s. clang ended with %s. Its last lines:\n%s' % (
         why, status(ran.returncode), '\n'.join(said[-5:])))
+
+
+def hidden_enums(command, root, folder):
+    at = command.index('-include-pch')
+    made, words = Path(command[at + 1]), [word for word in command[:at] + command[at + 2:] if word != TREE[1]]
+    path = made.with_suffix('.%s.enums' % OWN.hex()[:16])
+    while '-include' in words:
+        del words[words.index('-include'):words.index('-include') + 2]
+    words[-1] = made.with_name(made.name.partition('.')[0] + '.h').as_posix()
+    words[len(words) - 1 - words[::-1].index('-x') + 1] += '-header'
+    with locks.uses_locked(['enums.' + path.name[:2]], 'the enumerations of the headers that a build forces',
+                           folder / 'locks'):
+        stored = read_tree(path, path.name)
+        if stored is None:
+            stored = dumped(words, root, folder, enums_of)
+            stored_at(path, stored)
+    return stored
 
 
 def key_counted(flag, files, memo, zig=None):

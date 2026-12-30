@@ -6,7 +6,8 @@ read the text and not a syntax tree.
 
 DECLARES        A declaration of a variable, with its name in the group name.
                 A call such as `add(*row, 1)` is none.
-LABELS          A name for the linker, or an attribute, after a declaration.
+LABELS          A name for the linker, or an attribute, after a declaration. It
+                starts at the word, since a comment before it is 1,000 spaces.
 silenced        Spaces take the place of each comment and directive, and the
                 letter s that of each character of a literal. So a place in the
                 code is the same place in the file.
@@ -41,8 +42,8 @@ DECLARES = re.compile(r'(?:\[\[[^\]]*\]\]\s*)*(?:(?:%s)\s+)*(?:%s)\b(?:\s+(?:%s|
 BLOCK_TYPE = re.compile(r'\b(?:struct|enum|union)\b(?:\s+\w+\s*;|(?:\s+\w+)?\s*\{)')
 ASSIGNS = re.compile(r'(?<![=!<>+\-*/%&|^])=(?!=)')
 TYPED_POINTER = re.compile(r'\btypedef\b[^;{}]*\(\s*\*\s*(\w+)\s*\)\s*\(')
-LABELS = re.compile(r'(?:\s*(?:\b__asm(?:__)?\s*\([^()]*\)'
-                    r'|\b__attribute__\s*\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\)))+\s*\Z')
+LABELS = re.compile(r'(?:\b(?:__asm(?:__)?\s*\([^()]*\)'
+                    r'|__attribute__\s*\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\))\s*)+\Z')
 
 
 class Source:

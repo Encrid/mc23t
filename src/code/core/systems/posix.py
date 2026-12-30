@@ -23,6 +23,8 @@ group_programs
               its status.
 end_group     A program can start another one before it ends, so this looks
               again.
+cores         The processors of each core. Each processor names the ones that
+              share its core.
 plain_archive No target of Linux has an archive in zstd.
 hold_children A signal that ends the tool also ends what it started. Linux
               cannot do this for SIGKILL.
@@ -113,6 +115,13 @@ def group_programs(group, pid):
 
 def processors():
     return sorted(os.sched_getaffinity(0))
+
+
+def cores():
+    found = {}
+    for path in Path('/sys/devices/system/cpu').glob('cpu[0-9]*/topology/thread_siblings_list'):
+        found.setdefault(path.read_text(encoding='ascii'), []).append(int(path.parts[-3][3:]))
+    return list(found.values()) or [[number] for number in processors()]
 
 
 @contextlib.contextmanager

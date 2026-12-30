@@ -23,6 +23,7 @@ These rules of `coding_style_c.md` hold for C++ too. Their text is there, and th
 | F8, the assertions, and F9, the states that cannot occur | The same. |
 | V4, the levels of the pointers | The same. The tables of V4 of this page are its constant tables. |
 | V5, the values of an enumeration | The same, for `enum class`. |
+| V6, the numbers at a bit operator | The same. |
 | C4, recursion, and C5, the bounds of the loops | The same. |
 | A4, the extensions, and A5, the instructions of a processor | A9 and A10 of this page. |
 | A6, the allocation of the memory | A7 of this page. |

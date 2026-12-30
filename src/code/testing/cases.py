@@ -16,7 +16,10 @@ needed_only     A test program that no chosen case names is not built. A case
                 whatever the end of its name is.
 left_out_told   A program can open an output by a name in its code, and no tool
                 sees that. So the case must name it.
-ready_cases     Leaves out a case for another system, and writes its name.
+ready_cases     Leaves out a case for another system, or one that needs what
+                this machine lacks.
+left_told       The last lines of a run name each case that did not run. At the
+                start nobody would read them, and such a case proves nothing.
 """
 import re
 from pathlib import Path
@@ -51,7 +54,7 @@ def typed_rows(use, broken, order, values):
 
 LEFT = 'the outputs that no chosen case names'
 PARTED = re.compile(r'''[\s'",\[\]]+''')
-GIVEN = {'masks': None, 'seeds': None}
+GIVEN, LEFT_OUT = {'masks': None, 'seeds': None}, {}
 
 
 def masks_of():
@@ -69,13 +72,19 @@ def ready_cases(config, values, group, cases):
     here = {values.get('system'), values.get('target')}
     mine = [case for case in cases if 'systems' not in case or here & set(case['systems'])]
     if len(mine) < len(cases):
-        print('%s: %d cases for another system: %s' % (group, len(cases) - len(mine),
-                                                       ', '.join(case['name'] for case in cases if case not in mine)))
+        LEFT_OUT[group, 0] = '%s: %d cases for another system: %s' % (
+            group, len(cases) - len(mine), ', '.join(case['name'] for case in cases if case not in mine))
     ready = [case for case in mine if all(had(config, values, need) for need in case.get('needs', []))]
     if len(ready) < len(mine):
-        print('%s: %d cases need what this machine lacks: %s' % (group, len(mine) - len(ready), ', '.join(
-            '%s (%s)' % (case['name'], ' '.join(case['needs'])) for case in mine if case not in ready)))
+        LEFT_OUT[group, 1] = '%s: %d cases need what this machine lacks: %s' % (
+            group, len(mine) - len(ready), ', '.join(
+                '%s (%s)' % (case['name'], ' '.join(case['needs'])) for case in mine if case not in ready))
     return ready
+
+
+def left_told():
+    for line in LEFT_OUT.values():
+        print('did not run: ' + line, flush=True)
 
 
 def groups_of(config, values, broken=False, reads=False):

@@ -6,6 +6,7 @@ in turn. A build step that runs a script has them as inputs.
 
 imported_names  It parses the bytes, so a coding line does no harm. A file that
                 does not parse imports nothing.
+all_statements  An import is one, so no expression is read.
 reached_modules It follows import a.b and from a import b. It does not follow
                 from . import b, or python -m.
 """
@@ -14,13 +15,20 @@ import functools
 from pathlib import Path
 
 
+def all_statements(node):
+    for one in ast.iter_child_nodes(node):
+        if isinstance(one, (ast.stmt, ast.excepthandler, ast.match_case)):
+            yield one
+            yield from all_statements(one)
+
+
 def imported_names(path):
     try:
-        tree = ast.parse(path.read_bytes())
+        found = list(all_statements(ast.parse(path.read_bytes())))
     except (SyntaxError, ValueError):
         return []
-    names = [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
-    taken = [node for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module]
+    names = [alias.name for node in found if isinstance(node, ast.Import) for alias in node.names]
+    taken = [node for node in found if isinstance(node, ast.ImportFrom) and node.module]
     return names + [node.module for node in taken] + [
         '%s.%s' % (node.module, alias.name) for node in taken for alias in node.names]
 

@@ -43,7 +43,7 @@ FAULTS = {
         'toml_of(root / path, path)[0]',
         CRASH % 'a case with no run'),
     'a file that the system refuses stops the tool': (
-        'commands.py', 'except OSError as error:\n        return refused',
+        'core/tool_runs.py', 'except OSError as error:\n        return refused',
         'except ZeroDivisionError as error:\n        return refused', LOCK),
     'nobody reads the output': (
         'commands.py', 'sys.exit(status if output_read() else 1)', 'sys.exit(status)', UNREAD)}

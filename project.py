@@ -8,12 +8,16 @@ names 1 commit of my_toolchain, and the tools of that commit do the work.
 
 ask_git     A hook of git gives its own variables to this program. They would
             send each call of git below to the wrong repository.
-main_clone  All worktrees of a clone share its store.
+main_clone  All worktrees of a clone share its store. The files of git name it,
+            so no program starts.
 local       The settings of 1 machine: the folder of the tools in work, in the
             place of the commit, and the folder of the store.
 tools_of    The hash of a commit proves each byte of its files. A rename gives
             the folder its name, so another run never sees it half made.
             No file of it can change later.
+main        Python keeps the compiled form of the tools in the store, also for
+            a person who switched that off. Else each command takes 2 times as
+            long.
 chosen_tools
             my_toolchain itself has the tools in its own files. Their settings
             are the sign of it, since a project can have a file of any other
@@ -52,10 +56,11 @@ def ask_git(folder, *words):
 
 
 def main_clone():
-    asked = ask_git(ROOT, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir')
-    lines = asked.stdout.split('\n')
-    own = len(lines) > 1 and Path(lines[0]).resolve() == ROOT and Path(lines[1]).name == '.git'
-    return Path(lines[1]).resolve().parent if own else ROOT
+    link = ROOT / '.git'
+    place = link.read_text(encoding='utf-8').removeprefix('gitdir:').strip() if link.is_file() else ''
+    shared = ROOT / place / 'commondir'
+    whole = (shared.parent / shared.read_text(encoding='utf-8').strip()).resolve() if shared.is_file() else link
+    return whole.parent if whole.name == '.git' else ROOT
 
 
 def table(path, keys):
@@ -135,7 +140,8 @@ def main():
     given = local(clone)
     store = given.get('store', clone.parent / '.my_toolchain')
     place = chosen_tools(given, store)
-    sys.pycache_prefix = str(store / 'python')
+    sys.pycache_prefix, sys.dont_write_bytecode = str(store / 'python'), False
+    os.environ.pop('PYTHONDONTWRITEBYTECODE', None)
     os.environ.update(PYTHONPYCACHEPREFIX=sys.pycache_prefix, C23_STORE=str(store))
     sys.path.insert(0, str(place / CODE))
     importlib.import_module('commands').main(ROOT)

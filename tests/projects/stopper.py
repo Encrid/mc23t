@@ -9,6 +9,7 @@ write. The file is then there, and it is empty.
 list     Gets the kind of each file that the tool opens for a write.
 kind     The stop is at the first file of this kind. With "none", the tool runs
          to its end.
+         Python writes a compiled file only 1 time, so that is no kind.
 kind_of  The name with no part that a run draws or computes, so that 2 runs
          give 1 kind to the same file. A file that a run writes again has the
          number of the write behind its name, so a stop can come at each one.
@@ -36,7 +37,7 @@ def main():
         if event != 'open' or not isinstance(given[0], (str, bytes, os.PathLike)) or not (given[2] or 0) & WRITES:
             return
         path = os.fsdecode(given[0])
-        if seen or path.endswith(('.lock', '.pyc')) or path == os.devnull:
+        if seen or path.endswith('.lock') or '.pyc' in path or path == os.devnull:
             return
         turns[path] = turns.get(path, 0) + 1
         kind = kind_of(path) + (' %d' % turns[path] if turns[path] > 1 else '')

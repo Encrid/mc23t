@@ -55,7 +55,7 @@ STARTED = 'a run names a thread that does not start'
 CLAIMS = WORDS, UNKNOWN, KEPT, GONE, STEPS, ALWAYS, SET, PLACES, DIVIDED, TWICE, APART, JOINED, GOOD, STARTED, TARGETS
 FAULTS = {
     'an unknown word starts nothing and is good': (
-        'commands.py', "or sys.exit('project.py: name a command: ' + ' '.join(COMMANDS))", 'or sys.exit(0)', UNKNOWN),
+        'core/tool_runs.py', "or sys.exit('project.py: name a command: ' + ' '.join(COMMANDS))", 'or sys.exit(0)', UNKNOWN),
     'clean removes the failed seeds': (
         'building/clean.py', "        kept |= {build / 'tmp' / 'seeds' / 'failed'}\n", '', KEPT),
     'distclean does the work of clean': (

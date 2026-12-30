@@ -13,13 +13,12 @@ from pathlib import Path
 
 from building.project_parts import artifacts
 from building.step_inputs import output_of
-from core.file_classes import CODE, taken
 from core.files import files
 from core.variables import expanded
 from instrumenting.branch_places import ELSEWHERE, UNPROBED
+from instrumenting.copied_trees import copied_ones
 from syntax.c import included_files
 
-KEPT = ('src/', 'include/')
 STATIC = re.compile(rb'\bstatic_assert\s*\(.*?\)\s*;', re.S)
 LINES = re.compile(rb'^[ \t]*#.*$', re.M)
 CONDITION = re.compile(rb'\b(?:if|while|for|switch)\s*\(|\(if\b|\bbr_(?:if|table)\b|&&|\|\||\?')
@@ -31,8 +30,8 @@ def has_condition(text, condition=CONDITION):
 
 
 def conditioned(root, forms):
-    return {path for path in taken(root, (CODE,), (forms.language,))
-            if path.startswith(KEPT) and has_condition((root / path).read_bytes(), forms.condition)}
+    return {path for path in copied_ones(root, forms.language)
+            if has_condition((root / path).read_bytes(), forms.condition)}
 
 
 def read_by(root, start, folders, memo):

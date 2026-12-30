@@ -117,9 +117,9 @@ def precompiled(reads, flags, language, forced, is_ours):
                 return None, forced, why
             if not path.is_file():
                 part.replace(path)
-            for old in path.parent.glob(name + '.*.pch'):
+            for old in path.parent.glob(name + '.*.*'):
                 with contextlib.suppress(OSError):
-                    if old != path:
+                    if not old.name.startswith(path.stem):
                         old.unlink()
         return path, forced[count:], None
     return None, forced, None

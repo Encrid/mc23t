@@ -134,6 +134,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `csharp_analyzers` | The C# code: the rules AV, CA, CS, IDE and N, with the analyzers of others. |
 | `cxx_style`, `cxx_constructs` | The C++ code. |
 | `dropped_results` | The C and the C++ code: that each result of a call is used. |
+| `signed_bits` | The C and the C++ code: that no number with a sign stands at a bit operator. |
 | `slang_style` | The shaders in Slang. |
 | `shader_branches` | The shaders in Slang: that a compile reads each file and each branch of `#if`, and that each header they include compiles alone in Slang. |
 | `python_style` | The tools. |
@@ -174,6 +175,7 @@ The store is 1 folder that all projects of the machine share. It is `.my_toolcha
 | `lavapipe` | The driver that runs a shader, with its licenses. |
 | `zig-cache` | What zig builds for all projects. |
 | `python` | The compiled form of the tools. |
+| `csharp_program` | The program of the tools that reads C#. |
 
 It only grows, and no command removes it. Remove the folder when no tool runs, and the next run fills it again.
 

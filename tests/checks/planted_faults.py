@@ -77,6 +77,36 @@ FAULTS = {
     'a check stops in its own words after it told its faults': (
         'core/report.py', "        print('faults: %d' % len(faults))", "        die('it cannot go on')",
         ENDS % 'headers'),
+    'bits: a constant of others has no value': (
+        'syntax/c/syntax_tree.py', "        return enums_in(node, scope)", "        return []", GOOD % 'bit_operators'),
+    'bits: the number after an operator is not read': (
+        'syntax/c/bit_operators.py', "return [first] + [self.has_sign(part) for part in parts[1:]]",
+        "return [first] + [False for part in parts[1:]]",
+        FOUND % ("a number with a sign stands after '<<='", 'bit_operators')),
+    'bits: a small number can grow': (
+        'syntax/c/bit_operators.py', "GROWS = ('<<', '<<=', '~')", "GROWS = ()",
+        FOUND % ("a number with a sign stands before '<<'", 'bit_operators')),
+    'bits: a cast does not cut its number': (
+        'syntax/c/bit_operators.py', "cut = (value - low) % (1 << bits) + low", "cut = value",
+        FOUND % ("a number with a sign stands after '|'", 'bit_operators')),
+    'bits: a number that does not fit has a value': (
+        'syntax/c/bit_operators.py', "cut if wraps or low == 0 or cut == value else None", "cut",
+        ROW % ('a header that the build of others forces', 'bit_operators')),
+    'bits: a long has too many bits': (
+        'syntax/c/bit_operators.py', "long=64 if WIDE_LONG.match(tree['triple']) else 32", "long=128",
+        FOUND % ("a number with a sign stands before '<<'", 'bit_operators')),
+    'bits: a division rounds down': (
+        'syntax/c/bit_operators.py', "abs(left) // abs(right) * (1 if (left < 0) == (right < 0) else -1)",
+        "left // right", GOOD % 'bit_operators'),
+    'bits: a header that a build forces has no enumerations': (
+        'syntax/c/syntax_tree.py', "hidden_enums(command, root, folder) + hits['inner']", "hits['inner']",
+        ROW % ('a header that the build of others forces', 'bit_operators')),
+    'bits: a macro of others that names our number is our code': (
+        'syntax/c/bit_operators.py', "(len(parts) == 1 or len(set(uses)) == len(uses))", "uses",
+        GOOD % 'bit_operators'),
+    'bits: a number is an int, as the language makes it': (
+        'syntax/c/bit_operators.py', "        while node['kind'] in SAME and children(node):", "        while False:",
+        GOOD % 'bit_operators'),
     'C++: each cast is a fault': (
         'checks/cxx/uses_in_code.py', ' and OF_TYPE.match(src.names, m.end())', ' and False', GOOD % 'cxx')}
 TABLES = {path.stem: tomllib.loads(path.read_text(encoding='utf-8'))

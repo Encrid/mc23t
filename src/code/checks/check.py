@@ -6,6 +6,10 @@
 It runs 4 of them at the same time, and writes what they say in 1 order. A
 check that fails does not stop the others, so 1 run shows all faults.
 
+Servers     The processes that run the checks: check_server.py. A check takes a
+            free one, or starts one. If the process ends in a check, that check
+            fails, and the next one gets a new process.
+
 every_check Each tool in checks/ with a main. No list names them, so none can
             be forgotten. Those of the languages come last.
 DEMAND      A tool with this name gives the reason why check does not run it.
@@ -15,16 +19,19 @@ main        With --only, it runs the named checks. REMOTE is a check only with
             --remote.
 """
 import concurrent.futures
+import json
+import queue
 import re
 import subprocess
 import sys
 
+from checks.check_server import ENDED
 from core.arguments import arguments
 from core.folders import SOURCE
 from core.languages import LANGUAGES
 from core.report import die
 from core.settings import config_of
-from core.tool_commands import tool_command
+from core.tool_commands import status, tool_command
 
 DEMAND = re.compile(r'^DEMAND = ', re.M)
 REMOTE = 'github_settings'
@@ -55,20 +62,54 @@ def chosen_checks(args):
     return named + [REMOTE] * bool(args.remote and REMOTE not in named)
 
 
-def checked(tool, args):
-    command = [sys.executable, str(args.root / tool)] if tool.endswith('.py') else tool_command(tool)
-    more = ['--commits', args.commits] if tool == 'commit_messages' and args.commits else []
-    done = subprocess.run([*command, '--root', str(args.root), *more], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+class Servers:
+    def __init__(self, args):
+        self.args, self.free, self.every = args, queue.SimpleQueue(), []
+
+    def started(self):
+        server = subprocess.Popen([*tool_command('check_server'), '--root', str(self.args.root)], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.every.append(server)
+        return server
+
+    def asked(self, *words):
+        try:
+            server = self.free.get_nowait()
+        except queue.Empty:
+            server = self.started()
+        server.stdin.write(json.dumps(words).encode() + b'\n')
+        server.stdin.flush()
+        said = []
+        for line in server.stdout:
+            text, ended, code = line.decode('utf-8', 'replace').replace('\r\n', '\n').partition(ENDED)
+            said.append(text)
+            if ended:
+                self.free.put(server)
+                return int(code), ''.join(said)
+        return 1, '%sthe process of the check ended with %s\n' % (''.join(said), status(server.wait()))
+
+    def end(self):
+        for server in self.every:
+            server.communicate()
+
+
+def checked(tool, args, servers):
+    if not tool.endswith('.py'):
+        more = ['--commits', args.commits] if tool == 'commit_messages' and args.commits else []
+        return servers.asked(tool, *more)
+    done = subprocess.run([sys.executable, str(args.root / tool), '--root', str(args.root)], stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT)
     return done.returncode, done.stdout.decode('utf-8', 'replace').replace('\r\n', '\n')
 
 
 def main():
     args = arguments('--commits', ('--only', str, 'append'), remote='--remote')
-    tools, failed = chosen_checks(args), []
+    tools, failed, servers = chosen_checks(args), [], Servers(args)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        for tool, (status, said) in zip(tools, pool.map(lambda tool: checked(tool, args), tools)):
+        for tool, (code, said) in zip(tools, pool.map(lambda tool: checked(tool, args, servers), tools)):
             print('%s\n%s' % (tool, said), end='', flush=True)
-            failed += [tool] if status else []
+            failed += [tool] if code else []
+    servers.end()
     if failed:
         die('failed: ' + ' '.join(failed))
     print('every check passes')

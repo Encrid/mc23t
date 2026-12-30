@@ -151,6 +151,38 @@ This code breaks the rule:
 enum color { RED, GREEN = 4, BLUE };
 ```
 
+### V6 - The numbers at a bit operator
+
+A number with a sign does not stand at a bit operator: `&`, `|`, `^`, `~`, `<<`, `>>` and their forms with `=`.
+
+A number has a sign if the type that the code writes for it has one. So a `uint8_t` has none, although the language makes an `int` of it before the operator. A `char` has a sign, since the processor decides it. A calculation has the type that the language gives it. An enumeration with no type has a sign if 1 of its constants is negative.
+
+A truth value is no such number: `bool`, a comparison, `!`, `&&`, `||`, and `&`, `|` or `^` of 2 truth values. A constant that is not negative is none either.
+
+At the left of `<<` and at `~`, the `int` that the language makes counts, because the result can be negative or too large. So a small type, a truth value and a constant with no `u` have a sign there. They have none if the result is a constant that fits and is not negative.
+
+Make the number wide before the operator: `(uint32_t)byte << 24`. Give a mask the type of its number: `~(size_t)15`. `~15` is negative, and `~15u` clears the upper half of a number of 64 bits. A flag of the system often has a type with a sign. Cast it 1 time, where it comes in.
+
+This code obeys the rule:
+
+```c
+uint32_t flags = (uint32_t)message.flags;
+uint32_t half = (uint32_t)bytes[0] << 8 | bytes[1];
+size_t whole = size & ~(size_t)15;
+```
+
+This code breaks the rule 4 times, if `count`, `first` and `last` are an `int32_t`:
+
+```c
+int32_t half = count >> 1;
+uint32_t bit = 1u << (last - first);
+uint64_t high = (uint64_t)(bytes[0] << 24);
+size_t whole = size & ~15;
+```
+
+Reason: a shift by a negative number is not defined, and in C a shift of one to the left is not either. A wider type puts a 1 into each new bit of a negative number, and the reader does not see it.
+Check: `signed_bits` for C and C++.
+
 ## C - The control structures
 
 ### C4 - Recursion and the long jumps

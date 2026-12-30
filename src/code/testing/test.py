@@ -33,7 +33,7 @@ from instrumenting import branch_places, changed_copies, copied_trees, resource_
 from testing import affected_tests
 from testing.case_files import made_false
 from testing.case_seeds import seeds_added, seeds_told, swept
-from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_of, masks_of, needed_only,
+from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_of, left_told, masks_of, needed_only,
                            run_of, unbuilt)
 from testing.claims import refusal_of
 from testing.failing_places import changes_calls, parts_changed, unknown_places
@@ -94,7 +94,7 @@ def measured(args):
     phases.done('the cases')
     reports = [lambda: branches_told(args, written, hits)] * args.branches
     reports += [lambda: leaks_told(values, written, groups)] * args.leaks
-    reports += [lambda: differed(wrong, False)]
+    reports += [left_told, lambda: differed(wrong, False)]
     failures = [failure for failure in map(failure_of, reports) if failure]
     phases.done('the report')
     unread = changed_copies.unread_said(written['unread']) if written['unread'] else ''
@@ -237,5 +237,6 @@ def main():
         wrong = [*wrong, *read_elsewhere(args, config, values, made_only)]
         if wrong or done + 1 == rounds:
             seeds_told()
+            left_told()
         differed(wrong, args.broken)
     swept(values, [])

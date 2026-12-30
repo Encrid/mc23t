@@ -18,6 +18,8 @@ SERVED   git gives the repository through http, as a real one does. git starts a
          shell for a repository in a folder, and the shell of Windows does not
          start inside the guard.
 local    A setting of 1 machine with a wrong text stops the project.
+KEPT     Each run has the variable that switches the compiled form off. Such a
+         run would compile all tools again.
 2 runs   They get the same commit at the same time, and both must work.
 """
 import contextlib
@@ -33,7 +35,8 @@ from projects.claims import claim
 
 OWN, WHOLE = 'a project runs the tools of its commit', 'only a whole commit is a commit'
 LOCAL = 'the settings of 1 machine hold whole paths'
-CLAIMS = OWN, WHOLE, LOCAL, 'git works', 'a run with a commit ends well'
+KEPT = 'Python keeps the compiled form of each commit in the store'
+CLAIMS = OWN, WHOLE, LOCAL, KEPT, 'git works', 'a run with a commit ends well'
 FAULTS = {
     'the tools of 1 commit serve each other one': (
         '../../project.py', "place = store / 'commits' / commit", "place = store / 'commits' / 'now'",
@@ -42,7 +45,9 @@ FAULTS = {
         '../../project.py', "re.fullmatch('[0-9a-f]{40}', stated.get('commit', ''))", "stated.get('commit', '')",
         WHOLE),
     'the store can be a part of a path': (
-        '../../project.py', 'if not folder.is_absolute():', 'if False:', LOCAL)}
+        '../../project.py', 'if not folder.is_absolute():', 'if False:', LOCAL),
+    'a person can switch off the compiled form': (
+        '../../project.py', "str(store / 'python'), False", "str(store / 'python'), sys.dont_write_bytecode", KEPT)}
 COMMITS = 3
 TOOL = '''import hashlib
 import sys
@@ -129,7 +134,8 @@ def commits_of(draw, world, origin):
 
 def started(root, *words):
     running = subprocess.Popen([sys.executable, 'project.py', *words], cwd=root, stdin=subprocess.DEVNULL,
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'})
     running.since = time.time(), root
     return running
 
@@ -186,4 +192,6 @@ def pinned(draw, world, address, asked):
             claim(status == 0, 'a run with a commit ends well: %d ends with %d: %s' % (at, status, errors))
             claim(sorted(said.splitlines()) == sorted(wanted), '%s: commit %d runs %s, and not %s'
                   % (OWN, at, said, wanted))
+    kept = [part for path in (world.place / 'store' / 'python').rglob('commands.*.pyc') for part in path.parts]
+    claim(set(commits) <= set(kept), '%s: only %s' % (KEPT, sorted(set(commits) & set(kept))))
     return repr([sorted(files.items()) for files in commits.values()])

@@ -17,12 +17,11 @@ import re
 from pathlib import Path
 
 from building.csharp.compile_groups import csharp_groups_of, request_of, runtime_of
-from core.file_classes import CODE, taken
 from core.folders import SOURCE
 from core.report import die
 from instrumenting.branch_places import parts
 from instrumenting.call_results import named_results
-from instrumenting.copied_trees import new_tree
+from instrumenting.copied_trees import copied_ones, new_tree
 from syntax.csharp.csharp_program import ask_csharp_all, fault_row
 
 MISSING = 'throw new System.IO.FileNotFoundException( "refused" )'
@@ -63,7 +62,7 @@ def stop_at_faults(answers):
 def changed_copy(config, values, change):
     where, asked, paths, table = new_tree(values, change.run), [], [], config.get('leaks', {})
     calls = {name: named_results(name, value) for name, value in change.calls.items()}
-    measured = [path for path in taken(Path(values['root']), (CODE,), ('csharp',))
+    measured = [path for path in copied_ones(Path(values['root']), 'csharp')
                 if change.measures and change.claimed(path)]
     given = {'mode': 'copy', 'measured': measured, 'kinds': change.kinds,
              'pairs': table.get('pairs', {}), 'disposables': table.get('disposables', []),

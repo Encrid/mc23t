@@ -8,9 +8,11 @@ own_places  Stops if a pattern names no file of the tools. Else a tool whose
 write_whole A file that a later run reads. A run that stops in the middle
             leaves the old file or the new one, and never a part. A file with
             the same text stays, so nobody takes it for a new one. 2 runs can
-            write the same file at the same time, also with no lock. Windows
-            gives a file that somebody reads no new text, and that is no fault
-            if the other run wrote the same.
+            write the same file at the same time, also with no lock.
+when_free   Windows refuses a file for a moment while another run gives it its
+            name, and a new text for a file that somebody reads. So it tries
+            again. `enough` tells that the other run did the same work.
+only_newest Other runs can remove the same files.
 own_word    A word that no other run has. The number of a process is no such
             word: in 2 containers with 1 store, 2 processes can have the same.
 own_name    A name beside a path for the work of 1 run, until the path gets it.
@@ -35,7 +37,7 @@ from core.folders import HERE
 from core.report import die
 
 LICENSE = 'license'
-OLD = 86400
+OLD, HELD = 86400, 5
 
 
 def files(root, patterns):
@@ -50,8 +52,21 @@ def own_places(root, patterns):
             die('%s names no file of the toolchain, so nothing checks it' % pattern)
 
 
+def when_free(act, enough=lambda: False):
+    end = time.monotonic() + HELD
+    while True:
+        try:
+            return act()
+        except PermissionError:
+            if enough():
+                return None
+            if time.monotonic() > end:
+                raise
+        time.sleep(0.01)
+
+
 def has_text(path, text):
-    return path.is_file() and path.read_bytes() == text.encode()
+    return path.is_file() and when_free(path.read_bytes) == text.encode()
 
 
 def write_whole(path, text):
@@ -61,11 +76,9 @@ def write_whole(path, text):
     part = own_name(path)
     part.write_text(text, encoding='utf-8', newline='\n')
     try:
-        os.replace(part, path)
-    except PermissionError:
-        part.unlink()
-        if not has_text(path, text):
-            raise
+        when_free(lambda: os.replace(part, path), lambda: has_text(path, text))
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def own_word():
@@ -78,6 +91,16 @@ def own_name(path):
             if time.time() - left.stat().st_mtime > OLD:
                 shutil.rmtree(left) if left.is_dir() else left.unlink()
     return path.with_name('%s.%s.part' % (path.name, own_word()))
+
+
+def only_newest(paths, most):
+    found = []
+    for path in paths:
+        with contextlib.suppress(OSError):
+            found.append((path.stat().st_mtime_ns, path))
+    for _, path in sorted(found)[:-most]:
+        with contextlib.suppress(OSError):
+            path.unlink()
 
 
 def toml_of(path, name):

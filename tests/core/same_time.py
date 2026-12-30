@@ -26,6 +26,8 @@ parts   2 runs take the list of the mirrors into 1 store. A stand-in gives both
         one a list of its own, so a file that both write has lines of both.
 texts   2 runs write 1 file with a different text. The first one has its text
         beside the file when the second one starts and ends.
+held    A program of Windows can hold a file so that nobody reads it, or so that
+        nobody replaces it. The rule does both while a run writes the file.
 fetched The rule holds the folder of a project, as a build does.
 alone   A case empties its folder before it runs. The cases of the tools need
         no build, and 2 runs of them would use the same folders.
@@ -42,6 +44,9 @@ import sys
 import threading
 import time
 
+if sys.platform == 'win32':
+    import _winapi
+
 from building.no_second_work import STORE, STORES, with_libraries
 from core.locks import file_locked
 from projects.claims import claim
@@ -55,9 +60,11 @@ PARTS_OF, GONE = 'runs with the same number of a process write no file of each o
 BESIDE = 'a run waits for no other build folder'
 ALONE = 'a run of the cases waits for a run that holds the folder'
 HELD, ENDS = 'fetch waits for a run that holds the folder', 'a command beside others ends well'
+FREE = 'a run waits for a file that another program holds'
 TWICE, WHOLE = '2 runs of a case that share a file are red', 'a case with all slots runs alone and 1 time'
 CLAIMS = (SLOT, TURN, MEMORY, TWICE, WHOLE, PARTS_OF, GONE, HELD, ENDS, 'runs at the same time give the same outputs', BESIDE,
-          ALONE, 'a run with a shared thing ends well', 'each case runs')
+          ALONE, 'a run with a shared thing ends well', 'each case runs', FREE)
+WINDOWS = sys.platform == 'win32'
 FAULTS = {
     'all projects of a folder have 1 lock': (
         'core/locks.py', "handle = opened('folder', Path(place))\n    if not SYSTEM.take_lock(handle):\n        print(",
@@ -67,7 +74,7 @@ FAULTS = {
         '    count, names = runs_at_once(names, slots, case, copies), []\n', SLOT),
     'a run that waits gets no turn': (
         'core/locks.py', "with file_locked(name + '.turn', place):",
-        "with file_locked('%s.%d.turn' % (name, os.getpid()), place):",
+        "with contextlib.nullcontext([paused() for _ in range(20) if Path.cwd().name == 'few_project']):",
         TURN),
     'the memory of the PC does not count': (
         'core/memory.py', 'while self.floor and self.busy and', 'while False and', MEMORY),
@@ -87,6 +94,8 @@ FAULTS = {
         '        return config, values, []\n', ALONE),
     'what a stopped run left stays': (
         'core/files.py', 'if time.time() - left.stat().st_mtime > OLD:', 'if False:', GONE)}
+FAULTS |= {
+    'a run does not wait for a file': ('core/files.py', 'if time.monotonic() > end:', 'if True:', FREE)} if WINDOWS else {}
 TOGETHER = (('build',), ('test',), ('pack',))
 SPEAKER, SLOTS, MANY, PATIENCE = 'tests/speaker.py', 3, 6, 100
 WORKERS, COPIES = 4, 2
@@ -123,6 +132,16 @@ def later(*words):
 os.replace = later
 write_whole(Path(path), text)
 '''
+KEEPER = '''import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from core.files import write_whole
+
+Path(sys.argv[4]).touch()
+write_whole(Path(sys.argv[2]), sys.argv[3])
+'''
+SHARES, MOMENT = (0, 3), 0.5
 ALL_MEMORY, SHORT, FORMS = 1 << 60, 2, ('plain', 'rows', 'seeds')
 
 
@@ -271,6 +290,24 @@ class Mirrors(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data[len(data) // 2:])
 
 
+def both_ends(world, server, names, store, folder):
+    runs = []
+    for name in names:
+        runs.append(python(STAND_IN, world.tools.home / 'src' / 'code', 'http://127.0.0.1:%d/%s' % (
+            server.server_port, name), env={**os.environ, 'C23_STORE': str(store)}))
+        until(lambda: sum(len(read_or_none(path)) for path in folder.iterdir()) > LINES, runs[0])
+    second = world.tools.end(runs[1])
+    server.over.set()
+    return world.tools.end(runs[0]), second
+
+
+def read_or_none(path):
+    try:
+        return path.read_bytes()
+    except OSError:
+        return b''
+
+
 def parts(draw, world, _):
     names, store = [draw.word() for _ in range(2)], world.place / 'store_of_parts'
     kept, new = store / 'archives' / 'zig-mirrors.txt', time.time()
@@ -283,14 +320,7 @@ def parts(draw, world, _):
     with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mirrors) as server:
         server.first, server.over = names[0], threading.Event()
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        runs = []
-        for name in names:
-            runs.append(python(STAND_IN, world.tools.home / 'src' / 'code', 'http://127.0.0.1:%d/%s' % (
-                server.server_port, name), env={**os.environ, 'C23_STORE': str(store)}))
-            until(lambda: sum(len(path.read_bytes()) for path in kept.parent.iterdir()) > LINES, runs[0])
-        ends = [world.tools.end(runs[1])]
-        server.over.set()
-        ends.insert(0, world.tools.end(runs[0]))
+        ends = both_ends(world, server, names, store, kept.parent)
         server.shutdown()
     for name, end in zip(names, ends):
         wanted = ['https://%s.example.org/%d/a.zip?source=it' % (name, at) for at in range(LINES)]
@@ -320,6 +350,31 @@ def texts(draw, world, _):
     found = [between, path.read_text(encoding='utf-8')]
     claim(not any(end.status for end in ends) and found == names[::-1], '%s: %s and not %s: %s' % (
         PARTS_OF, found, names[::-1], [end.text[-300:] for end in ends]))
+    return names
+
+
+def held_file(path, shares):
+    if not WINDOWS:
+        return path.open('rb').close
+    handle = _winapi.CreateFile(str(path), _winapi.GENERIC_READ, shares, 0, _winapi.OPEN_EXISTING, 0, 0)
+    return lambda: _winapi.CloseHandle(handle)
+
+
+def held(draw, world, _):
+    folder, names = world.place / 'held', []
+    folder.mkdir(parents=True)
+    path = folder / 'kept.txt'
+    path.write_text('old', encoding='utf-8')
+    for shares in draw.order(SHARES):
+        names.append(draw.word())
+        here, release = folder / ('here%d' % shares), held_file(path, shares)
+        run = python(KEEPER, world.tools.home / 'src' / 'code', path, names[-1], here)
+        until(here.is_file, run)
+        time.sleep(MOMENT)
+        release()
+        end, text = world.tools.end(run), path.read_text(encoding='utf-8')
+        claim(end.status == 0 and text == names[-1], '%s: it has %s and not %s: %s' % (
+            FREE, text, names[-1], end.text[-600:]))
     return names
 
 
@@ -369,4 +424,4 @@ def holds(draw, world):
 
 
 PARTS = ((together, CLAIMS[8:10]), (turns, (SLOT, TURN)), (memory, (MEMORY,)), (twice, (TWICE,)), (whole, (WHOLE,)), (parts, (PARTS_OF, GONE)),
-         (texts, (PARTS_OF,)), (fetched, (HELD, BESIDE)), (alone, (ALONE,)))
+         (texts, (PARTS_OF,)), (held, (FREE,)), (fetched, (HELD, BESIDE)), (alone, (ALONE,)))

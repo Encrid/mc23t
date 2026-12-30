@@ -37,8 +37,8 @@ FAULTS = {
     'the output of a gone artifact stays': (
         'building/old_outputs.py', '(Path(values[place]) / name).unlink(missing_ok=True)', 'pass', FILES),
     'a change of the reader of C# is no input': (
-        'syntax/csharp/csharp_program.py', '[sha256(path.read_bytes()) for path in sources]', '[]',
-        ANSWER)}
+        'syntax/csharp/csharp_program.py', 'for path in [*own, *sources]]', 'for path in own]',
+        'the changed reader of C# shows its change')}
 
 
 def one_changed(draw, project, change, among=None):

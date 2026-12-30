@@ -18,7 +18,8 @@ FOLDERS       The flags with a path, which the command can state from its own
 Command       1 command. files has our sources that it compiles: a source of
               the build can include them, to compile them together.
 plain_flags   clang turns a precompiled header into the header that it was
-              made from.
+              made from. A forced header that is not in the folder of the
+              command is one that clang looks for.
 commands_given  The commands that compile a source of the artifact. A source
               can have more than 1, for example for 2 configurations.
 digests_beside  The digests of the headers that the build read, in the form
@@ -107,6 +108,7 @@ def plain_flags(words, folder):
             flags += [word, full_path(folder, value)]
         elif word in ('-include', '-include-pch'):
             path = full_path(folder, value if word == '-include' else re.sub(r'\.[pg]ch$', '', value))
+            path = path if word == '-include-pch' or Path(path).is_file() else value
             forced += [path] if path not in forced and (word == '-include' or Path(path).is_file()) else []
         elif word not in VALUED and not ALONE.fullmatch(word):
             flags.append(word)
@@ -159,7 +161,8 @@ def rows_in(path):
 def commands_given(artifact, mine, values, ours):
     path = Path(values['root'], expand(artifact['commands'], mine))
     found, sources = [], set(mine['sources'])
-    for folder, file, words in rows_in(path):
+    for given, file, words in rows_in(path):
+        folder = full_path(values['root'], given)
         source = full_path(folder, file)
         files = compiled_by(source, ours)
         if files & sources:

@@ -22,15 +22,14 @@ Change   What the run asks of each language. kinds is empty if the run counts
 import dataclasses
 from pathlib import Path
 
-from core.file_classes import CODE, taken
 from core.languages import LANGUAGES, language_module, language_named, title_of
 from core.report import die
 from instrumenting.branch_places import gets_probes, parts
-from instrumenting.copied_trees import begun
+from instrumenting.copied_trees import begun, copied_ones
 from instrumenting.failing_calls import failing_calls
 from instrumenting.resource_leaks import counted_kinds
 
-TOPS, FAIL = ('src/', 'include/'), 'fail'
+FAIL = 'fail'
 
 
 @dataclasses.dataclass(frozen=True)
@@ -61,7 +60,7 @@ def places_settled(values, run, written):
 def writers(root, reads):
     modules, measured, unread, nothing = [], set(), [], []
     for language, row in LANGUAGES.items():
-        files = [path for path in taken(root, (CODE,), (language,)) if path.startswith(TOPS)]
+        files = copied_ones(root, language)
         module, name = language_module(language, 'changed_copy'), '%d files of %s' % (len(files), title_of(language))
         if module and module.HOLD == ('hold' in row['lacks']):
             die('toolchain.toml: [languages.%s] lacks and HOLD of its changed_copy.py say different things' % language)
