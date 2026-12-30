@@ -54,7 +54,7 @@ If no group names a file of the code, the run stops.
 | `systems` | The systems or the targets that run the case, for example `["windows"]` or `["x86_64-windows-gnu"]`. |
 | `reads` | `"each target"`: the case only reads built files, so it runs 1 time for each target: *The files of each target*. |
 | `needs` | `llvm` or `sanitize`, for a case that needs the pinned LLVM or its sanitizers. |
-| `alone` | `true` if 2 copies of the case cannot run at the same time. |
+| `slots` | `"all"` if the case needs the whole of a thing with slots: *Runs at the same time*. |
 | `apart` | `true` if the program runs each row in a process and a folder of its own. |
 
 A case that this machine cannot run is named in the output, and not counted as good.
@@ -250,7 +250,7 @@ A row counts as a rule in 2 cases:
 
 ## Its own process
 
-A case with no `rows` starts a process for 1 behavior. With `tables = true`, it must say why in `process`:
+A case with no `rows` and no `seeds` starts a process for 1 behavior. It must say why in `process`:
 
 | `process` | The behavior |
 | --- | --- |
@@ -273,6 +273,20 @@ The pattern does not reach this memory:
 - pages of the system, as for a block of some megabytes: they hold 0;
 - `calloc`, and an allocator that gives a block again;
 - C#, where each new object holds 0.
+
+## Runs at the same time
+
+2 runs that can be at the same time are tried at the same time. So `test` starts 2 copies of each case together, each in a folder of its own. A case that is red then uses a fixed file, a fixed port or a name of the system. Give it a file in `{case}` and the port `{port}`.
+
+- The copies of a rule share its seeds. With 1 seed, each copy takes that seed.
+- `--break` starts each false variant 1 time, since the true variant already had its 2 runs.
+- `--copies <n>` starts more copies, for a fault that is rare.
+
+`[test] uses` names what the runs of the machine cannot share. Each copy of a case takes 1 slot of each use of its code. If the use has only 1 slot, 2 copies can never meet, so the case runs 1 time.
+
+`slots = "all"` takes all slots of a use, for example for a build that needs the whole memory of the GPU. No other case of the use runs beside it, also not from a different worktree. It is refused if no use of the case has 2 slots or more.
+
+The slots hold for the whole machine on Linux, and for all runs of 1 user on Windows.
 
 ## The files of each target
 

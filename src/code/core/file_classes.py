@@ -31,7 +31,7 @@ from core.c.includes import includers
 from core.folders import holds_tools
 from core.git import repository
 from core.languages import ENDINGS, HEADERS, LANGUAGES, language_named, title_of
-from core.settings import LOCAL, config_of
+from core.settings import LOCAL
 
 CODE, TEST, OTHERS, MADE, PAGE, DATA = 'code', 'test', 'the code of others', 'generated', 'page', 'data'
 START = 'the start of the tools'
@@ -54,8 +54,7 @@ def files_listed(root):
                              if name != '__pycache__' and not (name == 'build' and Path(folder) == root)]
             found += [(Path(folder) / name).relative_to(root).as_posix() for name in names
                       if not name.endswith(LOCAL)]
-    left_out = tuple(name.rstrip('/') + '/' for name in config_of(root).get('check', {}).get('ignore', []))
-    return sorted(path for path in found if path and not path.startswith(left_out) and (root / path).is_file())
+    return sorted(path for path in found if path and (root / path).is_file())
 
 
 def json_table(data):

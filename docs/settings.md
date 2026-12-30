@@ -273,14 +273,11 @@ A repository can hold parts that build, test and release apart: `[parts.<part>]`
 | --- | --- |
 | `cases` | Optional. The folder of the cases. The default is `tests/cases`. |
 | `timeout` | The seconds that a case can take. For a table, it is the time of 1 row. After it, each program that the case started ends too. The most is 600. `test` names each case that takes more than half of it. |
-| `copies` | How many copies of a case run at the same time. |
 | `workers` | Optional. How many cases run at the same time. The default is the count of the processors. |
 | `memory_floor` | Optional. The bytes of memory that must be free when a case starts. The default is 2 GiB. |
 | `thread_start` | Optional. The seconds that a thread can take to start, 60 by default. |
-| `uses` | Optional. What 2 runs of the machine cannot share, for example the GPU, with the patterns of the code that uses it. `{ files = [...], slots = 4 }` lets 4 cases of the machine use it at the same time. A case with `alone` takes all slots. |
+| `uses` | Optional. What 2 runs of the machine cannot share, for example the GPU, with the patterns of the code that uses it. `{ files = [...], slots = 4 }` lets 4 cases of the machine use it at the same time. A case with `slots = "all"` takes all of them. |
 | `refusal` | Optional. A pattern of a line with which the program refuses its input. It adds to the texts that `test` knows. |
-| `tables` | Optional. `true` refuses a process for 1 case when a table can hold it. |
-| `no_reason`, `no_inputs` | Optional. How many rows of the older tests are left without a reason, or without a proof of their inputs. Each number can only fall. |
 
 ## [ci]
 
@@ -296,7 +293,6 @@ Use it for what only the system can give, for example the driver of a display. A
 | `retired` | Optional. A table of words that the project no longer uses, each with the word to write, or an empty text. |
 | `tags` | Optional. More tags for the blocks of code in the documents. |
 | `more` | Optional. The own checks of the project, as paths in `tools/`. `check` starts each one with `--root <folder>`, and it fails if its status is not 0. |
-| `ignore` | Optional. Folders that no check reads. |
 
 ### Layers
 

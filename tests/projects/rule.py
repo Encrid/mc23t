@@ -33,7 +33,8 @@ cache_copied
          holds is not ready, so the copy leaves it out.
 warmed   zig compiles the program that runs a graph 1 time for each place of
          the tools, and that takes 8 seconds. So each folder starts with that
-         program, and with nothing of its own project.
+         program, and with nothing of its own project. Windows gives a folder no
+         new name while a program reads a file of it, so that is tried again.
 World    The folder and the tools of 1 seed. A rule that changes the tools
          takes a copy of its own. `aimed` is the claim that the fault of the
          run breaks, or an empty text. A rule with independent parts can then
@@ -61,6 +62,7 @@ from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / one) for one in ('', '../src/code')]
 from core.folders import store_folder
+from fetching.unpack import given_name
 from projects.claims import Broken, claim
 from projects.draw import Draw
 from projects.guard import guarded
@@ -121,7 +123,7 @@ def warmed(tools):
         if made.status:
             stopped('the first build of these tools fails: %s' % made.text)
         with contextlib.suppress(OSError):
-            (root / 'build' / 'zig-cache').rename(warm)
+            given_name(root / 'build' / 'zig-cache', warm)
         cleared(root)
         if not warm.is_dir():
             stopped('the first build has no place at %s' % warm)

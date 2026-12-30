@@ -8,13 +8,19 @@ Seats   Each copy of a case takes 1 place. The last case can take more than are
         free, else a case with more copies than places would never start.
 slots_of
         A use with slots can have as many cases at the same time as it has
-        slots, on the whole machine. A case that runs alone takes all of them.
+        slots, on the whole machine. Each copy of a case takes a slot, and a
+        case with slots = "all" takes each one.
+runs_at_once
+        The copies of a case that can meet, so not more than the slots allow.
+IN_TURN
+        The parts of 1 case hold the slots of its uses together, so they run
+        one after the other.
 lanes_of
         The longest cases of the last run start first, and new ones before
         them. So the run does not end with 1 long case.
 spread  Gives the results in the order of the cases, so the output is the same
-        each time. The case lends its place to its own runs while it waits.
-        Else each place could wait for another one.
+        each time. The case lends its place to its own runs while it waits,
+        else each place could wait for another one.
 """
 import concurrent.futures
 import contextlib
@@ -78,6 +84,7 @@ def spread(task, count, alone=False, each=1):
 
 LONG = 3600.0
 USE = re.compile(r'[A-Za-z0-9_-]+')
+IN_TURN, TOGETHER = 'the parts of the case run in turn', 2
 SLOTS = {'free': None, 'count': os.cpu_count() or 1}
 
 
@@ -111,11 +118,25 @@ def slots_of(config):
     return {name: use['slots'] for name, use in config['test'].get('uses', {}).items() if isinstance(use, dict)}
 
 
+def runs_at_once(names, slots, case, copies):
+    return 1 if 'slots' in case else min([copies, *(slots.get(name, 1) for name in names)])
+
+
+def whole_uses(config, groups, uses):
+    slots = slots_of(config)
+    for group, case in ((group, case) for group, cases in groups for case in cases if 'slots' in case):
+        if all(slots.get(name, 1) < 2 for name in uses.get(group, [])):
+            die('%s: the case %s states slots, and its code has no use with 2 slots or more' % (group, case['name']))
+    return slots
+
+
 @contextlib.contextmanager
-def held_uses(names, slots, group, alone):
+def held_uses(names, slots, group, case, copies):
+    count = runs_at_once(names, slots, case, copies)
     with locks.uses_locked([name for name in names if name not in slots], group), \
-            locks.counted_uses({name: slots[name] for name in names if name in slots}, group, alone):
-        yield
+            locks.counted_uses({name: slots[name] for name in names if name in slots}, group,
+                               None if 'slots' in case else count):
+        yield count
 
 
 def lanes_of(jobs, uses, times, slots):

@@ -22,8 +22,8 @@ one_of      Takes 1 of count slots, for example of the compilers that make a
 some_of     Takes most of the count slots. The gate stops the later runs, so a
             run that needs all of them gets them.
 at_gate     Only 1 run at a time waits for a thing, and the others wait at its
-            gate. So a run that gives a thing back and takes it again at once
-            cannot pass the one that waits.
+            gate. The first of them holds the turn. So no thread of a run that
+            gives a thing back can pass the one that waits.
 paused      The wait of a run that a case started does not count for the time
             limit of the case. The file C23_WAITS shows that it waits.
 folder_held Only 1 run at a time uses an output folder. A run that a case of
@@ -96,20 +96,26 @@ def waited_for(handle):
 
 
 @contextlib.contextmanager
+def file_locked(name, place):
+    handle = opened(name, place)
+    try:
+        if not SYSTEM.take_lock(handle):
+            waited_for(handle)
+    except BaseException:
+        os.close(handle)
+        raise
+    try:
+        yield
+    finally:
+        gave(handle)
+
+
+@contextlib.contextmanager
 def at_gate(name, place=None):
-    inner = run_lock('gate %s %s' % (name, place))
-    with inner:
-        handle = opened(name + '.gate', place)
-        try:
-            if not SYSTEM.take_lock(handle):
-                waited_for(handle)
-        except BaseException:
-            os.close(handle)
-            raise
-        try:
-            yield
-        finally:
-            gave(handle)
+    with run_lock('gate %s %s' % (name, place)), contextlib.ExitStack() as held:
+        with file_locked(name + '.turn', place):
+            held.enter_context(file_locked(name + '.gate', place))
+        yield
 
 
 def folder_free(place):
@@ -207,10 +213,10 @@ def one_of(name, count, group):
 
 
 @contextlib.contextmanager
-def counted_uses(slots, group, whole):
+def counted_uses(slots, group, taken):
     with contextlib.ExitStack() as held:
         for name, count in sorted(slots.items()):
-            held.enter_context(some_of('use.' + name, count, group, count if whole else 1))
+            held.enter_context(some_of('use.' + name, count, group, taken or count))
         yield
 
 

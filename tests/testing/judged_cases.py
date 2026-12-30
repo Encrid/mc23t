@@ -60,7 +60,7 @@ FAULTS = {
     'the run that counts the branches hides the red cases': (
         'testing/test.py', 'reports += [lambda: differed(wrong, False)]',
         'reports += [lambda: differed(wrong, False)] * args.leaks', 'the run of the branches ends with the red cases')}
-TABLES, ROWS = 5, 5
+TABLES, ROWS, COPIES = 5, 5, 2
 REFUSED = ('Traceback (most recent call last):', 'runtime error: ', 'Assertion failed: ')
 STOPS = (129, 130, 137, 143)
 SPEAKER = 'tests/speaker.py'
@@ -217,7 +217,7 @@ def drawn_case(draw, first, shape=None):
     row = {'name': case.name, 'run': ['{python}', '{root}/' + SPEAKER, *case.acts,
                                       'crash' if case.crash else 'end=%d' % case.status, 'say=never'],
            'script': case.script, 'files': case.files, 'stdin': ''.join(line + '\n' for line in stdin),
-           'claims': claims,
+           'claims': claims, 'process': 'command',
            'false': {'run': ['{python}', '-c', 'print()'], 'breaks': broken_by(claims)}}
     return {key: value for key, value in row.items() if value}, {case.name: bool(true and named and ended)}
 
@@ -282,5 +282,5 @@ def stay(root, wanted, said, text):
     for case in tomllib.loads(text)['case']:
         for act in [] if wanted.get(case['name'], True) else case['run']:
             name = act.partition('=')[2].partition('=')[0].rpartition('/')[2]
-            claim(not act.startswith('make=') or len(list((root / 'build').rglob(name))) == 2,
+            claim(not act.startswith('make=') or len(list((root / 'build').rglob(name))) == 2 * COPIES,
                   'a red case keeps its files: not %s: %s' % (case['name'], said.text[-2000:]))

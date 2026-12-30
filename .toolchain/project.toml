@@ -9,4 +9,3 @@ layers = [["src/code/core"], ["src/code/syntax"], ["src/code/fetching"], ["src/c
 
 [test]
 timeout = 600
-copies = 1

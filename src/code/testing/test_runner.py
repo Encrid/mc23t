@@ -28,10 +28,10 @@ from core.tool_commands import status
 from testing.case_runs import run_copies
 from testing.case_seeds import seeded, seeds_file
 from testing.cases import left_out_told, run_of
-from testing.claims import NONE, UNENDED, UNMADE, judged
+from testing.claims import NONE, UNENDED, UNMADE, UNVARIED, inputs_differ, judged, said_by_all
 from testing.table_runs import tabled
 from testing.test_files import failure_kept, failure_marked
-from testing.test_lanes import SLOTS, Seats, held_uses, lanes_of, slots_of, uses_of
+from testing.test_lanes import IN_TURN, SLOTS, Seats, held_uses, lanes_of, uses_of, whole_uses
 from testing.test_pins import with_pins
 from testing.true_variants import TrueVariants, is_alone
 
@@ -40,14 +40,16 @@ MOST = 600
 
 
 def verdict(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
-    count = 1 if case.get('alone') else copies
-    runs = run_copies(config, values, outputs, group, '%s/%d' % (group, index), case, broken, count, counted, failing)
+    runs = run_copies(config, values, outputs, group, '%s/%d' % (group, index), case, broken, copies, counted, failing)
     verdicts = [judged(config, group, broken, run) for run in runs]
     bad = [one for one in verdicts if not one[0]]
+    if not bad and not inputs_differ(runs[0], runs[0][1][0]):
+        return False, UNVARIED, verdicts[0][2]
     if not bad:
         return verdicts[0]
-    ok, how, ends = bad[0]
-    return ok, how + (' in %d of %d copies' % (len(bad), count) if count > 1 else ''), ends
+    ok, how, _ = bad[0]
+    how += ' in %d of %d copies' % (len(bad), copies) if copies > 1 else ''
+    return ok, how, said_by_all([ends for _, _, ends in bad])
 
 
 def group_results(group, mine, broken, lists):
@@ -77,9 +79,8 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
     jobs = [[(group, index, case, concurrent.futures.Future()) for index, case in enumerate(cases)]
             for group, cases in groups]
     times, trues = Times(values, broken), TrueVariants(values, outputs)
-    values = dict(with_pins(config, values, groups), **{TRUE: trues})
-    slots, seats, stop, room = slots_of(config), Seats(workers), threading.Event(), Room(floor_of(config))
-    lanes = lanes_of(jobs, uses, times.known, slots)
+    values, slots = dict(with_pins(config, values, groups), **{TRUE: trues}), whole_uses(config, groups, uses)
+    seats, stop, room = Seats(workers), threading.Event(), Room(floor_of(config))
     SLOTS.update(free=seats, count=workers)
 
     def ran(lane):
@@ -87,10 +88,11 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
             if stop.is_set():
                 return
             try:
-                with room, held_uses(uses.get(group, []), slots, group, case.get('alone')), \
-                        seats.taken(1 if case.get('alone') else copies):
+                mine = uses.get(group, [])
+                with room, held_uses(mine, slots, group, case, copies) as count, seats.taken(count):
                     start = time.monotonic()
-                    found = run_one(config, values, outputs, group, index, case, broken, copies, counted, failing)
+                    found = run_one(config, {**values, IN_TURN: bool(mine)}, outputs, group, index, case, broken,
+                                    count, counted, failing)
                     future.set_result((found, time.monotonic() - start))
             except BaseException as error:
                 future.set_exception(error)
@@ -99,7 +101,7 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
     begun, took = time.monotonic(), []
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         with time_limits.starting('a worker'):
-            for lane in lanes:
+            for lane in lanes_of(jobs, uses, times.known, slots):
                 pool.submit(ran, lane)
         try:
             for (group, _), mine in zip(groups, jobs):

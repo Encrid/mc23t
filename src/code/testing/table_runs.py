@@ -16,16 +16,22 @@ tabled     Runs a good table again in the reverse order. A row that needs an
 """
 from testing.case_runs import run_copies
 from testing.cases import masks_of
-from testing.claims import LOST, MUST, NONE, SELF, answered, owned, table_verdicts
-from testing.test_lanes import spread
+from testing.claims import (LOST, MUST, NONE, SELF, UNVARIED, answered, inputs_differ, owned,
+                            said_by_all, table_verdicts)
+from testing.test_lanes import IN_TURN, spread
 
 
 def raced(config, values, outputs, group, where, case, broken, count, counted, failing, order):
     runs = run_copies(config, values, outputs, group, where, case, broken, count, counted, failing, order)
     founds = [answered(config, group, broken, run, case['rows'], order) for run in runs]
+    alike = [at for at, row in enumerate(case['rows'])
+             if all(found[at][0] for found, _ in founds) and not inputs_differ(runs[0], row['claims'])]
+    founds = [([(False, UNVARIED) if at in alike else (ok, how) for at, (ok, how) in enumerate(found)], tail)
+              for found, tail in founds]
     failed = [run for run, (found, _) in zip(runs, founds) if not all(ok for ok, _ in found)]
     tail = next((tail for _, tail in founds if tail), [])
-    return table_verdicts([found for found, _ in founds], count), (failed or runs)[0][0], tail
+    ends = said_by_all([ends for ends, *_ in failed or runs])
+    return table_verdicts([found for found, _ in founds], count), ends, tail
 
 
 def worlds_of(count, masks):
@@ -80,13 +86,12 @@ def ran_once(run, rows, flipped, spared):
 
 def masked(config, values, outputs, group, where, case, copies, counted, failing):
     rows, kept, met = case['rows'], {}, set()
-    count = 1 if case.get('alone') else copies
     first = [(flipped, spared_of(rows, flipped, met))
              for flipped in dict.fromkeys(worlds_of(len(rows), masks_of()))]
 
     def run(flipped, spared, at):
         return ran_once(lambda mine, false: raced(
-            config, values, outputs, group, '%s/world_%d' % (where, at), dict(case, rows=mine), false, count, counted,
+            config, values, outputs, group, '%s/world_%d' % (where, at), dict(case, rows=mine), false, copies, counted,
             failing, list(range(len(mine)))), rows, flipped, spared)
 
     def world(flipped, spared=frozenset()):
@@ -94,7 +99,7 @@ def masked(config, values, outputs, group, where, case, copies, counted, failing
             kept[flipped, spared] = run(flipped, spared, len(kept))
         return kept[flipped, spared]
 
-    kept.update(zip(first, spread(lambda at: run(*first[at], at), len(first), case.get('alone'), count)))
+    kept.update(zip(first, spread(lambda at: run(*first[at], at), len(first), values[IN_TURN], copies)))
     found, shown = [(True, MUST)] * len(rows), None
     for flipped, spared in first:
         verdicts, ends, tail = world(flipped, spared)
@@ -125,10 +130,9 @@ def lost_of(rows, row, guilty, flipped, world):
 
 def tabled(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
     where, forward = '%s/%d' % (group, index), list(range(len(case['rows'])))
-    count = 1 if case.get('alone') else copies
     if broken:
         return masked(config, values, outputs, group, where, case, copies, counted, failing)
-    found, ends, _ = raced(config, values, outputs, group, where, case, broken, count, counted, failing, forward)
+    found, ends, _ = raced(config, values, outputs, group, where, case, broken, copies, counted, failing, forward)
     if broken or counted or len(forward) < 2 or case.get('apart') or not all(ok for ok, _ in found):
         return found, ends
     back, again, _ = raced(config, values, outputs, group, where + '/reverse', case, broken, 1, counted, failing,

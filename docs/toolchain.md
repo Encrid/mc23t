@@ -64,7 +64,8 @@ These options are for `test`:
 | `--branches` | Fails if a branch of the code did not run, or if a case is not as written. It gives no report if the time limit ended a case. |
 | `--leaks` | Fails if a case keeps what the code took, or is not as written. With `--branches`, 1 run and 1 build give both reports. |
 | `--seeds <n>` | Adds new seeds to the rules. |
-| `--rounds <n>`, `--copies <n>`, `--workers <n>` | How often and how many at the same time. |
+| `--rounds <n>`, `--workers <n>` | How often the cases run, and how many at the same time. |
+| `--copies <n>` | How many copies of each case run at the same time. The default is in [the cases](cases.md#runs-at-the-same-time). |
 | `--build` | Builds all that the tests need, and runs no case. With `-k` or `--group`, it builds what those cases need. |
 | `--unmeasured` | Lets `--branches` and `--leaks` pass if the groups measure no file. `check` prints it for a change of documents alone. |
 

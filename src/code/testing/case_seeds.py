@@ -4,6 +4,9 @@
 """case_seeds gives the seeds to a rule case, and keeps the seeds that failed.
 
 RUN          2 runs at the same time must not write 1 file of seeds.
+shares_of    The seeds of a case are its runs at the same time: each copy takes
+             a share of them. With fewer seeds than copies, a seed runs in 2
+             copies.
 swept        Removes the seeds of a run only if all its cases passed.
 failed_file  The seeds that failed. Each later run takes them first, until the
              whole case passes. clean keeps them.
@@ -23,6 +26,7 @@ from testing.case_files import TOP
 
 SEED = re.compile(r'^seed (\d+): ', re.M)
 NARROWED, STATED = 'some rows of a table', 'the seeds of the case file'
+SHARES = 'the digests of each copy'
 NOTES = []
 RUN = time.strftime('%Y%m%d-%H%M%S') + '-%d-%s' % (os.getpid(), os.urandom(4).hex())
 
@@ -59,6 +63,18 @@ def seeds_file(values, group, index, case):
     return dict(values, seeds=path.as_posix())
 
 
+def shares_of(values, count):
+    if count < 2 or not values.get('seeds'):
+        return [values] * count
+    whole, given = Path(values['seeds']), []
+    every, common = whole.read_text(encoding='utf-8').split(), {}
+    for at in range(count):
+        share = whole.with_suffix('.%d.txt' % at)
+        write_whole(share, ''.join(seed + '\n' for seed in every[at::count] or [every[at % len(every)]]))
+        given.append(dict(values, seeds=share.as_posix(), **{SHARES: common}))
+    return given
+
+
 def noted(file, case, failed):
     stated = case.get(STATED, case['seeds'])
     more = [seed for seed in failed if seed not in stated]
@@ -68,7 +84,8 @@ def noted(file, case, failed):
 
 def seeds_failed(values, group, file, case, ends):
     named = [int(seed) for seed in SEED.findall('\n'.join(said for _, said in ends))]
-    path, failed = failed_file(values, group, case), list(dict.fromkeys(named)) or case['seeds']
+    path, places = failed_file(values, group, case), {seed: at for at, seed in enumerate(case['seeds'])}
+    failed = sorted(set(named), key=lambda seed: (places.get(seed, len(places)), seed)) or case['seeds']
     kept = dict.fromkeys(failed_before(values, group, case) + failed)
     write_whole(path, ''.join('%d\n' % seed for seed in kept))
     line = noted(file, case, failed)

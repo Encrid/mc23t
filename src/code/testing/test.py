@@ -39,7 +39,7 @@ from testing.claims import refusal_of
 from testing.failing_places import changes_calls, parts_changed, unknown_places
 from testing.other_targets import read_elsewhere
 from testing.test_files import cleared
-from testing.test_lanes import workers_of
+from testing.test_lanes import TOGETHER, workers_of
 from testing.test_pins import with_pins
 from testing.test_runner import report_possible, test
 
@@ -226,7 +226,7 @@ def main():
     groups = groups_of(config, values, args.broken)
     groups = chosen_groups(config, some_groups(config, groups), args)
     groups = groups if args.broken else seeds_added(values, groups, args.seeds)
-    copies = args.copies or config['test'].get('copies') or die('.toolchain/project.toml: write [test] copies')
+    copies = args.copies or (1 if args.broken else TOGETHER)
     rounds, failing = args.rounds or 1, failing_of(args, config, values, groups, args.broken)
     for done in range(rounds):
         if rounds > 1:

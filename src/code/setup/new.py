@@ -59,7 +59,6 @@ targets = [{targets}]
 
 [test]
 timeout = 60
-copies = 1
 '''
 README = '''# {name}
 

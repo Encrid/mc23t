@@ -8,15 +8,19 @@ is what a build from nothing starts with.
 draw_project  1 program or more, each in a language and a folder of its own.
 draw_program  A project with only C# has folders with the names of C#.
 files_of      The path and the text of each file.
+only_tested   The programs of these names are only for the tests. A run always
+              builds a program that the project ships.
 sources_of    A hidden number stands in a part that no program reads.
 write         Changes only what differs, as a person does. It leaves the build
               folder alone.
 """
 import dataclasses
 import os
+import tomllib
 from pathlib import Path
 
 from projects.languages import BAR, LANGUAGES
+from projects.toml_text import toml_text
 
 HERE = Path(__file__).resolve().parents[2]
 README = '''# {name}
@@ -58,7 +62,6 @@ layers = [[{layers}]]
 
 [test]
 timeout = 60
-copies = 1
 '''
 ARTIFACT = '''[[artifact]]
 name = "{name}"
@@ -154,6 +157,14 @@ def files_of(project):
         texts.update(sources_of(program))
     texts.update(project.more)
     return texts
+
+
+def only_tested(project, names):
+    path = '.toolchain/config/artifacts.toml'
+    table = tomllib.loads(files_of(project)[path])
+    for row in table['artifact']:
+        row.update({'test': True} if row['name'] in names else {})
+    return project.changed(more=(*project.more, (path, toml_text(table))))
 
 
 def write(folder, texts):

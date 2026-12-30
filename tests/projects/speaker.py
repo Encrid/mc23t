@@ -13,11 +13,15 @@ make=<file>=<text>
                 Writes a file.
 during=<place>  Works until go.txt is beside the place, and then a little more.
                 It leaves the times of its start and its end in the place.
+own=<file>      Makes the file, and stops if it is there. Then it waits a short
+                time for a second program that wants it too.
+seeds=<file>    Writes a digest for each seed of the file.
 beside=<place>  Waits a short time for a second program that works in the
                 place at the same time. So a fault that lets 2 run needs no luck.
 end=<status>    Ends with this status. An act after it never runs.
 crash           Ends as a program with a wrong pointer does.
 """
+import hashlib
 import os
 import signal
 import sys
@@ -64,6 +68,25 @@ def beside(place):
     said('done')
 
 
+def owned(name):
+    mine, met = Path(name), Path(name + '.met')
+    try:
+        os.close(os.open(mine, os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        met.touch()
+        return said('taken')
+    end = time.time() + SECOND
+    while time.time() < end and not met.is_file():
+        time.sleep(0.02)
+    mine.unlink()
+    said('done')
+
+
+def digests(name):
+    given = Path(name).read_text(encoding='utf-8').split()
+    said('inputs: ' + ' '.join(hashlib.sha256(seed.encode()).hexdigest()[:16] for seed in given))
+
+
 def acted(act):
     word, _, rest = act.partition('=')
     if word == 'say':
@@ -81,6 +104,10 @@ def acted(act):
         during(rest)
     elif word == 'beside':
         beside(rest)
+    elif word == 'own':
+        owned(rest)
+    elif word == 'seeds':
+        digests(rest)
     elif word == 'end':
         os._exit(int(rest))
     elif word == 'crash':

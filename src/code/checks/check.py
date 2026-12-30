@@ -27,7 +27,6 @@ from core.settings import config_of
 from core.tool_commands import tool_command
 
 DEMAND = re.compile(r'^DEMAND = ', re.M)
-OF_COMMITS = ('commit_messages', 'handwritten_tests')
 REMOTE = 'github_settings'
 
 
@@ -58,7 +57,7 @@ def chosen_checks(args):
 
 def checked(tool, args):
     command = [sys.executable, str(args.root / tool)] if tool.endswith('.py') else tool_command(tool)
-    more = ['--commits', args.commits] if tool in OF_COMMITS and args.commits else []
+    more = ['--commits', args.commits] if tool == 'commit_messages' and args.commits else []
     done = subprocess.run([*command, '--root', str(args.root), *more], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     return done.returncode, done.stdout.decode('utf-8', 'replace').replace('\r\n', '\n')
 

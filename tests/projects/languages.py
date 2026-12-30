@@ -89,10 +89,11 @@ public static class {title}
 	public static void Main()
 	{{
 		string[] words = ["{name}", "a", "B"];
+		int number = {title}Part.Number;
 
 		Array.Sort( words, StringComparer.CurrentCulture );
 		Console.WriteLine( string.Create( CultureInfo.CurrentCulture,
-			$"{name} {{{title}Part.Number}} {{{title}Part.Number:N1}} {{DateTime.MinValue:d}} {{words[0]}}" ) );
+			$"{name} {{number}} {{number:N1}} {{DateTime.MinValue:d}} {{words[0]}}" ) );
 	}}
 }}
 '''

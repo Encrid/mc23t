@@ -21,6 +21,7 @@ from core.processors import one_processor
 from core.variables import expand, expanded
 from testing import failing_places
 from testing.case_files import made_false
+from testing.case_seeds import shares_of
 from testing.cases import part_of_group, typed_rows
 from testing.claims import ALIVE, BREAKS, CRASHES, MEANT, RAN, TRAPS, UNMET, WROTE, meant_of
 from testing.test_files import cleared, place_files, stamp
@@ -77,6 +78,7 @@ def run_copies(config, values, outputs, group, where, case, broken, count, count
     wheres = [where] if count == 1 else ['%s/%d' % (where, one_copy) for one_copy in range(count)]
     with concurrent.futures.ThreadPoolExecutor(count) as pool:
         with time_limits.starting('a copy of a case'):
-            runs = pool.map(lambda place: tried(config, values, outputs, place, case, broken, counted, failing,
-                                                part_of_group(config, group), order), wheres)
+            runs = pool.map(lambda place, given: tried(config, given, outputs, place, case, broken, counted, failing,
+                                                       part_of_group(config, group), order),
+                            wheres, shares_of(values, count))
         return list(runs)

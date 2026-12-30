@@ -19,6 +19,12 @@ broken_as_stated
 FAULT      The fault of a seed: its line, and those after it.
 varied     A rule shows for each seed what its generator made. If all are
            the same, the generator ignores its seed.
+inputs_differ
+           Each copy of a rule has a share of the seeds. So only all copies
+           together show if 2 inputs differ.
+said_by_all
+           For the same reason, the output of each failed copy names seeds that
+           no other one names. The status is that of the first one.
 """
 import re
 from pathlib import Path
@@ -26,6 +32,7 @@ from pathlib import Path
 from core.tool_commands import status
 from core.variables import expand, located
 from testing.case_files import claims_named, each_claim
+from testing.case_seeds import SHARES
 from testing.cases import flipped_of
 from testing.near_numbers import near_lines
 
@@ -216,16 +223,28 @@ def broken_as_stated(breaks, claims, false, said):
     return False, 'breaks %s, and not what it states: %s' % (', '.join(false), breaks)
 
 
-def digests_differ(said, seeds=None):
+def digests_of(said, seeds=None):
     count = len(Path(seeds).read_text(encoding='utf-8').split()) if seeds else None
     lines = [line.split()[1:] for line in said.split('\n') if line.startswith('inputs: ')]
-    return bool(lines) and all(len(set(line)) > 1 and count in (None, len(line)) and all(map(DIGEST.fullmatch, line))
-                               for line in lines)
+    return lines if all(count in (None, len(line)) and all(map(DIGEST.fullmatch, line)) for line in lines) else []
 
 
-def varied(held, claims, said, seeds=None):
-    if held and any(claim.get('inputs') for claim in claims) and not digests_differ(said, seeds):
-        return False, 'differs: its line inputs: must give a digest of the inputs of each seed, and 2 must differ'
+def digests_differ(lines):
+    return bool(lines) and all(len(set(line)) > 1 for line in lines)
+
+
+def inputs_differ(run, claim):
+    of_copies = run[2].get(SHARES, {}).get(id(claim))
+    return of_copies is None or digests_differ([sum(lines, []) for lines in zip(*of_copies)])
+
+
+def varied(held, claims, said, mine):
+    if held and any(claim.get('inputs') for claim in claims):
+        lines = digests_of(said, mine.get('seeds'))
+        if SHARES in mine:
+            mine[SHARES].setdefault(id(claims[-1]), []).append(lines)
+        if not lines or SHARES not in mine and not digests_differ(lines):
+            return False, UNVARIED
     return held, 'as written' if held else 'differs'
 
 
@@ -252,7 +271,7 @@ def judged(config, group, broken, run):
     if not broken and mine[TRAPS]:
         return False, TRAPPED % ', '.join(mine[TRAPS]), ends
     if not broken:
-        return varied(held, claims[:1], ends[0][1], mine.get('seeds')) + (ends,)
+        return varied(held, claims[:1], ends[0][1], mine) + (ends,)
     if held:
         return False, 'still as written', ends
     every = [one for claim in claims for one in each_claim(claim)] + [('trap', name[5:], None) for name in mine[TRAPS]]
@@ -312,7 +331,7 @@ def row_verdict(row, false, refused, end, run):
     if refused and not (false and held):
         return False, (ONLY if false else UNNAMED) % refused[0]
     if not false:
-        return varied(held, [claims[0], row['claims']], answer, mine.get('seeds'))
+        return varied(held, [claims[0], row['claims']], answer, mine)
     if held:
         return False, 'still as written'
     return broken_as_stated(row['false']['breaks'], each_claim(row['claims']), untold, answer)
@@ -329,6 +348,12 @@ def owned(found, tail, owner, flipped):
             for at, one in enumerate(found)]
 
 
+def said_by_all(runs):
+    first, *others = runs
+    return [(code, '\nanother copy printed:\n'.join(dict.fromkeys([said, *(ends[at][1] for ends in others if at < len(
+        ends))]))) for at, (code, said) in enumerate(first)]
+
+
 def table_verdicts(founds, count):
     rows = []
     for verdicts in zip(*founds):
@@ -341,6 +366,7 @@ def table_verdicts(founds, count):
 
 
 MUST = 'fails, as it must'
+UNVARIED = 'differs: its line inputs: must give a digest of the inputs of each seed, and 2 must differ'
 BREAKS = 'the claim that the false variant breaks'
 FAULT = re.compile(r'^seed \d+: .*(?:\n(?!seed \d+|inputs: ).*)*', re.M)
 LOST = ('differs', 'has no answer', 'refused, and no claim names it')

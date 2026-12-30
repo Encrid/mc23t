@@ -103,7 +103,7 @@ def ruled(path, cases):
         if 'rows' in case and 'process' in case:
             die('%s: the table %s states process, and only a case with no rows has its own process'
                 % (path, case['name']))
-        if 'rows' not in case and 'process' not in case:
+        if not {'rows', 'seeds', 'process'} & set(case):
             die('%s: the case %s has its own process and states no reason: write process, or make it a row of a table'
                 % (path, case['name']))
 
@@ -139,6 +139,8 @@ def case_checked(case, path, config):
                        '%s: the false variant of %s' % (path, case['name']))
     if 'seeds' in case:
         seeds_checked(case, path)
+    if case.get('slots', 'all') != 'all':
+        die('%s: the case %s states slots = "%s", and the 1 value is "all"' % (path, case['name'], case['slots']))
     if 'reads' in case:
         reads_checked(case, '%s: the case %s' % (path, case['name']))
     if case.get('process', PROCESS[0]) not in PROCESS:
@@ -217,8 +219,7 @@ def read_cases(config, values, folder, broken=False):
         for case in (case for faults in every for case in faults):
             case_checked(case, path, config)
             case_needs_checked(case, path, calls, values, systems)
-        if config['test'].get('tables'):
-            ruled(path, cases)
+        ruled(path, cases)
         found.append((Path(path).relative_to(folder).with_suffix('').as_posix(),
                       [case for faults in every for case in faults] if broken else
                       [first_fault(case, faults) for case, faults in zip(cases, every)]))
