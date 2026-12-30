@@ -5,6 +5,7 @@
 
 test    Writes the groups in their order, also when a later one ends first.
 Times   The seconds of each case in the last run, for the order of the next.
+timed   The limit of a table is for 1 row, so its whole time says nothing.
 told    Writes the output of a failed case, and each claim that a program could
         not make here.
 report_possible
@@ -33,6 +34,7 @@ from testing.test_lanes import SLOTS, Seats, held_uses, lanes_of, slots_of, uses
 from testing.true_variants import TrueVariants, is_alone
 
 TRUE = 'the true variants that passed'
+MOST = 600
 
 
 def verdict(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
@@ -91,8 +93,8 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
             except BaseException as error:
                 future.set_exception(error)
 
-    time_limits.START = start_of(config)
-    slow, begun, took = slow_of(config), time.monotonic(), []
+    time_limits.START, limit = start_of(config), limit_of(config)
+    begun, took = time.monotonic(), []
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         with time_limits.starting('a worker'):
             for lane in lanes:
@@ -106,7 +108,7 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
             raise
     times.stored(took)
     trues.stored()
-    timed(slow, took, time.monotonic() - begun)
+    timed(took, time.monotonic() - begun, limit, tables_of(groups))
     return wrong
 
 
@@ -123,6 +125,13 @@ class Times:
         self.path.write_text(json.dumps(self.known, sort_keys=True, indent=1), encoding='utf-8', newline='\n')
 
 
+def limit_of(config):
+    limit = config.get('test', {}).get('timeout')
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MOST:
+        die('[test] timeout is a count of seconds from 1 to %d' % MOST)
+    return limit
+
+
 def start_of(config):
     seconds = config.get('test', {}).get('thread_start', time_limits.START)
     if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or seconds <= 0:
@@ -130,21 +139,18 @@ def start_of(config):
     return seconds
 
 
-def slow_of(config):
-    slow = config.get('test', {}).get('slow', 10)
-    if isinstance(slow, bool) or not isinstance(slow, (int, float)) or slow < 0:
-        die('[test] slow is a count of seconds, 0 or more')
-    return slow
+def tables_of(groups):
+    return {(group, case['name']) for group, cases in groups for case in cases if 'rows' in case}
 
 
-def timed(slow, took, seconds):
+def timed(took, seconds, limit, tables):
     took = sorted(took, key=lambda one: -one[0])
     print('the %d slowest cases:' % min(10, len(took)))
     for spent, group, name in took[:10]:
         print('  %.1f s %s: %s' % (spent, group, name))
     for spent, group, name in took:
-        if spent > slow:
-            print('a slow case: %s: %s took %.1f s, above [test] slow of %s s' % (group, name, spent, slow))
+        if spent > limit / 2 and (group, name) not in tables:
+            print('%s: %s took %.1f s, more than half of the %s s of [test] timeout' % (group, name, spent, limit))
     print('the run of the cases took %.1f s' % seconds)
 
 

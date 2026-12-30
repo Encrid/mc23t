@@ -39,8 +39,7 @@ shaped          The command of 1 source: a -D goes only to a source that can
                 read its macro.
 object_names    An object has the name of its source, so it has the same name
                 in each artifact.
-missing_of      A file to link that is not there. A kind with the steps
-                unlinked goes on without it.
+links_of        Stops at a file to link that is not there.
 """
 import json
 import stat
@@ -166,7 +165,7 @@ def forced(flag):
 
 def headers_reached(name, kind_name, kind, flag):
     commands = [kind['each']['run']] if 'each' in kind else []
-    commands += [step['run'] for key in ('steps', 'unlinked') for step in kind.get(key, []) if 'run' in step]
+    commands += [step['run'] for step in kind.get('steps', []) if 'run' in step]
     if any('{flags}' in command and '{inputs}' not in command for command in commands):
         die('%s: the flag %s can name a made input, and a step of the kind %s has {flags} '
             'with no {inputs}' % (name, flag, kind_name))
@@ -288,12 +287,10 @@ def makers_of(artifact, mine, makers, index):
     return list(dict.fromkeys(found))
 
 
-def missing_of(kind, mine, makers):
+def links_of(mine, makers):
     links = [Path(mine['root'], file).resolve() for file in mine['link'] + mine['archives']]
     missing = [file for file, path in zip(mine['link'] + mine['archives'], links)
                if path not in makers and not path.is_file()]
-    if missing and 'unlinked' not in kind:
-        die('%s is not there, and %s is linked with it' % (missing[0], mine['name']))
     if missing:
-        print('compiled, not linked: %s: %s is not there' % (mine['name'], missing[0]))
-    return links, missing
+        die('%s is not there, and %s is linked with it' % (missing[0], mine['name']))
+    return links

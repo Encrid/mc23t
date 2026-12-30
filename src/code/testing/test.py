@@ -8,8 +8,8 @@ changed        The steps that --branches, --leaks and the failing calls share:
                a changed copy of the code, and a build of it.
 measured       Writes each report of --branches and --leaks, also when the
                first one has faults.
-stale_removed  Removes an output that no artifact makes now. Else a case could
-               pass with a program that is gone.
+made_only      Removes each output that this run does not need. Else a case
+               could pass with a program that it does not name.
 built_of       Builds only what the chosen cases use. --build builds all.
 """
 import copy
@@ -19,19 +19,18 @@ from pathlib import Path
 
 from building.build_graph import made
 from building.build_setup import prepared, ready
-from building.project_parts import artifacts, parts_config
-from building.step_inputs import output_of
+from building.old_outputs import forget_old, output_names
+from building.project_parts import parts_config
 from core.arguments import arguments
 from core.locks import folder_held
 from core.process_groups import own_group
 from core.report import Phases, die
-from core.settings import config_of
-from core.variables import expanded
+from core.settings import config_of, project_name
 from instrumenting import branch_places, changed_copies, copied_trees, resource_leaks, unreached
 from testing import affected_tests
 from testing.case_files import made_false
 from testing.case_seeds import seeds_added, seeds_told, swept
-from testing.cases import (GIVEN, LEFT, OUTPUTS, cased, cases_of, chosen_groups, groups_of, masks_of, needed_only,
+from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_of, masks_of, needed_only,
                            run_of, unbuilt)
 from testing.claims import refusal_of
 from testing.test_files import cleared
@@ -39,32 +38,16 @@ from testing.test_lanes import workers_of
 from testing.test_runner import report_possible, test
 
 
-def outputs_of(config, values):
-    outputs, patterns = set(), set()
-    for artifact in artifacts(config):
-        mine, output = output_of(config, values, artifact)
-        outputs |= {cased(output)} | {cased(output.parent / Path(file).name)
-                                   for file in expanded(artifact.get('beside', []), mine)}
-        patterns.add(output_of(config, values, dict(artifact, name='*'))[1])
-    return outputs, {pattern for pattern in patterns if pattern.name != '*'}
-
-
-def stale_removed(values, needed=None):
-    whole = config_of(Path(values['root']))
-    out, (every, patterns) = Path(values['out']), outputs_of(whole, values)
-    kept = every if needed is None else outputs_of(needed, values)[0]
-    listed, inside = out / OUTPUTS, cased(out) + os.sep
-    before = listed.read_text(encoding='utf-8').splitlines() if listed.is_file() else []
-    found = {cased(path) for pattern in patterns for path in pattern.parent.glob(pattern.name)} | set(before)
-    removed = sorted(path for path in found - kept if path.startswith(inside) and Path(path).is_file())
-    for path in removed:
-        os.unlink(path)
-    out.mkdir(parents=True, exist_ok=True)
-    listed.write_text(''.join(path + '\n' for path in sorted(kept)), encoding='utf-8', newline='\n')
-    if removed:
-        print('removed %d old outputs that no artifact makes: %s' % (len(removed), ' '.join(
-            path[len(inside):].replace(os.sep, '/') for path in removed)))
-    return removed
+def made_only(values, needed, run=None):
+    whole, out = config_of(Path(values['root'])), Path(values['out'])
+    every = output_names(whole, values)
+    forget_old(values, 'out', {project_name(whole): every}, [project_name(whole)])
+    kept = set(output_names(needed, values))
+    built = made(needed, values, copied_trees.tree(values, run) if run else None)
+    for name in every:
+        if name not in kept:
+            (out / name).unlink(missing_ok=True)
+    return built
 
 
 def changed(args, run, write, begun=None, phases=None, uses=None):
@@ -77,14 +60,10 @@ def changed(args, run, write, begun=None, phases=None, uses=None):
     written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else scoped, values)
     copied_trees.settled(values, run)
     start = time.monotonic()
-    built = made(needed_only(config, values, uses) if uses else config, values, copied_trees.tree(values, run))
+    built = made_only(values, needed_only(config, values, uses) if uses else config, run)
     print('the build of the tree %s took %.1f s' % (run, time.monotonic() - start), flush=True)
     if phases:
         phases.done('the build of the counted tree')
-    unlinked = [name for name, paths in built if not paths]
-    if unlinked:
-        die('the cases need what is linked: ' + ' '.join(unlinked))
-    stale_removed(values, needed_only(config, values, uses) if uses else None)
     groups = groups_of(config, values, args.broken)
     groups = chosen_groups(config, groups, args) if groups else groups
     return config, values, written, {name: paths[0] for name, paths in built}, groups
@@ -179,12 +158,8 @@ def built_of(args):
     folder_held(Path(values['build']).resolve())
     every = args.built and not (args.k or args.group)
     needed = config if every else needed_only(config, values, cases_of(config, values, args), True)
-    built = made(needed, values)
+    built = made_only(values, needed)
     print('the build took %.1f s' % (time.monotonic() - start))
-    unlinked = [name for name, paths in built if not paths]
-    if unlinked:
-        die('the cases need what is linked: ' + ' '.join(unlinked))
-    stale_removed(values, None if every else needed)
     return config, dict(values, **{LEFT: unbuilt(config, values, needed)}), built
 
 
@@ -229,7 +204,7 @@ def main():
     if (args.branches or args.leaks) and not args.built:
         return measured(args)
     config, values, built = built_of(args)
-    masks_of(config)
+    masks_of()
     refusal_of(config)
     if args.built:
         return print('built %d artifacts%s' % (len(built), trees_built(args, config, values)))

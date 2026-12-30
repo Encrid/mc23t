@@ -17,7 +17,6 @@ left_out_told   A program can open an output by a name in its code, and no tool
                 sees that. So the case must name it.
 ready_cases     Leaves out a case for another system, and writes its name.
 """
-import os
 import re
 from pathlib import Path
 
@@ -55,18 +54,18 @@ def typed_rows(use, broken, order, values):
 
 
 LEFT = 'the outputs that no chosen case names'
-OUTPUTS, PARTED = 'outputs.txt', re.compile(r'''[\s'",\[\]]+''')
+PARTED = re.compile(r'''[\s'",\[\]]+''')
 GIVEN = {'masks': None, 'seeds': None}
 
 
-def masks_of(config):
-    masks = GIVEN['masks'] or config.get('test', {}).get('masks', 1)
+def masks_of():
+    masks = GIVEN['masks'] or 1
     if masks == 'all':
         return 16
     if isinstance(masks, str) and masks.isdigit():
         masks = int(masks)
     if isinstance(masks, bool) or not isinstance(masks, int) or not 1 <= masks <= 16:
-        die('[test] masks and --masks are a count from 1 to 16, or all')
+        die('--masks is a count from 1 to 16, or all')
     return masks
 
 
@@ -200,7 +199,3 @@ def cases_of(config, values, args):
     groups = groups_of(config, values, args.broken)
     return [case if args.built or args.broken else run_of(case, False)
             for _, cases in (chosen_groups(config, groups, args) if groups else []) for case in cases]
-
-
-def cased(path):
-    return os.path.normcase(os.path.abspath(path))

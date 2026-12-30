@@ -36,7 +36,7 @@ KEYS = {'step': {'run', 'cwd', 'section', 'text', 'contains', 'copy', 'rename'},
         'part': {'name', 'folder', 'uses', 'third_party', 'package'},
         'artifact': {'name', 'kind', 'part', 'target', 'test', 'demand', 'sources', 'link', 'archives', 'include',
                      'inputs', 'flags', 'defines', 'manifest', 'folder', 'beside', 'path', 'variants', 'unstamped'},
-        'form of a kind': {'output', 'each', 'steps', 'flags', 'probed', 'tested', 'always', 'unlinked'},
+        'form of a kind': {'output', 'each', 'steps', 'flags', 'probed', 'tested', 'always'},
         'kind of a resource': {'takes', 'gives'}}
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stderr.reconfigure(encoding='utf-8')

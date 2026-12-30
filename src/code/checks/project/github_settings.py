@@ -24,7 +24,7 @@ from core.settings import config_of
 DEMAND = 'it needs gh and a login: check --remote'
 CI, CLA, TOOLCHAIN = '.github/workflows/ci.yml', '.github/workflows/cla.yml', '.github/workflows/toolchain.yml'
 PULL_REQUEST = '.github/workflows/pull_request.yml'
-ROW = re.compile(r'^\s*- target: (\S+)\s*\n\s*runner: (\S+)\s*\n\s*architecture: (\S+)\s*$', re.M)
+ROW = re.compile(r'^\s*- target: (\S+)\s*$', re.M)
 SIGNATURES = 'cla-signatures'
 SETTINGS = {'allow_squash_merge': False, 'allow_rebase_merge': True, 'allow_merge_commit': True,
             'delete_branch_on_merge': True, 'merge_commit_title': 'PR_TITLE', 'merge_commit_message': 'BLANK'}
@@ -41,7 +41,7 @@ def ask(root, path, answers):
 def checks_of(root, active, cla):
     names = ['check'] if CI in active else []
     if TOOLCHAIN in active:
-        names += ['toolchain (%s, %s, %s)' % row for row in ROW.findall((root / TOOLCHAIN).read_text(encoding='utf-8'))]
+        names += ['toolchain (%s)' % target for target in ROW.findall((root / TOOLCHAIN).read_text(encoding='utf-8'))]
     names += ['description'] if PULL_REQUEST in active else []
     return names + (['cla'] if cla and CLA in active else [])
 

@@ -31,10 +31,10 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `--target <target>` | Builds for this target. The default is this machine. |
 | `--part <part>` | Works on 1 part and what it uses. It can come more than 1 time. |
 | `--tag <tag>` | Takes the part from the tag of a release. |
-| `--debug` | Uses the values of `[debug]`: no optimization, and all debug information. C# also checks each sum, and defines `DEBUG`. The SPIR-V of a shader then holds its source. |
+| `--debug` | Uses the values of `[debug]`: no optimization, and all debug information. |
 | `--out <folder>` | Puts the output there. The default is `build`. |
 | `--set <name>=<value>` | Changes a variable for this run. |
-| `--sanitize` | Builds with the pinned LLVM and its sanitizers of memory and behavior. Only for a target of Linux, on a machine of that target. |
+| `--sanitize` | Builds with the pinned LLVM and its sanitizers of memory and behavior. Only on Linux: `docs/languages.md`. |
 | `--llvm` | Gets LLVM too. For `fetch`. |
 | `--commits <range>` | Checks the messages of these commits. For `check`. |
 | `--remote` | Checks the settings on GitHub. For `check`. |
@@ -130,9 +130,7 @@ It writes no hook into a folder that other repositories use, and it keeps a hook
 
 Each archive has a pinned digest, so an address or a mirror cannot give other bytes. An archive of zig comes from a mirror of its community first.
 A download goes on after a stop with the bytes that it has. All worktrees of a clone share the archives.
-A project with C# gets a pinned .NET and its analyzers in the same way. No tool uses a .NET of the machine.
-
-A project with Slang gets a pinned slangc. The folder of the archive also holds its license and those of its parts.
+A project gets only the compilers of the languages that it uses. No tool uses a compiler of the machine.
 
 ## CI
 

@@ -10,6 +10,8 @@ be tested alone.
 place_of     2 folders on 1 level do not know each other either.
 all_uses     file_uses of each language gives the uses. A use can name several
              files. Then it is a fault only if it is wrong for each one.
+faults       A layer that holds another one, or all of src, permits each use in
+             it.
 unleveled    A setting that is absent must not turn the check off in silence.
 circles_of   Python and the include guard of C both hide a circle. Each circle
              loses 1 use, so the next one shows in the same run.
@@ -62,7 +64,11 @@ def faults(args, levels, paths):
     known = {path for path in paths if classes(args.root)[path][1] and not path.startswith(OUTSIDE)}
     empty = [name for level in levels for name in level if not any(place_of([[name]], path) for path in known)]
     outside = sorted(path for path in known if not place_of(levels, path))
-    found = ['[check] layers: %s holds no file of the code' % name for name in empty]
+    names = [name for level in levels for name in level]
+    found = ['[check] layers: src is no layer: name the folders in it'] if 'src' in names else []
+    found += ['[check] layers: %s is in the layer %s: name it 1 time' % (name, other)
+              for name in names for other in names if name.startswith(other + '/') and other != 'src']
+    found += ['[check] layers: %s holds no file of the code' % name for name in empty]
     found += ['%s: no layer of [check] layers holds this file' % path for path in outside]
     uses = all_uses(args, sorted(known - set(outside)), known)
     found += ['%s: uses %s, which is not in a layer below' % (path, others[0]) for path, given in uses.items()

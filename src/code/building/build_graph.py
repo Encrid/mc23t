@@ -35,7 +35,7 @@ from pathlib import Path
 
 from building.project_parts import artifacts
 from building.sanitizers import sanitized
-from building.step_inputs import (INPUT, MARKS, arg, copy_file, files_beside, makers_of, marked, missing_of,
+from building.step_inputs import (INPUT, MARKS, arg, copy_file, files_beside, makers_of, marked, links_of,
                                   object_names, output_of, rooted, searched, shaped, specified)
 from core.files import sha256
 from core.folders import HERE, SOURCE
@@ -123,7 +123,7 @@ def always_of(artifact, kind):
 def artifact_step(plan, index, makers, values, staging, memo):
     artifact, kind, mine, spec = plan
     root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
-    links, missing = missing_of(kind, mine, makers)
+    links = links_of(mine, makers)
     inputs = makers_of(artifact, mine, makers, index)
     steps, objects = compile_steps(artifact['kind'], kind, mine, inputs, index, values, root, memo)
     args = [arg('file', (HERE / 'project.py').as_posix()), arg('text', 'build'), arg('text', '--one'),
@@ -131,26 +131,24 @@ def artifact_step(plan, index, makers, values, staging, memo):
     args += [arg('input', module) for module in own_modules()]
     args += objects
     args += [arg('made', makers[path]) if path in makers else arg('file', path.as_posix())
-             for path in ([] if missing else links)]
+             for path in links]
     args += [arg('folder', maker) for maker in inputs]
     read_files = [(root / source).as_posix() for source in mine['sources']]
     read_files += runtime_files(mine)
     read_files += [] if 'each' in kind else files_beside(mine, mine['sources'], mine['include'], memo)
     args += [arg('input', Path(root / item).as_posix()) for item in read_files]
-    key = 'unlinked' if missing else 'steps'
     given = {item['value'] for item in args}
-    named = named_files(kind.get(key, []), mine, root, out, given)
+    named = named_files(kind.get('steps', []), mine, root, out, given)
     named += [module for path in named if path.endswith('.py') for module in reached_modules(path)
               if not Path(module).is_relative_to(out)]
     args += [arg('input', path) for path in dict.fromkeys(named) if path not in given]
-    args += [arg('text', 'unlinked' if missing else 'steps'), arg('output', Path(mine['output']).name)]
+    args += [arg('output', Path(mine['output']).name)]
     step = {'name': 'a%d' % index, 'program': Path(sys.executable).as_posix(), 'cwd': root.as_posix(), 'args': args}
     if always_of(artifact, kind):
         step['always'] = True
-    if not missing:
-        place = Path(mine['output']).resolve().relative_to(out).as_posix()
-        step['install'] = STAGE + '/' + place if staging else place
-    return steps + [step], (artifact, mine, missing)
+    place = Path(mine['output']).resolve().relative_to(out).as_posix()
+    step['install'] = STAGE + '/' + place if staging else place
+    return steps + [step], (artifact, mine)
 
 
 def run_graph(values, steps, out):
@@ -166,13 +164,10 @@ def run_graph(values, steps, out):
 
 def results_of(done):
     found = []
-    for artifact, mine, missing in done:
+    for artifact, mine in done:
         said = Path(mine['work'] + '.said')
         if said.is_file():
             sys.stdout.write(said.read_text(encoding='utf-8'))
-        if missing:
-            found.append((mine['name'], []))
-            continue
         output = Path(mine['output'])
         besides = [Path(mine['root'], file) for file in expanded(artifact.get('beside', []), mine)]
         for file in besides:
@@ -202,10 +197,10 @@ def graphed(config, values, chosen, tree=None):
 
 def staged(out, done):
     moves = []
-    for _, mine, missing in done:
+    for _, mine in done:
         output = Path(mine['output'])
         stage = out / STAGE / output.resolve().relative_to(out)
-        if (not missing and stage.is_file() and stage not in [one for one, _ in moves]
+        if (stage.is_file() and stage not in [one for one, _ in moves]
                 and (not output.is_file() or output.read_bytes() != stage.read_bytes())):
             moves.append((stage, output))
     times = []

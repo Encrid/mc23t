@@ -88,14 +88,13 @@ def build_one(spec, paths_of_spec):
     whole_path()
     sys.stdout = open(mine['work'] + '.said', 'w', encoding='utf-8')
     count = 1 if 'each' in kind and mine['sources'] else 0
-    linked = 0 if paths_of_spec[-2] == 'unlinked' else len(mine['link']) + len(mine['archives'])
+    linked = len(mine['link']) + len(mine['archives'])
     folders = paths_of_spec[count + linked:count + linked + held['inputs']]
     joined = paths_of_spec[count:count + linked]
     mine.update(objects=object_paths(paths_of_spec[0], len(mine['sources'])) if count else [],
                  link=joined[:len(mine['link'])], archives=joined[len(mine['link']):],
                 linked=['-r:' + path for path in joined[:len(mine['link'])]], output=paths_of_spec[-1],
                 inputs=searched(folders, held['kind_name']))
-    for step in kind[paths_of_spec[-2]]:
+    for step in kind['steps']:
         do(known(step, 'step', held['kind_name']), mine, held['unstamped'])
-    if paths_of_spec[-2] == 'steps':
-        wrote(mine['name'], mine['output'])
+    wrote(mine['name'], mine['output'])

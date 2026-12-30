@@ -1,6 +1,7 @@
 # my_toolchain
 
-Builds, tests and checks a project of C or C# with 1 command each, and with nothing to install but Python.
+Builds, tests and checks a project with 1 command each, and with nothing to install but Python and git.
+It knows C, C++, C#, Slang and Python, on Windows and Linux.
 
 ## Security
 
@@ -24,6 +25,7 @@ python project.py pack
 | Page | Content |
 | --- | --- |
 | `docs/toolchain.md` | The commands, the options and what the tools do. |
+| `docs/languages.md` | The languages and the targets, and what each one has. |
 | `docs/settings.md` | What a project states. |
 | `docs/cases.md` | How to write a case of the tests. |
 

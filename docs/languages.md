@@ -1,0 +1,41 @@
+# The languages and the targets
+
+This page tells what a project can write its code in, and where that code runs.
+
+A project can use 1 language or more of them at the same time. No language is the default: `new` asks for it, and each artifact takes it from the endings of its sources.
+Each language has the same commands, the same cases and the same shared rules of `src/guidelines/code.md`.
+
+## The languages
+
+| | C | C++ | C# | Slang | Python |
+| --- | --- | --- | --- | --- | --- |
+| Files | `.c`, `.h` | `.cpp`, `.hpp`, and `.h` with C | `.cs` | `.slang` | `.py` |
+| Compiler | zig | zig | The SDK of .NET | slangc | None: the Python that runs the tools |
+| Artifacts | `program`, `library`, `archive` | `program`, `library`, `archive` | `program`, `library` | `program`: 1 file of SPIR-V | None |
+| Rules | `coding_style.md`, `coding_style_c.md` | `coding_style.md`, `coding_style_cxx.md` | `coding_style_csharp.md` | `coding_style_slang.md` | `code.md` |
+| Checks of the style | `style`, `atomics_and_extensions`, `call_graph`, `clang_tidy` | None yet: `check` says so | `csharp_style`, `csharp_analyzers` | `slang_style` | `python_style` |
+| `test --branches` | Yes | No: the run says so | Yes | No: the run says so | No: the run says so |
+| `test --leaks` counts | Memory, and the calls of `[leaks]` | Nothing: the run says so | Each object with `Dispose`, and each function that an event holds | Nothing: the run says so | Nothing: the run says so |
+| `[fail]` | Yes | No | Yes, but no case can hold a call | No | No |
+| `--debug` | No optimization, all debug information | As C | Also checks each sum, and defines `DEBUG` | The SPIR-V holds its source | No change |
+| `--sanitize` | Memory and behavior | As C | No change | No change | No change |
+
+The text of WebAssembly (`.wat`) and Zig are known too. Only the checks of each file read them, for example for the header and the license.
+A file of code in another language is a fault, since no check reads it.
+
+An artifact has sources of 1 language. A program in one language loads the library of another one, as each user of that library does.
+The rules of C read a header `.h` that a source of C reaches. C++ can include it.
+
+## The targets
+
+| Target | System | Processor |
+| --- | --- | --- |
+| `x86_64-windows-gnu` | Windows 10 or later | x86-64 |
+| `aarch64-windows-gnu` | Windows 10 or later | ARM64 |
+| `x86_64-linux-gnu` | Linux 5.10 or later, glibc 2.31 or later | x86-64 |
+| `aarch64-linux-gnu` | Linux 5.10 or later, glibc 2.31 or later | ARM64 |
+
+The 4 targets are equal. Each tool runs on each of them, and each of them can build for the others.
+A project names its targets in `[project] targets`, and CI runs each gate on a machine of that target.
+
+`--sanitize` runs only on Linux.

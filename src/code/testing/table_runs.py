@@ -82,7 +82,7 @@ def masked(config, values, outputs, group, where, case, copies, counted, failing
     rows, kept, met = case['rows'], {}, set()
     count = 1 if case.get('alone') else copies
     first = [(flipped, spared_of(rows, flipped, met))
-             for flipped in dict.fromkeys(worlds_of(len(rows), masks_of(config)))]
+             for flipped in dict.fromkeys(worlds_of(len(rows), masks_of()))]
 
     def run(flipped, spared, at):
         return ran_once(lambda mine, false: raced(

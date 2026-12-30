@@ -6,6 +6,12 @@ files and in the uses of the code. A tool that looks for it finds nothing, and
 is silent.
 
 files_named  Each path and each pattern that must name a file of the project.
+own_paths    A user of the package gets no file of our folders, so a proof that
+             reads one there proves nothing.
+unused_of    An output that nothing starts or loads can break, and no run tells
+             it. So demand hides no artifact: a full run makes each one.
+alone_of     The only artifact that compiles a file of src lets the checks read
+             that file, also if no run starts it.
 calls_named  A function whose calls a test counts or refuses. If no code writes
              that name, the test counts nothing.
 of_cases     code of a case file, and the files that a case takes. A name with
@@ -22,6 +28,7 @@ from core.arguments import arguments
 from core.file_classes import CODE, TEST, taken
 from core.files import files
 from core.languages import LANGUAGES, language_module
+from core.other_builds import globbed
 from core.report import report
 from core.settings import tables
 from core.variables import expanded
@@ -34,16 +41,43 @@ def files_named(config, values):
     yield '[check] init', config.get('check', {}).get('init', [])
     yield '[branch_coverage] cuts', config.get('branch_coverage', {}).get('cuts', [])
     yield '[package] proof', [package['proof']] if package.get('proof') else []
-    yield '[package] include', [folder + '/**/*' for folder in expanded(package.get('include', []), values)]
     for language in LANGUAGES:
         yield '[%s] rules' % language, config.get(language, {}).get('rules', [])
 
 
 def links_named(config, values):
+    folders = expanded(config.get('package', {}).get('include', []), values)
+    bare = ['[package] include names %s, which is no folder with a file' % folder for folder in folders
+            if not any(path.is_file() for path in Path(values['root'], folder).rglob('*'))]
     made = {output_of(config, values, artifact)[1].resolve() for artifact in artifacts(config)}
-    return [path for path in expanded(config.get('package', {}).get('link', []), values)
-            if not path.startswith('-') and Path(values['root'], path).resolve() not in made
-            and not Path(values['root'], path).is_file()]
+    return bare + ['[package] link names %s, which is no file and no artifact' % path
+                   for path in expanded(config.get('package', {}).get('link', []), values) if not path.startswith('-')
+                   and Path(values['root'], path).resolve() not in made and not Path(values['root'], path).is_file()]
+
+
+def own_paths(config, values):
+    package, root = config.get('package', {}), Path(values['root'])
+    return ['[package] %s names %s, a file of the project: the package itself must hold it' % (key, path)
+            for key in ('include', 'link') for path in expanded(package.get(key, []), values)
+            if (root / path).is_relative_to(root) and not (root / path).is_relative_to(Path(values['build']))]
+
+
+def alone_of(root, rows):
+    held = {name: {path for path in globbed(root, row) if path.startswith('src/')} for name, row in rows.items()}
+    return {name for name, mine in held.items()
+            if mine - {path for other, paths in held.items() if other != name for path in paths}}
+
+
+def unused_of(config, values, words):
+    root, rows = Path(values['root']), {artifact['name']: artifact for artifact in artifacts(config)}
+    texts = [(root / path).read_text(encoding='utf-8') for path in files(
+        root, [config['test'].get('cases', 'tests/cases') + '/**/*.toml'])]
+    known = {name: words | {word for text in texts + [str(row) for other, row in rows.items() if other != name]
+                            for word in WORD.findall(text)} for name, row in rows.items() if row.get('test')}
+    idle = {name for name, said in known.items() if not set(WORD.findall(name)) <= said
+            and name.upper().replace('-', '_') + '_PATH' not in said}
+    return ['the artifact %s is only for the tests, and no case, no test and no artifact names it' % name
+            for name in sorted(idle - alone_of(root, rows) if idle else [])]
 
 
 def calls_named(config, values):
@@ -77,8 +111,7 @@ def main():
     paths, calls = [*files_named(config, values), *of_cases(config, root)], list(calls_named(config, values))
     found = ['%s names %s, and no file of the project has that name' % (where, name)
              for where, names in paths for name in names if not files(root, [name])]
-    found += ['[package] link names %s, which is no file and no artifact' % path
-              for path in links_named(config, values)]
+    found += links_named(config, values) + own_paths(config, values) + unused_of(config, values, words)
     found += ['%s names %s, and no code of the project writes that name' % (where, name)
               for where, names in calls for name in names if name.rpartition('.')[2] not in words]
     found += [fault for language in LANGUAGES if language_module(language, 'file_uses')

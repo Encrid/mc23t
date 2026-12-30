@@ -5,8 +5,11 @@
 
 job_faults    A target can have 2 jobs, if 1 job takes too long. Together they
               run each gate 1 time.
-hashed_faults  A key with a path of no file never changes, so CI keeps an old
+hashed_faults A key with a path of no file never changes, so CI keeps an old
               cache.
+moving_faults
+              GitHub moves a label that ends with -latest to a new system. A
+              run can then fail with no change of the project.
 gate_faults   A person must be able to run on the PC all that CI runs. So the
               page of the tools names each command.
 """
@@ -27,6 +30,7 @@ COMMAND = re.compile(r'\bpython (project\.py (?:check|test|pack|clang_tidy)\b[^\
 ROW = re.compile(r'^( *)- .*(?:\n(?:\1  .*|[ \t]*(?:#.*)?$))*', re.M)
 KEY = r'^%s(?:- |  )(target|gates): *([^\s#].*?)\s*(?:\s#.*)?$'
 STEP = re.compile(r"contains\(steps\.scope\.outputs\.gates, '([^']+)'\)")
+MOVING = re.compile(r'^\s*(?:- )?(?:runs-on|runner):.*?([\w.]+-latest\b)', re.M)
 HASHED = re.compile(r'hashFiles\(([^)]*)\)')
 SPAN = re.compile(r'`python ([^`\n]+)`')
 
@@ -68,6 +72,11 @@ def hashed_faults(root, path, text):
             if not files(root, [name])]
 
 
+def moving_faults(path, text):
+    return ['%s: the runner %s changes on its own: name its version' % (path, label)
+            for label in dict.fromkeys(MOVING.findall(text))]
+
+
 def command_of(text):
     words = []
     for word in text.split():
@@ -106,5 +115,5 @@ def main():
     page = (root / DOC).read_text(encoding='utf-8') if root == HERE else None
     report(faults(root, paths, set(config_of(root)['targets']), set(config_of(root, True)['targets']))
            + [fault for path, text in zip(paths, texts)
-              for fault in job_faults(path, text) + hashed_faults(root, path, text)]
+              for fault in job_faults(path, text) + moving_faults(path, text) + hashed_faults(root, path, text)]
            + gate_faults(texts, page), len(paths), 'workflows', 'the project has no workflow')

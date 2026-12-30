@@ -42,8 +42,8 @@ FREE = ('variables', 'debug', 'targets', 'kinds', 'tools', 'parts', 'module', 'c
 LISTS = ('artifact', 'modules', 'source')
 KEYS = {'project': ('name', 'license', 'notice', 'targets'),
         'check': ('layers', 'init', 'refuse', 'retired', 'tags', 'more', 'ignore'),
-        'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'slow', 'uses', 'refusal',
-                 'masks', 'tables', 'no_reason', 'no_inputs'),
+        'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'uses', 'refusal',
+                 'tables', 'no_reason', 'no_inputs'),
         'fail': ('calls', 'with'), 'leaks': ('memory', 'pairs', 'kinds', 'with', 'disposables'),
         'branch_coverage': ('cuts',),
         'package': ('include', 'link', 'proof'), 'ci': ('packages',), 'build': ('staged', 'job_memory')}

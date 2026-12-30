@@ -45,7 +45,7 @@ A value can be a list. As a whole item, `"{list}"` gives each of its items. As a
 | --- | --- |
 | `name` | The name of the project, for the readme, `package.txt` and the zips. |
 | `license` | The SPDX name of the license, for example `AGPL-3.0-only`. |
-| `notice` | The lines that start each file of code. `<year>` and `<holder>` stand for the year of the first version and the holder of the rights. |
+| `notice` | The lines that start each file of code. `<year>` and `<holder>` stand for the year of the first version and the holder of the rights. It must have `<holder>` and the name of the license. |
 | `targets` | The names of the targets. A build, a fetch and the workflows see only these. |
 
 ```toml
@@ -88,11 +88,14 @@ patches = ["third_party/sample/fix.patch"]
 
 A source with patches and `top = "{target}"` needs `{target}` in `into` too. Else a fetch for 1 target patches only that one.
 
+Code of others comes only from a `[[source]]`, with its digest. `check` refuses each file of code that git holds in `third_party`.
+A wrapper of ours around a library of others is our own code. It is in `src`, and each rule reads it.
+
 ## [kinds.\<kind\>]
 
 A kind gives the steps that make an artifact. my_toolchain has `program`, `library`, `archive` and `file`. The first 3 have a form for each language, and the end of the sources selects it. So an artifact has sources of 1 language.
 
-In Slang, a `program` has 1 source and imports its modules from the folders of `include`. Slang has no `library`, since a program loads only the SPIR-V.
+`docs/languages.md` says which kinds each language has. A shader has 1 source, and imports its modules from the folders of `include`.
 
 A project can add its own. It needs one for a build system of others.
 
@@ -102,7 +105,6 @@ A project can add its own. It needs one for a build system of others.
 | `each` | Optional. The step that compiles 1 source. A change of a file then compiles only what reads it. On Windows, its `PATH` holds only the folder of the system. |
 | `steps` | The steps that make the artifact. |
 | `always` | Optional. `true` runs `steps` on each build. A step needs it if it writes a file that the build does not know, for example through another build tool. |
-| `unlinked` | Optional. The steps for a target that has a file of `link` missing. |
 | `flags` | Optional. The flags for each artifact of the kind. |
 | `probed` | Optional. The flags and files of `{probed}`, only for a build that counts the branches. |
 
@@ -140,7 +142,7 @@ A step writes only into `{out}`. A script that a step runs must be an argument o
 | `target` | Optional. Another target than the one of the build. |
 | `variants` | Optional. Copies of the artifact with a `name` and other keys. With `unstamped = true`, a variant gets no `section`. |
 | `test` | Optional. `true` for what only the tests use. The package does not hold it. |
-| `demand` | Optional. `true` for an output of the tests that takes long. A run builds it only if a chosen case names it. The same is true for each program of the tests. |
+| `demand` | Optional. `true` for an output of the tests that takes long. A run builds it only if a chosen case names it, as each program of the tests. A full run builds each one, since `check` refuses an output of the tests that nothing names. |
 | `path` | Optional. `true` for a module that a test loads: *Modules*. |
 | `part` | The part, in a project with parts. |
 
@@ -180,8 +182,10 @@ Each table `[compose.<name>]` adds files to the deliverable. The outputs, the li
 | Key | Value |
 | --- | --- |
 | `proof` | The source of the program. |
-| `link` | Optional. More files to link, that the package does not hold. |
-| `include` | Optional. More folders of headers, that the package does not hold. |
+| `link` | Optional. The files of other projects that a user of the package must link too. |
+| `include` | Optional. The folders with headers of other projects that a user of the package needs too. |
+
+`check` refuses a file of the project itself in `link` and `include`. The package must hold that file.
 
 ## [parts]
 
@@ -207,21 +211,20 @@ A repository can hold parts that build, test and release apart: `[parts.<part>]`
 | Key | Value |
 | --- | --- |
 | `cases` | Optional. The folder of the cases. The default is `tests/cases`. |
-| `timeout` | The seconds that a case can take. For a table, it is the time of 1 row. After it, each program that the case started ends too. |
+| `timeout` | The seconds that a case can take. For a table, it is the time of 1 row. After it, each program that the case started ends too. The most is 600. `test` names each case that takes more than half of it. |
 | `copies` | How many copies of a case run at the same time. |
 | `workers` | Optional. How many cases run at the same time. The default is the count of the processors. |
 | `memory_floor` | Optional. The bytes of memory that must be free when a case starts. The default is 2 GiB. |
 | `thread_start` | Optional. The seconds that a thread can take to start, 60 by default. |
-| `slow` | Optional. The seconds above which `test` names a case as slow, 10 by default. |
 | `uses` | Optional. What 2 runs of the machine cannot share, for example the GPU, with the patterns of the code that uses it. `{ files = [...], slots = 4 }` lets 4 cases of the machine use it at the same time. A case with `alone` takes all slots. |
 | `refusal` | Optional. A pattern of a line with which the program refuses its input. It adds to the texts that `test` knows. |
-| `masks` | Optional. How many different mixes of true and false rows `--break` runs, from 1 to 16, or `all`. |
 | `tables` | Optional. `true` refuses a process for 1 case when a table can hold it. |
 | `no_reason`, `no_inputs` | Optional. How many rows of the older tests are left without a reason, or without a proof of their inputs. Each number can only fall. |
 
 ## [ci]
 
-`packages` lists the packages of `apt` that a runner of Linux needs, each with its version: `<package>=<version>`.
+`[ci.packages]` lists what a runner needs beside the downloads, for each system. `posix` names packages of `apt`, each with its version: `<package>=<version>`.
+Use it for what only the system can give, for example the driver of a display. Any other tool of others is a `[[source]]`.
 
 ## [check]
 
@@ -244,9 +247,10 @@ layers = [["src/text"], ["src/reader", "src/writer"], ["src/server", "include"]]
 
 2 folders of 1 level do not use each other. Each file of the code is in a level, but not the tests, the tools and the code of others.
 
-## [csharp]
+## [\<language\>]
 
-Only a project that uses a library of .NET with no artifact and no source needs the first 2 keys.
+A language can have keys of its own. Only C# has some, in `[csharp]`, and most projects need none of them.
+The first 2 are for a library of .NET that no artifact makes and no `[[source]]` gives, for example one of an engine.
 
 | Key | Value |
 | --- | --- |
@@ -270,7 +274,7 @@ It can only add faults. The names of our rules, such as `D1`, are not free.
 
 ## [leaks]
 
-`test --leaks` counts the memory of the C library. In C#, it counts each object with `Dispose` and each function that an event holds.
+`test --leaks` counts what the cases take and do not give back: `docs/languages.md`.
 A project adds what its own functions take:
 
 | Key | Value |

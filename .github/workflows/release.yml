@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -58,13 +58,13 @@ jobs:
       matrix:
         include:
           - target: x86_64-linux-gnu
-            runner: ubuntu-latest
+            runner: ubuntu-26.04
             architecture: x64
           - target: aarch64-linux-gnu
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-26.04-arm
             architecture: arm64
           - target: x86_64-windows-gnu
-            runner: windows-latest
+            runner: windows-2025
             architecture: x64
           - target: aarch64-windows-gnu
             runner: windows-11-arm
@@ -107,7 +107,7 @@ jobs:
 
   join:
     needs: pack
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -156,7 +156,7 @@ jobs:
 
   publish:
     needs: join
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write

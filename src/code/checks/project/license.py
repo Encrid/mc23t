@@ -43,6 +43,14 @@ def required_of(config, key, kind):
     return value if value and isinstance(value, kind) else die('.toolchain/project.toml: write [project] ' + key)
 
 
+def silent_of(config):
+    notice, name = '\n'.join(required_of(config, 'notice', list)), required_of(config, 'license', str)
+    title = next(line.strip('# ') for line in published(name).decode('utf-8').splitlines() if line.strip())
+    found = [] if '<holder>' in notice else ['[project] notice does not say who holds the rights: write <holder>']
+    return found + ([] if name in notice or title.lower() in notice.lower() else
+                    ['[project] notice does not say the license: write %s' % name])
+
+
 def notices(config):
     return {form: re.compile(first + header(config, mark) + last) for form, (first, mark, last) in MARKS.items()}
 
@@ -56,7 +64,7 @@ def faults(root, config, files):
     readme = (root / 'readme.md').read_text(encoding='utf-8') if 'readme.md' in files else ''
     sources = sorted({path.split('/')[1] for path in files if path.startswith('third_party/') and path.count('/') > 1})
     others = ['third_party/%s/license' % source for source in sources]
-    found, legal = [], notices(config)
+    found, legal = silent_of(config), notices(config)
     signed = 'cla.md' in files
     if LICENSE not in files:
         found.append('%s is not there' % LICENSE)
