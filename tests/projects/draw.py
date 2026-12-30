@@ -36,7 +36,8 @@ class Draw:
         return self.below(parts) == 0
 
     def pick(self, items):
-        return list(items)[self.below(len(items))]
+        items = list(items)
+        return items[self.below(len(items))]
 
     def order(self, items):
         left, mixed = list(items), []

@@ -1,2 +1,0 @@
-[project]
-targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "x86_64-windows-gnu", "aarch64-windows-gnu"]

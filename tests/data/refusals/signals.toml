@@ -1,8 +1,0 @@
-# SPDX-FileCopyrightText: 2026 Enkrid
-#
-# SPDX-License-Identifier: AGPL-3.0-only
-
-["a program that Windows cannot start"]
-call = "Console"
-args = [["{case}/none.exe"], "{root}", {}, false]
-right = { "args" = [["{python}", "--version"], "{root}", {}, false] }

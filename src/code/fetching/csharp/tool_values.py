@@ -13,7 +13,8 @@ libraries_file The libraries of a folder can need each other. So a test program
 tool_values    The libraries of [csharp] references are those of an engine or
                of another maker. A project can name them with a pattern.
 dotnet_env     The SDK writes to the folder of the user, and changes its PATH.
-               With these variables, it writes only to the output folder.
+               With these variables, it writes only to the output folder. It
+               also needs no library of the system for the languages of people.
 """
 import os
 from pathlib import Path
@@ -73,4 +74,4 @@ def dotnet_env(config, values):
     return {**os.environ, 'DOTNET_ROOT': str(sdk), 'DOTNET_CLI_HOME': str(home), 'NUGET_PACKAGES': str(home / 'nuget'),
             'DOTNET_CLI_TELEMETRY_OPTOUT': '1', 'DOTNET_NOLOGO': '1', 'DOTNET_GENERATE_ASPNET_CERTIFICATE': 'false',
             'DOTNET_ADD_GLOBAL_TOOLS_TO_PATH': 'false', 'MSBUILDDISABLENODEREUSE': '1',
-            'UseSharedCompilation': 'false'}
+            'UseSharedCompilation': 'false', 'DOTNET_SYSTEM_GLOBALIZATION_INVARIANT': '1'}

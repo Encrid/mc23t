@@ -9,17 +9,20 @@ then draws claims, some true and some false. A model of a few lines gives the
 result, and `test` must give the same one for each case and each row.
 
 ACTS     What a program does, with the steps of the script that it needs.
-CLAIMS   For each key, a true value and a false one. A case with steps also claims
+MOST     So many claims for a case at most. For each key, a true value and a false one. A case with steps also claims
          each of its lines, so each step must happen.
 REFUSED  Lines that tell of a fault. If no claim names one, the case is red.
 ROWS     A crash gives the whole table 1 line. A row that ends the program with
          the right status leaves the rows after it with no answer.
+SHAPES   A fault is noticed only in a case where nothing else is wrong. So each seed
+         has 1 case of each shape, and a table with 1 row that ends the program.
 counted  The run that counts the branches judges the cases too, and ends with the
          same red ones.
 stay     A red case keeps its files, and also those of its last red run.
 STOPS    Statuses of a program that somebody ended. They count only if a claim
          names the status.
 """
+import dataclasses
 import re
 import tomllib
 
@@ -29,29 +32,35 @@ from projects.small_projects import HERE, draw_project
 from projects.speaker import SPLIT
 from projects.toml_text import toml_text
 
-GREEN, RED = 'must be red: as written', 'must be green: '
+RIGHT = '%s has its right result'
 FAULTS = {
-    'a crash is not seen': ('testing/claims.py', 'elif crashed_unstated(claim, code, said):', 'elif False:', GREEN),
+    'a crash is not seen': ('testing/claims.py', 'elif crashed_unstated(claim, code, said):', 'elif False:',
+                            RIGHT % 'a crash'),
     'a program that somebody ended is green': (
-        'testing/claims.py', 'return code in KILLED or', 'return False and', GREEN),
+        'testing/claims.py', 'return code in KILLED or', 'return False and', RIGHT % 'a stop that no claim names'),
     'the claim of the status of such a program stops the tool': (
-        'testing/claims.py', "holds(asked, code, '', {})", "holds(asked, [], code, '', {})", 'no line'),
+        'testing/claims.py', "holds(asked, code, '', {})", "holds(asked, [], code, '', {})",
+        RIGHT % 'a stop that a claim names'),
     'a refusal that no claim names is green': (
-        'testing/claims.py', "if match and not any(", "if False and not any(", GREEN),
+        'testing/claims.py', "if match and not any(", "if False and not any(",
+        RIGHT % 'a refusal that no claim names'),
     'a false order is green': (
         'testing/claims.py', 'return all(any(line == one.strip() for one in rest) for line in wanted)',
-        'return set(wanted) <= {one.strip() for one in lines}', GREEN),
-    'a step puts no file': ('testing/test_process.py', 'SYSTEM.rename_file(spare, located(path, values))', 'pass', RED),
+        'return set(wanted) <= {one.strip() for one in lines}', RIGHT % 'a false order'),
+    'a step puts no file': ('testing/test_process.py', 'SYSTEM.rename_file(spare, located(path, values))', 'pass',
+                            RIGHT % 'a step that puts a file'),
     'a row with no answer is green': ('testing/claims.py', "found = [(False, 'has no answer')] * len(rows)",
-                                      "found = [(True, 'as written')] * len(rows)", GREEN),
+                                      "found = [(True, 'as written')] * len(rows)",
+                                      RIGHT % 'a table that ends early'),
     'the next run removes the files of a red case': (
-        'testing/test_files.py', 'os.replace(folder, kept)', 'cleared(folder)', 'are gone'),
+        'testing/test_files.py', 'os.replace(folder, kept)', 'cleared(folder)', 'a red case keeps its files'),
     'a step sends no signal': ('testing/test_process.py',
-                               "process_signals.CALLS.send_signal(running['proc'], step['signal'])", 'pass', RED),
+                               "process_signals.CALLS.send_signal(running['proc'], step['signal'])", 'pass',
+                               RIGHT % 'a step that sends a signal'),
     'the run that counts the branches hides the red cases': (
         'testing/test.py', 'reports += [lambda: differed(wrong, False)]',
-        'reports += [lambda: differed(wrong, False)] * args.leaks', 'does not end with the red cases')}
-CASES, ROWS = 24, 5
+        'reports += [lambda: differed(wrong, False)] * args.leaks', 'the run of the branches ends with the red cases')}
+TABLES, ROWS = 5, 5
 REFUSED = ('Traceback (most recent call last):', 'runtime error: ', 'Assertion failed: ')
 STOPS = (129, 130, 137, 143)
 SPEAKER = 'tests/speaker.py'
@@ -135,16 +144,49 @@ def claims_of(case):
     return found
 
 
-CLAIMS = 3
+MOST = 3
 
 
-def drawn_claims(case):
+@dataclasses.dataclass(frozen=True)
+class Shape:
+    name: str
+    act: object = say
+    statuses: tuple = (0,)
+    claimed: str = ''
+    avoided: tuple = ()
+    wrong: bool = False
+    named: bool = True
+    crash: bool = False
+
+
+SHAPES = (Shape('a crash', crash=True),
+          Shape('a stop that no claim names', statuses=STOPS, avoided=('status', 'status_not')),
+          Shape('a stop that a claim names', statuses=STOPS, claimed='status'),
+          Shape('a refusal that no claim names', refuse, named=False),
+          Shape('a false order', claimed='order', wrong=True), Shape('a step that puts a file', put),
+          Shape('a step that removes a file', remove), Shape('a step that sends a signal', hear),
+          Shape('a red case with a file', make, wrong=True))
+ENDED = Shape('a table that ends early')
+CLAIMS = (*(RIGHT % shape.name for shape in (ENDED, *SHAPES)), RIGHT % 'a drawn table', RIGHT % 'a drawn case',
+          'a run with a red case ends with 1', 'the run of the branches ends with the red cases',
+          'a red case keeps its files')
+
+
+def keys_of(case, kinds, shape):
+    keys = case.draw.order(kinds)
+    if shape:
+        keys = [key for key in keys if key == shape.claimed] + [
+            key for key in keys if key not in (shape.claimed, *shape.avoided)]
+    return keys[:1 + case.draw.below(MOST)]
+
+
+def drawn_claims(case, shape):
     kinds, found, true = claims_of(case), {}, True
-    for key in case.draw.order(kinds)[:1 + case.draw.below(CLAIMS)]:
-        wrong = case.draw.happens(6)
+    for at, key in enumerate(keys_of(case, kinds, shape)):
+        wrong = shape.wrong and not at if shape else case.draw.happens(6)
         found[key], true = kinds[key][wrong], true and not wrong
     refusals = [line for line in case.lines if line.startswith(REFUSED)]
-    named = [line for line in refusals if not case.draw.happens(4)]
+    named = [line for line in refusals if (shape.named if shape else not case.draw.happens(4))]
     if named:
         found['refused'] = named
     if case.script:
@@ -152,17 +194,18 @@ def drawn_claims(case):
     return found, true, len(named) == len(refusals)
 
 
-def drawn_case(draw, first):
+def drawn_case(draw, first, shape=None):
     case, stdin = Case(draw), []
-    for kind in [say, first] + [draw.pick(ACTS) for _ in range(draw.below(4))]:
+    for kind in [say, first] + [draw.pick((say,) if shape else ACTS) for _ in range(draw.below(4))]:
         acts, lines, script = kind(case)
         case.acts, case.lines, case.script = case.acts + acts, case.lines + lines, case.script + script
     for _ in range(draw.below(3)):
         stdin.append(draw.word())
         case.acts, case.lines = case.acts + ['read'], case.lines + ['read ' + stdin[-1]]
-    case.crash = draw.happens(6)
-    case.status = None if case.crash else draw.pick((0, 0, 0, 1, 3, 77, 255) + STOPS[:1 + draw.below(4)])
-    claims, true, named = drawn_claims(case)
+    case.crash = shape.crash if shape else draw.happens(6)
+    statuses = shape.statuses if shape else (0, 0, 0, 1, 3, 77, 255) + STOPS[:1 + draw.below(4)]
+    case.status = None if case.crash else draw.pick(statuses)
+    claims, true, named = drawn_claims(case, shape)
     ended = not case.crash and (case.status not in STOPS or 'status' in claims or 'status_not' in claims)
     row = {'name': case.name, 'run': ['{python}', '{root}/' + SPEAKER, *case.acts,
                                       'crash' if case.crash else 'end=%d' % case.status, 'say=never'],
@@ -172,15 +215,17 @@ def drawn_case(draw, first):
     return {key: value for key, value in row.items() if value}, {case.name: bool(true and named and ended)}
 
 
-def drawn_table(draw):
+def drawn_table(draw, shape=None):
     rows, wanted, whole, lost, crash = [], {}, True, False, False
-    for _ in range(ROWS):
+    last = draw.below(ROWS - 1) if shape else ROWS
+    for at in range(ROWS):
         case = Case(draw)
-        for kind in [say] + [draw.pick(ROW_ACTS) for _ in range(draw.below(3))]:
+        for kind in [say] + [draw.pick((say,) if shape else ROW_ACTS) for _ in range(draw.below(3))]:
             acts, lines, _ = kind(case)
             case.acts, case.lines = case.acts + acts, case.lines + lines
-        case.status, stop = None, draw.pick([''] * 14 + ['crash', 'end=0'])
-        claims, true, named = drawn_claims(case)
+        case.status = None
+        stop = 'end=0' if at == last else '' if shape else draw.pick([''] * 14 + ['crash', 'end=0'])
+        claims, true, named = drawn_claims(case, shape)
         refused = any(line.startswith(REFUSED) for line in case.lines)
         whole = whole and (lost or (not refused if stop else named))
         crash, lost = crash or stop == 'crash' and not lost, lost or bool(stop)
@@ -196,8 +241,11 @@ def drawn_table(draw):
 
 def holds(draw, world):
     project, wanted, text = draw_project(draw.inner('project'), languages=draw.some(LANGUAGES, 1)[:1]), {}, ''
-    for number in range(CASES):
-        case, results = drawn_table(draw) if number < 6 else drawn_case(draw, ACTS[number % len(ACTS)])
+    every = [(ENDED.name, *drawn_table(draw, ENDED))] + [('a drawn table', *drawn_table(draw)) for _ in range(TABLES)]
+    every += [(shape.name, *drawn_case(draw, shape.act, shape)) for shape in SHAPES]
+    every += [('a drawn case', *drawn_case(draw, act)) for act in ACTS]
+    shapes = {name: shape for shape, _, results in every for name in results}
+    for _, case, results in every:
         wanted.update(results)
         text += toml_text({'case': [case]}) + '\n'
     speaker = (HERE / 'tests' / 'projects' / 'speaker.py').read_text(encoding='utf-8')
@@ -205,10 +253,12 @@ def holds(draw, world):
         ('tests/cases/drawn.toml', text), (SPEAKER, speaker), (WORDS, 'the words'))))
     said = world.run(root, 'test', '--group', 'drawn')
     results = {name: how for name, _, how in (line.partition(': ') for line in said.lines()) if name in wanted}
-    wrong = ['%s must be %s: %s' % (name, 'green' if green else 'red', results.get(name, 'no line'))
+    wrong = ['%s: %s must be %s: %s' % (
+        RIGHT % shapes[name], name, 'green' if green else 'red', results.get(name, 'no line'))
              for name, green in wanted.items() if name not in results or (results[name] == 'as written') != green]
-    claim(not wrong, '%s\n%s\n%s' % (' / '.join(wrong), said.text[-6000:], root))
-    claim(said.status == (not all(wanted.values())), 'the run ended with %d: %s' % (said.status, said.text[-3000:]))
+    claim(not wrong, *wrong[:-1], *('%s\n%s\n%s' % (one, said.text[-6000:], root) for one in wrong[-1:]))
+    claim(said.status == (not all(wanted.values())), 'a run with a red case ends with 1: %d: %s' % (
+        said.status, said.text[-3000:]))
     stay(root, wanted, world.run(root, 'test', '--group', 'drawn'), text)
     counted(wanted, world.run(root, 'test', '--group', 'drawn', '--branches', '--unmeasured'))
     return repr(sorted(wanted.items()))
@@ -217,7 +267,7 @@ def holds(draw, world):
 def counted(wanted, said):
     named = {name for name in re.findall(r'\w+', said.text.rpartition('not as written: ')[2]) if name in wanted}
     red = {name for name, green in wanted.items() if not green}
-    claim(named == red and (said.status or not red), 'the run of the branches does not end with the red cases %s: %s'
+    claim(named == red and (said.status or not red), 'the run of the branches ends with the red cases: not %s: %s'
           % (sorted(red ^ named), said.text[-3000:]))
 
 
@@ -226,4 +276,4 @@ def stay(root, wanted, said, text):
         for act in [] if wanted.get(case['name'], True) else case['run']:
             name = act.partition('=')[2].partition('=')[0].rpartition('/')[2]
             claim(not act.startswith('make=') or len(list((root / 'build').rglob(name))) == 2,
-                  'the files of the red case %s are gone: %s' % (case['name'], said.text[-2000:]))
+                  'a red case keeps its files: not %s: %s' % (case['name'], said.text[-2000:]))

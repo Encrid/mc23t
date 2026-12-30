@@ -201,7 +201,7 @@ The rules of a branch ask for the check `ci / check (<branch>)`. If a pull reque
 
 It runs the groups of the changed files only, and stops at a file of the code that has no group.
 
-my_toolchain runs its own tests too: `python project.py test --toolchain`, and into `main` also `python project.py test --toolchain --break --masks all`.
+my_toolchain runs its own tests too: `python project.py test --toolchain`, and into `main` also `python project.py test --toolchain --break --masks all`. On Linux these tests need bubblewrap (`bwrap`). It lets a planted fault write only into the folder of its test.
 
 A machine cannot run the tests of another target. It can build them: `fetch --target <target>`, then `test --build --branches --leaks --target <target>`.
 

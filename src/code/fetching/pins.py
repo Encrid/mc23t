@@ -7,20 +7,22 @@ A tool on the path of the machine never counts. The digest of the archive
 proves what is in the folder.
 
 pin_found  The folder counts only if its stamp and its file are right.
-pinned     Stops if the tool is not there.
+pinned     Stops if the tool is not there. `system_libraries` of a pin are
+           those that the tool needs of a Linux.
 missing    A maker can have no archive for a machine. So what needs the tool
            cannot run there, and each command says it in the same words.
 packs_of   The archives of a pin for 1 target. A target can state a list of
            them, if a tool comes from several makers. All go into 1 folder.
 licensed   A pin that states license files must have them in the folder.
 """
+from core.machine import machine_file
 from core.report import die
 from core.settings import pinned_folder, tools_table
 from core.variables import this_target
 from fetching.download import mirrors_of
 from fetching.unpack import STAMP, Pack, made_whole, one_run, digests_of
 
-FILLS = ('host', 'format', 'archive')
+FILLS, SYSTEM = ('host', 'format', 'archive'), machine_file('fetching')
 
 
 def missing(config, name, home):
@@ -54,6 +56,10 @@ def pin_found(config, name):
 
 def pinned(config, name):
     pin = config['pins'][name]
+    lacks = SYSTEM.libraries_missing(pin.get('system_libraries', []))
+    if lacks:
+        die('%s needs %s of the system, and it is not there: install the package that has it' % (
+            pin['title'], ' and '.join(lacks)))
     return pin_found(config, name) or die(missing(config, name, this_target(tools_table()['targets']))
                                           or '%s %s is not fetched: run fetch%s'
                                           % (pin['title'], pin['version'],

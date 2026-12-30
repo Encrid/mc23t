@@ -1,5 +1,0 @@
-[[case]]
-name = "a write past the end of a block"
-run = ["{out}/overflow{exe}", "past"]
-claims = { status_not = 0, has = ["heap-buffer-overflow"] }
-false = { run = ["{out}/overflow{exe}"] }

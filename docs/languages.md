@@ -39,3 +39,6 @@ The 4 targets are equal. Each tool runs on each of them, and each of them can bu
 A project names its targets in `[project] targets`, and CI runs each gate on a machine of that target.
 
 `--sanitize` runs only on Linux.
+
+A program in C# runs with `System.Globalization.Invariant`, so it sorts and formats a text in the same way on each machine.
+On Linux, C# needs `libstdc++.so.6` and `libgcc_s.so.1` of the system. A command says which one is not there.

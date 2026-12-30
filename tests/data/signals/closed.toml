@@ -1,3 +1,0 @@
-[[case]]
-name = "closed"
-script = [{ close = "output" }, { wait = "late" }]

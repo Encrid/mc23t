@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """claims is how a rule says that it does not hold.
 
-Broken  What the tools did, in 1 line first. The rest is their output.
+Broken  Each text starts with the name of its claim, up to the first ": ". Then
+        comes what the tools did, and their output.
 """
 
 
@@ -11,6 +12,6 @@ class Broken(Exception):
     pass
 
 
-def claim(holds, text):
+def claim(holds, *texts):
     if not holds:
-        raise Broken(text)
+        raise Broken(*texts)

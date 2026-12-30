@@ -7,12 +7,18 @@ With the word faults, it runs the rule 1 time with each of its faults. It then
 fails if the rule noticed each one. So the false variant of a case needs no list
 of the faults.
 
+Each seed must notice each fault. A fault that 1 seed misses is found only by
+luck, and the next change of the draw can lose it. So a rule makes the shape that
+a fault needs in each seed, and draws the rest.
+
 A rule is a module in a folder beside this one. It has:
 
 FAULTS   The faults that the rule must notice. Each has its change of a tool: a
-         file, the text there, and the text in its place. Then come words that
-         the broken claim must say. A tool that only stops with an error would
-         else count as noticed by each rule.
+         file, the text there, and the text in its place. Then comes the name
+         of the claim that it breaks, whole. A tool that only stops with an
+         error, or that breaks another claim, does not count as noticed.
+CLAIMS   The name of each claim, 1 time. A rule with a name 2 times, with a fault
+         that names no claim, or with a broken claim that has no name here, stops.
 holds    Gets a stream of numbers and a World. It breaks off with Broken if the
          rule does not hold, and gives the text of what the tools answered.
 
@@ -29,21 +35,24 @@ warmed   zig compiles the program that runs a graph 1 time for each place of
          the tools, and that takes 8 seconds. So each folder starts with that
          program, and with nothing of its own project.
 World    The folder and the tools of 1 seed. A rule that changes the tools
-         takes a copy of its own.
-seeds_of 1 seed that notices a fault is enough, so the others do not run.
+         takes a copy of its own. `aimed` is the claim that the fault of the
+         run breaks, or an empty text. A rule with independent parts can then
+         run only the part of that claim.
 RECORDS  Files with the times and the results of this PC. They can differ.
 shown    The text of a tool gets 4 spaces, so an error of a tool with a fault does
          not look like an error of the rule. A case refuses the second one, also
-         in its false variant.
+         in its false variant. For the same reason, a word such as `runtime
+         error:` gets a space after its first letter.
 STOPPED  A rule with an error of its own proves nothing, so it ends with 2.
 WIDTH    So many seeds run at the same time.
 """
+import ast
 import concurrent.futures
 import contextlib
 import hashlib
-import contextlib
 import importlib
 import os
+import re
 import shutil
 import sys
 import time
@@ -57,15 +66,18 @@ from projects.draw import Draw
 from projects.guard import guarded
 from projects.small_projects import draw_project, files_of, write
 from projects.tools import SHARED, Tools, stopped, store_named
+from testing.claims import REFUSED
+from testing.test_files import cleared
 
 WIDTH = 4
 RECORDS = ('times.json', 'times_broken.json', 'passed.json')
 STOPPED = 'the rule itself stopped:\n'
+GOOD = 'a good project gives no error'
 
 
 class World:
-    def __init__(self, folder, tools, warm):
-        self.place, self.tools, self.warm, self.spent = folder, tools, warm, {}
+    def __init__(self, folder, tools, warm, aimed=''):
+        self.place, self.tools, self.warm, self.aimed, self.spent = folder, tools, warm, aimed, {}
 
     def folder(self, name, project=None):
         path = self.place / name
@@ -82,7 +94,7 @@ class World:
 
     def own_tools(self):
         self.tools = self.tools.copied(self.place / 'tools')
-        self.warm = warmed(self.place, self.tools)
+        self.warm = warmed(self.tools)
         return self.tools
 
     def run(self, root, *words, **how):
@@ -93,68 +105,76 @@ class World:
 
     def good(self, root, *words, **how):
         said = self.run(root, *words, **how)
-        claim(said.status == 0, '%s of a good project ended with %d: %s' % (
-            ' '.join(words), said.status, said.text[-3000:]))
+        claim(said.status == 0, '%s: %s ended with %d: %s' % (
+            GOOD, ' '.join(words), said.status, said.text[-3000:]))
         return said
 
 
-def warmed(case, tools):
+def warmed(tools):
     graph = tools.home / 'src' / 'code' / 'building' / 'graph.zig'
     warm = tools.store / 'warm' / hashlib.sha256(graph.as_posix().encode() + graph.read_bytes()).hexdigest()[:16]
     if not warm.is_dir():
-        root = case / 'warm'
-        shutil.rmtree(root, ignore_errors=True)
+        root = warm.with_name('%s.%d' % (warm.name, os.getpid()))
         root.mkdir(parents=True)
         write(root, files_of(draw_project(Draw(0, 'warm'), languages=('c',))))
         made = tools.run(root, 'build')
         if made.status:
             stopped('the first build of these tools fails: %s' % made.text)
-        warm.parent.mkdir(exist_ok=True)
         with contextlib.suppress(OSError):
             (root / 'build' / 'zig-cache').rename(warm)
+        cleared(root)
+        if not warm.is_dir():
+            stopped('the first build has no place at %s' % warm)
     return warm
 
 
-def judged(rule, name, seed, case, tools, warm):
+def judged(rule, name, seed, case, tools, warm, aimed):
     place = case / ('seed%s' % seed)
-    shutil.rmtree(place, ignore_errors=True)
-    world = World(place, tools, warm)
+    cleared(place)
+    world = World(place, tools, warm, aimed)
     try:
-        answer, fault = rule.holds(Draw(seed, name), world), ''
+        answer, names = rule.holds(Draw(seed, name), world), ()
+        fault = ''
     except Broken as broken:
-        answer, fault = str(broken), str(broken)
+        answer = fault = '\n'.join(broken.args)
+        names = {text.partition(': ')[0] for text in broken.args}
+        if not names <= {GOOD, *rule.CLAIMS}:
+            fault = '%sno claim has the name %s' % (STOPPED, sorted(names - {GOOD, *rule.CLAIMS}))
     except Exception:
-        answer, fault = '', STOPPED + traceback.format_exc()
-    return seed, hashlib.sha256(answer.encode()).hexdigest()[:16], fault, world.spent
+        answer, fault, names = '', STOPPED + traceback.format_exc(), ()
+    return seed, hashlib.sha256(answer.encode()).hexdigest()[:16], names, fault, world.spent
 
 
-def seeds_of(pool, judge, numbers, words):
-    rows = []
-    for at in range(0, len(numbers), WIDTH):
-        rows += pool.map(judge, numbers[at:at + WIDTH])
-        if words and any(words in broken for *_, broken, _ in rows):
-            break
-    return rows
+def named(rule):
+    text = Path(rule.__file__).read_text(encoding='utf-8')
+    words = [one.value for one in ast.walk(ast.parse(text)) if isinstance(one, ast.Constant)]
+    for name in rule.CLAIMS:
+        if rule.CLAIMS.count(name) > 1 or sum(str(one).startswith(name + ': ') for one in words) > 1:
+            stopped('2 claims have the name "%s"' % name)
+    for fault, (*_, name) in rule.FAULTS.items():
+        if name not in rule.CLAIMS:
+            stopped('the fault "%s" names no claim: "%s"' % (fault, name))
 
 
 def asked(name, rule, case, store, numbers, fault):
-    start, tools, words = time.monotonic(), Tools(store), None
+    start, tools, broken_claim = time.monotonic(), Tools(store), ''
     if fault:
-        *change, words = rule.FAULTS[fault]
+        *change, broken_claim = rule.FAULTS[fault]
         tools = tools.copied(case / 'tools').changed(*change)
-    warm = warmed(case, tools)
+    warm = warmed(tools)
     with concurrent.futures.ThreadPoolExecutor(WIDTH) as pool:
-        rows = seeds_of(pool, lambda seed: judged(rule, name, seed, case, tools, warm), numbers, words)
+        rows = list(pool.map(lambda seed: judged(rule, name, seed, case, tools, warm, broken_claim), numbers))
     ends = [broken for *_, broken, _ in rows]
-    for seed, _, broken, spent in rows:
+    for seed, _, _, broken, spent in rows:
         print('seed %s: %s' % (seed, shown(broken)) if broken else 'seed %s holds: %s' % (
             seed, ' '.join('%s %.1f s' % one for one in spent.items())))
     print('inputs: ' + ' '.join(digest for _, digest, *_ in rows))
     print('%d seeds in %.1f s' % (len(rows), time.monotonic() - start), flush=True)
     if any(one.startswith(STOPPED) for one in ends):
         return 2
-    if fault and not any(words in one for one in ends):
-        print('not noticed%s: %s' % (', since no broken claim says "%s"' % words if any(ends) else '', fault))
+    missed = [seed for seed, _, names, *_ in rows if broken_claim not in names]
+    if fault and missed:
+        print('not noticed, since the seeds %s do not break "%s": %s' % (' '.join(missed), broken_claim, fault))
         return 0
     return int(any(ends))
 
@@ -192,7 +212,9 @@ def stores_of(rule, store):
 
 
 def shown(broken):
-    return broken if broken.startswith(STOPPED) else broken.replace('\n', '\n    ')
+    if broken.startswith(STOPPED):
+        return broken
+    return re.sub(REFUSED, lambda found: found.group()[:1] + ' ' + found.group()[1:], broken).replace('\n', '\n    ')
 
 
 def each_fault(name, rule, case, store, numbers):
@@ -209,6 +231,7 @@ def each_fault(name, rule, case, store, numbers):
 def main():
     name, seeds, build, case, *fault = sys.argv[1:]
     rule = importlib.import_module(name.replace('/', '.'))
+    named(rule)
     if fault and fault[0] not in (*rule.FAULTS, 'faults'):
         print('no fault %s of %s' % (fault[0], name))
         return 2

@@ -1,6 +1,0 @@
-[[case]]
-name = "deaf"
-run = ["{python}", "-c", ""]
-ignore = ["interrupt"]
-claims = { status = 0 }
-false = { run = ["{python}", "-c", "import sys; sys.exit(1)"] }

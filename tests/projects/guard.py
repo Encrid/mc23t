@@ -1,21 +1,55 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
+"""guard lets a rule program change only the folder of its case and its stores.
+
+A fault can give a remove of a tool a wrong path. So the system must refuse it,
+and not the text that the fault changes. Each program that the rule starts has
+the same guard.
+
+guarded   Call it 1 time, before the first fault. A program whose guard does not
+          hold ends with 2, since 1 would say that it noticed a fault.
+lowered   Windows: the program takes the low integrity level. Windows then
+          refuses each change of a file that has no low label. The folder of a
+          case keeps its label after the run. So a fault can still change the
+          folder of another case or a store, and nothing else.
+limited   Linux: the program starts again in bwrap, where all else can only be
+          read. There is no network but 127.0.0.1.
+INSIDE    The option -X of a program that is in bwrap now. The proof does not
+          trust it.
+low       Refuses a folder that holds this program, a repository and a disk. The
+          owner of a folder does not always have the right to change its label,
+          so the owner takes that right first. The files in the folder take both
+          changes from it. The option /T of icacls must not be here: it goes
+          through a link, and gives the label to the files outside.
+second_names
+          A label belongs to the file and not to its name. So a hard link in the
+          folder would open the file of another folder. A file whose names are
+          all in the folder is safe.
+refused   A guard that does not hold leaves no file, and gives False.
+tempdir   The tools set the 3 names again when they load, so tempfile gets the
+          folder itself.
+"""
 import collections
 import ctypes
+import errno
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-# The guard of a rule program. A cut can give a remove of a tool a wrong path, so the system must refuse it, and not the
-# text that the cut changes. On Windows, the program takes the low integrity level. Each child has it too. Windows then
-# refuses each change of a file that has no low label. The folder of a case keeps its label after the run, so a cut can
-# still change the folder of another case or a store. It cannot change a worktree, a folder of the user or a tool.
 
 LOW, LEVEL, INTEGRITY, ADJUST = 'S-1-16-4096', 25, 0x20, 0x88
+REFUSALS = errno.EACCES, errno.EPERM, errno.EROFS
+INSIDE = 'in_bwrap'
+
+
+def ended(why):
+    print('guard.py: ' + why, flush=True)
+    sys.exit(2)
 
 
 class Label(ctypes.Structure):
@@ -35,7 +69,8 @@ def lowered():
             and rights.ConvertStringSidToSidW(LOW, ctypes.byref(sid))):
         raise ctypes.WinError(ctypes.get_last_error())
     label = Label(sid, INTEGRITY)
-    done = rights.SetTokenInformation(token, LEVEL, ctypes.byref(label), ctypes.sizeof(label) + rights.GetLengthSid(sid))
+    size = ctypes.sizeof(label) + rights.GetLengthSid(sid)
+    done = rights.SetTokenInformation(token, LEVEL, ctypes.byref(label), size)
     error = ctypes.get_last_error()
     kernel.CloseHandle(token)
     if not done:
@@ -43,37 +78,31 @@ def lowered():
 
 
 def refused(path):
-    # A guard that does not hold leaves no file, and gives False.
     try:
         with open(path, 'x', encoding='utf-8'):
             pass
-    except PermissionError:
+    except OSError as error:
+        if error.errno not in REFUSALS:
+            raise
         return True
     os.unlink(path)
     return False
 
 
 def low(folder):
-    # A folder that holds this program is a worktree, and no cut may write there. Nor in a repository or in a whole disk.
     path = Path(folder).resolve()
     if Path(__file__).resolve().is_relative_to(path):
-        sys.exit('guard.py: %s holds the program itself, so no cut runs' % folder)
+        ended('%s holds the program itself, so no fault runs' % folder)
     if path == Path(path.anchor) or (path / '.git').exists():
-        sys.exit('guard.py: %s is a disk or a repository, so no cut runs' % folder)
-    # The owner of a folder does not always have the right to change its label, so the owner takes that right first.
-    # The files in the folder take the 2 changes from it. The option /T must not be here: it goes through a link, and then
-    # gives the label to the files outside.
+        ended('%s is a disk or a repository, so no fault runs' % folder)
     for change in (['/grant', '*S-1-3-4:(OI)(CI)F'], ['/setintegritylevel', '(OI)(CI)L']):
         subprocess.run(['icacls', str(folder)] + change + ['/Q'], check=True, capture_output=True)
 
 
 def second_names(folder):
-    # A label belongs to the file and not to its name, so a hard link in the folder would open the file of another folder.
-    # A file whose names are all in the folder is safe.
     found = collections.defaultdict(list)
     for at, _, names in os.walk(folder):
         for path in (os.path.join(at, name) for name in names):
-            # A parallel world can rename or remove its file between the list and this line.
             try:
                 state = os.lstat(path)
             except FileNotFoundError:
@@ -82,11 +111,10 @@ def second_names(folder):
                 found[state.st_dev, state.st_ino, state.st_nlink].append(path)
     linked = [paths[0] for (_, _, count), paths in found.items() if len(paths) < count]
     if linked:
-        sys.exit('guard.py: %s is also the file of another folder, so no cut runs' % linked[0])
+        ended('%s is also the file of another folder, so no fault runs' % linked[0])
 
 
 def linked(store, links):
-    # A link comes after the label, so no label goes through it. The files behind it stay as they are.
     for name, folder in links.items():
         if os.path.lexists(store / name) or not Path(folder).is_dir():
             continue
@@ -97,16 +125,36 @@ def linked(store, links):
             os.symlink(folder, store / name)
 
 
-def guarded(case=None, stores=None):
-    # Call it 1 time, before the first cut. The program can then write only into the folder of its case and into its
-    # stores, which it keeps for the next run. Each store has its links. With no folder, it can write nowhere.
-    if platform.system() != 'Windows':
-        for store, links in (stores or {}).items():
-            store.mkdir(parents=True, exist_ok=True)
-            linked(store, links)
-        print('the guard: %s has none, so give the false inputs only to a machine of 1 job' % platform.system())
-        return
-    for store, links in (stores or {}).items():
+def limited(folders):
+    bwrap = shutil.which('bwrap')
+    if not bwrap:
+        ended('the tests of the tools need bwrap (bubblewrap), so no fault runs')
+    words = [bwrap, '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--unshare-all', '--die-with-parent',
+             '--chdir', os.getcwd()]
+    for folder in folders:
+        words += ['--bind', str(folder), str(folder)]
+    sys.stdout.flush()
+    os.execv(bwrap, [*words, sys.executable, '-X', INSIDE, *sys.orig_argv[1:]])
+
+
+def temporary(case):
+    kept = case / 'tmp'
+    kept.mkdir(parents=True, exist_ok=True)
+    os.environ.update(TMP=str(kept), TEMP=str(kept), TMPDIR=str(kept))
+    tempfile.tempdir = str(kept)
+
+
+def on_linux(case, stores):
+    for folder in (case, *stores):
+        folder.mkdir(parents=True, exist_ok=True)
+    if INSIDE not in sys._xoptions:
+        limited([case, *stores])
+    for store, links in stores.items():
+        linked(store, links)
+
+
+def on_windows(case, stores):
+    for store, links in stores.items():
         store.mkdir(parents=True, exist_ok=True)
         second_names(store)
         if not (store / 'guard.txt').is_file():
@@ -114,16 +162,16 @@ def guarded(case=None, stores=None):
             (store / 'guard.txt').write_text('A rule program with a guard can write into this folder.\n',
                                              encoding='utf-8')
         linked(store, links)
-    if case is not None:
-        kept = Path(case).resolve() / 'tmp'
-        kept.mkdir(parents=True, exist_ok=True)
-        second_names(kept.parent)
-        low(kept.parent)
-        os.environ.update(TMP=str(kept), TEMP=str(kept), TMPDIR=str(kept))
-        # The tools set the 3 names again when they load, so tempfile gets the folder itself.
-        tempfile.tempdir = str(kept)
+    case.mkdir(parents=True, exist_ok=True)
+    second_names(case)
+    low(case)
     lowered()
+
+
+def guarded(case, stores):
+    (on_windows if platform.system() == 'Windows' else on_linux)(Path(case).resolve(), stores)
+    temporary(Path(case).resolve())
     here = Path(__file__).resolve().parent
     if not refused(here / ('guard-%d.txt' % os.getpid())):
-        sys.exit('guard.py: Windows does not refuse a write into %s, so no cut runs' % here)
-    print('the guard: Windows refuses each write outside of the folders of the cases and the stores')
+        ended('%s does not refuse a write into %s, so no fault runs' % (platform.system(), here))
+    print('the guard: %s refuses each write outside of the folders of the cases and the stores' % platform.system())

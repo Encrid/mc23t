@@ -33,6 +33,7 @@ title = "the SDK of .NET"
 file = "dotnet{exe}"
 version = "11.0.101"
 folder = "dotnet/{version}"
+system_libraries = ["libstdc++.so.6", "libgcc_s.so.1"]
 url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-{host}.{format}"
 
 [pins.dotnet.archives]
@@ -54,6 +55,7 @@ title = "the compiler of Slang"
 file = "bin/slangc{exe}"
 version = "2026.24.2"
 folder = "slangc/{version}"
+system_libraries = ["libstdc++.so.6", "libgcc_s.so.1"]
 url = "https://github.com/shader-slang/slang/releases/download/v{version}/slang-{version}-{host}.{format}"
 
 [pins.slangc.archives]
@@ -376,14 +378,14 @@ output = "{name}.dll"
 probed = ["-warnaserror-", "{tree}/Probe.cs"]
 tested = ["{csharp_test_sources}"]
 steps = [
-    { run = ["{dotnet}", "exec", "{csc}/csc.dll", "-target:exe", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{tested}", "{sources}"] },
+    { run = ["{csharp_run}", "{csc}/csc.dll", "-target:exe", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{tested}", "{sources}"] },
 ]
 
 [kinds.library.csharp]
 output = "{name}.dll"
 probed = ["-warnaserror-", "{tree}/Probe.cs"]
 steps = [
-    { run = ["{dotnet}", "exec", "{csc}/csc.dll", "-target:library", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{sources}"] },
+    { run = ["{csharp_run}", "{csc}/csc.dll", "-target:library", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{sources}"] },
 ]
 
 [kinds.program.slang]

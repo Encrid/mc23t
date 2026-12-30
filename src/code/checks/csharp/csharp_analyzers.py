@@ -82,7 +82,7 @@ def analyzed(config, values, group):
         given = Path(name) / 'given.rsp'
         given.write_text('\n'.join('"%s"' % one for one in compile_of(config, values, group, folder)) + '\n',
                          encoding='utf-8')
-        done = subprocess.run([values['dotnet'], 'exec', values['csc'] + '/csc.dll', '@' + given.as_posix()], cwd=root,
+        done = subprocess.run(expanded(['{csharp_run}', '{csc}/csc.dll', '@' + given.as_posix()], values), cwd=root,
                               capture_output=True)
         if done.returncode:
             die('the code does not compile, so no analyzer reads it:\n%s' % '\n'.join(

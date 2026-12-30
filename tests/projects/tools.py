@@ -57,6 +57,7 @@ class Tools:
         shutil.copytree(self.home / CODE, place / CODE, ignore=shutil.ignore_patterns('__pycache__'))
         for name in ('project.py', 'license', '.gitattributes', '.gitignore'):
             shutil.copy2(self.home / name, place / name)
+        shutil.copytree(self.home / '.github', place / '.github')
         return Tools(self.store, place)
 
     def with_store(self, name):
@@ -72,7 +73,7 @@ class Tools:
 
     def start(self, root, *words, hook=(), errors=subprocess.STDOUT, place=None, more=None):
         env = {**os.environ, 'C23_ROOT': str(root), 'C23_STORE': str(self.store),
-               'PYTHONPYCACHEPREFIX': str(self.store / 'python'), 'PYTHONUTF8': '1',
+               'PYTHONPYCACHEPREFIX': str(self.store / 'python'), 'PYTHONUTF8': '1', 'PYTHONUNBUFFERED': '',
                'MC23T_LOCKS': str(self.store), 'MC23T_MACHINE': str(self.store), **(more or {})}
         argv = [sys.executable, *hook, str(self.home / CODE / 'commands.py'), *words]
         return subprocess.Popen(argv, cwd=place or root, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,

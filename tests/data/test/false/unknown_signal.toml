@@ -1,6 +1,0 @@
-[[case]]
-name = "unknown"
-run = ["{python}", "-c", "import signal; signal.signal(signal.SIGINT, signal.SIG_IGN); print('ready', flush=True)"]
-script = [{ wait = "ready", signal = "interrupt" }]
-claims = { status = 0 }
-false = { run = ["{python}", "-c", "import sys; sys.exit(1)"] }

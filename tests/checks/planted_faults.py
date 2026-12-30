@@ -35,30 +35,43 @@ from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import Project
 
+FOUND, OFTEN = '%s of %s is found', '%s of %s is found as often as it is there'
+ROW = 'the row %s of %s gives its faults'
+GOOD = 'good code of %s gives no fault'
 FAULTS = {
     'C: a line that is 1 column too long is no fault': (
-        'checks/c/line_layout.py', "> src.limits['columns']:", "> src.limits['columns'] + 1:", "c: not found: (['F3'"),
+        'checks/c/line_layout.py', "> src.limits['columns']:", "> src.limits['columns'] + 1:", FOUND % ('F3', 'c')),
     'C: each fault is shown 1 line too late': (
         'checks/c/style.py', "'%s:%d: %s %s' % fault[:4] for",
-        "'%s:1%d: %s %s' % fault[:4] for", 'c: not found: '),
+        "'%s:1%d: %s %s' % fault[:4] for", FOUND % ('F3', 'c')),
     'Slang: a pointer beside the type is no fault': (
         'checks/slang/slang_style.py', "self.say('V3', n, 'the pointer symbol belongs on the name')", 'pass',
-        "slang: not found: (['V3'"),
+        FOUND % ('V3', 'slang')),
     'C#: a list that gives a new list takes no memory': (
-        'syntax/csharp/check/Blocks.cs', '|| HasItems( one.ReturnType )', '', "csharp: not found: (['data'"),
+        'syntax/csharp/check/Blocks.cs', '|| HasItems( one.ReturnType )', '', FOUND % ('data', 'csharp')),
     'C++: a cast in the form of C is no fault': (
-        'checks/cxx/uses_in_code.py', 'if m.group(1) not in facts.demanded:', 'if False:', "cxx: not found: (['A6'"),
+        'checks/cxx/uses_in_code.py', 'if m.group(1) not in facts.demanded:', 'if False:', FOUND % ('A6', 'cxx')),
     'Python: an import that nothing uses is no fault': (
         'checks/python/python_style.py', 'found += [] if name in used else', 'found += [] if name else',
-        "python: not found: (['P4'"),
+        FOUND % ('P4', 'python')),
     'C++: a struct with the word final is a list of values': (
-        'checks/cxx/uses_in_code.py', "('final', 'override', 'const')", '()', 'cxx: found 2 times'),
+        'checks/cxx/uses_in_code.py', "('final', 'override', 'const')", '()', OFTEN % ('V2', 'cxx')),
     'C++: each cast is a fault': (
-        'checks/cxx/uses_in_code.py', ' and OF_TYPE.match(src.names, m.end())', ' and False', 'cxx: not a fault: ')}
+        'checks/cxx/uses_in_code.py', ' and OF_TYPE.match(src.names, m.end())', ' and False', GOOD % 'cxx')}
 TABLES = {path.stem: tomllib.loads(path.read_text(encoding='utf-8'))
           for path in sorted((Path(__file__).parent / 'planted').glob('*.toml'))}
 MARK = re.compile(r'^@', re.M)
 FAULT = re.compile(r'((?:src|tests)/\S+?):(\d+): (\w+) ', re.M)
+def claims_of(name, table):
+    found = []
+    for row in table['plants']:
+        found += [ROW % (row['name'], name)] if isinstance(row, dict) else [
+            form % (row[0].split()[0], name) for form in (FOUND, OFTEN)]
+    return dict.fromkeys([*found, GOOD % name, 'a check of %s finds something' % name])
+
+
+CLAIMS = (*(one for name, table in TABLES.items() for one in claims_of(name, table)),
+          'each language has its table', 'a good file has the text of each row', 'each change of a row fits')
 ARTIFACTS = '.toolchain/config/artifacts.toml'
 LETTERS = 'bdfgklmnprstvz', 'aeiou'
 
@@ -91,7 +104,7 @@ def planted(table, row):
     _, place, text, *line = row
     old, form = table.get('places', {}).get(place, (place, '{}'))
     name = next((name for name, good in table['files'].items() if old in good), None)
-    claim(name, 'no good file has the text of the row %s' % row)
+    claim(name, 'a good file has the text of each row: none has the text of the row %s' % row)
     good = table['files'][name]
     new = good.replace(old, form.replace('{}', text), 1)
     marks = [new.count('\n', 0, mark.start()) + 1 for mark in MARK.finditer(new)]
@@ -104,7 +117,7 @@ def changed(table, row):
     texts = dict(table['files'])
     for name, old, new in row['changes']:
         claim(texts.get(name, '').count(old) == 1 if old else name not in texts,
-              'the row %s has a change that does not fit: %s %s' % (row['name'], name, old))
+              'each change of a row fits: the row %s has a change that does not fit: %s %s' % (row['name'], name, old))
         texts[name] = texts[name].replace(old, new) if old else new
     return texts, [tuple(fault) for fault in row['faults']]
 
@@ -144,26 +157,30 @@ def texts_of_all(table, copies):
 def wrong(name, copy, found):
     mine = sorted(one for one in found if one[0].split('/')[1] == copy.folder)
     if isinstance(copy.row, dict):
-        return [] if mine == copy.faults else ['%s: the row %s gives %s, and not %s' % (
-            name, copy.row['name'], mine, copy.faults)]
+        return [] if mine == copy.faults else ['%s: %s, and not %s' % (
+            ROW % (copy.row['name'], name), mine, copy.faults)]
     if not copy.row:
-        return ['%s: not a fault: %s:%d %s' % (name, *one) for one in mine]
-    count = mine.count(copy.faults[0])
-    return [] if count == int(copy.row[0].partition(' ')[2] or 1) else ['%s: %s: %s' % (name, 'found %d times' % count if count else 'not found', (
+        return ['%s: %s:%d %s' % (GOOD % name, *one) for one in mine]
+    count, rule = mine.count(copy.faults[0]), copy.faults[0][2]
+    if count == int(copy.row[0].partition(' ')[2] or 1):
+        return []
+    return ['%s: %d times: %s' % ((OFTEN if count else FOUND) % (rule, name), count, (
         copy.row, copy.faults[0], [one[1:] for one in mine if one[0] == copy.faults[0][0]]))]
 
 
 def holds(draw, world):
-    answers = ['%s has no file in planted' % language for language in sorted({*LANGUAGES} - {*TABLES})]
+    answers = ['each language has its table: not %s' % language for language in sorted({*LANGUAGES} - {*TABLES})]
     every = []
     for name, table in TABLES.items():
+        if world.aimed and world.aimed not in claims_of(name, table):
+            continue
         inner = draw.inner(name)
         copies = [copy_of(inner, table, at, row) for at, row in enumerate([*inner.order(table['plants']), None])]
         root = world.folder(name, Project('planted', (), tuple(texts_of_all(table, copies).items())))
         said = [world.run(root, check).text for check in table['checks']]
         found = [(path, int(line), rule) for text in said for path, line, rule in FAULT.findall(text)]
         answers += [fault for copy in copies for fault in wrong(name, copy, found)]
-        answers += [] if found else ['%s: %s' % (name, '\n'.join(said)[-2000:])]
+        answers += [] if found else ['a check of %s finds something: %s' % (name, '\n'.join(said)[-2000:])]
         every += sorted(found)
-    claim(not answers, '\n'.join(answers))
+    claim(not answers, *answers)
     return repr(every)

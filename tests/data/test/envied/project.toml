@@ -1,8 +1,0 @@
-[project]
-name = "tested"
-targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "x86_64-windows-gnu", "aarch64-windows-gnu"]
-
-[test]
-timeout = 60
-copies = 1
-env = { MARK = "on" }

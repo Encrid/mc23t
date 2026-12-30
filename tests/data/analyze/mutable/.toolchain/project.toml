@@ -1,9 +1,0 @@
-[project]
-name = "mutable"
-targets = ["x86_64-linux-gnu", "aarch64-linux-gnu", "x86_64-windows-gnu", "aarch64-windows-gnu"]
-
-[[artifact]]
-name = "mutable"
-kind = "program"
-sources = ["src/*.c"]
-include = ["src"]

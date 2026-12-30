@@ -12,7 +12,10 @@ VALUES   What can stand in the place of a value.
 WHOLE    What can happen to a file.
 OPTIONS  Words after the command, each with the text that the message must have.
 READERS  The commands that read the cases.
-CRASH    The words of a crash, in Python, C# and zig.
+CRASHED  The words of a crash, in Python, C# and zig.
+FORCED   2 turns with a command that reads, or does not read, what is broken. So a
+         tool that does not look at the form of a value always shows it.
+SPEAKERS Commands that write a line also for a good project.
 drawn    A value of the right form with a content that means nothing. The forms
          are those of the tools, so a new key is in the draw at once.
 unread   The program that reads the output stops before the first byte.
@@ -27,21 +30,23 @@ from projects.claims import claim
 from projects.small_projects import draw_project, files_of
 from projects.toml_text import toml_text
 
+CRASH, TYPE = '%s crashes no command', 'a table in place of a text is refused'
+LOCK, UNREAD = 'a lock that the system refuses is named', 'an output that nobody reads gives an error'
 FAULTS = {
     'a file that is no text stops the tool': (
         'core/files.py', 'except UnicodeDecodeError as error:', 'except ZeroDivisionError as error:',
-        'UnicodeDecodeError'),
+        CRASH % 'no text'),
     'a value with another form reaches the tools': (
-        'core/settings.py', '        if found:\n            die(found)\n', '', 'takes a table in place of a text'),
+        'core/settings.py', '        if found:\n            die(found)\n', '', TYPE),
     'a case with another form reaches the tools': (
         'core/settings.py', "known(toml_of(root / path, path)[0], 'file of cases', path)",
         'toml_of(root / path, path)[0]',
-        'crashed with'),
+        CRASH % 'a case with no run'),
     'a file that the system refuses stops the tool': (
         'commands.py', 'except OSError as error:\n        return refused',
-        'except ZeroDivisionError as error:\n        return refused', 'with a lock that the system refuses'),
+        'except ZeroDivisionError as error:\n        return refused', LOCK),
     'nobody reads the output': (
-        'commands.py', 'sys.exit(status if output_read() else 1)', 'sys.exit(status)', 'nobody reads its output')}
+        'commands.py', 'sys.exit(status if output_read() else 1)', 'sys.exit(status)', UNREAD)}
 VALUES = ('', 'a b', '../..', '{none}', 'x' * 300, 0, -1, 2.5, True, [], [''], [[]], [1], ['{out'], {},
           {'a': 1}, '/none/a')
 WHOLE = ('gone', 'a folder', 'no text', 'empty', 'no TOML')
@@ -50,10 +55,15 @@ OPTIONS = ((('--none',), '--none'), (('--target', 'x86_65-none'), 'x86_65-none')
 COMMANDS = ('build', 'test', 'pack', 'clean', 'layers', 'project_layout', 'style', 'stated_names', 'compiler_flags',
             'license')
 READERS = ('test', 'stated_names', 'handwritten_tests', 'project_layout')
-CRASH = re.compile(r'Traceback \(most recent|Unhandled exception|panic: |^\s+File ".+", line \d+|'
-                   r'Exception ignored', re.M)
-TURNS = (*WHOLE, 'no text', 'a type', 'a type',
+CRASHED = re.compile(r'Traceback \(most recent|Unhandled exception|panic: |^\s+File ".+", line \d+|'
+                     r'Exception ignored', re.M)
+TYPES = 'a type', 'a commit that is a table'
+FORCED = {'a commit that is a table': 'layers', 'a case with no run': 'handwritten_tests'}
+SPEAKERS = ('layers', 'project_layout', 'compiler_flags', 'license')
+TURNS = (*WHOLE, *FORCED, 'a type',
          'an option', 'a new key', 'a new key', 'a value', 'a value', 'a value', 'a case', 'a case', 'a case')
+CLAIMS = (*(CRASH % turn for turn in dict.fromkeys(TURNS) if turn not in TYPES), TYPE, LOCK, UNREAD,
+          'a refusal names the input')
 TEXTS = ('none', '../..', '{none}', 'x' * 300, '/none/a', '**/*', 'a b')
 PLAIN = {forms.COUNT: (1, 3, 10 ** 9), forms.NUMBER: (0, 1, -1, 10 ** 9), forms.SIZE: (0.001, 7, 10 ** 9),
          forms.YES: (True, False), forms.PATTERN: ('none', '.*', '(a)'), forms.TABLE: ({}, {'none': 'none'}),
@@ -73,6 +83,16 @@ def other_type(draw, text):
     path = draw.pick([path for path in leaves(tables) if isinstance(value_at(tables, path), str)])
     value_at(tables, path[:-1])[path[-1]] = {name: draw.pick(VALUES)}
     return toml_text(tables), '.'.join(map(str, path)), [name]
+
+
+def forced(draw, turn, texts):
+    if turn == 'a commit that is a table':
+        name, word = '.toolchain/project.toml', draw.word()
+        return name, texts[name].replace('commit = ', 'commit.%s = ' % word), [word]
+    name = 'tests/cases/main.toml'
+    tables = tomllib.loads(texts[name])
+    del draw.pick(tables['case'])['run']
+    return name, toml_text(tables), ['run']
 
 
 def value_at(tables, path):
@@ -132,7 +152,8 @@ def spoiled(kind, root, name):
 def broken(draw, root, texts, turn):
     settings = [name for name in texts if name.endswith('.toml')]
     if turn in WHOLE:
-        name = draw.pick(settings if turn == 'no text' or draw.happens() else sorted(texts))
+        own = [name for name in settings if name.startswith('.toolchain/')]
+        name = draw.pick(own if turn == 'no text' else settings if draw.happens() else sorted(texts))
         spoiled(turn, root, name)
         silent = turn == 'empty' or turn == 'gone' and name in settings
         return '%s is %s' % (name, turn), (), [''] if silent else [name, name.rpartition('/')[2]]
@@ -141,6 +162,10 @@ def broken(draw, root, texts, turn):
         return ' '.join(words), words, [named]
     if turn == 'a new key':
         return added(draw, root)
+    if turn in FORCED:
+        name, text, keys = forced(draw, turn, texts)
+        (root / name).write_text(text, encoding='utf-8', newline='\n')
+        return '%s in %s' % (turn, name), (), [name.rpartition('/')[2], *keys]
     name = draw.pick([name for name in settings if name.startswith('tests/') == (turn == 'a case')])
     text, path, keys = (other_type if turn == 'a type' else changed)(draw, texts[name])
     (root / name).write_text(text, encoding='utf-8', newline='\n')
@@ -148,14 +173,14 @@ def broken(draw, root, texts, turn):
 
 
 def unread(draw, world, root):
-    command, errors = draw.pick(COMMANDS), world.place / 'errors.txt'
+    command, errors = draw.pick(SPEAKERS), world.place / 'errors.txt'
     with open(errors, 'wb') as file:
         running = world.tools.start(root, command, errors=file)
         running.stdout.close()
         status = running.wait()
     said = errors.read_text(encoding='utf-8', errors='replace')
-    return ['%s, and nobody reads its output: it ended with %d: %s' % (command, status, said[-600:])] \
-        if CRASH.search(said) or status not in (0, 1) else []
+    return ['%s: %s ended with %d: %s' % (UNREAD, command, status, said[-600:])] \
+        if CRASHED.search(said) or status not in (0, 1) else []
 
 
 def locked(draw, world, root):
@@ -164,8 +189,8 @@ def locked(draw, world, root):
     lock.mkdir()
     said = world.run(root, command)
     lock.rmdir()
-    return [] if said.status == 1 and lock.name in said.text and not CRASH.search(said.text) else [
-        '%s with a lock that the system refuses ended with %d: %s' % (command, said.status, said.text[-600:])]
+    return [] if said.status == 1 and lock.name in said.text and not CRASHED.search(said.text) else [
+        '%s: %s ended with %d: %s' % (LOCK, command, said.status, said.text[-600:])]
 
 
 def holds(draw, world):
@@ -174,18 +199,19 @@ def holds(draw, world):
     found = locked(draw, world, root) + unread(draw, world, root)
     for turn in TURNS:
         what, words, names = broken(draw, root, texts, turn)
-        command = draw.pick(READERS if 'tests/cases/' in what else COMMANDS)
+        command = FORCED.get(turn) or draw.pick(READERS if 'tests/cases/' in what else COMMANDS)
         said = world.run(root, command, *words)
         said_all.append((what, command, said.status))
-        if CRASH.search(said.text) or said.status not in (0, 1, 2):
-            found.append('%s: %s crashed with %d: %s' % (what, command, said.status, said.text[-900:]))
-        elif turn == 'a type' and not said.status:
-            found.append('%s: %s takes a table in place of a text' % (what, command))
+        crashed = CRASHED.search(said.text) or said.status not in (0, 1, 2)
+        if turn in TYPES and (crashed or not said.status):
+            found.append('%s: %s: %s ended with %d: %s' % (TYPE, what, command, said.status, said.text[-900:]))
+        elif crashed:
+            found.append('%s: %s: %s ended with %d: %s' % (CRASH % turn, what, command, said.status, said.text[-900:]))
         elif said.status and not any(name in said.text for name in names):
-            found.append('%s: %s does not name it: %s' % (what, command, said.text[-300:]))
+            found.append('a refusal names the input: %s: %s: %s' % (what, command, said.text[-300:]))
         for name in texts:
             if (root / name).is_dir():
                 shutil.rmtree(root / name)
         world.folder('project', project)
-    claim(not found, '\n'.join(found))
+    claim(not found, *found)
     return repr(said_all)

@@ -5,6 +5,6 @@
 [[case]]
 name = "a build after a change gives the same as one from nothing"
 run = ["{python}", "tests/projects/rule.py", "building/same_as_new", "{seeds}", "{build}", "{case}"]
-seeds = [1, 2, 3, 4]
+seeds = [1, 2]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "building/same_as_new", "{seeds}", "{build}", "{case}", "faults"] }

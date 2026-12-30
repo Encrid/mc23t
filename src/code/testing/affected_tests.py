@@ -7,7 +7,8 @@ pull request runs only those.
 A file of the code that no group tests stops it. Thus no code stays untested.
 
 scope_groups  A change of the tools or of a setting can change each artifact,
-              so it gives the groups of the whole project.
+              so it gives the groups of the whole project. A group with no key
+              code tests the setting too, and it does not stand for them.
 checked_only  A change of a table that only check reads gives no group.
 failed_only   A changed entry of [fail.calls] acts only on the code that calls
               that function.
@@ -188,8 +189,9 @@ def scope_groups(settings, root, paths, into):
         mine = testers_of(settings, root, found, path)
         if not mine and path.startswith(CODE) and not deleted(root, path, into):
             die('%s: no case group tests this file' % path)
-        if not mine and (path.startswith(CODE + BUILT) or path in FILES):
-            mine = wholes
+        setting = (path.startswith(BUILT) or path in FILES) and part_of_path(settings, root, path) is None
+        if setting or not mine and path.startswith(CODE + BUILT):
+            mine = sorted({*mine, *wholes})
         names = failed_only(root, path, into) if mine else None
         if names is not None:
             callers = calling(root, names)
