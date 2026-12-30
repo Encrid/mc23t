@@ -19,15 +19,15 @@ import tempfile
 from pathlib import Path
 
 from building.build_setup import ready
-from building.csharp_compile_groups import END, games_of, read_csharp, unused
+from building.csharp.compile_groups import games_of, read_csharp
 from core.arguments import arguments
-from core.files import ours
+from core.file_classes import CODE, TEST, none_of, taken
 from core.folders import SOURCE
 from core.report import die, report
-from core.settings import config_of, languages_of
-from fetching.dotnet_sdk import dotnet_env
+from fetching.csharp.tool_values import dotnet_env
 from syntax.csharp.csharp_program import ask_csharp
 
+READS = ((CODE, TEST), ('csharp',))
 FORM = SOURCE / 'syntax' / 'csharp' / 'form.globalconfig'
 OF_GAMES = re.compile(r'D\d+|S1|AV1562|AV1702')
 AT = re.compile(r'^(?P<path>.+?)\((?P<line>\d+),\d+\): error \w+: (?P<what>.+?)(?: \[.*\])?$')
@@ -78,10 +78,10 @@ def comments(config, values, paths):
 
 def main():
     args = arguments()
-    if 'csharp' not in languages_of(config_of(args.root)):
-        return report([], 0)
+    paths = taken(args.root, *READS)
+    if not paths:
+        return report([], 0, absent=none_of(READS[1]))
     config, values = ready(args)
-    paths = [path for path in ours(args.root, ()) if path.endswith(END) and not path.startswith('third_party/')]
     found = own_faults(config, values) + form_faults(config, values, args.root, paths)
     found += long_lines(config, args.root, paths) + comments(config, values, paths)
-    report(['%s:%d: %s %s' % fault for fault in sorted(found)] + unused(config, values), len(paths))
+    report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths))

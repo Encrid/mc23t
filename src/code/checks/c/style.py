@@ -24,11 +24,13 @@ from checks.c.function_bodies import check_function
 from checks.c.line_layout import check_lines
 from checks.c.older_spellings import check_older
 from core.arguments import arguments
+from core.file_classes import CODE, none_of, taken
 from core.headers import header_of
 from core.report import report
 from core.settings import config_of
-from syntax.c.c_source import Source, TYPED_POINTER, c_files, file_scope
+from syntax.c.c_source import Source, TYPED_POINTER, file_scope
 
+READS = ((CODE,), ('c',))
 OUTSIDE = re.compile(r'\bextern\b[^;(]*?\b([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?:__asm__\s*\([^)]*\)\s*)?;')
 PROTOTYPE = re.compile(r'\A\s*(?!typedef\b|static_assert\b)[^(={]*?\b([A-Za-z_]\w*)\s*\(')
 
@@ -97,11 +99,11 @@ def prototypes(root, paths):
 def main():
     root = arguments().root
     config = config_of(root)
-    paths = c_files(root)
+    paths = taken(root, *READS)
     declared, types, public = prototypes(root, paths)
     found = []
     for path in paths:
-        found += file_faults(path, (root / path).read_text(encoding='utf-8'), declared, config['style'], types,
+        found += file_faults(path, (root / path).read_text(encoding='utf-8'), declared, config['style']['c'], types,
                              public)
     found.sort(key=lambda fault: fault[:4])
-    report(['%s:%d: %s %s' % fault[:4] for fault in found], len(paths))
+    report(['%s:%d: %s %s' % fault[:4] for fault in found], len(paths), absent=none_of(READS[1]))

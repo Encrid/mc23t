@@ -60,7 +60,7 @@ def main():
     parts = sorted(settings.get('parts', {}))
     target = this_target(settings['targets'])
     if not parts:
-        return report([], 0, 'parts')
+        return report([], 0, 'parts', 'the project has no part')
     if not target:
         die('this machine runs no target of the project')
     build = (args.out or args.root / settings['build']['folder']).resolve()

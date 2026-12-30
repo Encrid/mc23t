@@ -46,7 +46,6 @@ A value can be a list. As a whole item, `"{list}"` gives each of its items. As a
 | `name` | The name of the project, for the readme, `package.txt` and the zips. |
 | `license` | The SPDX name of the license, for example `AGPL-3.0-only`. |
 | `notice` | The lines that start each file of code. `<year>` and `<holder>` stand for the year of the first version and the holder of the rights. |
-| `languages` | Optional. `["c"]` is the default. The other one is `"csharp"`. |
 | `targets` | The names of the targets. A build, a fetch and the workflows see only these. |
 
 ```toml
@@ -91,7 +90,7 @@ A source with patches and `top = "{target}"` needs `{target}` in `into` too. Els
 
 ## [kinds.\<kind\>]
 
-A kind gives the steps that make an artifact. my_toolchain has `program`, `library`, `archive` and `file`. `csharp_program` and `csharp_library` give `<name>.dll`.
+A kind gives the steps that make an artifact. my_toolchain has `program`, `library`, `archive` and `file`. The first 3 have a form for each language, and the end of the sources selects it. So an artifact has sources of 1 language.
 A project can add its own. It needs one for an engine that compiles the game itself.
 
 | Key | Value |
@@ -102,7 +101,6 @@ A project can add its own. It needs one for an engine that compiles the game its
 | `always` | Optional. `true` runs `steps` on each build. A step needs it if it writes a file that the build does not know, for example through another build tool. |
 | `unlinked` | Optional. The steps for a target that has a file of `link` missing. |
 | `flags` | Optional. The flags for each artifact of the kind. |
-| `dump` | Optional. The command that gives the syntax tree of a source. |
 | `probed` | Optional. The flags and files of `{probed}`, only for a build that counts the branches. |
 
 A step has 1 action or more. They run in this order:
@@ -146,7 +144,7 @@ A step writes only into `{out}`. A script that a step runs must be an argument o
 ### Flags
 
 A flag cannot hide a fault of our own code. `check` refuses `-w`, each `-Wno-` and what turns off a sanitizer or the guard of the stack.
-It also refuses `-isystem` for a folder of the project, and a kind that compiles C with no `{language}`.
+It also refuses `-isystem` for a folder of the project, and a kind that leaves out the flags of its language, as `{c}`.
 The files of `third_party` and of a source are free, since we do not repair them.
 
 ### Made files

@@ -16,10 +16,11 @@ finished       Puts the places of the branches in, when the count of all
 """
 from pathlib import Path
 
-from building.csharp_compile_groups import csharp_groups_of, request_of
+from building.csharp.compile_groups import csharp_groups_of, request_of
+from core.file_classes import languages_in
+from core.folders import SOURCE
 from core.report import die
-from core.settings import languages_of
-from core.variables import expand, expanded
+from core.variables import expanded
 from instrumenting.code_rewriter import new_tree
 from syntax.csharp.csharp_program import ask_csharp_all
 
@@ -32,12 +33,12 @@ DROPPED = ('disposable', 'event')
 START = 'C23_START'
 
 
-def is_csharp(config):
-    return 'csharp' in languages_of(config)
+def is_csharp(values):
+    return 'csharp' in languages_in(Path(values['root']))
 
 
 def probe_written(values, where, calls, kinds, size):
-    source = Path(expand(values['csharp_probe_source'], values))
+    source = SOURCE / 'instrumenting' / 'runtime' / 'csharp' / 'Probe.cs'
     text = source.read_text(encoding='utf-8')
     keys = ' '.join(key for results in calls.values() for key, _ in results)
     for old, new in (('new byte[1]', 'new byte[%d]' % max(1, size)), ('Slots = 1;', 'Slots = %d;' % (
@@ -47,7 +48,7 @@ def probe_written(values, where, calls, kinds, size):
 
 
 def copied_csharp(config, values, run, calls, measured=(), kinds=()):
-    if not is_csharp(config):
+    if not is_csharp(values):
         return {}, []
     where, asked, paths, table = new_tree(values, run), [], [], config.get('leaks', {})
     given = {'mode': 'copy', 'tree': where.as_posix(), 'measured': list(measured), 'kinds': list(kinds),
@@ -69,7 +70,7 @@ def copied_csharp(config, values, run, calls, measured=(), kinds=()):
 
 
 def finished(config, values, run, calls, kinds, found):
-    if not is_csharp(config):
+    if not is_csharp(values):
         return
     (places, size), where = found, new_tree(values, run)
     for path in (path for path in places if path.endswith('.cs')):

@@ -1,43 +1,51 @@
-[zig]
+[pins.zig]
+title = "zig"
+file = "*/zig{exe}"
 version = "0.17.1"
 folder = "build/zig/{version}"
 url = "https://ziglang.org/download/{version}/zig-{host}-{version}.{format}"
 mirrors = "https://ziglang.org/download/community-mirrors.txt"
 source = "zig-fetch"
 
-[zig.archives]
-x86_64-windows-gnu = { host = "x86_64-windows", format = "zip", sha256 = "b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e" }
-x86_64-linux-gnu = { host = "x86_64-linux", format = "tar.xz", sha256 = "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a" }
-aarch64-linux-gnu = { host = "aarch64-linux", format = "tar.xz", sha256 = "a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795" }
-aarch64-windows-gnu = { host = "aarch64-windows", format = "zip", sha256 = "4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15" }
+[pins.zig.archives]
+x86_64-windows-gnu = { host = "x86_64-windows", format = "zip", digest = "b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e" }
+x86_64-linux-gnu = { host = "x86_64-linux", format = "tar.xz", digest = "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a" }
+aarch64-linux-gnu = { host = "aarch64-linux", format = "tar.xz", digest = "a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795" }
+aarch64-windows-gnu = { host = "aarch64-windows", format = "zip", digest = "4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15" }
 
-[llvm]
+[pins.llvm]
+option = "llvm"
+title = "LLVM"
+file = "*/bin/clang{exe}"
 version = "23.1.7"
 folder = "build/llvm/{version}"
-url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/{file}"
+url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/{archive}"
 keep = ["bin/clang", "bin/clang++", "bin/clang-[0-9]*", "bin/clang.exe", "bin/clang-tidy", "bin/clang-tidy.exe", "lib/clang/**", "lib/libLLVM*", "lib/libclang-cpp*"]
 
-[llvm.archives]
-x86_64-linux-gnu = { file = "LLVM-23.1.7-Linux-X64.tar.xz", sha256 = "18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78" }
-x86_64-windows-gnu = { file = "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz", sha256 = "3e54d03209f260e806a303304766ce1c8451b931f846fbfb94938416c632eac0" }
+[pins.llvm.archives]
+x86_64-linux-gnu = { archive = "LLVM-23.1.7-Linux-X64.tar.xz", digest = "18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78" }
+x86_64-windows-gnu = { archive = "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz", digest = "3e54d03209f260e806a303304766ce1c8451b931f846fbfb94938416c632eac0" }
 
-[dotnet]
+[pins.dotnet]
+title = "the SDK of .NET"
+file = "dotnet{exe}"
 version = "11.0.101"
 folder = "build/dotnet/{version}"
 url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-{host}.{format}"
 
-[dotnet.archives]
-x86_64-windows-gnu = { host = "win-x64", format = "zip", sha512 = "990af75124d50732a6a9455cef83ed6bdccb47e46a0aec558cddebcc7767efb7e2d84e1464dbf14f9343d00fbbee24ab43d3a82be0752e0736103a6be73d788f" }
-x86_64-linux-gnu = { host = "linux-x64", format = "tar.gz", sha512 = "295c0ef8402bc44557afca3ec502aae5cff0fd3b0311e3aa617b15b04d5346bec039012c109fc27f116ab4db2b96f3af0846d72b38dfc5fd7d1aa2c0fc2d6c06" }
-aarch64-linux-gnu = { host = "linux-arm64", format = "tar.gz", sha512 = "cb8d2352cd729ecfdbf77df0f4fcd35304913bf4a6ad446c07a83b88190a51ec95a643372deca51e5d5ae24a7e539f347daefb7f8b3a20daf7c84d7d6847de7e" }
-aarch64-windows-gnu = { host = "win-arm64", format = "zip", sha512 = "96d4f5033fc831f31e65d4cf8440f420419a905b9e493c6deb474e9011b8a7a80ed67a171a655c1ab5529f62f700c870937938609ca1e8ca7c9fa44b0980e9d4" }
+[pins.dotnet.archives]
+x86_64-windows-gnu = { host = "win-x64", format = "zip", digest = "990af75124d50732a6a9455cef83ed6bdccb47e46a0aec558cddebcc7767efb7e2d84e1464dbf14f9343d00fbbee24ab43d3a82be0752e0736103a6be73d788f" }
+x86_64-linux-gnu = { host = "linux-x64", format = "tar.gz", digest = "295c0ef8402bc44557afca3ec502aae5cff0fd3b0311e3aa617b15b04d5346bec039012c109fc27f116ab4db2b96f3af0846d72b38dfc5fd7d1aa2c0fc2d6c06" }
+aarch64-linux-gnu = { host = "linux-arm64", format = "tar.gz", digest = "cb8d2352cd729ecfdbf77df0f4fcd35304913bf4a6ad446c07a83b88190a51ec95a643372deca51e5d5ae24a7e539f347daefb7f8b3a20daf7c84d7d6847de7e" }
+aarch64-windows-gnu = { host = "win-arm64", format = "zip", digest = "96d4f5033fc831f31e65d4cf8440f420419a905b9e493c6deb474e9011b8a7a80ed67a171a655c1ab5529f62f700c870937938609ca1e8ca7c9fa44b0980e9d4" }
 
-[csharp_guidelines]
+[pins.csharp_guidelines]
+title = "the analyzers of C#"
 version = "3.8.5"
 folder = "build/csharp_guidelines/{version}"
 file = "analyzers/dotnet/cs/CSharpGuidelinesAnalyzer.dll"
 url = "https://api.nuget.org/v3-flatcontainer/csharpguidelinesanalyzer/{version}/csharpguidelinesanalyzer.{version}.nupkg"
-sha256 = "dd59c2cf68be37dc50851f9bfd94aec46dccb6d3e2592ff18341a8c3e297c53f"
+digest = "dd59c2cf68be37dc50851f9bfd94aec46dccb6d3e2592ff18341a8c3e297c53f"
 
 [branches]
 work = "dev"
@@ -56,7 +64,8 @@ folder = "build"
 cache = "build/zig-cache"
 
 [variables]
-language = ["-std=c23", "-pedantic-errors", "-Wall", "-Wextra", "-Wconversion", "-Wshadow", "-Wcast-qual", "-Wvla", "-Wformat=2", "-Werror"]
+c = ["-std=c23", "-pedantic-errors", "-Wall", "-Wextra", "-Wconversion", "-Wshadow", "-Wcast-qual", "-Wvla", "-Wformat=2", "-Werror"]
+cxx = ["-std=c++23", "-fno-exceptions", "-fno-rtti", "-nostdlib++", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-Wconversion", "-Wsign-conversion", "-Wold-style-cast", "-Wimplicit-fallthrough", "-Wshadow", "-Wcast-qual", "-Wvla", "-Wformat=2", "-Wreorder-init-list", "-Wglobal-constructors", "-Wexit-time-destructors", "-Wzero-as-null-pointer-constant", "-fenable-matrix", "-Wno-c23-extensions", "-Wno-bit-int-extension", "-Wno-c99-designator"]
 optimize = ["-O2", "-DNDEBUG", "-g0", "-s", "-fno-sanitize=undefined", "-fstack-protector-strong", "-fno-omit-frame-pointer"]
 float = ["-ffp-contract=off", "-fno-fast-math", "-fno-rounding-math"]
 strip = "-fstrip"
@@ -68,7 +77,6 @@ csharp = ["-nologo", "-utf8output", "-noconfig", "-nostdlib+", "-langversion:15.
 csharp_optimize = ["-optimize+", "-debug-"]
 csharp_run = ["{dotnet}", "exec", "--runtimeconfig", "{toolchain}/testing/runtime/csharp/program.json"]
 csharp_test_sources = ["{toolchain}/instrumenting/runtime/csharp/Counts.cs", "{toolchain}/instrumenting/runtime/csharp/Host.cs", "{toolchain}/instrumenting/runtime/csharp/Outcomes.cs", "{toolchain}/instrumenting/runtime/csharp/Plan.cs", "{toolchain}/testing/runtime/csharp/Rows.cs"]
-csharp_probe_source = "{toolchain}/instrumenting/runtime/csharp/Probe.cs"
 
 [debug]
 csharp_optimize = ["-optimize-", "-debug:embedded", "-define:DEBUG", "-checked+"]
@@ -144,40 +152,108 @@ imports = []
 runtime = []
 guard = ["{toolchain}/building/runtime/windows_guard.c"]
 
-[kinds.program]
+[languages.c]
+title = "C"
+endings = [".c", ".h"]
+headers = [".h"]
+comment = "block"
+lacks = []
+
+[languages.cxx]
+title = "C++"
+endings = [".cpp", ".hpp", ".cppm"]
+headers = [".hpp"]
+comment = "block"
+lacks = ["checks", "changed_copy", "first_files"]
+
+[languages.csharp]
+title = "C#"
+endings = [".cs"]
+comment = "tabbed"
+fetch = ["dotnet", "csharp_guidelines"]
+lacks = ["hold"]
+
+[languages.python]
+title = "Python"
+endings = [".py"]
+comment = "docstring"
+lacks = ["changed_copy", "first_files"]
+
+[languages.shaders]
+title = "the shaders"
+endings = [".shader"]
+comment = "tabbed"
+lacks = ["text_rules", "file_uses", "changed_copy", "first_files"]
+
+[languages.webassembly]
+title = "the text of WebAssembly"
+endings = [".wat"]
+comment = "semicolons"
+lacks = ["checks", "text_rules", "file_uses", "changed_copy", "first_files"]
+
+[languages.zig]
+title = "Zig"
+endings = [".zig"]
+comment = "slashes"
+lacks = ["checks", "text_rules", "file_uses", "changed_copy", "first_files"]
+
+[kinds.program.c]
 output = "{name}{exe}"
-each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{flags}", "{rpath}", "-o", "{output}", "{stack}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{flags}", "{rpath}", "-o", "{output}", "{stack}"] },
 ]
 
-[kinds.library]
+[kinds.program.cxx]
+output = "{name}{exe}"
+each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{cxx}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+steps = [
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{flags}", "{rpath}", "-o", "{output}", "{stack}"] },
+]
+
+[kinds.library.c]
 output = "{name}{library}"
-each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{pic}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{pic}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
     { run = ["{imports}"] },
-    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{flags}", "-o", "{output}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{flags}", "-o", "{output}"] },
 ]
 
-[kinds.archive]
+[kinds.library.cxx]
+output = "{name}{library}"
+each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{pic}", "{optimize}", "{float}", "{errno}", "{cxx}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+steps = [
+    { run = ["{imports}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{flags}", "-o", "{output}"] },
+]
+
+[kinds.archive.c]
 output = "{name}.a"
-each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
     { run = ["{zig}", "build-lib", "-static", "-target", "{triple}", "-mcpu={cpu}", "{strip}", "-femit-bin={output}", "{objects}"] },
 ]
 
-[kinds.csharp_program]
-output = "{name}.dll"
-probed = ["-warnaserror-"]
+[kinds.archive.cxx]
+output = "{name}.a"
+each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{cxx}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{dotnet}", "exec", "{csc}/csc.dll", "-target:exe", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{csharp_runtime}", "{sources}"] },
+    { run = ["{zig}", "build-lib", "-static", "-target", "{triple}", "-mcpu={cpu}", "{strip}", "-femit-bin={output}", "{objects}"] },
 ]
 
-[kinds.csharp_library]
+[kinds.program.csharp]
 output = "{name}.dll"
-probed = ["-warnaserror-"]
+probed = ["-warnaserror-", "{tree}/Probe.cs"]
+tested = ["{csharp_test_sources}"]
 steps = [
-    { run = ["{dotnet}", "exec", "{csc}/csc.dll", "-target:library", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{csharp_probe}", "{sources}"] },
+    { run = ["{dotnet}", "exec", "{csc}/csc.dll", "-target:exe", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{tested}", "{sources}"] },
+]
+
+[kinds.library.csharp]
+output = "{name}.dll"
+probed = ["-warnaserror-", "{tree}/Probe.cs"]
+steps = [
+    { run = ["{dotnet}", "exec", "{csc}/csc.dll", "-target:library", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{sources}"] },
 ]
 
 [kinds.file]
@@ -186,10 +262,7 @@ steps = [
     { copy = ["{sources}", "{output}"] },
 ]
 
-[code_rewriter]
-dump =["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{language}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "-U_FORTIFY_SOURCE", "-D_FORTIFY_SOURCE=0", "-Wno-deprecated-declarations", "-fsyntax-only", "-Xclang", "-ast-dump=json", "-o", "{work}.dump", "{source}"]
-
-[style]
+[style.c]
 columns = 80
 lines = 20
 functions = 5

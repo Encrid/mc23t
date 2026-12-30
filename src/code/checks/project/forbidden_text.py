@@ -18,7 +18,7 @@ import re
 import tokenize
 
 from core.arguments import arguments
-from core.files import ours
+from core.file_classes import CODE, TEST, classes, taken
 from core.report import die, report
 from core.settings import config_of
 from core.variables import located, this_target, variables
@@ -89,11 +89,11 @@ def main():
     args = arguments()
     root = args.root
     settings = config_of(root)
-    paths = ours(root)
+    paths = [path for path, (one, _) in classes(root).items() if one != TEST]
     words = settings.get('check', {}).get('retired', {})
-    worded = ours(root, ('.toolchain/',))
+    worded = [path for path in classes(root) if not path.startswith('.toolchain/')]
     names = refused_names(args, settings)
-    code = [path for path in paths if path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h', '.cs'))]
+    code = taken(root, (CODE,))
     found = sorted([(path, n, what) for path in paths
                     for n, what in faults(path, (root / path).read_bytes())]
                    + [(path, n, what) for path in worded

@@ -16,8 +16,8 @@ LINKED     A reader must find where to report a weakness and a bug.
 import re
 
 from core.arguments import arguments
-from core.files import ours
-from core.headers import ENDS, document_of, header_of
+from core.file_classes import CODE, PAGE, taken
+from core.headers import document_of, header_of
 from core.report import report
 from core.settings import config_of, project_name
 
@@ -33,13 +33,13 @@ ITEM = re.compile(r'\s*(?:[-*+]|(\d+)\.)\s+(.*)')
 SPAN = re.compile(r'`[^`\n]*`')
 SENTENCE = re.compile(r'\S.*?(?:[.!?](?=\s|\Z)|\Z)', re.S)
 WORD = re.compile(r'\S*[A-Za-z0-9]\S*')
-DOCUMENT = re.compile(r'(?:docs|src)/.+\.md\Z')
+LEGAL = 'cla.md'
 
 
 def documents(root):
     found = []
-    for path in ours(root):
-        if path.startswith('third_party/') or not (path == 'readme.md' or path.endswith(ENDS) or DOCUMENT.match(path)):
+    for path in taken(root, (CODE, PAGE)):
+        if path == LEGAL:
             continue
         text = (root / path).read_text(encoding='utf-8', errors='replace').replace('\r\n', '\n')
         header = header_of(path, text)

@@ -241,7 +241,7 @@ def main():
         return print('built %d artifacts%s' % (len(built), trees_built(args, config, values)))
     groups = groups_of(config, values, args.broken)
     if not groups:
-        return print('no case: %s holds no case' % config.get('test', {}).get('cases', 'tests/cases'))
+        die('%s holds no case, so nothing is tested' % config.get('test', {}).get('cases', 'tests/cases'))
     groups = chosen_groups(config, groups, args)
     groups = groups if args.broken else seeds_added(values, groups, args.seeds)
     copies = args.copies or config['test'].get('copies') or die('.toolchain/project.toml: write [test] copies')

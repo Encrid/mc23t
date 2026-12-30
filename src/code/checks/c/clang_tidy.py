@@ -4,10 +4,10 @@
 """clang_tidy runs clang-tidy of the pinned LLVM on each source, 1 time for each
 target.
 
-It is no part of check: its archive is large, and 1 job of CI can analyze each
-target. cppcheck is not used, since it has no binary to pin for Linux and does
+cppcheck is not used, since it has no binary to pin for Linux and does
 not read C23.
 
+DEMAND     check does not run it.
 CHECKS     2 checks are off. One reports each 2 parameters of 1 type. The other
            asks for the functions of Annex K, which no target has.
 system_of  Asks zig for its own command, so each #if of a target is read with
@@ -15,7 +15,6 @@ system_of  Asks zig for its own command, so each #if of a target is read with
 DROPPED    The headers of the compiler of zig do not fit another clang.
 """
 import concurrent.futures
-import os
 import re
 import subprocess
 import tempfile
@@ -25,8 +24,9 @@ from building.build_setup import prepared, ready
 from building.syntax_tree_steps import dump_jobs
 from core.arguments import arguments
 from core.report import die, report
-from fetching import fetch
+from fetching.pins import pinned
 
+DEMAND = 'its archive is large, and 1 job of CI can analyze each target'
 CHECKS = ('-*,clang-analyzer-*,cert-*,bugprone-*,readability-non-const-parameter,-bugprone-easily-swappable-parameters,'
           '-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling')
 SAID = re.compile(r'^(?P<path>.+?):(?P<line>\d+):\d+: (?:warning|error): (?P<what>.+?) \[(?P<check>[\w.,-]+)\]$')
@@ -101,9 +101,8 @@ def main():
     args = arguments()
     config, values = prepared(args)
     root = Path(values['root'])
-    folder = fetch.llvm_found(config['llvm']) or die('LLVM %s is not fetched: run fetch --llvm'
-                                                     % config['llvm']['version'])
-    tidy = (Path(folder) / ('clang-tidy.exe' if os.name == 'nt' else 'clang-tidy')).as_posix()
+    clang = pinned(config, 'llvm')
+    tidy = clang.with_name('clang-tidy' + clang.suffix).as_posix()
     jobs = []
     for target in config['targets']:
         args.target = target

@@ -7,8 +7,11 @@
 tables and lists of tables grow together. The files of .toolchain/config come
 in the order of their paths.
 
+tools_table  The settings of the tools alone, with each target.
 config_of   Keeps only the targets that the project names. With every, it
             keeps each target of the tools.
+kinds_of     A kind of the tools has 1 form for each language, as program.c. A
+             kind of the project has 1 form only.
 no_exception Stops if a table states an exception. No check reads one, so it
             would look as if the fault was excused.
 part_of     The part whose folder holds the path. The longest folder wins.
@@ -23,6 +26,7 @@ tables      Gives the table of the project, then the same table of each file
 pinned_folder
             Below the folder of the tools, and not of the project.
 """
+import functools
 import re
 import tomllib
 
@@ -35,9 +39,8 @@ WORDS = 'words.local.toml'
 OWN = 'own'
 DEFAULTS = SOURCE / 'toolchain.toml'
 FREE = ('variables', 'debug', 'targets', 'kinds', 'tools', 'parts', 'module', 'compose', OWN)
-LANGUAGES = ('c', 'csharp')
 LISTS = ('artifact', 'modules', 'source')
-KEYS = {'project': ('name', 'license', 'notice', 'targets', 'languages'),
+KEYS = {'project': ('name', 'license', 'notice', 'targets'),
         'csharp': ('references', 'usings', 'rules', 'framework', 'outside'),
         'check': ('layers', 'init', 'refuse', 'retired', 'tags', 'more', 'ignore'),
         'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'slow', 'uses', 'refusal',
@@ -64,6 +67,11 @@ def merged(into, more, name, whence, above=()):
     return into
 
 
+@functools.cache
+def tools_table():
+    return tomllib.loads(DEFAULTS.read_text(encoding='utf-8'))
+
+
 def config_of(root, every=False):
     whole, whence = {}, {}
     own = root / '.toolchain' / 'project.toml'
@@ -80,7 +88,15 @@ def config_of(root, every=False):
             no_unread(more, name)
     if own.is_file() and not every:
         whole['targets'] = targets_of(whole)
+    whole['kinds'] = kinds_of(whole['kinds'])
     return whole
+
+
+def kinds_of(table):
+    found = {}
+    for name, row in table.items():
+        found.update({name: row} if 'output' in row else {'%s.%s' % (name, one): form for one, form in row.items()})
+    return found
 
 
 def no_exception(table, name, text, above=''):
@@ -147,12 +163,6 @@ def tables(config, values, name):
 
 def pinned_folder(pin):
     return HERE / pin['folder'].format(version=pin['version'])
-
-
-def languages_of(config):
-    found = config.get('project', {}).get('languages', ['c'])
-    return found if found and isinstance(found, list) and set(found) <= set(LANGUAGES) \
-        else die('[project] languages is a list, and the languages are: ' + ' '.join(LANGUAGES))
 
 
 def project_name(config):

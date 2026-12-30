@@ -122,7 +122,7 @@ def check_directives(src):
             depth += 1
         if word.group(1) == 'undef':
             src.say('H5', n, '#undef')
-        if word.group(1) == 'pragma' and re.search(r'\bdiagnostic\b', line):
+        if word.group(1) == 'pragma' and re.search(r'\b(?:diagnostic|system_header)\b', line):
             src.say('A4', n, 'a #pragma turns a warning off')
         define = DEFINE.match(line)
         if define:

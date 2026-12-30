@@ -68,7 +68,10 @@ def started(argv, root, env, use):
         return Console(argv, root, env, ignored or 'termination' in names)
     if ignored:
         argv = ['sh', '-c', IGNORED] + list(argv)
-    return Program(argv, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+    try:
+        return Program(argv, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+    except FileNotFoundError:
+        die('a case runs %s, and that program is not there' % argv[0])
 
 
 def sent(proc, name):

@@ -5,33 +5,23 @@
 
 Such an input is in no case, so the result depends on the machine.
 
-C_READS   Each function that reads one, whatever its argument is, since a
-          program can compute the name.
-PY_READS  A copy of all variables for a child is no read.
+reads_of  text_rules of each language knows the names of its functions.
 """
-import re
-
 from core.arguments import arguments
-from core.files import ours
+from core.file_classes import TEST, none_of, taken
+from core.languages import LANGUAGES, language_module
 from core.report import report
 
-C_READS = re.compile(r'\b(?:secure_getenv|_?w?getenv(?:_s)?|_?w?dupenv_s|GetEnvironment(?:Variable|Strings)[AW]?'
-                     r'|ExpandEnvironmentStrings[AW]?|_{0,2}w?environ)\b')
-PY_READS = re.compile(r'\b(?:getenvb?\b|environb?\s*(?:\.\s*(?:get|setdefault|pop)\b|\[[^\]]*\](?!\s*=(?!=))))'
-                      r'|\bin\s+(?:os\.)?environb?\b')
-CSHARP_READS = re.compile(r'\b(?:GetEnvironmentVariables?|ExpandEnvironmentVariables)\b')
-KINDS = {'.c': C_READS, '.h': C_READS, '.py': PY_READS, '.cs': CSHARP_READS}
 
-
-def reads_of(path, text):
-    kind = KINDS.get(path[path.rfind('.'):])
-    return [(text.count('\n', 0, m.start()) + 1, ' '.join(m.group().split())) for m in kind.finditer(text)] if kind \
-        else []
+def reads_of(language, text):
+    return [(text.count('\n', 0, m.start()) + 1, ' '.join(m.group().split())) for m in language_module(
+        language, 'text_rules').ENVIRONMENT.finditer(text)]
 
 
 def main():
     root = arguments().root
-    texts = [(path, (root / path).read_text(encoding='utf-8')) for path in ours(root, ())
-             if path.startswith('tests/') and path.endswith(tuple(KINDS))]
-    report(['%s:%d: a test reads the environment: %s' % (path, line, what) for path, text in texts
-            for line, what in reads_of(path, text)], len(texts))
+    known = [language for language in LANGUAGES if language_module(language, 'text_rules')]
+    texts = [(path, language, (root / path).read_text(encoding='utf-8')) for language in known
+             for path in taken(root, (TEST,), (language,))]
+    report(['%s:%d: a test reads the environment: %s' % (path, line, what) for path, language, text in texts
+            for line, what in reads_of(language, text)], len(texts), absent=none_of(known) + ' in its tests')

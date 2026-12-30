@@ -9,21 +9,23 @@ published  The bytes are compared with the text of its authors, since 1 changed
 RESERVED   Such a sentence says the opposite of each license here.
 faults     If cla.md is there, the readme names it. A project with no such file
            asks for no signature.
-MARKS      The form of a comment for each kind of source file.
+MARKS      The notice for each form of a comment.
 """
 import re
-from pathlib import Path
 
 from core.arguments import arguments
-from core.files import LICENSE, ours
+from core.file_classes import TEST, classes
+from core.files import LICENSE
 from core.folders import SOURCE
+from core.languages import LANGUAGES, language_named
 from core.report import die, report
 from core.settings import config_of
 
 TEXTS = SOURCE / 'checks' / 'project' / 'licenses'
 C = (r'/\*\n', '**', r'\*/\n')
 SLASHES = ('', '//', '(?!//)')
-MARKS = {'.c': C, '.h': C, '.py': ('', '#', '(?!#)'), '.zig': SLASHES, '.cs': SLASHES, '.shader': SLASHES}
+MARKS = {'block': C, 'docstring': ('', '#', '(?!#)'), 'slashes': SLASHES, 'tabbed': SLASHES,
+         'semicolons': ('', ';;', '(?!;;)')}
 RESERVED = re.compile(r'All\s+rights\s+reserved', re.I)
 
 
@@ -42,7 +44,7 @@ def required_of(config, key, kind):
 
 
 def notices(config):
-    return {end: re.compile(first + header(config, mark) + last) for end, (first, mark, last) in MARKS.items()}
+    return {form: re.compile(first + header(config, mark) + last) for form, (first, mark, last) in MARKS.items()}
 
 
 def published(name):
@@ -65,7 +67,8 @@ def faults(root, config, files):
         if path == LICENSE or path.startswith('third_party/') or b'\0' in raw[:4096]:
             continue
         text = raw.decode('utf-8', 'replace').replace('\r\n', '\n')
-        if (end := Path(path).suffix) in legal and not legal[end].match(text):
+        language = language_named(path)
+        if language and not legal[LANGUAGES[language]['comment']].match(text):
             found.append('%s:1: the file does not start with the legal notice' % path)
         reserved = RESERVED.search(text)
         if reserved:
@@ -78,5 +81,5 @@ def faults(root, config, files):
 
 def main():
     root = arguments().root
-    files = set(ours(root))
+    files = {path for path, (one, _) in classes(root).items() if one != TEST}
     report(faults(root, config_of(root), files), len(files))

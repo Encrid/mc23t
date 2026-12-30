@@ -29,7 +29,7 @@ BAR = '=' * 79
 SETTINGS = '''[project]
 name = "{name}"
 license = "{license}"
-{languages}notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: {license}"]
+notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: {license}"]
 targets = [{targets}]
 
 [test]
@@ -106,7 +106,7 @@ false = {{ run = ["{{python}}", "-c", "print()"] }}
 '''
 CSHARP_ARTIFACT = '''[[artifact]]
 name = "{name}"
-kind = "csharp_program"
+kind = "program"
 sources = ["src/*.cs"]
 '''
 CSHARP_SOURCE = '''// SPDX-FileCopyrightText: {year} {holder}
@@ -153,7 +153,7 @@ def new_options():
     ap.add_argument('folder', type=Path)
     for name in ('--repository', '--holder', '--license'):
         ap.add_argument(name, required=True)
-    ap.add_argument('--language', choices=sorted(LANGUAGES), default='c')
+    ap.add_argument('--language', choices=sorted(LANGUAGES), required=True)
     return ap.parse_args()
 
 
@@ -165,7 +165,6 @@ def main():
         die('%s holds files, and new makes a project only in an empty folder' % args.folder)
     values = {'name': named.group(1), 'repository': args.repository, 'holder': args.holder, 'license': args.license,
               'title': named.group(1).title().replace('_', ''),
-              'languages': '' if args.language == 'c' else 'languages = ["%s"]\n' % args.language,
               'year': datetime.date.today().year, 'bar': BAR,
               'targets': ', '.join('"%s"' % one for one in config_of(HERE, True)['targets'])}
     texts = {name: text.format(**values) for name, text in {

@@ -174,10 +174,10 @@ def main():
     if not shutil.which('git'):
         if args.commits is not None:
             die('no program git')
-        return report([], 0, 'commits')
+        return report([], 0, 'commits', 'this folder has no commit of git')
     head = subprocess.run(['git', '-C', str(args.root), 'rev-parse', '--verify', '-q', 'HEAD'], capture_output=True)
     if args.commits is None and not (repository(args.root) and head.returncode == 0):
-        return report([], 0, 'commits')
+        return report([], 0, 'commits', 'this folder has no commit of git')
     settings = config_of(args.root)
     span = [args.commits] if args.commits is not None else own_span(args.root, settings['branches'])
     done = subprocess.run(['git', '-C', str(args.root), 'log', '-z', '--format=%h%n%B'] + span,
@@ -187,4 +187,4 @@ def main():
     commits = [entry.strip('\n').partition('\n') for entry in done.stdout.split('\0') if entry.strip()]
     rules = settings['commit_messages']
     report(['%s: %s' % (name, fault) for name, _, message in commits for fault in faults(message.strip(), rules)],
-           len(commits), 'commits')
+           len(commits), 'commits', 'the branch has no new commit')

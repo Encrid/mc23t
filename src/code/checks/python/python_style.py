@@ -8,25 +8,24 @@ again_of         The second definition of a name hides the first, and Python
                  says nothing.
 undefined_of     Python looks for a name only when it runs the line.
 missing_imports  An import of a name that its module does not have.
-unique_of        A name that 2 tools have means 2 things to a reader.
+unique_of        A name that 2 tools have means 2 things to a reader. The
+                 module of each language has the same names on purpose.
 shadows_of       A variable with the name of a function or an import hides
                  it, also outside of each function.
 calls_of         A file that is opened with no encoding has another text on
                  another system.
 is_system_test   An import can stand in an if that asks for the system.
-OWN              The tools of my_toolchain. A project has its tools in tools.
 """
 import ast
 import builtins
 import collections
-import fnmatch
 import re
 import symtable
 import sys
 
 from core.arguments import arguments
-from core.files import ours, own_places
-from core.folders import HERE
+from core.file_classes import CODE, none_of, taken
+from core.languages import LANGUAGES
 from core.report import report
 from core.settings import config_of
 
@@ -37,8 +36,7 @@ UPPER = re.compile(r'_?[A-Z][A-Z0-9_]*\Z')
 CLASS = re.compile(r'_?[A-Z][A-Za-z0-9]*\Z')
 SPECIAL = re.compile(r'__[a-z]+__\Z')
 TEXT = ('open', 'read_text', 'write_text')
-PLACES = ('tools/*.py',)
-OWN = ('src/code/**/*.py',)
+READS = ((CODE,), ('python',))
 
 
 def lines_of(text, limits):
@@ -199,6 +197,10 @@ def again_of(tree):
     return found
 
 
+def shared_name(path):
+    return '/'.join('*' if name in LANGUAGES else name for name in path.split('/'))
+
+
 def unique_of(trees):
     where = collections.defaultdict(list)
     for path, tree in trees.items():
@@ -206,7 +208,8 @@ def unique_of(trees):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name not in ROLES:
                 where[node.name].append((path, node.lineno))
     return [(path, line, 'P6', "the function '%s' is also a function of %s" % (name, ', '.join(
-        other for other, _ in places if other != path))) for name, places in where.items() if len(dict(places)) > 1
+        other for other, _ in places if other != path))) for name, places in where.items()
+        if len({shared_name(path) for path, _ in places}) > 1
         for path, line in places]
 
 
@@ -215,10 +218,7 @@ def main():
     root = args.root
     config = config_of(root)
     limits = config['style']['python']
-    places = OWN if root == HERE else PLACES
-    own_places(root, places)
-    files = ours(root)
-    paths = sorted(path for path in files if any(fnmatch.fnmatchcase(path, place) for place in places))
+    paths = taken(root, *READS)
     trees, found = {}, []
     for path in paths:
         text = (root / path).read_text(encoding='utf-8').replace('\r\n', '\n')
@@ -227,4 +227,4 @@ def main():
                   + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)
                   + undefined_of(text, tree)]
     found += unique_of(trees) + missing_imports(trees)
-    report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths))
+    report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths), absent=none_of(READS[1]))

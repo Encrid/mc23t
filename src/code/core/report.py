@@ -66,7 +66,11 @@ def known(table, what, where):
     return table
 
 
-def report(faults, count, items='files'):
+def report(faults, count, items='files', absent=None):
+    if not count and not faults and absent:
+        return print('nothing to read: %s' % absent)
+    if not count and not faults:
+        faults = ['no %s to read, so this check proves nothing' % items]
     for fault in faults:
         print(fault)
     if faults:

@@ -5,6 +5,7 @@
 
 No file of the repository shows them, so a change of them is seen nowhere else.
 
+DEMAND     check runs it only with --remote.
 checks_of  A ruleset that asks for a check that no workflow gives blocks each
            pull request. A check that no ruleset asks for blocks none.
 faults     A token of a run cannot read each setting. It then names the
@@ -20,6 +21,7 @@ from core.arguments import arguments
 from core.report import report
 from core.settings import config_of
 
+DEMAND = 'it needs gh and a login: check --remote'
 CI, CLA, TOOLCHAIN = '.github/workflows/ci.yml', '.github/workflows/cla.yml', '.github/workflows/toolchain.yml'
 PULL_REQUEST = '.github/workflows/pull_request.yml'
 ROW = re.compile(r'^\s*- target: (\S+)\s*\n\s*runner: (\S+)\s*\n\s*architecture: (\S+)\s*$', re.M)

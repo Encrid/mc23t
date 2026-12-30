@@ -16,13 +16,13 @@ sourced  The rules of a game come from somewhere. So such a file of C# names
 import re
 
 from building.build_setup import ready
-from building.csharp_compile_groups import games_of
+from building.csharp.compile_groups import games_of
 from core.arguments import arguments
-from core.files import ours
-from core.headers import ENDS, SOURCES, header_of, named_rows
+from core.file_classes import CODE, languages_in, taken
+from core.headers import SOURCES, header_of, named_rows
 from core.report import report
-from core.settings import config_of, languages_of
 
+READS = ((CODE,), None)
 WIDTH = 79
 LINK = re.compile(r'https?://')
 NONE = re.compile(re.escape(SOURCES) + r' none\. .+\.')
@@ -31,7 +31,7 @@ NONE = re.compile(re.escape(SOURCES) + r' none\. .+\.')
 def faults(path, text, game):
     found = header_of(path, text)
     if not found:
-        return [] if path.startswith('tests/') else ['%s:1: the file has no header' % path]
+        return ['%s:1: the file has no header' % path]
     lines, code = found
     start = next((n for n, line in enumerate(lines, 1) if line.strip()), len(lines))
     name = path.rpartition('/')[2]
@@ -59,7 +59,7 @@ def sourced(lines, text, rules):
 def main():
     args = arguments()
     root = args.root
-    games = games_of(*ready(args)) if 'csharp' in languages_of(config_of(root)) else ()
-    paths = [path for path in ours(root) if path.endswith(ENDS) and not path.startswith('third_party/')]
+    games = games_of(*ready(args)) if 'csharp' in languages_in(root) else ()
+    paths = taken(root, *READS)
     texts = {path: (root / path).read_text(encoding='utf-8').replace('\r\n', '\n') for path in paths}
     report([fault for path, text in texts.items() for fault in faults(path, text, path in games)], len(paths))

@@ -15,8 +15,8 @@ blank       Puts spaces in place of a text. The line of a fault then stays
 import re
 
 from core.arguments import arguments
-from core.files import ours
-from core.headers import ENDS, header_of
+from core.file_classes import CODE, PAGE, taken
+from core.headers import header_of
 from core.report import report
 
 FOLDERS = ('.github', '.toolchain', 'docs', 'include', 'src', 'tests', 'third_party', 'tools')
@@ -74,10 +74,10 @@ def header_faults(root, path, lines, folders):
 
 def main():
     root = arguments().root
-    docs = {path: headings((root / path).read_text(encoding='utf-8')) for path in ours(root) if path.endswith('.md')}
+    docs = {path: headings((root / path).read_text(encoding='utf-8')) for path in taken(root, (PAGE,))}
     folders = tuple(folder + '/' for folder in FOLDERS)
     found = [line for doc in sorted(docs) for line in faults(root, docs, doc, folders)]
-    for path in ours(root):
-        header = header_of(path, (root / path).read_text(encoding='utf-8')) if path.endswith(ENDS) else None
+    for path in taken(root, (CODE,)):
+        header = header_of(path, (root / path).read_text(encoding='utf-8'))
         found += header_faults(root, path, header[0], folders) if header else []
     report(found, len(docs))

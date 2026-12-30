@@ -22,12 +22,13 @@ import urllib.parse
 from pathlib import Path
 
 from building.build_setup import ready
-from building.csharp_compile_groups import read_csharp, csharp_groups_of
+from building.csharp.compile_groups import read_csharp, csharp_groups_of
 from core.arguments import arguments
+from core.file_classes import CODE, none_of, taken
 from core.report import die, report
-from core.settings import config_of, languages_of
 from core.variables import expanded
 
+READS = ((CODE,), ('csharp',))
 LEVEL = '{analyzers}/analyzers/build/config/analysislevel_11_all.globalconfig'
 FORM = '{toolchain}/syntax/csharp/form.globalconfig'
 ANALYZERS = ('{analyzers}/analyzers/Microsoft.CodeAnalysis.NetAnalyzers.dll',
@@ -64,7 +65,7 @@ def rules_of(config):
 
 
 def compile_of(config, values, group, folder):
-    argv = expanded(['-target:' + ('exe' if group['artifact']['kind'] == 'csharp_program' else 'library'), '{csharp}',
+    argv = expanded(['-target:' + ('exe' if group['artifact']['kind'] == 'program.csharp' else 'library'), '{csharp}',
                      '-warnaserror-', '-nowarn:CS1701,CS1591,CS1573', '-analyzerconfig:' + LEVEL,
                      '-analyzerconfig:' + FORM, *('-analyzer:' + path for path in ANALYZERS)], values)
     argv += ['-doc:%s/code.xml' % folder, '-out:%s/code.dll' % folder, '-errorlog:%s/said.json,version=2.1' % folder,
@@ -113,8 +114,8 @@ def filled_lines(config, values):
 
 def main():
     args = arguments()
-    if 'csharp' not in languages_of(config_of(args.root)):
-        return report([], 0)
+    if not taken(args.root, *READS):
+        return report([], 0, absent=none_of(READS[1]))
     config, values = ready(args)
     own, found, count = set(config['csharp_analyzers']['on']), set(), 0
     for group in csharp_groups_of(config, values):

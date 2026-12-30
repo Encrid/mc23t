@@ -8,65 +8,26 @@ A use that goes up still builds, so nobody sees it. Then no layer can change or
 be tested alone.
 
 place_of     2 folders on 1 level do not know each other either.
-started_by   A tool that starts another one in a new process uses it too. The
-             name of a tool in such a file is that use.
-imported_by  The folder where Python looks is known only in a run.
-included_by  A header is looked for beside the file first. If it can be 1 of
-             several files, only a use that is wrong for each one is a fault.
-csharp_uses  A name of C# does not tell its file, so the compiler gives it.
+all_uses     file_uses of each language gives the uses. A use can name several
+             files. Then it is a fault only if it is wrong for each one.
 unleveled    A setting that is absent must not turn the check off in silence.
 circles_of   Python and the include guard of C both hide a circle. Each circle
              loses 1 use, so the next one shows in the same run.
 """
-import ast
 import graphlib
-import re
 
-from building.build_setup import ready
-from building.csharp_compile_groups import read_csharp
 from core.arguments import arguments
-from core.files import ours
+from core.file_classes import TEST, classes
+from core.languages import LANGUAGES, language_module, language_named
 from core.report import die, report
-from core.settings import config_of, languages_of
-from syntax.python.imports import imported_names
+from core.settings import config_of
 
-INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"\n]+)"', re.M)
-STARTS = 'tool_command'
 OUTSIDE = ('tests/', 'third_party/', 'tools/')
 
 
 def place_of(levels, path):
     return next(((at, name) for at, level in enumerate(levels) for name in level
                  if path == name or path.startswith(name + '/')), None)
-
-
-def imported_by(root, path, known):
-    names = sorted({'/' + name.replace('.', '/') + '.py' for name in imported_names(root / path)})
-    found = [tuple(sorted(one for one in known if ('/' + one).endswith(name))) for name in names]
-    return [one for one in found if one]
-
-
-def started_by(root, path, known):
-    tree = ast.parse((root / path).read_bytes())
-    if not any(isinstance(node, ast.Name) and node.id == STARTS for node in ast.walk(tree)):
-        return []
-    said = {node.value for node in ast.walk(tree) if isinstance(node, ast.Constant) and isinstance(node.value, str)}
-    return [(name,) for name in sorted(known) if name.endswith('.py') and name.rpartition('/')[2][:-3] in said]
-
-
-def included_by(root, path, known):
-    found, folder = [], path.rpartition('/')[0]
-    for name in INCLUDE.findall((root / path).read_text(encoding='utf-8')):
-        beside = '/'.join(filter(None, (folder, name)))
-        mine = (beside,) if beside in known else tuple(sorted(one for one in known if one.endswith('/' + name)))
-        found += [mine] if mine else []
-    return found
-
-
-def uses_by(root, path, known):
-    if path.endswith('.py'):
-        return imported_by(root, path, known) + started_by(root, path, known)
-    return included_by(root, path, known)
 
 
 def refused(levels, path, other):
@@ -88,28 +49,25 @@ def circles_of(uses):
         graph[circle[1]].discard(circle[0])
 
 
-def faults(root, levels, paths, csharp):
-    known = {path for path in paths if path.endswith(('.py', '.c', '.h', '.cs')) and not path.startswith(OUTSIDE)}
+def all_uses(args, paths, known):
+    found = {}
+    for language in LANGUAGES:
+        module = language_module(language, 'file_uses')
+        found.update(module.file_uses(args, [path for path in paths if language_named(path) == language], known)
+                     if module else {})
+    return found
+
+
+def faults(args, levels, paths):
+    known = {path for path in paths if language_named(path) and not path.startswith(OUTSIDE)}
     empty = [name for level in levels for name in level if not any(place_of([[name]], path) for path in known)]
     outside = sorted(path for path in known if not place_of(levels, path))
     found = ['[check] layers: %s holds no file of the code' % name for name in empty]
     found += ['%s: no layer of [check] layers holds this file' % path for path in outside]
-    uses = {path: csharp.get(path, []) if path.endswith('.cs') else uses_by(root, path, known)
-            for path in sorted(known - set(outside))}
+    uses = all_uses(args, sorted(known - set(outside)), known)
     found += ['%s: uses %s, which is not in a layer below' % (path, others[0]) for path, given in uses.items()
               for others in given if all(refused(levels, path, other) for other in others)]
     return found + circles_of(uses), len(uses)
-
-
-def csharp_uses(args, paths):
-    if 'csharp' not in languages_of(config_of(args.root)):
-        return {}
-    uses = {}
-    for answer in read_csharp(*ready(args)):
-        for use in answer['uses']:
-            if use['other'] in paths:
-                uses.setdefault(use['path'], []).append((use['other'],))
-    return uses
 
 
 def unleveled(paths):
@@ -124,5 +82,5 @@ def main():
     levels = config_of(root).get('check', {}).get('layers', [])
     if not all(isinstance(level, list) and level for level in levels):
         die('[check] layers is a list of levels, and each level is a list of folders')
-    paths = ours(root)
-    report(*faults(root, levels, paths, csharp_uses(args, set(paths))) if levels else unleveled(paths))
+    paths = [path for path, (one, _) in classes(root).items() if one != TEST]
+    report(*faults(args, levels, paths) if levels else unleveled(paths))

@@ -19,7 +19,7 @@ import zipfile
 from pathlib import Path
 
 from building.build_graph import graphed
-from building.project_parts import artifacts, part_table
+from building.project_parts import artifacts, formed, is_kind, part_table
 from building.step_inputs import copy_file, planned
 from core.files import LICENSE, files
 from core.report import die
@@ -53,7 +53,7 @@ def shipped_archives(config, values):
     out = Path(values['out'])
     found = []
     for artifact in artifacts(config):
-        if not artifact.get('test') and artifact['kind'] == 'archive':
+        if not artifact.get('test') and is_kind(artifact, 'archive'):
             found.append(Path(planned(config, values, artifact)[1]['output']).relative_to(out))
     return found
 
@@ -75,7 +75,8 @@ def prove(config, values):
                 'include': includes,
                 'link': [(clean / name).as_posix() for name in shipped_archives(config, values)]
                 + expanded(config['package'].get('link', []), values)}
-    [(_, built)] = graphed(config, dict(values, out=(clean / 'host').as_posix()), [artifact])
+    whole = dict(artifact, kind=formed(config['kinds'], artifact))
+    [(_, built)] = graphed(config, dict(values, out=(clean / 'host').as_posix()), [whole])
     if values['target'] == this_target(config['targets']):
         run([built[0].as_posix()], values['root'])
     print('package proof: %s %s' % (project_name(config),

@@ -26,7 +26,7 @@ from building.step_inputs import output_of
 from core.report import die
 from core.settings import in_part, part_of
 from core.variables import expand
-from fetching import fetch
+from fetching.pins import pin_found
 from testing.case_files import expanded_hold, made_false, read_cases
 from testing.case_seeds import NARROWED
 
@@ -89,7 +89,7 @@ def groups_of(config, values, broken=False):
 
 
 def had(config, values, need):
-    found = 'llvm' in config and fetch.llvm_found(config['llvm'])
+    found = pin_found(config, 'llvm')
     return bool(found) and (need == 'llvm' or values.get('home') == SANITIZED)
 
 

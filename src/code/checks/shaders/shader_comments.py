@@ -11,11 +11,11 @@ NOTE  The 2 slashes of a web address are no comment.
 import re
 
 from core.arguments import arguments
-from core.files import ours
+from core.file_classes import CODE, none_of, taken
 from core.headers import header_of
 from core.report import report
 
-END = '.shader'
+READS = ((CODE,), ('shaders',))
 LEGAL = re.compile(r'(?://[^\n]*\n)*')
 NOTE = re.compile(r'(?<!:)//|/\*')
 
@@ -29,6 +29,7 @@ def comments_of(path, text):
 
 def main():
     root = arguments().root
-    paths = [path for path in ours(root) if path.endswith(END)]
+    paths = taken(root, *READS)
     texts = [(path, (root / path).read_text(encoding='utf-8')) for path in paths]
-    report([fault for path, text in texts for fault in comments_of(path, text)], len(paths))
+    report([fault for path, text in texts for fault in comments_of(path, text)], len(paths),
+           absent=none_of(READS[1]))

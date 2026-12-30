@@ -1,102 +1,116 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""compiler_flags checks that no setting makes the compiler accept more.
+"""compiler_flags checks that no command of the build hides a fault of our code.
 
-A flag that turns a warning or a guard off hides a fault of the code, and each
-other check stays green. So the code of the project gets each flag of
-{language}, and no flag of WEAK. The code of others is what a [[source]]
-brings, and what lies in third_party. It can have any flag, since the project
-does not repair it.
+A flag that turns a warning or a guard off hides a fault, and each other check
+stays green. So this reads the commands as they run: compile_commands. It reads
+the settings only for what a command cannot tell.
 
-WEAK     1 flag is left out: it speaks of the command, and not of the code.
-SYSTEM   The compiler gives no warning for a header of such a folder. So it is
-         right for the headers of others, and wrong for our own.
-own_of   The settings that this project states. The flags that my_toolchain
-         gives are not a choice of the project.
-unfolded Replaces each list of the project that a command names, so a flag in
-         a variable of a variable is seen too.
+CLANG       1 flag of -Wno- is not here: it speaks of the command, not
+            of the code. zig has no runtime for vptr and function.
+UNCHECKED   zig checks undefined behavior with no flag, so a build with no
+            --debug turns that off. A build with --debug never does.
+SYSTEM      The compiler gives no warning for a header of such a folder. So it
+            is right for the headers of others, and wrong for our own.
+strict      The flags of the language. Each command for our code has them. They
+            come from the tools, so no table of a project makes them fewer.
+placed      A source of others that goes over our own files would free them of
+            each rule.
+uncompiled  A source with no artifact has no syntax tree and no types, so a
+            part of the checks never reads it. A check compiles the own
+            rules of a project itself.
 """
 import re
-import tomllib
+from pathlib import Path
 
-from building.project_parts import artifacts
+from building.compile_commands import builds_of, commands_run
 from core.arguments import arguments
-from core.folders import SOURCE
+from core.file_classes import CODE, OTHERS, TEST, classes, taken
+from core.files import files
+from core.languages import HEADERS
 from core.report import report
 from core.settings import config_of
 
-WEAK = re.compile(r'-w|-Wno-(?!unused-command-line-argument$).+|-fno-sanitize.*|-fsanitize-recover.*|-fpermissive'
-                  r'|-fno-stack-.+|-fno-ubsan.*|-U_FORTIFY_SOURCE|-D_FORTIFY_SOURCE=0')
-NAMED = re.compile(r'\{([a-z_][a-z0-9_]*)(?::[^{}]*)?\}')
-COMPILES = ('{source}', '{sources}')
-SYSTEM = '-isystem'
+CLANG = re.compile(r'-w|-Wno-(?!unused-command-line-argument$).+'
+                   r'|-fno-sanitize(?!=vptr$|=function$|=undefined$|-recover).*'
+                   r'|-fsanitize-recover.*|-fpermissive|-fno-stack-.+|-fno-ubsan.*|-U_FORTIFY_SOURCE'
+                   r'|-D_FORTIFY_SOURCE=0|--no-warnings')
+CSC = re.compile(r'[-/](?:nowarn.*|warnaserror-.*|(?:w|warn):[0-8]|nullable-|nullable:(?!enable$).*)', re.I)
+UNCHECKED = '-fno-sanitize=undefined'
+SYSTEM = re.compile(r'(-isystem-after|-isystem|-cxx-isystem|-iframework|-idirafter)(.*)')
+PLACE = re.compile(r'(?:\{build\}|(?:\{root\}/)?(?:build|third_party))/(?!.*\.\.)')
 
 
-def own_of(config):
-    given = tomllib.loads((SOURCE / 'toolchain.toml').read_text(encoding='utf-8'))
-    return {name: value for name, value in config.get('variables', {}).items() if name not in given['variables']}
+def ours_of(found, sources):
+    return [path for path in sources if found.get(path, (OTHERS, None))[0] != OTHERS]
 
 
-def unfolded(items, own, above=()):
-    found = []
-    for item in items:
-        named = [name for name in NAMED.findall(item) if name in own and name not in above]
-        found.append(item)
-        for name in named:
-            value = own[name]
-            found += unfolded(value if isinstance(value, list) else str(value).split(), own, above + (name,))
-    return found
+def hidden(command, strict, root, found, debug):
+    weak = CSC if is_csc(command) else CLANG
+    said = [flag for flag in command if weak.fullmatch(flag) and flag not in strict or debug and flag == UNCHECKED]
+    for at, flag in enumerate(command):
+        match = SYSTEM.fullmatch(flag)
+        folder = Path(root, match.group(2) or ''.join(command[at + 1:at + 2])) if match else None
+        if folder and folder.is_relative_to(root):
+            inside = folder.relative_to(root).as_posix() + '/'
+            said += ['%s %s' % (match.group(1), inside[:-1])] if any(
+                path.startswith(inside) and one != OTHERS for path, (one, _) in found.items()) else []
+    return said
 
 
-def placed(text, own):
-    for _ in own:
-        text = NAMED.sub(lambda m: own[m.group(1)] if isinstance(own.get(m.group(1)), str) else m.group(), text)
-    return text
+def flag_faults(config, built, found, artifact, sources, command, compiles):
+    debug, values = built
+    root, mine = Path(values['root']), ours_of(found, sources)
+    languages = sorted({found[path][1] for path in mine if found[path][1]})
+    for language in languages if mine else []:
+        strict = config['variables'].get(language, [])
+        yield from ('%s hides a fault of our own code: remove it' % flag
+                    for flag in hidden(command, strict, root, found, debug))
+        lost = [flag for flag in strict if flag not in command]
+        if compiles and lost and is_compiler(command):
+            yield 'the kind %s compiles our own code with no %s' % (artifact['kind'], ' '.join(lost))
+    for path in mine:
+        one, language = found[path]
+        if compiles and is_compiler(command) and not language:
+            yield '%s is compiled, and no check reads it: give it the end of its language' % path
+        if one == TEST and not artifact.get('test'):
+            yield '%s is shipped, and no check of the style reads it: move it to src, or write test = true' % path
 
 
-def of_others(config, own):
-    return ('third_party/', *(placed(source['into'], own).rstrip('/') + '/' for source in config.get('source', [])))
+def is_csc(command):
+    return any(word.endswith('/csc.dll') for word in command[:3])
 
 
-def commands(kind):
-    each = kind.get('each', {})
-    steps = [each] if isinstance(each, dict) else each
-    return [step['run'] for step in steps + kind.get('steps', []) if 'run' in step]
+def is_compiler(command):
+    return is_csc(command) or command[1:2] in (['cc'], ['c++']) or Path(command[0]).name in ('clang', 'clang++')
 
 
-def flags_given(kind, artifact, own):
-    written = [unfolded(run, own) for run in commands(kind)]
-    return written, [placed(one, own) for one in unfolded(artifact.get('flags', []) + kind.get('flags', []), own)
-                     + sum(written, [])]
+def uncompiled(config, root, compiled):
+    built = {name.partition('.')[2] for name in config['kinds']} - {''}
+    rules = {path for language in built for path in files(root, config.get(language, {}).get('rules', []))}
+    return ['%s: no artifact compiles this file, so not each check reads it' % path
+            for path in taken(root, (CODE,), built)
+            if not path.endswith(HEADERS) and path not in compiled and path not in rules]
 
 
-def hidden(flags, others):
-    found = [flag for flag in flags if WEAK.fullmatch(flag)]
-    for at, flag in enumerate(flags):
-        folder = flag.removeprefix(SYSTEM) or ''.join(flags[at + 1:at + 2]) if flag.startswith(SYSTEM) else None
-        if folder is not None and not (folder.removeprefix('{root}/') + '/').startswith(others):
-            found.append('%s %s' % (SYSTEM, folder))
-    return found
-
-
-def faults(config):
-    own, met = own_of(config), {}
-    others = of_others(config, own)
-    for artifact in artifacts(config):
-        mine = [text for text in artifact.get('sources', []) if not placed(text, own).startswith(others)]
-        if not mine or artifact.get('kind') not in config['kinds']:
-            continue
-        written, flags = flags_given(config['kinds'][artifact['kind']], artifact, own)
-        what = ['%s hides a fault of our own code: remove it' % flag for flag in hidden(flags, others)]
-        if any(text.endswith('.c') for text in mine):
-            what += ['the kind %s compiles our own C with no {language}' % artifact['kind'] for run in written
-                     if 'cc' in run and set(COMPILES) & set(run) and '{language}' not in run]
-        for one in what:
-            met.setdefault(one, {})[artifact.get('name', '?')] = True
-    return ['%s (%d artifacts, the first is %s)' % (one, len(names), min(names)) for one, names in sorted(met.items())]
+def placed(config):
+    return ['the source %s goes over the files of the project: write into = "{build}/third_party/%s"'
+            % (source['name'], source['name']) for source in config.get('source', [])
+            if not PLACE.match(source['into'])]
 
 
 def main():
-    config = config_of(arguments().root)
-    report(faults(config), len(artifacts(config)), 'artifacts')
+    args = arguments()
+    config, found = config_of(args.root), classes(args.root)
+    met, compiled, count, memo, top = {}, set(), 0, {}, args.root.as_posix() + '/'
+    for built in builds_of(args, config):
+        for artifact, sources, command, compiles in commands_run(config, built[1], memo):
+            count, compiled = count + 1, compiled.union(
+                sources, [word[len(top):] for word in command if word.startswith(top)])
+            for fault in flag_faults(config, built, found, artifact, sources, command, compiles):
+                met.setdefault(fault, {})[artifact['name']] = True
+    absent = None if config.get('artifact') or config.get('modules') else 'the project states no artifact'
+    report(placed(config) + uncompiled(config, args.root, compiled) + [
+        '%s (%d artifacts, the first is %s)' % (one, len(names), min(names)) for one, names in sorted(met.items())],
+        count, 'commands', absent)

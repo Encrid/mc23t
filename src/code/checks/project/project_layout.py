@@ -8,11 +8,10 @@ NEEDED     The files that each project has.
 AGREED     Both files or none: the agreement is asked for by its workflow.
 FLOWS      Needed as soon as the project has 1 workflow.
 own        A readme for each part that the project releases apart.
-MADE       A file that a tool made. It is there only by mistake.
-misnamed   The files of C# are in PascalCase. If C# is the only language, so
-           are their folders in src, and an engine gives such names to other
-           folders of src too. A project that also has C has 1 form for all
-           its folders: snake_case.
+misnamed   A language can have its names in PascalCase: text_rules says so. If
+           each compiled language of the project has them, so have the
+           folders in src, also those of other files. Else each folder is in
+           snake_case.
 unparsed   A case file that is no TOML tests nothing.
 """
 import re
@@ -20,9 +19,11 @@ import tomllib
 
 from building.project_parts import check_parts
 from core.arguments import arguments
-from core.files import document, of_unreal, ours, own_places
+from core.file_classes import OTHERS, TEST, classes, languages_in, of_unreal, taken
+from core.files import document, own_places
+from core.languages import LANGUAGES, language_module
 from core.report import die, report
-from core.settings import config_of, languages_of
+from core.settings import config_of
 
 NEEDED = ('.gitattributes', '.gitignore', 'project.py', '.toolchain/project.toml', 'readme.md', 'license')
 FLOWS = ('ci', 'release', 'warm', 'pull_request')
@@ -32,12 +33,9 @@ ALLOWED = (r'cla\.md|license_exception|docs/.+|include/.+\.(?:h|hpp)|src/.+|tool
            r'|\.github/workflows/(?:cla|toolchain)\.yml|\.toolchain/config/.+\.toml')
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
 PASCAL = re.compile(r'[A-Z][A-Za-z0-9]*')
-CSHARP = re.compile(r'[A-Z][A-Za-z0-9]*(?:\.razor)?\.(?:cs|razor|scss|config)')
-OF_CSHARP = ('.cs', '.razor', '.scss', '.config')
 DOTTED = ('.github', '.gitattributes', '.gitignore', '.toolchain')
 LOCAL = '.local.toml'
 PLACE = re.compile(r' \(at line (\d+), column \d+\)$')
-MADE = re.compile(r'.*\.(?:o|obj|a|so|dll|exe|gch|d|pyc)|.*~|#.*#|a\.out')
 
 
 def own(root, paths):
@@ -49,33 +47,39 @@ def own(root, paths):
     return [*NEEDED, *readmes, *flows, *(AGREED if any(path in paths for path in AGREED) else ())]
 
 
-def misnamed(path, csharp):
+def pascal_form(path):
+    rules = [language_module(name, 'text_rules') for name in LANGUAGES]
+    return next((rule.PASCAL for rule in rules if rule and rule.PASCAL and path.endswith(rule.NAMED)), None)
+
+
+def misnamed(path, only):
     *folders, last = path.split('/')
-    of_csharp, start = path.endswith(OF_CSHARP), 1 if csharp and folders[:1] == ['src'] else len(folders)
+    of_pascal, start = pascal_form(path), 1 if only and folders[:1] == ['src'] else len(folders)
     outer, inner = folders[:start], folders[start:]
-    pascal = [name for name in inner if of_csharp and not PASCAL.fullmatch(name)]
-    pascal += [last] * (of_csharp and not CSHARP.fullmatch(last))
-    snake = [name for name in outer + [last] * (not of_csharp) if name not in DOTTED and not SNAKE.fullmatch(name)]
-    snake += [name for name in inner if not of_csharp and not SNAKE.fullmatch(name) and not PASCAL.fullmatch(name)]
+    pascal = [name for name in inner if of_pascal and not PASCAL.fullmatch(name)]
+    pascal += [last] * bool(of_pascal and not of_pascal.fullmatch(last))
+    snake = [name for name in outer + [last] * (not of_pascal) if name not in DOTTED and not SNAKE.fullmatch(name)]
+    snake += [name for name in inner if not of_pascal and not SNAKE.fullmatch(name) and not PASCAL.fullmatch(name)]
     return ["%s: '%s' is not in PascalCase" % (path, name) for name in pascal] + [
         "%s: '%s' is not in snake_case" % (path, name) for name in snake]
+
+
+def is_only_pascal(root, kinds):
+    found = {name for name in languages_in(root) if any(kind.endswith('.' + name) for kind in kinds)}
+    return bool(found) and all(language_module(name, 'text_rules').PASCAL for name in found)
 
 
 def faults(root, paths):
     needed = own(root, paths)
     allowed = re.compile('|'.join(map(re.escape, needed)) + '|' + ALLOWED)
     found = ['%s: the layout needs this file' % path for path in needed if path not in paths]
-    described, unreal, csharp = {}, of_unreal(paths), languages_of(config_of(root)) == ['csharp']
+    described, unreal, only = {}, of_unreal(root, paths), is_only_pascal(root, config_of(root)['kinds'])
     for path in paths:
-        if path.startswith('third_party/'):
-            continue
         if not allowed.fullmatch(path):
             found.append('%s: the layout does not allow this file' % path)
-        if MADE.fullmatch(path.rsplit('/', 1)[-1]):
-            found.append('%s: a compiled or temporary file' % path)
         if path.endswith(LOCAL):
             found.append('%s: the settings of one machine: git must ignore this file' % path)
-        found += misnamed(path, csharp) if not path.startswith(unreal) else []
+        found += misnamed(path, only) if not path.startswith(unreal) else []
         mirror = document(path)
         if mirror:
             described[mirror] = path
@@ -96,7 +100,7 @@ def case_files(root, settings):
         die('[test] cases names %s, which is outside the project' % folder)
     prefix = where.relative_to(root.resolve()).as_posix() + '/'
     own_places(root, [prefix + '**/*.toml'])
-    return sorted(path for path in ours(root, ()) if path.endswith('.toml') and path.startswith(prefix))
+    return sorted(path for path in taken(root, (TEST,)) if path.endswith('.toml') and path.startswith(prefix))
 
 
 def unparsed(text):
@@ -111,7 +115,7 @@ def unparsed(text):
 
 def main():
     root = arguments().root
-    paths = ours(root)
+    paths = [path for path, (one, _) in classes(root).items() if one not in (TEST, OTHERS)]
     cases = case_files(root, config_of(root))
     broken = ['%s:%d: %s' % (path, n, what) for path in cases
               for n, what in unparsed((root / path).read_text(encoding='utf-8', errors='replace'))]

@@ -19,9 +19,11 @@ from pathlib import Path
 from building.build_setup import ready
 from building.syntax_tree_steps import each
 from core.arguments import arguments
+from core.file_classes import CODE, none_of, taken
 from core.report import report
 from syntax.c.syntax_tree import project_path
 
+READS = ((CODE,), ('c',))
 JUMPS = ('setjmp', 'longjmp', '_setjmp', '_longjmp', 'sigsetjmp', 'siglongjmp', '__sigsetjmp', '__builtin_setjmp',
          '__builtin_longjmp', '_setjmp3', '_setjmpex', '__mingw_setjmp', '__mingw_longjmp', '__intrinsic_setjmp',
          '__intrinsic_setjmpex')
@@ -152,6 +154,8 @@ def faults(root, nodes, edges, init):
 
 def main():
     args = arguments()
+    if not taken(args.root, *READS):
+        return report([], 0, absent=none_of(READS[1]))
     config, values = ready(args)
     root = Path(values['root'])
     files = each(config, values, lambda top, path, tree: defined(top, tree))

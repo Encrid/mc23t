@@ -14,7 +14,8 @@ inside  A field that points to a function gives the name of the pointer.
 import re
 
 from core.arguments import arguments
-from core.files import document, ours
+from core.file_classes import CODE, taken
+from core.files import document
 from core.report import report
 
 PAIRED = re.compile(r'^\s*\w+_(TYPE|DESC(?:_\w+)?)\s*\(\s*(\w+)', re.M)
@@ -53,11 +54,11 @@ def spans(root, doc):
 
 def main():
     root = arguments().root
-    headers = [path for path in sorted(ours(root)) if path.startswith('include/') and path.endswith('.h')]
+    headers = [path for path in taken(root, (CODE,), ('c',)) if path.startswith('include/') and path.endswith('.h')]
     found = []
     for path in headers:
         doc, source = document(path), (root / path).read_text(encoding='utf-8')
         text = spans(root, doc)
         found += ['%s: %s is not in %s' % (path, name, doc) for name in names(source)
                   if not has_word(name, text)]
-    report(found, len(headers))
+    report(found, len(headers), absent='the project has no public header')

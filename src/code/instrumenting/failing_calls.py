@@ -16,8 +16,9 @@ import re
 from pathlib import Path
 
 from building.syntax_tree_steps import each
+from core.file_classes import languages_in
 from core.report import die
-from core.settings import languages_of, tables
+from core.settings import tables
 from instrumenting import code_rewriter, csharp_rewriter
 from instrumenting.csharp_rewriter import is_csharp
 
@@ -198,7 +199,8 @@ EMPTY = ('    c23b_fturn(&c23b_fc_%(n)s, &c23b_fg_%(n)s);\n    c23b_fwait(&c23b_
 
 
 def failing_calls(config, values):
-    calls = {**(BUILT if 'c' in languages_of(config) else {}), **(csharp_rewriter.BUILT if is_csharp(config) else {})}
+    calls = dict(BUILT if 'c' in languages_in(Path(values['root'])) else {})
+    calls.update(csharp_rewriter.BUILT if is_csharp(values) else {})
     for table in tables(config, values, 'fail'):
         for name, value in table.get('calls', {}).items():
             if name in calls:

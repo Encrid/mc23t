@@ -7,6 +7,7 @@ cla.md, and keeps the list of the signatures.
 The workflow cla runs it from the default branch, with the right to write. So
 it reads a pull request as data, and never runs code of it.
 
+DEMAND      check never runs it.
 decide      Only the author signs, with 1 exact sentence. The words of another
             person do not count.
 record      GitHub refuses a write if another run wrote first. So it reads the
@@ -29,6 +30,7 @@ import urllib.request
 
 from core.report import die
 
+DEMAND = 'it is a command, and it writes to the repository on GitHub'
 SENTENCE = 'I have read cla.md and I sign it.'
 BRANCH, RECORD, PAGE, TRIES = 'cla-signatures', 'signatures.json', 100, 3
 ASK = '''Thank you for this pull request.

@@ -16,7 +16,7 @@ probed          Takes the layers of the leaks if 1 run shall count both.
 from pathlib import Path
 
 from building.syntax_tree_steps import EVERY, each
-from core.files import files
+from core.file_classes import CODE, taken
 from core.report import die
 from core.settings import part_of
 from instrumenting import code_rewriter, csharp_rewriter, failing_calls, fault_switches, unmeasured_files
@@ -85,7 +85,7 @@ def probed(config, values, named=(), claimed=None, layers=None, kinds=()):
 def csharp_probed(config, values, given, claimed):
     calls, kinds, probes = given
     results = failing_calls.results_of_calls(calls)
-    measured = [path for path in files(Path(values['root']), ['src/**/*.cs']) if claimed(path)]
+    measured = [path for path in taken(Path(values['root']), (CODE,), ('csharp',)) if claimed(path)]
     rows, paths = csharp_rewriter.copied_csharp(config, values, 'branches', results, measured, kinds)
     csharp_rewriter.finished(config, values, 'branches', results, kinds, parts({**probes, **rows}))
     return rows, paths

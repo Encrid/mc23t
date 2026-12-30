@@ -7,6 +7,12 @@ of its steps.
 zig finds a compile in its cache by the text of the command. So a command has
 only what its source reads, and 2 artifacts share the object of a source.
 
+step_values     What a name in braces means in the steps of 1 artifact. It
+                reads no file, so it is there for each target.
+probed          The step gets it only in a run that measures, with the changed
+                copy of the sources in {tree}.
+tested          The step gets it in such a run too, and for each artifact of
+                the tests.
 leb             A number as an unsigned LEB128, the form of the numbers of
                 WebAssembly.
 copy_file       The owner can write the copy, so that a later build replaces
@@ -39,6 +45,7 @@ import stat
 from pathlib import Path
 
 from core.files import files
+from core.languages import language_named, title_of
 from core.report import die
 from core.variables import expand, expanded
 from syntax.c import included_files
@@ -91,6 +98,23 @@ def made_source(values, pattern):
     return path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix()
 
 
+def step_values(values, artifact, kind, mine, output, sources, tree=None):
+    included = expanded(artifact.get('include', []), mine)
+    found = dict(mine, sources=[moved(source, tree) for source in sources], output=output.as_posix(),
+                 work=(Path(values['out']) / 'obj' / output.relative_to(values['out'])).as_posix(), plain=sources,
+                 plain_include=['-I' + folder for folder in included],
+                 defines=['-D' + define for define in expanded(artifact.get('defines', []), mine)],
+                 include=['-I' + moved(folder, tree) for folder in included], objects=[],
+                 **{name: expanded(artifact.get(name, []), mine) for name in ('link', 'archives', 'manifest')})
+    if tree:
+        found['tree'] = Path(tree).as_posix()
+    found['probed'] = expanded(kind.get('probed', []), found) if tree else []
+    found['linked'] = ['-r:' + path for path in found['link']]
+    found['tested'] = expanded(kind.get('tested', []), found) if tree or artifact.get('test') else []
+    found['flags'] = expanded(kind.get('flags', []) + artifact.get('flags', []), found)
+    return found
+
+
 def planned(config, values, artifact, tree=None):
     kind = config['kinds'][artifact['kind']]
     mine, output = output_of(config, values, artifact)
@@ -101,28 +125,16 @@ def planned(config, values, artifact, tree=None):
                + [built[item] for item in patterns if built[item]])
     if not sources:
         die('no file matches the sources of %s' % name)
-    work = Path(values['out']) / 'obj' / output.relative_to(values['out'])
-    included = expanded(artifact.get('include', []), mine)
-    mine.update(sources=[moved(source, tree) for source in sources], output=output.as_posix(), work=work.as_posix(),
-                plain=sources, plain_include=['-I' + folder for folder in included],
-                defines=['-D' + define for define in expanded(artifact.get('defines', []), mine)],
-                include=['-I' + moved(folder, tree) for folder in included],
-                link=expanded(artifact.get('link', []), mine), archives=expanded(artifact.get('archives', []), mine),
-                manifest=expanded(artifact.get('manifest', []), mine),
-                objects=[])
+    form = artifact['kind'].partition('.')[2]
+    other = next((path for path in sources if form and language_named(path) not in (form, None)), None)
+    if other:
+        die('%s compiles %s only, and its source %s is of %s' % (name, title_of(form), other,
+                                                                 title_of(language_named(other))))
+    mine['inputs'] = searched(dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine)))
+    mine.update(step_values(values, artifact, kind, mine, output, sources, tree))
     looked = [Path(values['root'], folder) for folder in expanded(artifact.get('include', []), mine)]
     if '{inputs}' in json.dumps(kind):
         shadowed(name, read(artifact, mine), looked + [Path(values['root'], source).parent for source in sources])
-    folders = dict.fromkeys(Path(file).parent.as_posix() for file in read(artifact, mine))
-    mine['inputs'] = searched(folders)
-    if tree:
-        mine['tree'] = Path(tree).as_posix()
-    mine['probed'] = expanded(kind.get('probed', []), mine) if tree else []
-    mine['linked'] = ['-r:' + path for path in mine['link']]
-    mine['csharp_probe'] = [(Path(tree) / Path(mine['csharp_probe_source']).name).as_posix()] if tree else []
-    mine['csharp_runtime'] = (
-        expanded(['{csharp_test_sources}'], mine) if tree or artifact.get('test') else []) + mine['csharp_probe']
-    mine['flags'] = expanded(kind.get('flags', []) + artifact.get('flags', []), mine)
     flag = next((flag for flag in mine['flags'] if forced(flag)), None)
     if read(artifact, mine) and flag:
         headers_reached(name, artifact['kind'], kind, flag)
@@ -150,7 +162,6 @@ def forced(flag):
 def headers_reached(name, kind_name, kind, flag):
     commands = [kind['each']['run']] if 'each' in kind else []
     commands += [step['run'] for key in ('steps', 'unlinked') for step in kind.get(key, []) if 'run' in step]
-    commands += [kind['dump']] if 'dump' in kind else []
     if any('{flags}' in command and '{inputs}' not in command for command in commands):
         die('%s: the flag %s can name a made input, and a step of the kind %s has {flags} '
             'with no {inputs}' % (name, flag, kind_name))

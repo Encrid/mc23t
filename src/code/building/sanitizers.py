@@ -8,7 +8,7 @@ That build links with the C library of the machine, so it is only for the
 target SANITIZED on a machine of the same target.
 """
 from core.report import die
-from fetching import fetch
+from fetching.pins import pinned
 
 SANITIZED = 'x86_64-linux-gnu'
 SANITIZERS = ['-fsanitize=address,undefined', '-fno-sanitize-recover=all']
@@ -18,9 +18,7 @@ UNSANITIZED = ('-fno-sanitize=undefined', '-fsanitize=undefined')
 def sanitizer(config, home, target):
     if home != SANITIZED or target != SANITIZED:
         die('--sanitize builds for %s on a machine of %s only' % (SANITIZED, SANITIZED))
-    folder = fetch.llvm_found(config['llvm']) or die('LLVM %s is not fetched: run fetch --llvm'
-                                                     % config['llvm']['version'])
-    return folder + '/clang'
+    return pinned(config, 'llvm').with_suffix('').as_posix()
 
 
 def sanitized(argv, values):

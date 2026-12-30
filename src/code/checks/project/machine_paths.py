@@ -15,7 +15,7 @@ SHARE  A string of code writes 2 backslashes for 1, and a string in a string
 import re
 
 from core.arguments import arguments
-from core.files import ours
+from core.file_classes import classes
 from core.report import report
 
 NAME = r'[A-Za-z0-9._~-]'
@@ -38,6 +38,6 @@ def path_faults(path, data):
 
 def main():
     root = arguments().root
-    paths = ours(root, ())
+    paths = list(classes(root))
     found = sorted(fault for path in paths for fault in path_faults(path, (root / path).read_bytes()))
     report(['%s:%d: %s' % fault for fault in found], len(paths))

@@ -66,8 +66,9 @@ def counted_effects(config, values):
     for table in every:
         for kind, acts in table.get('kinds', {}).items():
             kinded(names, kind, acts)
-    return names, list(dict.fromkeys(['memory', *(DROPPED if is_csharp(config) else ())] + [kind for table in every
-                                                   for kind in [*table.get('pairs', {}), *table.get('kinds', {})]]))
+    dropped = DROPPED if is_csharp(values) else ()
+    return names, list(dict.fromkeys(['memory', *dropped] + [
+        kind for table in every for kind in [*table.get('pairs', {}), *table.get('kinds', {})]]))
 
 
 def kinded(names, kind, acts):

@@ -6,7 +6,7 @@ never a tool by its path.
 
 COMMANDS  The words that a person types. Each other tool has its own name as
           the command.
-started   Runs the tool in this process. A tool that ends with a text writes it
+run_tool  Runs the tool in this process. A tool that ends with a text writes it
           to the errors and gives 1, as Python does.
 main      fetch also writes the hooks of git. check also reads the case files,
           as test does. Then it names the groups of cases that test the change.
@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 SOURCE = HERE / 'src' / 'code'
 
 
-def started(tool, given):
+def run_tool(tool, given):
     path = next(SOURCE.rglob(tool + '.py'), None) if re.fullmatch('[a-z0-9_]+', tool) else None
     if not path:
         sys.exit('project.py: name a command: ' + ' '.join(COMMANDS))
@@ -43,7 +43,7 @@ def main():
     command = sys.argv[1] if len(sys.argv) > 1 else ''
     (tool, *first), given = COMMANDS.get(command, [command]), sys.argv[2:]
     sys.path.insert(0, str(SOURCE))
-    status = started(tool, first + given)
+    status = run_tool(tool, first + given)
     more = ('git_hooks',) if command == 'fetch' and not status else ()
     if command == 'check' and '--only' not in given:
         more = ('case_files', 'affected_tests')
@@ -52,7 +52,7 @@ def main():
     for tool in more:
         if command == 'check':
             print(tool + '.py', flush=True)
-        status = started(tool, ['--root', rooted.parse_known_args(given)[0].root]) or status
+        status = run_tool(tool, ['--root', rooted.parse_known_args(given)[0].root]) or status
     sys.exit(status)
 
 

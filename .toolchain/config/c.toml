@@ -1,0 +1,5 @@
+[[artifact]]
+name = "windows_runtime"
+kind = "archive"
+test = true
+sources = ["src/code/building/runtime/*.c"]

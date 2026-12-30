@@ -13,11 +13,9 @@ say             Keeps 1 fault, with its rule and its line.
 file_scope      Divides the file into its functions and its statements.
 constant_in     A pointer to a constant is not a constant itself.
 parameters      The count of the parameters, or -1 for an empty list.
-c_files         The files of C of the project, but not those of its tests.
 """
 import re
 
-from core.files import of_unreal, ours
 from core.text_splitting import split_top
 
 SNAKE = re.compile(r'[a-z_][a-z0-9_]*\Z')
@@ -183,9 +181,3 @@ def file_scope(src):
             continue
         at += 1
     return functions, statements
-
-
-def c_files(root):
-    paths = ours(root)
-    others = ('third_party/', *of_unreal(paths))
-    return sorted(path for path in paths if path.endswith(('.c', '.h')) and not path.startswith(others))

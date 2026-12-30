@@ -3,29 +3,39 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """check runs each check, and tells which ones failed.
 
-It runs 4 of them at the same time, and writes what they say in the order of
-TOOLS. A check that fails does not stop the others, so 1 run shows all faults.
+It runs 4 of them at the same time, and writes what they say in 1 order. A
+check that fails does not stop the others, so 1 run shows all faults.
 
+every_check Each tool in checks/ with a main. No list names them, so none can
+            be forgotten. Those of the languages come last.
+DEMAND      A tool with this name gives the reason why check does not run it.
 own_checks  The checks of the project. They run after ours, and never in place
             of one.
-main        With --only, it runs the named checks. It runs github_settings only
-            with --remote, since that needs gh and a login.
+main        With --only, it runs the named checks. REMOTE is a check only with
+            --remote.
 """
 import concurrent.futures
+import re
 import subprocess
 import sys
 
 from core.arguments import arguments
+from core.folders import SOURCE
+from core.languages import LANGUAGES
 from core.report import die
 from core.settings import config_of
 from core.tool_commands import tool_command
 
-TOOLS = ('project_layout', 'github_workflows', 'forbidden_text', 'simplified_english', 'pseudo_code', 'document_links',
-         'repeated_text', 'file_headers', 'documented_names', 'license', 'commit_messages', 'handwritten_tests',
-         'copied', 'machine_paths', 'style', 'call_graph', 'python_style', 'standalone_parts', 'environment_variables',
-         'compiler_flags', 'layers', 'csharp_style', 'csharp_analyzers',
-         'shader_comments')
+DEMAND = re.compile(r'^DEMAND = ', re.M)
 OF_COMMITS = ('commit_messages', 'handwritten_tests')
+REMOTE = 'github_settings'
+
+
+def every_check():
+    rank = {name: at for at, name in enumerate(LANGUAGES)}
+    texts = {path: path.read_text(encoding='utf-8') for path in sorted((SOURCE / 'checks').glob('*/*.py'))}
+    found = [path for path, text in texts.items() if '\ndef main(' in text and not DEMAND.search(text)]
+    return [path.stem for path in sorted(found, key=lambda path: rank.get(path.parent.name, -1))]
 
 
 def own_checks(root):
@@ -38,12 +48,12 @@ def own_checks(root):
 
 
 def chosen_checks(args):
-    every = [*TOOLS, *own_checks(args.root)]
+    every = [*every_check(), *own_checks(args.root)]
     named = args.only or every
-    unknown = [name for name in named if name not in [*every, 'github_settings']]
+    unknown = [name for name in named if name not in [*every, REMOTE]]
     if unknown:
         die('no check %s; the checks: %s' % (unknown[0], ' '.join(every)))
-    return named + ['github_settings'] * bool(args.remote and 'github_settings' not in named)
+    return named + [REMOTE] * bool(args.remote and REMOTE not in named)
 
 
 def checked(tool, args):

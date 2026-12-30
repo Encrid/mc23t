@@ -4,6 +4,8 @@
 """syntax_tree_steps gives the command of each source whose syntax tree a tool
 reads, and gives the trees to the tool.
 
+tree_command    The compile command of the source, with the tree in place of
+                the object. So a check reads what is compiled.
 TESTED          The kinds whose trees the tests read.
 makers_needed   The artifacts that make a header or a source of these trees.
 inputs_made     Builds only those, since a tree needs its headers.
@@ -20,7 +22,7 @@ import sys
 from pathlib import Path
 
 from building.build_graph import graphed
-from building.project_parts import artifacts
+from building.project_parts import artifacts, is_kind
 from building.step_inputs import output_of, planned, read, searched
 from core.report import die
 from core.variables import expanded
@@ -28,6 +30,19 @@ from syntax.c.syntax_tree import dumps
 
 TESTED = ('program', 'library', 'archive')
 EVERY = 'every kind'
+OBJECT = (['-c'], ['-MD', '-MF', '{deps}'], ['-o', '{object}'], ['{source}'])
+TREE = ['-U_FORTIFY_SOURCE', '-D_FORTIFY_SOURCE=0', '-Wno-deprecated-declarations', '-fsyntax-only', '-Xclang',
+        '-ast-dump=json', '-o', '{work}.dump', '{source}']
+
+
+def tree_command(run):
+    kept = list(run)
+    for words in OBJECT:
+        at = next((n for n in range(len(kept)) if kept[n:n + len(words)] == words), None)
+        if at is None:
+            die('a step each has no %s, so it gives no syntax tree: %s' % (' '.join(words), ' '.join(run)))
+        del kept[at:at + len(words)]
+    return kept + TREE
 
 
 def dumped_rows(config, values, tests):
@@ -38,7 +53,7 @@ def dumped_rows(config, values, tests):
         kind, mine = planned(config, values, artifact)
         if 'each' not in kind:
             continue
-        tops = ('src/', 'tests/') if tests and (tests == EVERY or artifact['kind'] in TESTED) \
+        tops = ('src/', 'tests/') if tests and (tests == EVERY or any(is_kind(artifact, one) for one in TESTED)) \
             else ('src/',)
         rows.append((artifact, kind, mine, [source for source in mine['sources']
                                             if source.startswith(tops) and source.endswith('.c')]))
@@ -109,7 +124,7 @@ def dump_jobs(config, values, tests=False, shipped=None):
         if sources:
             mine['inputs'] = copied_inputs(values, input_files(narrow, values, artifact))
         for source in sources:
-            command = expanded(kind.get('dump', config['code_rewriter']['dump']), dict(mine, source=source))
+            command = expanded(tree_command(kind['each']['run']), dict(mine, source=source))
             at = command.index('-o')
             key = source, tuple(command[:at] + command[at + 2:])
             jobs.setdefault(key, (command, parts.setdefault(source, set())))

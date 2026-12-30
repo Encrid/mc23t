@@ -13,7 +13,8 @@ gate_faults   A person must be able to run on the PC all that CI runs. So the
 import re
 
 from core.arguments import arguments
-from core.files import files, ours
+from core.file_classes import classes
+from core.files import files
 from core.folders import HERE
 from core.report import report
 from core.settings import config_of
@@ -100,10 +101,10 @@ def gate_faults(texts, doc):
 
 def main():
     root = arguments().root
-    paths = sorted(path for path in ours(root) if WORKFLOW.fullmatch(path))
+    paths = sorted(path for path in classes(root) if WORKFLOW.fullmatch(path))
     texts = [(root / path).read_text(encoding='utf-8') for path in paths]
     page = (root / DOC).read_text(encoding='utf-8') if root == HERE else None
     report(faults(root, paths, set(config_of(root)['targets']), set(config_of(root, True)['targets']))
            + [fault for path, text in zip(paths, texts)
               for fault in job_faults(path, text) + hashed_faults(root, path, text)]
-           + gate_faults(texts, page), len(paths), 'workflows')
+           + gate_faults(texts, page), len(paths), 'workflows', 'the project has no workflow')

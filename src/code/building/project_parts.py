@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """project_parts divides a project into the parts that it releases apart.
 
+formed          The form of a kind for the language of the sources. An artifact
+                has 1 language, since each one has its own compiler.
 ranked          The parts in the order of their uses, so a part can link a
                 library of a part that it uses.
 needed          The named parts, and each part that they use.
@@ -13,6 +15,7 @@ viewed          The configuration of 1 part as the configuration of a project,
 """
 import graphlib
 
+from core.languages import language_named, title_of
 from core.report import die, known
 
 
@@ -20,8 +23,26 @@ def artifacts(config):
     defaults, found = config.get('module', {}), []
     for row in [dict(defaults, **module) for module in config.get('modules', [])] + config.get('artifact', []):
         found += [row] + [dict(row, **variant) for variant in row.get('variants', [])]
-    rank = ranked(config)
+    rank, found = ranked(config), [dict(artifact, kind=formed(config['kinds'], artifact)) for artifact in found]
     return sorted(found, key=lambda artifact: rank.get(artifact.get('part'), 0))
+
+
+def formed(kinds, artifact):
+    name, kind = artifact['name'], artifact.get('kind') or die('%s states no kind' % artifact['name'])
+    if kind in kinds:
+        return kind
+    if not any(form.startswith(kind + '.') for form in kinds):
+        die('%s: there is no kind %s' % (name, kind))
+    found = sorted({language_named(path) for path in artifact['sources'] if language_named(path)})
+    if len(found) != 1:
+        die('%s has sources of %s: write 1 artifact for each language, and link them'
+            % (name, ' and '.join(map(title_of, found)) or 'no language'))
+    form = '%s.%s' % (kind, found[0])
+    return form if form in kinds else die('%s: %s has no %s' % (name, title_of(found[0]), kind))
+
+
+def is_kind(artifact, name):
+    return artifact['kind'].partition('.')[0] == name
 
 
 def ranked(config):

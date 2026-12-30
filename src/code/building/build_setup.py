@@ -20,14 +20,14 @@ import platform
 import shutil
 from pathlib import Path
 
-from building.project_parts import artifacts, check_parts, needed, parts_config
+from building.project_parts import artifacts, check_parts, is_kind, needed, parts_config
 from building.sanitizers import sanitizer
 from core.folders import HERE, cache_made, caches, local
 from core.report import die
 from core.settings import config_of
 from core.variables import expand, located, this_target, variables
 from fetching import fetch
-from fetching.dotnet_sdk import dotnet_values
+from fetching.pins import pinned
 
 
 def tools(config, values):
@@ -39,11 +39,11 @@ def tools(config, values):
 def path_defines(config):
     found = ['BUILT_DIR="{out}/built"', 'BUILT_SUFFIX="{library}"']
     for artifact in artifacts(config):
-        if artifact.get('kind') != 'library' or not artifact.get('path'):
+        if not is_kind(artifact, 'library') or not artifact.get('path'):
             continue
         macro = artifact['name'].upper().replace('-', '_') + '_PATH'
-        place = '/'.join(part for part in (artifact.get('folder'), artifact['name']) if part)
-        found.append('%s="{out}/%s{library}"' % (macro, place))
+        name = config['kinds'][artifact['kind']]['output'].replace('{name}', artifact['name'])
+        found.append('%s="{out}/%s"' % (macro, '/'.join(part for part in (artifact.get('folder'), name) if part)))
     return found
 
 
@@ -64,11 +64,10 @@ def prepared(args, here=False):
     os.environ.update(caches_of(config, given))
     if given:
         cache_made(given)
-    zig = fetch.zig_found(config['zig']) or die('zig %s is not fetched: run fetch' % config['zig']['version'])
-    values = variables(config, args, target, zig)
+    values = variables(config, args, target, pinned(config, 'zig').as_posix())
     if getattr(args, 'sanitize', False):
         values['clang'] = sanitizer(config, home, target)
-    values.update(dotnet_values(config, values))
+    values.update(fetch.language_values(config, values))
     if values.get('libraries'):
         folders = dict.fromkeys(os.path.dirname(one) for one in values['libraries'])
         os.environ['C23_LIBRARIES'] = os.pathsep.join(folders)

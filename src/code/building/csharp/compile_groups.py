@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""csharp_compile_groups tells which files of C# compile together, from the
-artifacts of the project.
+"""compile_groups tells which files of C# compile together, from the artifacts of
+the project.
 
 csharp_groups_of  A check reads the code before a build. So a library that the
                   build makes is not there, and its sources take its place.
@@ -10,14 +10,12 @@ read_csharp       What a check asks for each group. The tests are not read.
 games_of          The code that a user gets or that an engine runs, also
                   through a link. No setting names it: such a statement could
                   be false, and nobody would see it.
-unused            A file that no artifact compiles has no types, so no check
-                  reads it.
 """
 from pathlib import Path
 
 from building.project_parts import artifacts
 from building.step_inputs import output_of
-from core.files import files, ours
+from core.files import files
 from core.report import die
 from core.variables import expanded
 from syntax.csharp.csharp_program import ask_csharp_all
@@ -36,7 +34,7 @@ def csharp_groups_of(config, values):
         if not paths:
             continue
         others = list(values['csharp_usings'])
-        if artifact.get('test') and artifact['kind'] == 'csharp_program':
+        if artifact.get('test') and artifact['kind'] == 'program.csharp':
             paths = paths + inside
             others += [path for path in runtime if path not in inside]
         references = list(values['system_libraries'] + values['libraries'])
@@ -54,7 +52,7 @@ def csharp_groups_of(config, values):
 
 def request_of(group, **more):
     return {'files': group['files'] + group['others'], 'references': group['references'],
-            'program': group['artifact']['kind'] == 'csharp_program', **more}
+            'program': group['artifact']['kind'] == 'program.csharp', **more}
 
 
 def outside_of(config, values):
@@ -81,10 +79,3 @@ def games_of(config, values):
     engine = {path for answer in read_csharp(config, values) for path in answer['engine']}
     wholes = [(group, {*group['files'], *group['others']}) for group in csharp_groups_of(config, values)]
     return {path for group, whole in wholes if not group['artifact'].get('test') or whole & engine for path in whole}
-
-
-def unused(config, values):
-    known = {path for group in csharp_groups_of(config, values) for path in group['files']}
-    known.update(files(Path(values['root']), config.get('csharp', {}).get('rules', [])))
-    return ['%s: no artifact compiles this file, so no check reads it' % path for path in ours(Path(values['root']))
-            if path.endswith(END) and path not in known]
