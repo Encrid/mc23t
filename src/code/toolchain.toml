@@ -2,7 +2,7 @@
 title = "zig"
 file = "*/zig{exe}"
 version = "0.17.1"
-folder = "build/zig/{version}"
+folder = "zig/{version}"
 url = "https://ziglang.org/download/{version}/zig-{host}-{version}.{format}"
 mirrors = "https://ziglang.org/download/community-mirrors.txt"
 source = "zig-fetch"
@@ -18,7 +18,7 @@ option = "llvm"
 title = "LLVM"
 file = "*/bin/clang{exe}"
 version = "23.1.7"
-folder = "build/llvm/{version}"
+folder = "llvm/{version}"
 url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/{archive}"
 keep = ["bin/clang", "bin/clang++", "bin/clang-[0-9]*", "bin/clang.exe", "bin/clang-tidy", "bin/clang-tidy.exe", "lib/clang/**", "lib/libLLVM*", "lib/libclang-cpp*"]
 
@@ -32,7 +32,7 @@ aarch64-windows-gnu = { archive = "clang+llvm-23.1.7-aarch64-pc-windows-msvc.tar
 title = "the SDK of .NET"
 file = "dotnet{exe}"
 version = "11.0.101"
-folder = "build/dotnet/{version}"
+folder = "dotnet/{version}"
 url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-{host}.{format}"
 
 [pins.dotnet.archives]
@@ -44,7 +44,7 @@ aarch64-windows-gnu = { host = "win-arm64", format = "zip", digest = "96d4f5033f
 [pins.csharp_guidelines]
 title = "the analyzers of C#"
 version = "3.8.5"
-folder = "build/csharp_guidelines/{version}"
+folder = "csharp_guidelines/{version}"
 file = "analyzers/dotnet/cs/CSharpGuidelinesAnalyzer.dll"
 url = "https://api.nuget.org/v3-flatcontainer/csharpguidelinesanalyzer/{version}/csharpguidelinesanalyzer.{version}.nupkg"
 digest = "dd59c2cf68be37dc50851f9bfd94aec46dccb6d3e2592ff18341a8c3e297c53f"
@@ -53,7 +53,7 @@ digest = "dd59c2cf68be37dc50851f9bfd94aec46dccb6d3e2592ff18341a8c3e297c53f"
 title = "the compiler of Slang"
 file = "bin/slangc{exe}"
 version = "2026.24.2"
-folder = "build/slangc/{version}"
+folder = "slangc/{version}"
 url = "https://github.com/shader-slang/slang/releases/download/v{version}/slang-{version}-{host}.{format}"
 
 [pins.slangc.archives]
@@ -66,8 +66,31 @@ aarch64-windows-gnu = { host = "windows-aarch64", format = "zip", digest = "0f4e
 work = "dev"
 release = "main"
 
+[gates.test]
+into = ["work", "release"]
+run = ["check --commits {commits}", "test {groups}", "pack --target {target}"]
+
+[gates.debug]
+into = ["work", "release"]
+run = ["test --debug {groups}"]
+
+[gates.sanitize]
+into = ["work", "release"]
+languages = ["c", "cxx"]
+needs = "sanitize"
+fetch = ["--llvm"]
+run = ["clang_tidy", "test --sanitize {groups}"]
+
+[gates.break]
+into = ["release"]
+run = ["test --break --masks all {groups}"]
+
+[gates.measure]
+into = ["release"]
+run = ["test --branches --leaks {groups}"]
+
 [fetch]
-archives = "build/archives"
+archives = "archives"
 timeout = 60
 mirror_timeout = 10
 mirror_rate = 1000000
@@ -105,6 +128,8 @@ debug_info = "-g"
 
 [targets.x86_64-windows-gnu]
 runs_on = ["Windows", "AMD64"]
+runner = "windows-2025"
+architecture = "x64"
 system = "windows"
 triple = "x86_64-windows.win10...win11_dt-gnu"
 cpu = "x86_64"
@@ -124,6 +149,8 @@ install = []
 
 [targets.x86_64-linux-gnu]
 runs_on = ["Linux", "x86_64"]
+runner = "ubuntu-26.04"
+architecture = "x64"
 system = "posix"
 triple = "x86_64-linux.5.10.0...6.19.0-gnu.2.31.0"
 cpu = "x86_64"
@@ -143,6 +170,8 @@ install = ["sudo apt-get update", "sudo apt-get install -y {packages}"]
 
 [targets.aarch64-linux-gnu]
 runs_on = ["Linux", "aarch64"]
+runner = "ubuntu-26.04-arm"
+architecture = "arm64"
 system = "posix"
 triple = "aarch64-linux.5.10.0...6.19.0-gnu.2.31.0"
 cpu = "generic"
@@ -162,6 +191,8 @@ install = ["sudo apt-get update", "sudo apt-get install -y {packages}"]
 
 [targets.aarch64-windows-gnu]
 runs_on = ["Windows", "ARM64"]
+runner = "windows-11-arm"
+architecture = "arm64"
 system = "windows"
 triple = "aarch64-windows.win10...win11_dt-gnu"
 cpu = "generic"

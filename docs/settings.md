@@ -2,12 +2,13 @@
 
 A project states here what differs from other projects. It never changes a file of my_toolchain, and it holds no copy of a tool.
 
-A project has only 3 things of its own: its settings, its workflows and its own tools in `tools/`.
+A project has only 2 things of its own: its settings and its own tools in `tools/`.
+Its `project.py` and its workflows come from my_toolchain: `python project.py pin <commit>`.
 If a project needs something that no key gives, my_toolchain gets a new key, or the project writes a tool in `tools/`.
 
 ## The files
 
-`.toolchain/project.toml` holds `[project]`, `[test]` and `[ci]`. Each other table is in a file of `.toolchain/config`, 1 file for each concern.
+`.toolchain/project.toml` holds `[toolchain]`, `[project]`, `[test]` and `[ci]`. Each other table is in a file of `.toolchain/config`, 1 file for each concern.
 The tools read all these files and `src/code/toolchain.toml` as 1 configuration.
 
 - 2 files can give keys of the same table. 2 files that give the same key are a fault.
@@ -39,6 +40,15 @@ Each key of the target is a variable too, for example `{exe}` and `{system}`. So
 
 A value can be a list. As a whole item, `"{list}"` gives each of its items. As a part of a longer text, it takes a separator after a colon, for example `'{list:\0}'`.
 
+## [toolchain]
+
+| Key | Value |
+| --- | --- |
+| `repository` | The address of my_toolchain. |
+| `commit` | The commit whose tools the project uses, with its 40 characters. |
+
+An old release of the project still builds, since it names the tools of its time. No tag and no branch can stand here, since both can move.
+
 ## [project]
 
 | Key | Value |
@@ -46,7 +56,7 @@ A value can be a list. As a whole item, `"{list}"` gives each of its items. As a
 | `name` | The name of the project, for the readme, `package.txt` and the zips. |
 | `license` | The SPDX name of the license, for example `AGPL-3.0-only`. |
 | `notice` | The lines that start each file of code. `<year>` and `<holder>` stand for the year of the first version and the holder of the rights. It must have `<holder>` and the name of the license. |
-| `targets` | The names of the targets. A build, a fetch and the workflows see only these. |
+| `targets` | The names of the targets. A build, a fetch and CI see only these. |
 
 ```toml
 [project]
@@ -317,6 +327,9 @@ sendto = { full = "(errno = EAGAIN, -1)", broken = "(errno = EPIPE, -1)" }
 
 ## The settings of 1 machine
 
-`.toolchain/config/toolchain.local.toml` can hold 1 key: `[build] zig_global_cache`, the whole path of a folder for the cache of zig.
-All clones of the machine then share it, and build a file 1 time. It cannot be in the home folder or in a cache of the user.
-The cache only grows. Remove the folder when no build runs, and the next build fills it again.
+`.toolchain/config/toolchain.local.toml` can hold 1 table, and git ignores it. A worktree without this file reads the one of its main clone.
+
+| Key | Value |
+| --- | --- |
+| `[toolchain] store` | The whole path of the store: `docs/toolchain.md`. |
+| `[toolchain] folder` | A clone of my_toolchain. Its tools run in place of those of the commit, and each run says so. Use it to try a change of a tool. |

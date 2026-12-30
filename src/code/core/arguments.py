@@ -12,14 +12,14 @@ import argparse
 import sys
 from pathlib import Path
 
-from core.folders import HERE
+from core.folders import start_root
 from core.git import TAG
 from core.report import die
 
 
 def arguments(*valued, **flags):
     ap = argparse.ArgumentParser(prog=Path(sys.argv[0]).name)
-    ap.add_argument('--root', type=Path, default=HERE)
+    ap.add_argument('--root', type=Path, default=start_root())
     ap.add_argument('--target')
     ap.add_argument('--part', action='append')
     ap.add_argument('--group', action='append')

@@ -9,6 +9,8 @@ class, and unread_files tells it. No other place leaves a file out.
 files_listed  The files that git tracks or does not ignore. Without git, it
               walks the folders.
 MADE          A compiler or a tool made the file.
+START         project.py is a file of my_toolchain in each other project.
+              project_layout compares its bytes.
 DATA          No tool reads it as code: a known name or end, JSON, or bytes.
 shared_ones   C and C++ share the end of a header. Such a header is C++ if each
               source that reaches it is C++. A header that no source reaches
@@ -26,11 +28,13 @@ import subprocess
 from pathlib import Path
 
 from core.c.includes import includers
+from core.folders import HERE
 from core.git import repository
 from core.languages import ENDINGS, HEADERS, LANGUAGES, language_named, title_of
 from core.settings import LOCAL, config_of
 
 CODE, TEST, OTHERS, MADE, PAGE, DATA = 'code', 'test', 'the code of others', 'generated', 'page', 'data'
+START = 'the start of the tools'
 FOLDERS = {'third_party/': OTHERS, 'tests/': TEST}
 MADE_NAME = re.compile(r'.*\.(?:o|obj|a|so|dll|exe|gch|d|pyc)|.*~|#.*#|a\.out')
 NAMES = ('license', 'license_exception', '.gitattributes', '.gitignore', '.gitkeep', '.editorconfig')
@@ -89,6 +93,7 @@ def classes(root):
     for path in files_listed(root):
         language = language_named(path)
         folder = next((name for start, name in FOLDERS.items() if path.startswith(start)), None)
+        folder = START if path == 'project.py' and HERE != Path(root).resolve() else folder
         found[path] = (folder or (CODE if language else class_of(root, path)), language)
     return found | {path: (found[path][0], language) for path, language in shared_ones(root, found).items()}
 

@@ -1,8 +1,7 @@
 name: release
 
 on:
-  push:
-    tags: ['v*', '*-v*']
+  workflow_call:
 
 permissions: {}
 
@@ -35,15 +34,17 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'
-      - name: Runner
+      - name: Packages
         run: |
-          python project.py ci_setup --target x86_64-linux-gnu > "$RUNNER_TEMP/runner.sh"
-          bash -e "$RUNNER_TEMP/runner.sh"
+          python project.py ci_setup > "$RUNNER_TEMP/packages.sh"
+          bash -e "$RUNNER_TEMP/packages.sh"
+          echo "STORE=${GITHUB_WORKSPACE%[/\\]*}/.my_toolchain" >> "$GITHUB_ENV"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: archives
         with:
-          path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
-          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-
+          path: ${{ env.STORE }}/archives
+          key: archives-all-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/**') }}
+          restore-keys: archives-all-${{ runner.os }}-${{ runner.arch }}-
       - name: Fetch
         run: python project.py fetch
       - name: Check
@@ -51,24 +52,35 @@ jobs:
       - name: Test
         run: python project.py test
 
-  pack:
+  jobs:
     needs: verify
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      rows: ${{ steps.rows.outputs.rows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: The jobs of this project
+        id: rows
+        env:
+          INTO: main
+        run: |
+          rows=$(python project.py gate --jobs --into "$INTO" --gate test)
+          echo "rows=$rows" >> "$GITHUB_OUTPUT"
+
+  pack:
+    needs: jobs
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: x86_64-linux-gnu
-            runner: ubuntu-26.04
-            architecture: x64
-          - target: aarch64-linux-gnu
-            runner: ubuntu-26.04-arm
-            architecture: arm64
-          - target: x86_64-windows-gnu
-            runner: windows-2025
-            architecture: x64
-          - target: aarch64-windows-gnu
-            runner: windows-11-arm
-            architecture: arm64
+        include: ${{ fromJSON(needs.jobs.outputs.rows) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -86,15 +98,17 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.architecture }}
-      - name: Runner
+      - name: Packages
         run: |
-          python project.py ci_setup --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
-          bash -e "$RUNNER_TEMP/runner.sh"
+          python project.py ci_setup --target ${{ matrix.target }} > "$RUNNER_TEMP/packages.sh"
+          bash -e "$RUNNER_TEMP/packages.sh"
+          echo "STORE=${GITHUB_WORKSPACE%[/\\]*}/.my_toolchain" >> "$GITHUB_ENV"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: archives
         with:
-          path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
-          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-
+          path: ${{ env.STORE }}/archives
+          key: archives-all-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/**') }}
+          restore-keys: archives-all-${{ runner.os }}-${{ runner.arch }}-
       - name: Fetch
         run: python project.py fetch
       - name: Pack

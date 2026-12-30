@@ -35,7 +35,7 @@ CODE = TOPS + ('tools/',)
 BUILT = (CONFIG,)
 PROJECT = '.toolchain/project.toml'
 FILES = (PROJECT, 'project.py')
-CHECKED = ('check', 'repeats', 'prose', 'style')
+CHECKED = ('check',)
 
 
 def stated(root, path):

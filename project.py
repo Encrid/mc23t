@@ -1,59 +1,142 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""project starts each command of my_toolchain. A project runs this file, and
-never a tool by its path.
+"""project starts each command of my_toolchain: python project.py <command>.
 
-COMMANDS  The words that a person types. Each other tool has its own name as
-          the command.
-run_tool  Runs the tool in this process. A tool that ends with a text writes it
-          to the errors and gives 1, as Python does.
-main      fetch also writes the hooks of git. check also reads the case files,
-          as test does. Then it names the groups of cases that test the change.
-          A person runs only those.
+Each project has this file, with the same bytes. It holds no tool: the project
+names 1 commit of my_toolchain, and the tools of that commit do the work.
+
+ask_git     A hook of git gives its own variables to this program. They would
+            send each call of git below to the wrong repository.
+main_clone  All worktrees of a clone share its store.
+local       The settings of 1 machine: the folder of the tools in work, in the
+            place of the commit, and the folder of the store.
+tools_of    The hash of a commit proves each byte of its files. A rename gives
+            the folder its name, so another run never sees it half made.
+            No file of it can change later.
+chosen_tools
+            my_toolchain itself has the tools in its own files.
 """
-import argparse
 import importlib
+import os
 import re
+import subprocess
 import sys
+import tarfile
+import tempfile
+import time
+import tomllib
 from pathlib import Path
 
-COMMANDS = {'fetch': ['fetch'], 'build': ['build'], 'pack': ['build', '--pack'], 'join': ['build', '--join'],
-            'test': ['test'], 'check': ['check'], 'clean': ['clean'], 'distclean': ['clean', '--all'],
-            'cla': ['contributor_agreement'], 'message': ['commit_messages', '--hook']}
-HERE = Path(__file__).resolve().parent
-SOURCE = HERE / 'src' / 'code'
+ROOT = Path(__file__).resolve().parent
+CODE = Path('src') / 'code'
+FIRST = CODE / 'commands.py'
+PARTS = (CODE.as_posix(), 'project.py', 'license', '.gitattributes', '.gitignore')
+STATED = Path('.toolchain') / 'project.toml'
+LOCAL = Path('.toolchain') / 'config' / 'toolchain.local.toml'
+OF_HOOKS = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_PREFIX')
 
 
-def run_tool(tool, given):
-    path = next(SOURCE.rglob(tool + '.py'), None) if re.fullmatch('[a-z0-9_]+', tool) else None
-    if not path:
-        sys.exit('project.py: name a command: ' + ' '.join(COMMANDS))
-    sys.argv = [str(path)] + given
+def stop(text):
+    sys.exit('project.py: ' + text)
+
+
+def ask_git(folder, *words):
+    env = {name: value for name, value in os.environ.items() if name not in OF_HOOKS}
     try:
-        importlib.import_module('.'.join(path.relative_to(SOURCE).with_suffix('').parts)).main()
-    except SystemExit as end:
-        if isinstance(end.code, str):
-            print(end.code, file=sys.stderr, flush=True)
-        return 1 if isinstance(end.code, str) else end.code or 0
-    return 0
+        return subprocess.run(['git', '-C', str(folder), *words], capture_output=True, encoding='utf-8', env=env)
+    except OSError as error:
+        stop('git does not start: %s' % error)
+
+
+def main_clone():
+    asked = ask_git(ROOT, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir')
+    lines = asked.stdout.split('\n')
+    own = len(lines) > 1 and Path(lines[0]).resolve() == ROOT and Path(lines[1]).name == '.git'
+    return Path(lines[1]).resolve().parent if own else ROOT
+
+
+def table(path, keys):
+    try:
+        found = tomllib.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+    except (OSError, ValueError) as error:
+        stop('%s cannot be read: %s' % (path.as_posix(), error))
+    mine = found.get('toolchain', {})
+    if not isinstance(mine, dict) or set(mine) - set(keys) or not all(isinstance(one, str) for one in mine.values()):
+        stop('%s: [toolchain] holds only %s, each one a text' % (path.as_posix(), ' and '.join(keys)))
+    return mine
+
+
+def local(clone):
+    path = next((root / LOCAL for root in (ROOT, clone) if (root / LOCAL).is_file()), ROOT / LOCAL)
+    found = {key: Path(value) for key, value in table(path, ('folder', 'store')).items()}
+    for key, folder in found.items():
+        if not folder.is_absolute():
+            stop('%s: %s is no whole path of a folder: %s' % (path.as_posix(), key, folder))
+    return found
+
+
+def tools_of(repository, commit, store):
+    place = store / 'commits' / commit
+    if place.is_dir():
+        return place
+    print('project.py: gets the tools of commit %s' % commit, file=sys.stderr, flush=True)
+    place.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=place.parent, ignore_cleanup_errors=True) as work:
+        bare, packed, tree = (Path(work) / name for name in ('git', 'tools.tar', 'tools'))
+        bare.mkdir()
+        for words in (('init', '--quiet', '--bare'), ('fetch', '--quiet', '--depth', '1', repository, commit),
+                      ('archive', '--format=tar', '--output=' + str(packed), commit, '--', *PARTS)):
+            done = ask_git(bare, *words)
+            if done.returncode:
+                stop('no tools of commit %s from %s: %s' % (commit, repository, done.stderr.strip()))
+        with tarfile.open(packed) as archive:
+            archive.extractall(tree, filter='data')
+        for path in tree.rglob('*'):
+            if path.is_file():
+                path.chmod(0o444)
+        named(tree, place)
+    return place
+
+
+def named(tree, place):
+    end = time.monotonic() + 60
+    while not place.is_dir():
+        try:
+            tree.rename(place)
+        except OSError as error:
+            if time.monotonic() > end:
+                stop('%s cannot be made: %s' % (place.as_posix(), error))
+            time.sleep(0.2)
+
+
+def chosen_tools(given, store):
+    stated = table(ROOT / STATED, ('repository', 'commit'))
+    if (ROOT / FIRST).is_file():
+        return stop('the project names a commit of my_toolchain and holds a copy of it: remove %s' % CODE.as_posix()) \
+            if stated else ROOT
+    if 'folder' in given:
+        print('project.py: the tools come from %s, and not from the commit of the project'
+              % given['folder'].as_posix(), file=sys.stderr, flush=True)
+        return given['folder'] if (given['folder'] / FIRST).is_file() else stop('that folder has no %s'
+                                                                                 % FIRST.as_posix())
+    if not re.fullmatch('[0-9a-f]{40}', stated.get('commit', '')) or 'repository' not in stated:
+        stop('%s: write the repository of my_toolchain and 1 commit of it, with its 40 characters, in [toolchain]'
+             % STATED.as_posix())
+    return tools_of(stated['repository'], stated['commit'], store)
 
 
 def main():
-    command = sys.argv[1] if len(sys.argv) > 1 else ''
-    (tool, *first), given = COMMANDS.get(command, [command]), sys.argv[2:]
-    sys.path.insert(0, str(SOURCE))
-    status = run_tool(tool, first + given)
-    more = ('git_hooks',) if command == 'fetch' and not status else ()
-    if command == 'check' and '--only' not in given:
-        more = ('case_files', 'affected_tests')
-    rooted = argparse.ArgumentParser(allow_abbrev=False, add_help=False)
-    rooted.add_argument('--root', default=str(HERE))
-    for tool in more:
-        if command == 'check':
-            print(tool + '.py', flush=True)
-        status = run_tool(tool, ['--root', rooted.parse_known_args(given)[0].root]) or status
-    sys.exit(status)
+    if len(sys.argv) < 2:
+        stop("name a command, for example 'fetch', 'check' or 'message'")
+    clone = main_clone()
+    given = local(clone)
+    store = given.get('store', clone.parent / '.my_toolchain')
+    place = chosen_tools(given, store)
+    sys.pycache_prefix = str(store / 'python')
+    os.environ.update(PYTHONPYCACHEPREFIX=sys.pycache_prefix, C23_STORE=str(store))
+    sys.path.insert(0, str(place / CODE))
+    importlib.import_module('commands').main(ROOT)
 
 
 if __name__ == '__main__':

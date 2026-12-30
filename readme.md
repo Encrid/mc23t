@@ -10,7 +10,13 @@ Do not write a vulnerability in a public issue.
 
 ## Install
 
-Python 3.11.4 or a later version, and git. `fetch` gets the pinned compiler.
+Python 3.11.4 or a later version, and git. A project needs no other thing: it names 1 commit of my_toolchain, and its `project.py` gets it.
+
+A new project comes from a clone of my_toolchain:
+
+```sh
+python project.py new <folder> --repository <address> --holder <name> --license <license> --language <language>
+```
 
 ## Usage
 

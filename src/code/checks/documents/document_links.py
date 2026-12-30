@@ -8,6 +8,7 @@ FOLDERS     Only a path that starts with a folder of the layout is checked. A
             path in the build folder is there only after a build.
 OF_MACHINE  git ignores such a file, so a new clone does not have it.
 STARTED     A program of Python in an example, also in a block of code.
+COMMANDED   A command that has a new name leaves its old name in the documents.
 meant       A name with no folder is first the file beside the document, so a
             folder of pages stays correct in another place.
 blank       Puts spaces in place of a text. The line of a fault then stays
@@ -20,6 +21,7 @@ from core.arguments import arguments
 from core.file_classes import CODE, PAGE, taken
 from core.headers import header_of
 from core.report import report
+from core.tool_commands import COMMANDS, tool_path
 
 FOLDERS = ('.github', '.toolchain', 'docs', 'include', 'src', 'tests', 'third_party', 'tools')
 OF_MACHINE = '.local.toml'
@@ -30,6 +32,7 @@ LOCAL = re.compile(r'(?<![*\w])\*(?![*\s])([^*\n]+?)(?<!\s)\*(?![*\w])')
 PATH = re.compile(r'(?:[\w.-]+/)+[\w-]*\.[\w.-]+')
 LINK = re.compile(r'\[[^\]\n]*\]\((?!https?://|mailto:)([^)\s]+)\)')
 STARTED = re.compile(r'\bpython ((?:[\w.-]+/)*[\w-]+\.py)\b')
+COMMANDED = re.compile(r'\bpython project\.py ([\w-]+)')
 BARE = re.compile(r'(?<![\w.:/<>-])(?:[\w.-]+/)+[\w-]*\.[a-z]+(?![\w<*/])')
 
 
@@ -66,6 +69,8 @@ def faults(root, docs, doc, folders):
             found.append((m.start(), 'the link goes to %s, which is not a file of the project' % path))
     found += [(m.start(), 'it starts %s, which is not a file of the project' % m.group(1))
               for m in STARTED.finditer(raw) if not is_here(root, m.group(1))]
+    found += [(m.start(), 'project.py has no command %s' % m.group(1)) for m in COMMANDED.finditer(raw)
+              if m.group(1) not in COMMANDS and not tool_path(m.group(1))]
     text = CITED.sub(blank, text)
     for m in SPAN.finditer(text):
         path = m.group(1)

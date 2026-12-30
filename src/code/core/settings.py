@@ -24,13 +24,13 @@ tables      Gives the table of the project, then the same table of each file
             the names in it can never change. A file with no such table stops
             the run, since it would count nothing.
 pinned_folder
-            Below the folder of the tools, and not of the project.
+            In the store, so all projects of the machine share it.
 """
 import functools
 import re
 import tomllib
 
-from core.folders import HERE, SOURCE
+from core.folders import SOURCE, store_folder
 from core.report import die, known
 from core.variables import located
 
@@ -40,7 +40,7 @@ OWN = 'own'
 DEFAULTS = SOURCE / 'toolchain.toml'
 FREE = ('variables', 'debug', 'targets', 'kinds', 'tools', 'parts', 'module', 'compose', OWN)
 LISTS = ('artifact', 'modules', 'source')
-KEYS = {'project': ('name', 'license', 'notice', 'targets'),
+KEYS = {'toolchain': ('repository', 'commit'), 'project': ('name', 'license', 'notice', 'targets'),
         'check': ('layers', 'init', 'refuse', 'retired', 'tags', 'more', 'ignore'),
         'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'uses', 'refusal',
                  'tables', 'no_reason', 'no_inputs'),
@@ -164,7 +164,7 @@ def tables(config, values, name):
 
 
 def pinned_folder(pin):
-    return HERE / pin['folder'].format(version=pin['version'])
+    return store_folder() / pin['folder'].format(version=pin['version'])
 
 
 def project_name(config):

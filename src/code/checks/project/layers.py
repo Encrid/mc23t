@@ -24,7 +24,7 @@ from core.languages import LANGUAGES, language_module
 from core.report import die, report
 from core.settings import config_of
 
-OUTSIDE = ('tests/', 'third_party/', 'tools/')
+OUTSIDE = ('tests/', 'third_party/', 'tools/', 'project.py')
 
 
 def place_of(levels, path):

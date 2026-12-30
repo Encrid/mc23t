@@ -46,12 +46,16 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.architecture }}
-      - name: Month
+      - name: Month and store
         id: month
-        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+          echo "STORE=${GITHUB_WORKSPACE%[/\\]*}/.my_toolchain" >> "$GITHUB_ENV"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: build/zig-cache
+          path: |
+            ${{ env.STORE }}/zig-cache
+            build/zig-cache
           key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}
       - name: Repository
         if: matrix.target == 'x86_64-linux-gnu'
@@ -61,7 +65,7 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: archive
         with:
-          path: build/archives
+          path: ${{ env.STORE }}/archives
           key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
           restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-
       - name: Fetch
@@ -69,12 +73,12 @@ jobs:
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         if: steps.archive.outputs.cache-hit != 'true'
         with:
-          path: build/archives
+          path: ${{ env.STORE }}/archives
           key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         if: matrix.target == 'x86_64-linux-gnu'
         with:
-          path: build/archives/18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          path: ${{ env.STORE }}/archives/18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
           key: llvm-18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
       - name: LLVM
         if: matrix.target == 'x86_64-linux-gnu'

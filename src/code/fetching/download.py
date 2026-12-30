@@ -1,12 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""download gets an archive 1 time for all the worktrees of a checkout, and gives
+"""download gets an archive 1 time for all the projects of the machine, and gives
 it only after a check of its digest. The length of a digest tells if it is a
 sha256 or a sha512.
 
-archive_folder  The folder of the archives, in the main checkout. A project
-                inside a different repository keeps its own.
 shared_archive  A download that stopped goes on from its bytes. If the digest
                 is then wrong, it starts again from byte 0, 1 time, since the
                 old bytes can be the fault.
@@ -23,14 +21,11 @@ import hashlib
 import http.client
 import os
 import random
-import shutil
-import subprocess
 import sys
 import time
 import urllib.request
-from pathlib import Path
 
-from core.folders import HERE, WAIT
+from core.folders import WAIT, store_folder
 from core.machine import SYSTEM
 from core.report import die
 
@@ -43,11 +38,7 @@ def lock_file(lock):
 
 
 def archive_folder(fetch):
-    asked = ['git', 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']
-    said = subprocess.run(asked, cwd=HERE, capture_output=True, text=True) if shutil.which('git') else None
-    top, common = (said.stdout.split('\n') + ['', ''])[:2] if said and said.returncode == 0 else ('', '')
-    own = top and Path(top).resolve() == HERE.resolve()
-    return (Path(common).parent if own else HERE) / fetch['archives']
+    return store_folder() / fetch['archives']
 
 
 def shared_archive(url, digest, folder, fetch, mirrors=None):

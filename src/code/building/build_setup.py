@@ -6,10 +6,6 @@ and test starts from.
 
 path_defines    A macro with the path of each library of the tests, so a case
                 opens the library that this build made.
-caches_of       Each cache of zig is a whole path, because a step can run in a
-                different folder. It comes from the text of the path: on
-                Windows, resolve can answer in a different form while another
-                process makes the folder.
 prepared        The configuration and the variables, with no source and no
                 tool. A tool that reads the code of the project needs ready,
                 because a flag can name the folder of a source.
@@ -22,7 +18,6 @@ from pathlib import Path
 
 from building.project_parts import artifacts, check_parts, is_kind, needed, parts_config
 from building.sanitizers import sanitizer
-from core.folders import HERE, cache_made, caches, local
 from core.report import die
 from core.settings import config_of
 from core.variables import expand, located, this_target, variables
@@ -47,11 +42,6 @@ def path_defines(config):
     return found
 
 
-def caches_of(config, given=None):
-    return {name: os.path.abspath(path) for name, path in caches(HERE, config['build']['cache'],
-                                                                      given).items()}
-
-
 def prepared(args, here=False):
     config = config_of(args.root, getattr(args, 'toolchain', False))
     home = this_target(config['targets'])
@@ -60,10 +50,6 @@ def prepared(args, here=False):
         die('no target %s; the targets: %s' % (target, ' '.join(config['targets'])))
     if here and target != home:
         die('%s does not run here: build it, and test it where it runs' % target)
-    given = local(HERE)
-    os.environ.update(caches_of(config, given))
-    if given:
-        cache_made(given)
     values = variables(config, args, target, pinned(config, 'zig').as_posix())
     if getattr(args, 'sanitize', False):
         values['clang'] = sanitizer(config, home, target)

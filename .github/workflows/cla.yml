@@ -2,10 +2,11 @@ name: cla
 
 on:
   workflow_run:
-    workflows: [ci, toolchain]
+    workflows: [toolchain]
     types: [requested]
   issue_comment:
     types: [created]
+  workflow_call:
 
 permissions: {}
 

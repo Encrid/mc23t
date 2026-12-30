@@ -1,47 +1,46 @@
 name: ci
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  jobs:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      rows: ${{ steps.rows.outputs.rows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: The jobs of this project
+        id: rows
+        env:
+          INTO: ${{ github.base_ref }}
+        run: |
+          rows=$(python project.py gate --jobs --into "$INTO")
+          echo "rows=$rows" >> "$GITHUB_OUTPUT"
   gate:
-    name: gate (${{ matrix.target }}, ${{ matrix.gates }})
+    name: gate (${{ matrix.target }}, ${{ matrix.gate }})
+    needs: jobs
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: x86_64-linux-gnu
-            runner: ubuntu-26.04
-            architecture: x64
-            gates: test break measure debug
-          - target: aarch64-linux-gnu
-            runner: ubuntu-26.04-arm
-            architecture: arm64
-            gates: test break measure debug
-          - target: x86_64-windows-gnu
-            runner: windows-2025
-            architecture: x64
-            gates: test break measure debug
-          - target: aarch64-windows-gnu
-            runner: windows-11-arm
-            architecture: arm64
-            gates: test break measure debug
+        include: ${{ fromJSON(needs.jobs.outputs.rows) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     env:
       PYTHONUNBUFFERED: '1'
-      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-      HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-      INTO: ${{ github.base_ref || github.ref_name }}
     defaults:
       run:
         shell: bash
@@ -54,121 +53,54 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.architecture }}
-      - name: Month
+      - name: Month and store
         id: month
-        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+          echo "STORE=${GITHUB_WORKSPACE%[/\\]*}/.my_toolchain" >> "$GITHUB_ENV"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.STORE }}/zig-cache
+          key: zig-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/project.toml') }}-${{ github.sha }}
+          restore-keys: |
+            zig-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/project.toml') }}-
+            zig-${{ matrix.target }}-${{ steps.month.outputs.month }}-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: matrix.gate == 'test'
         with:
           path: |
             build/zig-cache
             build/trees
-          key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('src/code/**') }}-${{ github.sha }}
+          key: build-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/project.toml') }}-${{ github.sha }}
           restore-keys: |
-            zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('src/code/**') }}-
-            zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-
-      - name: Runner
+            build-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/project.toml') }}-
+            build-${{ matrix.target }}-${{ steps.month.outputs.month }}-
+      - name: Packages
         run: |
-          python project.py ci_setup --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
-          bash -e "$RUNNER_TEMP/runner.sh"
+          python project.py ci_setup --target ${{ matrix.target }} > "$RUNNER_TEMP/packages.sh"
+          bash -e "$RUNNER_TEMP/packages.sh"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        id: archive
+        id: archives
         with:
-          path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
-          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-
+          path: ${{ env.STORE }}/archives
+          key: archives-${{ matrix.gate == 'sanitize' && 'llvm' || 'all' }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/**') }}
+          restore-keys: archives-${{ matrix.gate == 'sanitize' && 'llvm' || 'all' }}-${{ runner.os }}-${{ runner.arch }}-
       - name: Fetch
-        id: fetch
-        run: python project.py fetch
+        run: python project.py fetch ${{ matrix.gate == 'sanitize' && '--llvm' || '' }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        if: steps.archive.outputs.cache-hit != 'true'
+        if: steps.archives.outputs.cache-hit != 'true'
         with:
-          path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
-      - name: Check
-        if: contains(matrix.gates, 'test')
-        run: python project.py check --commits "$BASE..$HEAD"
-      - name: Scope
-        id: scope
-        if: ${{ !cancelled() && steps.fetch.outcome == 'success' }}
+          path: ${{ env.STORE }}/archives
+          key: archives-${{ matrix.gate == 'sanitize' && 'llvm' || 'all' }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/**') }}
+      - name: Gate
         env:
-          GATES: ${{ matrix.gates }}
-        run: |
-          git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
-          groups=$(python project.py affected_tests --changed "$RUNNER_TEMP/changed.txt" --into "$INTO")
-          if [ -z "$groups" ]; then
-            echo "no case group tests this change"
-          else
-            echo "groups=$groups" >> "$GITHUB_OUTPUT"
-            echo "gates=$GATES" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Test
-        if: ${{ !cancelled() && contains(steps.scope.outputs.gates, 'test') }}
-        env:
-          PICKED: ${{ steps.scope.outputs.groups }}
-        run: python project.py test $PICKED
-      - name: Debug
-        if: ${{ !cancelled() && contains(steps.scope.outputs.gates, 'debug') }}
-        env:
-          PICKED: ${{ steps.scope.outputs.groups }}
-        run: python project.py test --debug $PICKED
-      - name: Break
-        if: ${{ !cancelled() && contains(steps.scope.outputs.gates, 'break') && env.INTO == 'main' }}
-        env:
-          PICKED: ${{ steps.scope.outputs.groups }}
-        run: python project.py test --break --masks all $PICKED
-      - name: Measure
-        if: ${{ !cancelled() && contains(steps.scope.outputs.gates, 'measure') && env.INTO == 'main' }}
-        env:
-          PICKED: ${{ steps.scope.outputs.groups }}
-        run: python project.py test --branches --leaks $PICKED
-      - name: Pack
-        if: contains(matrix.gates, 'test')
-        run: python project.py pack --target ${{ matrix.target }}
-  sanitize:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 60
-    env:
-      PYTHONUNBUFFERED: '1'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
-        with:
-          python-version: '3.13'
-      - name: Month
-        id: month
-        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: build/zig-cache
-          key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-sanitize-${{ steps.month.outputs.month }}
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        id: archive
-        with:
-          path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
-          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-
-      - name: Fetch
-        run: python project.py fetch
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        if: steps.archive.outputs.cache-hit != 'true'
-        with:
-          path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: build/archives/18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
-          key: llvm-18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
-      - name: LLVM
-        run: python project.py fetch --llvm
-      - name: Analyze
-        run: python project.py clang_tidy
-      - name: Sanitize
-        run: python project.py test --sanitize
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          INTO: ${{ github.base_ref }}
+        run: python project.py gate --gate ${{ matrix.gate }} --into "$INTO" --commits "$BASE..$HEAD"
   check:
-    needs: [gate, sanitize]
+    name: check (${{ github.base_ref }})
+    needs: gate
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -178,9 +110,8 @@ jobs:
     steps:
       - name: Gates
         env:
-          GATE: ${{ needs.gate.result }}
-          SANITIZE: ${{ needs.sanitize.result }}
-        run: test "$GATE" = success && test "$SANITIZE" = success
+          RESULT: ${{ needs.gate.result }}
+        run: test "$RESULT" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false

@@ -38,7 +38,7 @@ from building.sanitizers import sanitized
 from building.step_inputs import (INPUT, MARKS, arg, copy_file, files_beside, makers_of, marked, links_of,
                                   object_names, output_of, rooted, searched, shaped, specified)
 from core.files import sha256
-from core.folders import HERE, SOURCE
+from core.folders import SOURCE
 from core.locks import folder_held
 from core.report import die
 from core.settings import project_name
@@ -126,7 +126,7 @@ def artifact_step(plan, index, makers, values, staging, memo):
     links = links_of(mine, makers)
     inputs = makers_of(artifact, mine, makers, index)
     steps, objects = compile_steps(artifact['kind'], kind, mine, inputs, index, values, root, memo)
-    args = [arg('file', (HERE / 'project.py').as_posix()), arg('text', 'build'), arg('text', '--one'),
+    args = [arg('file', (SOURCE / 'commands.py').as_posix()), arg('text', 'build'), arg('text', '--one'),
             arg('file', spec.resolve().as_posix())]
     args += [arg('input', module) for module in own_modules()]
     args += objects

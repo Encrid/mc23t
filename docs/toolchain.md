@@ -15,13 +15,15 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `join` | Makes 1 zip of the zips of all targets of a part. |
 | `test` | Builds, and runs the cases. |
 | `check` | Runs each check, and reads the case files as `test` does. Then it names the groups to run for the change. |
-| `clean` | Removes the outputs. It keeps what `fetch` got, and the seeds that failed. |
-| `distclean` | Removes the whole output folder. |
+| `clean` | Removes the outputs. It keeps the sources, and the seeds that failed. |
+| `distclean` | Removes the whole output folder. The store stays: *The store*. |
 | `new <folder>` | Makes a project with a license, a readme, 1 program and its case. `--language` says which language the program is in. |
+| `pin <commit>` | Gives the project the tools of a different commit of my_toolchain, and writes the files that come from it. |
+| `gate` | Runs what CI runs for a pull request: *The full gate*. |
 | `message <file>` | Checks the message of a commit. The hook runs it. |
 | `cla` | Reads if an author signed `cla.md`. CI runs it. |
 
-`python project.py <command>` starts each one. It also starts any other tool by its name, for example `python project.py style`.
+`python project.py <command>` starts each one. `project.py` gets the tools of the commit that the project names, and starts them. It also starts any other tool by its name, for example `python project.py style`.
 
 ## Options
 
@@ -102,7 +104,8 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | Tool | What it reads |
 | --- | --- |
 | `project_layout`, `standalone_parts` | The place of each file, and that a part builds alone. |
-| `github_workflows`, `github_settings` | That CI runs each gate on each target, and that the rules of the branches ask for it. |
+| `given_files`, `copied_tools` | That a project has the files of the commit that it names, and no copy of a tool. |
+| `github_workflows`, `github_settings` | The workflows of my_toolchain, and that the rules of the branches ask for them. |
 | `document_links`, `documented_names` | That each name in a document is there, and each public name has a document. |
 | `simplified_english`, `repeated_text`, `pseudo_code`, `file_headers` | The text of the documents and the headers. |
 | `forbidden_text`, `machine_paths`, `license` | What no file can hold, and what each file must hold. |
@@ -129,38 +132,50 @@ It writes no hook into a folder that other repositories use, and it keeps a hook
 ## The downloads
 
 Each archive has a pinned digest, so an address or a mirror cannot give other bytes. An archive of zig comes from a mirror of its community first.
-A download goes on after a stop with the bytes that it has. All worktrees of a clone share the archives.
+A download goes on after a stop with the bytes that it has.
 A project gets only the compilers of the languages that it uses. No tool uses a compiler of the machine.
+
+## The store
+
+The store is 1 folder that all projects of the machine share. It is `.my_toolchain`, beside the folder of the clone.
+
+| Path | Content |
+| --- | --- |
+| `commits/<commit>` | The tools of 1 commit. The hash of the commit proves each file, and no run changes one. |
+| `archives` | What `fetch` downloads. |
+| `zig`, `dotnet`, `slangc`, `llvm` | The compilers, 1 folder for each version. |
+| `zig-cache` | What zig builds for all projects. |
+| `python` | The compiled form of the tools. |
+
+It only grows, and no command removes it. Remove the folder when no tool runs, and the next run fills it again.
 
 ## CI
 
+my_toolchain holds the workflows. The files of a project only say when each one runs, and `pin` writes them.
+
 | Workflow | When | What |
 | --- | --- | --- |
-| `ci.yml` | A pull request, and a push to `main` | The gates of the tests on each target, `check` and `pack`. |
+| `ci.yml` | A pull request | Each gate on each target of the project, 1 job for each. |
 | `pull_request.yml` | A pull request | The title and the text. |
 | `cla.yml` | A pull request, and a comment on it | The signature of the author. |
 | `warm.yml` | A push to `dev` or `main` | A build that fills the caches for the next pull request. |
 | `release.yml` | A tag | The zips, their digests and their provenance. |
 
-A pull request into `dev` runs `test` and `debug`. A pull request into `main` also runs `break`, `branches` and `leaks`.
-It runs the groups of the changed files only, and stops at a file of the code that has no group.
+The rules of a branch ask for the check `ci / check (<branch>)`. If a pull request gets a different base, close it and open it again.
 
 ### The full gate
 
-These are the commands of CI, so a person can find each fault before the push:
+`python project.py gate --into <branch>` runs all that CI runs on this machine. `--gate <gate>` runs only 1 gate:
 
-| Command | Where CI runs it |
-| --- | --- |
-| `python project.py check --commits <base>..HEAD` | On each target. |
-| `python project.py check` | On each target, for a release. |
-| `python project.py test` | On each target. |
-| `python project.py test --debug` | On each target. |
-| `python project.py test --break --masks all` | On each target, into `main`. |
-| `python project.py test --branches --leaks` | On each target, into `main`. |
-| `python project.py pack --target <target>` | On each target. |
-| `python project.py test --build --target <target>` | On each target, to fill the caches. |
-| `python project.py test --sanitize` | On Linux. |
-| `python project.py clang_tidy` | On Linux. |
+| Gate | Into | What |
+| --- | --- | --- |
+| `test` | `dev`, `main` | `check`, `test` and `pack`. |
+| `debug` | `dev`, `main` | `test --debug`. |
+| `sanitize` | `dev`, `main` | `clang_tidy` and `test --sanitize`. Only C and C++, and only on Linux. |
+| `break` | `main` | `test --break --masks all`. |
+| `measure` | `main` | `test --branches --leaks`. |
+
+It runs the groups of the changed files only, and stops at a file of the code that has no group.
 
 my_toolchain runs its own tests too: `python project.py test --toolchain`, and into `main` also `python project.py test --toolchain --break --masks all`.
 

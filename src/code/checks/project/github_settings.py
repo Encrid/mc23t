@@ -8,6 +8,9 @@ No file of the repository shows them, so a change of them is seen nowhere else.
 DEMAND     check runs it only with --remote.
 checks_of  A ruleset that asks for a check that no workflow gives blocks each
            pull request. A check that no ruleset asks for blocks none.
+CALLED     The name of a check is the job of the project, then the job of the
+           tools. It holds the branch, so a pull request that gets a
+           different base waits for a new run.
 faults     A token of a run cannot read each setting. It then names the
            setting, and that is no fault.
 ask        With --answers, a file gives the answers, and no gh runs.
@@ -18,12 +21,14 @@ import subprocess
 from pathlib import Path
 
 from core.arguments import arguments
+from core.folders import HERE
 from core.report import report
 from core.settings import config_of
 
 DEMAND = 'it needs gh and a login: check --remote'
-CI, CLA, TOOLCHAIN = '.github/workflows/ci.yml', '.github/workflows/cla.yml', '.github/workflows/toolchain.yml'
-PULL_REQUEST = '.github/workflows/pull_request.yml'
+FOLDER = '.github/workflows/'
+CLA, TOOLCHAIN = FOLDER + 'cla.yml', FOLDER + 'toolchain.yml'
+CALLED = {FOLDER + 'ci.yml': 'ci / check (%s)', FOLDER + 'pull_request.yml': 'pull_request / description'}
 ROW = re.compile(r'^\s*- target: (\S+)\s*$', re.M)
 SIGNATURES = 'cla-signatures'
 SETTINGS = {'allow_squash_merge': False, 'allow_rebase_merge': True, 'allow_merge_commit': True,
@@ -38,11 +43,12 @@ def ask(root, path, answers):
     return json.loads(done.stdout) if done.returncode == 0 else None
 
 
-def checks_of(root, active, cla):
-    names = ['check'] if CI in active else []
-    if TOOLCHAIN in active:
-        names += ['toolchain (%s)' % target for target in ROW.findall((root / TOOLCHAIN).read_text(encoding='utf-8'))]
-    names += ['description'] if PULL_REQUEST in active else []
+def checks_of(root, active, cla, branch):
+    if root == HERE:
+        names = ['toolchain (%s)' % target for target in ROW.findall((root / TOOLCHAIN).read_text(encoding='utf-8'))]
+        names += ['description']
+    else:
+        names = [name.replace('%s', branch) for path, name in CALLED.items() if path in active]
     return names + (['cla'] if cla and CLA in active else [])
 
 
@@ -86,16 +92,17 @@ def faults(root, settings, answers=None):
             found.append('the setting %s is %s, and it must be %s' % (key, json.dumps(repo[key]), json.dumps(value)))
     flows = ask(root, 'repos/{owner}/{repo}/actions/workflows', answers)
     active = {flow['path'] for flow in (flows or {}).get('workflows', []) if flow.get('state') == 'active'}
-    checks = checks_of(root, active, cla)
     rulesets = [ask(root, 'repos/{owner}/{repo}/rulesets/%d' % one['id'], answers)
                 for one in ask(root, 'repos/{owner}/{repo}/rulesets', answers) or []]
     rulesets = [ruleset for ruleset in rulesets if ruleset]
     work, release = branches['work'], branches['release']
     found += rule_faults(work, ruleset_of(rulesets, ['refs/heads/' + work]),
                          PROTECTS + ('required_linear_history', 'pull_request',
-                                     'required_status_checks'), 'rebase', checks)
+                                     'required_status_checks'), 'rebase',
+                         checks_of(root, active, cla, work))
     found += rule_faults(release, ruleset_of(rulesets, ['refs/heads/' + release, '~DEFAULT_BRANCH']),
-                         PROTECTS + ('pull_request', 'required_status_checks'), 'merge', checks)
+                         PROTECTS + ('pull_request', 'required_status_checks'), 'merge',
+                         checks_of(root, active, cla, release))
     if cla:
         found += rule_faults(SIGNATURES, ruleset_of(rulesets, ['refs/heads/' + SIGNATURES]), PROTECTS)
     reporting = ask(root, 'repos/{owner}/{repo}/private-vulnerability-reporting', answers)

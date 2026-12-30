@@ -1,34 +1,42 @@
 name: warm
 
 on:
-  push:
-    branches: [dev, main]
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: warm-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  jobs:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      rows: ${{ steps.rows.outputs.rows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: The jobs of this project
+        id: rows
+        env:
+          INTO: ${{ github.ref_name }}
+        run: |
+          rows=$(python project.py gate --jobs --into "$INTO" --gate test)
+          echo "rows=$rows" >> "$GITHUB_OUTPUT"
   warm:
+    name: warm (${{ matrix.target }})
+    needs: jobs
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: x86_64-linux-gnu
-            runner: ubuntu-26.04
-            architecture: x64
-          - target: aarch64-linux-gnu
-            runner: ubuntu-26.04-arm
-            architecture: arm64
-          - target: x86_64-windows-gnu
-            runner: windows-2025
-            architecture: x64
-          - target: aarch64-windows-gnu
-            runner: windows-11-arm
-            architecture: arm64
+        include: ${{ fromJSON(needs.jobs.outputs.rows) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     defaults:
@@ -42,30 +50,43 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.architecture }}
-      - name: Month
+      - name: Month and store
         id: month
-        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+          echo "STORE=${GITHUB_WORKSPACE%[/\\]*}/.my_toolchain" >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.STORE }}/zig-cache
+          key: zig-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/project.toml') }}-${{ github.sha }}
+          restore-keys: |
+            zig-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/project.toml') }}-
+            zig-${{ matrix.target }}-${{ steps.month.outputs.month }}-
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
             build/zig-cache
             build/trees
-          key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('src/code/**') }}-${{ github.sha }}
+          key: build-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/project.toml') }}-${{ github.sha }}
           restore-keys: |
-            zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('src/code/**') }}-
-            zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}-
+            build-${{ matrix.target }}-${{ steps.month.outputs.month }}-${{ hashFiles('.toolchain/project.toml') }}-
+            build-${{ matrix.target }}-${{ steps.month.outputs.month }}-
+      - name: Packages
+        run: |
+          python project.py ci_setup --target ${{ matrix.target }} > "$RUNNER_TEMP/packages.sh"
+          bash -e "$RUNNER_TEMP/packages.sh"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        id: archive
+        id: archives
         with:
-          path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
-          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-
+          path: ${{ env.STORE }}/archives
+          key: archives-all-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/**') }}
+          restore-keys: archives-all-${{ runner.os }}-${{ runner.arch }}-
       - name: Fetch
         run: python project.py fetch
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        if: steps.archive.outputs.cache-hit != 'true'
+        if: steps.archives.outputs.cache-hit != 'true'
         with:
-          path: build/archives
-          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
+          path: ${{ env.STORE }}/archives
+          key: archives-all-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/**') }}
       - name: Build
         run: python project.py test --build --target ${{ matrix.target }}

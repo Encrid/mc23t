@@ -6,7 +6,8 @@ needed file is there.
 
 NEEDED     The files that each project has.
 AGREED     Both files or none: the agreement is asked for by its workflow.
-FLOWS      Needed as soon as the project has 1 workflow.
+FLOWS      Needed as soon as the project has 1 workflow. given_files checks
+           what they hold.
 own        A readme for each part that the project releases apart.
 misnamed   A language can have its names in PascalCase: text_rules says so. If
            each compiled language of the project has them, so have the

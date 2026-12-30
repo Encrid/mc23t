@@ -3,10 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """clean removes what the tools made in the output folder.
 
-main        Keeps the tools of others and the sources, so the next build
-            downloads nothing. It keeps the seeds that failed too, since nobody
-            can make them again.
-all         Removes the whole folder, as after a new copy of the project.
+main        Keeps the sources, so the next build downloads nothing. It keeps
+            the seeds that failed too, since nobody can make them again.
+all         Removes the whole folder, as after a new copy of the project. The
+            store stays, since other projects use it.
 writable    A git object is read only, and Windows does not remove it so.
 removed     Keeps a folder that holds a kept folder, and removes the rest.
 """
@@ -19,7 +19,7 @@ from pathlib import Path
 from core.arguments import arguments
 from core.locks import folder_free
 from core.report import die
-from core.settings import config_of, pinned_folder
+from core.settings import config_of
 from core.variables import located, this_target, variables
 
 
@@ -61,9 +61,7 @@ def main():
         os.close(lock)
         scrub(build)
     else:
-        pins = [pinned_folder(config['pins'][pin]).resolve() for pin in config['pins']]
-        kept = {path for folder in pins for path in (folder, folder.with_name(folder.name + '.lock'))}
-        kept |= {located(source['into'], values).resolve() for source in config.get('source', [])}
+        kept = {located(source['into'], values).resolve() for source in config.get('source', [])}
         kept |= {build / 'tmp' / 'seeds' / 'failed'}
         kept |= {build / 'folder.lock'}
         removed(build, kept)

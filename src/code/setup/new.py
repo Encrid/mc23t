@@ -9,6 +9,8 @@
 
 The project passes each check from the first day, so a fault is always new.
 
+own_commit
+      The folder of the store has the hash of the commit as its name.
 main  It never writes into a folder that holds something, since it could hide a
       file of a person. Each language gives its first source: first_files in
       its folder.
@@ -19,17 +21,25 @@ NAME  The name is also the name of a program, so it is in snake_case.
 import argparse
 import datetime
 import re
+import subprocess
 import sys
 from pathlib import Path
 
+from checks.project.given_files import given_texts
 from core.folders import HERE, SOURCE
+from core.git import repository
 from core.languages import LANGUAGES, language_module
 from core.report import die
-from core.settings import config_of
+from core.settings import config_of, tools_table
 
 NAME = re.compile(r'https://[^/\s]+/[^/\s]+/([a-z][a-z0-9_]*)')
 BAR = '=' * 79
-SETTINGS = '''[project]
+ADDRESS = 'https://github.com/Encrid/mc23t'
+SETTINGS = '''[toolchain]
+repository = "{address}"
+commit = "{commit}"
+
+[project]
 name = "{name}"
 license = "{license}"
 notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: {license}"]
@@ -64,7 +74,7 @@ python project.py check
 
 Report a bug or ask for a change in an issue: {repository}/issues.
 
-The rules of the code, the documents and the tests: https://github.com/Encrid/mc23t#guidelines.
+The rules of the code, the documents and the tests: {address}#guidelines.
 
 ## License
 
@@ -86,6 +96,14 @@ catches = "a program that does not start on this target"
 claims = {{ status = 0, line = ["{name}"] }}
 false = {{ run = ["{{python}}", "-c", "print()"] }}
 '''
+
+
+def own_commit():
+    if not repository(HERE):
+        return HERE.name
+    said = [subprocess.run(['git', '-C', str(HERE), *words], capture_output=True, encoding='utf-8').stdout.strip()
+            for words in (('status', '--porcelain'), ('rev-parse', 'HEAD'))]
+    return said[1] if not said[0] else die('the tools have a change that no commit holds, and a project names a commit')
 
 
 def license_text(name):
@@ -113,6 +131,7 @@ def main():
         die('%s holds files, and new makes a project only in an empty folder' % args.folder)
     first = language_module(args.language, 'first_files')
     values = {'name': named.group(1), 'repository': args.repository, 'holder': args.holder, 'license': args.license,
+              'address': ADDRESS, 'commit': own_commit(),
               'title': named.group(1).title().replace('_', ''),
               'year': datetime.date.today().year, 'bar': BAR,
               'targets': ', '.join('"%s"' % one for one in config_of(HERE, True)['targets']),
@@ -123,6 +142,8 @@ def main():
         'tests/cases/main.toml': getattr(first, 'CASE', CASE), first.SOURCE: first.TEXT}.items()}
     texts['license'] = license_text(args.license)
     texts.update({name: (HERE / name).read_text(encoding='utf-8') for name in ('.gitattributes', '.gitignore')})
+    pin = {'repository': ADDRESS, 'commit': values['commit']}
+    texts.update(given_texts({'toolchain': pin, 'branches': tools_table()['branches']}, False))
     for name, text in texts.items():
         path = args.folder / name
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """tool_commands starts other programs and other tools.
 
+COMMANDS      The words that a person types. Each other tool has its own name
+              as the command.
 tool_command  A tool runs in a process of its own, so it reads its own options.
 compiler_env  A compiler gets only the folders of PATH that it needs.
 whole_path    Gives a step of the build the PATH of the user again.
@@ -12,12 +14,22 @@ run           Ends the tool with the full command and its output, if the
               command fails. Windows starts no command of 32,768 characters.
 """
 import os
+import re
 import subprocess
 import sys
 
-from core.folders import HERE
+from core.folders import SOURCE
 from core.machine import SYSTEM
 from core.report import die
+
+COMMANDS = {'fetch': ['fetch'], 'build': ['build'], 'pack': ['build', '--pack'], 'join': ['build', '--join'],
+            'test': ['test'], 'check': ['check'], 'clean': ['clean'], 'distclean': ['clean', '--all'],
+            'cla': ['contributor_agreement'], 'message': ['commit_messages', '--hook']}
+
+
+def tool_path(tool):
+    found = SOURCE.rglob(tool + '.py') if re.fullmatch('[a-z0-9_]+', tool) else ()
+    return next((path for path in found if '\ndef main(' in path.read_text(encoding='utf-8')), None)
 
 
 def status(code):
@@ -38,7 +50,7 @@ def whole_path():
 
 
 def tool_command(tool):
-    return [sys.executable, str(HERE / 'project.py'), tool]
+    return [sys.executable, str(SOURCE / 'commands.py'), tool]
 
 
 def run(argv, root, env=None):
