@@ -25,6 +25,7 @@ python project.py pack
 | --- | --- |
 | `docs/toolchain.md` | The commands, the options and what the tools do. |
 | `docs/settings.md` | What a project states. |
+| `docs/csharp.md` | The same for code of C#. |
 | `docs/cases.md` | How to write a case of the tests. |
 
 A project never changes my_toolchain, and holds no copy of a tool: `docs/settings.md`.

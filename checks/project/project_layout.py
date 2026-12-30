@@ -10,6 +10,8 @@ FLOWS      Needed as soon as the project has 1 workflow.
 TOOLS      The folders that only my_toolchain has.
 own        A readme for each part that the project releases apart.
 MADE       A file that a tool made. It is there only by mistake.
+misnamed   The files of C# and their folders in src are in PascalCase. An
+           engine gives such names to other folders of src too.
 unparsed   A case file that is no TOML tests nothing.
 """
 import re
@@ -20,7 +22,7 @@ from core.arguments import arguments
 from core.files import document, of_unreal, ours, own_places
 from core.folders import HERE
 from core.report import die, report
-from core.settings import config_of
+from core.settings import config_of, languages_of
 
 NEEDED = ('.gitattributes', '.gitignore', 'project.py', '.toolchain/project.toml', 'readme.md', 'license')
 FLOWS = ('ci', 'release', 'warm', 'pull_request')
@@ -30,6 +32,9 @@ ALLOWED = (r'cla\.md|license_exception|docs/.+|include/.+\.(?:h|hpp)|src/.+|tool
            r'|\.github/workflows/(?:cla|toolchain)\.yml|\.toolchain/config/.+\.toml')
 TOOLS = r'|toolchain\.toml|(?:guidelines|core|syntax|building|checks|testing)/.+'
 SNAKE = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9]+)*')
+PASCAL = re.compile(r'[A-Z][A-Za-z0-9]*')
+CSHARP = re.compile(r'[A-Z][A-Za-z0-9]*(?:\.razor)?\.(?:cs|razor|scss|config)')
+OF_CSHARP = ('.cs', '.razor', '.scss', '.config')
 DOTTED = ('.github', '.gitattributes', '.gitignore', '.toolchain')
 LOCAL = '.local.toml'
 PLACE = re.compile(r' \(at line (\d+), column \d+\)$')
@@ -45,11 +50,21 @@ def own(root, paths):
     return [*NEEDED, *readmes, *flows, *(AGREED if any(path in paths for path in AGREED) else ())]
 
 
+def misnamed(path, csharp):
+    *folders, last = path.split('/')
+    inner = folders[1:] if csharp and folders[:1] == ['src'] else []
+    if path.endswith(OF_CSHARP):
+        wrong = [name for name in inner if not PASCAL.fullmatch(name)] + [last] * (not CSHARP.fullmatch(last))
+        return ["%s: '%s' is not in PascalCase" % (path, name) for name in wrong]
+    return ["%s: '%s' is not in snake_case" % (path, name) for name in [*folders, last]
+            if name not in DOTTED and not SNAKE.fullmatch(name) and not (name in inner and PASCAL.fullmatch(name))]
+
+
 def faults(root, paths):
     needed = own(root, paths)
     allowed = re.compile('|'.join(map(re.escape, needed)) + '|' + ALLOWED + (TOOLS if root == HERE else ''))
     found = ['%s: the layout needs this file' % path for path in needed if path not in paths]
-    described, unreal = {}, of_unreal(paths)
+    described, unreal, csharp = {}, of_unreal(paths), 'csharp' in languages_of(config_of(root))
     for path in paths:
         if path.startswith('third_party/'):
             continue
@@ -59,8 +74,7 @@ def faults(root, paths):
             found.append('%s: a compiled or temporary file' % path)
         if path.endswith(LOCAL):
             found.append('%s: the settings of one machine: git must ignore this file' % path)
-        found += ["%s: '%s' is not in snake_case" % (path, name) for name in path.split('/')
-                  if name not in DOTTED and not SNAKE.fullmatch(name) and not path.startswith(unreal)]
+        found += misnamed(path, csharp) if not path.startswith(unreal) else []
         mirror = document(path)
         if mirror:
             described[mirror] = path

@@ -20,7 +20,8 @@ tables      Gives the table of the project, then the same table of each file
             of its key with. Such a file comes from a released package, so
             the names in it can never change. A file with no such table stops
             the run, since it would count nothing.
-zig_folder  Below the folder of the tools, and not of the project.
+pinned_folder
+            Below the folder of the tools, and not of the project.
 """
 import re
 import tomllib
@@ -33,12 +34,15 @@ LOCAL = '.local.toml'
 WORDS = 'words.local.toml'
 OWN = 'own'
 FREE = ('variables', 'debug', 'targets', 'kinds', 'tools', 'parts', 'module', 'compose', OWN)
+LANGUAGES = ('c', 'csharp')
 LISTS = ('artifact', 'modules', 'source')
-KEYS = {'project': ('name', 'license', 'notice', 'targets'),
+KEYS = {'project': ('name', 'license', 'notice', 'targets', 'languages'),
+        'csharp': ('references', 'usings', 'rules', 'framework', 'outside'),
         'check': ('layers', 'init', 'refuse', 'retired', 'tags', 'more', 'ignore'),
         'test': ('cases', 'timeout', 'copies', 'workers', 'memory_floor', 'thread_start', 'slow', 'uses', 'refusal',
                  'masks', 'tables', 'no_reason', 'no_inputs'),
-        'fail': ('calls', 'with'), 'leaks': ('memory', 'pairs', 'kinds', 'with'), 'branch_coverage': ('cuts',),
+        'fail': ('calls', 'with'), 'leaks': ('memory', 'pairs', 'kinds', 'with', 'disposables'),
+        'branch_coverage': ('cuts',),
         'package': ('include', 'link', 'proof'), 'ci': ('packages',), 'build': ('staged', 'job_memory')}
 EXCEPTION = re.compile(r'^[^#\n]*\bexception\b', re.M)
 
@@ -140,8 +144,14 @@ def tables(config, values, name):
     return found
 
 
-def zig_folder(zig):
-    return HERE / zig['folder'].format(version=zig['version'])
+def pinned_folder(pin):
+    return HERE / pin['folder'].format(version=pin['version'])
+
+
+def languages_of(config):
+    found = config.get('project', {}).get('languages', ['c'])
+    return found if found and isinstance(found, list) and set(found) <= set(LANGUAGES) \
+        else die('[project] languages is a list, and the languages are: ' + ' '.join(LANGUAGES))
 
 
 def project_name(config):

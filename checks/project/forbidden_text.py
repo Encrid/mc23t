@@ -93,7 +93,7 @@ def main():
     words = settings.get('check', {}).get('retired', {})
     worded = ours(root, ('.toolchain/',))
     names = refused_names(args, settings)
-    code = [path for path in paths if path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h'))]
+    code = [path for path in paths if path.startswith(('src/', 'include/')) and path.endswith(('.c', '.h', '.cs'))]
     found = sorted([(path, n, what) for path in paths
                     for n, what in faults(path, (root / path).read_bytes())]
                    + [(path, n, what) for path in worded

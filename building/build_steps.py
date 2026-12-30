@@ -93,7 +93,7 @@ def build_one(spec, paths_of_spec):
     joined = paths_of_spec[count:count + linked]
     mine.update(objects=object_paths(paths_of_spec[0], len(mine['sources'])) if count else [],
                  link=joined[:len(mine['link'])], archives=joined[len(mine['link']):],
-                output=paths_of_spec[-1],
+                linked=['-r:' + path for path in joined[:len(mine['link'])]], output=paths_of_spec[-1],
                 inputs=searched(folders))
     for step in kind[paths_of_spec[-2]]:
         do(known(step, 'step', held['kind_name']), mine, held['unstamped'])

@@ -29,7 +29,7 @@ BAR = '=' * 79
 SETTINGS = '''[project]
 name = "{name}"
 license = "{license}"
-notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: {license}"]
+{languages}notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: {license}"]
 targets = [{targets}]
 
 [test]
@@ -104,7 +104,41 @@ catches = "a program that does not start on this target"
 claims = {{ status = 0, line = ["{name}"] }}
 false = {{ run = ["{{python}}", "-c", "print()"] }}
 '''
-LANGUAGES = {'c': {'.toolchain/config/artifacts.toml': ARTIFACT, 'src/main.c': SOURCE, 'tests/cases/main.toml': CASE}}
+CSHARP_ARTIFACT = '''[[artifact]]
+name = "{name}"
+kind = "csharp_program"
+sources = ["src/*.cs"]
+'''
+CSHARP_SOURCE = '''// SPDX-FileCopyrightText: {year} {holder}
+//
+// SPDX-License-Identifier: {license}
+
+/*
+{bar}
+
+	Program writes the name of the project.
+
+{bar}
+*/
+
+using System;
+
+namespace {title};
+
+public static class Program
+{{
+	public static void Main()
+	{{
+		Console.WriteLine( "{name}" );
+	}}
+}}
+'''
+LANGUAGES = {
+    'c': {'.toolchain/config/artifacts.toml': ARTIFACT, 'src/main.c': SOURCE, 'tests/cases/main.toml': CASE},
+    'csharp': {'.toolchain/config/artifacts.toml': CSHARP_ARTIFACT, 'src/Program.cs': CSHARP_SOURCE,
+               'tests/cases/main.toml': CASE.replace('src/main.c', 'src/Program.cs').replace(
+                   '"{{out}}/{name}{{exe}}"', '"{{csharp_run}}", "{{out}}/{name}.dll"')},
+}
 
 
 def license_text(name):
@@ -130,6 +164,8 @@ def main():
     if args.folder.exists() and any(args.folder.iterdir()):
         die('%s holds files, and new makes a project only in an empty folder' % args.folder)
     values = {'name': named.group(1), 'repository': args.repository, 'holder': args.holder, 'license': args.license,
+              'title': named.group(1).title().replace('_', ''),
+              'languages': '' if args.language == 'c' else 'languages = ["%s"]\n' % args.language,
               'year': datetime.date.today().year, 'bar': BAR,
               'targets': ', '.join('"%s"' % one for one in config_of(HERE, True)['targets'])}
     texts = {name: text.format(**values) for name, text in {

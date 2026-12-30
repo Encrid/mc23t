@@ -150,8 +150,10 @@ def probed_of(args, config, values, phases):
     layers, kinds = resource_leaks.layers_of(config, values, phases) if args.leaks else (None, None)
     if args.leaks:
         counted = {'counting': [path for path, layer in layers.items() if layer[1]], 'kinds': kinds}
-    probes, gaps = branch_coverage.probed(config, values, args.part or [], args.group and affected_tests.group_filter(
-        config, Path(values['root']), args.group, left), layers)
+    claimed = args.group and affected_tests.group_filter(config, Path(values['root']), args.group, left)
+    probes, gaps, copies = branch_coverage.probed(config, values, args.part or [], claimed, layers, kinds or ())
+    if args.leaks:
+        counted['counting'] += copies
     if not args.unmeasured:
         unreached.measured_some(args.group or [], [*probes, *gaps], left)
     return dict(counted, probes=probes, gaps=gaps, left=left)

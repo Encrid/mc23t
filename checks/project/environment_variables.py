@@ -19,7 +19,8 @@ C_READS = re.compile(r'\b(?:secure_getenv|_?w?getenv(?:_s)?|_?w?dupenv_s|GetEnvi
                      r'|ExpandEnvironmentStrings[AW]?|_{0,2}w?environ)\b')
 PY_READS = re.compile(r'\b(?:getenvb?\b|environb?\s*(?:\.\s*(?:get|setdefault|pop)\b|\[[^\]]*\](?!\s*=(?!=))))'
                       r'|\bin\s+(?:os\.)?environb?\b')
-KINDS = {'.c': C_READS, '.h': C_READS, '.py': PY_READS}
+CSHARP_READS = re.compile(r'\b(?:GetEnvironmentVariables?|ExpandEnvironmentVariables)\b')
+KINDS = {'.c': C_READS, '.h': C_READS, '.py': PY_READS, '.cs': CSHARP_READS}
 
 
 def reads_of(path, text):

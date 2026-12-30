@@ -8,6 +8,7 @@ gets_probes     A file gets probes only if each group that tests it runs. Else
                 the report would blame the groups that run.
 headers_probed  A public header that no source includes gets its probes from
                 the tests that read it.
+csharp_probed   The rows and the copies of the files of C#. They have no layer.
 probed          Takes the layers of the leaks if 1 run shall count both.
                 2 builds can compile 1 file with different flags. The file then
                 gets the probes of both.
@@ -15,11 +16,12 @@ probed          Takes the layers of the leaks if 1 run shall count both.
 from pathlib import Path
 
 from building.syntax_tree_steps import EVERY, each
+from core.files import files
 from core.report import die
 from core.settings import part_of
-from testing import code_rewriter, failing_calls, fault_switches, unmeasured_files
+from testing import code_rewriter, csharp_rewriter, failing_calls, fault_switches, unmeasured_files
 from testing.branch_probes import walked
-from testing.branch_writer import written
+from testing.branch_writer import parts, written
 
 
 def gets_probes(config, path, named, claimed=None):
@@ -30,11 +32,11 @@ def gets_probes(config, path, named, claimed=None):
 
 
 def cut_files_of(config, root):
-    files = config.get('branch_coverage', {}).get('cuts', [])
-    for file in files:
+    cuts = config.get('branch_coverage', {}).get('cuts', [])
+    for file in cuts:
         if not (root / file).is_file():
             die('.toolchain/project.toml: [branch_coverage] cuts names no file: %s' % file)
-    return files
+    return cuts
 
 
 def gathered(found, probings, only=None):
@@ -56,7 +58,7 @@ def headers_probed(config, values, found, cut_files):
     return unmeasured_files.rows_of(config, values, missing.difference(*found.values()))
 
 
-def probed(config, values, named=(), claimed=None, layers=None):
+def probed(config, values, named=(), claimed=None, layers=None, kinds=()):
     calls, root, ships = failing_calls.failing_calls(config, values), Path(values['root']), []
     found, failing, cut_files = {'edits': {}, 'skips': {}, 'decided': {}}, {}, cut_files_of(config, root)
     trees = each(config, values, lambda top, path, tree: (walked(top, path, tree, cut_files),
@@ -73,9 +75,20 @@ def probed(config, values, named=(), claimed=None, layers=None):
                                        if gets_probes(config, path, named, claimed)} for tables in found.values()]
     probes, gaps = written(root, code_rewriter.new_tree(values, 'branches'), edits, skips,
                            failing if layers is None else layers, decided)
+    more, copies = csharp_probed(config, values, (calls, kinds, probes),
+                                 lambda path: gets_probes(config, path, named, claimed))
     for path, rows in probes.items():
         mark_cuts(rows, edits[path], left.get(path, {}))
-    return probes, {**gaps, **missing}
+    return {**probes, **more}, {**gaps, **missing}, copies
+
+
+def csharp_probed(config, values, given, claimed):
+    calls, kinds, probes = given
+    results = failing_calls.results_of_calls(calls)
+    measured = [path for path in files(Path(values['root']), ['src/**/*.cs']) if claimed(path)]
+    rows, paths = csharp_rewriter.copied_csharp(config, values, 'branches', results, measured, kinds)
+    csharp_rewriter.finished(config, values, 'branches', results, kinds, parts({**probes, **rows}))
+    return rows, paths
 
 
 def mark_cuts(rows, edits, left):

@@ -46,6 +46,7 @@ A value can be a list. As a whole item, `"{list}"` gives each of its items. As a
 | `name` | The name of the project, for the readme, `package.txt` and the zips. |
 | `license` | The SPDX name of the license, for example `AGPL-3.0-only`. |
 | `notice` | The lines that start each file of code. `<year>` and `<holder>` stand for the year of the first version and the holder of the rights. |
+| `languages` | Optional. `["c"]` is the default. For code of C#: `docs/csharp.md`. |
 | `targets` | The names of the targets. A build, a fetch and the workflows see only these. |
 
 ```toml
@@ -90,7 +91,7 @@ A source with patches and `top = "{target}"` needs `{target}` in `into` too. Els
 
 ## [kinds.\<kind\>]
 
-A kind gives the steps that make an artifact. my_toolchain has `program`, `library`, `archive` and `file`. A project can add its own.
+A kind gives the steps that make an artifact. my_toolchain has `program`, `library`, `archive` and `file`, and 2 kinds for C#. A project can add its own.
 
 | Key | Value |
 | --- | --- |

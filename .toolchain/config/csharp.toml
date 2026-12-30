@@ -1,0 +1,11 @@
+[[artifact]]
+name = "csharp_program"
+kind = "csharp_program"
+sources = ["syntax/csharp/*/*.cs"]
+link = ["{csc}/Microsoft.CodeAnalysis.dll", "{csc}/Microsoft.CodeAnalysis.CSharp.dll"]
+
+[[artifact]]
+name = "csharp_rows"
+kind = "csharp_program"
+test = true
+sources = ["tests/csharp_rows/Main.cs", "testing/runtime/csharp/Probe.cs"]

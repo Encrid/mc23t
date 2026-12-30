@@ -21,6 +21,7 @@ import shutil
 from pathlib import Path
 
 from building import fetch
+from building.dotnet_sdk import dotnet_values
 from building.project_parts import artifacts, check_parts, needed, parts_config
 from building.sanitizers import sanitizer
 from core.folders import HERE, cache_made, caches, local
@@ -67,6 +68,10 @@ def prepared(args, here=False):
     values = variables(config, args, target, zig)
     if getattr(args, 'sanitize', False):
         values['clang'] = sanitizer(config, home, target)
+    values.update(dotnet_values(config, values))
+    if values.get('libraries'):
+        folders = dict.fromkeys(os.path.dirname(one) for one in values['libraries'])
+        os.environ['C23_LIBRARIES'] = os.pathsep.join(folders)
     check_parts(config)
     values['paths'] = path_defines(config)
     return (parts_config(config, needed(config, args.part)) if args.part else config), values

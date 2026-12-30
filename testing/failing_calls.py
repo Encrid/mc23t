@@ -17,8 +17,9 @@ from pathlib import Path
 
 from building.syntax_tree_steps import each
 from core.report import die
-from core.settings import tables
-from testing import code_rewriter
+from core.settings import languages_of, tables
+from testing import code_rewriter, csharp_rewriter
+from testing.csharp_rewriter import is_csharp
 
 BUILT = {'malloc': 'nullptr', 'calloc': 'nullptr', 'realloc': 'nullptr', 'aligned_alloc': 'nullptr',
          'strdup': 'nullptr', 'strndup': 'nullptr', 'GetProcAddress': 'nullptr', 'dlsym': 'nullptr'}
@@ -197,7 +198,7 @@ EMPTY = ('    c23b_fturn(&c23b_fc_%(n)s, &c23b_fg_%(n)s);\n    c23b_fwait(&c23b_
 
 
 def failing_calls(config, values):
-    calls = dict(BUILT)
+    calls = {**(BUILT if 'c' in languages_of(config) else {}), **(csharp_rewriter.BUILT if is_csharp(config) else {})}
     for table in tables(config, values, 'fail'):
         for name, value in table.get('calls', {}).items():
             if name in calls:
@@ -213,6 +214,10 @@ def named_results(name, value):
                             for label, text in value.items()):
         die('[fail.calls] %s: each result has a name in lower case and a text of C' % name)
     return [('%s:%s' % (name, label), text) for label, text in value.items()]
+
+
+def results_of_calls(calls):
+    return {name: named_results(name, value) for name, value in calls.items()}
 
 
 def given_of(name, value):
@@ -300,3 +305,4 @@ def failed(config, values):
         text = (root / path).read_bytes()
         mine = layer(text, used, declared, calls, parts, Path(path).as_posix())
         (where / path).write_bytes(code_rewriter.layered(text, mine))
+    csharp_rewriter.copied_csharp(config, values, 'fail', results_of_calls(calls))

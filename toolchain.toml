@@ -21,6 +21,24 @@ keep = ["bin/clang", "bin/clang++", "bin/clang-[0-9]*", "bin/clang.exe", "bin/cl
 x86_64-linux-gnu = { file = "LLVM-23.1.7-Linux-X64.tar.xz", sha256 = "18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78" }
 x86_64-windows-gnu = { file = "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz", sha256 = "3e54d03209f260e806a303304766ce1c8451b931f846fbfb94938416c632eac0" }
 
+[dotnet]
+version = "11.0.101"
+folder = "build/dotnet/{version}"
+url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-{host}.{format}"
+
+[dotnet.archives]
+x86_64-windows-gnu = { host = "win-x64", format = "zip", sha512 = "990af75124d50732a6a9455cef83ed6bdccb47e46a0aec558cddebcc7767efb7e2d84e1464dbf14f9343d00fbbee24ab43d3a82be0752e0736103a6be73d788f" }
+x86_64-linux-gnu = { host = "linux-x64", format = "tar.gz", sha512 = "295c0ef8402bc44557afca3ec502aae5cff0fd3b0311e3aa617b15b04d5346bec039012c109fc27f116ab4db2b96f3af0846d72b38dfc5fd7d1aa2c0fc2d6c06" }
+aarch64-linux-gnu = { host = "linux-arm64", format = "tar.gz", sha512 = "cb8d2352cd729ecfdbf77df0f4fcd35304913bf4a6ad446c07a83b88190a51ec95a643372deca51e5d5ae24a7e539f347daefb7f8b3a20daf7c84d7d6847de7e" }
+aarch64-windows-gnu = { host = "win-arm64", format = "zip", sha512 = "96d4f5033fc831f31e65d4cf8440f420419a905b9e493c6deb474e9011b8a7a80ed67a171a655c1ab5529f62f700c870937938609ca1e8ca7c9fa44b0980e9d4" }
+
+[csharp_guidelines]
+version = "3.8.5"
+folder = "build/csharp_guidelines/{version}"
+file = "analyzers/dotnet/cs/CSharpGuidelinesAnalyzer.dll"
+url = "https://api.nuget.org/v3-flatcontainer/csharpguidelinesanalyzer/{version}/csharpguidelinesanalyzer.{version}.nupkg"
+sha256 = "dd59c2cf68be37dc50851f9bfd94aec46dccb6d3e2592ff18341a8c3e297c53f"
+
 [branches]
 work = "dev"
 release = "main"
@@ -46,7 +64,12 @@ debug_info = "-g0"
 jobs = 8
 undefined = ["-fsanitize=undefined", "-fno-sanitize=vptr", "-fno-sanitize=function", "-fsanitize-trap=undefined"]
 
+csharp = ["-nologo", "-utf8output", "-noconfig", "-nostdlib+", "-langversion:15.0", "-nullable:enable", "-warn:9999", "-warnaserror+", "-deterministic+"]
+csharp_optimize = ["-optimize+", "-debug-"]
+csharp_run = ["{dotnet}", "exec", "--runtimeconfig", "{toolchain}/testing/runtime/csharp/program.json"]
+
 [debug]
+csharp_optimize = ["-optimize-", "-debug:embedded", "-define:DEBUG", "-checked+"]
 optimize = ["-O0", "-g", "-fsanitize=undefined", "-fno-sanitize=vptr", "-fno-sanitize=function", "-fstack-protector-strong", "-fno-omit-frame-pointer"]
 strip = "-fno-strip"
 debug_info = "-g"
@@ -141,6 +164,20 @@ steps = [
     { run = ["{zig}", "build-lib", "-static", "-target", "{triple}", "-mcpu={cpu}", "{strip}", "-femit-bin={output}", "{objects}"] },
 ]
 
+[kinds.csharp_program]
+output = "{name}.dll"
+probed = ["-warnaserror-"]
+steps = [
+    { run = ["{dotnet}", "exec", "{csc}/csc.dll", "-target:exe", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{csharp_runtime}", "{sources}"] },
+]
+
+[kinds.csharp_library]
+output = "{name}.dll"
+probed = ["-warnaserror-"]
+steps = [
+    { run = ["{dotnet}", "exec", "{csc}/csc.dll", "-target:library", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{csharp_probe}", "{sources}"] },
+]
+
 [kinds.file]
 output = "{name}"
 steps = [
@@ -162,6 +199,111 @@ asserted = 10
 [style.python]
 columns = 120
 lines = 40
+
+[style.csharp]
+columns = 120
+row = 64
+asserted = 7
+constructs = [
+    "AccessorDeclaration", "AccessorList", "AliasQualifiedName", "AllowsConstraintClause", "Argument", "ArgumentList",
+    "ArrayCreationExpression", "ArrayRankSpecifier", "ArrayType", "ArrowExpressionClause", "AssignmentExpression",
+    "Attribute", "AttributeArgument", "AttributeArgumentList", "AttributeList", "AttributeTargetSpecifier",
+    "AwaitExpression", "BaseExpression", "BaseList", "BinaryExpression", "BinaryPattern", "Block",
+    "BracketedArgumentList", "BracketedParameterList", "BreakStatement", "CasePatternSwitchLabel", "CaseSwitchLabel",
+    "CastExpression", "CatchClause", "CatchDeclaration", "CatchFilterClause", "CheckedExpression", "CheckedStatement",
+    "ClassDeclaration", "ClassOrStructConstraint", "CollectionExpression", "CompilationUnit",
+    "ConditionalAccessExpression", "ConditionalExpression", "ConstantPattern", "ConstructorConstraint",
+    "ConstructorDeclaration", "ConstructorInitializer", "ContinueStatement", "ConversionOperatorMemberCref",
+    "CrefBracketedParameterList", "CrefParameter", "CrefParameterList", "DeclarationExpression", "DeclarationPattern",
+    "DefaultConstraint", "DefaultExpression", "DefaultSwitchLabel", "DiscardDesignation", "DiscardPattern",
+    "DocumentationCommentTrivia", "DoStatement", "ElementAccessExpression", "ElementBindingExpression", "ElseClause",
+    "EmptyStatement", "EnumDeclaration", "EnumMemberDeclaration", "EqualsValueClause", "ExplicitInterfaceSpecifier",
+    "ExpressionColon", "ExpressionElement", "ExpressionStatement", "ExtensionBlockDeclaration", "ExtensionMemberCref",
+    "FieldDeclaration", "FieldExpression", "FileScopedNamespaceDeclaration", "FinallyClause", "ForEachStatement",
+    "ForEachVariableStatement",
+    "ForStatement", "GenericName", "IdentifierName", "IfStatement", "ImplicitArrayCreationExpression",
+    "ImplicitElementAccess", "ImplicitObjectCreationExpression", "ImplicitStackAllocArrayCreationExpression",
+    "IndexerDeclaration", "IndexerMemberCref", "InitializerExpression", "InterpolatedStringExpression",
+    "InterpolatedStringText", "Interpolation", "InterpolationAlignmentClause", "InterpolationFormatClause",
+    "InvocationExpression", "IsPatternExpression", "ListPattern", "LiteralExpression", "LocalDeclarationStatement",
+    "MemberAccessExpression", "MemberBindingExpression", "MethodDeclaration", "NameColon", "NameEquals",
+    "NameMemberCref", "NullableType", "ObjectCreationExpression", "OmittedArraySizeExpression", "OmittedTypeArgument",
+    "OperatorDeclaration", "OperatorMemberCref", "Parameter", "ParameterList", "ParenthesizedExpression",
+    "ParenthesizedLambdaExpression", "ParenthesizedPattern", "ParenthesizedVariableDesignation",
+    "PositionalPatternClause", "PostfixUnaryExpression", "PredefinedType", "PrefixUnaryExpression",
+    "PrimaryConstructorBaseType", "PropertyDeclaration", "PropertyPatternClause", "QualifiedCref", "QualifiedName",
+    "RangeExpression", "RecordDeclaration", "RecursivePattern", "RefExpression", "RefStructConstraint", "RefType",
+    "RelationalPattern", "ReturnStatement", "ScopedType", "SimpleBaseType", "SimpleLambdaExpression",
+    "SingleVariableDesignation", "SizeOfExpression", "SlicePattern", "SpreadElement",
+    "StackAllocArrayCreationExpression", "StructDeclaration", "Subpattern", "SwitchExpression", "SwitchExpressionArm",
+    "SwitchSection", "SwitchStatement", "ThisExpression", "ThrowExpression", "ThrowStatement", "TryStatement",
+    "TupleElement", "TupleExpression", "TupleType", "TypeArgumentList", "TypeConstraint", "TypeCref",
+    "TypeOfExpression", "TypeParameter", "TypeParameterConstraintClause", "TypeParameterList", "TypePattern",
+    "UnaryPattern", "UsingDirective", "UsingStatement", "VariableDeclaration", "VariableDeclarator", "VarPattern",
+    "WhenClause", "WhileStatement", "WithElement", "WithExpression", "XmlCDataSection", "XmlComment",
+    "XmlCrefAttribute", "XmlElement", "XmlElementEndTag", "XmlElementStartTag", "XmlEmptyElement", "XmlName",
+    "XmlNameAttribute", "XmlPrefix", "XmlProcessingInstruction", "XmlText", "XmlTextAttribute",
+]
+
+[csharp_analyzers]
+on = [
+    "IDE0004", "IDE0005", "IDE0008", "IDE0010", "IDE0011", "IDE0017", "IDE0021", "IDE0022", "IDE0023", "IDE0024",
+    "IDE0025", "IDE0026", "IDE0027", "IDE0033", "IDE0034", "IDE0035", "IDE0036", "IDE0037", "IDE0040", "IDE0042",
+    "IDE0043", "IDE0044", "IDE0047", "IDE0048", "IDE0051", "IDE0052", "IDE0054", "IDE0058", "IDE0059", "IDE0060",
+    "IDE0062", "IDE0064", "IDE0065", "IDE0070", "IDE0071", "IDE0072", "IDE0075", "IDE0076", "IDE0077", "IDE0079",
+    "IDE0080", "IDE0082", "IDE0100", "IDE0110", "IDE0120", "IDE0121", "IDE0150", "IDE0170", "IDE0180", "IDE0200",
+    "IDE0220", "IDE0221", "IDE0230", "IDE0240", "IDE0241", "IDE0250", "IDE0251", "IDE0280", "IDE0320", "IDE0340",
+    "IDE0350", "IDE0360", "IDE0370", "IDE0380", "IDE0390", "IDE0391", "IDE1005", "IDE1006", "IDE2000", "IDE2001",
+    "IDE2002", "IDE2003", "IDE2004", "IDE2005", "IDE2006",
+]
+
+[csharp_analyzers.limits]
+"AV1500.max_statement_count" = 15
+"AV1561.max_parameter_count" = 3
+"AV1561.max_constructor_parameter_count" = 3
+
+[csharp_analyzers.off]
+AV1008 = "The rules of a game are static functions: D8."
+AV1130 = "A table gives its rows as a span: D5."
+AV1225 = "D15 and D16 refuse events and virtual members."
+AV1505 = "A project whose engine compiles it alone can have no namespace: AV1505."
+AV1562 = "csharp_style gives a narrower rule: ref is for a data struct."
+AV1564 = "The condition is the whole meaning of an assertion, and an enum of 2 names says no more."
+AV1568 = "The guide of the rules removed it."
+AV1580 = "The guide of the rules removed it."
+AV1738 = "The guide of the rules removed it."
+AV1755 = "The guide of the rules now asks for the opposite."
+AV2305 = "The block of a file describes it: L3."
+AV2310 = "csharp_style refuses each comment, also one that is outside of a function: L3."
+CA1002 = "A list is not a contract with other teams."
+CA1050 = "A project whose engine compiles it alone can have no namespace: AV1505."
+CA1051 = "A data struct is its public fields: D2."
+CA1062 = "The nullable types of the compiler check it: AV2202 and the setting Nullables."
+CA1303 = "All text is in US English: AV1701."
+CA1307 = "It asks for a comparison also where the culture has no effect. CA1310 finds the other cases."
+CA1515 = "A test program is a different assembly, so the types are public: AV1501."
+CA1724 = "It compares with namespaces that the code does not open."
+CA1815 = "No code compares 2 rows: D2."
+CA2007 = "No caller waits with a context of its own, and an engine can refuse ConfigureAwait."
+CA2225 = "A function beside each operator serves a language with no operators."
+IDE0005_gen = "It is the form of IDE0005 for generated code."
+IDE0007 = "Each type is written in full: AV1520."
+IDE0009 = "AV1251 refuses the word this."
+IDE0016 = "A throw in an expression hides an exit of the function."
+IDE0039 = "AV1150 refuses local functions."
+IDE0045 = "A person decides if a ternary is clear: AV1545."
+IDE0046 = "A person decides if a ternary is clear: AV1545."
+IDE0053 = "The form of a lambda is a choice of its length."
+IDE0055 = "dotnet format checks the layout: AV2400."
+IDE0061 = "AV1150 refuses local functions."
+IDE0073 = "The check license reads the legal notice."
+IDE0130 = "A project whose engine compiles it alone can have no namespace: AV1505."
+IDE0160 = "It is the opposite of N8."
+IDE0210 = "The code of a game has no main program."
+IDE0211 = "It is the opposite of IDE0210."
+IDE0290 = "An engine can refuse a parameter of a type as the start value of a property."
+IDE0330 = "D14 refuses a lock."
+IDE0410 = "S1 refuses labels."
 
 [simplified_english]
 tags = ["pseudo", "c", "cpp", "toml", "sh", "text", "mermaid", "csharp", "python"]

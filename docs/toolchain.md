@@ -102,6 +102,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `simplified_english`, `repeated_text`, `pseudo_code`, `file_headers` | The text of the documents and the headers. |
 | `forbidden_text`, `machine_paths`, `license` | What no file can hold, and what each file must hold. |
 | `style`, `atomics_and_extensions`, `call_graph`, `clang_tidy` | The C code. |
+| `csharp_style`, `csharp_analyzers`, `shader_comments` | The C# code: `docs/csharp.md`. |
 | `python_style` | The tools. |
 | `layers` | That no file uses a layer above it. |
 | `environment_variables`, `handwritten_tests` | The tests. |

@@ -22,7 +22,8 @@ from core.settings import config_of
 
 TEXTS = HERE / 'building' / 'licenses'
 C = (r'/\*\n', '**', r'\*/\n')
-MARKS = {'.c': C, '.h': C, '.py': ('', '#', '(?!#)'), '.zig': ('', '//', '(?!//)')}
+SLASHES = ('', '//', '(?!//)')
+MARKS = {'.c': C, '.h': C, '.py': ('', '#', '(?!#)'), '.zig': SLASHES, '.cs': SLASHES, '.shader': SLASHES}
 RESERVED = re.compile(r'All\s+rights\s+reserved', re.I)
 
 

@@ -12,6 +12,8 @@ leb             A number as an unsigned LEB128, the form of the numbers of
 copy_file       The owner can write the copy, so that a later build replaces
                 it. The execute bits stay.
 moved           The path of a file in a changed copy of the sources.
+csharp_runtime  The sources that each test program of C# gets. In a changed
+                copy each program gets them, and a probe of its own.
 made_source     A source that a command made before the build. An artifact of
                 the same build cannot make it.
 shadowed        A made header that a compile cannot reach, because a header
@@ -39,10 +41,12 @@ import stat
 from pathlib import Path
 
 from core.files import files
+from core.folders import HERE
 from core.report import die
 from core.variables import expand, expanded
 from syntax.c import included_files
 
+CSHARP_PROBE = HERE / 'testing' / 'runtime' / 'csharp' / 'Probe.cs'
 MARKS = {'source': '\x01source\x01', 'object': '\x01object\x01', 'deps': '\x01deps\x01'}
 INPUT = '\x01input\x01'
 
@@ -67,6 +71,10 @@ def copy_file(path, source):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     path.chmod(stat.S_IMODE(source.stat().st_mode) | stat.S_IWUSR)
+
+
+def csharp_runtime():
+    return [path.as_posix() for path in sorted(CSHARP_PROBE.parent.glob('*.cs')) if path != CSHARP_PROBE]
 
 
 def moved(path, tree):
@@ -118,6 +126,9 @@ def planned(config, values, artifact, tree=None):
     if tree:
         mine['tree'] = Path(tree).as_posix()
     mine['probed'] = expanded(kind.get('probed', []), mine) if tree else []
+    mine['linked'] = ['-r:' + path for path in mine['link']]
+    mine['csharp_probe'] = [(Path(tree) / CSHARP_PROBE.name).as_posix()] if tree else []
+    mine['csharp_runtime'] = (csharp_runtime() if tree or artifact.get('test') else []) + mine['csharp_probe']
     mine['flags'] = expanded(kind.get('flags', []) + artifact.get('flags', []), mine)
     flag = next((flag for flag in mine['flags'] if forced(flag)), None)
     if read(artifact, mine) and flag:

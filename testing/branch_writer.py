@@ -6,6 +6,7 @@
 The first line of the code keeps its number, so a message of the compiler names
 the correct line.
 
+parts    The branches of C# come after all those of C.
 inward   A macro can write a whole function. Each call of it is a function of
          its own, and __COUNTER__ tells them apart.
 """
@@ -116,7 +117,7 @@ def written(root, where, edits, skips, layers, decided):
 
 def parts(rows):
     found, size = {}, 0
-    for path in sorted(rows):
+    for path in sorted(rows, key=lambda path: (path.endswith('.cs'), path)):
         found[path] = (size, 2 * max(1, len(rows[path])))
         size += found[path][1]
     return found, size

@@ -54,7 +54,7 @@ Each type is one of these kinds. No other kind exists:
 
 A project can add the kinds that its engine needs, for example a component of an editor.
 
-Check: `csharp.style`.
+Check: `csharp_style`.
 
 ### D2 - The contents of a row
 
@@ -62,7 +62,7 @@ A row holds only public fields. Each field is a number, a set of names, or a str
 It holds no function, no property, no constructor, no text, no array and no object. No code compares 2 rows.
 
 Reason: a row with no reference is one block of memory. The collector does not read it, and a program can copy it as a block.
-Check: `csharp.style`.
+Check: `csharp_style`.
 
 This code obeys the rule:
 
@@ -90,7 +90,7 @@ public struct Decay
 A row has at most 64 bytes. Divide a larger row into 2 tables: the values that each frame reads, and the others.
 
 Reason: a block of memory of a usual processor has 64 bytes. In the table above, 10000 rows of 96 bytes take 1.20 ns each, and rows of 28 bytes take 0.64 ns.
-Check: `csharp.style` computes the size. A setting gives the limit.
+Check: `csharp_style` computes the size. A setting gives the limit.
 
 ### D4 - The table
 
@@ -161,7 +161,7 @@ A function takes 1 row as `ref` when it changes the row, and as `in` or as a val
 `ref` is allowed only for a row. `out` is allowed only in a function whose name starts with `Try`.
 
 Reason: a change of a copy is lost with no message. A copy out and back takes 2 times as long: 1.42 ns and 0.64 ns in the table above.
-Check: `csharp.style`.
+Check: `csharp_style`.
 
 This code obeys the rule:
 
@@ -186,7 +186,7 @@ Rules get each value as a parameter, also the time: they never read a clock, a s
 
 Reason: the result of a function depends only on what the reader sees in the call. Thus a test needs no scene.
 A static value also stays when the scene ends.
-Check: `csharp.style` finds a static value that can change. A person checks what the rules read.
+Check: `csharp_style` finds a static value that can change. A person checks what the rules read.
 
 ### D9 - The systems
 
@@ -198,7 +198,7 @@ A step of a system reads its data, calls the rules, and writes the result. The f
 
 Reason: an engine that calls its objects one by one has an order that no line of code tells.
 The schedule stops a system that touches what it did not state, and 2 systems in conflict with no order.
-Check: `csharp.style`, and the schedule when the program runs.
+Check: `csharp_style`, and the schedule when the program runs.
 
 ```csharp
 public sealed class DecaySystem
@@ -226,7 +226,7 @@ If the state has no data and changes often, use a set of names.
 
 Reason: the loop then reads only the objects that it must change, and has no condition. Two `bool` fields can also state 4 cases when only 3 exist.
 Source: the chapter Existential Processing of the book of Richard Fabian.
-Check: `csharp.style`.
+Check: `csharp_style`.
 
 ### D12 - The removal of rows
 
@@ -255,7 +255,7 @@ A function that such a function calls obeys the rule too. Take the memory at the
 Only a function whose name starts with `Make` or `Grow` takes memory. It runs when an object is new or when a table is full, and never for each object of each frame.
 
 Reason: the collector stops the game to free this memory.
-Check: `csharp.calls`. It does not see the memory that a library or a text takes.
+Check: `csharp_style`. It does not see the memory that a library or a text takes.
 
 ### D14 - The threads
 
@@ -263,7 +263,7 @@ The code runs on 1 thread. The framework can give 2 ways to other threads. The f
 Each use of them needs a measure, in the header of the file. Only the framework starts a thread.
 
 Reason: with 100 objects, threads were 15 times slower than 1 thread. They were faster from 10000 objects.
-Check: `csharp.style` finds the start of a thread.
+Check: `csharp_style` finds the start of a thread.
 
 ### D15 - The messages between systems
 
@@ -279,28 +279,30 @@ Check: S1.
 No member is `virtual` or `abstract`, and each class is `sealed`. A class can wrap a base of an engine, and has no such member of its own.
 
 Reason: a call then always names the code that runs. Different kinds of object are different tables.
-Check: `csharp.style`.
+Check: `csharp_style`.
 
 ### D17 - No recursion
 
 The rule is `code.md`, *Recursion and loops*.
-Check: `csharp.calls` finds recursion. A person checks the limit of each loop.
+Check: `csharp_style` finds recursion. A person checks the limit of each loop.
 
 ### D18 - The assertions
 
 A function with more than 7 statements has 1 assertion or more: a call of `Assert`. `code.md`, *Assertions*, tells what it examines.
-Check: `csharp.style`. A setting gives the limit.
+Check: `csharp_style`. A setting gives the limit.
 
 ### D19 - The layers
 
 The code is in layers, 1 folder each. A layer uses only itself and the layers below it, and has 1 concern.
 Code that serves 2 concerns is divided, and each part goes to its layer.
 The project names its layers in a table: the concern of each one, and what it never knows.
+
 Only 1 layer speaks with an engine or a library of the outside. It wraps it, and holds no word of the project.
+A type of the outside that holds only numbers is a value. Each layer can use it, for example a vector.
 
 Reason: a change of the engine then touches 1 folder, and a layer can be tested with no layer above it.
 Source: "Normally upper layers depend on lower layers, but not vice versa", by Jason Gregory: https://www.routledge.com/rsc/downloads/K15874_sample.pdf.
-Check: `csharp.style`.
+Check: `csharp_style` and `layers`.
 
 ## The language
 
@@ -324,7 +326,7 @@ These are not in the list:
 | `#if`, `#region`, `#pragma` and each other directive | The code that the reader sees is the code that runs. |
 | A statement outside a type | Each piece of code has an owner: D1. |
 
-Check: `csharp.style`.
+Check: `csharp_style`.
 
 ## The layout
 
@@ -337,12 +339,12 @@ Check: `csharp.style`.
 - A file ends each line with LF.
 
 Reason: it is the form of the games and templates of s&box, so code from there needs no change. LF is the form of all other files.
-Check: `dotnet format`, with `.editorconfig`, and `csharp.style` for the columns.
+Check: `dotnet format`, with the settings of the toolchain, and `csharp_style` for the columns.
 
 ### L2 - The legal notice
 
 `code.md`, *The legal notice*, gives its text and its form.
-Check: `csharp.header`.
+Check: `license`.
 
 ### L3 - The header of the file
 
@@ -364,11 +366,11 @@ Check: `csharp.header`.
 - The header is the only comment of a file: AV2310. That holds for a shader too.
 - A shader follows the same rule as a test: most of them need no header.
 
-Check: `csharp.header`, `documents.prose` and `documents.repeats`.
+Check: `file_headers`, `simplified_english` and `repeated_text`.
 
 ## C# 15
 
-The code uses the newer spellings of C# 15. Each older spelling is a fault, and `csharp.spelling` finds it.
+The code uses the newer spellings of C# 15. Each older spelling is a fault, and `csharp_analyzers` finds it.
 
 | Rule | Older spelling | Newer spelling |
 | --- | --- | --- |
@@ -483,7 +485,7 @@ The decisions `Changed` and `Rejected` give the reason.
 | AV1620 | Kept, person | A group tests the code that its key `code` names. |
 | AV1622 | Kept, person | A group of a system runs with its table and its rules. |
 | AV1701 | Kept, person | All names are in US English. |
-| AV1702 | Kept | IDE1006 checks the case. `csharp.style` refuses a constant in upper case only. |
+| AV1702 | Kept | IDE1006 checks the case. `csharp_style` refuses a constant in upper case only. |
 | AV1704 | Kept | AV1704 checks it. |
 | AV1705 | Changed | A private field of an object starts with `_`. A constant and a `static readonly` field are in PascalCase. |
 | AV1706 | Kept | AV1706 checks it. |
@@ -515,7 +517,7 @@ The decisions `Changed` and `Rejected` give the reason.
 | AV2305 | Changed | The header describes the file, and only the names that need it: L3. |
 | AV2306 | Kept, person | The header of the file is for the other developers. |
 | AV2308 | Kept, person | The header tells the purpose. |
-| AV2310 | Changed | No comment is in the code. `csharp.style` finds each one in C#, and `shaders.comments` in a shader. |
+| AV2310 | Changed | No comment is in the code. `csharp_style` finds each one in C#, and `shader_comments` in a shader. |
 | AV2316 | Changed | A reason that the code cannot show is a row of the header: L3. |
 | AV2318 | Kept | AV2318 checks it. |
 | AV2400 | Changed | L1 gives the layout. A line has at most 120 columns. |
@@ -526,7 +528,7 @@ The decisions `Changed` and `Rejected` give the reason.
 
 ## The other analyzers
 
-`csharp.analyze` also reports each rule `CA` of the .NET SDK, and the rules `IDE` that the settings of the toolchain name.
+`csharp_analyzers` also reports each rule `CA` of the .NET SDK, and the rules `IDE` that the settings of the toolchain name.
 The settings of the toolchain also name each rule that is off, with its reason. No rule is off in any other place, and no project adds one.
 
 ## Attribution

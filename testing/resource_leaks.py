@@ -20,7 +20,8 @@ from pathlib import Path
 from building.syntax_tree_steps import each
 from core.report import die, known
 from core.settings import tables
-from testing import code_rewriter, failing_calls
+from testing import code_rewriter, csharp_rewriter, failing_calls
+from testing.csharp_rewriter import DROPPED, is_csharp
 
 BUILT = {**dict.fromkeys(('malloc', 'calloc', 'aligned_alloc', 'strdup', 'strndup'), ('take', 'memory', 'result')),
          'realloc': ('move', 'memory', None), 'free': ('give', 'memory', '1')}
@@ -65,7 +66,7 @@ def counted_effects(config, values):
     for table in every:
         for kind, acts in table.get('kinds', {}).items():
             kinded(names, kind, acts)
-    return names, list(dict.fromkeys(['memory'] + [kind for table in every
+    return names, list(dict.fromkeys(['memory', *(DROPPED if is_csharp(config) else ())] + [kind for table in every
                                                    for kind in [*table.get('pairs', {}), *table.get('kinds', {})]]))
 
 
@@ -172,9 +173,11 @@ def counted(config, values, phases=None):
     for path, layer in layers.items():
         if layer[1]:
             (where / path).write_bytes(code_rewriter.layered((root / path).read_bytes(), layer))
+    more = csharp_rewriter.copied_csharp(config, values, 'leaks', failing_calls.results_of_calls(
+        failing_calls.failing_calls(config, values)), kinds=kinds)[1]
     if phases:
         phases.done('the rewrite')
-    return [path for path, layer in layers.items() if layer[1]], kinds
+    return [path for path, layer in layers.items() if layer[1]] + more, kinds
 
 
 def added(path, files, slots):

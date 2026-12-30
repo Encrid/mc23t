@@ -2,11 +2,12 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 """download gets an archive 1 time for all the worktrees of a checkout, and gives
-it only after a check of its sha256.
+it only after a check of its digest. The length of a digest tells if it is a
+sha256 or a sha512.
 
 archive_folder  The folder of the archives, in the main checkout. A project
                 inside a different repository keeps its own.
-shared_archive  A download that stopped goes on from its bytes. If the sha256
+shared_archive  A download that stopped goes on from its bytes. If the digest
                 is then wrong, it starts again from byte 0, 1 time, since the
                 old bytes can be the fault.
 mirrors_of      The mirrors of zig in a random order, so that no mirror gets
@@ -54,9 +55,9 @@ def shared_archive(url, digest, folder, fetch, mirrors=None):
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / 'lock', 'a+b') as lock:
         lock_file(lock)
-        if path.is_file() and digest_of(path) != digest:
+        if path.is_file() and digest_of(path, digest) != digest:
             path.unlink()
-            print('%s in the archives has a different sha256: downloading it again' % path.name, file=sys.stderr,
+            print('%s in the archives has a different digest: downloading it again' % path.name, file=sys.stderr,
                   flush=True)
         if mirrors and not path.is_file():
             any(mirrored(address, path, digest, fetch) for address in mirrors())
@@ -69,13 +70,13 @@ def shared_archive(url, digest, folder, fetch, mirrors=None):
                 if now == had:
                     die('%s stops at %d bytes: run fetch again' % (path.name, now))
                 continue
-            found = digest_of(part)
+            found = digest_of(part, digest)
             if found != digest:
                 part.unlink()
                 if kept:
                     kept = False
                     continue
-                die('%s is not what the maker publishes: its sha256 is %s' % (path.name, found))
+                die('%s is not what the maker publishes: its digest is %s' % (path.name, found))
             part.replace(path)
     return path
 
@@ -114,7 +115,7 @@ def mirrored(url, path, digest, fetch):
     if not mirror_gives(url, part, had, fetch):
         print('the mirror does not give %s' % path.name, file=sys.stderr, flush=True)
         return False
-    if digest_of(part) == digest:
+    if digest_of(part, digest) == digest:
         part.replace(path)
         return True
     part.unlink()
@@ -129,9 +130,9 @@ def mirror_gives(url, part, had, fetch):
         return False
 
 
-def digest_of(path):
+def digest_of(path, like):
     with open(path, 'rb') as f:
-        return hashlib.file_digest(f, 'sha256').hexdigest()
+        return hashlib.file_digest(f, 'sha512' if len(like) == 128 else 'sha256').hexdigest()
 
 
 def downloaded(url, part, had, timeout, rate=0, most=0):
