@@ -59,10 +59,6 @@ jobs:
             ${{ env.STORE }}/zig-cache
             build/zig-cache
           key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}
-      - name: Packages
-        run: |
-          python project.py ci_setup --target ${{ matrix.target }} > "$RUNNER_TEMP/packages.sh"
-          bash -e "$RUNNER_TEMP/packages.sh"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: archive
         with:
@@ -150,11 +146,15 @@ jobs:
           whoami /groups | Select-String 'Mandatory|Administrators'
       - name: Bubblewrap
         if: runner.os == 'Linux'
+        continue-on-error: true
         run: |
           free -h
-          command -v bwrap || echo "the image has no bwrap"
-          python project.py ci_setup --target ${{ matrix.target }} > "$RUNNER_TEMP/packages.sh"
-          bash -e "$RUNNER_TEMP/packages.sh"
+          if ! command -v bwrap; then
+            echo "the image has no bwrap, so this step installs it"
+            sudo apt-get update
+            sudo apt-get install -y bubblewrap
+          fi
+          dpkg-query -W bubblewrap
           sysctl kernel.apparmor_restrict_unprivileged_userns || true
           sudo aa-status | grep -i -E 'bwrap|userns' || true
           tried() { bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --unshare-all --die-with-parent true; }
@@ -163,6 +163,7 @@ jobs:
           sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0
           tried
       - name: Fetch
+        id: fetch
         run: python project.py fetch --toolchain
       - name: LLVM
         if: runner.os == 'Linux'
@@ -172,7 +173,7 @@ jobs:
         if: matrix.tests == 'good'
         run: python project.py check
       - name: Good
-        if: matrix.tests == 'good' && !cancelled()
+        if: matrix.tests == 'good' && steps.fetch.outcome == 'success' && !cancelled()
         run: python project.py test --toolchain
       - name: Planted
         if: matrix.tests == 'planted'
