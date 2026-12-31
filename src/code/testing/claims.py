@@ -124,6 +124,11 @@ def crash_of(run):
     return None
 
 
+def states_crash(use):
+    codes = [one.get('claims', {}).get('status') for one in (use, use.get('helper')) if one]
+    return any(isinstance(code, int) and crashed(code, '') for code in codes)
+
+
 def crashed_unstated(claim, code, said):
     return crashed(code, said) and claim.get('status') != code
 

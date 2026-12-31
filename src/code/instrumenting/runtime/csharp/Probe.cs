@@ -29,6 +29,12 @@
 	                   disposes itself in its constructor.
 	GetName            It takes memory.
 	IsNothing          A call that gives null or only zeros took nothing.
+	Load               A file with counts is there. .NET starts a library
+	                   before Host can listen, so Host reads Loaded then.
+	Hear               The code takes something, and nobody listens: the
+	                   program that loaded this library is not ours. So the
+	                   library says it itself, 1 time. It takes memory.
+	Open               As in LockedFile, which no library has. It takes memory.
 	TakeScope          A structure that lives only on the stack.
 
 ===============================================================================
@@ -36,6 +42,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Threading;
 
 namespace Toolchain;
 
@@ -54,6 +62,10 @@ internal static class Probe
 	public static readonly List<Action<Type, string, object?>> Lent = [];
 	public static readonly List<Action<Type>> Dropped = [];
 	public static readonly List<Action<long>> Finished = [];
+	public static readonly List<string> Loaded = [];
+
+	private static readonly string Into = Environment.GetEnvironmentVariable( "C23_LEAKS" ) ?? "";
+	private static int _told;
 
 	public static bool Hit( int at )
 	{
@@ -166,6 +178,7 @@ internal static class Probe
 
 	private static void AddTaken( string path, int kind, object? name )
 	{
+		Hear( path );
 		foreach ( Action<string, int, object?> one in Taken )
 		{
 			one( path, kind, name );
@@ -250,8 +263,46 @@ internal static class Probe
 		return value;
 	}
 
+	public static void Load( string path )
+	{
+		Loaded.Add( path );
+		Count( path, 0, 0 );
+	}
+
+	private static void Hear( string path )
+	{
+		if ( Counted.Count > 0 || Into.Length == 0 || Interlocked.Exchange( ref _told, 1 ) != 0 )
+		{
+			return;
+		}
+		using StreamWriter lines = new( Open() );
+
+		lines.Write( "unheard " );
+		lines.Write( path );
+		lines.Write( '\n' );
+	}
+
+	private static FileStream Open()
+	{
+		while ( true )
+		{
+			try
+			{
+				return new FileStream( Into, FileMode.Append, FileAccess.Write, FileShare.None );
+			}
+			catch ( IOException ) when ( File.Exists( Into ) )
+			{
+				Thread.Sleep( 1 );
+			}
+		}
+	}
+
 	public static void Count( string path, int kind, int step )
 	{
+		if ( step > 0 )
+		{
+			Hear( path );
+		}
 		foreach ( Action<string, int, int> one in Counted )
 		{
 			one( path, kind, step );

@@ -29,8 +29,10 @@ hold=<file>     Keeps the file open until the program ends.
 bind=<port>     Takes the port until the program ends.
 during=<place>  Works until go.txt is beside the place, and then a little more.
                 It leaves the times of its start and its end in the place.
-own=<file>      Makes the file, and stops if it is there. Then it waits a short
-                time for a second program that wants it too.
+own=<file>|<seconds>|<place>
+                Makes the file, and tells if it was there. It keeps the file
+                until 2 programs of the place did so, or until the seconds are
+                over. So a slow start of the second one changes nothing.
 seeds=<file>    Writes a digest for each seed of the file.
 beside=<count> <seconds> <place>
                 Waits until so many programs worked in the place at the same time.
@@ -48,7 +50,7 @@ import time
 from pathlib import Path
 
 PATIENCE = 10
-LONGEST, WORK, SECOND = 50, 0.3, 3
+LONGEST, WORK = 50, 0.3
 SPLIT, HELD, TURNS, SIGNALS = ' | ', [], [], ('interrupt', 'termination', 'hang-up')
 
 
@@ -145,16 +147,15 @@ def made(name):
     return True
 
 
-def owned(name):
-    mine, both = Path(name), Path(name + '.met')
-    if not made(mine):
-        both.touch()
-        return 'taken'
-    end = time.time() + SECOND
-    while time.time() < end and not both.is_file():
+def owned(given):
+    name, seconds, place = given.split('|')
+    mine, end = made(name), time.monotonic() + int(seconds)
+    Path(place, os.urandom(8).hex()).touch()
+    while time.monotonic() < end and len(list(Path(place).iterdir())) < 2:
         time.sleep(0.02)
-    mine.unlink()
-    return 'done'
+    if mine:
+        Path(name).unlink()
+    return 'done' if mine else 'taken'
 
 
 def digests(name):

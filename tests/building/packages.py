@@ -45,8 +45,6 @@ apart     The tool links the archive of the library. With no uses, a build of th
 OLD       The deliverable gets this time before the last pack, so a zip with the
           times of its files differs.
 """
-import hashlib
-import io
 import json
 import os
 import platform
@@ -54,7 +52,8 @@ import subprocess
 import zipfile
 
 from building.drawn_package import (
-    NOTE, TARGETS, draw_kit, folder_of, judges, notice, refused, shapes_of, this_target)
+    NOTE, TARGETS, draw_kit, folder_of, judges, notice, refused, shapes_of, summed, this_target,
+    written_zip)
 from projects.claims import claim, need_refusal, run_part
 from projects.put_files import put_copy, put_data, put_folder, put_text
 from projects.small_projects import Project
@@ -236,16 +235,6 @@ def noted(held, part, target, what):
           '%s: %s says %s with the mode %o' % (NOTED, what, said, mode))
 
 
-def written_zip(rows):
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, 'w') as packing:
-        for name, data, mode in rows:
-            member = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-            member.external_attr = mode << 16
-            packing.writestr(member, data, zipfile.ZIP_DEFLATED)
-    return out.getvalue()
-
-
 def same(path, held, wanted, program, what):
     files = {name: one.read_bytes() for name, one in wanted.items()}
     wanted = [(name, files.get(name, held[NOTE][0]), (1980, 1, 1, 0, 0, 0), 3, zipfile.ZIP_DEFLATED,
@@ -356,10 +345,6 @@ def joined(world, kit, root):
         claim(wanted and not differ, '%s: that of %s differs in %s' % (JOINED, part, ' '.join(differ)))
         differ = sorted(path for path in wanted if held[path] != wanted[path])
         claim(not differ, '%s: that of %s differs in %s' % (JOINED_MODE, part, ' '.join(differ)))
-
-
-def summed(data):
-    return data[:-2] + b'\x40\0' + hashlib.sha256(data[:-2]).hexdigest().encode()
 
 
 def wrong_zips(draw, data):

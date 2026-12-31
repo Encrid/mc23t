@@ -6,7 +6,8 @@ on and call it. drawn_calls makes programs of them.
 
 KINDS     What a step can be. Each has its line, the value that others hold, how
           they use it, and what it gives. An operator gets an object.
-USES      More lines that make Python call the same method.
+USES      More lines that make Python call the same method. A table has the key 1,
+          and each hash is 1. So Python also compares the 2 keys.
 TUPLES    Only the older versions of Python ask for a length here. No program has
           these lines and a method for the length.
 DARK      No reader can follow these lines, so it can only count them.
@@ -85,8 +86,9 @@ USES = {
     '__len__': ('not {e}', 'bool({e})', '0 if {e} else 1', 'list(map(len, [{e}]))'),
     '__bool__': ('bool({e})', '0 if {e} else 1', '{e} and 1', 'any([{e}])', 'all([{e}])', 'list(filter(None, [{e}]))',
                  '[one for one in [1] if {e}]'),
-    '__hash__': ('{{{e}: 1}}', '{{{e}}}', 'set([{e}])', 'dict([({e}, 1)])', 'dict.fromkeys([{e}])', '{{}}.get({e})',
-                 'set().add({e})'), '__int__': ("'%d' % {e}",), '__add__': ('operator.add({e}, 1)',),
+    '__hash__': ('{{1: 1, {e}: 1}}', '{{1, {e}}}', 'set([1, {e}])', 'dict([(1, 1), ({e}, 1)])',
+                 'dict.fromkeys([1, {e}])', '{{1: 1}}.get({e})', '{{1}}.add({e})'),
+    '__int__': ("'%d' % {e}",), '__add__': ('operator.add({e}, 1)',),
     '__radd__': ('sum([{e}])', 'Plain() + {e}'),
     '__eq__': ('{e} != 1', '{e} in [1]', '[1].count({e})', '1 == {e}', '[{e}] == [1]'),
     '__lt__': ('1 > {e}', 'max({e}, 1)', 'sorted([1, {e}])'),

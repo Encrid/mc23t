@@ -15,6 +15,8 @@ programs_of_package
              so its day of the release is too late to say it.
 own_paths    A user of the package gets no file of our folders, so a proof that
              reads one there proves nothing.
+tests_linked  An artifact with test = true goes into no package. So no artifact
+             that ships can link it, also if an old build has left its file.
 unused_of    An output that nothing starts or loads can break, and no run tells
              it. So demand hides no artifact: a full run makes each one.
 alone_of     The only artifact that compiles a file of src lets the checks read
@@ -69,6 +71,17 @@ def links_named(config, values):
     return bare + ['[package] link names %s, which is no file and no artifact' % path
                    for path in expanded(config.get('package', {}).get('link', []), values) if not path.startswith('-')
                    and Path(values['root'], path).resolve() not in made and not Path(values['root'], path).is_file()]
+
+
+def tests_linked(config, values):
+    rows = [(artifact, *output_of(config, values, artifact)) for artifact in artifacts(config)]
+    tests = {output.resolve(): artifact['name'] for artifact, _, output in rows if artifact.get('test')}
+    for artifact, mine, _ in rows:
+        paths = [path for key in ('link', 'archives') for path in expanded(artifact.get(key, []), mine)]
+        for name in [] if artifact.get('test') else [tests.get(Path(values['root'], path).resolve()) for path in paths]:
+            if name:
+                yield 'the artifact %s links %s, which is only for the tests: write test = true at both, or at none' % (
+                    artifact['name'], name)
 
 
 def programs_of_package(config, values):
@@ -137,6 +150,7 @@ def main():
     found = ['%s names %s, and no file of the project has that name' % (where, name)
              for where, names in paths for name in names if not files(root, [name])]
     found += headers_of_package(config, values) + links_named(config, values) + own_paths(config, values)
+    found += tests_linked(config, values)
     found += programs_of_package(config, values)
     found += unused_of(config, values, words)
     found += ['%s names %s, and no code of the project writes that name' % (where, name)

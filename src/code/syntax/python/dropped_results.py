@@ -54,8 +54,8 @@ METHODS = frozenset((
 SHARED = 'multiprocessing.managers', 'multiprocessing.Manager'
 VALUED = {
     'add': ('decimal', 'mailbox', 'pstats'), 'append': ('imaplib',), 'bind': ('inspect', 'tkinter'), 'clear': SHARED,
-    'close': (*SHARED, 'asyncio', 'compression', 'concurrent.interpreters', 'email', 'imaplib', 'os.popen',
-              'threading.serialize_iterator', 'types.coroutine', 'xml', 'xmlrpc'),
+    'close': (*SHARED, '_compression', 'asyncio', 'compression', 'concurrent.interpreters', 'email', 'imaplib',
+              'os.popen', 'threading.serialize_iterator', 'types.coroutine', 'xml', 'xmlrpc'),
     'extend': ('zipfile._path',), 'insert': ('tkinter',),
     'flush': ('bz2.BZ2Compressor', 'compression', 'lzma.LZMACompressor', 'mailbox', 'zipfile.LZMACompressor',
               'zlib.compressobj', 'zlib.decompressobj'),

@@ -17,7 +17,11 @@ LONG      The parts of the second place. Windows takes at most 260 letters in a
           path of an old program, so the place leaves room for the build.
 version   The files of my_toolchain in a new folder. A planted fault stands in
           the copy of the tools, so these files come from the copy if it has them.
-OWN       The checks that treat the tools as a different kind of project.
+OWN       The checks that treat the tools as a different kind of project, or that
+          read the files which the tools give to a test program. Each claim has
+          its own, so a run with a fault does not wait for the others.
+MEASURED  It builds everything, so 1 of 2 seeds is enough if no fault is there.
+renamed   The other version has different names for 2 files of its counting code.
 settings  One more of them asks GitHub, so a file gives the answers.
 """
 import json
@@ -35,9 +39,13 @@ from setup.server_settings import right_answers
 
 HERE = 'a command works in the folder of the project'
 THERE = 'a command works from another folder'
+COMPILED = 'the tools find what compiles each file of another version'
+STATED = 'the tools know the counting code of another version'
+ANALYZED = 'the runtime of another version is a part of a test program'
+MEASURED = 'the tools count their own code'
 OTHER, MOVED = 'the tools check another version of themselves', 'the tools stop if their own files moved'
 CLAIMS = (HERE, THERE, 'the folder of the start stays empty', 'the place of the project changes no output', OTHER,
-          MOVED, GIT)
+          MOVED, COMPILED, STATED, ANALYZED, MEASURED, GIT)
 FAULTS = {
     'a file is read from the folder of the start': (
         'core/settings.py', "toml_of(root / path, path)[0], 'file of cases'",
@@ -49,11 +57,25 @@ FAULTS = {
     'the tools know only their own folder': (
         'core/folders.py', 'return (Path(root) / DEFAULTS.relative_to(HERE)).is_file()',
         'return Path(root).resolve() == HERE', OTHER),
+    'only the counting code of the tools that run is counting code': (
+        'instrumenting/counting_code.py', 'Path(root).resolve() if holds_tools(root) else HERE', 'HERE', STATED),
+    'the tools that run name the counting code of each version': (
+        'instrumenting/counting_code.py', '(home / DEFAULTS.relative_to(HERE))', 'DEFAULTS', STATED),
+    'a library that is only for the tests goes to others': (
+        'checks/csharp/csharp_analyzers.py', "'module' if", "'library' if", ANALYZED),
+    'only the tools that run compile the runtime of C#': (
+        '../../.toolchain/config/csharp.toml', '["src/code/*/runtime/csharp/*.cs"]',
+        '["src/code/*/runtime/csharp/Probe.cs"]', COMPILED),
+    'the runtime of C# gets the probes of a copy a second time': (
+        '../../.toolchain/config/csharp.toml', 'kind = "csharp_runtime"', 'kind = "library"', MEASURED),
     'a pattern with no file is no fault': (
         'core/files.py', 'if HERE == Path(root).resolve() else []', 'if False else []', MOVED)}
+COUNTS = 'src/code/instrumenting/runtime/csharp/Probe.cs', 'src/code/instrumenting/runtime/c/area.c'
 COMMANDS = (('test',), ('pack',), ('check', '--only', 'stated_names', '--only', 'compiler_flags'))
 LONG = 'a place with a space', 'and a long name'
-OWN = [word for one in ('copied_tools', 'given_files', 'github_workflows') for word in ('--only', one)]
+OWN = {OTHER: ('copied_tools', 'given_files', 'github_workflows'), COMPILED: ('compiler_flags',),
+       STATED: ('tree_rules', 'csharp_style'), ANALYZED: ('csharp_analyzers',)}
+OWNS = *OWN, MOVED, MEASURED
 
 
 def version(world, name):
@@ -68,6 +90,15 @@ def version(world, name):
     return place
 
 
+def renamed(root, old, word):
+    for path in root.glob('**/*.toml'):
+        text = path.read_text(encoding='utf-8')
+        if old.name in text:
+            put_text(path, text.replace(old.name, word + old.suffix))
+    os.rename(old, old.with_name(word + old.suffix))
+    need_git(root, 'add', '-A')
+
+
 def settings(draw, world, root):
     branches = tomllib.loads((root / 'src' / 'code' / 'toolchain.toml').read_text(encoding='utf-8'))['branches']
     answers = world.place / 'answers.json'
@@ -77,10 +108,19 @@ def settings(draw, world, root):
 
 def own_place(draw, world):
     root = version(world, draw.word())
-    if world.aimed != MOVED:
-        for said in (world.run(root, 'check', *OWN), settings(draw, world, root)):
-            claim(said.status == 0, '%s: it ends with %d: %s' % (OTHER, said.status, said.text[-2000:]))
-    if world.aimed != OTHER:
+    for path, word in zip(COUNTS, (draw.word().title().replace('_', ''), draw.word())):
+        renamed(root, root / path, word)
+    if world.aimed == MEASURED or not world.aimed and int(draw.seed) % 2:
+        said = world.run(root, 'test', '--build', '--branches', '--leaks')
+        claim(said.status == 0, '%s: it ends with %d: %s' % (MEASURED, said.status, said.text[-2000:]))
+    for name, checks in OWN.items():
+        if world.aimed in ('', name):
+            said = world.run(root, 'check', *(word for one in checks for word in ('--only', one)))
+            claim(said.status == 0, '%s: it ends with %d: %s' % (name, said.status, said.text[-2000:]))
+    if world.aimed in ('', OTHER):
+        said = settings(draw, world, root)
+        claim(said.status == 0, '%s: it ends with %d: %s' % (OTHER, said.status, said.text[-2000:]))
+    if world.aimed in ('', MOVED):
         os.rename(root / 'tests' / 'cases', root / 'tests' / draw.word())
         said = Tools(world.tools.store, root, world.tools.told).run(root, 'case_files')
         claim(said.status != 0 and 'names no file of the toolchain' in said.text, '%s: it ends with %d: %s' % (
@@ -88,9 +128,9 @@ def own_place(draw, world):
 
 
 def holds(draw, world):
-    if world.aimed in ('', OTHER, MOVED):
+    if world.aimed in ('', *OWNS):
         own_place(draw.inner('own'), world)
-    return '' if world.aimed in (OTHER, MOVED) else any_project(draw, world)
+    return '' if world.aimed in OWNS else any_project(draw, world)
 
 
 def any_project(draw, world):

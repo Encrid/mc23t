@@ -12,6 +12,8 @@ that is. CI runs it on each of the 4.
 
 TARGETS  The endings, and what the head of a file says, as the systems define
          them. They come from no setting of the tools, which can be wrong.
+shown    A run with a planted fault starts with a target that shows it, and ends
+         there. In another order it would build for targets that say nothing.
 FREE     A program of C# and a shader hold no code of a processor, so only the
          first bytes tell what they are.
 kinds_of  Each kind that the settings of the tools have. A kind that the rule
@@ -30,25 +32,32 @@ copied_cache
          The folder o of the cache of zig has what zig compiled for each
          project, so the C runtimes. The rule gives 1 target a processor that
          no other run has, so the first cache has no runtime for it. The cache
-         is a copy, so no other rule gets this runtime from here. The fault of
+         is a copy, so no other rule gets this runtime from here. The seeds
+         share the store of this copy, so 1 of them waits. The fault of
          --debug changes the processor of this machine in place of it. It is on
          Linux only, since that runtime takes minutes for Windows.
+new_objects
+         The runtime of 1 build with --debug takes minutes on 1 processor. The
+         first new file of it breaks the claim, so the rule stops the build
+         there.
 head_of  An archive has a head for each member. The first one with code counts.
 """
 import dataclasses
 import hashlib
 import os
 import platform
+import time
 import tomllib
 import zipfile
 
-from core.own_writes import linked_folder
+from core.own_writes import cleared
+from fetching.unpack import one_run
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.put_files import put_folder, put_text
+from projects.rule import need_zero
 from projects.small_projects import draw_project
 from projects.toml_text import toml_text
-from projects.tools import SHARED, Tools
 
 HEAD, OWN = 'each output is for its target', 'an artifact with a target of its own is for that target'
 NAMED = 'each %s has the name that its target needs'
@@ -57,7 +66,7 @@ FETCHED = 'fetch gets the source of the target that it names'
 LONG = 'a command with more words than Windows takes builds its output'
 MADE = 'after fetch --toolchain, no build for a target compiles a C runtime'
 DEBUG = 'after fetch --toolchain, no build --debug for this machine compiles a C runtime'
-STORES = {'archives': ('archives',)}
+STORES = {'archives': ('archives',), 'own_cache': ('zig-cache',)}
 CLAIMS = (FETCHED, HEAD, OWN, *(NAMED % one for one in ('program', 'library', 'archive')), FORM, JUDGED, LONG, MADE,
           DEBUG)
 WINDOWS = platform.system() == 'Windows'
@@ -112,7 +121,8 @@ SHARP = '''public static class {name}
 	public const int Number = {number};
 }}
 '''
-MOST = 32767
+MOST, PAUSE = 32767, 0.1
+PROCESSORS = {'AMD64': 'x86_64', 'ARM64': 'aarch64'}
 ARM = 'generic', ('cortex_a53', 'cortex_a72', 'cortex_a76', 'neoverse_n1', 'neoverse_v1')
 AMD = 'x86_64', ('x86_64_v2', 'x86_64_v3', 'haswell', 'skylake', 'znver2')
 PROCESSOR = 'cpu = "%s"\nexe = ""'
@@ -254,23 +264,41 @@ def linked_project(draw):
             {'artifact': [{'name': name, 'kind': 'library', 'sources': [path]}]}))))
 
 
+def new_objects(world, root, folder, words):
+    before = {*os.listdir(folder)}
+    running, new = world.tools.begin(root, 'build', *words), set()
+    while not new and running.poll() is None:
+        time.sleep(PAUSE)
+        new = {*os.listdir(folder)} - before
+    if new and running.poll() is None:
+        world.tools.over(running)
+    else:
+        need_zero(world.tools.end(running), ('build', *words))
+        new = {*os.listdir(folder)} - before
+    return [(one, *os.listdir(folder / one)) for one in new]
+
+
 def no_new_runtime(draw, world):
-    root, store = world.folder('linked', linked_project(draw)), world.place / 'store'
+    root = world.folder('linked', linked_project(draw))
     old, others = AMD if world.aimed == DEBUG and platform.machine() == 'x86_64' else ARM
     changed = world.own_tools().changed('toolchain.toml', PROCESSOR % old, PROCESSOR % draw.pick(others))
-    copied_cache(changed.store / 'zig-cache', store / 'zig-cache')
-    for one in SHARED:
-        linked_folder(changed.store / one, store / one)
-    world.tools = Tools(store, changed.home, changed.told)
+    real, world.tools = changed.store / 'zig-cache', changed.with_store('own_cache')
+    store = world.tools.store
+    cleared(store / 'zig-cache')
+    copied_cache(real, store / 'zig-cache')
     world.need_good(world.folder('bare'), 'fetch', '--toolchain')
-    before = {*os.listdir(store / 'zig-cache' / 'o')}
     for name, *words in [*((MADE, '--target', one) for one in draw.order(TARGETS)), (DEBUG, '--debug')]:
         if world.aimed not in ('', name):
             continue
-        world.need_good(root, 'build', *words)
-        new = [(one, *os.listdir(store / 'zig-cache' / 'o' / one))
-               for one in {*os.listdir(store / 'zig-cache' / 'o')} - before]
+        new = new_objects(world, root, store / 'zig-cache' / 'o', words)
         claim(not new, '%s: build %s made %s' % (name, ' '.join(words), sorted(new)[:9]))
+
+
+def shown(aimed, target, own):
+    here = target.startswith(PROCESSORS.get(platform.machine(), platform.machine()))
+    system = platform.system().lower() in target
+    return {FETCHED: not (here and system), HEAD: target == 'aarch64-linux-gnu', NAMED % 'program': not system,
+            NAMED % 'library': target == 'aarch64-windows-gnu', OWN: target != own}.get(aimed, True)
 
 
 def judged_outputs(draw, world):
@@ -281,7 +309,8 @@ def judged_outputs(draw, world):
              for one in project.programs if LANGUAGES[one.language].built]
     root, answers, judged = world.folder('project', project), [], set()
     place = packed_sources(draw.inner('sources'), root)
-    for target in draw.order(TARGETS):
+    own = next(row['target'] for row in rows if 'target' in row)
+    for target in sorted(draw.order(TARGETS), key=lambda one: not shown(world.aimed, one, own)):
         answers += wrong_fetched(world, root, place, target)
         claim(not answers, *answers)
         said = world.run(root, 'build', '--target', target)
@@ -303,7 +332,10 @@ def judged_outputs(draw, world):
 
 
 def holds(draw, world):
+    tools = world.tools
     built = () if world.aimed in (MADE, DEBUG) else judged_outputs(draw, world)
+    world.tools = tools
     if world.aimed in ('', MADE, DEBUG):
-        no_new_runtime(draw.inner('runtimes'), world)
+        with one_run(world.tools.with_store('own_cache').store / 'zig-cache'):
+            no_new_runtime(draw.inner('runtimes'), world)
     return repr(built)

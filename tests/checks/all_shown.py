@@ -21,6 +21,10 @@ LEFT     Some checks build a header first, and hold the build folder for that.
          run of the fault ends after PATIENCE seconds.
 chosen   A run with a planted fault asks only what its claim needs: the checks
          that show the plants and FEW more, or 1 run in place of 2.
+NEEDED   The check that shows a claim: commit_messages reads nothing here, and
+         stated_names looks for the header of the build. BUILDER is a check that
+         makes this header. It runs alone between the 2 runs that must be equal,
+         so the first one is always before the build.
 """
 import re
 
@@ -58,6 +62,7 @@ FAULTS = {
     'a check keeps the build folder': ('checks/check_server.py', '        folders_left()\n', '', LEFT)}
 CLAIMS = READ, COUNTS, SHOWN, ORDER, SAME, OVER, LEFT
 MOST, FEW = 3, 5
+NEEDED, BUILDER = {READ: 'commit_messages', SAME: 'stated_names'}, 'code_in_trees'
 LONG = ' '.join(['The program adds a number to a sum'] + ['and to a sum'] * 8) + '.'
 ENDER = '''
 
@@ -92,15 +97,16 @@ def wrong_parts(parts, programs):
     wrong = ['%s: not %s: %s' % (READ, tool, text)
              for tool, text in parts.items() if not WAYS.search(text)]
     for language in {program.language for program in programs}:
-        tool = TABLES[language]['checks'][0]
+        tool = next(iter(TABLES[language]['checks']))
         count = COUNT.search(parts.get(tool, ''))
         wrong += [] if count else ['%s: not %s for %s' % (COUNTS, tool, language)]
     return wrong
 
 
 def chosen(draw, world, names, plants):
-    needed = [tool for tool, *_ in plants]
-    return dict.fromkeys(needed + draw.order(names)[:FEW]) if world.aimed in (SHOWN, ORDER, OVER) else ()
+    needed = [tool for tool, *_ in plants] + [NEEDED[one] for one in NEEDED if one == world.aimed]
+    more = draw.order(names)[:0 if world.aimed == SAME else FEW]
+    return dict.fromkeys(needed + more) if world.aimed in (SHOWN, ORDER, OVER, *NEEDED) else ()
 
 
 def run(world, tools, root, only=()):
@@ -133,8 +139,8 @@ def holds(draw, world):
     only = chosen(draw.inner('only'), world, names, plants)
     if world.aimed == OVER:
         return ended_early(draw, world, root, names, only)
-    said = [TIME.sub('', run(world, world.tools, root, only).text)
-            for _ in range(2 if world.aimed in ('', ORDER, SAME) else 1)]
+    runs = {'': [only] * 2, ORDER: [only] * 2, SAME: [only, (BUILDER,), only]}.get(world.aimed, [only])
+    said = [TIME.sub('', run(world, world.tools, root, one).text) for one in runs]
     parts = [parts_of(text, checks) for text in said]
     claim(list(parts[0]) == list(parts[-1]) and (not only or list(parts[0])[-len(only):] == list(only)),
           '%s: %s and %s' % (ORDER, list(parts[0]), list(parts[-1])))

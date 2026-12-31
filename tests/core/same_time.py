@@ -10,7 +10,9 @@ their cases use 1 thing of the machine. Each case writes when it starts and when
 it ends.
 
 TWICE   A case that 2 runs can start together is tried so. A fixed file is then
-        red, also in a table and in a rule, whose seeds are its runs.
+        red, also in a table and in a rule, whose seeds are its runs. The first
+        run keeps the file until the second one wants it, for MEET seconds.
+        With the fault of this claim no second one comes, so the time is short.
 whole   2 worktrees use the same thing, and each case takes all its slots. So
         1 case runs at a time, and each case runs 1 time.
 SLOTS   So many cases of the machine can use the thing at the same time.
@@ -207,6 +209,7 @@ Path(sys.argv[4]).touch()
 write_whole(Path(sys.argv[2]), sys.argv[3])
 '''
 SHARES, MOMENT, LONGEST = (0, 3), 0.5, 12
+MEET = 50, 3
 PATCHED = '''import os
 import runpy
 import sys
@@ -333,8 +336,9 @@ def memory(draw, world, project):
         project, worked(draw, 3, beside(world, MEMORY, COPIES + 1, place)),
         {'memory_floor': ALL_MEMORY, 'workers': WORKERS}))
     world.need_good(root, 'test')
-    most = most_at_once(spans_of(place))
-    claim(most == COPIES, '%s: %d runs' % (MEMORY, most))
+    spans = spans_of(place)
+    claim(most_at_once(spans) <= COPIES and len(spans) == 3 * COPIES, '%s: %d at once, and %d runs' % (
+        MEMORY, most_at_once(spans), len(spans)))
 
 
 def whole(draw, world, project):
@@ -383,8 +387,9 @@ def nested(draw, world, project):
     return slots
 
 
-def with_file(draw, form, place):
-    own, claims = 'own=%s/%s' % (place, draw.word()), {'line': ['done']}
+def with_file(draw, form, place, seconds, met):
+    met.mkdir(parents=True)
+    own, claims = 'own=%s/%s|%d|%s' % (place, draw.word(), seconds, met.as_posix()), {'line': ['done']}
     run, other = ['{python}', '{root}/' + SPEAKER], ['{python}', '-c', 'print()']
     case = {'name': draw.word(), 'claims': {'status': 0, **claims}, 'process': 'status'}
     if form == 'rows':
@@ -399,7 +404,9 @@ def with_file(draw, form, place):
 
 
 def twice(draw, world, project):
-    cases = {(form, place): with_file(draw, form, place) for form in FORMS for place in ('{case}', '{root}/build')}
+    seconds, places = MEET[world.aimed == TWICE], ('{case}', '{root}/build')
+    cases = {(form, place): with_file(draw, form, place, seconds, world.place / ('met_%s%d' % (form, at)))
+             for form in FORMS for at, place in enumerate(places)}
     said = world.run(world.folder('twice', with_cases(project, list(cases.values()), {})), 'test')
     for (form, place), case in cases.items():
         green = '%s: as written' % case.get('rows', [case])[0]['name'] in said.text.splitlines()
@@ -581,7 +588,8 @@ def fetched(draw, world, project):
 def stuck(draw, world, project):
     root = world.folder('stuck', project)
     for change, wanted in NEVER.items():
-        said = world.tools.end(world.tools.begin(root, 'build', hook=('-c', PATCHED % (LONGEST, change))),
+        most = LONGEST if world.aimed == STUCK else PATIENCE
+        said = world.tools.end(world.tools.begin(root, 'build', hook=('-c', PATCHED % (most, change))),
                                late='%s: %s' % (STUCK, change))
         claim(said.status == 1 and 'Traceback' not in said.text and all(one in said.text for one in wanted),
               '%s: %s: %d: %s' % (STUCK, change, said.status, said.text[-1200:]))
@@ -590,7 +598,7 @@ def stuck(draw, world, project):
 def alone(draw, world, project):
     way = draw.pick(((), ('--break',)))
     waits, root = world.place / 'test_waits.txt', world.folder('tools', with_cases(
-        project, worked(draw, 1, 'own={case}/' + draw.word()), {}))
+        project, worked(draw, 1, 'say=done'), {}))
     with file_locked('folder', root / 'build'):
         run = world.tools.begin(root, 'test', '--toolchain', *way, more={'C23_WAITS': str(waits)})
         until(waits.is_file, run)

@@ -24,7 +24,10 @@ floats    A processor with a joined instruction gives other bits for 1 of these
 targets   A list with no target, 2 times the same one or an unknown one is refused.
           So is a target that the project does not list.
 unstarted A system with no memory starts no thread, and then Python waits. LATE does
-          the same for the thread of 1 name. The run must end and name it.
+          the same for the thread of 1 name. The run must end and name it. No
+          real time passes: the limit of that thread is over at once, if it has
+          the seconds of the settings. So a slow start of another thread is no
+          fault here.
 unfed     SHUT closes the input of a program before the tool writes it. That error
           is of no kind that the tool expects, and the run must end with it.
 STORES    fetch keeps the drawn archives in a store of the rules.
@@ -46,6 +49,7 @@ from projects.put_files import put_data, put_text
 from projects.rule import GOOD
 from projects.small_projects import HERE, draw_project, files_of
 from projects.toml_text import toml_text
+from projects.tools import LIMIT
 
 SETTINGS, ARTIFACTS = '.toolchain/project.toml', '.toolchain/config/artifacts.toml'
 WORDS, UNKNOWN = 'the page names each command', 'a word that is no command names the commands'
@@ -303,37 +307,61 @@ def targets(draw, world):
               '%s: not %s with %s: %d: %s' % (TARGETS, listed, given, end.status, end.text[-900:]))
 
 
-LATE = '''import os, runpy, sys, threading, time
-real, sys.argv = threading.Thread._bootstrap, sys.argv[1:]
+HOOK = '''import os, runpy, sys, threading, time
+real, sys.argv = threading.Thread.start, sys.argv[1:]
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
 
 
-def late(thread):
+def begun(thread):
     if getattr(thread._target, '__name__', '') == '%s':
-        time.sleep(20)
+        changed(thread)
     real(thread)
 
 
-threading.Thread._bootstrap = late
-sys.path.insert(0, os.path.dirname(sys.argv[0]))
+%s
+threading.Thread.start = begun
 runpy.run_path(sys.argv[0], run_name='__main__')
 '''
-SHUT = LATE.replace('        time.sleep(20)\n', "        thread._args[0]['proc'].stdin.close()\n") % 'fed'
+LATE = '''from core.time_limits import Limit, WATCH
+own, made = threading.local(), Limit.__init__
+
+
+def noted(limit, seconds, stop):
+    made(limit, seconds, stop)
+    own.limit = limit
+
+
+def changed(thread):
+    if own.limit.seconds == %d:
+        with WATCH.gate:
+            own.limit.end = time.monotonic()
+            WATCH.gate.notify()
+        time.sleep(%d)
+
+
+Limit.__init__ = noted
+'''
+SHUT = '''def changed(thread):
+    thread._args[0]['proc'].stdin.close()
+'''
 THREADS = {'fed': 'the input of a command', '_worker': 'a worker'}
 
 
 def unstarted(draw, world):
     project = draw_project(draw, languages=('python',))
-    settings = files_of(project)[SETTINGS] + 'thread_start = 1\n'
+    seconds = LIMIT + draw.below(LIMIT)
+    settings = files_of(project)[SETTINGS] + 'thread_start = %d\n' % seconds
     root = world.folder('unstarted', project.changed(more=((SETTINGS, settings),)))
     for name, what in THREADS.items():
-        said = world.run(root, 'test', hook=('-c', LATE % name))
-        claim(said.status == 1 and 'the thread of %s did not start in 1 seconds' % what in said.text,
+        said = world.run(root, 'test', hook=('-c', HOOK % (name, LATE % (seconds, LIMIT))))
+        claim(said.status == 1 and 'the thread of %s did not start in %d seconds' % (what, seconds) in said.text,
               '%s: not %s: %d: %s' % (STARTED, name, said.status, said.text[-1500:]))
 
 
 def unfed(draw, world):
     root = world.folder('unfed', draw_project(draw, languages=('python',)))
-    said = world.tools.end(world.tools.begin(root, 'test', hook=('-c', SHUT)), 60, FED)
+    said = world.tools.end(world.tools.begin(root, 'test', hook=('-c', HOOK % ('fed', SHUT))),
+                           LIMIT // 5 if world.aimed == FED else LIMIT, FED)
     claim(said.status == 1 and 'write to closed file' in said.text, '%s: %d: %s' % (
         FED, said.status, said.text[-1500:]))
 

@@ -12,7 +12,11 @@ MEMBERS  What a class can have. Each has its line, the call through `self`, the
          gives. `{s}` is the object, and `{c}` a class.
 ALWAYS   Each object of Python has these, also if no class of ours has one.
 BASES    How the line of a class names a base.
-THEIRS   A method of a class of Python that stands above one of ours.
+PYTHON   Classes of Python that can stand among the bases. 1 has a method of a
+         name that ours have too, and 1 stands above another.
+GONE     The reader does not get its file. So it is a class that Python lacks on
+         a different system, and a program with it is unsure.
+THEIRS   A method of 1 of the classes of PYTHON.
 UNSURE   A base that can be 2 classes. Python takes the first one, and a reader
          must allow both.
 is_good  Python finds the member for each object that can come to this line.
@@ -22,6 +26,7 @@ SHAPES   The bases of each class, by number. In `shared`, 2 or 3 classes share 1
          gives the base of the next class, so a reader needs a turn for each one.
          All of them ask only for what is above.
 """
+import queue
 import string
 
 MEMBERS = {
@@ -40,6 +45,15 @@ BASES = {
     'answer': ('def same{k}(kind):\n    return kind\n', 'same{k}({c})'), 'table': ('KINDS{k} = [{c}]', 'KINDS{k}[0]')}
 NAMING = ('isinstance({s}, {c})', 'issubclass({c}, ({c}, int))', '{s} is {c}', 'kind: {c} = 1',
           'try:\n    pass\nexcept {c}:\n    pass')
+PYTHON = {'string.Formatter': string.Formatter, 'queue.Queue': queue.Queue, 'queue.LifoQueue': queue.LifoQueue,
+          'gone.Row': type('Row', (string.Formatter,), {})}
+GONE = '''import string
+
+
+class Row(string.Formatter):
+    def __init__(self):
+        super().__init__()
+'''
 THEIRS = "super().format('a')", "{s}.format('a')"
 UNSURE = 'Some{k} = {c} if done else {d}', 'Some{k}'
 WAYS = 'self', 'super', 'super of', 'class', 'other', 'pair', 'naming', 'theirs'
@@ -57,7 +71,7 @@ class Kin:
     def __init__(self, draw, name, unsure, shape=''):
         self.draw, self.name, self.unsure, self.shape = draw, name, unsure, shape
         self.circle, self.hidden, self.ways = False, False, []
-        self.kinds, self.bases, self.owned, self.theirs = {}, {}, {}, {}
+        self.kinds, self.bases, self.owned = {}, {}, {}
         members = [*dict.fromkeys([*(ALWAYS if shape == 'many' else ()), *draw.order(MEMBERS)])][:3]
         rows = draw.pick(SHAPES[shape]) if shape else [None] * (3 + draw.below(4))
         self.cut = draw.below(len(rows)) if shape != 'long' and draw.happens() else len(rows)
@@ -67,7 +81,7 @@ class Kin:
                 'Kind_%d' % one for one in row))
             self.owned[kind] = [one for one in members if draw.happens()] or members[:1]
         first, last = name + '_a', name + '_b'
-        top = 'import string\n\nfrom limit import done'
+        top = 'import queue\nimport string\n\nimport gone\nfrom limit import done'
         self.parts = {first: [top], last: ['%s\nimport %s' % (top, first)]}
         for kind in self.kinds:
             self.parts[self.file_of(kind)].append('\n\n'.join([self.head_of(kind)] + [
@@ -75,12 +89,15 @@ class Kin:
                     moved(GIVE.format(k=int(kind[5:]) + 1))] * (shape == 'long' and kind != [*self.kinds][-1])))
 
     def drawn_class(self, name, bases):
-        self.theirs[name] = [string.Formatter] if self.draw.happens(4) else []
+        every, bases = {**PYTHON, **self.kinds}, [*bases]
+        theirs = self.draw.order(PYTHON if self.unsure else [*PYTHON][:-1])
+        for one in theirs[:1 + self.draw.below(2)] if self.draw.happens(3) else ():
+            bases.insert(self.draw.below(len(bases) + 1), one)
         while name not in self.kinds:
             try:
-                self.kinds[name] = type(name, (*(self.kinds[one] for one in bases), *self.theirs[name]), {})
+                self.kinds[name] = type(name, tuple(every[one] for one in bases), {})
             except TypeError:
-                bases, self.theirs[name] = bases if self.theirs[name] else bases[1:], []
+                bases.remove(next((one for one in bases if one in PYTHON), bases[0]))
         self.bases[name] = bases
 
     def file_of(self, kind):
@@ -92,6 +109,9 @@ class Kin:
     def head_of(self, kind):
         above, words = [], []
         for number, base in enumerate(self.bases[kind]):
+            if base in PYTHON:
+                words.append(base)
+                continue
             way, key = self.draw.pick(BASES), '%s_%d' % (kind[5:], number)
             line, word = UNSURE if self.unsure and (self.shape or self.draw.happens()) else BASES[way]
             if self.shape == 'long' and base != 'Kind_0':
@@ -100,7 +120,6 @@ class Kin:
             above += [line.format(c=self.told(kind, base), d=self.told(kind, other), k=key)] if line else []
             words.append(word.format(c=self.told(kind, base), k=key))
             self.ways.append(way)
-        words += ['string.Formatter'] if self.theirs[kind] else []
         return '\n\n'.join([*above, 'class %s%s:' % (kind, '(%s)' % ', '.join(words) if words else '')])
 
     def method_of(self, kind, member, members):

@@ -519,6 +519,9 @@ constructs = [
     "XmlNameAttribute", "XmlPrefix", "XmlProcessingInstruction", "XmlText", "XmlTextAttribute",
 ]
 
+[counting_code]
+files = ["area.c", "area.h"]
+
 [csharp_analyzers]
 on = [
     "IDE0004", "IDE0005", "IDE0008", "IDE0010", "IDE0011", "IDE0017", "IDE0021", "IDE0022", "IDE0023", "IDE0024",

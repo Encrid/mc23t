@@ -6,12 +6,17 @@
 The rule gives a project 4 libraries as archives: 1 for C#, 1 for Slang, 1 for C
 or C++, and 1 that is ours. It draws the files that use them, and the files that
 use those files. The check must give each library with more than 1 folder, with
-its users, and no other. In the first project of a seed all users of a library are in 1 folder.
+its users, and no other. In the first project of a seed all users of a library
+are in 1 folder. That project shows no fault about a second folder, so a run with
+such a fault leaves it out.
 
 ours      A library with the name of our own maker is ours. Each folder can use
           it, so it is in more than 1.
 users     The files that name the library. In C and C++, a file that includes
           such a file has the library too.
+close     The users of 1 language stand only in the 2 folders of the pair. These
+          are 2 levels in 1 folder, which is no level. A user in another folder
+          would hide a check that takes them for 1 place.
 passed_on In C and C++, only 1 file names the library, and a file of another
           folder includes that file.
 compiled  C# reads a library in its compiled form, so the rule builds it first.
@@ -35,8 +40,9 @@ from projects.toml_text import toml_text
 
 SPREAD, ALSO = 'a library in more than 1 folder is not named', 'the check names a library that is in 1 folder'
 REFUSED, USERS = 'fetch refuses a good project', 'the check gives other users'
+CLOSE = 'a library in 2 levels of 1 folder is not named'
 RED, GREEN = 'the check of a good project is red', 'the check of a wrong project is green'
-CLAIMS = (*(SPREAD + ' of ' + one for one in ('C or C++', 'C#', 'Slang')), ALSO, REFUSED, USERS, RED, GREEN)
+CLAIMS = (*(SPREAD + ' of ' + one for one in ('C or C++', 'C#', 'Slang')), CLOSE, ALSO, REFUSED, USERS, RED, GREEN)
 FAULTS = {
     'the table of C# has a wrong form': (
         'core/settings.py', "('each', TEXTS) if table in own", 'dict.fromkeys(own[table], TEXTS) if table in own',
@@ -47,8 +53,7 @@ FAULTS = {
     'our own library counts as one of others': (
         'checks/project/outside_libraries.py', 'if of_others(args.root, file, holders):', 'if True:', ALSO),
     '2 folders of src are 1 place': (
-        'checks/project/outside_libraries.py', '(not levels or place_of(levels, folder))', 'True',
-        SPREAD + ' of Slang'),
+        'checks/project/outside_libraries.py', '(not levels or place_of(levels, folder))', 'True', CLOSE),
     'a header does not pass a library on': (
         'building/c/file_uses.py', 'in includes.includers(root, paths, ()).items():', 'in ():',
         SPREAD + ' of C or C++'),
@@ -152,13 +157,14 @@ def project_of(folders, libraries, archives, uses, fresh):
 
 
 def drawn_users(draw, folders, languages, inside):
-    libraries = {}
+    libraries, close = {}, draw.pick(('csharp', 'slang'))
     for at, language in enumerate(languages):
         mine = [path for path, row in folders.files.items() if row[0] == language]
         home = folders.files[draw.pick(mine)][1]
         near = [path for path in mine if folders.files[path][1] == home]
         pair = [next(path for path in mine if folders.files[path][1] == one) for one in folders.pair]
-        users = near[:1] if inside else list(dict.fromkeys(pair + draw.some(mine)[:draw.below(3)]))
+        more = [] if language == close else draw.some(mine)[:draw.below(3)]
+        users = near[:1] if inside else list(dict.fromkeys(pair + more))
         libraries[at] = language, users
     return libraries
 
@@ -177,6 +183,8 @@ def judged(folders, libraries, uses, said):
     wanted = spread(folders, libraries, uses)
     rows = ['%s of %s: %s: %d %s' % (SPREAD, SPOKEN[libraries[name][0]], name, said.status, said.text[-900:])
             for name in wanted if name not in told]
+    rows += ['%s: %s' % (CLOSE, name) for name, users in wanted.items()
+             if name not in told and {folders.files[path][1] for path in users} == set(folders.pair)]
     claim(not rows, *rows)
     claim(set(told) <= set(wanted), '%s: %s' % (ALSO, sorted(set(told) - set(wanted))))
     for name, users in wanted.items():
@@ -193,7 +201,7 @@ def holds(draw, world):
     names, owned, archives, answers = [draw.word() for _ in languages], [False, False, False, True], {}, []
     for name, language, ours in zip(names, languages, owned):
         archives[name] = packed(library_of(world, language, name, ours))
-    for inside in (True, False):
+    for inside in (False,) if world.aimed.startswith((SPREAD, CLOSE, ALSO)) else (True, False):
         libraries = {names[at]: (language, owned[at], users) for at, (language, users) in drawn_users(
             draw, folders, languages, inside).items()}
         uses = {path: [] for path in folders.files} if inside else folders.drawn(draw, False)

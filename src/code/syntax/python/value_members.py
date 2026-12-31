@@ -12,6 +12,10 @@ unclear     The methods that Python calls on an object that no line shows.
 members_of  The first class in the order that has the name gives it. The order
             is that of the class of the object. So SELF has 1 for each class
             below, and `super()` goes through what stands after its own class.
+beyond      `Owner.run(x)` can come to a method of Python that calls `super()`.
+            The search then goes on in the order of the class of x.
+first_in    A class of Python that has the name ends the search, and None says
+            so. If its method calls `super()`, the search goes on.
 attributes  Python calls the function of a property when a line reads it.
 is_foreign  A class that has 1 of Python above it can have more than we see.
             Each object has what `object` of Python has.
@@ -23,7 +27,8 @@ import ast
 import builtins
 
 from syntax.python.class_orders import after
-from syntax.python.scopes import FUNCTIONS, decorated, has_method, is_class, is_generator, is_there
+from syntax.python.scopes import (
+    FUNCTIONS, PYTHON, decorated, ends_at, goes_on, has_method, is_class, is_generator, is_there)
 from syntax.python.value_flow import (
     BOUND, FUNCTION, GIVEN, LIBRARY, MADE, MODULE, NONE, NOTHING, OBJECT, OURS, SELF, SUPER, THEIRS, UNKNOWN,
     Flow)
@@ -123,12 +128,13 @@ class Members(Flow):
         return self.looks[value[:2]]
 
     def is_foreign(self, value):
-        orders = self.orders_of((SELF, value[1]) if value[0] == SUPER else value)
-        return any(self.got(self.foreign, one) for one in {one for order in orders for one in order})
+        every = {one for order in self.orders_of(value) for one in order}
+        return any(one[0] == PYTHON or self.got(self.foreign, one) for one in every)
 
     def first_in(self, order, name, seen):
-        first = next((one for one in order if name in self.scopes[one].names), None)
-        found = {(first, name)} if first else set()
+        first = next((one for one in order if (
+            ends_at(one[1], name) if one[0] == PYTHON else name in self.scopes[one].names)), None)
+        found = {None if first[0] == PYTHON else (first, name)} if first else set()
         return found.union((one, name) for kind, one in self.got(self.fields, name) if kind in seen and one in order)
 
     def members_of(self, value, *names, fields=False):
@@ -137,11 +143,18 @@ class Members(Flow):
             places = next(filter(None, (self.first_in(order, name, seen) for name in names)), set())
             found |= places
             lacks = lacks or not places
+        if value[0] == OURS:
+            found = found.union(*(self.first_in(order, name, seen) for name in names for order in self.beyond(
+                value, name)))
         return found, lacks
 
+    def beyond(self, value, name):
+        passed = [one for order in self.orders_of(value) for one in order if one[0] == PYTHON and goes_on(one[1], name)]
+        return {after(order, one) for one in passed for order in self.orders_of((SELF, value[1])) if one in order}
+
     def functions_of(self, value, *names):
-        return {one[1] for place in self.members_of(value, *names)[0] for one in self.got(self.places, place)
-                if one[0] == FUNCTION}
+        return {one[1] for place in self.members_of(value, *names)[0] - {None}
+                for one in self.got(self.places, place) if one[0] == FUNCTION}
 
     def field_put(self, value, name, values):
         self.note(self.fields, name, {value[:2]})
@@ -165,6 +178,7 @@ class Members(Flow):
         found, asked = set(), set()
         for one in self.seen(self.got(self.places, place), scope):
             node = self.inner[one[1]].node if one[0] == FUNCTION else None
+            asked |= self.functions_of(one, '__get__') if one[0] == OBJECT else NOTHING
             if node is None or one[2] or value[0] == OURS and not decorated(node, 'classmethod'):
                 found.add(one)
             elif decorated(node, 'property', 'cached_property'):
@@ -183,12 +197,13 @@ class Members(Flow):
                 places, lacks = self.members_of(value, name, fields=True)
                 lacks = lacks and (self.last or name not in self.stated)
                 self.unsure.add(self.at)
-                for held, getters in (self.held_by(place, value, scope) for place in places):
+                for held, getters in (self.held_by(place, value, scope) for place in places - {None}):
                     found |= held
                     asked |= getters
                 asked |= self.methods([value], '__getattribute__')
                 asked |= self.methods([value], '__getattr__') if lacks else set()
-                found |= {THEIRS} if lacks and (hasattr(object, name) or self.is_foreign(value)) else set()
+                theirs = None in places or lacks and (hasattr(object, name) or self.is_foreign(value))
+                found |= {THEIRS} if theirs else set()
             elif value[0] == LIBRARY:
                 whole = '%s.%s' % (value[1], name)
                 path = self.dotted[scope.key[0]].get(whole)
@@ -216,7 +231,7 @@ class Members(Flow):
             elif value[0] in (OBJECT, SELF):
                 each = self.methods([value], '__iter__', '__getitem__')
                 found |= NOTHING.union(*map(self.gives, each)) \
-                    if each else {value}
+                    if each else {value} if self.is_foreign(value) else NOTHING
         return found
 
     def elements_at(self, values, at, count=None):
@@ -240,6 +255,7 @@ class Members(Flow):
                 place = self.place_of(self.renamed.get(one, one.id), scope)
                 self.add(self.places, place, given if place[0] == scope.key else self.seen(given, None))
             elif isinstance(one, (ast.Tuple, ast.List)):
+                self.note(self.hidden, one, self.each_of(self.seen(given, None)))
                 fixed = not any(isinstance(inner, ast.Starred) for inner in one.elts)
                 left += [(inner, self.elements_at(given, at, len(one.elts)) if fixed else self.elements(given))
                          for at, inner in enumerate(one.elts)]
@@ -252,6 +268,7 @@ class Members(Flow):
                 whole = self.read(one.value)
                 self.filled_with(whole, given)
                 self.note(self.hidden, one, self.methods(whole, '__setitem__'))
+                self.put_in(one, whole, given)
 
     def field_set(self, target, values):
         for one in self.read(target.value):

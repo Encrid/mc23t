@@ -10,8 +10,13 @@ come from our code. Then the reader gets the same files.
 
 RUNNER   Runs the programs. Its profile function sees each call of Python. A
          frame that is open with the same code means a circle.
-READER   Gives the circles and the calls that no line explains, with the time.
-LONGEST  The seconds that 1 program can take the reader. MOST is for all of them.
+READER   Gives the circles and the calls that no line explains.
+LONGEST  The seconds of the processor that 1 program can take the reader. MOST
+         only ends a run that hangs. It shows no claim about time, so it is far
+         more than a slow machine needs for all of them.
+watch    The reader notes the program that it begins. If that one has had its
+         seconds of the processor, the reader names it and ends. So a fault with
+         no end needs no wait, and a slow PC breaks no claim.
 judged   Each function that ran again stands in a circle of P8. If the program
          hides a call, it is enough that a call of the circle is counted. A
          function that only calls what it gets is none of the steps: the one
@@ -20,17 +25,30 @@ visit    drawn_classes gives classes. Each method runs with an object of each
          class below its own, so Python shows each call that can be.
 compared These calls are the ones that the reader gives, and no other one. If a
          base is unsure, the reader can give more.
+FEWER    A run with a fault draws only 1 part of so many. The kept programs find
+         the known faults, and the good form looks for a new one with all of them.
+         A fault of FIRST is found with no line of an object that is unsure.
 SAME     The reader gets the files 2 times, and Python orders its sets in 2 ways.
+Kept     A program of true_circles.toml. It has the form of a drawn one.
+OWN      A file of the project has the name of a module of Python. If it runs,
+         `ran` shows it.
+TABLES   The names in the tables of the reader. drawn_asks gives each one a call,
+         and the class with all methods must hear from each one.
 crowd    1 program of each seed has so many tables and values at 1 place that the
          reader joins them.
 """
 import collections
 import json
+import re
 import subprocess
 import sys
+import tomllib
+from pathlib import Path
 
+from checks.drawn_asks import Asks
 from checks.drawn_calls import Program
-from checks.drawn_classes import Kin
+from checks.drawn_classes import GONE, Kin
+from checks.drawn_gaps import NEW, Gaps, function_lines, method_lines, node_lines, operator_lines
 from projects.claims import Broken, claim
 from projects.put_files import put_text
 from testing.test_process import environment
@@ -42,14 +60,18 @@ JOINED, SLOW = 'the reader joins what is too much for 1 place', 'the reader ends
 FIRST = 'a call of a method goes to the one that Python takes'
 SAME = 'the reader gives the same answer in each run'
 SHOWN = 'a call that the lines show is not counted'
-CLAIMS = NAMED, LOST, WRONG, JOINED, SLOW, FIRST, SAME, SHOWN
-FLOW, HELD, MEMBERS, USES, ASKED, ORDERS = ('syntax/python/%s.py' % name for name in (
-    'value_flow', 'held_values', 'value_members', 'function_calls', 'asked_methods', 'class_orders'))
+OWN, HEARD = 'the reader runs no file of the project', 'each name in the tables of the reader calls a method'
+ENDS = 'almost each drawn call ends'
+EVERY = 'a function of Python that no table has can call each method of an object'
+CLAIMS = NAMED, LOST, WRONG, JOINED, SLOW, FIRST, SAME, SHOWN, OWN, HEARD, EVERY, ENDS
+FLOW, HELD, MEMBERS, USES, ASKED, ORDERS, SCOPES, POSSIBLE = ('syntax/python/%s.py' % name for name in (
+    'value_flow', 'held_values', 'value_members', 'function_calls', 'asked_methods', 'class_orders',
+    'scopes', 'possible_calls'))
 FAULTS = {
     'a method that Python calls on an object with no class is not counted': (
         MEMBERS, '                self.note(self.unclear, self.at, names)\n', '                pass\n', LOST),
     'the values of an iterator are not followed, only counted': (
-        HELD, '            self.fill(node, self.elements(first))\n', '', NAMED),
+        HELD, 'self.fill(node, self.elements(first) if len(node.args) < 2 else {UNKNOWN})', 'pass', NAMED),
     'a table that a line fills holds nothing more': (
         MEMBERS, '                self.filled_with(whole, given)\n', '', NAMED),
     'nobody follows what an operator calls': (
@@ -65,11 +87,54 @@ FAULTS = {
     'a step runs again for what it only reads': (
         FLOW, 'for key in self.changed:', 'for key in self.asked | self.changed:', SLOW),
     'the bases of a class have the order of a set': (
-        HELD, '[{one[1] for one in self.read(base) if one[0] == OURS} - {key} for base in node.bases]',
-        '[{one[1]} for one in self.read(*node.bases) if one[0] == OURS and one[1] != key]', SAME),
+        HELD, '[self.classes_in(base) - {key} for base in node.bases]',
+        '[{one} for one in set().union(*map(self.classes_in, node.bases)) - {key}]', SAME),
     'a base goes to its end before the next one': (
         ORDERS, 'one = in_order([*(order for _, order in way), tuple(dict.fromkeys(base for base, _ in way))])',
         'one = tuple(dict.fromkeys(above for _, order in way for above in order))', FIRST),
+    'a class of Python has no place in the order': (
+        HELD, '*(python_order(one[1])[:1] for', '*(NOTHING for', FIRST),
+    'the order of a class that Python lacks counts as known': (
+        ORDERS, 'if count <= MOST and is_certain(every):', 'if count <= MOST:', FIRST),
+    'nobody follows a function beside a None in partial': (
+        HELD, 'OURS) for one in first - {NONE}):', 'OURS) for one in first):', NAMED),
+    'a base that no line shows is not counted': (
+        USES, 'if UNKNOWN in self.graph.read(base) and not', 'if False and not', LOST),
+    'bytes loops before it asks for a number': (
+        ASKED, "'bytes': ('__bytes__', '__index__',", "'bytes': ('__bytes__',", NAMED),
+    'the other side of != has only __eq__': (
+        HELD, 'if names[-1] in EQUAL else', 'if names == EQUAL else', FIRST),
+    'a table never compares 2 keys': (ASKED, 'if self.can_have(one, self.methods({one}, *HASH))}', 'if False}', FIRST),
+    'pow asks only its first argument': (
+        ASKED, 'if name in PAIRED:', "if name in PAIRED and name != 'pow':", FIRST),
+    'join asks for no length': (ASKED, "if name == 'join':", 'if False:', NAMED),
+    'an object with no iterator is asked for its length': (
+        ASKED, 'if long and self.can_have(one, each) else', 'if long else', WRONG),
+    'a table has a function that calls no method': (
+        ASKED, "'abs': ('__abs__',)", "'abs': ('__abs__',), 'vars': ('__abs__',)", HEARD),
+    'a function with no row calls nothing': (
+        POSSIBLE, 'self.note(self.guesses, node, self.magic_of(every))', 'pass', EVERY),
+    'a view has the class of its table': (
+        HELD, 'VIEWS.get(name, kind), node)', 'kind, node)', NAMED),
+    'a dict calls what it gets with a name': (
+        POSSIBLE, ' and not (kept and one.arg)', '', WRONG),
+    'a call through a class stops at a class of Python': (
+        MEMBERS, 'if value[0] == OURS:\n            found = found', 'if False:\n            found = found', NAMED),
+    'an object with no __contains__ compares nothing': (
+        HELD, '                found |= self.searched(last, first)\n', '', NAMED),
+    'a new kind of node calls nothing': (
+        POSSIBLE, 'if kind._fields and kind not in NEUTRAL}', 'if False}', EVERY),
+    'Python calls only the names with 2 lines before and after': (FLOW, ' or name in SHARED))', '))', EVERY),
+    'a row tells of each argument': (
+        POSSIBLE, 'node.args[has_row(name):]', 'node.args[9 * has_row(name):]', NAMED),
+    'an argument never has its default': (
+        HELD, 'for name, one in lasts if name not in given]', 'for name, one in lasts if False]', NAMED),
+    'a set looks for an object and not for what it gives': (
+        HELD, 'self.given_in([*filter(None, keys)])', 'self.read(*keys)', WRONG),
+    'a file of the project runs if it has the name of a module': (
+        SCOPES, 'if has_module(inner[0]) else ():', 'if inner[0] in sys.stdlib_module_names else ():', OWN),
+    'a method of a class of Python does not end the search': (
+        MEMBERS, "ends_at(one[1], name) if one[0] == PYTHON", 'False if one[0] == PYTHON', FIRST),
     'super() goes through what stands above its own class': (
         MEMBERS, 'if value[0] in (SELF, SUPER) else', 'if value[0] == SELF else', FIRST),
     'a class with too many orders has each class above, but none after another': (
@@ -80,11 +145,14 @@ FAULTS = {
     'a line that asks for the class of an object makes one': (
         USES, 'for one in self.only_named(node)', 'for one in ()', FIRST),
     'the class of a method has no class of Python above it': (
-        MEMBERS, '(SELF, value[1]) if value[0] == SUPER else value', 'value', SHOWN),
+        MEMBERS, 'one[0] == PYTHON or self.got', 'self.got', SHOWN),
     'of the tables that come together, a random one stays': (
         FLOW, 'return self.numbers[site], words', "return hash('%s' % self.numbers[site]), words", SAME)}
 TURNS = '', 'shared', '', 'many', '', 'shared', '', ''
-COUNT, KINDS, LONGEST, MOST, DEPTH = 160, 60, 10, 40, 12
+ROWS = tomllib.loads(Path(__file__).with_suffix('.toml').read_text(encoding='utf-8'))['program']
+COUNT, KINDS, LONGEST, MOST, DEPTH, ENDLESS, SHARE, LINES, FEWER = 160, 60, 10, 300, 12, 3, 0.02, 300, 6
+ENDLESS_ONE = 3
+PLACE = re.compile(r'"([^"]*)_a\.py", line (\d+) in ')
 LIMIT = '''LEFT = [1000000]
 
 
@@ -97,7 +165,8 @@ class Plain:
     def __add__(self, other):
         return NotImplemented
 '''
-RUNNER = '''import importlib
+RUNNER = '''import faulthandler
+import importlib
 import json
 import sys
 
@@ -116,15 +185,19 @@ def visit(name, places):
     for kind in kinds:
         for above in (one for one in kind.__mro__ if one.__module__.startswith(name + '_')):
             for value in list(vars(above).values()):
-                if isinstance(value, (classmethod, property)) or callable(value):
+                if (isinstance(value, (classmethod, property)) or callable(value)) and [
+                        name, first_of(value).__qualname__] not in endless:
+                    faulthandler.dump_traceback_later(%d, exit=True)
                     limit.LEFT[0] = %d
                     one = kind if isinstance(value, classmethod) else kind()
                     limit.LEFT[0] = %d
                     first_of(value)(*[one, 1][:first_of(value).__code__.co_argcount])
 
 
-found = {}
+found, endless = {}, json.load(open('endless.json'))
 for name, places in json.load(open('names.json')).items():
+    if places is None:
+        continue
     open_now, again, edges = [], set(), set()
     limit.LEFT[0] = %d
     [importlib.import_module(file) for file, _ in places or [(name + '_a', '')]]
@@ -138,7 +211,7 @@ for name, places in json.load(open('names.json')).items():
                 again.add((frame.f_globals['__name__'] + '.py', code.co_qualname.replace('.<locals>', ''),
                            code.co_firstlineno, max([0, *(line for *_, line in code.co_lines() if line)])))
             if open_now:
-                edges.add(tuple((one.f_globals['__name__'] + '.py', one.f_code.co_qualname)
+                edges.add(tuple((one.f_globals['__name__'] + '.py', one.f_code.co_qualname.replace('.<locals>', ''))
                                 for one in (open_now[-1], frame)))
             open_now.append(frame)
         elif event == 'return' and frame in open_now:
@@ -149,50 +222,154 @@ for name, places in json.load(open('names.json')).items():
         visit(name, places)
     finally:
         sys.setprofile(None)
+        faulthandler.cancel_dump_traceback_later()
     found[name] = sorted(again), sorted(edges)
 print(json.dumps(found))
-''' % ((DEPTH,) * 4)
+''' % (ENDLESS, *(DEPTH,) * 4)
 READER = '''import ast
 import json
+import os
 import sys
+import threading
 import time
 from pathlib import Path
+
+%s
+class Newer(ast.NodeTransformer):
+    def visit_Call(self, node):
+        self.generic_visit(node)
+        new = getattr(node.func, 'id', '') == 'NEW'
+        return ast.copy_location(ast.New(node.args[0]), node) if new else node
+
+
+def parsed(path):
+    return Newer().visit(ast.parse(path.read_text()))
+
 
 sys.path.insert(0, sys.argv[1])
 from syntax.python.function_calls import Calls, function_circles
 
-found = {}
-for name in json.load(open('names.json')):
-    start = time.monotonic()
-    trees = {path.name: ast.parse(path.read_text()) for path in sorted(Path('.').glob(name + '_*.py'))}
+begun = ['own.py', time.process_time()]
+
+
+def watch():
+    while time.process_time() - begun[1] < %d:
+        time.sleep(0.05)
+    print(begun[0], 'takes the reader %d s of the processor', flush=True)
+    os._exit(%d)
+
+
+threading.Thread(target=watch, daemon=True).start()
+Calls({'own.py': ast.parse('import colorsys\\nclass Own(colorsys.Kind): pass')})
+found = {'ran': 'colorsys' in sys.modules}
+for name in {*json.load(open('names.json'))} - {*sys.argv[2:]}:
+    begun[:] = name, time.process_time()
+    trees = {path.name: parsed(path) for path in sorted(Path('.').glob(name + '_*.py'))}
     calls = Calls({**trees, 'limit.py': ast.parse(Path('limit.py').read_text())})
     circles = [(key[0], one) for circle, _ in function_circles(calls) for key in circle
                for one in (key[1], calls.line_of(key))]
     edges = sorted((key[:2], one[:2]) for key, others in calls.uses.items() for one in others)
     counts = len(calls.graph.mixed), len(calls.graph.wide)
-    found[name] = [circles, sorted(calls.untold()), edges, *counts], time.monotonic() - start
+    guesses = sorted((key[:2], one[:2]) for key, others in calls.guesses.items() for one in others)
+    told = sorted({*calls.untold(), *calls.blind()})
+    found[name] = circles, told, edges, guesses, *counts
+begun[1] = time.process_time()
 print(json.dumps(found))
+''' % (NEW, LONGEST, LONGEST, ENDLESS_ONE)
+
+
+TABLES = '''import ast
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from syntax.python import asked_methods
+
+names = {'builtins'}
+for path in Path(sys.argv[1]).rglob('*.py'):
+    for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+        names.update(alias.name for alias in getattr(node, 'names', ()) if isinstance(node, ast.Import))
+        names.update([node.module] if isinstance(node, ast.ImportFrom) and node.module else [])
+functions = set()
+for name in sorted(names):
+    if name.partition('.')[0] in sys.stdlib_module_names and importlib.util.find_spec(name.partition('.')[0]):
+        one = importlib.import_module(name)
+        functions.update(word if name == 'builtins' else name + '.' + word for word in sorted(vars(one))
+                         if not word.startswith('_') and callable(getattr(one, word)))
+print(json.dumps([['%s.%s' % (name, word) for name, table in sorted(vars(asked_methods).items())
+                   if name.isupper() and isinstance(table, (dict, tuple)) for word in table
+                   if isinstance(word, str) and not word.startswith('__')], sorted(functions)]))
 '''
 
 
-def answered(place, words, what, turn=1):
+class Kept:
+    def __init__(self, row):
+        self.name, self.circle, self.kinds, self.steps, self.text = (
+            row['name'], row.get('circle', False), row.get('kinds', []), row['steps'], row['text'].lstrip())
+        self.hidden, self.unsure, self.ways = row.get('hidden', False), row.get('unsure', False), []
+
+    def names(self):
+        return [(self.name + '_a.py', one) for one in self.steps]
+
+    def visited(self):
+        return [(self.name + '_a', kind) for kind in self.kinds]
+
+    def texts(self):
+        return {self.name + '_a.py': self.text}
+
+
+def run_programs(place, programs):
+    endless = []
+    while True:
+        put_text(place / 'endless.json', json.dumps(endless))
+        done = started(place, [RUNNER], 'a drawn program')
+        if not done.returncode:
+            return json.loads(done.stdout.splitlines()[-1]), endless
+        name, line = next(((Path(name).name, int(line)) for name, line in PLACE.findall(done.stderr)), ('', 0))
+        step = next((one.step_at(line) for one in programs if one.name == name and isinstance(one, Asks)), None)
+        if step is None:
+            raise ValueError('a drawn program ends with %d: %s' % (done.returncode, done.stderr[-3000:]))
+        endless.append([name, step])
+
+
+def started(place, words, what, turn=1):
     try:
-        done = subprocess.run([sys.executable, '-c', *words], cwd=place, capture_output=True, encoding='utf-8',
+        return subprocess.run([sys.executable, '-c', *words], cwd=place, capture_output=True, encoding='utf-8',
                               stdin=subprocess.DEVNULL, timeout=MOST, env=environment({'PYTHONHASHSEED': turn}, {}))
     except subprocess.TimeoutExpired:
         raise Broken('%s: %s did not end in %d s' % (SLOW, what, MOST)) from None
+
+
+def answered(place, words, what, turn=1):
+    done = started(place, words, what, turn)
+    if done.returncode == ENDLESS_ONE:
+        raise Broken('%s: %s' % (SLOW, done.stdout.strip()))
     if done.returncode:
         raise ValueError('%s ends with %d: %s' % (what, done.returncode, done.stderr[-3000:]))
     return json.loads(done.stdout.splitlines()[-1])
 
 
-def drawn(draw, aimed):
+def drawn_asks(draw, aimed, tables):
+    more = [*method_lines(draw.inner('methods')), *function_lines(draw.inner('functions'), tables)]
+    count = LINES // FEWER if aimed else LINES
+    more = [*node_lines(), *draw.inner('more').order(more)[:count], *draw.inner('each').order(
+        operator_lines(draw.inner('operators')))[:count]]
+    return [Asks(draw.inner('asks %s' % one), 'asks%d' % one, tables, unsure=one, more=more if one else ())
+            for one in (False, True) if not one or aimed != FIRST]
+
+
+def drawn(draw, aimed, tables):
+    count, kinds = (COUNT // FEWER, KINDS // FEWER) if aimed else (COUNT, KINDS)
     programs = [Program(draw.inner(str(at)), 'p%d' % at, circle=at % 3 != 2)
-                for at in range(COUNT if aimed in ('', NAMED, LOST, WRONG) else 0)]
+                for at in range(count if aimed in ('', NAMED, LOST, WRONG) else 0)]
     kinds = [Kin(draw.inner('kin %d' % at), 'k%d' % at, unsure=at % 4 == 3, shape=TURNS[at % 8] if at else 'long')
-             for at in range(KINDS if aimed in ('', FIRST, SAME, SHOWN) else 0)]
+             for at in range(kinds if aimed in ('', FIRST, SAME, SHOWN) else 0)]
+    kept = map(Kept, ROWS)
     twins = Program(draw.inner('twins'), 'twins', circle=False, twins=True)
-    return [*programs, *kinds, twins, Program(draw.inner('crowd'), 'crowd', circle=False, crowd=True)]
+    asks = drawn_asks(draw, aimed, tables) if aimed in ('', FIRST, HEARD) else []
+    return [*programs, *kinds, *asks, *kept, twins, Program(draw.inner('crowd'), 'crowd', circle=False, crowd=True)]
 
 
 def text_of(program):
@@ -213,8 +390,9 @@ def judged(program, again, circles, untold):
 
 
 def compared(program, truth, read):
-    steps, (_, untold, edges, *_) = {*program.names()}, read
-    made, given = ({(tuple(one), tuple(other)) for one, other in each} for each in (truth, edges))
+    steps, (_, untold, edges, guesses, *_) = {*program.names()}, read
+    made, given = ({(tuple(one), tuple(other)) for one, other in each} for each in (
+        truth, edges + guesses if isinstance(program, Asks) else edges))
     made, given = ({edge for edge in each if steps.issuperset(edge)} for each in (made, given))
     lost, more = sorted(made - given), sorted(given - made) if not program.unsure else []
     wrong = ['%s: not given %s, not made %s' % (FIRST, lost, more)] if lost or more else []
@@ -224,28 +402,47 @@ def compared(program, truth, read):
 
 def faults_of(programs, truth, read, second):
     for one in programs:
-        (again, edges), mine = truth[one.name], read[one.name][0]
+        (again, edges), mine = truth[one.name], read[one.name]
         yield from judged(one, again, *mine[:2])
         yield from compared(one, edges, mine) if one.visited() else ()
-        if mine != second[one.name][0]:
-            yield '%s: %s and %s in %s' % (SAME, mine, second[one.name][0], text_of(one))
-        if read[one.name][1] > LONGEST:
-            yield '%s: %s takes %.1f s' % (SLOW, one.name, read[one.name][1])
-    *_, mixed, wide = read['crowd'][0]
+        if mine != second[one.name]:
+            yield '%s: %s and %s in %s' % (SAME, mine, second[one.name], text_of(one))
+    silent = [name for one in programs if isinstance(one, Asks) for name in one.silent(truth[one.name][1])]
+    if silent:
+        yield '%s: not %s' % (HEARD, silent)
+    unheard = [name for one in programs if isinstance(one, Asks) for name in one.unheard(read[one.name][2])]
+    if unheard:
+        yield '%s: %s calls no __call__' % (HEARD, unheard)
+    if read['ran']:
+        yield '%s: colorsys.py ran' % OWN
+    *_, mixed, wide = read['crowd']
     if not (mixed and wide):
         yield '%s: %d tables and %d places' % (JOINED, mixed, wide)
 
 
 def holds(draw, world):
-    place, programs = world.place / 'programs', drawn(draw, world.aimed)
-    texts = {'limit.py': LIMIT, 'names.json': json.dumps({one.name: one.visited() for one in programs})}
+    place, home = world.place / 'programs', str(world.tools.home / 'src' / 'code')
+    place.mkdir(parents=True)
+    tables, functions = answered(place, [TABLES, home], 'the list of the tables') if world.aimed in (
+        '', FIRST, HEARD, EVERY) else ([], [])
+    programs, rows = drawn(draw, world.aimed, tables), {one.partition('.')[2] for one in tables}
+    gaps = Gaps(draw.inner('gaps'), [one for one in functions if one not in {*rows, 'collections.namedtuple'}])
+    texts = {'limit.py': LIMIT, 'gone.py': GONE, 'colorsys.py': '', 'gaps_a.py': gaps.text,
+             'names.json': json.dumps({'gaps': None, **{one.name: one.visited() for one in programs}})}
     for program in programs:
         texts |= program.texts()
-    place.mkdir(parents=True)
     for name, text in texts.items():
         put_text(place / name, text)
-    truth, words = answered(place, [RUNNER], 'a drawn program'), [READER, str(world.tools.home / 'src' / 'code')]
-    read = [answered(place, words, 'the reader', turn) for turn in ((1, 2) if world.aimed in ('', SAME) else (1,))]
+    (truth, endless), words = run_programs(place, programs), [READER, home]
+    asked = sum(len(one.asking) for one in programs if isinstance(one, Asks))
+    print('%d of %d drawn calls did not end, and tell nothing: %s' % (len(endless), asked, endless))
+    claim(len(endless) <= SHARE * asked, '%s: %s' % (ENDS, endless))
+    asked = world.aimed in ('', EVERY)
+    read = [answered(place, [*words, *([] if asked else ['gaps'])], 'the reader')]
+    if world.aimed in ('', SAME):
+        read.append({**read[0], **answered(place, [*words, 'asks1', 'gaps'], 'the reader', 2)})
     wrong = [*faults_of(programs, truth, read[0], read[-1])]
+    _, told, sure, guesses, *_ = read[0]['gaps'] if asked else [()] * 4
+    wrong += ['%s: %s' % (EVERY, one) for one in (gaps.missed(sure + guesses, told) if asked else ())]
     claim(not wrong, *wrong)
     return repr((texts, collections.Counter(way for one in programs for way in one.ways)))

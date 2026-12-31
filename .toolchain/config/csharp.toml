@@ -2,5 +2,17 @@
 name = "csharp_program"
 kind = "program"
 test = true
-sources = ["src/code/syntax/csharp/*/*.cs", "src/code/instrumenting/runtime/csharp/Probe.cs", "src/code/instrumenting/runtime/csharp/ChainExtensions.cs"]
+sources = ["src/code/syntax/csharp/*/*.cs"]
 link = ["{csc}/Microsoft.CodeAnalysis.dll", "{csc}/Microsoft.CodeAnalysis.CSharp.dll"]
+
+[[artifact]]
+name = "csharp_runtime"
+kind = "csharp_runtime"
+test = true
+sources = ["src/code/*/runtime/csharp/*.cs"]
+
+[kinds.csharp_runtime]
+output = "{name}.dll"
+steps = [
+    { run = ["{csharp_run}", "{csc}/csc.dll", "-target:library", "{csharp}", "{csharp_optimize}", "{flags}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{sources}"] },
+]

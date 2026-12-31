@@ -73,7 +73,13 @@ public static class Refusals
 		draft.Say( Probe );
 		draft.Say( call );
 		draft.Say( "( \"" );
+		int start = draft.Length;
+
 		CallPlaces.Say( node, draft );
+		if ( call == "Refuse" )
+		{
+			draft.AddAsked( start, Calls.GetName( node ) );
+		}
 	}
 
 	private static void SayTest( ExpressionSyntax node, string key, Draft draft )

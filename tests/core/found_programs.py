@@ -4,7 +4,9 @@
 """found_programs: the end of a group finds each program of it, and touches no
 other one. A program can leave its parent, its session and its environment.
 
-The rule starts 2 groups and 1 program with no group, and ends 1 group.
+The rule starts 2 groups and 1 program with no group, and ends 1 group. That
+program holds nothing of the stand and ends with it. So a stand that stops with
+an error gives its text at once.
 
 WAYS     In `orphans`, the first program of each group ends before its children.
          The rest are for Linux. A `hopping` program starts a copy of itself
@@ -83,10 +85,10 @@ def rests():
     while open('/proc/self/stat').read().rpartition(')')[2].split()[0] != 'Z':
         time.sleep(0.001)
     print(os.getpid(), flush=True)
-    time.sleep(60)
+    time.sleep(%d)
 threading.Thread(target=rests).start()
 ctypes.CDLL(None).pthread_exit(None)
-'''
+''' % (MOST + 30)
 LOAD = '''import os, time
 begun, count = time.monotonic(), 0
 while True:
@@ -125,7 +127,8 @@ def below(top):
 
 first, mine = begun(kinds)
 other, theirs = begun(['same', 'own'])
-alone = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], **more[1]['own'])
+alone = subprocess.Popen([sys.executable, '-c', 'import sys; sys.stdin.read()'], stdin=subprocess.PIPE,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **more[1]['own'])
 read, known = [], [] if windows else below(os.getpid())
 row_of = getattr(process_tree, 'row_of', None)
 process_tree.row_of = lambda pid: read.append(pid) or row_of(pid)
@@ -162,8 +165,9 @@ def works():
 def at_start():
     group = Group()
     group.begin()
-    fresh = subprocess.Popen(['/bin/sh', '-c', 'sleep 0.5; exit 7'], env={}, start_new_session=True)
-    given = [Program(['/bin/true']).wait(), fresh.wait()]
+    fresh = subprocess.Popen(
+        ['/bin/sh', '-c', 'read line; exit 7'], stdin=subprocess.PIPE, env={}, start_new_session=True)
+    given = [Program(['/bin/true']).wait(), fresh.communicate() and fresh.returncode]
     group.close()
     wrong.extend([([0, 7], given)] if given != [0, 7] else [])
 

@@ -27,13 +27,19 @@ changes Where a row is a table: each change with its file, its old text and its
 artifact
         The settings that each copy has for itself. {folder} is its folder in
         `src`, and a file of `tests` stands in the same folder there.
+checks  The checks of the table. A table can also say what each one tells: a
+        pattern that finds its place in `file: fault`. A run for 1 claim then
+        starts only the checks that can tell the fault. SOLE makes sure of the
+        patterns. Else a fault would look noticed because no check looked.
 ENDS    A check that stops says nothing of the rows that it did not reach, and
         the other checks of its table hide that. So each one must end first.
 IN_PARTS
-        The good form is long, so 2 cases divide the tables. The table with the
-        most rows comes first, and each part gets tables of each size.
+        The good form is long, so 4 cases divide the tables. The compiler makes
+        a syntax tree of each copy that has artifacts, and that takes the most
+        time. So these tables come first, each time by the number of rows, and
+        each part gets some of them.
 rows_of A fault of a tool breaks 1 claim. So a run with that fault needs only the
-        rows of this claim and the good copy.
+        rows of this claim. If no row has it, it is about the good copy.
 MARK    Starts the line where the check must show the fault. The last one counts,
         since a place can have one too. With no mark, it is the first line that
         differs. A row about a whole file states its line.
@@ -56,6 +62,7 @@ ENDS = 'each check of %s ends by itself'
 STATED = 'a page states each rule that a fault names'
 ROW = 'the row %s of %s gives its faults'
 GOOD = 'good code of %s gives no fault'
+SOLE = 'each check of %s tells only the faults that its table gives it'
 FAULTS = {
     'no page states the last rule of Python': (
         'checks/python/python_style.py', '\nP8  No function', '\nNo function', STATED),
@@ -180,6 +187,8 @@ FAULTS = {
     'a check stops in its own words after it told its faults': (
         'core/report.py', "        print('faults: %d' % len(faults))", "        die('it cannot go on')",
         ENDS % 'headers'),
+    'a check tells its faults with the words of no check': (
+        'checks/project/environment_variables.py', "'%s:%d: a test reads", "'%s:%d: the test reads", SOLE % 'headers'),
     'calls: what a call gives to a parameter is lost': (
         'syntax/c/called_names.py', '            if given:', '            if False:',
         FOUND % ("C4 'plant_run' calls itself through plant_twice", 'calls')),
@@ -235,7 +244,7 @@ FAULTS = {
         ROW % ('a variable in brackets, in a source of C++', 'declarations'))}
 TABLES = {path.stem: tomllib.loads(path.read_text(encoding='utf-8'))
           for path in sorted((Path(__file__).parent / 'planted').glob('*.toml'), key=Path.as_posix)}
-IN_PARTS = sorted(TABLES, key=lambda name: (-len(TABLES[name]['plants']), name))
+IN_PARTS = sorted(TABLES, key=lambda name: ('artifact' not in TABLES[name], -len(TABLES[name]['plants']), name))
 MARK = re.compile(r'^@', re.M)
 FAULT = re.compile(r'((?:src|tests)/\S+?):(\d+): (\w+) ', re.M)
 ARTIFACTS = '.toolchain/config/artifacts.toml'
@@ -305,13 +314,26 @@ def claims_of_row(name, row):
 
 def claims_of(name, table):
     return dict.fromkeys([*(one for row in table['plants'] for one in claims_of_row(name, row)), GOOD % name,
-                          ENDS % name, 'a check of %s finds something' % name])
+                          ENDS % name, SOLE % name, 'a check of %s finds something' % name])
 
 
-def rows_of(name, table, aimed):
-    if aimed in ('', ENDS % name):
-        return table['plants']
-    return [row for row in table['plants'] if aimed in claims_of_row(name, row)]
+def rows_of(draw, name, table, aimed):
+    every = aimed in ('', ENDS % name, SOLE % name)
+    rows = [row for row in table['plants'] if every or aimed in claims_of_row(name, row)]
+    return draw.order(rows) + ([None] if every or not rows else [])
+
+
+def tells(form, fault):
+    path, _, rule = fault
+    return re.search(form, '%s: %s' % (path, rule))
+
+
+def checks_of(table, copies):
+    checks = table['checks'] if isinstance(table['checks'], dict) else dict.fromkeys(table['checks'], '')
+    if not all(copy.faults for copy in copies):
+        return checks
+    return {check: form for check, form in checks.items() if any(
+        tells(form, fault) for copy in copies for fault in copy.faults)}
 
 
 CLAIMS = (*(one for name, table in TABLES.items() for one in claims_of(name, table)),
@@ -391,12 +413,17 @@ def holds(draw, world):
             continue
         inner = draw.inner(name)
         copies = [copy_of(inner, table, at, row) for at, row in enumerate(
-            [*inner.order(rows_of(name, table, world.aimed)), None])]
+            rows_of(inner, name, table, world.aimed))]
         root = world.folder(name, Project('planted', (), tuple(texts_of_all(table, copies).items())))
-        said = [world.checked(root, check, ends=ENDS % name).text for check in table['checks']]
-        found = found_in(table, copies, '\n'.join(said))
+        checks = checks_of(table, copies)
+        said = [world.checked(root, check, ends=ENDS % name).text for check in checks]
+        told = [found_in(table, copies, text) for text in said]
+        answers += ['%s: %s told %s' % (SOLE % name, check, one) for (check, form), mine in zip(checks.items(), told)
+                    for one in mine if not tells(form, one)]
+        found = [one for mine in told for one in mine]
         answers += [fault for copy in copies for fault in wrong(name, copy, found)]
-        answers += [] if found else ['a check of %s finds something: %s' % (name, '\n'.join(said)[-2000:])]
+        if any(copy.faults for copy in copies) and not found:
+            answers.append('a check of %s finds something: %s' % (name, '\n'.join(said)[-2000:]))
         every += sorted(found)
     claim(not answers, *answers)
     return repr(every)

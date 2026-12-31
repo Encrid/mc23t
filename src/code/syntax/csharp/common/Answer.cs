@@ -12,9 +12,12 @@
 	        tool puts Name and Count into it, so no fault makes a text.
 	Uses    A file and a different one. Outside has a file and a library, and
 	        Takers a file and a function of it that takes memory.
+	Asked   A call that a test can refuse. The part of Text from Start to End is
+	        its place.
 	Add     Each one is there 1 time.
 	Text    All changed copies, one after the other. A row of Copies has the
-	        end of its copy. The text is made 1 time, for the output.
+	        end of its copy, and says if the copy counts what it takes. The text
+	        is made 1 time, for the output.
 
 ===============================================================================
 */
@@ -38,13 +41,16 @@ public readonly record struct Row( string Path, string Kind, int Line )
 
 public readonly record struct Use( string Path, string Other );
 
-public readonly record struct Copied( string Path, int End );
+public readonly record struct Copied( string Path, int End, bool Counts );
+
+public readonly record struct Asked( int Start, int End, string Call );
 
 public sealed class Answer
 {
 	public List<Fault> Faults { get; } = [];
 	public List<Row> Rows { get; } = [];
 	public List<Copied> Copies { get; } = [];
+	public List<Asked> Asked { get; } = [];
 	public HashSet<Use> Takers { get; } = [];
 	public HashSet<Use> Uses { get; } = [];
 	public HashSet<Use> Outside { get; } = [];
@@ -74,6 +80,10 @@ public sealed class Answer
 		foreach ( Copied one in other.Copies )
 		{
 			Copies.Add( one with { End = before + one.End } );
+		}
+		foreach ( Asked one in other.Asked )
+		{
+			Asked.Add( one with { Start = before + one.Start, End = before + one.End } );
 		}
 	}
 }

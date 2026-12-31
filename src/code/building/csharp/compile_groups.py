@@ -5,7 +5,8 @@
 the project.
 
 csharp_groups_of  A check reads the code before a build. So a library that the
-                  build makes is not there, and its sources take its place.
+                  build makes is not there, and its sources take its place. The
+                  kind gives `tested`, as in the build, and the copy uses it.
 read_csharp       What a check asks for each group. The tests are not read.
 """
 from pathlib import Path
@@ -20,23 +21,22 @@ from syntax.csharp.csharp_program import ask_csharp_all
 END = '.cs'
 
 
-def runtime_of(values):
-    root, paths = Path(values['root']).resolve(), expanded(['{csharp_test_sources}'], values)
-    found = [Path(path).resolve() for path in paths]
+def runtime_of(config, values, artifact):
+    root, paths = Path(values['root']).resolve(), expanded(config['kinds'][artifact['kind']].get('tested', []), values)
+    found = [Path(path).resolve() for path in paths if path.endswith(END)]
     return [path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix() for path in found]
 
 
 def csharp_groups_of(config, values):
     root, made, found = Path(values['root']).resolve(), {}, []
-    runtime = runtime_of(values)
-    inside = [path for path in runtime if not Path(path).is_absolute()]
     for artifact in artifacts(config):
         mine, output = output_of(config, values, artifact)
         paths = [path for path in files(root, expanded(artifact['sources'], mine)) if path.endswith(END)]
         if not paths:
             continue
-        others = list(values['csharp_usings'])
-        if artifact.get('test') and artifact['kind'] == 'program.csharp':
+        others, runtime = list(values['csharp_usings']), runtime_of(config, values, artifact)
+        inside = [path for path in runtime if not Path(path).is_absolute()]
+        if artifact.get('test'):
             paths = paths + inside
             others += [path for path in runtime if path not in inside]
         references = list(values['system_libraries'] + values['libraries'])
@@ -47,7 +47,7 @@ def csharp_groups_of(config, values):
             if not known and not Path(root, link).is_file():
                 die('the artifact %s links %s, and no artifact before it makes that file' % (mine['name'], link))
         made[output.resolve()] = paths + others
-        found.append({'artifact': artifact, 'files': paths, 'others': list(dict.fromkeys(others)),
+        found.append({'artifact': artifact, 'files': paths, 'others': list(dict.fromkeys(others)), 'tested': runtime,
                       'references': list(dict.fromkeys(references))})
     return found
 

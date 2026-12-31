@@ -10,17 +10,18 @@ DROPPED        An object that nobody frees, and an event that nobody leaves.
 HOLD           As in C.
 COUNTS         The end of a file that counts. As in C, the file has a line in
                the counts of each program that has it, also if it took nothing.
+STARTS         The place of the first branch of a file. It is known when all
+               branches are counted, so it stands at the end of the copy.
 changed_copy   A file that 2 programs share is written 1 time. The tests are
                copied only for the leaks, since a test can free what the code
-               took. The places of the branches go in last, when the count of
-               the branches is known.
+               took. The program says what a copy has, and nothing here reads
+               the text of a copy.
 probe_written  A file of the project has another namespace, so the copy opens
                the functions of ChainExtensions to all of them.
 """
-import re
 from pathlib import Path
 
-from building.csharp.compile_groups import csharp_groups_of, request_of, runtime_of
+from building.csharp.compile_groups import csharp_groups_of, request_of
 from core.folders import SOURCE
 from core.own_writes import text_written
 from core.report import die
@@ -36,19 +37,22 @@ BUILT = {'ReadAllText': MISSING, 'ReadAllBytes': MISSING, 'ReadAllLines': MISSIN
          'CreateDirectory': UNWRITTEN}
 DROPPED = ('disposable', 'event')
 HOLD = True
-START = 'C23_START'
-COUNTED = re.compile(r'Toolchain\.Probe\.(?:Take|Give|Count)[<(]')
 COUNTS = '''
 file static class C23Counts
 {
 \t[System.Runtime.CompilerServices.ModuleInitializer]
 \tinternal static void Open()
 \t{
-\t\tglobal::Toolchain.Probe.Count( "%s", 0, 0 );
+\t\tglobal::Toolchain.Probe.Load( "%s" );
 \t}
 }
 '''
-ASKED = re.compile(r'Toolchain\.Probe\.Refuse\( "([^"]+)", "([^"]+)" \)')
+STARTS = '''
+file static class C23Start
+{
+\tinternal const int At = %d;
+}
+'''
 
 
 def probe_written(where, calls, kinds, size):
@@ -64,10 +68,17 @@ def probe_written(where, calls, kinds, size):
         chain.stem, chain.read_text(encoding='utf-8')))
 
 
+def asked_places(answer, calls):
+    units = answer['text'].encode('utf-16-le')
+    for one in answer['asked']:
+        place, call = units[2 * one['start']:2 * one['end']].decode('utf-16-le'), one['call']
+        yield from (place + key for key in ('', *(key[len(call):] for key, _ in calls[call])))
+
+
 def copies(answer):
     start, units = 0, answer['text'].encode('utf-16-le')
     for one in answer['copies']:
-        yield one['path'], units[2 * start:2 * one['end']].decode('utf-16-le')
+        yield one['path'], units[2 * start:2 * one['end']].decode('utf-16-le'), one['counts']
         start = one['end']
 
 
@@ -88,30 +99,29 @@ def changed_copy(config, values, change):
              'pairs': table.get('pairs', {}), 'disposables': table.get('disposables', []),
              'calls': [{'call': name, 'key': key, 'value': value}
                        for name, results in calls.items() for key, value in results]}
-    runtime = runtime_of(values)
     for group in csharp_groups_of(config, values):
         fresh = [path for path in group['files'] if path not in paths
                  and path.startswith(('src/', 'tests/') if change.kinds else 'src/')]
         paths += fresh
-        more = [path for path in runtime if path not in group['files']]
+        more = [path for path in group['tested'] if path not in group['files']]
         whole = dict(group, others=list(dict.fromkeys(group['others'] + more)))
         libraries = [Path(path).stem for path in group['references'] if path not in values['system_libraries']]
         asked += [request_of(whole, written=fresh, libraries=libraries, **given)] if fresh else []
     answers = ask_csharp_all(config, values, asked)
     stop_at_faults(answers)
-    rows, gaps = {path: [] for path in measured}, {}
-    for path, text in (one for answer in answers for one in copies(answer)):
-        change.places.update(place + end for place, key in ASKED.findall(text) for end in ('', *(
-            one[len(key.partition(':')[0]):] for one, _ in calls[key.partition(':')[0]])))
-        (where / path).parent.mkdir(parents=True, exist_ok=True)
-        counting += [path] if COUNTED.search(text) else []
-        text_written(where / path, text + (COUNTS % path if path in counting else ''), '')
+    rows, gaps, texts = {path: [] for path in measured}, {}, {}
+    for path, text, counts in (one for answer in answers for one in copies(answer)):
+        counting += [path] if counts else []
+        texts[path] = text + (COUNTS % path if counts else '')
+    change.places.update(place for answer in answers for place in asked_places(answer, calls))
     for row in (row for answer in answers for row in answer['rows']):
         table = gaps if row['kind'] == UNPROVED else rows
         table.setdefault(row['path'], []).append({key: row[key] for key in ('kind', 'line', 'col')})
     places, size = parts(rows, change.first)
     for path, (start, _) in places.items():
-        text = (where / path).read_text(encoding='utf-8')
-        text_written(where / path, text.replace(START, str(start)), '')
+        texts[path] += STARTS % start
+    for path, text in texts.items():
+        (where / path).parent.mkdir(parents=True, exist_ok=True)
+        text_written(where / path, text, '')
     probe_written(where, calls, change.kinds, size if change.measures else 0)
     return rows, gaps, counting

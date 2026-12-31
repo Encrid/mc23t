@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-checks = ["style", "compiler_names"]
+checks = {style = '', compiler_names = ': A[45]'}
 names = ["good", "take"]
 
 plants = [

@@ -187,15 +187,6 @@ public static class Resources
 			&& GetType( node, draft ) is { IsReferenceType: false } && Variables.Has( node, draft );
 	}
 
-	private static void SayArguments( Draft draft )
-	{
-		Debug.Assert( draft.Request.Kinds.Contains( Kind ), Kind );
-		draft.Say( "( \"" );
-		draft.Say( draft.Path );
-		draft.Say( "\", " );
-		draft.Say( draft.Request.Kinds.IndexOf( Kind ) );
-	}
-
 	private static void SayHead( ExpressionSyntax node, string wanted, Draft draft )
 	{
 		if ( Calls.IsBound( node ) )
@@ -211,7 +202,7 @@ public static class Resources
 			TypeNames.Say( GetType( node, draft )!, draft );
 			draft.Say( ">" );
 		}
-		SayArguments( draft );
+		draft.SayKind( Kind );
 		draft.Say( ", " );
 	}
 
@@ -223,7 +214,7 @@ public static class Resources
 			draft.Say( "." );
 			SayCall( node, wanted, draft );
 			draft.Say( "InChain" );
-			SayArguments( draft );
+			draft.SayKind( Kind );
 		}
 		draft.Say( " )" );
 	}
@@ -241,7 +232,7 @@ public static class Resources
 		if ( FindPlace( node, draft ) is ExpressionSyntax place )
 		{
 			draft.SayAt( node.SpanStart, "{ " + Hits.Probe + "Give" );
-			SayArguments( draft );
+			draft.SayKind( Kind );
 			draft.Say( ", typeof( " );
 			TypeNames.Say( GetType( place, draft )!, draft );
 			draft.Say( " ) ); " );

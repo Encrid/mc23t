@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-checks = ["call_graph", "cxx_constructs"]
+checks = {call_graph = '\.[ch]: ', cxx_constructs = '\.[ch]pp: '}
 words = true
 names = ["plant", "other"]
 artifact = """

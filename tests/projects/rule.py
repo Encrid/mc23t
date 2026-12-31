@@ -16,6 +16,11 @@ The good form of a rule can be long too. `part 1/2` then runs each second thing 
 its table IN_PARTS, and `part 2/2` runs the rest. The parts of its cases must have
 each thing 1 time. A run with a fault has all of them.
 
+The word claims runs the good form 1 time for each claim that a fault names, only
+the part of the rule for that claim. Each one must hold. A claim that is red there
+is red with each of its faults, so they prove nothing. No case has this word. It
+runs before a release, for all rules.
+
 Each seed must notice each fault. A fault that 1 seed misses is found only by
 luck, and the next change of the draw can lose it. So a rule makes the shape that
 a fault needs in each seed, and draws the rest.
@@ -41,19 +46,20 @@ IN_PARTS Optional. The things that a part of the good form can divide. The rule
          refuses the word part.
 STORES   Optional. More stores, and which of the SHARED folders each one lacks.
          They exist before the guard, since Windows lets no program with a guard
-         make a link to a folder outside.
+         make a link to a folder outside. A rule that names zig-cache there makes
+         its own cache in that store.
 cache_copied
          zig compiles its own programs 1 time for each cache, and that takes
          minutes. So the store of the rules starts with a copy of the cache. A
          tool with a fault can change only the copy. The lists in `h` come
          first, since each one names files of the others. A list that a build
          holds is not ready, so the copy leaves it out.
-warmed   zig compiles the program that runs a graph 1 time for each place of
-         the tools, and that takes 8 seconds. So each folder starts with that
-         program, and with nothing of its own project. Windows gives a folder no
-         new name while a program reads a file of it, so that is tried again.
-         The changed tools of all faults stand in 1 place, one after the other.
-         So they need this program 1 time.
+warmed   zig compiles the program that runs a graph 1 time for each cache, and
+         that takes 8 seconds. So each folder starts with that program, and with
+         nothing of its own project. Windows gives a folder no new name while a
+         program reads a file of it, so that is tried again. zig does not look
+         at the place of the tools, only at the bytes and the name of the file.
+         So all tools with the same graph.zig share 1 program.
 World    The folder and the tools of 1 seed. A rule that changes the tools
          takes a copy of its own. `aimed` is the claim that the fault of the
          run breaks, or an empty text. A rule with independent parts can then
@@ -110,7 +116,7 @@ from testing.claims import REFUSED, UNSTARTED
 
 WIDTH, LEAST = 4, 5 << 30
 RECORDS = ('times.json', 'times_broken.json', 'passed.json')
-STOPPED, PARTED, PART = 'the rule itself stopped:\n', 'faults', 'part'
+STOPPED, PARTED, PART, SINGLE = 'the rule itself stopped:\n', 'faults', 'part', 'claims'
 GOOD = 'a good project gives no error'
 SHARED_CLAIMS = GOOD, ENDED
 WHOLE, WHOLE_RULE = [], '1/1'
@@ -175,7 +181,7 @@ class World:
 
 def warmed(tools):
     graph = tools.home / 'src' / 'code' / 'building' / 'graph.zig'
-    warm = tools.store / 'warm' / hashlib.sha256(graph.as_posix().encode() + graph.read_bytes()).hexdigest()[:16]
+    warm = tools.store / 'warm' / hashlib.sha256(graph.read_bytes()).hexdigest()[:16]
     with one_run(warm):
         if not warm.is_dir():
             root = own_name(warm)
@@ -197,8 +203,8 @@ def told_whole(name, seed, store, texts, aimed):
     WHOLE.append(path)
 
 
-def judged(rule, name, seed, case, tools, warm, aimed, part):
-    place = case / ('seed%s' % seed)
+def judged(rule, name, seed, case, tools, warm, aim, part):
+    place, (aimed, planted) = case / ('seed%s' % seed), aim
     cleared(place)
     world = World(place, tools.of_seed(), warm, aimed, part)
     try:
@@ -211,7 +217,7 @@ def judged(rule, name, seed, case, tools, warm, aimed, part):
             fault = '%sno claim has the name %s' % (STOPPED, sorted(names - {*SHARED_CLAIMS, *rule.CLAIMS}))
     except Exception:
         answer, fault, names = '', STOPPED + traceback.format_exc(), ()
-    if (fault and not aimed) or aimed not in ('', *names) or fault.startswith(STOPPED):
+    if (aimed not in names if planted else fault) or fault.startswith(STOPPED):
         told_whole(name, seed, tools.store, [*world.tools.told, fault or 'the seed holds'], aimed)
     if not fault.startswith(STOPPED):
         cleared(place, sure=False)
@@ -233,22 +239,28 @@ def named(rule):
             stopped('the fault "%s" names no claim: "%s"' % (fault, name))
 
 
-def asked(name, rule, case, store, numbers, fault, place, part=WHOLE_RULE):
-    start, tools, broken_claim = time.monotonic(), Tools(store, tool_paths.HOME), ''
+def asked(name, rule, case, store, numbers, fault, place, part=WHOLE_RULE, broken_claim=''):
+    start, own = time.monotonic(), Tools(store, tool_paths.HOME)
     if fault:
         *change, broken_claim = faults_here(rule)[fault]
-        tools = tools.copied(place).changed(*change)
+        tools = own.copied(place).changed(*change)
+    else:
+        tools = own.shared_copy()
     warm = warmed(tools)
     with concurrent.futures.ThreadPoolExecutor(WIDTH) as pool:
         rows = list(pool.map(lambda seed: judged(
-            rule, name, seed, case, tools, warm, broken_claim, part), numbers))
+            rule, name, seed, case, tools, warm, (broken_claim, bool(fault)), part), numbers))
     ends = [broken for *_, broken, _ in rows]
     for seed, _, _, broken, spent in rows:
         print('seed %s: %s' % (seed, shown(broken)) if broken else 'seed %s holds: %s' % (
             seed, ' '.join('%s %.1f s' % one for one in spent.items())))
     print('inputs: ' + ' '.join(digest for _, digest, *_ in rows))
     print('%d seeds in %.1f s' % (len(rows), time.monotonic() - start), flush=True)
-    if any(one.startswith(STOPPED) for one in ends):
+    changed = [] if fault else own.changed_in(tools.home)
+    if changed:
+        print('%s changed the tools of all rules: %s' % (name, ' '.join(changed)))
+        cleared(tools.home)
+    if changed or any(one.startswith(STOPPED) for one in ends):
         return 2
     missed = [seed for seed, _, names, *_ in rows if broken_claim not in names]
     if fault and missed:
@@ -284,8 +296,8 @@ def stores_of(rule, store):
     cache_copied(store / 'zig-cache')
     links = {one: store_folder() / one for one in SHARED}
     return {store: links} | {
-        store_named(store, name): {'zig-cache': store / 'zig-cache'} | {
-            one: folder for one, folder in links.items() if one not in without}
+        store_named(store, name): {
+            one: folder for one, folder in ({'zig-cache': store / 'zig-cache'} | links).items() if one not in without}
         for name, without in getattr(rule, 'STORES', {}).items()}
 
 
@@ -316,6 +328,18 @@ def each_fault(name, rule, case, store, numbers, part):
     return 2 if 2 in ends else min(ends)
 
 
+def each_claim(name, rule, case, store, numbers):
+    claims = list(dict.fromkeys(row[-1] for row in faults_here(rule).values()))
+    ends = []
+    for at, one in enumerate(claims):
+        print('the claim: %s' % one)
+        ends.append(asked(name, rule, case / str(at), store, numbers, '', case / 'tools', broken_claim=one))
+    red = [one for one, end in zip(claims, ends) if end]
+    print('%d of %d claims RED WITH NO FAULT: %s' % (len(red), len(ends), ' / '.join(red)) if red else
+          'each claim of a fault holds with no fault: %d' % len(ends))
+    return max(ends)
+
+
 def emptied(case):
     case.mkdir(parents=True, exist_ok=True)
     for old in case.iterdir():
@@ -335,15 +359,19 @@ def main():
             stopped('%s has nothing in the part %s' % (name, ' '.join(part)))
     else:
         part = [WHOLE_RULE]
-    if fault and fault[0] not in (*faults_here(rule), PARTED):
+    if fault and fault[0] not in (*faults_here(rule), PARTED, SINGLE):
         print('no fault %s of %s' % (fault[0], name))
         return 2
     case, store = Path(case).resolve(), Path(build) / 'rule_store'
     numbers = Path(seeds).read_text(encoding='utf-8').split()
     emptied(case)
     guarded(case, stores_of(rule, store))
-    end = each_fault(name, rule, case, store, numbers, *(fault[1:] or [WHOLE_RULE])) if PARTED in fault else asked(
-        name, rule, case, store, numbers, *(fault or ['']), case / 'tools', *part)
+    if fault == [SINGLE]:
+        end = each_claim(name, rule, case, store, numbers)
+    elif PARTED in fault:
+        end = each_fault(name, rule, case, store, numbers, *(fault[1:] or [WHOLE_RULE]))
+    else:
+        end = asked(name, rule, case, store, numbers, *(fault or ['']), case / 'tools', *part)
     if end != 2:
         cleared(case / 'tools', sure=False)
     for path in WHOLE:

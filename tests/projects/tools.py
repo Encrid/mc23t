@@ -13,6 +13,14 @@ Tools    The tools of this repository, or a copy of them. A copy also has this
 changed  Changes 1 text of a copy. The tools of the repository never change.
          Python takes a compiled file for the source with the same size and the
          same second. 2 faults can have both, so the time comes from the text.
+shared_copy
+         A copy with no change, for all rules whose tools are the same. The good
+         form runs on it, as a fault runs on a copy. Else a claim could be red
+         in a copy for a reason of its own, and each fault of it would look
+         noticed. 1 copy serves all rules, since Python compiles each file 1
+         time for each place of it. A rule can write there, and then the next
+         one would run on changed tools. So each rule compares it with the tools
+         before and after its run.
 by_itself
          A check that stops with an error can have told some faults before, and
          its status is 1 too. So the status 1 needs the count of the faults,
@@ -48,6 +56,9 @@ import sys
 import time
 from pathlib import Path
 
+from core.files import only_newest, own_name
+from core.own_writes import cleared, put_whole
+from fetching.unpack import one_run
 from projects.claims import ENDED, Broken
 from projects.put_files import put_copy, put_folder, put_text
 
@@ -56,6 +67,9 @@ CODE = Path('src') / 'code'
 REMOVED = ('GIT_EDITOR', 'C23_')
 SINCE, SPAN = 10 ** 9, 6 * 10 ** 8
 LIMIT, PATIENCE = 300, 10
+FILES = 'project.py', 'license', '.gitattributes', '.gitignore'
+FOLDERS = CODE, '.github', '.toolchain', 'tools', 'tests/projects'
+COPY, COPIES = 'copy_', 4
 SHARED = ('archives', 'csharp_guidelines', 'dotnet', 'lavapipe', 'llvm', 'slangc', 'wasmtime', 'zig')
 COUNTED = re.compile(r'^faults: [1-9][0-9]*$', re.M)
 
@@ -107,11 +121,33 @@ class Tools:
 
     def copied(self, place):
         shutil.rmtree(place, ignore_errors=True)
-        put_folder(self.home / CODE, place / CODE, ignore=shutil.ignore_patterns('__pycache__'))
-        for name in ('project.py', 'license', '.gitattributes', '.gitignore'):
-            put_copy(self.home / name, place / name)
-        for name in ('.github', '.toolchain', 'tools', 'tests/projects'):
+        for name in FOLDERS:
             put_folder(self.home / name, place / name, ignore=shutil.ignore_patterns('__pycache__'))
+        for name in FILES:
+            put_copy(self.home / name, place / name)
+        return Tools(self.store, place, self.told)
+
+    def states(self, paths):
+        return {path.relative_to(self.home).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+                for path in paths if path.is_file() and '__pycache__' not in path.parts}
+
+    def own_states(self):
+        return self.states([self.home / name for name in FILES] + [
+            path for name in FOLDERS for path in (self.home / name).rglob('*')])
+
+    def changed_in(self, place):
+        mine, there = self.own_states(), Tools(self.store, place).states(place.rglob('*'))
+        return sorted(name for name in {*mine, *there} if mine.get(name) != there.get(name))
+
+    def shared_copy(self):
+        states = repr(sorted(self.own_states().items()))
+        place = self.store / (COPY + hashlib.sha256(states.encode()).hexdigest()[:16])
+        with one_run(place):
+            if place.is_dir() and self.changed_in(place):
+                cleared(place)
+            if not place.is_dir():
+                put_whole(self.copied(own_name(place)).home, place)
+                only_newest([path for path in self.store.glob(COPY + '*') if path.is_dir()], COPIES)
         return Tools(self.store, place, self.told)
 
     def with_store(self, name):
@@ -123,7 +159,7 @@ class Tools:
     def put_change(self, path, old, new):
         file = self.home / CODE / path
         text = file.read_text(encoding='utf-8')
-        if self.home == HERE or text.count(old) != 1:
+        if self.home == HERE or self.home.name.startswith(COPY) or text.count(old) != 1:
             stopped('the change finds its text %d times in %s: %s' % (text.count(old), file, old))
         put_text(file, text.replace(old, new))
         seconds = SINCE + int(hashlib.sha256(file.read_bytes()).hexdigest(), 16) % SPAN

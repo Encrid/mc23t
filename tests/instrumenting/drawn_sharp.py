@@ -23,6 +23,10 @@ trees     A lambda that becomes a tree has no body, and a lambda in it has none
           too. The type of a small number comes only from its place.
 unproved  Such a lambda with no value. No probe can stand there, so the report
           names it and does not count it.
+endless   A loop whose condition is always true, and only `return` ends it. The
+          compiler has to know that in the copy too, so it is no branch. Each
+          loop has a line that never runs, and the report names it. A condition
+          beside a known one stays a branch, also if the known one ends it.
 called    A function with no name. It is made each time, and not always called.
 shared    2 labels with the same steps. One of them is `default`.
 beside    The value always has the label beside `default`. So `default` is never
@@ -170,6 +174,27 @@ def called(spot, leaf, tested):
             ('total += %s ? call%d( total ) : 0;' % (tested(first), function), ('condition', first[0]))], ran
 
 
+def endless(spot, leaf, tested):
+    loops = [(opens, ends, spot(), spot(), spot()) for opens, ends in LOOPS]
+    known, unknown, skipped = spot(), leaf(), spot()
+
+    def ran(model, a, total):
+        for *_, function, asked, never in loops:
+            model.spots.add((function, 'true'))
+            for past in range(total % 3, 3):
+                model.note(asked, past > 1)
+                model.spots.update([(never, 'false')] if past < 2 else ())
+        return total + 3 * len(loops) + (1 if model.leaf(unknown, a, total) else 2)
+    rows = [('const bool always%d = true;' % known,)]
+    for opens, ends, function, asked, never in loops:
+        rows += [('static int find%d( int b )' % function, ('function', function)), ('{',),
+                 ('    %s' % opens.format(known),), ('        if (b > 1)', ('condition', asked)),
+                 ('            return 3;',), ('        if (b > 7)', ('condition', never)), ('            return 9;',),
+                 ('        b++;',), ('    %s' % ends,), ('}',), ('total += find%d( total %% 3 );' % function,)]
+    return rows + [('total += %s && always%d ? 1 : 2;' % (tested(unknown), known), ('condition', unknown[0])),
+                   ('total += always%d || total > 7 ? 0 : 1;' % known, ('condition', skipped))], ran
+
+
 def shared(spot, leaf, tested, value='total % 5', known=None):
     spots = [spot() for _ in range(4)]
     labels = ['case 0:', 'case 1:', 'case 2:', 'default:']
@@ -218,8 +243,9 @@ def others(spot, leaf, tested):
     return whole(spot, leaf, tested, 'int', 'total % 3', ('0 or 1', 'var other'))
 
 
-KINDS = (fallback, member, kept, worded, thrown, quiet, given_run, trees, unproved, called, shared, beside, open_ways,
-         whole, patterns, others)
+LOOPS = (('while (true) {{', '}'), ('while (always{0}) {{', '}'), ('for ( ; ; ) {{', '}'), ('do {{', '} while (true);'))
+KINDS = (fallback, member, kept, worded, thrown, quiet, given_run, trees, unproved, called, endless, shared, beside,
+         open_ways, whole, patterns, others)
 
 
 def types(spot, leaf, tested):

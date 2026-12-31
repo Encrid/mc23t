@@ -8,8 +8,10 @@
 	Hits writes the calls that tell the probe of a branch. Each branch has 2
 	places. A function and a case use only the second one.
 
-	Name  A variable of the copy for 1 branch. No name of the source starts like
-	      it.
+	Name   A variable of the copy for 1 branch. No name of the source starts
+	       like it.
+	Start  A constant at the end of the copy: changed_copy.py writes it when the
+	       places of all files are known.
 
 ===============================================================================
 */
@@ -22,7 +24,7 @@ namespace Syntax;
 public static class Hits
 {
 	public const string Probe = "global::Toolchain.Probe.";
-	public const string Start = "C23_START + ";
+	public const string Start = "C23Start.At + ";
 	private const string Name = "c23_";
 
 	public static bool IsNumbered( SyntaxNode? node, Draft draft )

@@ -363,3 +363,20 @@ sources = ["src/{folder}/late.cpp"]
 archives = ["{out}/{name}_one.a"]
 """ }
 said = "the archives link each other in a circle: {name}_one {name}_two {name}_one"
+
+[[row]]
+name = "a library for the tests that starts with its program"
+check = "csharp_analyzers"
+files = { "src/none_a/Start.cs" = "using System.Runtime.CompilerServices;\n\nnamespace NoneA;\n\ninternal static class Start\n{\n\t[ModuleInitializer]\n\tinternal static void Begin()\n\t{\n\t}\n}\n", ".toolchain/config/none_a.toml" = "[[artifact]]\nname = \"none_a\"\nkind = \"library\"\ntest = true\nsources = [\"src/none_a/*.cs\"]\n" }
+
+[[row]]
+name = "a library for others that starts with its program"
+check = "csharp_analyzers"
+files = { "src/none_a/Start.cs" = "using System.Runtime.CompilerServices;\n\nnamespace NoneA;\n\ninternal static class Start\n{\n\t[ModuleInitializer]\n\tinternal static void Begin()\n\t{\n\t}\n}\n", ".toolchain/config/none_a.toml" = "[[artifact]]\nname = \"none_a\"\nkind = \"library\"\nsources = [\"src/none_a/*.cs\"]\n" }
+said = "src/none_a/Start.cs:7: CA2255"
+
+[[row]]
+name = "a library for others that links one for the tests"
+check = "stated_names"
+files = { "src/none_a/Start.cs" = "namespace NoneA;\n\npublic static class Start\n{\n}\n", "src/none_b/Next.cs" = "namespace NoneB;\n\npublic static class Next\n{\n}\n", ".toolchain/config/none_a.toml" = "[[artifact]]\nname = \"none_a\"\nkind = \"library\"\ntest = true\nsources = [\"src/none_a/*.cs\"]\n\n[[artifact]]\nname = \"none_b\"\nkind = \"library\"\nsources = [\"src/none_b/*.cs\"]\nlink = [\"{out}/none_a.dll\"]\n" }
+said = "the artifact none_b links none_a, which is only for the tests"

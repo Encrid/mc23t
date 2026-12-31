@@ -11,7 +11,8 @@ Group     The end of the first program ends the rest of the group too. `left`
           names what still ran then. A group that a tool ended has none.
 SOON      The seconds that the rest has to end by itself, since a child can end
           after its parent on a full machine. A kill ends the wait too, and
-          `left` then has the names of the last look.
+          `left` then has the names of the last look. No look comes after the
+          kill, since it finds nothing and those names would be lost.
 LAST      The seconds that Windows or Linux has to end the programs after a
           kill. After that, or if the system refuses, the run stops. Else a
           program could hold a file or a processor of the next case.
@@ -20,6 +21,9 @@ groups_now
           The numbers of the groups that run, for a look at the programs of 1
           of them. There is no answer while a program starts. No other one
           starts as long as somebody holds the answer.
+ended     The first program has ended, and a look has the names of the rest. A
+          limit asks for it. Before that look, the limit would end the rest
+          with no name, so the program is late.
 lone_ended
           Ends each program that a group started and that no group has now.
           It gives the commands, since nothing tells the case at fault.
@@ -78,7 +82,7 @@ def groups_now():
 class Group:
     def __init__(self, processor=None):
         self.system, self.pid, self.guard = SYSTEM.new_group(processor), 0, threading.Lock()
-        self.left, self.stopped, self.thread = [], False, threading.get_ident()
+        self.left, self.stopped, self.looked, self.thread = [], False, False, threading.get_ident()
 
     def begin(self):
         with GUARD:
@@ -103,9 +107,11 @@ class Group:
 
     def rest(self):
         end, names = time.monotonic() + SOON, []
-        while not self.stopped and self.pid:
+        while self.pid:
             with self.guard:
-                names = SYSTEM.group_programs(self.system, self.pid, groups_now)
+                if self.stopped:
+                    break
+                names, self.looked = SYSTEM.group_programs(self.system, self.pid, groups_now), True
             if not names or time.monotonic() > end:
                 break
             time.sleep(0.02)
@@ -126,8 +132,6 @@ class Group:
 
 
 class Program(subprocess.Popen):
-    ended = False
-
     def __init__(self, argv, processor=None, **given):
         self.group = Group(processor)
         given['env'] = SYSTEM.group_environment(self.group.system, given.get('env'))
@@ -144,12 +148,15 @@ class Program(subprocess.Popen):
             self.group.close()
             raise
 
+    @property
+    def ended(self):
+        return self.group.looked
+
     def kill(self):
         self.group.kill()
 
     def wait(self, timeout=None):
         code = super().wait(timeout)
-        self.ended = True
         self.group.close()
         return code
 

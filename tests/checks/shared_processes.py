@@ -6,12 +6,15 @@
 The rule gives a project with faults to 2 processes. The first one runs each
 check 2 times, in a drawn order. The second one runs them in the other order. So
 each check runs before each other one, after it, and after itself. The rule
-misses 2 checks that change a third one in the same way, 1 in each order.
+misses 2 checks that change a third one in the same way, 1 in each order. The
+time limit begins again with each line of a process, since a slow machine needs
+minutes for all the answers together.
 
 READER   In a copy of the tools, MANY drawn checks each start a program that
          reads its input to the end. The input is empty. If it held the next
          requests, the program would take them, or wait for ever. These checks
-         do nothing more, so a slow machine is also far from PATIENCE.
+         do nothing more, so a slow machine is also far from PATIENCE. A run
+         for this claim alone ends after a third of it.
          If this run has no end, the rule tells what each program of it waits
          for, before it stops them.
 OWN      check_server empties the input at 1 place, and each program that a check
@@ -22,17 +25,21 @@ DEAD     A process that ended gets a request. The rule asks the class of the
          tools, since no command can force that moment.
 BEATER   In a copy of the tools, MANY drawn checks each start a program that
          writes again and again. The rule stops the whole run then. No program
-         writes after that. Each program is 2 commands below the stopped one:
-         check starts check_server, and that command has a group of its own.
-         The rule holds all of them in 1 group more, and ends that one last. So
-         a planted fault leaves no program after the rule.
+         writes after that. A program of the rule writes in the same way, and
+         the rule waits for BEATEN letters of it. A slow machine slows both, so
+         no number of seconds is a claim. Each program is 2 commands below the
+         stopped one: check starts check_server, and that command has a group of
+         its own. The rule holds all of them in 1 group more, and ends that one
+         last. So a planted fault leaves no program after the rule.
 LINKED   Each seed has a fault for the check that the planted fault changes.
 STATE    What a run says about its trees and its time can differ.
 """
+import contextlib
 import json
 import re
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -41,10 +48,10 @@ from core.process_groups import Program
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.made_headers import started_made
-from projects.put_files import put_text
+from projects.put_files import put_text, send_data
 from projects.small_projects import draw_project
 from projects.stuck_programs import stuck, with_stacks
-from projects.tools import LIMIT
+from projects.tools import LIMIT, need_ended
 
 SAME, READ = 'a check says the same before and after each other one', 'a program of a check has an empty input'
 LOST = 'a check on a process that ended is red'
@@ -85,7 +92,7 @@ def main():
 BEATS = '''import sys
 import time
 
-end = time.monotonic() + 30
+end = time.monotonic() + 200
 while time.monotonic() < end:
     with open(sys.argv[1], 'a', encoding='ascii') as file:
         file.write('.')
@@ -105,18 +112,24 @@ servers.every[0].wait()
 print(*servers.answer_to('license'), servers.answer_to('license')[0], servers.end_servers())
 '''
 STATE = re.compile(r'\b[\d.]+ s\b|^(?:the trees: |slangc: |waits for another run in ).*\n', re.M)
-MOST, PATIENCE, LINKED = 3, 60, 'docs/links.md'
-SOON, MOMENT, MANY = 10, 2, 8
+MOST, PATIENCE, LINKED = 3, 90, 'docs/links.md'
+BEATEN, MANY = 20, 8
 
 
 def answers(world, root, order):
-    run = world.tools.begin(root, 'check_server', given=subprocess.PIPE)
-    try:
-        said = run.communicate(''.join(json.dumps([name]) + '\n' for name in order).encode(), LIMIT)[0]
-    except subprocess.TimeoutExpired as late:
-        said = late.stdout or b''
+    run, said, seen = world.tools.begin(root, 'check_server', given=subprocess.PIPE), [], -1
+    reader = threading.Thread(target=lambda: said.extend(run.stdout), daemon=True)
+    reader.start()
+    with contextlib.suppress(OSError), run.stdin as given:
+        send_data(given, ''.join(json.dumps([name]) + '\n' for name in order).encode())
+    while reader.is_alive() and len(said) > seen:
+        seen = len(said)
+        reader.join(LIMIT)
+    if reader.is_alive():
         world.tools.over(run)
-    found = ENDED.findall(said.decode('utf-8', 'replace').replace('\r\n', '\n'))
+    else:
+        need_ended(run)
+    found = ENDED.findall(b''.join(said).decode('utf-8', 'replace').replace('\r\n', '\n'))
     return ['%s%s' % (STATE.sub('', text), status) for text, status in found]
 
 
@@ -145,34 +158,45 @@ def size_of(beats):
     return beats.stat().st_size if beats.is_file() else 0
 
 
+def until(happens):
+    end = time.monotonic() + PATIENCE
+    while not happens() and time.monotonic() < end:
+        time.sleep(0.05)
+
+
+def after_more(world, beats):
+    mine = world.place / 'mine.txt'
+    before = size_of(beats)
+    with subprocess.Popen([sys.executable, '-c', BEATS, str(mine)], stdin=subprocess.DEVNULL) as other:
+        until(lambda: size_of(mine) >= BEATEN)
+        other.kill()
+    claim(size_of(mine) >= BEATEN, '%s: the program of the rule did not write' % STOPPED)
+    return size_of(beats) - before
+
+
 def stopped(draw, world, root, names):
     beats, few = world.place / 'beats.txt', draw.order(names)[:MANY]
     tools = with_checks(world, 'beaten', few, BEATER % (BEATS, beats.as_posix()))
-    words, end = [word for name in few for word in ('--only', name)], time.monotonic() + PATIENCE
+    words = [word for name in few for word in ('--only', name)]
     run = tools.begin(root, 'check', *words, kind=Program)
-    while not size_of(beats) and run.poll() is None and time.monotonic() < end:
-        time.sleep(0.05)
+    until(lambda: size_of(beats) or run.poll() is not None)
     claim(size_of(beats), '%s: %s started no program' % (STOPPED, few))
     run.terminate()
-    end = time.monotonic() + SOON
-    while run.poll() is None and time.monotonic() < end:
-        time.sleep(0.05)
-    before, status = size_of(beats), run.poll()
-    time.sleep(MOMENT)
-    after = size_of(beats)
+    until(lambda: run.poll() is not None)
+    status, more = run.poll(), after_more(world, beats)
     run.kill()
     said = tools.end(run)
-    claim(status is not None and after == before, '%s: a program of %s still writes: %s' % (
-        STOPPED, few, said.text[-900:]))
+    claim(status is not None and not more, '%s: it ended with %s, and %d letters of %s came later: %s' % (
+        STOPPED, status, more, few, said.text[-900:]))
 
 
 def read(draw, world, root, names):
     few, word = draw.order(names)[:MANY], draw.word()
     tools = with_stacks(with_checks(world, 'tools', few, READER % word), world.place)
-    start = time.monotonic()
+    start, most = time.monotonic(), PATIENCE // 3 if world.aimed == READ else PATIENCE
     run = tools.begin(root, 'check', *(part for one in few for part in ('--only', one)))
     try:
-        said, waits = run.communicate(timeout=PATIENCE)[0].decode('utf-8', 'replace'), ''
+        said, waits = run.communicate(timeout=most)[0].decode('utf-8', 'replace'), ''
     except subprocess.TimeoutExpired as late:
         said, waits = (late.stdout or b'').decode('utf-8', 'replace'), stuck(run.pid, world.place)
         tools.over(run)

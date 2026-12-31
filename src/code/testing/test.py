@@ -35,8 +35,9 @@ from instrumenting import branch_places, changed_copies, copied_trees, resource_
 from testing import affected_tests
 from testing.case_files import made_false
 from testing.case_seeds import seeds_added, seeds_told, swept
-from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_here, groups_of, groups_shared, left_told,
-                           need_masks, needed_only, run_of, unbuilt)
+from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, counted_modules, groups_here, groups_of,
+                           groups_shared, left_told, need_masks, needed_only, run_of, unbuilt)
+from testing.claims import states_crash
 from testing.failing_places import changes_calls, parts_changed, unknown_places
 from testing.other_targets import read_elsewhere
 from testing.test_lanes import TOGETHER, workers_of
@@ -92,7 +93,7 @@ def measured(args):
     report_possible('--branches and --leaks', wrong)
     phases.phase_done('the cases')
     reports = [lambda: branches_told(args, written, hits)] * args.branches
-    reports += [lambda: leaks_told(values, written, groups, args.unmeasured)] * args.leaks
+    reports += [lambda: leaks_told(config, values, written, groups, args.unmeasured)] * args.leaks
     reports += [left_told, lambda: differed(wrong, False)]
     reports += [lone_told]
     failures = [failure for failure in map(failure_of, reports) if failure]
@@ -121,11 +122,12 @@ def branches_told(args, written, hits):
     unreached.report_branches(probes, gaps, hits, args.part or [])
 
 
-def leaks_told(values, written, groups, unmeasured):
+def leaks_told(config, values, written, groups, unmeasured):
     folder = Path(values['out']) / 'cases'
     resource_leaks.report_leaks(written['counting'], written['kinds'], [
-        (case['name'], folder / group / ('%d.leaks' % index))
-        for group, listed in groups for index, case in enumerate(listed)], unmeasured)
+        (case['name'], folder / group / ('%d.leaks' % index), states_crash(case))
+        for group, listed in groups for index, case in enumerate(listed)], unmeasured, counted_modules(
+            config, values, written['counting'], [case for _, listed in groups for case in listed]))
 
 
 def measured_tree(args, phases=None):

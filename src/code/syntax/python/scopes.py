@@ -16,7 +16,17 @@ loop_names  A name that a comprehension sets is not the one of outside. The
 found_by    An import can start from the folder of its file. A name can also
             come from the __init__.py of a folder, before a file of that name.
 python_object
-            It imports only what Python itself has, and no other library.
+            It imports only what Python itself has, and no other library. A
+            file of the project can have the same name, so the file must stand
+            below the folder of Python.
+is_shown    This Python has the class. One of a different version or system is
+            not shown, so nobody knows its methods and what stands above it.
+python_order
+            The keys of a class of Python and of those above it, by the words
+            of Python itself. It stands in the order of a class of ours too.
+ends_at     A method of Python that calls `super()` goes on to ours. So does
+            each `__init_subclass__`.
+goes_on     The class has such a method, or nobody can see if it has one.
 is_there    A name of a different library, or of one that this system lacks, is
             there if it is short. A loop could make a longer one with no end.
 CLASS       A class of Python, or 1 of its functions with a small letter that
@@ -26,16 +36,17 @@ import ast
 import builtins
 import contextlib
 import functools
-import importlib
+import importlib.util
 import re
 import sys
 import types
+from pathlib import Path
 
 FUNCTIONS = ast.FunctionDef, ast.AsyncFunctionDef
 SCOPES = (*FUNCTIONS, ast.ClassDef)
 INNER = (*SCOPES, ast.Lambda)
 CLASS = re.compile(r'(?:^|\.)([A-Z][A-Za-z]*|(de)?compressobj|popen|signature)$')
-DEEP = 6
+DEEP, PYTHON = 6, ''
 
 
 def own_nodes(top):
@@ -207,9 +218,15 @@ def library_names(tree):
 
 
 @functools.cache
+def has_module(name):
+    found = importlib.util.find_spec(name) if name in sys.stdlib_module_names else None
+    return found is not None and (not found.has_location or Path(found.origin).is_relative_to(sys.base_prefix))
+
+
+@functools.cache
 def python_object(name):
     found, inner = None, name.split('.')
-    for count in range(len(inner), 0, -1) if inner[0] in sys.stdlib_module_names else ():
+    for count in range(len(inner), 0, -1) if has_module(inner[0]) else ():
         with contextlib.suppress(ImportError):
             found = importlib.import_module('.'.join(inner[:count]))
             inner = inner[count:]
@@ -239,6 +256,30 @@ def is_class(name):
 def has_method(name, method):
     made = python_object(name)
     return not isinstance(made, type) or callable(getattr(made, method, None))
+
+
+def is_shown(name):
+    return isinstance(python_object(name), type)
+
+
+@functools.cache
+def python_order(name):
+    made = python_object(name)
+    names = ['%s.%s' % (one.__module__, one.__qualname__) for one in made.__mro__ if one is not object] \
+        if is_shown(name) else [name]
+    return tuple((PYTHON, one, 0) for one in names)
+
+
+@functools.cache
+def ends_at(name, member):
+    made = python_object(name)
+    held = vars(made).get(member) if is_shown(name) else None
+    code = getattr(getattr(held, '__func__', held), '__code__', None)
+    return held is not None and member != '__init_subclass__' and not (code and 'super' in code.co_names)
+
+
+def goes_on(name, member):
+    return not is_shown(name) or member in vars(python_object(name)) and not ends_at(name, member)
 
 
 def is_plain(name):

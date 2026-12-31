@@ -26,6 +26,8 @@ SHARP    C# has objects with Dispose, and functions that an event holds. An
          report names the place. A switch there has no section, and that is right.
 OWNED    For each letter that names a place: the text there, with `;` before the
          object. The test has a place of its own only for 'j'.
+ALONE    Each has a file of its own, with nothing else that counts. A file that
+         only takes is the one that keeps something, so its counts have to come.
 ACTS     For each letter: the kind, what it adds, and what the place holds then.
          An act on a place needs what it holds.
 FORCED   The acts of some cases of each program, so each seed has a kept text, a
@@ -37,12 +39,20 @@ RAN      Each language has a case that takes nothing.
 alone    Only C# has events and objects, and it has resources too. So a fault that
          breaks a claim about them needs no other language. The faults of LOST
          and RAN are in C# too, and NONE has no language.
+parts    `told` is what TOLD and EARLY need, and `kept` all the rest. A fault
+         needs only its own part, and 1 case more.
+TOLD     A program ends with no counts, or a program that is not ours loads the
+         library. A crash that the case states is no fault.
+EARLY    2 cases of each language: a case starts its program 2 times, and 1 of them ends with no counts. The
+         other tells the counts of the same files, so it is no fault. In C and
+         C++, a different child has a file of its own too, and that is a fault.
 STATIC   Gives back a door that nobody opened.
 EMPTY    realloc with 0 bytes. Its case has a line of its own.
 """
 import collections
 import itertools
 import re
+import sys
 
 from instrumenting.drawn_code import TOGETHER
 from projects.claims import claim
@@ -54,18 +64,49 @@ PLACED = 'the report %s the place where an object can have got another owner'
 LOST, STATUS = 'the report of the leaks is there', 'the run is red if a case is wrong'
 NONE = 'a run whose cases reach no counted file is red'
 RAN = 'a program that takes nothing has its counted files in the counts'
+TOLD = 'the report %s a program whose counts never came'
+EARLY = 'the run names each case whose child ended early'
 THINGS = 'a memory', 'an event', 'an object', 'a resource'
 VERBS = {'keeps': 'keeps', 'gives': 'gives back', 'calls': 'takes with 0 bytes'}
 CLAIMS = (*('%s %s %s that a case %s' % (DIFFER, how, thing, verb) for how in ('lacks', 'has also')
             for thing in THINGS for verb in VERBS.values()), *(PLACED % how for how in ('lacks', 'has also')), LOST,
-          STATUS, NONE, RAN)
+          STATUS, NONE, RAN, *(TOLD % how for how in ('lacks', 'has also')), EARLY)
 OPENS = '\t\tusing FileStream file = LockedFile.Open( path );\n'
 ENDS = '\t\tusing StreamWriter lines = new( file );\n\t\tint row = 0;\n\n\t\tfile.Position = file.Length;\n'
 FAULTS = {
+    'a file of C and C++ does not tell that it began': (
+        'instrumenting/c/code_rewriter.py', '    if (%(p)sinto)\n', '    if (%(p)sinto && !%(p)sname[0])\n',
+        TOLD % 'lacks'),
+    'a program of C# does not tell that it began': (
+        'instrumenting/runtime/csharp/Counts.cs', 'CountPage.WriteState( _path, "began ", _name );', '',
+        TOLD % 'lacks'),
+    'a library of C# does not tell that nobody listens': (
+        'instrumenting/runtime/csharp/Probe.cs', '\t\tHear( path );\n\t\tforeach', '\t\tforeach', TOLD % 'lacks'),
+    'a program of C# does not tell that it ended': (
+        'instrumenting/runtime/csharp/Counts.cs', 'CountPage.WriteState( _path, _name, " ended" );', '',
+        TOLD % 'has also'),
+    'a crash that the case states is a fault': (
+        'instrumenting/resource_leaks.py', '[] if crashes else said_places(name, begun', 'said_places(name, begun',
+        TOLD % 'has also'),
+    'a case is told if 1 of its files is': (
+        'instrumenting/resource_leaks.py', 'begun = sorted({*lines_with(path, BEGAN)} - {*told_files(path)})',
+        'begun = [] if told_files(path).keys() & {*lines_with(path, BEGAN)} else sorted({*lines_with(path, BEGAN)})',
+        TOLD % 'lacks'),
+    'each program of a case has to tell its counts': (
+        'instrumenting/resource_leaks.py', 'begun = sorted({*lines_with(path, BEGAN)} - {*told_files(path)})',
+        'begun = sorted(collections.Counter(lines_with(path, BEGAN)) - told_files(path))', TOLD % 'has also'),
+    'nobody tells that a child ended early': (
+        'instrumenting/resource_leaks.py', 'faults + early_told(cases)', 'faults', EARLY),
     'a run that counts nothing is green': (
         'instrumenting/resource_leaks.py', 'if empty == len(cases) and files and not unmeasured:', 'if False:', NONE),
     'a file of C# that takes nothing counts as not run': (
-        'instrumenting/csharp/changed_copy.py', "text + (COUNTS % path if path in counting else '')", 'text', RAN),
+        'instrumenting/csharp/changed_copy.py', "text + (COUNTS % path if counts else '')", 'text', RAN),
+    'a file of C# that only makes objects does not count': (
+        'syntax/csharp/change/Draft.cs', 'Counts = true;', 'Counts |= kind != "disposable";',
+        DIFFER + ' lacks an object that a case keeps'),
+    'a file of C# that only opens a door does not count': (
+        'syntax/csharp/change/Draft.cs', 'Counts = true;', 'Counts |= kind is "disposable" or "event";',
+        DIFFER + ' lacks a resource that a case keeps'),
     'a block that comes back does not count': (
         'instrumenting/c/counted_calls.py', "'add' if act == 'take' else 'sub'", "'add' if act == 'take' else 'or'",
         DIFFER + ' has also a memory that a case keeps'),
@@ -182,6 +223,14 @@ int main(int count, char **words)
 
     for (int i = 1; i < count; i++) {{
         int at = words[i][1] - '0';
+
+        if (words[i][0] == '!') {{
+            puts("done");
+            fflush(stdout);
+            if (at)
+                __builtin_trap();
+            _Exit(0);
+        }}
         held[at] = words[i][0] < 'a' ? act(words[i][0], held[at]) : {name}_act(words[i][0], held[at]);
     }}
     return (puts("done") < 0);
@@ -190,6 +239,7 @@ int main(int count, char **words)
 SHARP = '''using System;
 using System.CodeDom.Compiler;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -412,6 +462,23 @@ SHARP_DOORS = '''
 	}}
 '''
 SHARP_MAIN = '''
+	[DllImport( "ucrtbase", EntryPoint = "_exit" )]
+	private static extern void EndWindows( int status );
+
+	[DllImport( "libc", EntryPoint = "_exit" )]
+	private static extern void EndLinux( int status );
+
+	private static void End()
+	{{
+		Console.WriteLine();
+		Console.WriteLine( "done" );
+		Console.Out.Flush();
+		if ( OperatingSystem.IsWindows() )
+		{{
+			EndWindows( 0 );
+		}}
+		EndLinux( 0 );
+	}}
 	public static void Main( string[] words )
 	{{
 		object?[] held = new object?[4];
@@ -419,12 +486,58 @@ SHARP_MAIN = '''
 		foreach ( string word in words )
 		{{
 			int at = word[1] - '0';
-			held[at] = word[0] < 'a' ? Act( word[0], held[at] ) : {title}.Act( word[0], held[at] );
+
+			if ( word[0] == '!' )
+			{{
+				End();
+			}}
+			held[at] = word[0] < 'A' ? Take( word[0], held[at] ) : word[0] < 'a' ? Act( word[0], held[at] )
+				: {title}.Act( word[0], held[at] );
 		}}
 		Console.WriteLine();
 		Console.WriteLine( "done" );
 	}}
+
+	private static object? Take( int word, object? held )
+	{{
+		_ = word switch
+		{{
+			'1' => {title}Alone1.Take(),
+			'2' => {title}Alone2.Take(),
+			'3' => {title}Alone3.Take(),
+			'4' => {title}Alone4.Take(),
+			'5' => {title}Alone5.Take(),
+			'6' => {title}Alone6.Take(),
+			_ => {title}Alone7.Take(),
+		}};
+		return held;
+	}}
 '''
+ALONE_FILE = '''using System;
+using System.IO;
+
+namespace {title}Space;
+
+public static class {title}Alone{at}
+{{
+	private static event Action? Changed;
+
+	public static object? Take()
+	{{
+		{line}
+		return Changed;
+	}}
+}}
+'''
+ALONE = {'1': ('disposable', 1, 'object made = new StringReader( "a" ); if ( made is not null ) {{ return made; }}'),
+         '2': ('disposable', 1, 'StringReader made = new( "a" ); if ( made.Peek() > 0 ) {{ return made; }}'),
+         '3': ('disposable', 1, 'object made = File.OpenHandle( Environment.ProcessPath! ); if ( made is not null ) '
+                                '{{ return made; }}'),
+         '4': ('event', 1, 'Changed += Console.WriteLine;'),
+         '5': ('Open{title}', 1, 'object? made = {title}.Open{title}( true ); if ( made is not null ) '
+                                 '{{ return made; }}'),
+         '6': ('Open{title}', 1, '{title}.Open{title}( true );'),
+         '7': ('Open{title}', -1, '{title}.Close{title}( "a door" );')}
 STATIC, EMPTY = 'y', 'z'
 ACTS = {'c': {'m': ('memory', 1, 'memory'), 'c': ('memory', 1, 'memory'), 's': ('memory', 1, 'memory'),
               'o': ('{name}_open', 1, 'door'), 'g': ('{name}_room', 1, 'room'), STATIC: ('{name}_open', -1, None)},
@@ -432,14 +545,63 @@ ACTS = {'c': {'m': ('memory', 1, 'memory'), 'c': ('memory', 1, 'memory'), 's': (
                    **dict.fromkeys('kwcaiz', ('disposable', 0, None)),
                    **dict.fromkeys('gjdq', ('disposable', 1, None)),
                    'e': ('event', 1, None), 'u': ('event', -1, None), 'o': ('Open{title}', 1, 'door'),
-                   'n': ('Open{title}', 0, None), STATIC: ('Open{title}', -1, None)}}
+                   'n': ('Open{title}', 0, None), STATIC: ('Open{title}', -1, None),
+                   **{at: (kind, count, None) for at, (kind, count, _) in ALONE.items()}}}
 GIVES = {'c': {'memory': 'f', 'door': 'x', 'room': 'l'}, 'csharp': {'disposable': 'f', 'door': 'x'}}
 GIVEN = {'c': {'door': '{name}_open', 'room': '{name}_room'}, 'csharp': {'door': 'Open{title}'}}
 KINDS = {'c': ('c', 'h'), 'cxx': ('cpp', 'hpp'), 'csharp': ('cs', None)}
 CASES, FORCED = 6, {'c': ('', 's', 'y', 'mf'),
-                    'csharp': ('', 'e', 'u', 'o', 'ox', 'y', 'nkw', 'p', 't', 'pftf', 'rfhfca', 'lgj', 'bfdiz', 'qvf')}
+                    'csharp': ('', 'e', 'u', 'o', 'ox', 'y', 'nkw', 'p', 't', 'pftf', 'rfhfca', 'lgj', 'bfdiz', 'qvf',
+                               *ALONE)}
 OWNED = {'j': 'new( ;new MemoryStream()', 'q': 'StreamReader( ;one )', 'd': 'stream: ;one )'}
 PLACE = re.compile(r'^(src/\S+|tests/\S+): (\w+) keeps this object, ', re.M)
+NEVER = re.compile(r'^leaks: (\w+): .+? (?:began and told no counts|ran, and the program that loaded it)', re.M)
+EARLY_CASES = re.compile(r'^leaks: at least (\d+) programs ended early, .+: (.+?)(?: and (\d+) more)?$', re.M)
+TWICE = '''import subprocess, sys
+at = sys.argv.index('--')
+sys.exit(any([subprocess.run(one).returncode for one in (sys.argv[1:at], sys.argv[at + 1:])]))'''
+CHILD = '''#include "{name}.{header}"
+
+#include <stdlib.h>
+
+int main(void)
+{{
+    {name}_close(malloc(8));
+    _Exit(0);
+}}
+'''
+FOREIGN = '''
+[kinds.foreign]
+output = "{name}.dll"
+steps = [
+    { run = ["{csharp_run}", "{csc}/csc.dll", "-target:exe", "{csharp}", "{csharp_optimize}", "{flags}", "{references}",
+             "{linked}", "{csharp_usings}", "-out:{output}", "{sources}"] },
+]
+'''
+LOADER = '''public static class Loader
+{{
+	public static void Main()
+	{{
+		_ = {title}Space.{title}Held.Take();
+		System.Console.WriteLine();
+		System.Console.WriteLine( "done" );
+	}}
+}}
+'''
+HELD = '''using System.IO;
+
+namespace {title}Space;
+
+public static class {title}Held
+{{
+	public static object Take()
+	{{
+		return new StringReader( "a text" );
+	}}
+}}
+'''
+COUNTED = re.compile(r'^src/\S+(?: -?\d+)+$', re.M)
+TRAP = 0xc000001d if sys.platform == 'win32' else -4
 LINE = re.compile(r'^leaks: (\w+ (?:keeps|gives back|calls realloc) .+)$', re.M)
 
 
@@ -447,6 +609,7 @@ class Case:
     def __init__(self, draw, name, language):
         self.draw, self.name, self.kind = draw, name, 'csharp' if language == 'csharp' else 'c'
         self.words, self.held, self.counts, self.empty = [], [None] * 4, collections.Counter(), False
+        self.is_untold, self.is_early, self.status, self.run = False, False, 0, None
 
     def act(self, letter, at):
         self.words.append((letter.upper() if self.draw.happens(4) else letter) + str(at))
@@ -512,6 +675,22 @@ class Case:
                 '%s gives back %d %s that it did not take' % (case, -count, kind) for case, count, kind in rows]
 
 
+def untold(draw, name, language):
+    first, second = (Case(draw, draw.word(), language) for _ in range(2))
+    first.words, first.is_untold = ['!0'], True
+    if language == 'csharp':
+        second.run, second.is_untold = ['{csharp_run}', '{out}/%s_loader.dll' % name], True
+    else:
+        second.words, second.status = ['!1'], TRAP
+    whole = ['{csharp_run}', '{out}/%s.dll' % name] if language == 'csharp' else ['{out}/%s{exe}' % name]
+    *early, apart = (Case(draw, draw.word(), language) for _ in range(3))
+    for case in early:
+        case.is_early, case.run = True, ['{python}', '-c', TWICE, *whole, '--', *whole, '!0']
+    apart.is_untold = True
+    apart.run = ['{python}', '-c', TWICE, *whole, '--', '{out}/%s_child{exe}' % name]
+    return (first, second, *early) if language == 'csharp' else (first, second, *early, apart)
+
+
 def both(draw):
     case = Case(draw, draw.word(), 'c')
     case.words, case.counts = ['m0'], collections.Counter(memory=1, disposable=2)
@@ -527,7 +706,9 @@ def files_for(name, language):
     words = {'name': name, 'upper': name.upper(), 'title': title_of(name), 'header': header}
     top, test = 'src/%s/' % name, 'tests/%s/' % name
     if language == 'csharp':
-        return {top + words['title'] + '.cs': SHARP.format(
+        return {**{top + '%sAlone%s.cs' % (words['title'], at): ALONE_FILE.format(
+            at=at, line=line.format(**words), **words) for at, (*_, line) in ALONE.items()},
+                top + words['title'] + '.cs': SHARP.format(
             role='', room=SHARP_ROOM.format(**words), main=SHARP_DOORS.format(**words), **words),
                 test + words['title'] + 'Main.cs': SHARP.format(
                     role='Main', room='', main=SHARP_MAIN.format(**words), **words)}
@@ -535,38 +716,55 @@ def files_for(name, language):
             top + '%s_doors.%s' % (name, ending): DOORS.format(**words),
             top + '%s.%s' % (name, ending): USES.format(**words) + ACT.format(
                 head='void *%s_act(int word, void *held)' % name, **words),
+            'tests/%s_child/child.%s' % (name, ending): CHILD.format(**words),
             test + '%s_main.%s' % (name, ending): USES.format(**words) + ACT.format(
                 head='static void *act(int word, void *held)', **words) + MAIN.format(**words)}
 
 
-def project_of(draw, languages):
+def written_cases(run, cases):
+    return 'code = ["src/*/*"]\n' + toml_text({'case': [
+        {'name': case.name,
+         'run': case.run or [one.replace('%s', name) for one in run.get(language, ['{out}/%s{exe}'])] + case.words,
+         'process': 'command', 'kind': 'whole', 'catches': 'a value that nobody gives back',
+         'claims': {'status': case.status, 'line': ['done']},
+         'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
+        for name, language, case in cases]})
+
+
+def project_of(draw, languages, parts):
     files, cases, artifacts, leaks, names = {}, [], [], {'pairs': {}, 'kinds': {}}, {}
     for language in languages:
         name = names[language] = draw.word()
         mine = files_for(name, language)
         files.update(mine)
         artifacts.append({'name': name, 'kind': 'program', 'test': True, 'include': ['src/' + name],
-                          'sources': [path for path in mine if not path.endswith(('.h', '.hpp'))]})
+                          'sources': [path for path in mine
+                                      if not path.endswith(('.h', '.hpp')) and '_child/' not in path]})
         if language == 'csharp':
             del artifacts[-1]['include']
+            top, words = 'src/%s_held/%sHeld.cs' % (name, title_of(name)), {'title': title_of(name)}
+            files.update({top: HELD.format(**words), 'tests/%s_loader/Loader.cs' % name: LOADER.format(**words),
+                          '.toolchain/config/kinds.toml': FOREIGN})
+            artifacts += [{'name': name + '_held', 'kind': 'library', 'test': True, 'sources': [top]},
+                          {'name': name + '_loader', 'kind': 'foreign', 'test': True, 'sources': [
+                              'tests/%s_loader/Loader.cs' % name], 'link': ['{out}/%s_held.dll' % name]}]
             leaks['pairs']['Open' + title_of(name)] = 'Close' + title_of(name)
         else:
+            artifacts.append({'name': name + '_child', 'kind': 'program', 'test': True, 'include': ['src/' + name],
+                              'sources': [path for path in mine if '_child/' in path or '_doors.' in path]})
             leaks['pairs'][name + '_open'] = name + '_close'
             leaks['kinds'][name + '_room'] = {'takes': {name + '_enter': '*1'}, 'gives': {name + '_leave': '1'}}
-        cases += [(name, language, Case(draw, draw.word(), language).drawn()) for _ in range(CASES)]
+        cases += [(name, language, Case(draw, draw.word(), language).drawn())
+                  for _ in range(CASES if 'kept' in parts else 1)]
         cases += [(name, language, Case(draw, draw.word(), language).forced(letters))
-                  for letters in FORCED['csharp' if language == 'csharp' else 'c']]
+                  for letters in FORCED['csharp' if language == 'csharp' else 'c'] if 'kept' in parts]
+        cases += [(name, language, case) for case in untold(draw, name, language) if 'told' in parts]
     run = {'csharp': ['{csharp_run}', '{out}/%s.dll'], TOGETHER: [
         '{python}', '-c', TOGETHER, '{csharp_run}', '{out}/%s.dll' % names['csharp'], 'm0', '{out}/%s{exe}']}
     cases += [(name, TOGETHER, both(draw)) for language, name in names.items() if language != 'csharp']
+    artifacts = [one for one in artifacts if 'told' in parts or one['name'] in names.values()]
     files['.toolchain/config/artifacts.toml'] = toml_text({'artifact': artifacts}) + toml_text({'leaks': leaks})
-    files['tests/cases/main.toml'] = 'code = ["src/*/*"]\n' + toml_text({'case': [
-        {'name': case.name,
-         'run': [one.replace('%s', name) for one in run.get(language, ['{out}/%s{exe}'])] + case.words,
-         'process': 'command', 'kind': 'whole', 'catches': 'a value that nobody gives back',
-         'claims': {'status': 0, 'line': ['done']},
-         'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
-        for name, language, case in cases]})
+    files['tests/cases/main.toml'] = written_cases(run, cases)
     return Project(draw.word(), (), tuple(files.items())), cases
 
 
@@ -591,12 +789,18 @@ def reaches_none(draw, world, project):
 
 def holds(draw, world):
     alone = world.aimed in (LOST, NONE, RAN) or any(thing in world.aimed for thing in THINGS[1:])
-    project, cases = project_of(draw, draw.order(('csharp', *(() if alone else (('c', 'cxx')[int(draw.seed) % 2],)))))
+    ends = world.aimed in (*(TOLD % how for how in ('lacks', 'has also')), EARLY)
+    parts = ('kept', 'told') if not world.aimed else ('told',) if ends else ('kept',)
+    project, cases = project_of(
+        draw, draw.order(('csharp', *(() if alone else (('c', 'cxx')[int(draw.seed) % 2],)))), parts)
     if world.aimed in ('', NONE):
         reaches_none(draw.inner('none'), world, project)
-    said = world.run(world.folder('project', project), 'test', '--leaks')
+    root = world.folder('project', project)
+    said = world.run(root, 'test', '--leaks')
     claim('leaks: %d cases, ' % len(cases) in said.text, '%s: %s' % (LOST, said.text[-3000:]))
-    claim('ran no counted file' not in said.text, '%s: %s' % (RAN, said.text[-900:]))
+    counts = [path.read_text(encoding='utf-8') for path in (root / 'build' / 'leaks').rglob('*.leaks')]
+    bare = [text for text in counts if ' ended\n' in text and not COUNTED.search(text)]
+    claim(counts and not bare, '%s: %s' % (RAN, bare[:3]))
     empty = {case.name for *_, case in cases if case.empty}
     wanted = {line for name, _, case in cases for line in case.lines(name) if case.name not in empty}
     wanted |= {'%s calls realloc with 0 bytes' % name for name in empty}
@@ -608,5 +812,13 @@ def holds(draw, world):
                                                   for one in case.places(files_for(name, language))}
     claim(named == places, *('%s: %s' % (PLACED % how, sorted(some)) for how, some in (
         ('lacks', places - named), ('has also', named - places)) if some))
-    claim(said.status == bool(wanted), '%s: %d faults, status %d' % (STATUS, len(wanted), said.status))
+    never, silent = {*NEVER.findall(said.text)}, {case.name for *_, case in cases if case.is_untold}
+    claim(never == silent, *('%s: %s' % (TOLD % how, sorted(some)) for how, some in (
+        ('lacks', silent - never), ('has also', never - silent)) if some))
+    early, told = {case.name for *_, case in cases if case.is_early}, EARLY_CASES.findall(said.text)
+    count, names, more = told[0] if told else ('0', '', '')
+    names = names.split(', ') if names else []
+    claim(int(count) == len(early) == len(names) + int(more or 0) and {*names} <= early and len(names) < 4,
+          '%s: %s: %s' % (EARLY, sorted(early), told))
+    claim(said.status == bool(wanted or never), '%s: %d faults, status %d' % (STATUS, len(wanted), said.status))
     return repr([(case.words, sorted(case.lines(name))) for name, _, case in cases])

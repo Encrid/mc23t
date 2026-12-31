@@ -10,7 +10,8 @@
 	GetKind     What a test counts at a place. A `tree` is no branch, since nothing
 	            can tell if it ran. Its row makes the report name it.
 	IsValue     The code asks if the value is null.
-	IsConstant  The compiler takes 1 way there, so the place has no branch.
+	IsConstant  The compiler takes 1 way there, so the place has no branch. The
+	            same is true for `while ( true )`, whose value the compiler knows.
 
 ===============================================================================
 */
@@ -38,7 +39,7 @@ public static class Copy
 		report.Job.Copier.Visit( root );
 		draft.CopyTo( root.FullSpan.End );
 		Debug.Assert( report.Answer.Written.Length >= root.FullSpan.Length, report.Path );
-		report.Answer.Copies.Add( new Copied( report.Path, report.Answer.Written.Length ) );
+		report.Answer.Copies.Add( new Copied( report.Path, report.Answer.Written.Length, draft.Counts ) );
 	}
 
 	private static void Number( SyntaxNode root, Report report )
@@ -75,7 +76,8 @@ public static class Copy
 		{
 			return "past";
 		}
-		if ( !(Places.IsCondition( node ) || IsCase( node ) || IsValue( node )) || IsConstant( node ) )
+		if ( !(Places.IsCondition( node ) || IsCase( node ) || IsValue( node )) || IsConstant( node )
+			|| draft.Model.GetConstantValue( node ).HasValue )
 		{
 			return "";
 		}

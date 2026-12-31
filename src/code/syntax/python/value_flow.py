@@ -30,21 +30,29 @@ UNKNOWN     A value that no line shows. The last round gives it to each part of
 THEIRS      An object of Python whose class no line shows. It is none of ours.
 MOST        A row with more tables than this has 1 table in their place, so the
             work has an end. mixed has the tables that came together so.
+SHARED      The names of methods that Python itself uses, as `read` and `keys`.
+            Its own functions can call such a method of an object of ours.
 LARGE       A row with more values than this keeps only those that can be a
             function of ours.
 """
 import ast
+import builtins
 import collections
+import collections.abc
 import dataclasses
 import heapq
+import io
 
 from syntax.python.class_orders import class_orders
-from syntax.python.scopes import INNER, found_by, imports_in, loop_names, names_defined, names_of_scope, scope_nodes
+from syntax.python.scopes import (
+    INNER, PYTHON, found_by, imports_in, loop_names, names_defined, names_of_scope, scope_nodes)
 
 UNKNOWN, NONE, THEIRS, NOTHING = ('unknown',), ('none',), ('made', 'an object of Python', None), frozenset()
 FUNCTION, OURS, OBJECT, SELF, SUPER = 'function', 'class', 'object', 'self', 'super'
 MODULE, LIBRARY, MADE, BOUND, GIVEN = 'module', 'library', 'made', 'bound', 'given'
-SITED, KEPT, MOST, LARGE = (MADE, BOUND), (FUNCTION, OURS, OBJECT, SELF, GIVEN), 8, 24
+SITED, KEPT, MOST, LARGE = (MADE, BOUND), (FUNCTION, OURS, OBJECT, SELF, GIVEN, LIBRARY), 8, 24
+SHARED = {name for module in (builtins, collections.abc, io) for kind in vars(module).values()
+          if isinstance(kind, type) for name in dir(kind)}
 CLASSES = ast.Import, ast.ImportFrom, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef
 
 
@@ -68,6 +76,7 @@ class Flow:
         self.types, self.parents, self.keys, self.files = {}, {}, {}, {}
         self.dotted, self.renamed, self.numbers = {}, {}, {}
         self.stated = {'__call__'}.union(*map(names_defined, trees.values()))
+        self.magic = tuple(sorted(name for name in self.stated if name[:2] == name[-2:] == '__' or name in SHARED))
         self.now, self.later, self.queued, self.at = [], set(), set(), 0
         for path, tree in trees.items():
             self.files.update((alias, found_by(path, node, alias, trees)) for node, alias in imports_in(tree))
@@ -91,6 +100,7 @@ class Flow:
         self.facts, self.places, self.contents, self.given, self.answers, self.yields = {}, {}, {}, {}, {}, {}
         self.hidden, self.loose, self.makers, self.free, self.foreign, self.fields = {}, {}, {}, {}, {}, {}
         self.joined_to, self.closed, self.wants, self.unclear, self.lent, self.readers = {}, {}, {}, {}, {}, {}
+        self.guesses, self.blind = {}, {}
         self.asked, self.changed, self.mixed, self.wide, self.unsure = set(), set(), set(), set(), set()
         self.last, self.noted, self.added, self.crowds, self.closers = False, {}, {}, [], {}
 
@@ -99,7 +109,7 @@ class Flow:
         self.found, self.bases, self.looks = {}, bases, {}
         self.orders, self.below = class_orders(owners, bases), {key: [] for key in owners}
         for key, orders in self.orders.items():
-            for one in dict.fromkeys(above for order in orders for above in order):
+            for one in dict.fromkeys(above for order in orders for above in order if above[0] != PYTHON):
                 self.below[one].append(key)
 
     def first_steps(self):

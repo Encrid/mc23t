@@ -72,6 +72,8 @@ TEXT = ('open', 'read_text', 'write_text')
 STARTS = ('run', 'Popen', 'call', 'check_call', 'check_output')
 READS = ((CODE, TEST), ('python',))
 CIRCLE = "'%s' can reach itself: use a loop%s"
+UNTOLD = 'calls that no line explains: %d. No line shows which function runs there\n' \
+    'calls of Python that get an unknown value: %d. No line shows its class, so a method of ours could run there'
 GUESSED = "'%s' may reach itself%s: no line shows the class of the object in %s. " \
     'Use a method name that no other class has, or a loop'
 
@@ -294,5 +296,5 @@ def main():
     shared = {path: trees[path] for path in shared_of(trees) if path not in tools}
     found += unique_of(tools) + unique_of(shared) + lone_of(trees) + circles_told(calls)
     found += [(path, line, 'P9', what) for path, line, what in lone_calls(calls)]
-    print('calls that no line explains: %d' % len(list(calls.untold())))
+    print(UNTOLD % (len(list(calls.untold())), len(list(calls.blind()))))
     report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths), absent=none_of(READS[1]))

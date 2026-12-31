@@ -26,8 +26,12 @@ STEPS    The changes, in the order of the run. 1 step changes 1 thing of each
 KEPT     A run with no change makes no tree again, but 1. The header that other
          includes has its name in a third file, so nobody knows it before the
          compile.
+NEEDED   The steps that a claim needs, if it does not need all. A run with a
+         fault of that claim has no other step, and 1 language of its check. A
+         step that is left out changes nothing. Else the last run of KEPT would
+         read other code than the first one, and make its trees again.
 OLD      A tree that no run read for more days than this goes. A younger one
-         stays.
+         stays. 1 run is enough to see it.
 EDITS    A person changes the code of the tools while they run. The processes that
          read the trees start later, so they have the new code.
 MACROS   The macros of 2 compilers, 1 of them in the store. It asks for them again
@@ -40,6 +44,9 @@ SPENT    Tells each plan of an artifact and each start of the processes that rea
          the trees. Both took a third of the time of a check of many artifacts.
          It also tells each question for the lines that the shaders take, and
          for the macros of a compiler.
+READ     The languages of its project, for a run with a fault of 1 claim.
+shares   The project of `spends` asked for the macros before. A run with a fault
+         of this claim has a small project for that.
 ONLY_SHADERS
          A header whose code no tree of C shows.
 NAMES    The names and the macros in the headers of a compiler stay in files beside
@@ -235,6 +242,7 @@ LOCKED = 'a store that this run cannot write gives its answers and keeps none'
 LOCKED_PLACE = Path(__file__).resolve().parents[2] / 'src' / 'code'
 SHARED = 'the projects of a store ask a compiler 1 time for its macros'
 ASIDE = 'a check asks 1 time what the shaders take of all headers'
+READ = {SPARED: ('c', 'cxx'), ASIDE: ('c', 'slang')}
 CLAIMS = (CODE, KEPT, GONE, ANSWER, STAYS, BESIDE, EDITED, ASKED, BODIES, FETCHED, SPARED, ASIDE, SHARED,
           RENEWED, LOCKED)
 FAULTS = {
@@ -304,6 +312,7 @@ STEPS = {
     'a changed header, a new word and a new name of a header': dict(far=True, loud=True, chosen=True),
     'a new header that hides the other': dict(near=False),
     'a new order of the folders, a word less, and half files': dict(near_first=False, loud=False), 'same': {}}
+NEEDED = {KEPT: ('the first run', 'same'), STAYS: ('the first run', 'same'), GONE: ('the first run',)}
 
 
 def sources_of(header):
@@ -355,6 +364,7 @@ def dropped(ways):
 
 
 def aged(folder, days):
+    folder.mkdir(parents=True, exist_ok=True)
     path = folder / ('%064x.json' % days)
     put_text(path, '{}')
     then = time.time() - days * 86400
@@ -430,29 +440,37 @@ def asks_only(draw, world):
         ASKED, said.status, len(asked), linked, said.text[-1500:]))
 
 
+def told_costs(world, name, project):
+    root, script = world.folder(name, project), world.place / 'spent.py'
+    put_text(script, SPENT)
+    return world.run(root, 'dropped_results', hook=(str(script),)).text.splitlines()
+
+
 def spends(draw, world):
-    languages, words = ('c', 'cxx'), [draw.word(), draw.word()]
-    project = draw_project(draw.inner('spends'), least=3, languages=(*languages, 'slang'))
+    languages, words = READ.get(world.aimed, ('c', 'cxx', 'slang')), [draw.word(), draw.word()]
+    project = draw_project(draw.inner('spends'), least=len(languages), languages=languages)
     headers = {'src/%s/%s_aside.h' % (project.name, word): ONLY_SHADERS % word.upper() for word in words}
     shader = '%s\nvoid aside(void)\n{\n}\n' % ''.join('#include "%s_aside.h"\n' % word for word in words)
-    root = world.folder('spends', project.changed(more=(
+    lines = told_costs(world, 'spends', project.changed(more=(
         *headers.items(), ('src/%s/aside.slang' % project.name, shader))))
-    script = world.place / 'spent.py'
-    put_text(script, SPENT)
-    lines = world.run(root, 'dropped_results', hook=(str(script),)).text.splitlines()
     plans, starts = collections.Counter(one for one in lines if one.startswith('PLAN ')), lines.count('READERS start')
-    claim(plans and max(plans.values()) <= len(languages) and starts == 1, '%s: %d starts, and %s: %s' % (
+    claim(plans and max(plans.values()) <= 2 and starts == 1, '%s: %d starts, and %s: %s' % (
         SPARED, starts, plans, lines[-9:]))
     claim(lines.count('HEADERS taken') == 1, '%s: %d times for %s: %s' % (
         ASIDE, lines.count('HEADERS taken'), sorted(headers), lines[-9:]))
-    again = world.folder('again', draw_project(draw.inner('again'), languages=('c',)))
-    asked = world.run(again, 'dropped_results', hook=(str(script),)).text.splitlines().count('MACROS asked')
+
+
+def shares(draw, world):
+    for name in ['before'] * bool(world.aimed) + ['again']:
+        asked = told_costs(world, name, draw_project(draw.inner(name), languages=('c',))).count('MACROS asked')
     claim(not asked, '%s: %d questions of the second project' % (SHARED, asked))
 
 
 def holds(draw, world):
-    if world.aimed in ('', SPARED, ASIDE, SHARED):
+    if world.aimed in ('', SPARED, ASIDE):
         spends(draw, world)
+    if world.aimed in ('', SHARED):
+        shares(draw, world)
     if world.aimed in ('', ASKED):
         asks_only(draw, world)
     if world.aimed in ('', EDITED):
@@ -461,18 +479,19 @@ def holds(draw, world):
         named_beside(draw, world)
     every, wrong, texts = [Ways(language, draw.word(), draw.word()) for language in draw.order(ENDINGS)], [], []
     checks = [check for check, claims in CLAIMED.items() if world.aimed in ('', *claims)]
-    every = [ways for ways in every if CHECKS[ways.language] in checks]
+    every = [ways for ways in every if CHECKS[ways.language] in checks][:1 if world.aimed else len(every)]
     folder = world.place / 'project' / 'build' / 'trees'
-    for step, change in STEPS.items():
-        every = [dataclasses.replace(ways, **change) for ways in every]
-        if world.aimed in (CODE, ANSWER) and wrong \
-                or world.aimed in (KEPT, GONE, STAYS) and step not in ('the first run', 'same'):
-            continue
+    steps = [*NEEDED.get(world.aimed, STEPS)] if checks else []
+    for step in steps:
+        if world.aimed in (CODE, ANSWER) and wrong:
+            break
+        every = [dataclasses.replace(ways, **STEPS[step]) for ways in every]
         project = project_of(every)
         root = world.folder('project', project)
         for path in folder.glob('*.json') if 'half' in step else ():
             put_data(path, path.read_bytes()[:path.stat().st_size // 2])
-        trees = [aged(folder, OLD + 1 + draw.below(9)), aged(folder, 1 + draw.below(OLD - 2))] if step == 'same' else []
+        days = (OLD + 1 + draw.below(9), 1 + draw.below(OLD - 2)) if step == steps[-1] else ()
+        trees = [aged(folder, one) for one in days]
         wrong += [one for check in checks for one in said_wrong(world, root, check, every, step)]
         texts.append(repr(project))
         if trees and [path.is_file() for path in trees] != [False, True]:

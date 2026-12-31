@@ -42,8 +42,9 @@ from pathlib import Path
 from core.folders import SOURCE
 from core.own_writes import copied_file, copied_folder, text_written
 from core.report import die
+from core.settings import tools_table
 from core.text_splitting import split_top
-from instrumenting import counting_code
+from instrumenting.branch_places import AREA_FILE
 from syntax.c.syntax_tree import KEPT, TOPS, is_macro, project_path
 
 RUNTIME = (SOURCE / 'instrumenting' / 'runtime' / 'c').as_posix()
@@ -68,6 +69,15 @@ OWNERS = ('FunctionDecl', 'CXXMethodDecl', 'CXXConstructorDecl', 'CXXDestructorD
 WRITER = r'''#ifndef __wasm__
 #pragma clang diagnostic ignored "-Wshadow"
 #include "%(runtime)s/counts.h"
+[[gnu::constructor]] static void %(p)sbegin(void)
+{
+    char %(p)sname[] = "began %(name)s";
+    const char *%(p)sinto = getenv("C23_LEAKS");
+
+    if (%(p)sinto)
+        c23_counts_put_line(%(p)sinto, %(p)sname, sizeof(%(p)sname) - 1);
+}
+
 [[gnu::destructor]] static void %(p)swrite(void)
 {
     char %(p)sline[C23_COUNTS_ROOM(%(length)du, %(slots)du)];
@@ -79,7 +89,7 @@ WRITER = r'''#ifndef __wasm__
 AREA = '''#include "%s/%s"
 [[gnu::section("c23b"), gnu::used]] static const unsigned c23b_no_branches[1] = {};
 [[gnu::section("c23l"), gnu::used]] static const long long c23b_no_counts[1] = {};
-''' % (RUNTIME, counting_code.AREA[0])
+''' % (RUNTIME, tools_table()['counting_code']['files'][0])
 
 
 def mark_of(names, callbacks=(), own=''):
@@ -138,7 +148,7 @@ def switched(text, places, rows, prefix, counted):
 
 
 def copy_area(root, where, more=()):
-    text_written(where / 'c23b_area.c', AREA)
+    text_written(where / AREA_FILE, AREA)
     for folder in sorted({Path(path).parent.as_posix() for path in more if not path.startswith(TOPS)}):
         copied_folder(root / folder, where / folder, dirs_exist_ok=True, copy_function=copied_once)
 

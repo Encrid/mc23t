@@ -43,7 +43,14 @@ hold_children A signal that ends the tool first ends what it started. The tool
               then ends at once. An exception would wait for its threads, and
               each of them could start 1 more program. Linux cannot do this
               for SIGKILL.
+_wake         Python calls such a function only in the main thread, between 2
+              steps. But Linux can give the signal to another thread, or just
+              before the main thread waits. That wait would then never end. So
+              each signal also writes into a pipe. A thread reads it and sends
+              SIGURG to the main thread, which only ends a wait. SIGURG writes
+              into the pipe too, so this goes on until the tool ends.
 """
+import _thread
 import contextlib
 import errno
 import fcntl
@@ -53,6 +60,7 @@ import signal
 import stat
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -236,6 +244,12 @@ def close_group(group):
     pass
 
 
+def _wake(told, thread):
+    while os.read(told, 1):
+        need_nothing(signal.pthread_kill(thread, signal.SIGURG), 'the call of the main thread')
+        time.sleep(LONG)
+
+
 def hold_children(seconds, over, starts):
     adopt_orphans()
 
@@ -250,9 +264,15 @@ def hold_children(seconds, over, starts):
                 said_at_once('programs that must end still run: %s %s\n' % (', '.join(names), error))
         finally:
             os._exit(128 + number)
-    for number in (signal.SIGTERM, signal.SIGHUP):
-        if signal.signal(number, stopped) not in (signal.SIG_DFL, signal.SIG_IGN):
+    for number, run in ((signal.SIGTERM, stopped), (signal.SIGHUP, stopped), (signal.SIGURG, lambda *_: None)):
+        if signal.signal(number, run) not in (signal.SIG_DFL, signal.SIG_IGN):
             die('the signal %d has a function already' % number)
+    told, tells = os.pipe()
+    need_nothing(os.set_blocking(tells, False), 'the mode of the pipe')
+    if signal.set_wakeup_fd(tells, warn_on_full_buffer=False) != -1:
+        die('the signals have a pipe already')
+    if not _thread.start_new_thread(_wake, (told, threading.get_ident())):
+        die('the thread for the signals did not start')
 
 
 def link_folder(source, place):

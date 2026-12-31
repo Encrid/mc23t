@@ -19,8 +19,11 @@ KINDS    A child stays in the session of its parent, or has one of its own.
 MOMENT   So long the stand-in waits. It is far more than the end of a program
          needs, and less than SHORT.
 SHORT    The rule cannot wait for the whole limit of the tools, so `refused`
-         and `never` have this one.
-MOST     A stand-in that has no end after so many seconds hangs.
+         and `never` have this one. The last end of a stand is a real one, so
+         it has the whole limit again.
+MOST     A stand-in that has no end after so many seconds hangs. It shows no
+         claim about time, so it is far more than a slow machine needs. A child
+         rests longer than that: one that ends by itself looks like an ended one.
 STAND    The rule asks the system for each program itself. The tools could give
          a wrong answer.
 """
@@ -32,7 +35,7 @@ import sys
 from projects.claims import Broken, claim
 
 WINDOWS = sys.platform == 'win32'
-MOMENT, SHORT, MOST = 0.7, 2, 20
+MOMENT, SHORT, MOST = 0.7, 2, 90
 GONE, NAMED = 'a group that is ended has no program', 'the run names the programs that the system does not end'
 WHY, STARTS = 'the run says why they still run', 'a program that the system does not start stops the run'
 CLAIMS = (GONE, NAMED, WHY, *((STARTS,) if WINDOWS else ()))
@@ -55,7 +58,7 @@ FAULTS = {
         'core/process_groups.py', '    if names or error:\n', '    if error:\n', NAMED)}
 FAULTS_OF = {'Windows': {'a refused start waits for the limit': (
     WINDOW, '    if status:\n', '    if False:\n', STARTS)}}
-RESTS = 'import os, time; %sprint(os.getpid(), flush=True); time.sleep(60)'
+RESTS = 'import os, time; %%sprint(os.getpid(), flush=True); time.sleep(%d)' % (MOST + 30)
 TEXTS = {'same': RESTS % '', 'own': RESTS % '', 'large': RESTS % "room = b'1' * (300 << 20); "}
 CHILD = '''import json, os, subprocess, sys
 kinds, way, texts, options = json.loads(sys.argv[1])
@@ -145,6 +148,9 @@ if way == 'unstarted':
 started = process_groups.Program(
     [sys.executable, '-c', child, given], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
     stderr=subprocess.DEVNULL)
+if way == 'unstarted':
+    started.kill()
+    sys.exit('no error stops the start')
 pids = [started.pid] + [int(started.stdout.readline()) for _ in kinds]
 count = len(pids)
 if way == 'between' and windows:
@@ -157,6 +163,7 @@ elif way in ('late', 'refused', 'never') and windows:
     SYSTEM._job_calls = lambda: Calls(calls(), ends, stand_in(getattr(calls(), ends)))
 elif way in ('late', 'refused', 'never'):
     os.killpg = stand_in(kill)
+whole = process_groups.LAST
 if way in ('refused', 'never'):
     process_groups.LAST = short
 said, begun = '', time.monotonic()
@@ -165,7 +172,7 @@ try:
 except SystemExit as error:
     said = str(error)
 took, left = time.monotonic() - begun, [pid for pid in pids if runs(pid)]
-SYSTEM._job_calls, os.killpg = calls, kill
+SYSTEM._job_calls, os.killpg, process_groups.LAST = calls, kill, whole
 started.kill()
 print(json.dumps([said, took, len(left), len(pids)]))
 '''

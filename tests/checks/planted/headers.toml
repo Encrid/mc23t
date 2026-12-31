@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-checks = ["file_headers", "environment_variables"]
+checks = {file_headers = ': (?!a test reads )', environment_variables = ': a test reads '}
 words = true
 names = ["plant"]
 

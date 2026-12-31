@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-checks = ["cxx_style", "compiler_names", "included_headers"]
+checks = {cxx_style = '', compiler_names = ': A[45]', included_headers = ': H1'}
 names = ["good", "point", "storage", "events", "panel", "list", "mask", "frame", "weight", "library"]
 
 plants = [

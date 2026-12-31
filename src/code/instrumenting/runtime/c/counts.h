@@ -16,7 +16,10 @@ C23_COUNTS_ROOM         The size of the line, for the length of the path and
                         most.
 c23_counts_put_number   It gives the place after the number.
 c23_counts_put_path     It gives the place after the path.
-c23_counts_put_line     It writes the line into the file, and sets its end.
+c23_counts_put_line     It writes the line into the file, and sets its end. A
+                        file with counts also tells with it that its program
+                        or library began. So a run knows of counts that never
+                        come.
 c23_counts_write        The line is the path, then each count after a space. If
                         C23_LEAKS is not set, it writes nothing.
 c23_counts_keep         The same for a host. It tells if C23_LEAKS is set.

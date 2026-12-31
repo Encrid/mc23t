@@ -29,20 +29,21 @@ from projects.put_files import put_text
 from projects.small_projects import draw_project, files_of
 
 COUNTS, ELSEWHERE = 'the counts of the tools are static', 'static state in other code of the tools is a fault'
-RULES, PROJECT = 'each other rule reads the counting code', 'the counting code of a project is code as each other'
-CLAIMS = COUNTS, ELSEWHERE, RULES, PROJECT
+RULES, PROJECT = 'each other rule reads the counting code of ', 'the counting code of a project is code as each other'
+SPOKEN = {'csharp': 'C#', 'c': 'C'}
+CLAIMS = COUNTS, ELSEWHERE, *(RULES + one for one in SPOKEN.values()), PROJECT
 ASKS = 'instrumenting/counting_code.py'
-STANDS = 'return whole.parent.parent == RUNTIME and whole.name in added_names()'
+STANDS = 'return whole.parent.parent == home / RUNTIME.relative_to(HERE) and whole.name in added_names(home)'
 FAULTS = {
     'no file is counting code': (ASKS, STANDS, 'return False', COUNTS),
     'each file of the tools is counting code': (ASKS, STANDS, 'return SOURCE in whole.parents', ELSEWHERE),
     'each file of the runtime is counting code': (ASKS, STANDS, 'return whole.parent.parent == RUNTIME', ELSEWHERE),
-    'the path is enough': (ASKS, STANDS, 'return str(path).endswith(tuple(added_names()))', PROJECT),
+    'the path is enough': (ASKS, STANDS, 'return str(path).endswith(tuple(added_names(home)))', PROJECT),
     'the check of C# reads no rule there': (
         'checks/csharp/csharp_style.py', 'row[2] != STATE or not is_counting(root, row[0])',
-        'not is_counting(root, row[0])', RULES),
+        'not is_counting(root, row[0])', RULES + 'C#'),
     'the check of C reads no rule there': (
-        'checks/c/tree_rules.py', "what.startswith('G4 ') and ", '', RULES)}
+        'checks/c/tree_rules.py', "what.startswith('G4 ') and ", '', RULES + 'C')}
 ROWS = {'csharp': ('csharp_style', 'D8', 'instrumenting/runtime/csharp/Probe.cs',
                    'instrumenting/runtime/csharp/Host.cs',
                     'syntax/csharp/*/*.cs'),
@@ -81,6 +82,8 @@ def holds(draw, world):
     (home / CALLER).parent.mkdir(parents=True, exist_ok=True)
     put_text(home / CALLER, (SOURCE.parents[1] / CALLER).read_text(encoding='utf-8'))
     for language, (check, state, counting, beside, others) in ROWS.items():
+        if world.aimed.startswith(RULES) and world.aimed != RULES + SPOKEN[language]:
+            continue
         files = sorted(path.relative_to(home).as_posix() for path in (home / TOOLS).glob(others)
                        if OPENS[language].search(path.read_text(encoding='utf-8')))
         other, (rule, fault) = draw.pick(files), OTHER[language]
@@ -90,7 +93,7 @@ def holds(draw, world):
         found = faults_of(said, state)
         claim(not found - wanted, '%s: %s: %s' % (COUNTS, sorted(found - wanted), said.text[-2000:]))
         claim(wanted <= found, '%s: %s: %s' % (ELSEWHERE, sorted(wanted - found), said.text[-2000:]))
-        claim(named in faults_of(said, rule), '%s: %s: %s' % (RULES, named, said.text[-2000:]))
+        claim(named in faults_of(said, rule), '%s: %s: %s' % (RULES + SPOKEN[language], named, said.text[-2000:]))
         project = draw_project(draw, languages=(language,))
         copied = tuple(with_headers(counting))
         project = project.changed(more=(

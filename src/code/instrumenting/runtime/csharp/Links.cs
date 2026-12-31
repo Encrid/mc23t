@@ -17,6 +17,7 @@
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -87,6 +88,10 @@ public sealed class Links
 		Link( probe, "Dropped", _counts.Drop );
 		Link( probe, "Finished", _counts.Finish );
 		_counts.Open( slots );
+		foreach ( string one in (List<string>)probe.GetField( "Loaded" )!.GetValue( null )! )
+		{
+			_counts.Add( one, 0, 0 );
+		}
 	}
 
 	private static void Link( Type probe, string name, Delegate function )

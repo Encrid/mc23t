@@ -50,6 +50,12 @@ FAULTS = {
     'each header is known': (
         'building/c/file_uses.py', 'if not (includes.header_named(path, name, names) or', 'if not (True or',
         'a test that includes a header that nothing has'),
+    'each library is only for the tests': (
+        'checks/csharp/csharp_analyzers.py', "'module' if artifact.get('test')", "'module' if True",
+        'a library for others that starts with its program'),
+    'an artifact that ships links what only the tests have': (
+        'checks/project/stated_names.py', '    found += tests_linked(config, values)\n', '',
+        'a library for others that links one for the tests'),
     'a question that git cannot answer has no files': (
         'core/git.py', '    if done.returncode not in fine:', '    if False:', UNREAD),
     'a file that git does not know yet is not read': (

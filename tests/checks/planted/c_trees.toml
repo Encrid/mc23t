@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-checks = ["call_graph", "data_loops", "data_memory", "data_rows"]
+checks = {call_graph = ': C4 ', data_loops = 'asks | for each row|a loop ', data_memory = ' memory| for 1 call| grows ', data_rows = ': a row | address'}
 words = true
 names = ["plant", "other"]
 artifact = """

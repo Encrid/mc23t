@@ -125,6 +125,16 @@ FAULTS = {
         'instrumenting/c/branch_writer.py', 'last = fell.get(at, at)', 'last = at', LOST % NATIVE),
     'the way past the labels ends in the code of the first one': (
         'instrumenting/c/branch_writer.py', "%shit_(%d); break; }", "%shit_(%d); }", SAME % NATIVE),
+    'a condition that is always true is a branch of C#': (
+        'syntax/csharp/change/Copy.cs', '\n\t\t\t|| draft.Model.GetConstantValue( node ).HasValue )', ' )',
+        LOST % SHARP),
+    'only the word true is always true': (
+        'syntax/csharp/change/Copy.cs', 'draft.Model.GetConstantValue( node ).HasValue',
+        'node.IsKind( SyntaxKind.TrueLiteralExpression )', LOST % SHARP),
+    'a condition beside a known one is no branch': (
+        'syntax/csharp/change/Copy.cs', 'draft.Model.GetConstantValue( node )',
+        'draft.Model.GetConstantValue( node.Parent is BinaryExpressionSyntax two ? two.Left : node )',
+        SIDES % ('lacks', SHARP)),
     'a label of C# is no branch': (
         'syntax/csharp/change/Copy.cs', 'node is SwitchLabelSyntax or SwitchExpressionArmSyntax',
         'node is SwitchExpressionArmSyntax', LABELED % ('lacks', SHARP)),

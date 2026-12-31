@@ -425,4 +425,12 @@ In C++, a run stops at a part that it cannot measure, and names its line. Exampl
 A call is counted, and can fail, only in a source. A header that calls such a function is a fault, because each file that includes it has the call.
 In C++, `new` and `delete` are faults too: no run can count them.
 
+`test --leaks` also needs the counts of each counted file that ran. These 3 are faults:
+
+- A counted file begins in a case, and no program of that case tells its counts, because a signal or `_exit` ended it. A case that states the status of a crash is no fault, and the run says how many cases do so.
+- A program that is no artifact of the project loads a library of C#, and the library takes something. Give the program a kind with `tested` and `probed`, or let a program of the project load the library.
+- Cases name a module of WebAssembly, and its counts come in none of them. The host asks for them: `branches.h`.
+
+A test can kill a child, and that is no fault. The run then says how many programs ended early, and in which cases. It cannot see what a killed child keeps, while another program of the case tells the counts of the same file.
+
 A case keeps nothing at its end, also after a failed call. The tests count too: a test frees what the code gives it.

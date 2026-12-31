@@ -9,6 +9,8 @@
 
 	Keep    It takes memory.
 	Counts  It takes memory.
+	Open    The program tells that it began, and Keep tells that it ended. If a
+	        signal ends it, the run knows of counts that never come.
 	Doubt   The object can belong to another one from this place on. If another
 	        thread gives it back at the same time, it stays free.
 	Lend    The object goes into a class of the project. It belongs to it when the
@@ -41,10 +43,15 @@ public sealed class Counts
 	private readonly Dictionary<Type, int> _types = [];
 	private readonly Dictionary<(Type Type, int Place), (string Path, int Kind)> _taken = [];
 	private readonly string _path = Environment.GetEnvironmentVariable( "C23_LEAKS" ) ?? "";
+	private readonly string _name = typeof( Counts ).Assembly.GetName().Name ?? "";
 	private int _slots;
 
 	public void Open( int slots )
 	{
+		if ( _path.Length > 0 && _slots == 0 && slots > 0 )
+		{
+			CountPage.WriteState( _path, "began ", _name );
+		}
 		_slots = int.Max( _slots, slots );
 	}
 
@@ -140,6 +147,7 @@ public sealed class Counts
 		if ( _path.Length > 0 && _slots > 0 )
 		{
 			new CountPage( _kept, _held.Values, _slots ).Write( _path );
+			CountPage.WriteState( _path, _name, " ended" );
 		}
 	}
 }

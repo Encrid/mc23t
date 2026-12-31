@@ -13,6 +13,8 @@ number over a drawn limit.
 HOST     The host in Python. It starts the module with the engine wasmtime,
          which fetch --toolchain gets. The project itself fetches nothing.
 KEEPER   A library with the 3 functions of the headers that write the files.
+parts    An archive with all files that count. The module itself has only the door
+         to them.
 cases    `high` and `low` reach the 2 sides, and `low` leaves blocks. In some
          seeds there is no `high`. `refused` makes the call fail, and `trapped`
          must be red.
@@ -31,7 +33,7 @@ from projects.tools import stopped
 
 MODULE = '''#include "{name}_heap.h"
 
-[[clang::export_name("pick")]] int {name}_pick(int number)
+int {name}_pick(int number)
 {{
     int *kept = malloc(sizeof(*kept));
 
@@ -59,6 +61,13 @@ void *malloc(size_t size)
 void free(void *at)
 {{
     (void)at;
+}}
+'''
+DOOR = '''int {name}_pick(int number);
+
+[[clang::export_name("pick")]] int {name}_door(int number)
+{{
+    return ({name}_pick(number));
 }}
 '''
 HEADER = '#pragma once\n\n#include <stddef.h>\n\nvoid *malloc(size_t size);\nvoid free(void *at);\n'
@@ -175,8 +184,9 @@ def main():
     version, *chunks, plan, room = module.area()
     text = (ctypes.c_char * room).from_buffer(module.bytes, plan)
     assert version == 1 and keeper.give_plan(text, ctypes.c_size_t(room))
-    print(*(module.pick(int(one)) for one in sys.argv[4:]))
-    kept(module, keeper, *chunks)
+    print(*(module.pick(int(one)) for one in sys.argv[4:] if one != 'deaf'))
+    if 'deaf' not in sys.argv:
+        kept(module, keeper, *chunks)
     keeper.tell_places(text)
 
 
@@ -193,14 +203,22 @@ probed = ["-Wl,--export=C23B_BRANCHES", "{tree}/c23b_area.c"]
 each = { run = ["{zig}", "cc", "-c", "{module}", "{defines}", "{include}", "{source}",
                 "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{zig}", "cc", "{module}", "-o", "{output}", "{objects}", "{probed}"] },
+    { run = ["{zig}", "cc", "{module}", "-o", "{output}", "{objects}", "{archives}", "{probed}"] },
+]
+[kinds.wasm_archive]
+output = "{name}.a"
+each = { run = ["{zig}", "cc", "-c", "{module}", "{defines}", "{include}", "{source}",
+                "-MD", "-MF", "{deps}", "-o", "{object}"] }
+steps = [
+    { run = ["{zig}", "ar", "rcs", "{output}", "{objects}"] },
 ]
 '''
 ENGINE = pin_found(tools_table(), 'wasmtime')
 SIDES, KEPT = 'the branches of a module reach the report', 'the counts of a module reach the report'
 REFUSED, TRAPPED = 'a call of a module fails at its place', 'a call of a module at a trap makes the case red'
 PLAIN, NOBODY = 'a module of a plain build shows no area', 'the run judges each case'
-CLAIMS = SIDES, KEPT, REFUSED, TRAPPED, PLAIN, NOBODY
+DEAF, HEARD = 'a module whose counts never come is a fault', 'a module needs its counts in 1 case only'
+CLAIMS = SIDES, KEPT, REFUSED, TRAPPED, PLAIN, NOBODY, DEAF, HEARD
 FAULTS = {
     'the area names no branches': (
         'instrumenting/runtime/c/area.c', '.branches_end = C23_AREA_BRANCHES_END', '.branches_end = C23_AREA_BRANCHES',
@@ -208,7 +226,16 @@ FAULTS = {
     'the area names no counts': (
         'instrumenting/runtime/c/area.c', '.counts_end = C23_AREA_COUNTS_END', '.counts_end = C23_AREA_COUNTS', KEPT),
     'the area names a wrong place for the plan': (
-        'instrumenting/runtime/c/area.c', '.plan = c23b_plan', '.plan = c23b_plan + 2000', REFUSED)}
+        'instrumenting/runtime/c/area.c', '.plan = c23b_plan', '.plan = c23b_plan + 2000', REFUSED),
+    'nobody says that a module told no counts': (
+        'instrumenting/resource_leaks.py', 'silent, balanced, empty = silent_modules(modules, cases), 0, 0',
+        'silent, balanced, empty = [], 0, 0', DEAF),
+    'the files of an archive are not those of its module': (
+        'testing/cases.py', 'for *_, whole in packed_in(config, alone, values)',
+        'for *_, whole in packed_in(config, alone, values)[:1]', DEAF),
+    'each case that names a module needs its counts': (
+        'instrumenting/resource_leaks.py', 'if not own & set().union(*(ran[at] for at in named))]',
+        'if any(not own & ran[at] for at in named)]', HEARD)}
 SIDE = re.compile(r'^(src/\S+?):(\d+):\d+: (no case .+)$', re.M)
 LEAK = re.compile(r'^leaks: (\w+ (?:keeps|gives back) .+)$', re.M)
 
@@ -224,10 +251,13 @@ def case(name, module, numbers, said, **more):
 def files_for(name, limit):
     top, words = 'src/%s/%s' % (name, name), {'name': name, 'limit': limit}
     artifacts = [
-        {'name': name, 'kind': 'wasm_module', 'sources': [top + '.c', top + '_heap.c'], 'include': ['src/' + name]},
+        {'name': name + '_parts', 'kind': 'wasm_archive', 'sources': [top + '.c', top + '_heap.c'],
+         'include': ['src/' + name]},
+        {'name': name, 'kind': 'wasm_module', 'sources': [top + '_door.c'], 'archives': ['{out}/%s_parts.a' % name]},
         {'name': name + '_keeper', 'kind': 'library', 'test': True, 'sources': ['tests/keeper.c'],
          'include': ['{toolchain}/instrumenting/runtime/c']}]
     return {top + '.c': MODULE.format(**words), top + '_heap.c': HEAP.format(**words), top + '_heap.h': HEADER,
+            top + '_door.c': DOOR.format(**words),
             'tests/keeper.c': KEEPER, 'tests/host.py': HOST, '.toolchain/config/kinds.toml': KIND % ENGINE.as_posix(),
             '.toolchain/config/artifacts.toml': toml_text({'artifact': artifacts})}
 
@@ -248,7 +278,8 @@ def holds(draw, world):
     plain = tested(world, name, files, [case('plain', name, high, 'no area')])
     claim('plain: as written' in plain.text, '%s: %s' % (PLAIN, plain.text[-2000:]))
     failed = case('refused', name, high, '-1 -1', fail=[{'at': place}])
-    said = tested(world, name, files, [*cases, failed], '--branches', '--leaks')
+    deaf = case('deaf', name, [low[0], 'deaf'], '0')
+    said = tested(world, name, files, [*cases, failed, deaf], '--branches', '--leaks')
     tail = said.text[-3000:]
     claim('branches: ' in said.text, '%s: %s' % (NOBODY, tail))
     claim('refused: as written' in said.text, '%s: %s' % (REFUSED, tail))
@@ -261,6 +292,10 @@ def holds(draw, world):
     claim(set(SIDE.findall(said.text)) == left, '%s: left are %s: %s' % (SIDES, sorted(left), tail))
     kept = ['low keeps %d memory' % len(low)]
     claim(LEAK.findall(said.text) == kept, '%s: %s: %s' % (KEPT, kept, tail))
+    claim('told no counts' not in said.text, '%s: %s' % (HEARD, tail))
+    alone = tested(world, name, files, [deaf], '--leaks')
+    claim('leaks: the module %s told no counts in the 1 cases' % name in alone.text and alone.status, '%s: %s' % (
+        DEAF, alone.text[-2000:]))
     trapped = tested(world, name, files, [case('trapped', name, high, '1 1', fail=[{'trap': place}])], '--leaks')
     claim(trapped.status and place in trapped.text, '%s: %s' % (TRAPPED, trapped.text[-2000:]))
     return hashlib.sha256(json.dumps([name, limit, high, low]).encode()).hexdigest()

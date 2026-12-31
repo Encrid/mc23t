@@ -13,6 +13,10 @@ guessed     A call on an object that no line shows can go to each class of ours
             that has a method with this name.
 untold      The calls that no line explains. A call of an argument is none of
             them, as value_flow says at GIVEN.
+blind       A function of Python with no row gets a value of no known class. It
+            could call a method of each class of ours. As a guess, that is 1
+            circle of almost all functions, and it hides the real ones. So
+            these lines have a count of their own, and give no guess.
 function_circles
             The functions that can reach themselves. Each circle is 1 row, and
             its first function in the file gives the line. If it needs a guess,
@@ -45,7 +49,7 @@ class Calls:
         functions = [key for key in self.graph.inner if not isinstance(self.nodes.get(key), (ast.ClassDef, ast.Module))]
         self.inside = {key: scope_nodes(self.graph.inner[key].node) for key in functions}
         self.uses = {key: self.used_by(key) for key in functions}
-        self.guesses = {key: self.guessed(self.inside[key]) for key in functions}
+        self.guesses = {key: self.guessed([self.graph.inner[key].node, *self.inside[key]]) for key in functions}
 
     def meant(self, values, called=False):
         found, left = set(), list(values)
@@ -84,8 +88,10 @@ class Calls:
 
     def guessed(self, nodes):
         calls = [node.func for node in nodes if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
-        return {key: ast.unparse(node) for node in calls if not self.is_known(node.value)
-                for key in self.meant(self.having.get(node.attr, ()))}
+        found = {key: node for node in nodes for key in self.graph.guesses.get(node, ())}
+        found |= {key: node for node in calls if not self.is_known(node.value)
+                  for key in self.meant(self.having.get(node.attr, ()))}
+        return {key: ast.unparse(getattr(node, 'func', node)).split('\n')[0] for key, node in found.items()}
 
     def is_known(self, node):
         values = self.graph.read(node) - {NONE}
@@ -102,11 +108,20 @@ class Calls:
                     values = {UNKNOWN} if any(one[0] == GIVEN for one in values) else values
                 if UNKNOWN in values:
                     yield scope.key[0], node.lineno, ast.unparse(node.func)
-        for at, names in self.graph.unclear.items():
+        for key, node in self.nodes.items():
+            for base in node.bases if isinstance(node, ast.ClassDef) else ():
+                if UNKNOWN in self.graph.read(base) and not self.graph.classes_in(base):
+                    yield key[0], node.lineno, ast.unparse(base)
+        yield from self.told_at(at for at, names in self.graph.unclear.items() if any(map(self.runs_alone, names)))
+
+    def blind(self):
+        return self.told_at(self.graph.blind) if self.graph.magic else ()
+
+    def told_at(self, places):
+        for at in places:
             scope, node, _ = self.graph.steps[at]
             line = next((one.lineno for one in ast.walk(node) if hasattr(one, 'lineno')), 0)
-            if any(self.runs_alone(name) for name in names):
-                yield scope.key[0], line, ast.unparse(node)
+            yield scope.key[0], line, ast.unparse(node)
 
     def runs_alone(self, name):
         return name == '__call__' or name in self.having and (name.startswith('__') or any(

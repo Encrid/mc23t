@@ -14,6 +14,8 @@ shared   2 groups test this file. The group narrow tests nothing else, so a run
          of narrow alone judges no file and must stop. With --unmeasured, that
          run passes.
 chosen   Each project makes some runs: all groups, narrow alone, and drawn ones.
+         A run with a planted fault makes only the one that shows it. All groups
+         but narrow judge some files and leave the shared one.
 expected The files that a run judges, the ones that it leaves, and the groups
          that it lacks.
 parts    2 parts. The program of the first one also compiles a file of the second
@@ -162,8 +164,8 @@ def holds(draw, world):
     root = world.folder('groups', groups.project(draw.word()))
     every = set(groups.files)
     runs = [every, {groups.narrow}, {groups.wide}, every - {groups.narrow}, {groups.wide, groups.narrow}]
-    if world.aimed == NONE:
-        runs = [{groups.narrow}]
+    if world.aimed in (NONE, UNREACHED, LEFT):
+        runs = [{groups.narrow} if world.aimed == NONE else every - {groups.narrow}]
     for chosen in runs if world.aimed != PARTED else ():
         wrong += run_of(world, root, groups, chosen)
     if world.aimed in ('', FREE):

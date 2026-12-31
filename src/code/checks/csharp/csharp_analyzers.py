@@ -15,6 +15,12 @@ FILLED    A library sets each property that it fills from a file. So such a
 OPTIONS   A name or a comment can say that a program made the file. The
           analyzers then read nothing in it, so `generated_code` tells them to
           read it.
+assembly_of
+          A library with test = true goes to nobody: it becomes a part of a
+          test program. So it compiles as a module, and CA2255 lets it start
+          with its program. A trial had each rule on: of 97 rules that found a
+          fault in a library, only this one was silent for the module. No
+          artifact that ships can link it: stated_names refuses that.
 analyzed  A result that an attribute turned off is a fault too.
 found_at  An analyzer names a file in 3 ways.
 """
@@ -69,10 +75,14 @@ def rules_of(config):
                                           for pair in sorted(table['limits'].items()))]) + '\n'
 
 
+def assembly_of(artifact):
+    return 'exe' if artifact['kind'] == 'program.csharp' else 'module' if artifact.get('test') else 'library'
+
+
 def compile_of(config, values, group, folder):
-    argv = expanded(['-target:' + ('exe' if group['artifact']['kind'] == 'program.csharp' else 'library'), '{csharp}',
-                     '-warnaserror-', '-nowarn:CS1591,CS1573', '-analyzerconfig:' + LEVEL,
-                     '-analyzerconfig:' + FORM, *('-analyzer:' + path for path in ANALYZERS)], values)
+    argv = expanded(['-target:' + assembly_of(group['artifact']), '{csharp}', '-warnaserror-',
+                     '-nowarn:CS1591,CS1573', '-analyzerconfig:' + LEVEL, '-analyzerconfig:' + FORM,
+                     *('-analyzer:' + path for path in ANALYZERS)], values)
     argv += ['-doc:%s/code.xml' % folder, '-out:%s/code.dll' % folder, '-errorlog:%s/said.json,version=2.1' % folder,
              '-analyzerconfig:%s/own.globalconfig' % folder]
     argv += ['-r:' + path for path in group['references']] + group['files'] + group['others']

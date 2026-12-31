@@ -1,0 +1,516 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Programs of seeds that were red, made small. They stay if the drawing changes.
+
+[[program]]
+name = "kept_order"
+steps = ["Top.turn", "Middle.walk", "Other.turn"]
+kinds = ["Top", "First", "Middle", "Other", "Low"]
+text = '''
+import string
+
+from limit import done
+
+
+class Top:
+    def turn(self):
+        if done():
+            return
+
+
+class First(string.Formatter):
+    pass
+
+
+class Middle(First, Top):
+    def walk(self):
+        super().turn()
+
+
+class Other:
+    def turn(self):
+        if done():
+            return
+
+
+class Low(Middle, Other, string.Formatter):
+    pass
+'''
+
+[[program]]
+name = "kept_partial"
+steps = ["Box.__init__", "Owner.update"]
+circle = true
+text = '''
+import functools
+
+from limit import done
+
+
+class Box:
+    def __init__(self, step):
+        self.step = step
+
+
+def call(step):
+    step()
+
+
+class Owner:
+    def update(self):
+        if done():
+            return
+
+        class Kept:
+            step = Box(held).step
+        call(Kept.step)
+
+
+held = functools.partial(None or Owner().update)
+
+
+def begin():
+    Owner().update()
+'''
+
+[[program]]
+name = "kept_base"
+steps = ["Top.turn", "walk"]
+circle = true
+hidden = true
+text = '''
+from limit import done
+
+
+class Top:
+    def turn(self):
+        walk()
+
+
+def walk():
+    if done():
+        return
+
+    class Low(eval('Top')):
+        pass
+    Low().turn()
+
+
+def begin():
+    walk()
+'''
+
+[[program]]
+name = "kept_lack"
+steps = ["Top.turn", "Middle.walk", "Other.turn"]
+kinds = ["Top", "First", "Middle", "Other", "Low"]
+unsure = true
+text = '''
+import string
+
+import gone
+from limit import done
+
+
+class Top:
+    def turn(self):
+        if done():
+            return
+
+
+class First(gone.Row):
+    pass
+
+
+class Middle(First, Top):
+    def walk(self):
+        super().turn()
+
+
+class Other:
+    def turn(self):
+        if done():
+            return
+
+
+class Low(Middle, Other, string.Formatter):
+    pass
+'''
+
+[[program]]
+name = "kept_end"
+steps = ["Top.__init__", "Low.walk"]
+kinds = ["Top", "Low"]
+text = '''
+import queue
+
+from limit import done
+
+
+class Top:
+    def __init__(self):
+        if done():
+            return
+
+
+class Low(queue.Queue, Top):
+    def walk(self):
+        super().__init__()
+'''
+
+[[program]]
+name = "kept_field"
+steps = ["Low.walk"]
+kinds = ["Low"]
+text = '''
+import json
+
+
+class Low(json.JSONDecoder):
+    def walk(self):
+        self.parse_float('1')
+'''
+
+[[program]]
+name = "kept_bytes"
+steps = ["Owner.__index__"]
+circle = true
+text = '''
+from limit import done
+
+
+class Owner:
+    def __index__(self):
+        if done():
+            return 1
+        bytes(self)
+        return 1
+
+    def __iter__(self):
+        return iter(())
+
+
+def begin():
+    hex(Owner())
+'''
+
+[[program]]
+name = "kept_length"
+steps = ["Row.__getitem__", "Row.__len__", "Row.walk"]
+kinds = ["Row"]
+text = '''
+class Row:
+    def __getitem__(self, at):
+        return ['a', 'b'][at]
+
+    def __len__(self):
+        return 2
+
+    def walk(self):
+        ','.join(self)
+'''
+
+[[program]]
+name = "kept_default"
+steps = ["Row.__len__"]
+circle = true
+text = '''
+from limit import done
+
+
+class Row:
+    def __len__(self):
+        return 1 if done() else measure()
+
+
+def measure(held=Row()):
+    return len(held)
+
+
+def begin():
+    measure()
+'''
+
+[[program]]
+name = "kept_star"
+steps = ["Row.__hash__", "Row.__iter__"]
+text = '''
+class Row:
+    def __hash__(self):
+        {*HELD}
+        return 1
+
+    def __iter__(self):
+        return iter(())
+
+
+HELD = Row()
+
+
+def begin():
+    hash(HELD)
+'''
+
+[[program]]
+name = "kept_second"
+steps = ["Row.__index__"]
+circle = true
+text = '''
+from limit import done
+
+
+class Row:
+    def __index__(self):
+        if done():
+            return 1
+        enumerate([1], self)
+        return 1
+
+
+def begin():
+    hex(Row())
+'''
+
+[[program]]
+name = "kept_times"
+steps = ["Row.__index__"]
+circle = true
+text = '''
+import operator
+
+from limit import done
+
+
+class Row:
+    def __index__(self):
+        if done():
+            return 1
+        operator.mul('a', self)
+        return 1
+
+
+def begin():
+    hex(Row())
+'''
+
+[[program]]
+name = "kept_view"
+steps = ["Row.__iter__"]
+circle = true
+text = '''
+from limit import done
+
+
+class Row:
+    def __iter__(self):
+        if not done():
+            {1: 1}.keys() & self
+        return iter(())
+
+
+def begin():
+    list(Row())
+'''
+
+[[program]]
+name = "kept_named"
+steps = ["Row.__ne__"]
+text = '''
+class Row:
+    def __ne__(self, other):
+        dict(one=HELD)
+        [].insert(0, HELD)
+        return True
+
+
+HELD = Row()
+
+
+def begin():
+    HELD != 1
+'''
+
+[[program]]
+name = "kept_length"
+steps = ["Row.__len__"]
+text = '''
+import contextlib
+
+
+class Row:
+    def __len__(self):
+        with contextlib.suppress(TypeError):
+            list(HELD)
+        return 1
+
+
+HELD = Row()
+
+
+def begin():
+    len(HELD)
+'''
+
+[[program]]
+name = "kept_index"
+steps = ["Row.__len__"]
+circle = true
+text = '''
+from limit import done
+
+
+class Row:
+    def __getitem__(self, at):
+        raise IndexError
+
+    def __len__(self):
+        if not done():
+            ','.join(self)
+        return 1
+
+
+def begin():
+    len(Row())
+'''
+
+[[program]]
+name = "kept_beyond"
+steps = ["Low.run", "Side.__init__"]
+circle = true
+text = '''
+import string
+
+import gone
+from limit import done
+
+
+class Low(gone.Row, string.Formatter):
+    def run(self):
+        Low.__init__(self)
+
+
+class Side(string.Formatter):
+    def __init__(self):
+        if not done():
+            Both().run()
+
+
+class Top:
+    def __init__(self):
+        self.one = 1
+
+
+class Both(Top, Low, Side):
+    pass
+
+
+def begin():
+    Both().run()
+'''
+
+[[program]]
+name = "kept_search"
+steps = ["Row.__eq__"]
+circle = true
+text = '''
+from limit import done
+
+
+class Row:
+    def __getitem__(self, at):
+        return [1][at]
+
+    def __eq__(self, other):
+        return done() or self in self
+
+
+def begin():
+    Row() == 1
+'''
+
+[[program]]
+name = "kept_iterator"
+steps = ["Row.__rtruediv__"]
+circle = true
+text = '''
+from limit import done
+
+
+class Row:
+    def __rtruediv__(self, other):
+        if done():
+            return 1
+        1 / next(iter([self]))
+        return 1
+
+
+def begin():
+    1 / Row()
+'''
+
+[[program]]
+name = "kept_filled"
+steps = ["Row.__rtruediv__"]
+circle = true
+text = '''
+from limit import done
+
+
+class Row:
+    def __rtruediv__(self, other):
+        if done():
+            return 1
+        rows = {}
+        rows['a'] = self
+        1 / rows['a']
+        return 1
+
+
+def begin():
+    1 / Row()
+'''
+
+[[program]]
+name = "kept_unseen"
+steps = ["Row.__rtruediv__"]
+circle = true
+hidden = true
+text = '''
+from limit import done
+
+
+class Row:
+    def __rtruediv__(self, other):
+        if done():
+            return 1
+        row = self
+        1 / eval('row')
+        return 1
+
+
+def begin():
+    1 / Row()
+'''
+
+[[program]]
+name = "kept_naming"
+steps = ["Top.turn", "Low.__init__"]
+kinds = ["Top", "Low"]
+text = '''
+from limit import done
+
+
+class Top:
+    def turn(self):
+        if done():
+            return
+        isinstance(self, Low)
+
+
+class Low(Top):
+    def __init__(self):
+        if done():
+            return
+'''

@@ -51,6 +51,9 @@ FAULTS = {
     'a trap says nothing in C': (
         'instrumenting/runtime/c/places.h', 'if (c23_places_is(row, "trap") &&', 'if (c23_places_is(row, "none") &&',
         SILENT + NATIVE + ' with a trap'),
+    'the program does not tell a place whose call has a result': (
+        'syntax/csharp/change/Refusals.cs', 'if ( call == "Refuse" )',
+        'if ( call == "Refuse" && IsVoid( node, draft ) )', NOBODY),
     'a trap says nothing in C#': (
         'instrumenting/runtime/csharp/CasePlaces.cs', 'if ( row.Is( Text, "trap" )', 'if ( row.Is( Text, "none" )',
         SILENT + SHARP_ONLY + ' with a trap')}

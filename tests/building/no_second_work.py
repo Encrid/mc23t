@@ -9,7 +9,9 @@ The rule reads the times and the sizes of all files of a project, with its folde
 build, before and after each command. A file that a command writes again has a new
 time, also when its bytes stay.
 
-COMMANDS  The commands that a person gives again and again.
+COMMANDS  The commands that a person gives again and again. A run with a planted
+          fault does not give the last one, check, since each fault shows in
+          the files of the commands before it.
 RECORDS   Files that say when something ran, also those of zig. Each run can
           write them.
 USED      A kept answer gets the time of its last use, so an old one can go. Only
@@ -34,7 +36,8 @@ NEEDED, AHEAD = 'a case builds only what it needs', 'a run after test --build bu
 CLAIMS = SECOND, OWN, NEEDED, GOOD, AHEAD
 FAULTS = {
     'a file is written again with the same text': (
-        'core/files.py', '    if has_text(path, text):\n        return\n', '', SECOND),
+        'building/build_graph.py', "    if not graph.is_file() or graph.read_text(encoding='utf-8') != text:",
+        '    if True:', SECOND),
     'a change of 1 program makes each one': (
         'building/build_graph.py', '    if always_of(artifact, kind):', '    if True:', OWN),
     'a run of 1 case builds each program': (
@@ -78,11 +81,12 @@ def is_output(name):
 
 
 def again(draw, world, root):
-    for word in COMMANDS:
+    given = COMMANDS[:-1] if world.aimed else COMMANDS
+    for word in given:
         world.need_good(root, word)
     if world.aimed == OWN:
         return
-    for word in draw.order(COMMANDS):
+    for word in draw.order(given):
         before = state(root)
         world.need_good(root, word)
         new = written(root, before)

@@ -11,6 +11,7 @@
 	object stays.
 
 	Write      It takes memory.
+	WriteState  It takes memory.
 	CountPage  It takes memory.
 
 ===============================================================================
@@ -47,6 +48,17 @@ public sealed class CountPage( ConcurrentDictionary<(string Path, int Kind), lon
 		{
 			WritePlace( one.Place, lines );
 		}
+	}
+
+	public static void WriteState( string path, string word, string other )
+	{
+		using FileStream file = LockedFile.Open( path );
+		using StreamWriter lines = new( file );
+
+		file.Position = file.Length;
+		lines.Write( word );
+		lines.Write( other );
+		lines.Write( '\n' );
 	}
 
 	private static int Compare( KeyValuePair<(string Path, int Kind), long> left,

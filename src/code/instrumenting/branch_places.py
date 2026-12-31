@@ -8,12 +8,14 @@ parts        The place of each file in the results, in the order of the rows.
              places before the next one starts.
 past         A switch with no default: a value that no label has.
 UNPROVED     A lambda of C# that becomes a tree and gives no value.
+AREA_FILE    A kind of a module names this file, since it has no other way out.
 gets_probes  A file gets probes only if each group that tests it runs. Else the
              report would blame the groups that run.
 """
 from core.settings import part_of
 
 DECIDES, UNPROBED, ELSEWHERE, UNPROVED = 'decided', 'unprobed', 'elsewhere', 'tree'
+AREA_FILE = 'c23b_area.c'
 SIDES = {'function': ('function',), 'case': ('case',), 'condition': ('false', 'true'),
          'past': ('past',), 'value': ('null', 'value')}
 

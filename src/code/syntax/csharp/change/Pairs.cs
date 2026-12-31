@@ -87,15 +87,6 @@ public static class Pairs
 				&& GetCall( line.Expression ) == node);
 	}
 
-	private static void SayKind( string kind, Draft draft )
-	{
-		Debug.Assert( draft.Request.Kinds.Contains( kind ), kind );
-		draft.Say( "( \"" );
-		draft.Say( draft.Path );
-		draft.Say( "\", " );
-		draft.Say( draft.Request.Kinds.IndexOf( kind ) );
-	}
-
 	public static void Open( ExpressionSyntax node, Draft draft )
 	{
 		(string kind, int step) = GetStepOf( node, draft );
@@ -111,7 +102,7 @@ public static class Pairs
 		{
 			draft.SayAt( node.SpanStart, Hits.Probe );
 			draft.Say( step > 0 ? "Gain" : "Lose" );
-			SayKind( kind, draft );
+			draft.SayKind( kind );
 			draft.Say( ", " );
 		}
 	}
@@ -129,7 +120,7 @@ public static class Pairs
 		if ( Calls.IsBound( node ) )
 		{
 			draft.Say( step > 0 ? ".GainInChain" : ".LoseInChain" );
-			SayKind( kind, draft );
+			draft.SayKind( kind );
 		}
 		draft.Say( " )" );
 	}
@@ -165,7 +156,7 @@ public static class Pairs
 		if ( step != 0 )
 		{
 			draft.SayAt( node.Span.End, " " + Hits.Probe + "Count" );
-			SayKind( kind, draft );
+			draft.SayKind( kind );
 			draft.Say( ", " );
 			draft.Say( step );
 			draft.Say( " ); }" );

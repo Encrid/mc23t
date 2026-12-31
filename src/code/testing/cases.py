@@ -14,6 +14,9 @@ needed_only     A test program that no chosen case names is not built. A case
                 program can open a library whose name no case has, so each
                 library is built. A program of each language is a program,
                 whatever the end of its name is.
+counted_modules  A module writes no file, so only the cases that name it can
+                tell that it ran. Its kind links the area of the counts, and
+                an archive that it links can have its files.
 left_out_told   A program can open an output by a name in its code, and no tool
                 sees that. So the case must name it.
 ready_cases     Leaves out a case for another system, or one that needs what
@@ -35,6 +38,7 @@ left_told       The last lines of a run name each case that did not run. At the
 import re
 from pathlib import Path
 
+from building.code_of_others import packed_in
 from building.project_parts import artifacts, is_kind
 from building.step_inputs import output_of
 from core.report import die
@@ -42,6 +46,7 @@ from core.settings import in_part, part_of, tools_table
 from core.shares import share_of
 from core.variables import expand, strings
 from fetching.pins import pin_found
+from instrumenting.branch_places import AREA_FILE
 from testing.case_files import made_false, read_cases
 from testing.case_seeds import NARROWED
 
@@ -215,6 +220,20 @@ def needed_only(config, values, uses, shipped=False):
                         for name in stems(text)]
     return dict(config, module={}, modules=[],
                 artifact=[dict(artifact, variants=[]) for artifact, _ in order if id(artifact) in kept])
+
+
+def counted_modules(config, values, counting, cases):
+    found = []
+    named = [{name for text in strings(run_of(case, False)) for name in stems(text)} for case in cases]
+    for artifact in artifacts(config):
+        if not any(AREA_FILE in text for text in strings(config['kinds'][artifact['kind']])):
+            continue
+        mine, output = output_of(config, values, artifact)
+        alone = dict(config, module={}, modules=[], artifact=[dict(artifact, variants=[], test=False)])
+        own = {path for *_, whole in packed_in(config, alone, values) for path in whole['sources']} & {*counting}
+        users = [at for at, names in enumerate(named) if names & {stem(output.name), mine['name']}]
+        found += [(mine['name'], own, users)] if own and users else []
+    return found
 
 
 def unbuilt(config, values, needed):

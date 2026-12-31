@@ -18,7 +18,8 @@ AGAIN    An event can come more than 1 time, and the question only 1 time. Some
          pull requests have more comments than 1 page of GitHub.
 judged   The first run has no list and no branch for it. The second one has both.
 races    Another run writes the list between the read and the write. Then GitHub
-         refuses the write, and both signatures must stay.
+         refuses the write, and both signatures must stay. If no row signs, no
+         run writes, so no other run comes between.
 settled  The rule tells each wrong row, since a fault can break more than 1.
 Hub      The answers. It refuses a write with the version of an older list.
 aimed    A planted fault runs only the rows of its claim, and 1 row with a
@@ -252,7 +253,8 @@ def judged(draw, world, root, rows, old, races):
     digest = hashlib.sha256((root / 'cla.md').read_bytes()).hexdigest()
     people, wrong = [(draw.word().replace('_', '-'), 100 + at) for at in range(len(rows))], []
     signed = signatures_of(rows, people, digest) if old else []
-    races = [signature(draw.word(), 9000 + at, digest) for at in range(races)]
+    signs = any(row[1] == 'author' and row[3] for row in rows)
+    races = [signature(draw.word(), 9000 + at, digest) for at in range(races if signs else 0)]
     with served(Hub(list(signed), list(races))) as hub:
         pulls_of(draw, hub, people)
         for at in draw.order(range(len(rows))):

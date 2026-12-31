@@ -24,6 +24,9 @@ sent_faults What `gh` gets: the tag, the title, the notes of the tag, the zips
             and their digests. Also only on Linux.
 aimed       A planted fault runs only the project with parts, and only the steps
             of its claim. A fault of a tag needs no package.
+JOINED      The claims of the steps after the packages. A planted fault of one of
+            them gets small zips that the rule writes, since only a compiler
+            takes time there. A true run gives these steps the real packages.
 """
 import hashlib
 import json
@@ -33,6 +36,7 @@ import tomllib
 import zipfile
 from pathlib import Path
 
+from building.drawn_package import NOTE, summed, written_zip
 from projects.claims import claim
 from projects.drawn_repository import committed, configured, pointed, repository, tagged
 from projects.put_files import put_data, put_folder, put_text
@@ -55,6 +59,7 @@ RIGHT_TAG, TAG = 'a right tag makes a release', 'the release has its tag'
 CLAIMS = (TARGETS, BYTES, *(NEED % one for one in NEEDS), WRITER, GREEN, LOST, STEPS, NOTES, SUMS, TITLE,
           *(NO_TAG % one for one in TAGS), RIGHT_TAG, TAG, VERSION, *READABLE)
 TAGGED = [NO_TAG % one for one in TAGS]
+JOINED, SAYS = (LOST, BYTES, NOTES, SUMS, TITLE), 'package %s\ntarget %s\nversion %s\n'
 SHELL = {
     'a tag with no text of its own makes a release': (
         FLOW, 'if [ "$(git cat-file -t "refs/tags/$TAG")" != tag ]', 'if false', NO_TAG % 'a tag that is only a name'),
@@ -169,6 +174,15 @@ def packed_of(jobs_file, root, names, env, targets):
     return made, kept
 
 
+def written_of(draw, root, part, tag, targets):
+    kept, whole = root.parent / 'uploads', part + '_kit'
+    kept.mkdir()
+    for target in targets:
+        rows = (NOTE, SAYS % (whole, target, tag), 0o100644), ('lib/%s.txt' % draw.word(), draw.word(), 0o100644)
+        put_data(kept / ('%s-%s.zip' % (whole, target)), summed(written_zip(rows)))
+    return {path.name: path.read_bytes() for path in kept.iterdir()}, kept
+
+
 def members(data):
     with zipfile.ZipFile(data) as held:
         return {one: held.read(one) for one in held.namelist()}
@@ -176,8 +190,8 @@ def members(data):
 
 def version_faults(made, kept, targets, tag):
     for name, target in ((name, target) for name in made for target in targets if name.endswith('-%s.zip' % target)):
-        said = members(kept / name).get('package.txt', b'').decode()
-        if said != 'package %s\ntarget %s\nversion %s\n' % (name.removesuffix('-%s.zip' % target), target, tag):
+        said = members(kept / name).get(NOTE, b'').decode()
+        if said != SAYS % (name.removesuffix('-%s.zip' % target), target, tag):
             yield '%s: %s says %s, and the tag is %s' % (VERSION, name, said, tag)
 
 
@@ -298,7 +312,8 @@ def holds(draw, world):
         if world.aimed in TAGGED:
             claim(False, *tag_faults(draw, jobs_file, root, names, env, tag, world.aimed))
         world.need_good(root, 'fetch')
-        made, kept = packed_of(jobs_file, root, names, env, targets)
+        made, kept = written_of(draw, root, part, tag, targets) if world.aimed in JOINED else packed_of(
+            jobs_file, root, names, env, targets)
         wrong += version_faults(made, kept, targets, tag)
         claim(not world.aimed or not wrong, *wrong)
         wrong += zip_faults(jobs_file, root, names, env, made, kept, part)

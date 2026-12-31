@@ -7,4 +7,13 @@ name = "only the counting code of the tools has static state"
 run = ["{python}", "tests/projects/rule.py", "checks/counting_code", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
-false = { run = ["{python}", "tests/projects/rule.py", "checks/counting_code", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }
+
+[[case.false]]
+name = "part 1 of 2"
+run = ["{python}", "tests/projects/rule.py", "checks/counting_code", "{seeds}", "{build}", "{case}", "faults", "1/2"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 2 of 2"
+run = ["{python}", "tests/projects/rule.py", "checks/counting_code", "{seeds}", "{build}", "{case}", "faults", "2/2"]
+breaks = "lacks"

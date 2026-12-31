@@ -25,11 +25,15 @@ judges    A run with a planted fault needs only the parts with its claim. Those
           of LATER in packages read no good package.
 refused   A pack that cannot hold what it must stops, and names it. A rule has
           all such faults in 1 pack, since that must tell each one.
+summed    A zip as pack ends it: its comment is the digest of all bytes before.
 """
 import dataclasses
+import hashlib
+import io
 import json
 import platform
 import tomllib
+import zipfile
 
 from projects.claims import need_refusal
 from projects.put_files import put_text
@@ -266,3 +270,17 @@ def shapes_of(root, kit):
 
 def judges(world, *claims):
     return not world.aimed or world.aimed in claims
+
+
+def written_zip(rows):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, 'w') as packing:
+        for name, data, mode in rows:
+            member = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            member.external_attr = mode << 16
+            packing.writestr(member, data, zipfile.ZIP_DEFLATED)
+    return out.getvalue()
+
+
+def summed(data):
+    return data[:-2] + b'\x40\0' + hashlib.sha256(data[:-2]).hexdigest().encode()
