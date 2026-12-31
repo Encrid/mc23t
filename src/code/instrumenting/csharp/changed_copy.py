@@ -24,7 +24,7 @@ from building.csharp.compile_groups import csharp_groups_of, request_of, runtime
 from core.folders import SOURCE
 from core.own_writes import text_written
 from core.report import die
-from instrumenting.branch_places import parts
+from instrumenting.branch_places import UNPROVED, parts
 from instrumenting.call_results import named_results
 from instrumenting.copied_trees import copied_ones, new_tree
 from syntax.csharp.csharp_program import ask_csharp_all, fault_row
@@ -99,7 +99,7 @@ def changed_copy(config, values, change):
         asked += [request_of(whole, written=fresh, libraries=libraries, **given)] if fresh else []
     answers = ask_csharp_all(config, values, asked)
     stop_at_faults(answers)
-    rows = {path: [] for path in measured}
+    rows, gaps = {path: [] for path in measured}, {}
     for path, text in (one for answer in answers for one in copies(answer)):
         change.places.update(place + end for place, key in ASKED.findall(text) for end in ('', *(
             one[len(key.partition(':')[0]):] for one, _ in calls[key.partition(':')[0]])))
@@ -107,10 +107,11 @@ def changed_copy(config, values, change):
         counting += [path] if COUNTED.search(text) else []
         text_written(where / path, text + (COUNTS % path if path in counting else ''), '')
     for row in (row for answer in answers for row in answer['rows']):
-        rows[row['path']].append({key: row[key] for key in ('kind', 'line', 'col')})
+        table = gaps if row['kind'] == UNPROVED else rows
+        table.setdefault(row['path'], []).append({key: row[key] for key in ('kind', 'line', 'col')})
     places, size = parts(rows, change.first)
     for path, (start, _) in places.items():
         text = (where / path).read_text(encoding='utf-8')
         text_written(where / path, text.replace(START, str(start)), '')
     probe_written(where, calls, change.kinds, size if change.measures else 0)
-    return rows, {}, counting
+    return rows, gaps, counting

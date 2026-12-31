@@ -33,13 +33,13 @@ FAULTS = {
     'no function has a guard': (
         'toolchain.toml', '"-fno-sanitize=undefined", "-fstack-protector-strong", ', '"-fno-sanitize=undefined", ',
         PAST)}
-FAULTS |= {
+FAULTS_OF = {'Windows': {
     'a build with no sanitizer is silent': (
         'building/sanitizers.py', "die('--sanitize: the tools have no sanitizer for %s' % target)", "return ''",
         NONE),
     'Windows does not fill the guard': (
         'building/runtime/windows_guard.c', 'WINDOWS_GUARD = 0x2b992ddfa232u', 'WINDOWS_GUARD = 0x2b992ddfa233u', SAME)
-} if WINDOWS else {}
+}}
 HEADER = '''#ifndef FILLED_H
 #define FILLED_H
 

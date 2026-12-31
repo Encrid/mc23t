@@ -14,7 +14,18 @@ NATIVE   C and C++ have the same text. A door is a pair of functions, and a room
 SHARP    C# has objects with Dispose, and functions that an event holds. An
          object also comes from a function of .NET, and a structure can have
          Dispose too. A door is a pair of functions here as well. A door that
-         does not open, a task, and an object of `using` count nothing.
+         does not open, a task, and an object of `using` count nothing. An object
+         can go into another one, which frees it, or leaves it open, or ends with
+         an error before it owns it. A class of the project does the same with its
+         `base`: its body can end with an error, also after it disposed itself.
+         Another thread can also free the object while it goes into a constructor.
+         Its fault waits for that, since a false variant has only 1 processor.
+         If .NET makes such a class, no `new` shows that its constructor ended.
+         A writer of JSON frees nothing, and nothing
+         in .NET says so. If the object stays in the last 3 of these cases, the
+         report names the place. A switch there has no section, and that is right.
+OWNED    For each letter that names a place: the text there, with `;` before the
+         object. The test has a place of its own only for 'j'.
 ACTS     For each letter: the kind, what it adds, and what the place holds then.
          An act on a place needs what it holds.
 FORCED   The acts of some cases of each program, so each seed has a kept text, a
@@ -23,10 +34,14 @@ both     A program of C# and one of C write into the file of 1 case at the same
          time.
 NONE     Its case is a program of Python, so no code that counts runs.
 RAN      Each language has a case that takes nothing.
+alone    Only C# has events and objects, and it has resources too. So a fault that
+         breaks a claim about them needs no other language. The faults of LOST
+         and RAN are in C# too, and NONE has no language.
 STATIC   Gives back a door that nobody opened.
 EMPTY    realloc with 0 bytes. Its case has a line of its own.
 """
 import collections
+import itertools
 import re
 
 from instrumenting.drawn_code import TOGETHER
@@ -35,13 +50,15 @@ from projects.small_projects import Project
 from projects.toml_text import toml_text
 
 DIFFER = 'the report of the leaks'
+PLACED = 'the report %s the place where an object can have got another owner'
 LOST, STATUS = 'the report of the leaks is there', 'the run is red if a case is wrong'
 NONE = 'a run whose cases reach no counted file is red'
 RAN = 'a program that takes nothing has its counted files in the counts'
 THINGS = 'a memory', 'an event', 'an object', 'a resource'
 VERBS = {'keeps': 'keeps', 'gives': 'gives back', 'calls': 'takes with 0 bytes'}
 CLAIMS = (*('%s %s %s that a case %s' % (DIFFER, how, thing, verb) for how in ('lacks', 'has also')
-            for thing in THINGS for verb in VERBS.values()), LOST, STATUS, NONE, RAN)
+            for thing in THINGS for verb in VERBS.values()), *(PLACED % how for how in ('lacks', 'has also')), LOST,
+          STATUS, NONE, RAN)
 OPENS = '\t\tusing FileStream file = LockedFile.Open( path );\n'
 ENDS = '\t\tusing StreamWriter lines = new( file );\n\t\tint row = 0;\n\n\t\tfile.Position = file.Length;\n'
 FAULTS = {
@@ -70,8 +87,48 @@ FAULTS = {
     'a function of .NET gives no new object': (
         'syntax/csharp/change/Resources.cs', '			InvocationExpressionSyntax => IsNew( node, draft ),\n', '',
         DIFFER + ' lacks an object that a case keeps'),
+    'an object of C# that owns another one does not free it': (
+        'syntax/csharp/change/Owners.cs', 'if ( IsLent( one, draft ) && IsFirst(', 'if ( false && IsFirst(',
+        DIFFER + ' has also an object that a case keeps'),
+    'a class of the project owns nothing': (
+        'instrumenting/runtime/csharp/Counts.cs', 'Give( _makings.Finish( mark ) );',
+        'Give( _makings.Finish( mark ) is null ? null : null );',
+        DIFFER + ' has also an object that a case keeps'),
+    'nobody reads leaveOpen': (
+        'syntax/csharp/change/Owners.cs', '? "" : "!" );', '? "" : "true || " );',
+        DIFFER + ' lacks an object that a case keeps'),
+    'an object has a new owner before the constructor ended': (
+        'instrumenting/runtime/csharp/Probe.cs', 'Turn<T>( bool _, T value )\n\t{\n',
+        'Turn<T>( bool _, T value )\n\t{\n\t\tFree( value );\n', DIFFER + ' lacks an object that a case keeps'),
+    'a class of the project owns its object before its constructor ended': (
+        'instrumenting/runtime/csharp/Counts.cs', 'Doubt( place, held );', 'Give( held );',
+        DIFFER + ' lacks an object that a case keeps'),
+    'a class that disposes itself in its constructor frees nothing': (
+        'instrumenting/runtime/csharp/Counts.cs', 'Give( _makings.Drop( maker ) );',
+        'Give( _makings.Drop( maker ) is null ? null : null );',
+        DIFFER + ' has also an object that a case keeps'),
+    'a constructor that goes on in another thread owns nothing': (
+        'instrumenting/runtime/csharp/Makings.cs', 'AsyncLocal<', 'ThreadLocal<',
+        DIFFER + ' has also an object that a case keeps'),
+    'a type parameter with the interface takes nothing': (
+        'syntax/csharp/change/Resources.cs', 'return IsAskedFor( open );', 'return false && IsAskedFor( open );',
+        DIFFER + ' lacks an object that a case keeps'),
+    'an object that another thread frees comes back': (
+        'instrumenting/runtime/csharp/Counts.cs', '!_held.TryUpdate( value, one with { Place = place }, one )',
+        '(SpinWait.SpinUntil( () => !_held.ContainsKey( value ), 5 ) | true)\n'
+        '\t\t\t&& (_held[value] = one with { Place = place }).Path.Length < 0', PLACED % 'has also'),
+    'a switch with no section ends the tools': (
+        'syntax/csharp/change/Switches.cs', 'node.Sections.Count > 0 && ', '', LOST),
+    'Close gives nothing back': (
+        'syntax/csharp/change/Resources.cs', 'name.Identifier.Text == "Close"', 'name.Identifier.Text == "Closed"',
+        DIFFER + ' has also an object that a case keeps'),
+    'nobody names the place of an owner that nothing shows': (
+        'instrumenting/resource_leaks.py', '(lent_places(path) if own else ())', '()', PLACED % 'lacks'),
+    'a place is named although the object came back': (
+        'instrumenting/runtime/csharp/Counts.cs', '_held.TryRemove( value, out Holder one )',
+        '_held.TryGetValue( value, out Holder one )', PLACED % 'has also'),
     'a task needs Dispose': (
-        'syntax/csharp/change/Resources.cs', 'return !IsNeedless( type );', 'return true;',
+        'syntax/csharp/change/Resources.cs', '? !IsNeedless( type ) :', '? true :',
         DIFFER + ' has also an object that a case keeps'),
     'the value of a pair of C# does not count': (
         'syntax/csharp/change/Pairs.cs', 'if ( own.Step > 0 && GetValue', 'if ( own.Step > 1 && GetValue',
@@ -131,7 +188,10 @@ int main(int count, char **words)
 }}
 '''
 SHARP = '''using System;
+using System.CodeDom.Compiler;
 using System.IO;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace {title}Space;
@@ -156,6 +216,53 @@ namespace {title}Space;
 				return File.OpenHandle( Environment.ProcessPath! );
 			case 't':
 				return new {title}Room();
+			case 'r':
+				return new StreamReader( File.OpenRead( Environment.ProcessPath! ) );
+			case 'h':
+				return new {title}Lines( File.OpenRead( Environment.ProcessPath! ) );
+			case 'b':
+				return {title}.Make{title}( 0 ).GetAwaiter().GetResult();
+			case 'd':
+				return {title}.Make{title}( 1 ).GetAwaiter().GetResult() ?? held;
+			case 'i':
+				return {title}.Make{title}( 2 ).GetAwaiter().GetResult() ?? {title}.Make{title}( 3 ).GetAwaiter().GetResult()
+					?? held;
+			case 'q':
+				_ = Activator.CreateInstance( typeof( {title}Lines ), new MemoryStream() );
+				return held;
+			case 'v':
+				return {title}.New{title}<{title}Bare>();
+			case 'l':
+				using ( StreamReader one = new( File.OpenRead( Environment.ProcessPath! ), leaveOpen: word > 0 ) )
+				{{
+					return one.BaseStream;
+				}}
+			case 'c':
+				File.OpenRead( Environment.ProcessPath! ).Close();
+				return held;
+			case 'g':
+				try
+				{{
+					return new StreamWriter( File.OpenRead( Environment.ProcessPath! ) );
+				}}
+				catch ( ArgumentException )
+				{{
+					return held;
+				}}
+			case 'j':
+				using ( Utf8JsonWriter one = new( new MemoryStream() ) )
+				{{
+					return held;
+				}}
+			case 'a':
+				using ( MemoryStream one = new() )
+				using ( Utf8JsonWriter two = new( one ) )
+				{{
+					return held;
+				}}
+			case 'z':
+				{title}.Race{title}();
+				return held;
 			case 'k':
 				_ = Task.FromResult( word );
 				_ = Task.Delay( 0 );
@@ -198,6 +305,34 @@ SHARP_ROOM = '''public readonly struct {title}Room : IDisposable
 	}}
 }}
 
+public sealed class {title}Lines( Stream one ) : StreamReader( one );
+
+public class {title}Bare() : StreamReader( new MemoryStream() );
+
+public sealed class {title}Late : {title}Bare
+{{
+	public {title}Late()
+	{{
+		Dispose();
+		throw new InvalidOperationException( "late" );
+	}}
+}}
+
+public sealed class {title}Block : StreamReader
+{{
+	public {title}Block( Stream one, int way ) : base( leaveOpen: way > 3, stream: one )
+	{{
+		if ( way == 2 )
+		{{
+			Dispose();
+		}}
+		if ( way > 0 )
+		{{
+			throw new InvalidOperationException( "late" );
+		}}
+	}}
+}}
+
 '''
 SHARP_DOORS = '''
 	public static object? Open{title}( bool fits )
@@ -205,8 +340,74 @@ SHARP_DOORS = '''
 		return fits ? "a door" : null;
 	}}
 
+	private static void Wait{title}( ref int count, int least )
+	{{
+		for ( int turn = 1; Volatile.Read( ref count ) < least; turn++ )
+		{{
+			if ( turn % 1000 == 0 )
+			{{
+				Thread.Yield();
+			}}
+		}}
+	}}
+
+	public static void Race{title}()
+	{{
+		StringWriter[] all = new StringWriter[2000];
+		int count = 0;
+		int freed = 0;
+		Thread other = new( () =>
+		{{
+			for ( int at = 0; at < all.Length; at++ )
+			{{
+				Wait{title}( ref count, at + 1 );
+				all[at].Dispose();
+				Volatile.Write( ref freed, at + 1 );
+			}}
+		}} );
+
+		other.Start();
+		for ( int at = 0; at < all.Length; at++ )
+		{{
+			all[at] = new StringWriter();
+			Volatile.Write( ref count, at + 1 );
+			Thread.SpinWait( at % 40 );
+			using IndentedTextWriter one = new( all[at] );
+			Wait{title}( ref freed, at + 1 );
+		}}
+		other.Join();
+	}}
+
+	private static async Task<Stream> Read{title}()
+	{{
+		await Task.Delay( 1 );
+		return File.OpenRead( Environment.ProcessPath! );
+	}}
+
+	public static async Task<object?> Make{title}( int way )
+	{{
+		try
+		{{
+			return way > 2 ? new {title}Late() : new {title}Block( await Read{title}(), way );
+		}}
+		catch ( InvalidOperationException )
+		{{
+			return null;
+		}}
+	}}
+
+	public static T New{title}<T>() where T : IDisposable, new()
+	{{
+		return new T();
+	}}
+
 	public static void Close{title}( object? door )
 	{{
+#pragma warning disable CS1522
+		switch ( door )
+		{{
+		}}
+#pragma warning restore CS1522
 		Console.Write( door is null ? "" : " " );
 	}}
 '''
@@ -227,14 +428,18 @@ SHARP_MAIN = '''
 STATIC, EMPTY = 'y', 'z'
 ACTS = {'c': {'m': ('memory', 1, 'memory'), 'c': ('memory', 1, 'memory'), 's': ('memory', 1, 'memory'),
               'o': ('{name}_open', 1, 'door'), 'g': ('{name}_room', 1, 'room'), STATIC: ('{name}_open', -1, None)},
-        'csharp': {**dict.fromkeys('mspt', ('disposable', 1, 'disposable')),
-                   **dict.fromkeys('kw', ('disposable', 0, None)),
+        'csharp': {**dict.fromkeys('msptrhlbv', ('disposable', 1, 'disposable')),
+                   **dict.fromkeys('kwcaiz', ('disposable', 0, None)),
+                   **dict.fromkeys('gjdq', ('disposable', 1, None)),
                    'e': ('event', 1, None), 'u': ('event', -1, None), 'o': ('Open{title}', 1, 'door'),
                    'n': ('Open{title}', 0, None), STATIC: ('Open{title}', -1, None)}}
 GIVES = {'c': {'memory': 'f', 'door': 'x', 'room': 'l'}, 'csharp': {'disposable': 'f', 'door': 'x'}}
 GIVEN = {'c': {'door': '{name}_open', 'room': '{name}_room'}, 'csharp': {'door': 'Open{title}'}}
 KINDS = {'c': ('c', 'h'), 'cxx': ('cpp', 'hpp'), 'csharp': ('cs', None)}
-CASES, FORCED = 6, {'c': ('', 's', 'y', 'mf'), 'csharp': ('', 'e', 'u', 'o', 'ox', 'y', 'nkw', 'p', 't', 'pftf')}
+CASES, FORCED = 6, {'c': ('', 's', 'y', 'mf'),
+                    'csharp': ('', 'e', 'u', 'o', 'ox', 'y', 'nkw', 'p', 't', 'pftf', 'rfhfca', 'lgj', 'bfdiz', 'qvf')}
+OWNED = {'j': 'new( ;new MemoryStream()', 'q': 'StreamReader( ;one )', 'd': 'stream: ;one )'}
+PLACE = re.compile(r'^(src/\S+|tests/\S+): (\w+) keeps this object, ', re.M)
 LINE = re.compile(r'^leaks: (\w+ (?:keeps|gives back|calls realloc) .+)$', re.M)
 
 
@@ -289,6 +494,17 @@ class Case:
                 self.give(at)
         return self
 
+    def places(self, files):
+        found = set()
+        for (path, text), (letter, line) in itertools.product(files.items(), OWNED.items()):
+            before, _, after = text.partition(line.replace(';', ''))
+            before += line.partition(';')[0]
+            own = 'J' if path.endswith('Main.cs') else 'j'
+            letters = {own} if letter == 'j' else {letter, letter.upper()}
+            if after and letters & {*''.join(self.words)}:
+                found.add(('%s:%d:%d' % (path, before.count('\n') + 1, len(before) - before.rfind('\n')), self.name))
+        return found
+
     def lines(self, name):
         rows = [(self.name, count, kind.format(name=name, title=title_of(name)))
                 for kind, count in self.counts.items() if count]
@@ -342,7 +558,7 @@ def project_of(draw, languages):
                   for letters in FORCED['csharp' if language == 'csharp' else 'c']]
     run = {'csharp': ['{csharp_run}', '{out}/%s.dll'], TOGETHER: [
         '{python}', '-c', TOGETHER, '{csharp_run}', '{out}/%s.dll' % names['csharp'], 'm0', '{out}/%s{exe}']}
-    cases.append((next(name for language, name in names.items() if language != 'csharp'), TOGETHER, both(draw)))
+    cases += [(name, TOGETHER, both(draw)) for language, name in names.items() if language != 'csharp']
     files['.toolchain/config/artifacts.toml'] = toml_text({'artifact': artifacts}) + toml_text({'leaks': leaks})
     files['tests/cases/main.toml'] = 'code = ["src/*/*"]\n' + toml_text({'case': [
         {'name': case.name,
@@ -374,7 +590,8 @@ def reaches_none(draw, world, project):
 
 
 def holds(draw, world):
-    project, cases = project_of(draw, draw.order(('csharp', ('c', 'cxx')[int(draw.seed) % 2])))
+    alone = world.aimed in (LOST, NONE, RAN) or any(thing in world.aimed for thing in THINGS[1:])
+    project, cases = project_of(draw, draw.order(('csharp', *(() if alone else (('c', 'cxx')[int(draw.seed) % 2],)))))
     if world.aimed in ('', NONE):
         reaches_none(draw.inner('none'), world, project)
     said = world.run(world.folder('project', project), 'test', '--leaks')
@@ -387,5 +604,9 @@ def holds(draw, world):
              if line.partition(' ')[0] not in empty or line.endswith('0 bytes')}
     claim(found == wanted, *('%s %s %s: %s' % (DIFFER, how, thing_of(line), line) for how, lines in (
         ('lacks', wanted - found), ('has also', found - wanted)) for line in sorted(lines)))
+    named, places = {*PLACE.findall(said.text)}, {one for name, language, case in cases if language == 'csharp'
+                                                  for one in case.places(files_for(name, language))}
+    claim(named == places, *('%s: %s' % (PLACED % how, sorted(some)) for how, some in (
+        ('lacks', places - named), ('has also', named - places)) if some))
     claim(said.status == bool(wanted), '%s: %d faults, status %d' % (STATUS, len(wanted), said.status))
     return repr([(case.words, sorted(case.lines(name))) for name, _, case in cases])

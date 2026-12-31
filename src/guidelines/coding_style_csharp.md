@@ -137,6 +137,13 @@ public readonly record struct DecayId( int Place, int Version );
 
 Change a row in its place. A loop uses `ref` or `ref readonly`, and a variable of a row is a `ref`.
 A name with `ref` or `in` is still the row in its place. So a variable that takes its value is a copy, and a name in a pattern is a copy too.
+A field is a place too, if its object is one.
+
+Each reason for a copy has a form with no copy of the row:
+
+- The code reads or changes the row: name it with `ref` or `ref readonly`.
+- The code needs an old value, for example to compare it after a change: copy only the field that it needs.
+- The code makes a new row from another one: write it with `with`, or put the values in the place of the new row. A `with` that changes no field is a copy.
 
 A function takes 1 row as `ref` when it changes the row, and as `in` or as a value when it only reads the row.
 `ref` is allowed only for a row. `out` is allowed only in a function whose name starts with `Try`.
@@ -151,6 +158,13 @@ foreach ( ref Decay row in rows )
 {
 	row.Life -= seconds;
 }
+
+float before = rows[0].Life;
+
+rows[0].Life -= seconds;
+bool hasChanged = before > rows[0].Life;
+
+rows[0] = s_zero with { Life = 5 };
 ```
 
 This code breaks the rule:

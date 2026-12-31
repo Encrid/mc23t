@@ -56,6 +56,11 @@ public static class Refusals
 			draft.Refuse( "copy the call of '{name}' follows a `?.` and one more member: divide the line",
 				Calls.GetName( node ) );
 		}
+		if ( Trees.Has( node, draft.Model ) )
+		{
+			draft.Refuse( "copy the call of '{name}' stands in a lambda that is read as a tree: move it out",
+				Calls.GetName( node ) );
+		}
 		if ( IsVoid( node, draft ) && node.Parent is not ExpressionStatementSyntax )
 		{
 			draft.Refuse( "copy the call of '{name}' has no result, and is no line of its own", Calls.GetName( node ) );

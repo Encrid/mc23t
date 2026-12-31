@@ -32,6 +32,7 @@ public static class Marks
 			Refusals.OpenLine( line, draft );
 			Pairs.OpenLine( line, draft );
 			Resources.OpenLine( line, draft );
+			Makers.OpenLine( line, draft );
 			Refusals.DropResult( line, draft );
 		}
 		if ( node is ExpressionSyntax value )
@@ -42,22 +43,30 @@ public static class Marks
 
 	private static void OpenValue( ExpressionSyntax node, Draft draft )
 	{
+		Debug.Assert( draft.IsBefore( node.Span.End ), "the walk goes forward" );
 		Switches.OpenCase( node, draft );
 		Bodies.OpenLambda( node, draft );
+		Values.OpenTurn( node, draft );
 		Values.Open( node, draft );
 		Values.OpenKept( node, draft );
 		Refusals.Open( node, draft );
 		Pairs.Open( node, draft );
+		Makers.Open( node, draft );
+		Owners.Open( node, draft );
 		Resources.Open( node, draft );
 	}
 
 	private static void CloseValue( ExpressionSyntax node, Draft draft )
 	{
+		Debug.Assert( draft.IsBefore( node.Span.End ), "the walk goes forward" );
 		Resources.Close( node, draft );
+		Owners.Close( node, draft );
+		Makers.Close( node, draft );
 		Pairs.Close( node, draft );
 		Refusals.Close( node, draft );
 		Values.CloseKept( node, draft );
 		Values.Close( node, draft );
+		Values.CloseTurn( node, draft );
 		Bodies.CloseLambda( node, draft );
 		Switches.CloseCase( node, draft );
 	}
@@ -71,6 +80,7 @@ public static class Marks
 		}
 		if ( node is ExpressionStatementSyntax line )
 		{
+			Makers.CloseLine( line, draft );
 			Resources.CloseLine( line, draft );
 			Pairs.CloseLine( line, draft );
 			Refusals.CloseLine( line, draft );

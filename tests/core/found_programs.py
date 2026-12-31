@@ -19,7 +19,9 @@ CLEAN    Nothing tells the group of such a program. So no end of a group takes
 STARTS   3 threads start COUNT short programs each. So groups end while other
          ones start. A program that starts has no environment for a moment. 1
          thread more starts and ends threads, since Linux keeps the children of
-         a tool in lists of its threads.
+         a tool in lists of its threads. Before them, 1 group is at its start,
+         and a program with no environment stands for the one that it starts.
+         Another group ends then, so that moment comes in each run.
 READ     The tools must not even read about a stranger. Else 1 that hangs at its
          end, or many short ones, would hold up each end.
 """
@@ -44,10 +46,11 @@ WHOLE = 'no thread of a tool stops with an error, while other threads start and 
 CLAIMS = (GONE, APART, *(() if WINDOWS else (STRANGE, ASKED, LONE, BEGUN, WHOLE)))
 WINDOW, LINUX = 'core/systems/windows.py', 'core/systems/posix.py'
 TREE = 'core/process_tree.py'
-FAULTS = {
+FAULTS = {}
+FAULTS_OF = {'Windows': {
     'an end does not wait': (WINDOW, 'most = 0 if error else', 'most = 0 if True else', GONE),
     'all groups are 1 group': (
-        WINDOW, 'CreateJobObjectW(None, None)', "CreateJobObjectW(None, 'all')", APART)} if WINDOWS else {
+        WINDOW, 'CreateJobObjectW(None, None)', "CreateJobObjectW(None, 'all')", APART)}, 'Linux': {
     'a program counts only for the last group that it is in': (
         TREE, ".read_bytes().split(b'\\0')",
         ".read_bytes().replace(b'\\0C23_GROUP_', b'\\0\\0C23_GROUP_').split(b'\\0\\0')[-1].split(b'\\0')", GONE),
@@ -68,7 +71,7 @@ FAULTS = {
         '        except KeyError:\n            self.unsure.add(os.getpid())\n', WHOLE),
     'an end takes the orphans of each group': (TREE, 'return OTHERS if any(', 'return OURS if any(', APART),
     'nobody asks for the status of an orphan': (LINUX, 'return os.waitpid(one, os.WNOHANG)[0] == one', 'return True',
-        ASKED)}
+        ASKED)}}
 HOPS = '''import os, sys
 print(0, flush=True)
 while os.fork() == 0:
@@ -143,9 +146,9 @@ os._exit(0)
 '''
 
 
-STARTS = '''import json, sys, threading
+STARTS = '''import json, subprocess, sys, threading
 sys.path.insert(0, sys.argv[1])
-from core.process_groups import Program
+from core.process_groups import Group, Program
 statuses, wrong, errors, over = json.loads(sys.argv[2]), [], [], threading.Event()
 threading.excepthook = lambda given: errors.append(repr(given.exc_value))
 
@@ -156,6 +159,15 @@ def works():
         wrong.extend([(status, given)] if given != status else [])
 
 
+def at_start():
+    group = Group()
+    group.begin()
+    fresh = subprocess.Popen(['/bin/sh', '-c', 'sleep 0.5; exit 7'], env={}, start_new_session=True)
+    given = [Program(['/bin/true']).wait(), fresh.wait()]
+    group.close()
+    wrong.extend([([0, 7], given)] if given != [0, 7] else [])
+
+
 def ends():
     while not over.is_set():
         one = threading.Thread(target=int)
@@ -164,6 +176,7 @@ def ends():
 
 
 threads, short = [threading.Thread(target=works) for _ in range(3)], threading.Thread(target=ends)
+at_start()
 for one in (short, *threads):
     one.start()
 for one in threads:

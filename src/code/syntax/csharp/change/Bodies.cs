@@ -9,8 +9,8 @@
 	body for that.
 
 	OpenArrow   A property gets a reader too.
-	OpenLambda  A lambda with `=>` and 1 expression. A lambda that the code reads
-	            as a tree can have no body. So the probe stands around its value.
+	OpenLambda  A lambda with `=>` and 1 expression. A lambda of a tree can have
+	            no body, so the probe stands around its value.
 	IsGiving    The function gives a value, so its body has a `return`.
 
 ===============================================================================
@@ -65,10 +65,12 @@ public static class Bodies
 			return;
 		}
 		Debug.Assert( node.Parent is LambdaExpressionSyntax, "the value is all that the lambda has" );
-		if ( IsTree( node.Parent, draft ) )
+		if ( Trees.Has( node.Parent, draft.Model ) )
 		{
 			draft.CopyTo( node.SpanStart );
-			Hits.SayPlace( Hits.Probe + "Enter", node.Parent, draft );
+			draft.Say( Hits.Probe + "Enter" );
+			Trees.SayType( node, draft );
+			Hits.SayPlace( "", node.Parent, draft );
 			draft.Say( ", " );
 		}
 		else
@@ -83,15 +85,8 @@ public static class Bodies
 	{
 		if ( IsLambda( node, draft ) )
 		{
-			draft.SayAt( node.Span.End, IsTree( node.Parent!, draft ) ? " )" : "; }" );
+			draft.SayAt( node.Span.End, Trees.Has( node.Parent!, draft.Model ) ? " )" : "; }" );
 		}
-	}
-
-	private static bool IsTree( SyntaxNode node, Draft draft )
-	{
-		return draft.Model.GetTypeInfo( node ).ConvertedType is INamedTypeSymbol { Name: "Expression" } one
-			&& one.ContainingNamespace is { Name: "Expressions", ContainingNamespace: { Name: "Linq" } outer }
-			&& outer.ContainingNamespace is { Name: "System", ContainingNamespace.IsGlobalNamespace: true };
 	}
 
 	private static bool IsLambda( ExpressionSyntax node, Draft draft )

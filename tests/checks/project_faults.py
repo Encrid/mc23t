@@ -18,7 +18,6 @@ unread  The index of git is broken. A check that reads no file for that reason
         would be green.
 """
 import dataclasses
-import os
 import tomllib
 from pathlib import Path
 
@@ -55,10 +54,10 @@ FAULTS = {
         'core/git.py', '    if done.returncode not in fine:', '    if False:', UNREAD),
     'a file that git does not know yet is not read': (
         'core/file_classes.py', "'-z', '-co', '--exclude", "'-z', '-c', '--exclude", LISTED)}
-FAULTS |= {'a header has each form of its letters': (
+FAULTS_OF = {'Windows': {'a header has each form of its letters': (
     'building/c/file_uses.py', "all(part in entries_of('/'.join([folder.as_posix(), *parts[:at]])) for",
     "all(part.lower() in entries_of('/'.join([folder.as_posix(), *parts[:at]])) for",
-    'a header with a wrong capital letter')} if os.name == 'nt' else {}
+    'a header with a wrong capital letter')}}
 ROWS = tomllib.loads(Path(__file__).with_suffix('.toml').read_text(encoding='utf-8'))['row']
 CLAIMS = (*(row['name'] for row in ROWS), 'the text of a row is there', LISTED, UNREAD)
 

@@ -17,9 +17,16 @@
 	Ran                The call at the place has ended. Pass gives its result.
 	Enter              A lambda ran that the code reads as a tree.
 	Keep               `a ??= b` ended. A variable of the copy has the place that
-	                   counts, and b changes it.
+	                   counts. Turn gives b, after its first argument ran.
 	Take, Give         Counts knows an object again. A structure is a copy each
 	                   time, so its type stands for it.
+	Own                The outer object exists, so it can own what it got.
+	Doubt              No line shows who frees the object. If it stays, the report
+	                   names the place.
+	Begin              A `new` starts, and its class can own an object through
+	                   `base`. Finish gives what `new` gave.
+	Lend               An object goes into `base`. Drop frees it, since the class
+	                   disposes itself in its constructor.
 	GetName            It takes memory.
 	IsNothing          A call that gives null or only zeros took nothing.
 	TakeScope          A structure that lives only on the stack.
@@ -42,6 +49,11 @@ internal static class Probe
 	public static readonly List<Action<string, int, object?>> Taken = [];
 	public static readonly List<Action<object?>> Given = [];
 	public static readonly List<Action<string, int, int>> Counted = [];
+	public static readonly List<Action<string, object?>> Doubted = [];
+	public static readonly List<Func<Type, long>> Begun = [];
+	public static readonly List<Action<Type, string, object?>> Lent = [];
+	public static readonly List<Action<Type>> Dropped = [];
+	public static readonly List<Action<long>> Finished = [];
 
 	public static bool Hit( int at )
 	{
@@ -64,6 +76,11 @@ internal static class Probe
 	public static T Keep<T>( bool _, T value, int at )
 	{
 		Hits[at] = 1;
+		return value;
+	}
+
+	public static T Turn<T>( bool _, T value )
+	{
 		return value;
 	}
 
@@ -158,10 +175,67 @@ internal static class Probe
 	private static void AddGiven( string path, int kind, object? name )
 	{
 		Count( path, kind, 0 );
+		Free( name );
+	}
+
+	private static void Free( object? name )
+	{
 		foreach ( Action<object?> one in Given )
 		{
 			one( name );
 		}
+	}
+
+	public static T Own<T>( T owner, object? freed )
+	{
+		Free( freed );
+		return owner;
+	}
+
+	public static T Doubt<T>( string place, T value ) where T : class?
+	{
+		foreach ( Action<string, object?> one in Doubted )
+		{
+			one( place, value );
+		}
+		return value;
+	}
+
+	public static long Begin( Type type )
+	{
+		long mark = 0;
+
+		foreach ( Func<Type, long> one in Begun )
+		{
+			mark = one( type );
+		}
+		return mark;
+	}
+
+	public static bool Lend( Type maker, string place, object? freed )
+	{
+		foreach ( Action<Type, string, object?> one in Lent )
+		{
+			one( maker, place, freed );
+		}
+		return true;
+	}
+
+	public static void Drop( Type maker )
+	{
+		foreach ( Action<Type> one in Dropped )
+		{
+			one( maker );
+		}
+	}
+
+	public static T Finish<T>( long mark, T value ) where T : allows ref struct
+	{
+		foreach ( Action<long> one in Finished )
+		{
+			one( mark );
+		}
+		return value;
 	}
 
 	public static T Gain<T>( string path, int kind, T value )

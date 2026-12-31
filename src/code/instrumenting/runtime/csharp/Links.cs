@@ -68,12 +68,25 @@ public sealed class Links
 		Debug.Assert( probe.GetField( "Hits" ) is not null, "the copy has its own probe" );
 		Link( probe, "Asked", _plan.IsRefused );
 		Link( probe, "Ended", _plan.End );
+		LinkCounts( probe );
+		_plan.Open( (string[])probe.GetField( "Keys" )!.GetValue( null )! );
+		_outcomes.Watch( (byte[])probe.GetField( "Hits" )!.GetValue( null )! );
+	}
+
+	private void LinkCounts( Type probe )
+	{
+		int slots = (int)probe.GetField( "Slots" )!.GetRawConstantValue()!;
+
+		Debug.Assert( slots >= 0, "each probe says what it counts" );
 		Link( probe, "Taken", _counts.Take );
 		Link( probe, "Given", _counts.Give );
 		Link( probe, "Counted", _counts.Add );
-		_counts.Open( (int)probe.GetField( "Slots" )!.GetRawConstantValue()! );
-		_plan.Open( (string[])probe.GetField( "Keys" )!.GetValue( null )! );
-		_outcomes.Watch( (byte[])probe.GetField( "Hits" )!.GetValue( null )! );
+		Link( probe, "Doubted", _counts.Doubt );
+		Link( probe, "Begun", _counts.Begin );
+		Link( probe, "Lent", _counts.Lend );
+		Link( probe, "Dropped", _counts.Drop );
+		Link( probe, "Finished", _counts.Finish );
+		_counts.Open( slots );
 	}
 
 	private static void Link( Type probe, string name, Delegate function )

@@ -38,6 +38,7 @@ import shutil
 import stat
 import tomllib
 import zipfile
+from pathlib import Path
 
 from core.machine import SYSTEM
 from core.variables import this_target
@@ -76,12 +77,12 @@ FAULTS = {
         '    os.close(lock) if args.everything else None\n    removed(build, {build / LOCK} if', HOLDS),
     'only a lock marks the folder of --out': (DOOR, '    os.close(lock_opened(mark))\n', '', AGAIN),
     'a write of a text is no write': ('../../tools/lone_writes.py', "'write_text', ", '', LONE)}
-FAULTS |= {'the first answer of Windows counts': (
+FAULTS_OF = {'Windows': {'the first answer of Windows counts': (
     'core/systems/windows.py', '    return found.replace(', '    return found or found.replace(',
-    RACED)} if WINDOWS else {
+    RACED)}, 'Linux': {
     'a link is what it shows': (DOOR, '    return stat.S_ISLNK(found.st_mode) or', '    return', LINKED),
     'a lock with no name is a lock': (
-        'core/locks.py', '        return os.path.samestat(', '        return True or os.path.samestat(', NAMED)}
+        'core/locks.py', '        return os.path.samestat(', '        return True or os.path.samestat(', NAMED)}}
 STORES = {'archives': ('archives',)}
 FIRST, REFUSAL = 'first\nsecond\n', 'so the tools write nothing there'
 PATCH = '--- a/{0}\n+++ b/{0}\n@@ -1,2 +1,2 @@\n first\n-second\n+changed\n'
@@ -351,7 +352,7 @@ def holds_lock(draw, world):
     claim(seen and set(seen) == {'held'}, '%s: %d removals, %d with a free lock: %s' % (
         HOLDS, len(seen), seen.count('free'), said.text[-1500:]))
     claim(said.status == 0 and not (root / 'build').exists(), '%s: distclean leaves %s: %d %s' % (
-        HOLDS, sorted((root / 'build').rglob('*'))[:9], said.status, said.text[-1500:]))
+        HOLDS, sorted(map(str, (root / 'build').rglob('*')))[:9], said.status, said.text[-1500:]))
 
 
 def raced(draw, world):
@@ -420,7 +421,7 @@ def again(draw, world):
 
 def lone(draw, world):
     tools = world.tools.copied(world.place / 'tools')
-    paths = [path for path in sorted((tools.home / 'src' / 'code').rglob('*.py'))
+    paths = [path for path in sorted((tools.home / 'src' / 'code').rglob('*.py'), key=Path.as_posix)
              if 'systems' not in path.parts and path.name != 'own_writes.py']
     path, lines = draw.pick(paths), draw.order([*WRITES, *READS])
     text = path.read_text(encoding='utf-8').rstrip('\n') + '\n\n\ndef drawn(one, two):\n'

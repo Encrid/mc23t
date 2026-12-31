@@ -8,10 +8,13 @@
 	Values counts the conditions, and the values that the code asks if they are
 	null.
 
-	GetAsked  The value that the report names.
 	OpenKept  `a ??= b` has to change its place 1 time, and nothing runs 2 times.
-	          So the copy keeps in a variable which place counts. It is that of
-	          the value, until b runs.
+	          So the copy keeps in a variable which side of `a` counts. It is
+	          that of the value, until b runs. A `?.` before `a` would hide the
+	          variable from b.
+	IsKept    The value is `a`. It has to stay a place, so no call stands around
+	          it. OpenTurn counts its other side before b runs, since b can end
+	          with an error.
 	Close     No call can go around a value that follows a `?.`. So the probe
 	          stands behind it.
 
@@ -27,20 +30,21 @@ namespace Syntax;
 
 public static class Values
 {
-	public static SyntaxNode GetAsked( SyntaxNode node )
-	{
-		return node is ExpressionSyntax one && IsKept( one ) ? ((AssignmentExpressionSyntax)node.Parent!).Left : node;
-	}
-
 	private static bool IsKept( ExpressionSyntax node )
 	{
-		return node.Parent is AssignmentExpressionSyntax one && one.Right == node
+		return node.Parent is AssignmentExpressionSyntax one && one.Left == node
 			&& one.IsKind( SyntaxKind.CoalesceAssignmentExpression );
 	}
 
 	private static bool IsCounted( ExpressionSyntax node, Draft draft )
 	{
-		return node is not AnonymousFunctionExpressionSyntax && Hits.IsNumbered( node, draft );
+		return node is not AnonymousFunctionExpressionSyntax && !IsKept( node ) && Hits.IsNumbered( node, draft );
+	}
+
+	private static ExpressionSyntax? FindKept( SyntaxNode? node, Draft draft )
+	{
+		return node is AssignmentExpressionSyntax one && IsKept( one.Left ) && Hits.IsNumbered( one.Left, draft )
+			? one.Left : null;
 	}
 
 	public static void Open( ExpressionSyntax node, Draft draft )
@@ -53,14 +57,6 @@ public static class Values
 		if ( Places.IsCondition( node ) )
 		{
 			draft.SayAt( node.SpanStart, "(((" );
-		}
-		else if ( IsKept( node ) )
-		{
-			draft.SayAt( node.SpanStart, "((" );
-			Hits.SayName( node, draft );
-			draft.Say( " = " );
-			Hits.SayNumber( node, 0, draft );
-			draft.Say( ") >= 0 ? " );
 		}
 		else
 		{
@@ -76,15 +72,11 @@ public static class Values
 		{
 			return;
 		}
-		Debug.Assert( !IsKept( node ) || !Calls.IsBound( node ), "a value after `??=` begins on its own" );
+		Debug.Assert( draft.IsBefore( node.Span.End ), "the walk goes forward" );
 		draft.CopyTo( node.Span.End );
 		if ( Places.IsCondition( node ) )
 		{
 			CloseCondition( node, draft );
-		}
-		else if ( IsKept( node ) )
-		{
-			draft.Say( " : default!)" );
 		}
 		else if ( Calls.IsBound( node ) )
 		{
@@ -108,23 +100,52 @@ public static class Values
 
 	public static void OpenKept( ExpressionSyntax node, Draft draft )
 	{
-		if ( node is AssignmentExpressionSyntax one && IsKept( one.Right ) && Hits.IsNumbered( one.Right, draft ) )
+		if ( FindKept( node, draft ) is not ExpressionSyntax place )
 		{
-			draft.CopyTo( node.SpanStart );
-			draft.Say( Hits.Probe + "Keep( " );
-			Hits.SayNumber( one.Right, 1, draft );
-			draft.Say( " is var " );
-			Hits.SayName( one.Right, draft );
-			draft.Say( ", " );
+			return;
+		}
+		Debug.Assert( draft.IsBefore( node.Span.End ), "the walk goes forward" );
+		draft.CopyTo( node.SpanStart );
+		if ( Calls.IsBound( place ) )
+		{
+			draft.Refuse( "copy a `??=` follows a `?.`, so no probe can stand there: divide the line", "" );
+		}
+		draft.Say( Hits.Probe + "Keep( " );
+		Hits.SayNumber( place, 1, draft );
+		draft.Say( " is var " );
+		Hits.SayName( place, draft );
+		draft.Say( ", " );
+	}
+
+	public static void OpenTurn( ExpressionSyntax node, Draft draft )
+	{
+		if ( FindKept( node.Parent, draft ) is ExpressionSyntax place && place != node )
+		{
+			Debug.Assert( place.Span.End < node.SpanStart, "the place stands before its value" );
+			draft.SayAt( node.SpanStart, Hits.Probe + "Turn" );
+			Trees.SayType( node, draft );
+			draft.Say( "( " + Hits.Probe + "Hit( " );
+			Hits.SayName( place, draft );
+			draft.Say( " = " );
+			Hits.SayNumber( place, 0, draft );
+			draft.Say( " ), " );
+		}
+	}
+
+	public static void CloseTurn( ExpressionSyntax node, Draft draft )
+	{
+		if ( FindKept( node.Parent, draft ) is ExpressionSyntax place && place != node )
+		{
+			draft.SayAt( node.Span.End, " )" );
 		}
 	}
 
 	public static void CloseKept( ExpressionSyntax node, Draft draft )
 	{
-		if ( node is AssignmentExpressionSyntax one && IsKept( one.Right ) && Hits.IsNumbered( one.Right, draft ) )
+		if ( FindKept( node, draft ) is ExpressionSyntax place )
 		{
 			draft.SayAt( node.Span.End, ", " );
-			Hits.SayName( one.Right, draft );
+			Hits.SayName( place, draft );
 			draft.Say( " )" );
 		}
 	}

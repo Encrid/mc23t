@@ -417,6 +417,7 @@ A label of a `switch` counts only if its value leads to it, and not if the code 
 In C and C++, a `switch` with no `default` has 1 more branch: a value that no label has. For an enumeration the compiler asks for each name instead.
 
 A condition inside of a macro cannot be measured, so write it outside of the macro. A header needs a source or a test that includes it.
+In C#, a run fails if a lambda with no result becomes a tree. No probe can stand there, so the run names its line.
 In C++, a run stops at a part that it cannot measure, and names its line. Examples are `if consteval` and a loop over a class.
 
 A call is counted, and can fail, only in a source. A header that calls such a function is a fault, because each file that includes it has the call.

@@ -41,7 +41,8 @@ LIMIT = 4
 SAYS = {'function': {'true': 'no case calls this function'}, 'case': {'true': 'no case reaches this case'},
         'condition': {'false': 'no case makes this condition false', 'true': 'no case makes this condition true'},
         'past': {'true': 'no case gives this switch a value that no label has'},
-        'value': {'null': 'no case gives null here', 'value': 'no case gives a value here'}}
+        'value': {'null': 'no case gives null here', 'value': 'no case gives a value here'},
+        'tree': {'tree': drawn_sharp.UNPROVED}}
 C_TOP = '#include "{name}_part.{header}"\n\n#include <stdio.h>\n#include <stdlib.h>\n'
 SYSTEM = ('_CRT_RAND_S 1', 'rand_s') if sys.platform == 'win32' else ('_GNU_SOURCE 1', 'secure_getenv')
 C_PART = ('#ifndef {upper}_PART\n#define {upper}_PART\n#define %s\n\n#include <stdint.h>\n#include <stdlib.h>\n\n'

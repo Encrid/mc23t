@@ -9,6 +9,11 @@
 
 	Keep    It takes memory.
 	Counts  It takes memory.
+	Doubt   The object can belong to another one from this place on. If another
+	        thread gives it back at the same time, it stays free.
+	Lend    The object goes into a class of the project. It belongs to it when the
+	        `new` around it ends, and that is Finish.
+	Drop    The class disposes itself before that.
 	Take    An object counts 1 time, also if 2 calls give it back.
 	_types  A structure has no identity, so its type stands for it, with the
 	        number of those that live. One that is disposed a second time, or
@@ -29,8 +34,9 @@ namespace Toolchain;
 public sealed class Counts
 {
 	private readonly ConcurrentDictionary<(string Path, int Kind), long> _kept = new();
-	private readonly ConcurrentDictionary<object, (string Path, int Kind)> _held =
+	private readonly ConcurrentDictionary<object, Holder> _held =
 		new( ReferenceEqualityComparer.Instance );
+	private readonly Makings _makings = new();
 	private readonly Lock _lock = new();
 	private readonly Dictionary<Type, int> _types = [];
 	private readonly Dictionary<(Type Type, int Place), (string Path, int Kind)> _taken = [];
@@ -60,7 +66,7 @@ public sealed class Counts
 		if ( value is not null )
 		{
 			Give( value );
-			Add( path, kind, _held.TryAdd( value, (path, kind) ) ? 1 : 0 );
+			Add( path, kind, _held.TryAdd( value, new Holder( path, kind, "" ) ) ? 1 : 0 );
 		}
 	}
 
@@ -71,10 +77,40 @@ public sealed class Counts
 			GiveType( type );
 			return;
 		}
-		if ( value is not null && _held.TryRemove( value, out (string Path, int Kind) one ) )
+		if ( value is not null && _held.TryRemove( value, out Holder one ) )
 		{
 			Add( one.Path, one.Kind, -1 );
 		}
+	}
+
+	public void Doubt( string place, object? value )
+	{
+		while ( value is not null && _held.TryGetValue( value, out Holder one )
+			&& !_held.TryUpdate( value, one with { Place = place }, one ) )
+		{
+			Thread.SpinWait( 1 );
+		}
+	}
+
+	public long Begin( Type type )
+	{
+		return _makings.Begin( type );
+	}
+
+	public void Lend( Type maker, string place, object? held )
+	{
+		Doubt( place, held );
+		_makings.Hold( maker, held );
+	}
+
+	public void Drop( Type maker )
+	{
+		Give( _makings.Drop( maker ) );
+	}
+
+	public void Finish( long mark )
+	{
+		Give( _makings.Finish( mark ) );
 	}
 
 	private void TakeType( Type type, string path, int kind )
@@ -103,7 +139,7 @@ public sealed class Counts
 	{
 		if ( _path.Length > 0 && _slots > 0 )
 		{
-			new CountPage( _kept, _slots ).Write( _path );
+			new CountPage( _kept, _held.Values, _slots ).Write( _path );
 		}
 	}
 }

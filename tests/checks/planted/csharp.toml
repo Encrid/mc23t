@@ -69,6 +69,11 @@ plants = [
     ["D7", "body", "switch ( _rows[1] )\n\t\t{\n@\t\t\tcase PlantRow row:\n\t\t\t\t_count += (int)row.First;\n\t\t\t\tbreak;\n\t\t}"],
     ["D7", "rules", "public static long Take( in PlantRow given )\n\t{\n@\t\tPlantRow row = given;\n\n\t\treturn row.First;\n\t}"],
     ["D7", "rules", "public static ref PlantRow Find( Span<PlantRow> rows )\n\t{\n\t\treturn ref rows[0];\n\t}\n\n\tpublic static long Take( Span<PlantRow> rows )\n\t{\n@\t\tPlantRow row = Find( rows );\n\n\t\treturn row.First;\n\t}"],
+    ["D7", "rules", "public static void Fill( Span<PlantRow> rows )\n\t{\n@\t\tPlantRow row = s_zero;\n\n\t\trow.First = 5;\n\t\trows[0] = row;\n\t}"],
+    ["D7", "body", "PlantRow row = _rows[0] with { };\n\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "PlantRow row = (PlantRow)_rows[0]!;\n\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "PlantRow before = _last;\n\n\t\t_last.First -= sum;\n\t\t_count += (int)(before.First - _last.First);"],
+    ["D7", "rules", "public static long Zero()\n\t{\n@\t\treturn s_zero is { } row ? row.First : 0;\n\t}"],
     ["D8", "body", "AppDomain.CurrentDomain.SetData( \"held\", null );"],
     ["D8", "body", "System.Threading.Thread.SetData( System.Threading.Thread.GetNamedDataSlot( \"held\" ), null );"],
     ["D8", "body", "Environment.SetEnvironmentVariable( \"HELD\", text );"],
@@ -162,6 +167,11 @@ public static class PlantRules
 		}
 	}
 
+	public static void Start( Span<PlantRow> rows )
+	{
+		rows[0] = s_zero with { First = 5 };
+	}
+
 	public static int Total( ReadOnlySpan<int> given )
 	{
 		int total = 0;
@@ -183,6 +193,7 @@ public sealed class Plant
 	private readonly Func<int, int> _kept = static one => one + 1;
 	private readonly List<int> _items = [];
 	private PlantRow[] _rows = new PlantRow[4];
+	private PlantRow _last;
 	private int _count;
 
 	public Span<PlantRow> Rows => _rows.AsSpan( 0, _count );
@@ -208,6 +219,14 @@ public sealed class Plant
 		_items.Clear();
 		held.First += _items.Count;
 		_count += _kept( _items.Count );
+	}
+
+	public bool HasChanged( long by )
+	{
+		long before = _last.First;
+
+		_last.First -= by;
+		return before > _last.First;
 	}
 
 	public void Grow()

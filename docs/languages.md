@@ -26,6 +26,29 @@ A file of code in another language is a fault, since no check reads it.
 An artifact has sources of 1 language. A program in one language loads the library of another one, as each user of that library does.
 The rules of C read a header `.h` that a source of C reaches. C++ can include it.
 
+## The objects of C#
+
+`test --leaks` counts an object with `Dispose` until the code frees it. `Close` of .NET frees it too.
+
+A constructor of .NET can take such an object. The new object can own it from then on:
+
+- A parameter `leaveOpen`, `leaveInnerStreamOpen`, `disposeHandler` or `ownsSocket` decides it, with the value that it has in the run. If the call leaves it out, the value that .NET states for it counts.
+- A constructor without such a parameter does what .NET states for the type. A reader of a stream frees its stream, and a `NetworkStream` does not free its socket.
+- Some types have no such parameter and always free what they get, for example `BufferedStream`, `FileStream` and `StreamContent`. `Freeing` in `src/code/syntax/csharp/change/` has the list. A test tries all public types of .NET, so it tells when a new version of .NET adds one.
+
+The outer object owns the inner one only when its constructor ended. If the constructor throws, the code has to free the inner object.
+A class of the project that gives an object to `base` does the same: it owns the object when its whole constructor ended. If its constructor calls `Dispose` of its own object in a line, that frees the inner object too.
+
+For each other constructor, no line shows who frees the object:
+
+- The type is not in the list.
+- The constructor comes from an outside library.
+- A class of the project gives the object to `base`, and its constructor throws.
+- .NET makes a class of the project that gives the object to `base`, so no `new` in the code does it.
+
+The object then counts until the code frees it. If it stays, the report also names the place of the constructor.
+An object that goes to a function or a property of .NET counts in the same way until the code frees it.
+
 ## The targets
 
 | Target | System | Processor |

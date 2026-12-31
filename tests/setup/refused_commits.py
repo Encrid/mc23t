@@ -100,8 +100,8 @@ FAULTS = {
     'each repository of the machine gets the hook': (
         HOOKS, 'if not folder.is_relative_to(common):', 'if False:', FAR),
     'a folder in a repository gets a hook': (
-        HOOKS, 'if not repository(root):', 'if False:', BELOW),
-    **(SHELL if LINUX else {})}
+        HOOKS, 'if not repository(root):', 'if False:', BELOW)}
+FAULTS_OF = {'Linux': SHELL}
 CUT = ' ------------------------ >8 ------------------------'
 OLDER = '#!/bin/sh\n# mc23t: project.py fetch writes this hook\nexit 1\n'
 THEIRS = '#!/bin/sh\n# This hook is of the user.\nexit 0\n'

@@ -9,7 +9,7 @@ After a repair of the tools, that text can be gone. The fault then proves
 nothing, and only a run of the rule tells it. So each text must be in its file
 1 time.
 
-loaded   The faults of this system, as the rule makes them.
+loaded   The faults of each system, as the rule makes them.
 standing Each fault that stands in the source of the rule, also one of another
          system. A part that has no value before the rule runs is left out.
 shared   All rules of a run have their stores in 1 place. So a name with 2
@@ -37,7 +37,8 @@ def value_of(node, rule):
 
 
 def loaded(rule):
-    return {tuple(fault[:2]) for fault in rule.FAULTS.values()}
+    tables = [rule.FAULTS, *getattr(rule, 'FAULTS_OF', {}).values()]
+    return {tuple(fault[:2]) for faults in tables for fault in faults.values()}
 
 
 def standing(rule, tree):
@@ -70,7 +71,7 @@ def main():
     sys.path[:0] = [str(TESTS), str(TESTS / 'projects'), str(TOOLS)]
     rules, core_report = (importlib.import_module(name) for name in USED)
     faults, count, known = [], 0, {}
-    for path in sorted(TESTS.glob('*/*.py')):
+    for path in sorted(TESTS.glob('*/*.py'), key=Path.as_posix):
         tree = ast.parse(path.read_text(encoding='utf-8'))
         if any(isinstance(one, ast.Assign) and getattr(one.targets[0], 'id', '') == 'FAULTS' for one in tree.body):
             name, count = path.relative_to(TESTS).with_suffix('').as_posix(), count + 1

@@ -17,6 +17,11 @@ FAULTS   The faults that the rule must notice. Each has its change of a tool: a
          file, the text there, and the text in its place. Then comes the name
          of the claim that it breaks, whole. A tool that only stops with an
          error, or that breaks another claim, does not count as noticed.
+FAULTS_OF
+         Optional. More faults, for each system by its name in Python. A run
+         does those of its own system, and names each other one as not run.
+         It is for a rule that proves something on each system. If a whole rule
+         is for 1 system, its case says so with the key systems.
 CLAIMS   The name of each claim, 1 time. A rule with a name 2 times, with a fault
          that names no claim, or with a broken claim that has no name here, stops.
 holds    Gets a stream of numbers and a World. It breaks off with Broken if the
@@ -69,6 +74,7 @@ import contextlib
 import hashlib
 import importlib
 import os
+import platform
 import re
 import shutil
 import sys
@@ -198,13 +204,17 @@ def judged(rule, name, seed, case, tools, warm, aimed):
     return seed, hashlib.sha256(answer.encode()).hexdigest()[:16], names, fault, world.spent
 
 
+def faults_here(rule):
+    return {**rule.FAULTS, **getattr(rule, 'FAULTS_OF', {}).get(platform.system(), {})}
+
+
 def named(rule):
     text = Path(rule.__file__).read_text(encoding='utf-8')
     words = [one.value for one in ast.walk(ast.parse(text)) if isinstance(one, ast.Constant)]
     for name in rule.CLAIMS:
         if rule.CLAIMS.count(name) > 1 or sum(str(one).startswith(name + ': ') for one in words) > 1:
             stopped('2 claims have the name "%s"' % name)
-    for fault, (*_, name) in rule.FAULTS.items():
+    for fault, (*_, name) in faults_here(rule).items():
         if name not in (*SHARED_CLAIMS, *rule.CLAIMS):
             stopped('the fault "%s" names no claim: "%s"' % (fault, name))
 
@@ -212,7 +222,7 @@ def named(rule):
 def asked(name, rule, case, store, numbers, fault, place):
     start, tools, broken_claim = time.monotonic(), Tools(store, tool_paths.HOME), ''
     if fault:
-        *change, broken_claim = rule.FAULTS[fault]
+        *change, broken_claim = faults_here(rule)[fault]
         tools = tools.copied(place).changed(*change)
     warm = warmed(tools)
     with concurrent.futures.ThreadPoolExecutor(WIDTH) as pool:
@@ -272,13 +282,16 @@ def shown(broken):
 
 
 def each_fault(name, rule, case, store, numbers):
-    ends = []
-    for at, fault in enumerate(rule.FAULTS):
+    ends, here = [], faults_here(rule)
+    for at, fault in enumerate(here):
         print('the fault: %s' % fault)
         ends.append(asked(name, rule, case / str(at), store, numbers, fault, case / 'tools'))
         if ends[-1] != 2:
             cleared(case / str(at), sure=False)
-    left = [fault for fault, end in zip(rule.FAULTS, ends) if end != 1]
+    left = [fault for fault, end in zip(here, ends) if end != 1]
+    for system, faults in getattr(rule, 'FAULTS_OF', {}).items():
+        if system != platform.system():
+            print('%d faults did not run, since they are for %s: %s' % (len(faults), system, ' / '.join(faults)))
     print('%d of %d faults NOT NOTICED: %s' % (len(left), len(ends), ' / '.join(left)) if left else
           'each fault is noticed: %d' % len(ends))
     return 2 if 2 in ends else min(ends)
@@ -297,7 +310,7 @@ def main():
     name, seeds, build, case, *fault = sys.argv[1:]
     rule = importlib.import_module(name.replace('/', '.'))
     named(rule)
-    if fault and fault[0] not in (*rule.FAULTS, 'faults'):
+    if fault and fault[0] not in (*faults_here(rule), 'faults'):
         print('no fault %s of %s' % (fault[0], name))
         return 2
     case, store = Path(case).resolve(), Path(build) / 'rule_store'

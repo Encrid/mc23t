@@ -56,6 +56,12 @@ FAULTS = {
     'a source that names no call hides the header that does': (
         'syntax/c/possible_names.py', 'for path in files if path != source)', 'for path in files if False)',
         UNNAMED + ' "malloc"'),
+    'C#: a ??= behind a ?. gets a probe': (
+        'syntax/csharp/change/Values.cs', 'if ( Calls.IsBound( place ) )', 'if ( place.Span.IsEmpty )',
+        UNNAMED + ' "a `??=` follows a `?.`, so no probe can stand there"'),
+    'C#: a call in a tree can be refused': (
+        'syntax/csharp/change/Refusals.cs', 'if ( Trees.Has( node, draft.Model ) )', 'if ( node.Span.IsEmpty )',
+        UNNAMED + ' "the call of \'ReadAllText\' stands in a lambda that is read as a tree"'),
     'a call in a header is not told': ('instrumenting/c/code_rewriter.py', 'die' + HEADED, 'print' + HEADED,
                                        UNNAMED + ' "malloc"')}
 PARTS = tomllib.loads(Path(__file__).with_suffix('.toml').read_text(encoding='utf-8'))

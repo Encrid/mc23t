@@ -8,6 +8,9 @@ handle of a library as well as memory.
 
 counted_kinds  Each language can have kinds of its own, beside memory. [leaks]
                adds those of the project.
+lent_places    An object stays, and it went into a constructor at this place.
+               No line shows if the outer object frees it, so a person has to
+               look.
 report_leaks   realloc with 0 bytes is a fault, since C23 does not define it. A
                run whose cases reach no counted file proves nothing, so it is
                red. --unmeasured lets it pass.
@@ -21,6 +24,7 @@ from core.report import die
 from core.settings import tables
 
 COUNT = re.compile(r'-?[0-9]+')
+LENT = 'lent '
 
 
 def counted_kinds(config, values):
@@ -47,6 +51,11 @@ def added(path, files, slots):
     return sums, found
 
 
+def lent_places(path):
+    lines = path.read_text(encoding='utf-8', errors='replace').splitlines() if path.is_file() else []
+    return sorted({line.removeprefix(LENT) for line in lines if line.startswith(LENT)})
+
+
 def report_leaks(files, kinds, cases, unmeasured):
     faults, balanced, empty = [], 0, 0
     for name, path in cases:
@@ -59,6 +68,8 @@ def report_leaks(files, kinds, cases, unmeasured):
                 own.append('leaks: %s gives back %d %s that it did not take' % (name, -count, kind))
         if sums[-1]:
             own.append('leaks: %s calls realloc with 0 bytes' % name)
+        own += ['%s: %s keeps this object, and no line shows who frees it' % (place, name)
+                for place in (lent_places(path) if own else ())]
         faults += own
         balanced += not own
     for line in faults:

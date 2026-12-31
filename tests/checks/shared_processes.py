@@ -34,6 +34,7 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 from checks.all_shown import PLANTS, documents
 from core.process_groups import Program
@@ -63,10 +64,10 @@ FAULTS = {
         'core/tool_commands.py', 'stdin=subprocess.DEVNULL', 'stdin=sys.stdin', OWN),
     'a stop of a command ends only its own process': (
         'commands.py', '    own_group()\n', '', STOPPED)}
-FAULTS |= {} if sys.platform == 'win32' else {
+FAULTS_OF = {'Linux': {
     'a stop of the command does not find what it started': (
         'core/process_tree.py', 'self.pid in (one, row.leader):\n            return OURS',
-        'self.pid in (one, row.leader):\n            return OTHERS', STOPPED)}
+        'self.pid in (one, row.leader):\n            return OTHERS', STOPPED)}}
 INPUT = re.compile(r'(?<![\w.])stdin=(?!subprocess\.(?:DEVNULL|PIPE)\b).*|\b(?:pass_fds|close_fds|set_inheritable)\b.*')
 ENDED = re.compile(r'(.*?)\0ended (\d+)\n', re.S)
 READER = '''
@@ -184,7 +185,8 @@ def read(draw, world, root, names):
 def own_inputs(world):
     home = world.tools.home
     found = ['%s: %s' % (path.relative_to(home).as_posix(), text) for top in ('src/code', 'tools')
-             for path in sorted((home / top).rglob('*.py')) for text in INPUT.findall(path.read_text(encoding='utf-8'))]
+             for path in sorted((home / top).rglob('*.py'), key=Path.as_posix)
+             for text in INPUT.findall(path.read_text(encoding='utf-8'))]
     claim(not found, '%s: %s' % (OWN, found[:5]))
 
 
@@ -199,7 +201,8 @@ def holds(draw, world):
     project, plants = started_made(draw, draw_project(draw, languages=draw.order(LANGUAGES)[:MOST])), documents(draw)
     plants.append(('', LINKED, '# The page of links\n\n%s\n' % PLANTS[0][1].replace('{word}', draw.word())))
     root = world.folder('project', project.changed(more=(*project.more, *((path, text) for _, path, text in plants))))
-    names = [path.stem for path in sorted((world.tools.home / 'src' / 'code' / 'checks').glob('*/*.py'))
+    names = [path.stem for path in sorted(
+        (world.tools.home / 'src' / 'code' / 'checks').glob('*/*.py'), key=Path.as_posix)
              if '\ndef main(' in (text := path.read_text(encoding='utf-8')) and '\nDEMAND = ' not in text]
     found = []
     if world.aimed in ('', SAME):

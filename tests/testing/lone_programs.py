@@ -27,18 +27,19 @@ RED, BLAMED = 'a run that leaves a program is not good', 'the case that left not
 TOLD, GOOD = 'the output has the command of the program', 'a run that leaves nothing is good'
 CLAIMS = RED, BLAMED, GOOD, *(() if WINDOWS else (TOLD,))
 TIED, AFTER = ': leaves programs that still run: ', 3
-FAULTS = {
+FAULTS = {}
+FAULTS_OF = {'Windows': {
     'a case that leaves programs is good': ('testing/claims.py', 'if mine[ALIVE]:', 'if False:', RED),
     'all cases are 1 group': (
         'core/systems/windows.py', 'CreateJobObjectW(None, None)', "CreateJobObjectW(None, 'all')", BLAMED),
-    'a program has no time to end': ('core/process_groups.py', 'SOON = 10', 'SOON = 0', GOOD)} if WINDOWS else {
+    'a program has no time to end': ('core/process_groups.py', 'SOON = 10', 'SOON = 0', GOOD)}, 'Linux': {
     'a program with no case is good': (
         'testing/test_runner.py', '    if NOBODYS:\n', '    if False:\n', RED),
     'the last case has the program': (
         'core/process_tree.py', 'in given) else LONE', 'in given) else OURS', BLAMED),
     'the output only counts the programs': (
         'testing/test_runner.py', "LONE % command + '\\n'", "''", TOLD),
-    'a program has no time to end': ('testing/test_runner.py', 'lone_ended()', 'lone_ended(0)', GOOD)}
+    'a program has no time to end': ('testing/test_runner.py', 'lone_ended()', 'lone_ended(0)', GOOD)}}
 START = '''import subprocess, sys, time
 way, seconds, word = sys.argv[1], float(sys.argv[2]), sys.argv[3]
 own = {'creationflags': 0x208} if sys.platform == 'win32' else {'start_new_session': True, 'env': {}}

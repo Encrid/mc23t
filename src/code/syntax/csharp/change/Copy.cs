@@ -7,10 +7,9 @@
 
 	Copy writes the changed copy of a file, and the rows of what it changed.
 
-	GetKind     What a test counts at a place.
-	IsValue     The code asks if the value is null. For `??=` the value on the
-	            right stands for the question, since the one on the left has to
-	            stay a place.
+	GetKind     What a test counts at a place. A `tree` is no branch, since nothing
+	            can tell if it ran. Its row makes the report name it.
+	IsValue     The code asks if the value is null.
 	IsConstant  The compiler takes 1 way there, so the place has no branch.
 
 ===============================================================================
@@ -49,26 +48,30 @@ public static class Copy
 		report.Job.Parts.Start( root );
 		while ( report.Job.Parts.TryNext( out SyntaxNode? one ) )
 		{
-			string kind = GetKind( one );
+			string kind = Trees.IsUnproved( one, draft.Model ) ? "tree" : GetKind( one, draft );
 
+			if ( kind.Length > 0 && kind != "tree" )
+			{
+				draft.Numbers[one] = 2 * draft.Numbers.Count;
+			}
 			if ( kind.Length > 0 )
 			{
-				LinePosition at = root.SyntaxTree.GetLineSpan( Values.GetAsked( one ).Span ).StartLinePosition;
+				LinePosition at = root.SyntaxTree.GetLineSpan( one.Span ).StartLinePosition;
 
-				draft.Numbers[one] = 2 * draft.Numbers.Count;
 				report.Answer.Rows.Add( new Row( report.Path, kind, at.Line + 1 ) { Col = at.Character + 1 } );
 			}
 		}
 		Debug.Assert( draft.Numbers.Count <= report.Answer.Rows.Count, "each branch has a row" );
 	}
 
-	private static string GetKind( SyntaxNode node )
+	private static string GetKind( SyntaxNode node, Draft draft )
 	{
 		if ( Places.GetBody( node ) is not null || node is AnonymousFunctionExpressionSyntax )
 		{
 			return "function";
 		}
-		if ( node is SwitchStatementSyntax ways && !Switches.IsWhole( ways ) )
+		if ( node is SwitchStatementSyntax ways && !Labels.HasDefault( ways )
+			&& !Labels.IsWhole( ways, draft.Model ) )
 		{
 			return "past";
 		}
@@ -91,7 +94,7 @@ public static class Copy
 			BinaryExpressionSyntax one => one.IsKind( SyntaxKind.CoalesceExpression ) && one.Left == node,
 			ConditionalAccessExpressionSyntax one => one.Expression == node,
 			AssignmentExpressionSyntax one => one.IsKind( SyntaxKind.CoalesceAssignmentExpression )
-				&& one.Right == node,
+				&& one.Left == node,
 			_ => false,
 		};
 	}

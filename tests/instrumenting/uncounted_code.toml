@@ -170,6 +170,50 @@ int odd(int a)
 [[odd]]
 language = "csharp"
 command = "--branches"
+says = "a `??=` follows a `?.`, so no probe can stand there"
+file = "Odd.cs"
+text = '''
+public sealed class Box
+{
+	public string? Text;
+}
+
+public static class Odd
+{
+	public static int Get( int value )
+	{
+		Box? one = new();
+
+!		one?.Text ??= "a text";
+		return value + one.Text!.Length;
+	}
+}
+'''
+
+[[odd]]
+language = "csharp"
+command = "--branches"
+says = "the call of 'ReadAllText' stands in a lambda that is read as a tree"
+file = "Odd.cs"
+text = '''
+using System;
+using System.IO;
+using System.Linq.Expressions;
+
+public static class Odd
+{
+	public static int Get( int value )
+	{
+!		Expression<Func<string, string>> read = path => File.ReadAllText( path );
+
+		return value + read.Parameters.Count;
+	}
+}
+'''
+
+[[odd]]
+language = "csharp"
+command = "--branches"
 says = "the call of 'OpenRead'"
 file = "Odd.cs"
 text = '''

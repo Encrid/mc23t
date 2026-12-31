@@ -82,10 +82,10 @@ FAULTS = {
         CI, 'test "$RESULT" = success', 'test "$RESULT" != failure',
         RESULT),
     'the last job has 1 name for each branch': (
-        CI, 'name: check (${{ github.base_ref }})', 'name: check', NAME),
-    **({'a list of jobs that fails leaves its step green': (
-        CI, JOBS, '          echo "rows=$(python project.py gate --jobs --into "$INTO")" >>',
-        LISTED)} if LINUX else {})}
+        CI, 'name: check (${{ github.base_ref }})', 'name: check', NAME)}
+FAULTS_OF = {'Linux': {'a list of jobs that fails leaves its step green': (
+    CI, JOBS, '          echo "rows=$(python project.py gate --jobs --into "$INTO")" >>',
+    LISTED)}}
 STAND_IN = '''
 
 def main():

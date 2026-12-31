@@ -180,7 +180,7 @@ slang_run = ["{python}", "{toolchain}/commands.py", "run_shader", "{lavapipe}"]
 csharp = ["-nologo", "-utf8output", "-noconfig", "-nostdlib+", "-langversion:15.0", "-nullable:enable", "-warn:9999", "-warnaserror+", "-nowarn:CS1701,CS1702", "-deterministic+"]
 csharp_optimize = ["-optimize+", "-debug-"]
 csharp_run = ["{dotnet}", "exec", "--runtimeconfig", "{toolchain}/testing/runtime/csharp/program.json"]
-csharp_test_sources = ["{toolchain}/instrumenting/runtime/csharp/Counts.cs", "{toolchain}/instrumenting/runtime/csharp/CasePlaces.cs", "{toolchain}/instrumenting/runtime/csharp/PlaceRow.cs", "{toolchain}/instrumenting/runtime/csharp/CountPage.cs", "{toolchain}/instrumenting/runtime/csharp/Host.cs", "{toolchain}/instrumenting/runtime/csharp/Links.cs", "{toolchain}/instrumenting/runtime/csharp/Outcomes.cs", "{toolchain}/instrumenting/runtime/csharp/Plan.cs", "{toolchain}/instrumenting/runtime/csharp/LockedFile.cs", "{toolchain}/testing/runtime/csharp/Rows.cs"]
+csharp_test_sources = ["{toolchain}/instrumenting/runtime/csharp/Counts.cs", "{toolchain}/instrumenting/runtime/csharp/CasePlaces.cs", "{toolchain}/instrumenting/runtime/csharp/PlaceRow.cs", "{toolchain}/instrumenting/runtime/csharp/CountPage.cs", "{toolchain}/instrumenting/runtime/csharp/Holder.cs", "{toolchain}/instrumenting/runtime/csharp/Host.cs", "{toolchain}/instrumenting/runtime/csharp/Links.cs", "{toolchain}/instrumenting/runtime/csharp/Making.cs", "{toolchain}/instrumenting/runtime/csharp/Makings.cs", "{toolchain}/instrumenting/runtime/csharp/Outcomes.cs", "{toolchain}/instrumenting/runtime/csharp/Plan.cs", "{toolchain}/instrumenting/runtime/csharp/LockedFile.cs", "{toolchain}/testing/runtime/csharp/Rows.cs"]
 
 [debug]
 slang_optimize = ["-O0", "-g3"]
@@ -413,7 +413,7 @@ steps = [
 
 [kinds.program.csharp]
 output = "{name}.dll"
-probed = ["-warnaserror-", "{tree}/Probe.cs", "{tree}/ChainExtensions.cs"]
+probed = ["-warnaserror-", "-nowarn:CS8625,CS8846", "{tree}/Probe.cs", "{tree}/ChainExtensions.cs"]
 tested = ["{csharp_test_sources}"]
 steps = [
     { run = ["{csharp_run}", "{csc}/csc.dll", "-target:exe", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{tested}", "{sources}"] },
@@ -421,7 +421,7 @@ steps = [
 
 [kinds.library.csharp]
 output = "{name}.dll"
-probed = ["-warnaserror-", "{tree}/Probe.cs", "{tree}/ChainExtensions.cs"]
+probed = ["-warnaserror-", "-nowarn:CS8625,CS8846", "{tree}/Probe.cs", "{tree}/ChainExtensions.cs"]
 steps = [
     { run = ["{csharp_run}", "{csc}/csc.dll", "-target:library", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{sources}"] },
 ]

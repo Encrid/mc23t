@@ -10,7 +10,12 @@
 	IsTaking    The code makes the object, or a function gives a new one. That is a
 	            function of .NET, or one of [leaks] disposables. A function that
 	            gives a type parameter gives what it got, so it makes nothing.
+	FindLent    The object that a constructor can free is the first one that has
+	            `Dispose`. Each type of .NET does that.
 	IsGiving    The object is about to be disposed.
+	IsClose     .NET has `Close` as a second name of `Dispose`. A function of ours
+	            with this name calls one of them, and that call counts.
+	IsAskedFor  A type parameter has the interface only from its `where`.
 	IsNeedless  A task has `Dispose`, and .NET says that nobody has to call it.
 	SayCall     The name says how the probe knows the object again.
 	IsPlace     `Dispose` can change a structure. So it needs the variable itself,
@@ -48,20 +53,53 @@ public static class Resources
 			&& IsSystem( outer.ContainingNamespace );
 	}
 
-	private static bool IsDisposable( ITypeSymbol type )
+	public static bool IsDisposable( ITypeSymbol type )
 	{
 		if ( type is INamedTypeSymbol { ConstructedFrom.SpecialType: SpecialType.System_Nullable_T } held )
 		{
 			type = held.TypeArguments[0];
 		}
+		if ( type is ITypeParameterSymbol open )
+		{
+			return IsAskedFor( open );
+		}
+		return HasInterface( type ) ? !IsNeedless( type ) : type.IsRefLikeType && HasDispose( type );
+	}
+
+	private static bool HasInterface( ITypeSymbol type )
+	{
 		foreach ( INamedTypeSymbol one in type.AllInterfaces )
 		{
 			if ( IsDisposing( one ) )
 			{
-				return !IsNeedless( type );
+				return true;
 			}
 		}
-		return (type is INamedTypeSymbol self && IsDisposing( self )) || (type.IsRefLikeType && HasDispose( type ));
+		return type is INamedTypeSymbol self && IsDisposing( self );
+	}
+
+	private static bool IsAskedFor( ITypeParameterSymbol type )
+	{
+		foreach ( ITypeSymbol one in type.ConstraintTypes )
+		{
+			if ( HasInterface( one ) )
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static IParameterSymbol? FindLent( IMethodSymbol made )
+	{
+		foreach ( IParameterSymbol one in made.Parameters )
+		{
+			if ( Resources.IsDisposable( one.Type ) )
+			{
+				return one;
+			}
+		}
+		return null;
 	}
 
 	private static bool HasDispose( ITypeSymbol type )
@@ -88,7 +126,7 @@ public static class Resources
 			&& !Places.IsOurs( type );
 	}
 
-	private static bool IsTaking( ExpressionSyntax node, Draft draft )
+	public static bool IsTaking( ExpressionSyntax node, Draft draft )
 	{
 		return IsMaking( node, draft ) && GetType( node, draft ) is ITypeSymbol type && IsDisposable( type );
 	}
@@ -125,7 +163,7 @@ public static class Resources
 
 	private static bool IsGiving( ExpressionSyntax node, Draft draft )
 	{
-		return IsGiven( node ) && GetType( node, draft ) is ITypeSymbol type
+		return IsGiven( node, draft ) && GetType( node, draft ) is ITypeSymbol type
 			&& (type is ITypeParameterSymbol || IsDisposable( type ))
 			&& draft.Model.GetSymbolInfo( node ).Symbol is not ITypeSymbol;
 	}
@@ -145,7 +183,7 @@ public static class Resources
 
 	private static bool IsPlace( ExpressionSyntax node, Draft draft )
 	{
-		return IsReceiver( node ) && !Calls.IsBound( node )
+		return IsReceiver( node, draft ) && !Calls.IsBound( node )
 			&& GetType( node, draft ) is { IsReferenceType: false } && Variables.Has( node, draft );
 	}
 
@@ -256,20 +294,20 @@ public static class Resources
 		}
 	}
 
-	private static bool IsReceiver( ExpressionSyntax node )
+	private static bool IsReceiver( ExpressionSyntax node, Draft draft )
 	{
 		return node.Parent is MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax } one
-			&& one.Expression == node && IsDispose( one.Name )
+			&& one.Expression == node && IsDispose( one.Name, draft )
 			&& node is not (BaseExpressionSyntax or ThisExpressionSyntax);
 	}
 
-	private static bool IsGiven( ExpressionSyntax node )
+	private static bool IsGiven( ExpressionSyntax node, Draft draft )
 	{
-		return IsReceiver( node ) || node.Parent switch
+		return IsReceiver( node, draft ) || node.Parent switch
 		{
 			ConditionalAccessExpressionSyntax { WhenNotNull: InvocationExpressionSyntax call } one
 				=> one.Expression == node && call.Expression is MemberBindingExpressionSyntax inner
-				&& IsDispose( inner.Name ),
+				&& IsDispose( inner.Name, draft ),
 			UsingStatementSyntax one => one.Expression == node,
 			EqualsValueClauseSyntax { Parent.Parent.Parent: UsingStatementSyntax } => true,
 			EqualsValueClauseSyntax { Parent.Parent.Parent: LocalDeclarationStatementSyntax one }
@@ -278,8 +316,18 @@ public static class Resources
 		};
 	}
 
-	private static bool IsDispose( SimpleNameSyntax name )
+	public static bool IsDispose( SimpleNameSyntax name, Draft draft )
 	{
-		return name.Identifier.Text is "Dispose" or "DisposeAsync";
+		return name.Identifier.Text is "Dispose" or "DisposeAsync"
+			|| (name.Identifier.Text == "Close" && IsClose( draft.Model.GetSymbolInfo( name ).Symbol, draft ));
+	}
+
+	private static bool IsClose( ISymbol? call, Draft draft )
+	{
+		while ( call is IMethodSymbol { OverriddenMethod: IMethodSymbol first } )
+		{
+			call = first;
+		}
+		return call is not null && !Places.IsOurs( call ) && !Outside.Has( call, draft.Request );
 	}
 }

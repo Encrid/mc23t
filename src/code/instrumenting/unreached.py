@@ -10,7 +10,7 @@ MACRO  A probe cannot stand in a part of a call of a macro. Such a branch is
        not measured, and that is a fault too.
 """
 from core.report import die
-from instrumenting.branch_places import DECIDES, ELSEWHERE, SIDES, UNPROBED, parts
+from instrumenting.branch_places import DECIDES, ELSEWHERE, SIDES, UNPROBED, UNPROVED, parts
 
 UNREACHED = {'true': 'no case makes this condition true',
             'false': 'no case makes this condition false',
@@ -50,7 +50,8 @@ SAYS = 'this file has a condition and no probe'
 ALONE = 'this label stands in no block, so a probe cannot tell if a case reaches it'
 JOINED = 'the code before this label falls into it from a macro that writes more: write [[fallthrough]] outside of it'
 MACRO = 'is in a macro, and is not measured'
-WORDS = {UNPROBED: SAYS, 'alone': ALONE, 'joined': JOINED}
+TREE = 'the code reads this lambda as a tree, and it gives no value, so a probe cannot tell if it runs'
+WORDS = {UNPROBED: SAYS, UNPROVED: TREE, 'alone': ALONE, 'joined': JOINED}
 
 
 def unreached_of(probes, hits):

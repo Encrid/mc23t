@@ -24,7 +24,6 @@ FRESH     A store keeps the program that reads C#, so only its first run compile
 """
 import hashlib
 import io
-import sys
 import zipfile
 
 from checks.folder_order import USES, Folders, stated, text_of, words_of
@@ -59,10 +58,10 @@ FAULTS = {
     'a library of Slang is not read': (
         'building/slang/file_uses.py', 'return {path: files - set(paths) for', 'return {path: set() for',
         SPREAD + ' of Slang')}
-FAULTS |= {
+FAULTS_OF = {'Windows': {
     'the program that reads C# gets all paths in its command': (
         'syntax/csharp/csharp_program.py', "'@%s' % (folder / 'given.rsp').as_posix()", '*given, *map(str, sources)',
-        ENDED)} if sys.platform == 'win32' else {}
+        ENDED)}}
 STORE = 'archives_of_a_store_that_has_a_long_path'
 STORES = {STORE: ('archives',)}
 FRESH = 'rules/Fresh.cs', SHARP_NOTICE + '''using Microsoft.CodeAnalysis;

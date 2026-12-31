@@ -144,6 +144,12 @@ FAULTS = {
     'C#: a second name of a row is no place': (
         'syntax/csharp/check/RowRules.cs', 'or ILocalSymbol { RefKind: not RefKind.None } or', 'or',
         FOUND % ('D7', 'csharp')),
+    'C#: a field with a row is no place': (
+        'syntax/csharp/check/RowRules.cs', 'is IFieldSymbol { IsConst: false } or IMethodSymbol', 'is IMethodSymbol',
+        FOUND % ('D7', 'csharp')),
+    'C#: a with that changes nothing makes a new row': (
+        'syntax/csharp/check/RowRules.cs', '{ Initializer.Expressions.Count: 0 }',
+        '{ Initializer.Expressions.Count: < 0 }', FOUND % ('D7', 'csharp')),
     'C#: a function of each class keeps what it gets': (
         'syntax/csharp/check/StateRules.cs', '\n\t\t\t&& IsKeeping( owner ) )', ' )',
         ROW % ('a function with the name of one that keeps a value', 'csharp')),

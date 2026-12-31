@@ -6,7 +6,9 @@
 ===============================================================================
 
 	CountPage is the counts of a program at its end, in the order of their files.
-	It has the form of counts.h: the path, then a count for each kind.
+	It has the form of counts.h: the path, then a count for each kind. The word
+	`lent` stands before each place that can have given an object away, if the
+	object stays.
 
 	Write      It takes memory.
 	CountPage  It takes memory.
@@ -22,9 +24,11 @@ using System.IO;
 
 namespace Toolchain;
 
-public sealed class CountPage( ConcurrentDictionary<(string Path, int Kind), long> kept, int kinds )
+public sealed class CountPage( ConcurrentDictionary<(string Path, int Kind), long> kept,
+	ICollection<Holder> held, int kinds )
 {
 	private readonly KeyValuePair<(string Path, int Kind), long>[] _rows = [.. kept];
+	private readonly Holder[] _held = [.. held];
 
 	public void Write( string path )
 	{
@@ -38,6 +42,11 @@ public sealed class CountPage( ConcurrentDictionary<(string Path, int Kind), lon
 		{
 			row = WriteLine( row, lines );
 		}
+		Debug.Assert( row == _rows.Length, "each count is in a line" );
+		foreach ( Holder one in _held )
+		{
+			WritePlace( one.Place, lines );
+		}
 	}
 
 	private static int Compare( KeyValuePair<(string Path, int Kind), long> left,
@@ -46,6 +55,16 @@ public sealed class CountPage( ConcurrentDictionary<(string Path, int Kind), lon
 		int order = string.CompareOrdinal( left.Key.Path, right.Key.Path );
 
 		return order == 0 ? left.Key.Kind.CompareTo( right.Key.Kind ) : order;
+	}
+
+	private static void WritePlace( string place, StreamWriter lines )
+	{
+		if ( place.Length > 0 )
+		{
+			lines.Write( "lent " );
+			lines.Write( place );
+			lines.Write( '\n' );
+		}
 	}
 
 	private int WriteLine( int row, StreamWriter lines )

@@ -52,9 +52,9 @@ FAULTS = {
     else (LINUX, 'return [str(refused)]', 'return []', WHY),
     'a program that stays has no name': ('core/process_groups.py', "', '.join(names)", "len(names)", NAMED),
     'a program that stays does not stop the run': (
-        'core/process_groups.py', '    if names or error:\n', '    if error:\n', NAMED),
-    **({'a refused start waits for the limit': (
-        WINDOW, '    if status:\n', '    if False:\n', STARTS)} if WINDOWS else {})}
+        'core/process_groups.py', '    if names or error:\n', '    if error:\n', NAMED)}
+FAULTS_OF = {'Windows': {'a refused start waits for the limit': (
+    WINDOW, '    if status:\n', '    if False:\n', STARTS)}}
 RESTS = 'import os, time; %sprint(os.getpid(), flush=True); time.sleep(60)'
 TEXTS = {'same': RESTS % '', 'own': RESTS % '', 'large': RESTS % "room = b'1' * (300 << 20); "}
 CHILD = '''import json, os, subprocess, sys

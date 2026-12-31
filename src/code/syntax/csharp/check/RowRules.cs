@@ -10,9 +10,14 @@
 	IsStored   The value is a row that stays in its place, so a variable is a copy
 	           of it. The value can choose between more rows: `?:`, `switch`.
 	GetTop     The last value that this one becomes with no change.
-	IsInPlace  A name with `ref` or `in` is a second name of the place.
+	IsSame     This form gives the value that it gets. A `with` that changes no
+	           field does it too, so it is no new row.
+	IsInPlace  A name with `ref` or `in` is a second name of the place. A field is
+	           a place if its object is one.
+	GetHolder  The object of a field in a field.
 	FindAsked  A pattern can give a name to what it reads, and that is a copy too.
-	           One that reads a list gives a name to a row of it.
+	           One that reads a list gives a name to a row of it. One that reads a
+	           property reads no place.
 	FindOwner  The variable that holds the changed field.
 
 ===============================================================================
@@ -26,6 +31,9 @@ namespace Syntax;
 
 public static class RowRules
 {
+	private const string Copied = "D7 the variable is a copy of the row: name the row with 'ref', "
+		+ "copy only the field that you need, or make the new row with 'with'";
+
 	public static void Read( SyntaxNode node, Report report )
 	{
 		if ( node is ForEachStatementSyntax { Type: not RefTypeSyntax } loop
@@ -36,7 +44,7 @@ public static class RowRules
 		if ( (FindCopied( node, report ) is ExpressionSyntax value && IsStored( value, report ))
 			|| (node is SingleVariableDesignationSyntax name && IsNamed( name, report )) )
 		{
-			report.Add( "D7 the variable is a copy of the row: write 'ref'", node );
+			report.Add( Copied, node );
 		}
 		if ( Kinds.GetTarget( node ) is ExpressionSyntax target && IsCopy( FindOwner( target ), report ) )
 		{
@@ -57,14 +65,15 @@ public static class RowRules
 
 	private static bool IsStored( ExpressionSyntax value, Report report )
 	{
-		if ( !DataRules.IsRow( report.Model.GetTypeInfo( value ).Type ) )
-		{
-			return false;
-		}
+		return DataRules.IsRow( report.Model.GetTypeInfo( value ).Type ) && HasPlace( value, report );
+	}
+
+	private static bool HasPlace( ExpressionSyntax value, Report report )
+	{
 		report.Job.Parts.Start( value );
 		while ( report.Job.Parts.TryNext( out SyntaxNode? one ) )
 		{
-			if ( one is ExpressionSyntax && GetTop( one, value ) == value && IsInPlace( one, report ) )
+			if ( one is ExpressionSyntax && GetTop( one, value, report ) == value && IsInPlace( one, report ) )
 			{
 				return true;
 			}
@@ -72,9 +81,19 @@ public static class RowRules
 		return false;
 	}
 
-	private static SyntaxNode GetTop( SyntaxNode node, SyntaxNode last )
+	private static bool IsSame( SyntaxNode node, Report report )
 	{
-		while ( node != last && node.Parent is SyntaxNode outer && (outer is ParenthesizedExpressionSyntax
+		return node is ParenthesizedExpressionSyntax or CheckedExpressionSyntax
+			or WithExpressionSyntax { Initializer.Expressions.Count: 0 }
+			|| node.IsKind( SyntaxKind.SuppressNullableWarningExpression )
+			|| (node is CastExpressionSyntax cast
+				&& SymbolEqualityComparer.Default.Equals( report.Model.GetTypeInfo( cast ).Type,
+					report.Model.GetTypeInfo( cast.Expression ).Type ));
+	}
+
+	private static SyntaxNode GetTop( SyntaxNode node, SyntaxNode last, Report report )
+	{
+		while ( node != last && node.Parent is SyntaxNode outer && (IsSame( outer, report )
 			|| (outer is ConditionalExpressionSyntax choice && choice.Condition != node)
 			|| (outer is SwitchExpressionArmSyntax way && way.Expression == node)
 			|| node is SwitchExpressionArmSyntax) )
@@ -84,26 +103,52 @@ public static class RowRules
 		return node;
 	}
 
+	private static bool IsStruct( SyntaxNode node, Report report )
+	{
+		return report.Model.GetSymbolInfo( node ).Symbol
+			is IFieldSymbol { IsStatic: false, IsConst: false, ContainingType.IsReferenceType: false };
+	}
+
+	private static SyntaxNode GetHolder( SyntaxNode node, Report report )
+	{
+		while ( node is MemberAccessExpressionSyntax one && IsStruct( node, report ) )
+		{
+			node = one.Expression;
+		}
+		return node;
+	}
+
 	private static bool IsInPlace( SyntaxNode node, Report report )
 	{
-		return node is ElementAccessExpressionSyntax || report.Model.GetSymbolInfo( node ).Symbol
-			is IMethodSymbol { RefKind: not RefKind.None } or IPropertySymbol { RefKind: not RefKind.None }
+		SyntaxNode one = GetHolder( node, report );
+
+		return one is ElementAccessExpressionSyntax || report.Model.GetSymbolInfo( one ).Symbol
+			is IFieldSymbol { IsConst: false } or IMethodSymbol { RefKind: not RefKind.None }
+				or IPropertySymbol { RefKind: not RefKind.None }
 				or ILocalSymbol { RefKind: not RefKind.None } or IParameterSymbol { RefKind: not RefKind.None };
 	}
 
 	private static bool IsNamed( SingleVariableDesignationSyntax node, Report report )
 	{
 		return report.Model.GetDeclaredSymbol( node ) is ILocalSymbol { RefKind: RefKind.None } one
-			&& DataRules.IsRow( one.Type ) && FindAsked( node ) is SyntaxNode asked
-			&& (asked is ListPatternSyntax || (asked is ExpressionSyntax value && IsStored( value, report )));
+			&& DataRules.IsRow( one.Type ) && FindAsked( node, report ) is SyntaxNode asked
+			&& (asked is PatternSyntax or SubpatternSyntax
+				|| (asked is ExpressionSyntax value && HasPlace( value, report )));
 	}
 
-	private static SyntaxNode? FindAsked( SyntaxNode node )
+	private static IFieldSymbol? FindField( SubpatternSyntax node, Report report )
+	{
+		return node.ExpressionColon is BaseExpressionColonSyntax name
+			? report.Model.GetSymbolInfo( GetHolder( name.Expression, report ) ).Symbol as IFieldSymbol : null;
+	}
+
+	private static SyntaxNode? FindAsked( SyntaxNode node, Report report )
 	{
 		SyntaxNode? one = node.Parent;
 
-		while ( one is (PatternSyntax and not ListPatternSyntax) or SwitchLabelSyntax or SwitchSectionSyntax
-			or SwitchExpressionArmSyntax )
+		while ( one is (PatternSyntax and not ListPatternSyntax) or PropertyPatternClauseSyntax or SwitchLabelSyntax
+			or SwitchSectionSyntax or SwitchExpressionArmSyntax || (one is SubpatternSyntax part
+			&& FindField( part, report ) is { ContainingType.IsReferenceType: false, IsStatic: false }) )
 		{
 			one = one.Parent;
 		}
@@ -113,6 +158,7 @@ public static class RowRules
 			SwitchStatementSyntax ways => ways.Expression,
 			SwitchExpressionSyntax ways => ways.GoverningExpression,
 			ListPatternSyntax => one,
+			SubpatternSyntax last when FindField( last, report ) is not null => one,
 			_ => null,
 		};
 	}
