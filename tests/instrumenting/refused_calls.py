@@ -21,6 +21,8 @@ LATE     The calls of the second case of each program. The first call is before 
 unmet    2 rows, and each of them must make its case red: a trap with a call, and
          a place that does not run.
 SECOND   Each case of it asks for the second result of a call.
+aimed    A planted fault runs only the program that its claim names, and one of a
+         silent case runs only that case.
 of       The words of a fault name the language, since C# has tools of its own.
 """
 from projects.claims import claim
@@ -325,9 +327,19 @@ def program_of(draw, language):
     return files, artifact, calls['send'], cases, unmet(draw, cases[1], places)
 
 
+def all_met(world, root, cases, of):
+    said = world.run(root, 'test')
+    claim('as written' in said.text, '%s: %s' % (NOBODY, said.text[-3000:]))
+    red = sorted({of[case['name']] for case in cases if '%s: as written' % case['name'] not in said.text})
+    claim(not red, *('%s%s: %s' % (PLACE, one, said.text[-3000:]) for one in red))
+    claim(said.status == 0, '%s: status %d' % (ENDED, said.status))
+
+
 def holds(draw, world):
     files, artifacts, calls, cases, wrong, of = {}, [], {}, [], [], {}
     for language in draw.order((('c', 'cxx')[int(draw.seed) % 2], 'csharp')):
+        if (NATIVE if language == 'csharp' else SHARP_ONLY) in world.aimed:
+            continue
         mine, artifact, send, rows, bad = program_of(draw, language)
         files.update(mine)
         artifacts.append(artifact)
@@ -338,15 +350,15 @@ def holds(draw, world):
     files['.toolchain/config/artifacts.toml'] = toml_text({'artifact': artifacts, 'fail': {'calls': calls}})
     files['tests/cases/main.toml'] = 'code = ["src/*/*"]\n' + toml_text({'case': cases})
     root = world.folder('project', Project(draw.word(), (), tuple(files.items())))
-    said = world.run(root, 'test')
-    claim('as written' in said.text, '%s: %s' % (NOBODY, said.text[-3000:]))
-    red = sorted({of[case['name']] for case in cases if '%s: as written' % case['name'] not in said.text})
-    claim(not red, *('%s%s: %s' % (PLACE, one, said.text[-3000:]) for one in red))
-    claim(said.status == 0, '%s: status %d' % (ENDED, said.status))
+    if not world.aimed.startswith(SILENT):
+        all_met(world, root, cases, of)
     for bad in wrong:
+        ((key, place),) = bad['fail'][0].items()
+        silent = '%s%s with %s' % (SILENT, of[bad['name']], {'trap': 'a trap'}.get(key, 'a place'))
+        if world.aimed not in ('', silent):
+            continue
         text = 'code = ["src/*/*"]\n' + toml_text({'case': [bad]})
         (root / 'tests' / 'cases' / 'main.toml').write_text(text, encoding='utf-8', newline='\n')
-        said, ((key, place),) = world.run(root, 'test'), bad['fail'][0].items()
-        claim(said.status != 0 and place in said.text, '%s%s with %s: %s: %s' % (
-            SILENT, of[bad['name']], {'trap': 'a trap'}.get(key, 'a place'), place, said.text[-3000:]))
+        said = world.run(root, 'test')
+        claim(said.status != 0 and place in said.text, '%s: %s: %s' % (silent, place, said.text[-3000:]))
     return repr([(case['run'], case['fail'], case['claims']['line']) for case in (*cases, *wrong)])

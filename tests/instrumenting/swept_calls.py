@@ -20,6 +20,7 @@ hold     2 threads write 1 word each. The place of the hold says who waits, so t
          words come in 1 order. The other thread works for 0.3 seconds first, so it
          comes last if nobody waits. `until` has no result, so a case can hold until it
          ran, and cannot make it fail.
+aimed    A planted fault runs only the cases of its claim.
 WRONG    What a case or a setting cannot say, and the words of the refusal.
 """
 import sys
@@ -313,29 +314,38 @@ def wrong_ways(parts, calls):
         (calls, case('wrong', run, hold={**held, 'until': 'nobody'}, **good), 'does not list it'))))
 
 
+def as_written(world, root, cases):
+    said = world.run(root, 'test')
+    claim(' as written' in said.text, '%s: %s' % (NOBODY, said.text[-3000:]))
+    named = [(claim_of(one), [row['name'] for row in one.get('rows', [one])]) for one in cases]
+    red = {what for what, names in named for one in names if '%s: as written' % one not in said.text}
+    claim(not red, *('%s: %s' % (what, said.text[-3000:]) for what in sorted(red)))
+    claim(said.status == 0, '%s: status %d: %s' % (ENDED, said.status, said.text[-3000:]))
+
+
+def claim_of(one):
+    return ROWED if 'rows' in one else SWEPT if 'sweep' in one else HELD
+
+
 def holds(draw, world):
     name, parts = draw.word(), (draw.word(), draw.word())
     calls = {parts[0] + '_wait': '-1', parts[0] + '_done': ''}
     cases = [*swept_cases(draw, parts), table_case(draw, parts), *held_cases(parts[0])]
-    main = 'tests/cases/%s/main.toml' % parts[0]
-    files = {**files_for(parts), **settings_of(name, parts, calls),
-             main: 'code = ["src/*/*"]\n' + toml_text({'case': cases})}
-    root = world.folder('project', Project(name, (), tuple(files.items())))
-    said = world.run(root, 'test')
-    claim(' as written' in said.text, '%s: %s' % (NOBODY, said.text[-3000:]))
-    named = [(SWEPT if 'sweep' in one else HELD, [one['name']]) for one in cases if 'rows' not in one]
-    named.append((ROWED, [row['name'] for row in cases[3]['rows']]))
-    red = {what for what, names in named for one in names if '%s: as written' % one not in said.text}
-    claim(not red, *('%s: %s' % (what, said.text[-3000:]) for what in sorted(red)))
-    claim(said.status == 0, '%s: status %d: %s' % (ENDED, said.status, said.text[-3000:]))
-    world.folder('project', Project(name, (), tuple({
-        **files, main: 'code = ["src/*/*"]\n' + toml_text({'case': [placed_case(parts)]})}.items())))
-    said = world.run(root, 'test', '--part', parts[0])
-    claim('placed: as written' in said.text, '%s: %s' % (PLACED, said.text[-2000:]))
+    files = {**files_for(parts), **settings_of(name, parts, calls)}
+
+    def folder(cases, more=()):
+        main = 'code = ["src/*/*"]\n' + toml_text({'case': cases})
+        return world.folder('project', Project(name, (), tuple({
+            **files, **dict(more), 'tests/cases/%s/main.toml' % parts[0]: main}.items())))
+
+    chosen = [one for one in cases if world.aimed in ('', NOBODY, ENDED, claim_of(one))]
+    if chosen:
+        as_written(world, folder(chosen), chosen)
+    if world.aimed in ('', PLACED):
+        said = world.run(folder([placed_case(parts)]), 'test', '--part', parts[0])
+        claim('placed: as written' in said.text, '%s: %s' % (PLACED, said.text[-2000:]))
     for what, (listed, one, words) in wrong_ways(parts, calls).items():
-        world.folder('project', Project(name, (), tuple({
-            **files, **settings_of(name, parts, listed),
-            main: 'code = ["src/*/*"]\n' + toml_text({'case': [one]})}.items())))
-        said = world.run(root, 'test')
-        claim(said.status and words in said.text, '%s: %d %s' % (SAID % what, said.status, said.text[-1500:]))
+        if world.aimed in ('', SAID % what):
+            said = world.run(folder([one], settings_of(name, parts, listed)), 'test')
+            claim(said.status and words in said.text, '%s: %d %s' % (SAID % what, said.status, said.text[-1500:]))
     return repr((cases, parts))

@@ -46,6 +46,9 @@ told_whole
          A claim shows only a part of a text. If a seed is red, or misses its
          fault, each command of it goes whole into a file of the store. The end
          of the run names the file, and no later run takes it away.
+need_... Does the same as the function with the rest of the name, and gives
+         nothing. It is for a rule that needs only the good end.
+put      Makes or changes a folder of the seed. `folder` also gives its path.
 checked  Runs a check. A rule that reads only its text would not see that it
          stopped, so it claims first that the check ended by itself. `ends` is
          the name of that claim.
@@ -65,6 +68,7 @@ import concurrent.futures
 import contextlib
 import hashlib
 import importlib
+import os
 import re
 import shutil
 import sys
@@ -77,9 +81,10 @@ from core.files import own_name, own_word
 from core.folders import store_folder
 from core.own_writes import cleared
 from fetching.unpack import given_name, one_run
-from projects.claims import Broken, claim
+from projects.claims import ENDED, Broken, claim
 from projects.draw import Draw
 from projects.guard import guarded
+from projects.put_files import put_copy, put_folder, put_text
 from projects.small_projects import draw_project, files_of, write
 from projects.tools import SHARED, Tools, stopped, store_named
 from testing.claims import REFUSED, UNSTARTED
@@ -88,27 +93,37 @@ WIDTH, LEAST = 4, 5 << 30
 RECORDS = ('times.json', 'times_broken.json', 'passed.json')
 STOPPED = 'the rule itself stopped:\n'
 GOOD = 'a good project gives no error'
-ENDED = 'a check ends by itself'
 SHARED_CLAIMS = GOOD, ENDED
 WHOLE = []
 
 
-def ended(said, check, ends=ENDED):
+def need_end(said, check, ends=ENDED):
     claim(said.by_itself(), '%s: %s ended with %d: %s' % (ends, check, said.status, said.text[-3000:]))
+
+
+def ended(said, check, ends=ENDED):
+    need_end(said, check, ends)
     return said
+
+
+def need_zero(said, words):
+    claim(said.status == 0, '%s: %s ended with %d: %s' % (GOOD, ' '.join(words), said.status, said.text[-3000:]))
 
 
 class World:
     def __init__(self, folder, tools, warm, aimed=''):
         self.place, self.tools, self.warm, self.aimed, self.spent = folder, tools, warm, aimed, {}
 
-    def folder(self, name, project=None):
+    def put(self, name, project=None):
         path = self.place / name
         if not path.is_dir():
-            shutil.copytree(self.warm, path / 'build' / 'zig-cache')
+            put_folder(self.warm, path / 'build' / 'zig-cache')
         if project:
             write(path, files_of(project))
-        return path
+
+    def folder(self, name, project=None):
+        self.put(name, project)
+        return self.place / name
 
     def outputs(self, root):
         paths = [path for form in ('*-*/*', '*-*/scratch/*', '*.zip') for path in (root / 'build').glob(form)]
@@ -128,9 +143,11 @@ class World:
 
     def good(self, root, *words, **how):
         said = self.run(root, *words, **how)
-        claim(said.status == 0, '%s: %s ended with %d: %s' % (
-            GOOD, ' '.join(words), said.status, said.text[-3000:]))
+        need_zero(said, words)
         return said
+
+    def need_good(self, root, *words, **how):
+        need_zero(self.run(root, *words, **how), words)
 
     def checked(self, root, *words, ends=ENDED, **how):
         return ended(self.run(root, *words, **how), ' '.join(words), ends)
@@ -156,7 +173,7 @@ def told_whole(name, seed, store, texts, aimed):
     path = store / 'red' / ('%s_%s_seed%s_%s.txt' % (
         time.strftime('%Y%m%d_%H%M%S'), name.replace('/', '_'), seed, own_word()))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('\n'.join(['the claim that a fault breaks: %s' % (aimed or 'none'), *texts]), encoding='utf-8')
+    put_text(path, '\n'.join(['the claim that a fault breaks: %s' % (aimed or 'none'), *texts]))
     WHOLE.append(path)
 
 
@@ -217,7 +234,7 @@ def asked(name, rule, case, store, numbers, fault, place):
 
 def copied_or_left(source, place):
     try:
-        shutil.copy2(source, place)
+        put_copy(source, place)
     except OSError:
         Path(place).unlink(missing_ok=True)
 
@@ -230,10 +247,10 @@ def cache_copied(cache):
     try:
         for name in ('h', 'b', 'o', 'z'):
             if (real / name).is_dir():
-                copy = copied_or_left if name == 'h' else shutil.copy2
-                shutil.copytree(real / name, fresh / name, copy_function=copy)
+                copy = copied_or_left if name == 'h' else put_copy
+                put_folder(real / name, fresh / name, copy_function=copy)
         with contextlib.suppress(OSError):
-            fresh.rename(cache)
+            os.rename(fresh, cache)
     finally:
         shutil.rmtree(fresh, ignore_errors=True)
 

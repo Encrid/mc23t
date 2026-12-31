@@ -22,7 +22,7 @@ import tomllib
 
 from core import forms
 from projects.claims import claim
-from projects.rule import ended
+from projects.rule import need_end
 from projects.small_projects import Project, draw_project, files_of
 from projects.toml_text import toml_text
 
@@ -54,18 +54,33 @@ def words_of():
     return [*PLANTED, FOLDER.rstrip('/'), FOLDER, FOLDER + '**', '**/*', *CHECKS, 'P4', 'F3']
 
 
+def plain_value(draw, form, words):
+    return {forms.YES: draw.happens(), forms.COUNT: 1 + draw.below(1 << 40), forms.NUMBER: draw.below(1 << 40),
+            forms.SIZE: 1 + draw.below(1000), forms.TABLE: {}}.get(form, draw.pick(words))
+
+
 def value_of(draw, form, words):
-    if isinstance(form, dict):
-        return value_of(draw, draw.pick([*form.values()]), words)
-    if isinstance(form, tuple):
-        kind, part = form
-        if kind == 'each':
-            return {draw.word(): value_of(draw, part, words) for _ in range(2)}
-        return words if part in (forms.TEXT, forms.WORDS) else [value_of(draw, part, words) for _ in range(2)]
-    if form in forms.PLAIN:
-        return {forms.YES: draw.happens(), forms.COUNT: 1 + draw.below(1 << 40), forms.NUMBER: draw.below(1 << 40),
-                forms.SIZE: 1 + draw.below(1000), forms.TABLE: {}}.get(form, draw.pick(words))
-    return {key.lstrip('!'): value_of(draw, one, words) for key, one in forms.TABLES[form].items()}
+    whole = {}
+    todo = [(whole, '', form)]
+    while todo:
+        held, key, form = todo.pop()
+        while isinstance(form, dict):
+            form = draw.pick([*form.values()])
+        kind, part = form if isinstance(form, tuple) else ('', form)
+        if not kind and form in forms.PLAIN:
+            held[key] = plain_value(draw, form, words)
+        elif kind == 'each':
+            held[key] = {}
+            todo += [(held[key], draw.word(), part) for _ in range(2)]
+        elif kind and part in (forms.TEXT, forms.WORDS):
+            held[key] = words
+        elif kind:
+            held[key] = [None, None]
+            todo += [(held[key], at, part) for at in range(2)]
+        else:
+            held[key] = {}
+            todo += [(held[key], name.lstrip('!'), one) for name, one in forms.TABLES[form].items()]
+    return whole['']
 
 
 def drawn_settings(draw):
@@ -97,7 +112,7 @@ def checked(world, texts, drawn, check, before):
         found = faults_of(said, CHECKS[check])
         refused = said.status and not found and named_in(said, left)
         if not refused:
-            ended(said, check)
+            need_end(said, check)
         if found >= before:
             return len(left)
         claim(refused, '%s: %s loses %s: %s' % (STAYS, check, sorted(before - found), said.text[-2500:]))

@@ -16,15 +16,19 @@ by_itself
          A check that stops with an error can have told some faults before, and
          its status is 1 too. So the status 1 needs the count of the faults,
          which a check prints last. An error of Python is never an end.
+need_program
+         Runs a program that is no tool, for example git. If it fails, the rule
+         stops with its error.
 stopped  Ends the rule with 2, since a rule with no tools proves nothing.
 with_store
          One of the STORES of the rule, in place of the usual store.
 told     The whole text of each command that ended, with its status and its
          time. A claim shows only a part of a text.
-end      Reads a command to its end. After `most` seconds it stops the command, and
-         the status is then None. A stop on Linux is a signal that the tools
-         take, so they also end what they started. A fault can make a loop with no end. LIMIT
-         shows it long before the time of the case is over.
+end      Reads a command to its end, so each answer has a status. After `most`
+         seconds it stops the command, and the claim `late` is broken. A stop on
+         Linux is a signal that the tools take, so they also end what they
+         started. A fault can make a loop with no end. LIMIT shows it long
+         before the time of the case is over.
 start    Starts a command and gives the process. The rule can stop it, start it
          in another place, or give it more variables of the environment.
 fresh_variables
@@ -42,6 +46,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+from projects.claims import ENDED, Broken
+from projects.put_files import put_copy, put_folder, put_text
 
 HERE = Path(__file__).resolve().parents[2]
 CODE = Path('src') / 'code'
@@ -75,6 +82,12 @@ def stopped(why):
     sys.exit(2)
 
 
+def need_program(*words):
+    done = subprocess.run([*map(str, words)], capture_output=True, encoding='utf-8', errors='replace')
+    if done.returncode:
+        raise OSError('%s ended with %d: %s' % (words[0], done.returncode, done.stderr[-900:] or done.stdout[-900:]))
+
+
 def store_named(store, name):
     return store.with_name('%s_%s' % (store.name, name))
 
@@ -89,12 +102,12 @@ class Tools:
 
     def copied(self, place):
         shutil.rmtree(place, ignore_errors=True)
-        shutil.copytree(self.home / CODE, place / CODE, ignore=shutil.ignore_patterns('__pycache__'))
+        put_folder(self.home / CODE, place / CODE, ignore=shutil.ignore_patterns('__pycache__'))
         (place / OWN).parent.mkdir(parents=True)
         for name in ('project.py', 'license', '.gitattributes', '.gitignore', OWN):
-            shutil.copy2(self.home / name, place / name)
+            put_copy(self.home / name, place / name)
         for name in ('.github', '.toolchain', 'tools'):
-            shutil.copytree(self.home / name, place / name, ignore=shutil.ignore_patterns('__pycache__'))
+            put_folder(self.home / name, place / name, ignore=shutil.ignore_patterns('__pycache__'))
         return Tools(self.store, place, self.told)
 
     def with_store(self, name):
@@ -108,7 +121,7 @@ class Tools:
         text = file.read_text(encoding='utf-8')
         if self.home == HERE or text.count(old) != 1:
             stopped('the change finds its text %d times in %s: %s' % (text.count(old), file, old))
-        file.write_text(text.replace(old, new), encoding='utf-8', newline='\n')
+        put_text(file, text.replace(old, new))
         seconds = SINCE + int(hashlib.sha256(file.read_bytes()).hexdigest(), 16) % SPAN
         os.utime(file, (seconds, seconds))
         return self
@@ -126,11 +139,12 @@ class Tools:
         running.since = time.time(), root
         return running
 
-    def end(self, running, most=LIMIT):
+    def end(self, running, most=LIMIT, late=ENDED):
         try:
             said = running.communicate(timeout=most)[0]
         except subprocess.TimeoutExpired:
-            return self.over(running)
+            self.over(running)
+            raise Broken('%s: %s did not end in %d s, so the rule stopped it' % (late, running.args, most)) from None
         said = said.decode('utf-8', 'replace').replace('\r\n', '\n')
         self.tell(running, said)
         return Said(running.returncode, said)
@@ -138,12 +152,12 @@ class Tools:
     def over(self, running):
         running.terminate()
         try:
-            running.wait(PATIENCE)
+            left = running.wait(PATIENCE) is None
         except subprocess.TimeoutExpired:
+            left = True
+        if left:
             running.kill()
-        said = 'it did not end, so the rule stopped it'
-        self.tell(running, said)
-        return Said(None, said)
+        self.tell(running, 'it did not end, so the rule stopped it')
 
     def tell(self, running, said):
         start, root = getattr(running, 'since', (None, 'no known folder'))

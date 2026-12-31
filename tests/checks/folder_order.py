@@ -187,7 +187,7 @@ def broken_setting(draw, folders, way):
     if way == 'inner':
         level.append(draw.pick(level) + '/inner')
     elif way == 'lost':
-        level.pop()
+        del level[-1]
     elif way == 'empty':
         level.append('src/nobody')
     levels = [one for one in levels if one]
@@ -201,13 +201,13 @@ def holds(draw, world):
     down, any_uses = folders.drawn(draw, True), folders.drawn(draw, False)
     neighbors(folders, any_uses)
     root = world.folder('project', project_of(draw, folders, folders.texts(down), folders.levels))
-    world.good(root, 'layers')
-    world.folder('project', project_of(draw, folders, folders.texts(
+    world.need_good(root, 'layers')
+    world.put('project', project_of(draw, folders, folders.texts(
         any_uses, twins[0][0] | twins[1][0]), folders.levels))
     judged(folders, any_uses, twins, world.checked(root, 'layers'))
     for way in SETTINGS:
         levels = broken_setting(draw, folders, way)
-        world.folder('project', project_of(draw, folders, folders.texts(down), levels))
+        world.put('project', project_of(draw, folders, folders.texts(down), levels))
         said = world.run(root, 'layers')
         claim(said.status and SETTINGS[way] in said.text, '%s: %s: %d %s' % (
             SETTING % way, levels, said.status, said.text[-2000:]))

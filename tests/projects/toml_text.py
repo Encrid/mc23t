@@ -3,15 +3,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """toml_text writes a value as TOML. Python reads TOML and does not write it.
 
-written  A value on 1 line.
+written  A value on 1 line. An inline table of TOML differs from an object of JSON
+         only in the sign after the key.
 """
 import json
 
 
 def written(value):
-    if isinstance(value, dict):
-        return '{ %s }' % ', '.join('%s = %s' % (json.dumps(key), written(one)) for key, one in value.items())
-    return '[%s]' % ', '.join(map(written, value)) if isinstance(value, list) else json.dumps(value)
+    return json.dumps(value, separators=(', ', ' = '))
 
 
 def toml_text(tables):

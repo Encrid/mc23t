@@ -40,6 +40,7 @@ from checks.all_shown import PLANTS, documents
 from core.process_groups import Program
 from projects.claims import claim
 from projects.languages import LANGUAGES
+from projects.put_files import put_text
 from projects.small_projects import draw_project
 from projects.stuck_programs import stuck, with_stacks
 from projects.tools import LIMIT
@@ -134,7 +135,7 @@ def with_checks(world, folder, names, text):
     tools = world.tools.copied(world.place / folder)
     for name in names:
         path = next((tools.home / 'src' / 'code' / 'checks').glob('*/%s.py' % name))
-        path.write_text('import sys\n' + text, encoding='utf-8', newline='\n')
+        put_text(path, 'import sys\n' + text)
     return tools
 
 

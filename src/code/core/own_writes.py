@@ -9,8 +9,9 @@ first change if that place is in no folder of the tools.
 own_folders The build folder of the project, the folder of --out, the store and
             the 2 folders of the locks. Each write asks for them, so they are
             read again only if 1 of the NAMES changes.
-folder_made --out can name any folder. It is ours if it is empty, or if a run
-            left its lock there.
+folder_made --out can name any folder. It is ours if it is empty, or if it has
+            the file of our lock. A folder gets that file before anything else.
+            So it is ours in the next run too, also if this one stops early.
 own_path    `inside` names a smaller folder, for example that of a case. With
             `itself`, the name goes away or changes. The link counts then, and
             not the place that it shows.
@@ -89,9 +90,12 @@ def own_path(path, inside=None, itself=False):
 def folder_made(folder):
     if is_own(folder):
         return
-    if folder.is_dir() and any(folder.iterdir()) and not (folder / 'folder.lock').is_file():
+    mark = folder / 'folder.lock'
+    if folder.is_dir() and any(folder.iterdir()) and not mark.is_file():
         die('--out names %s, and that folder holds files that the tools did not make' % folder.as_posix())
     os.environ[OUT] = str(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    os.close(lock_opened(mark))
 
 
 def is_link(path):

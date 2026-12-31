@@ -22,6 +22,7 @@ import tomllib
 from pathlib import Path
 
 from projects.languages import BAR, LANGUAGES
+from projects.put_files import put_data
 from projects.toml_text import toml_text
 
 HERE = Path(__file__).resolve().parents[2]
@@ -193,4 +194,4 @@ def write(folder, texts):
         data = text if isinstance(text, bytes) else text.encode()
         if not path.is_file() or path.read_bytes() != data:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
+            put_data(path, data)

@@ -21,6 +21,7 @@ import re
 
 from core.folders import SOURCE
 from projects.claims import claim
+from projects.put_files import put_text
 from projects.small_projects import draw_project, files_of
 
 COUNTS, ELSEWHERE = 'the counts of the tools are static', 'static state in other code of the tools is a fault'
@@ -55,7 +56,7 @@ LIBRARY = '\n[[artifact]]\nname = "counting"\nkind = "library"\nsources = ["%s"]
 def planted(root, path, language, text):
     whole = (root / path).read_text(encoding='utf-8')
     at = OPENS[language].search(whole).end()
-    (root / path).write_text(whole[:at] + text + whole[at:], encoding='utf-8', newline='\n')
+    put_text(root / path, whole[:at] + text + whole[at:])
     return whole.count('\n', 0, at) + 1
 
 

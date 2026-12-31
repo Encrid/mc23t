@@ -19,6 +19,8 @@ import signal
 import time
 from pathlib import Path
 
+from projects.put_files import put_text
+
 SHOWS = '''import faulthandler as shown
 import os as shown_os
 import signal as shown_signal
@@ -31,8 +33,7 @@ WRITES, PARENT = 1, 1
 def with_stacks(tools, folder):
     path = tools.home / 'src' / 'code' / 'commands.py'
     text = path.read_text(encoding='utf-8')
-    path.write_text(text.replace('"""\nimport', '"""\n%simport' % (SHOWS % folder.as_posix()), 1),
-                    encoding='utf-8', newline='\n')
+    put_text(path, text.replace('"""\nimport', '"""\n%simport' % (SHOWS % folder.as_posix()), 1))
     return tools
 
 

@@ -17,6 +17,7 @@ OWN       The reader is in the store of all projects. So each folder adds a rule
           with a text that no run had, and gets a reader of its own. The rule
           removes the ones of its last run, and after LEFT seconds each one
           that a stop left with no list.
+aimed     A planted fault stops only the command that its claim names.
 KEPT      A list that each run reads again, and a file of the reader of C#. A
           stop in the middle of each one is in each seed. The other stop of a command is drawn, and so is the command
           after `build`. All stops of a project would take minutes.
@@ -31,7 +32,7 @@ from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import draw_project
 
-WORKS = '%s works after a stop'
+WORKS, STAYS = '%s works after a stop', 'a stop changes no file'
 FAULTS = {
     'a kept file is written in its place': (
         'core/files.py', 'part = own_name(path)',
@@ -64,7 +65,7 @@ public static class Own
 	}
 }
 '''
-CLAIMS = (*dict.fromkeys(WORKS % words[0] for words in (*COMMANDS, *CHECKS.values())), 'a stop changes no file')
+CLAIMS = (*dict.fromkeys(WORKS % words[0] for words in (*COMMANDS, *CHECKS.values())), STAYS)
 STOPPER = (Path(__file__).resolve().parents[1] / 'projects' / 'stopper.py').as_posix()
 
 
@@ -90,8 +91,9 @@ def holds(draw, world):
     whole, root, stops, found = with_reader(world, 'whole', project), with_reader(world, 'stopped', project), [], []
     record = world.place / 'writes.txt'
     checks = [CHECKS[one.language] for one in project.programs if one.language in CHECKS]
-    for words in [*checks, COMMANDS[0], draw.pick(COMMANDS[1:])]:
-        world.good(whole, *words, hook=(STOPPER, record, 'none'))
+    commands = [*checks, COMMANDS[0], draw.pick(COMMANDS[1:])]
+    for words in [one for one in commands if world.aimed in ('', STAYS, WORKS % one[0])]:
+        world.need_good(whole, *words, hook=(STOPPER, record, 'none'))
         kinds = list(dict.fromkeys(record.read_text(encoding='utf-8').splitlines()))
         chosen = {kind for kind in kinds if any(name in kind for name in KEPT)}
         chosen |= {*one_of_each_folder(draw, kinds)} if words in checks else {draw.pick(kinds)}
@@ -105,6 +107,6 @@ def holds(draw, world):
     old, new = world.outputs(whole), world.outputs(root)
     differ = sorted(name for name in {*old, *new} if old.get(name) != new.get(name))
     if differ:
-        found.append('a stop changes no file: after %s, these differ: %s' % (', '.join(stops), ' '.join(differ)))
+        found.append('%s: after %s, these differ: %s' % (STAYS, ', '.join(stops), ' '.join(differ)))
     claim(not found, *found)
     return repr(stops) + repr(sorted(old))

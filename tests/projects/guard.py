@@ -26,7 +26,8 @@ low       The owner of a folder does not always have the right to change its lab
 linked    2 copies of a rule can make the same link at the same time. So each
           one makes a link with a name of its own, and the first one gives it
           the name. No copy sees a link that is not whole. A link to another
-          folder than today goes away first, since that folder can be gone.
+          folder than today goes away first, since that folder can be gone. So does
+          a link that the store must lack, from a run of older rules.
 second_names
           A right belongs to the file and not to its name. So a hard link in the
           folder would open the file of another folder. A file whose names are
@@ -62,7 +63,6 @@ import os
 import platform
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest.mock
@@ -73,6 +73,8 @@ from core.files import own_name
 from core.machine import SYSTEM
 from core.own_writes import is_link
 from projects.proxy import Proxy
+from projects.put_files import put_text
+from projects.tools import SHARED, need_program
 from testing.slang.vulkan_driver import OPTIONS
 from testing.test_process import environment
 
@@ -110,9 +112,10 @@ def lowered():
     size = ctypes.sizeof(label) + rights.GetLengthSid(sid)
     done = rights.SetTokenInformation(token, LEVEL, ctypes.byref(label), size)
     error = ctypes.get_last_error()
-    kernel.CloseHandle(token)
     if not done:
         raise ctypes.WinError(error)
+    if not kernel.CloseHandle(token):
+        raise ctypes.WinError(ctypes.get_last_error())
 
 
 def refused(path):
@@ -153,10 +156,14 @@ def safe(folder):
 
 def low(folder):
     for change in (['/grant', '*S-1-3-4:(OI)(CI)F'], ['/setintegritylevel', '(OI)(CI)L']):
-        subprocess.run(['icacls', str(folder)] + change + ['/Q'], check=True, capture_output=True)
+        need_program('icacls', folder, *change, '/Q')
 
 
 def linked(store, links):
+    for name in {*SHARED} - {*links}:
+        if is_link(store / name):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(store / name)
     for name, folder in links.items():
         if not Path(folder).is_dir():
             continue
@@ -212,8 +219,7 @@ def on_windows(case, stores):
         safe(store)
         if not (store / 'guard.txt').is_file():
             low(store)
-            (store / 'guard.txt').write_text('A rule program with a guard can write into this folder.\n',
-                                             encoding='utf-8')
+            put_text(store / 'guard.txt', 'A rule program with a guard can write into this folder.\n')
         linked(store, links)
     case.mkdir(parents=True, exist_ok=True)
     safe(case)
@@ -241,7 +247,10 @@ def own_names():
 
 
 def guarded(case, stores):
-    (on_windows if platform.system() == 'Windows' else on_linux)(Path(case).resolve(), stores)
+    if platform.system() == 'Windows':
+        on_windows(Path(case).resolve(), stores)
+    else:
+        on_linux(Path(case).resolve(), stores)
     own_names()
     temporary(Path(case).resolve())
     here = Path(__file__).resolve().parent

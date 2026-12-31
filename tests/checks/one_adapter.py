@@ -92,7 +92,7 @@ ARTIFACTS, SOURCES = '.toolchain/config/artifacts.toml', '.toolchain/config/sour
 def compiled(world, name, text):
     artifact = toml_text({'artifact': [{'name': name, 'kind': 'library', 'sources': ['src/part.cs']}]})
     root = world.folder(name, Project(name, (), (('src/part.cs', text), (ARTIFACTS, artifact))))
-    world.good(root, 'build')
+    world.need_good(root, 'build')
     return next((root / 'build').glob('*/scratch/%s.dll' % name)).read_bytes()
 
 

@@ -11,6 +11,9 @@ rule can compare a tool with the model, and needs no result by hand.
 FORMS   1 row for each kind of program. mixed is a program of C++ that calls
         code of C, with 1 header for both.
 Page    1 file. It keeps the line of each branch while it writes.
+true_leaf
+        A condition that is true in each case. Each forced step has it, so the
+        report always names a side that no case reaches.
 Model   Runs a program for 1 number. Its spots are the sides that it reached.
 SYSTEM  A macro that the header sets, and a function that <stdlib.h> declares
         only with it. So no other text may include that header first.
@@ -23,8 +26,8 @@ fixed   A condition that the build decides. The report names it, and does not
         count it.
 MOST    The number of a case is smaller. So the first function never comes past
         the label of its wide `switch`, and the report names that way.
-TOGETHER Runs a program of C#, and while that one ends, a program of C with 1
-        argument, then the first one again.
+TOGETHER Runs a program of C# 2 times at once, and while both end, a program of
+        C with 1 argument.
 Program Its files, its artifacts and cases, and each side of each branch: the
         place, the text of the report, and whether a case reached it.
 """
@@ -105,11 +108,12 @@ false = {{ run = ["{{python}}", "-c", "print()"], breaks = "line" }}
 '''
 
 TOGETHER = '''import subprocess, sys, time
-first = subprocess.Popen(sys.argv[1:-2], stdout=subprocess.PIPE)
-print(first.stdout.readline().decode().strip(), flush=True)
+first = [subprocess.Popen(sys.argv[1:-2], stdout=subprocess.PIPE) for _ in range(2)]
+for one in first:
+    print(one.stdout.readline().decode().strip(), flush=True)
 time.sleep(0.3)
-others = [subprocess.run(one).returncode for one in (sys.argv[-2:], sys.argv[1:-2])]
-sys.exit(first.wait() or any(others))'''
+other = subprocess.run(sys.argv[-2:]).returncode
+sys.exit(any([one.wait() for one in first]) or other)'''
 
 
 @dataclasses.dataclass(frozen=True)
@@ -168,9 +172,9 @@ class Drawing:
         self.split = count if language == 'mixed' else 1 + draw.below(count)
 
     def forced(self, language):
-        always = [('choose', (self.spot(), 'a', 2, 2), 5, 1) for _ in range(4)]
+        always = [('choose', self.true_leaf(), 5, 1) for _ in range(4)]
         fixed = [('fixed', self.spot(), 1)] if language in DECIDES else []
-        own = [self.lines(one) for one in self.own]
+        own = [('lines', *one(self.spot, self.true_leaf, test_of)) for one in self.own]
         if own:
             self.outside, made = drawn_sharp.types(self.spot, self.leaf, test_of)
             own.append(made)
@@ -206,6 +210,9 @@ class Drawing:
     def spot(self):
         self.spots += 1
         return self.spots
+
+    def true_leaf(self):
+        return self.spot(), 'a', 2, 2
 
     def leaf(self):
         by = 2 + self.draw.below(5)

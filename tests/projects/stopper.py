@@ -36,8 +36,7 @@ def main():
     turns = {}
 
     def stopped_at(kind):
-        record.write(kind + '\n')
-        record.flush()
+        print(kind, file=record, flush=True)
         return kind == stop
 
     def heard(event, given):
@@ -58,7 +57,8 @@ def main():
     sys.addaudithook(heard)
     sys.argv = sys.argv[3:]
     sys.path.insert(0, os.path.dirname(sys.argv[0]))
-    runpy.run_path(sys.argv[0], run_name='__main__')
+    if runpy.run_path(sys.argv[0], run_name='__main__')['__name__'] != '__main__':
+        sys.exit('the tool ran under another name')
 
 
 if __name__ == '__main__':

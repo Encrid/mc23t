@@ -13,6 +13,7 @@ WHOLE    What can happen to a file.
 OPTIONS  Words after the command, each with the text that the message must have.
 READERS  The commands that read the cases.
 CRASHED  The words of a crash, in Python, C# and zig.
+SHUT     The file of the cases is a folder. Each reader must say it.
 FORCED   2 turns with a command that reads, or does not read, what is broken. So a
          tool that does not look at the form of a value always shows it.
 SPEAKERS Commands that write a line also for a good project.
@@ -31,6 +32,7 @@ from projects.small_projects import draw_project, files_of
 from projects.toml_text import toml_text
 
 CRASH, TYPE = '%s crashes no command', 'a table in place of a text is refused'
+HIDDEN = 'a folder with the name of a file of cases is refused'
 LOCK, UNREAD = 'a lock that the system refuses is named', 'an output that nobody reads gives an error'
 FAULTS = {
     'a file that is no text stops the tool': (
@@ -42,6 +44,8 @@ FAULTS = {
         'core/settings.py', "known(toml_of(root / path, path)[0], 'file of cases', path)",
         'toml_of(root / path, path)[0]',
         CRASH % 'a case with no run'),
+    'a folder of cases counts as no file': (
+        'core/settings.py', '        if path.is_dir():\n', '        if False:\n', HIDDEN),
     'a file that the system refuses stops the tool': (
         'core/tool_runs.py', 'except OSError as error:\n        return refused',
         'except ZeroDivisionError as error:\n        return refused', LOCK),
@@ -50,6 +54,7 @@ FAULTS = {
 VALUES = ('', 'a b', '../..', '{none}', 'x' * 300, 0, -1, 2.5, True, [], [''], [[]], [1], ['{out'], {},
           {'a': 1}, '/none/a')
 WHOLE = ('gone', 'a folder', 'no text', 'empty', 'no TOML')
+CASES, SHUT = 'tests/cases/main.toml', 'a folder of cases'
 OPTIONS = ((('--none',), '--none'), (('--target', 'x86_65-none'), 'x86_65-none'), (('--target',), '--target'),
            (('--set', 'a'), '--set'), (('--set', 'none=1'), 'none'), (('--root', 'none/none'), 'none'))
 COMMANDS = ('build', 'test', 'pack', 'clean', 'layers', 'project_layout', 'style', 'stated_names', 'compiler_flags',
@@ -60,9 +65,9 @@ CRASHED = re.compile(r'Traceback \(most recent|Unhandled exception|panic: |^\s+F
 TYPES = 'a type', 'a commit that is a table'
 FORCED = {'a commit that is a table': 'layers', 'a case with no run': 'handwritten_tests'}
 SPEAKERS = ('layers', 'project_layout', 'compiler_flags', 'license')
-TURNS = (*WHOLE, *FORCED, 'a type',
+TURNS = (*WHOLE, SHUT, *FORCED, 'a type',
          'an option', 'a new key', 'a new key', 'a value', 'a value', 'a value', 'a case', 'a case', 'a case')
-CLAIMS = (*(CRASH % turn for turn in dict.fromkeys(TURNS) if turn not in TYPES), TYPE, LOCK, UNREAD,
+CLAIMS = (*(CRASH % turn for turn in dict.fromkeys(TURNS) if turn not in TYPES), TYPE, HIDDEN, LOCK, UNREAD,
           'a refusal names the input')
 TEXTS = ('none', '../..', '{none}', 'x' * 300, '/none/a', '**/*', 'a b')
 PLAIN = {forms.COUNT: (1, 3, 10 ** 9), forms.NUMBER: (0, 1, -1, 10 ** 9), forms.SIZE: (0.001, 7, 10 ** 9),
@@ -91,7 +96,7 @@ def forced(draw, turn, texts):
     if turn == 'a commit that is a table':
         name, word = '.toolchain/project.toml', draw.word()
         return name, texts[name].replace('commit = ', 'commit.%s = ' % word), [word]
-    name = 'tests/cases/main.toml'
+    name = CASES
     tables = tomllib.loads(texts[name])
     del draw.pick(tables['case'])['run']
     return name, toml_text(tables), ['run']
@@ -169,6 +174,9 @@ def broken(draw, root, texts, turn):
         spoiled(turn, root, name)
         silent = turn == 'empty' or turn == 'gone' and name in settings
         return '%s is %s' % (name, turn), (), [''] if silent else [name, name.rpartition('/')[2]]
+    if turn == SHUT:
+        spoiled('a folder', root, CASES)
+        return '%s is a folder' % CASES, (), [CASES]
     if turn == 'an option':
         words, named = draw.pick(OPTIONS)
         return ' '.join(words), words, [named]
@@ -219,6 +227,8 @@ def holds(draw, world):
             found.append('%s: %s: %s ended with %d: %s' % (TYPE, what, command, said.status, said.text[-900:]))
         elif crashed:
             found.append('%s: %s: %s ended with %d: %s' % (CRASH % turn, what, command, said.status, said.text[-900:]))
+        elif turn == SHUT and not (said.status and CASES in said.text):
+            found.append('%s: %s ended with %d: %s' % (HIDDEN, command, said.status, said.text[-900:]))
         elif said.status and not any(name in said.text for name in names):
             found.append('a refusal names the input: %s: %s: %s' % (what, command, said.text[-300:]))
         for name in texts:

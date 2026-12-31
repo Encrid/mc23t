@@ -20,6 +20,8 @@ READER   The change of the reader of C#. It comes in each seed. The other inputs
 TOOLS    What a new version of the tools changes. Each seed takes a copy of the
          tools, and changes it in its place.
 CHECKS   The checks that keep an answer for a language.
+aimed    A planted fault runs only the part of its claim: the changes of a project
+         with no check, or the change of the reader with no other change.
 """
 import dataclasses
 
@@ -29,6 +31,7 @@ from projects.small_projects import Program, draw_program, draw_project
 from projects.toml_text import toml_text
 
 FILES, ANSWER = 'the files are those of a new build', 'a check answers as in a new build'
+READS = 'the changed reader of C# shows its change'
 FAULTS = {
     'a new header that hides an old one is no input': (
         'building/step_inputs.py',
@@ -38,7 +41,7 @@ FAULTS = {
         'building/old_outputs.py', 'cleared(Path(values[place]) / name, inside=values[place])', 'pass', FILES),
     'a change of the reader of C# is no input': (
         'syntax/csharp/csharp_program.py', 'for path in [*own, *sources]]', 'for path in own]',
-        'the changed reader of C# shows its change')}
+        READS)}
 
 
 def one_changed(draw, project, change, among=None):
@@ -112,7 +115,7 @@ TOOLS = (('toolchain.toml', 'optimize = ["-O2", "-DNDEBUG"', 'optimize = ["-O1",
          ('building/runtime/windows_guard.c', 'WINDOWS_GUARD = 0x2b992ddfa232u', 'WINDOWS_GUARD = 0x2b992ddfa233u'),
          READER)
 CHECKS = {'csharp': 'csharp_style'}
-CLAIMS = FILES, ANSWER, 'each program is built', 'the changed reader of C# shows its change'
+CLAIMS = FILES, ANSWER, 'each program is built', READS
 
 
 def started(draw):
@@ -125,7 +128,7 @@ def started(draw):
 
 def answers(world, root, project):
     world.good(root, 'build')
-    languages = {one.language for one in project.programs}
+    languages = {one.language for one in project.programs} if world.aimed != FILES else ()
     return [world.checked(root, check).text for language, check in CHECKS.items() if language in languages]
 
 
@@ -142,19 +145,28 @@ def same(world, root, project, name, made):
     return fresh, fresh_said
 
 
+def shown(said, inputs):
+    claim(SHOWN in str(said), '%s: not in %s' % (READS, said))
+    return inputs
+
+
 def holds(draw, world):
     tool, project, made = world.own_tools(), started_made(draw, started(draw)), []
     root = world.folder('changed', project)
-    answers(world, root, project)
+    first = answers(world, root, project)
+    if world.aimed == READS:
+        tool.changed(*READER)
+        return shown(answers(world, root, project), repr(first))
     for change in draw.order(CHANGES):
         project = change(draw, project)
         world.folder('changed', project)
         world.good(root, 'build')
         made.append(change.__name__)
-    same(world, root, project, 'new', made)
+    fresh, _ = same(world, root, project, 'new', made)
+    if world.aimed == FILES:
+        return repr(sorted(fresh))
     for change in dict.fromkeys((READER, draw.pick(TOOLS))):
         tool.changed(*change)
         made.append('the change of a tool to %s' % change[2])
     fresh, said = same(world, root, project, 'new_tools', made)
-    claim(SHOWN in str(said), 'the changed reader of C# shows its change: not in %s' % said)
-    return repr(sorted((name, len(data)) for name, data in fresh.items())) + repr(made)
+    return shown(said, repr(sorted((name, len(data)) for name, data in fresh.items())) + repr(made))

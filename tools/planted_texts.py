@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 """planted_texts checks that each planted fault of a rule still finds its text.
+It also checks that 2 rules with a store of 1 name state the same store.
 
 A fault is a file of the tools, the text there and the text in its place.
 After a repair of the tools, that text can be gone. The fault then proves
@@ -11,6 +12,8 @@ nothing, and only a run of the rule tells it. So each text must be in its file
 loaded   The faults of this system, as the rule makes them.
 standing Each fault that stands in the source of the rule, also one of another
          system. A part that has no value before the rule runs is left out.
+shared   All rules of a run have their stores in 1 place. So a name with 2
+         contents gives a rule the folders of the other one.
 named    Also stops if a fault names no claim of its rule.
 """
 import ast
@@ -55,10 +58,18 @@ def lost(rule, path, tree):
             yield '%s: a planted fault finds its text %d times in src/code/%s: %s' % (path, times, file, old)
 
 
+def shared(rule, path, known):
+    for name, without in getattr(rule, 'STORES', {}).items():
+        first, there = known.setdefault(name, (path, sorted(without)))
+        if there != sorted(without):
+            yield '%s: the store %s lacks %s, and in %s it lacks %s' % (
+                path, name, ' '.join(sorted(without)), first, ' '.join(there))
+
+
 def main():
     sys.path[:0] = [str(TESTS), str(TOOLS)]
     named, report = (getattr(importlib.import_module(place), name) for place, name in USED)
-    faults, count = [], 0
+    faults, count, known = [], 0, {}
     for path in sorted(TESTS.glob('*/*.py')):
         tree = ast.parse(path.read_text(encoding='utf-8'))
         if any(isinstance(one, ast.Assign) and getattr(one.targets[0], 'id', '') == 'FAULTS' for one in tree.body):
@@ -66,6 +77,7 @@ def main():
             rule = importlib.import_module(name.replace('/', '.'))
             named(rule)
             faults += lost(rule, path.relative_to(HERE).as_posix(), tree)
+            faults += shared(rule, path.relative_to(HERE).as_posix(), known)
     report(faults, count, 'rules')
 
 

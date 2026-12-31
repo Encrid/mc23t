@@ -28,6 +28,7 @@ from building.same_as_new import started_made
 from checks.planted_faults import TABLES
 from projects.claims import claim
 from projects.languages import LANGUAGES
+from projects.put_files import put_text
 from projects.small_projects import README, draw_project
 from projects.tools import LIMIT
 
@@ -102,15 +103,13 @@ def chosen(draw, world, names, plants):
 
 def run(world, tools, root, only=()):
     words = [word for name in only for word in ('--only', name)]
-    said = tools.end(tools.start(root, 'check', *words), PATIENCE if world.aimed == LEFT else LIMIT)
-    claim(said.status is not None, '%s: %s' % (LEFT, said.text))
-    return said
+    return tools.end(tools.start(root, 'check', *words), PATIENCE if world.aimed == LEFT else LIMIT, LEFT)
 
 
 def over(draw, world, root, names, only):
     tools, name, word = world.tools.copied(world.place / 'tools'), draw.pick(only or names), draw.word()
     path = next((tools.home / 'src' / 'code' / 'checks').glob('*/%s.py' % name))
-    path.write_text(path.read_text(encoding='utf-8') + ENDER % word, encoding='utf-8', newline='\n')
+    put_text(path, path.read_text(encoding='utf-8') + ENDER % word)
     said = run(world, tools, root, only)
     parts = parts_of(said.text, names)
     claim(said.status and '%s\nthe process of the check ended with 3 ' % word in parts.get(name, '')
@@ -135,7 +134,7 @@ def holds(draw, world):
     parts = [parts_of(text, checks) for text in said]
     claim(list(parts[0]) == list(parts[-1]) and (not only or list(parts[0])[-len(only):] == list(only)),
           '%s: %s and %s' % (ORDER, list(parts[0]), list(parts[-1])))
-    parts[0].pop(None, None)
+    parts[0] = {name: text for name, text in parts[0].items() if name is not None}
     last = list(parts[0])[-1]
     parts[0][last] = parts[0][last].split('\ncheck.py: ')[0]
     wrong = wrong_parts(parts[0], () if only else project.programs)

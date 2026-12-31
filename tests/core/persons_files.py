@@ -11,7 +11,10 @@ the same rights. The command also has to refuse the path. Else a path that no
 command reads would prove nothing.
 
 refused  A command that has to stop at the path. It runs 2 times, since the first
-         run could leave a record for the second one.
+         run could leave a record for the second one. The folder has a license,
+         since pack stops first at one in third_party that has none.
+again    A check makes files in the folder of --out and holds no lock there. A
+         second run of it must still know that folder.
 links    A link in the build folder shows a folder or a file of the person.
          Windows lets no program with a guard make a link, so this is only for
          Linux.
@@ -50,7 +53,8 @@ GOES, ON = 'clean removes what it has no right to', 'a removal goes on after ano
 KEPT, HOLDS = 'clean keeps the sources of each target', 'distclean holds the folder until only the lock is there'
 NAMED, LONE = 'a run that waited for distclean has a lock with a name', 'the check finds each write beside own_writes'
 LINKED = 'a link goes, and what it shows stays'
-CLAIMS = (SAFE, STOPS, KEPT, HOLDS, RACED, GOES, ON, *(() if WINDOWS else (NAMED, LINKED)), LONE)
+AGAIN = 'the folder of --out is ours in each later run'
+CLAIMS = (SAFE, STOPS, KEPT, HOLDS, RACED, GOES, ON, AGAIN, *(() if WINDOWS else (NAMED, LINKED)), LONE)
 DOOR = 'core/own_writes.py'
 FAULTS = {
     'each path is ours': (DOOR, '    return any(whole.is_relative_to(one)', '    return True or any(whole.is_relative_to(one)', SAFE),
@@ -67,6 +71,7 @@ FAULTS = {
     'distclean gives the lock back first': (
         'building/clean.py', '    removed(build, {build / LOCK} if',
         '    os.close(lock) if args.everything else None\n    removed(build, {build / LOCK} if', HOLDS),
+    'only a lock marks the folder of --out': (DOOR, '    os.close(lock_opened(mark))\n', '', AGAIN),
     'a write of a text is no write': ('../../tools/lone_writes.py', "'write_text', ", '', LONE)}
 FAULTS |= {'the first answer of Windows counts': (
     'core/systems/windows.py', '    return found.replace(', '    return found or found.replace(', RACED)} if WINDOWS else {
@@ -284,7 +289,7 @@ def refused(draw, world, way, target):
     project = draw_project(draw.inner(way.__name__), languages=draw.order(LANGUAGES)[:1])
     more = [(path, text) for path, text in more]
     world.folder(way.__name__ + '/project', project.changed(more=(
-        *more, (spot.path, FIRST), (spot.folder + '/more.txt', draw.word()))))
+        *more, (spot.path, FIRST), *((spot.folder + '/' + name, draw.word()) for name in ('more.txt', 'license')))))
     before = state(root)
     for words in commands:
         words = [word.format(root=root.as_posix()) for word in words]
@@ -394,6 +399,19 @@ def waited(draw, world):
         NAMED, said.status, lock.is_file(), said.text[-1500:]))
 
 
+def again(draw, world):
+    languages = 'c', draw.pick([one for one in LANGUAGES if one != 'c'])
+    root = world.folder('again', draw_project(draw.inner('again'), 2, languages))
+    for command in ('tree_rules', draw.pick(('build', 'test', 'fetch'))):
+        out = world.place / 'given' / draw.word() / command
+        if draw.happens():
+            out.mkdir(parents=True)
+        for turn in ('first', 'second'):
+            said = world.run(root, command, '--out', str(out))
+            claim(said.status == 0 and any(out.glob('*')), '%s: the %s %s: %d: %s' % (
+                AGAIN, turn, command, said.status, said.text[-1500:]))
+
+
 def lone(draw, world):
     tools = world.tools.copied(world.place / 'tools')
     paths = [path for path in sorted((tools.home / 'src' / 'code').rglob('*.py'))
@@ -410,7 +428,8 @@ def lone(draw, world):
     return path.name
 
 
-PARTS = ((KEPT, kept), (HOLDS, holds_lock), (RACED, raced), (GOES, no_right), (ON, beside), *(() if WINDOWS else ((NAMED, waited), (LINKED, links))), (LONE, lone))
+PARTS = ((KEPT, kept), (HOLDS, holds_lock), (RACED, raced), (GOES, no_right), (ON, beside), (AGAIN, again),
+         *(() if WINDOWS else ((NAMED, waited), (LINKED, links))), (LONE, lone))
 
 
 def targets_of(world):

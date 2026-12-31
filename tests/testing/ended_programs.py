@@ -136,7 +136,7 @@ def stopped_in_time(tools, root, folder, end, count):
         while len(sizes(folder)) < count and running.poll() is None and time.monotonic() - start < SOON:
             time.sleep(0.05)
         running.terminate()
-    said = tools.end(running, SOON)
+    said = tools.end(running, SOON, LATE)
     return said.status, said.text
 
 
@@ -166,7 +166,6 @@ def silent(folder):
 
 def judged(world, root, folder, end, count, rows):
     status, said = stopped_in_time(world.tools, root, folder, end, count * COPIES)
-    claim(status is not None, '%s: in %d s, %s of %s' % (LATE, SOON, end, rows))
     claim(len(sizes(folder)) == count * COPIES, '%s: %d programs: %s' % (STARTED, count * COPIES, said[-2000:]))
     named = [line.split(NAMED)[1].split(', ') for line in said.splitlines() if NAMED in line]
     claim(end != 'good' or named and len(named[0]) >= count,

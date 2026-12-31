@@ -55,21 +55,33 @@ def said(text):
     print(text, flush=True)
 
 
+def sent(data):
+    if os.write(1, data) != len(data):
+        os._exit(4)
+
+
+def put(name, text, way='w'):
+    with open(name, way, encoding='utf-8') as file:
+        print(text, end='', file=file)
+
+
 def listening(came):
     def got(name):
         came.append(name)
         if name == 'hang-up':
-            os.write(1, b'heard hang-up\n')
+            sent(b'heard hang-up\n')
             os._exit(0)
     if os.name != 'nt':
         for number, name in zip((signal.SIGINT, signal.SIGTERM, signal.SIGHUP), SIGNALS):
-            if signal.getsignal(number) != signal.SIG_IGN:
-                signal.signal(number, lambda *_, name=name: got(name))
+            if signal.getsignal(number) != signal.SIG_IGN and signal.signal(
+                    number, lambda *_, name=name: got(name)) is None:
+                raise OSError('another library handles the signal %d' % number)
         return
     import ctypes
     HELD.append(ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)(
         lambda event: event < len(SIGNALS) and (got(SIGNALS[event]) or 1)))
-    ctypes.WinDLL('kernel32').SetConsoleCtrlHandler(HELD[-1], True)
+    if not ctypes.WinDLL('kernel32').SetConsoleCtrlHandler(HELD[-1], True):
+        raise ctypes.WinError()
 
 
 def heard(text, seconds=PATIENCE):
@@ -79,7 +91,7 @@ def heard(text, seconds=PATIENCE):
     end = time.monotonic() + seconds
     while not came and time.monotonic() < end:
         time.sleep(0.01)
-    said('heard ' + ' '.join(came or ['nothing']))
+    return 'heard ' + ' '.join(came or ['nothing'])
 
 
 def cut(text):
@@ -87,17 +99,17 @@ def cut(text):
     end = time.monotonic() + PATIENCE
     try:
         while time.monotonic() < end:
-            os.write(1, b'more\n')
+            sent(b'more\n')
             time.sleep(0.01)
     except OSError:
         os._exit(3)
+    return 'nobody closed the output'
 
 
 def timed(text):
     said(text)
-    start = time.monotonic()
-    sys.stdin.readline()
-    said('late' if time.monotonic() - start > 1 else 'soon')
+    start, line = time.monotonic(), sys.stdin.readline()
+    return 'no line' if not line else 'late' if time.monotonic() - start > 1 else 'soon'
 
 
 def during(place):
@@ -106,107 +118,94 @@ def during(place):
     while not Path(place).with_name('go.txt').is_file() and time.time() < start + LONGEST:
         time.sleep(0.02)
     time.sleep(WORK)
-    Path(place, name + '.end').write_text('%f %f' % (start, time.time()), encoding='utf-8')
-    said('done')
+    put(Path(place, name + '.end'), '%f %f' % (start, time.time()))
+    return 'done'
 
 
 def beside(given):
     count, seconds, place = given.split(' ', 2)
-    start, folder, met = time.time(), Path(place), Path(place, 'met.txt')
+    start, folder, both = time.time(), Path(place), Path(place, 'met.txt')
     mine = folder / (os.urandom(8).hex() + '.start')
     mine.touch()
-    while time.time() < start + int(seconds) and not met.is_file():
+    while time.time() < start + int(seconds) and not both.is_file():
         if len(list(folder.glob('*.start'))) >= int(count) + len(list(folder.glob('*.end'))):
-            met.touch()
+            both.touch()
         time.sleep(0.02)
     time.sleep(WORK)
-    mine.with_suffix('.end').write_text('%f %f' % (start, time.time()), encoding='utf-8')
-    said('done')
+    put(mine.with_suffix('.end'), '%f %f' % (start, time.time()))
+    return 'done'
+
+
+def made(name):
+    try:
+        os.close(os.open(name, os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        return False
+    return True
 
 
 def owned(name):
-    mine, met = Path(name), Path(name + '.met')
-    try:
-        os.close(os.open(mine, os.O_CREAT | os.O_EXCL))
-    except FileExistsError:
-        met.touch()
-        return said('taken')
+    mine, both = Path(name), Path(name + '.met')
+    if not made(mine):
+        both.touch()
+        return 'taken'
     end = time.time() + SECOND
-    while time.time() < end and not met.is_file():
+    while time.time() < end and not both.is_file():
         time.sleep(0.02)
     mine.unlink()
-    said('done')
+    return 'done'
 
 
 def digests(name):
     given = Path(name).read_text(encoding='utf-8').split()
-    said('inputs: ' + ' '.join(hashlib.sha256(seed.encode()).hexdigest()[:16] for seed in given))
-
-
-def first(name):
-    try:
-        os.close(os.open(name, os.O_CREAT | os.O_EXCL))
-        said('first')
-    except FileExistsError:
-        said('later')
+    return 'inputs: ' + ' '.join(hashlib.sha256(seed.encode()).hexdigest()[:16] for seed in given)
 
 
 def met(name):
     end = time.monotonic() + PATIENCE
     while time.monotonic() < end and not Path(name).is_file():
         time.sleep(0.01)
-    said('met')
+    return 'met'
 
 
 def bound(port):
     HELD.append(socket.socket())
     try:
         HELD[-1].bind(('127.0.0.1', int(port)))
-        said('bound')
     except OSError:
-        said('taken')
+        return 'taken'
+    return 'bound'
 
 
-WAITS = {'hear': heard, 'quiet': lambda text: heard(text, 1), 'cut': cut, 'timed': timed, 'mute': print, 'first': first,
-         'long': lambda text: said('\n'.join(['x' * 1000] * int(text))),
-         'nap': lambda text: time.sleep(int(text)), 'raw': lambda text: os.write(1, bytes.fromhex(text) + b'\n')}
+ANSWERS = {
+    'say': str, 'read': lambda _: 'read ' + sys.stdin.readline().rstrip('\n'), 'hear': heard,
+    'quiet': lambda text: heard(text, 1), 'cut': cut, 'timed': timed,
+    'show': lambda name: 'shown ' + Path(name).read_text(encoding='utf-8') if Path(name).is_file() else 'no file',
+    'first': lambda name: 'first' if made(name) else 'later', 'long': lambda text: '\n'.join(['x' * 1000] * int(text)),
+    'there': lambda names: 'there %d' % sum(Path(name).is_file() for name in names.split('|')),
+    'meet': met, 'bind': bound, 'during': during, 'beside': beside, 'own': owned, 'seeds': digests}
 
 
 def acted(act):
     word, _, rest = act.partition('=')
-    if word == 'say':
-        said(rest)
-    elif word in WAITS:
-        WAITS[word](rest)
+    if word in ANSWERS:
+        said(ANSWERS[word](rest))
+    elif word == 'mute':
+        print(rest)
+    elif word == 'nap':
+        time.sleep(int(rest))
+    elif word == 'raw':
+        sent(bytes.fromhex(rest) + b'\n')
     elif word == 'turn':
         TURNS.append(1)
         said('turn %d' % len(TURNS))
-    elif word == 'read':
-        said('read ' + sys.stdin.readline().rstrip('\n'))
-    elif word == 'show':
-        said('shown ' + Path(rest).read_text(encoding='utf-8') if Path(rest).is_file() else 'no file')
     elif word == 'make':
         name, _, text = rest.partition('=')
-        Path(name).write_text(text, encoding='utf-8')
+        put(name, text)
     elif word == 'add':
-        with open(rest, 'a', encoding='utf-8') as file:
-            file.write('more')
-    elif word == 'meet':
-        met(rest)
-    elif word == 'there':
-        said('there %d' % sum(Path(name).is_file() for name in rest.split('|')))
+        put(rest, 'more', 'a')
     elif word == 'hold':
         HELD.append(open(rest, encoding='utf-8'))
-    elif word == 'bind':
-        bound(rest)
-    elif word == 'during':
-        during(rest)
-    elif word == 'beside':
-        beside(rest)
-    elif word == 'own':
-        owned(rest)
-    elif word == 'seeds':
-        digests(rest)
     elif word == 'end':
         os._exit(int(rest))
     elif word == 'crash':

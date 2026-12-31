@@ -148,13 +148,24 @@ from core.files import write_whole
 Path(sys.argv[4]).touch()
 write_whole(Path(sys.argv[2]), sys.argv[3])
 '''
-SHARES, MOMENT = (0, 3), 0.5
+SHARES, MOMENT, LONGEST = (0, 3), 0.5, 12
 PATCHED = '''import os
 import runpy
 import sys
+import time
+
+began = []
+
+
+def tried():
+    began.append(time.monotonic())
+    if began[-1] - began[0] > %d:
+        print('the try has no end', flush=True)
+        os._exit(9)
 
 
 def refused(source, target, **_):
+    tried()
     raise PermissionError(13, 'no', str(source), None, str(target))
 
 
@@ -163,7 +174,7 @@ sys.argv = sys.argv[1:]
 sys.path[0] = os.path.dirname(sys.argv[0])
 runpy.run_path(sys.argv[0], run_name='__main__')
 '''
-NEVER = {'os.path.samestat = lambda *_: False': ('folder.lock', 'gives a file no fixed number'),
+NEVER = {'os.path.samestat = lambda *_: tried()': ('folder.lock', 'gives a file no fixed number'),
          'os.replace = refused': ('.part', 'refused for 5 seconds')}
 ALL_MEMORY, SHORT, FORMS = 1 << 60, 2, ('plain', 'rows', 'seeds')
 
@@ -425,9 +436,10 @@ def fetched(draw, world, project):
 def stuck(draw, world, project):
     root = world.folder('stuck', project)
     for change, wanted in NEVER.items():
-        said = world.tools.end(world.tools.start(root, 'build', hook=('-c', PATCHED % change)), PATIENCE // 3)
+        said = world.tools.end(world.tools.start(root, 'build', hook=('-c', PATCHED % (LONGEST, change))),
+                               late='%s: %s' % (STUCK, change))
         claim(said.status == 1 and 'Traceback' not in said.text and all(one in said.text for one in wanted),
-              '%s: %s: %s: %s' % (STUCK, change, said.status, said.text[-1200:]))
+              '%s: %s: %d: %s' % (STUCK, change, said.status, said.text[-1200:]))
 
 
 def alone(draw, world, project):

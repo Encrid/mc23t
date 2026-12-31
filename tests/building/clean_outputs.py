@@ -16,6 +16,9 @@ TARGETS  The bytes of code that a library with 1 small function may have. On
          2026-12-30 it had 4150, 4120, 42 and 52, in this order. The start of a
          library of Windows takes 1 page of its own.
 code_of  The bytes of the sections with code, from the table of the binary.
+targets  A run with a planted fault builds only for the target of its claim. A fault
+         with no target of its own shows on Linux, where the symbols of C are in
+         the output. On Windows they are in a file beside it.
 """
 import struct
 from pathlib import Path
@@ -108,9 +111,11 @@ def holds(draw, world):
     project = draw_project(draw.inner('project'), least=len(languages), languages=languages)
     texts = with_library(project, name, {'src/%s/%s.c' % (name, name): SMALL.format(name=name)})
     targets = [WINDOWS, draw.pick(LINUX)] + ['aarch64-windows-gnu'] * draw.happens()
+    targets = [one for one in targets if one in world.aimed] or (targets[1:2] if world.aimed else targets)
     wrong = [text for target in targets for text in judged(world, world.folder(target, texts), project, name, target)]
     claim(not wrong, *wrong)
-    told_by_pack(draw, world, draw.pick(targets))
+    if world.aimed in ('', UNTOLD):
+        told_by_pack(draw, world, draw.pick(targets))
     return repr((targets, sorted(files_of(project)), name))
 
 

@@ -20,7 +20,8 @@ own_debug   Stops if the debug build of a project changes a flag of the tools
 part_of     The part whose folder holds the path. The longest folder wins.
 no_unread   Stops at a table or a key that no tool reads, and at a value with
             another form. A wrong name would else turn a check off silently.
-case_tables Each file of cases with its table.
+case_tables Each file of cases with its table. A folder with such a name would
+            hide the cases that its writer meant, so it stops the run.
 WORDS       git ignores each file with the end LOCAL. This one is read with the
             others, and can only refuse more words.
 tables      Gives the table of the project, then the same table of each file
@@ -144,6 +145,9 @@ def case_tables(root, config):
     if not (root / folder).resolve().is_relative_to(root.resolve()):
         die('[test] cases names %s, which is outside the project' % folder)
     own_places(root, [folder + '/**/*.toml'])
+    for path in root.glob(folder + '/**/*.toml'):
+        if path.is_dir():
+            die('%s is a folder, and only a file of cases can have such a name' % path.relative_to(root).as_posix())
     for path in files(root, [folder + '/**/*.toml']):
         found.append((path, known(toml_of(root / path, path)[0], 'file of cases', path)))
     return found

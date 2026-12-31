@@ -22,6 +22,8 @@ tag_faults  Only a tag with a text, on a merge in the branch of the releases,
             in the tag, git shows that message, and it looks right.
 sent_faults What `gh` gets: the tag, the title, the notes of the tag, the zips
             and their digests. Also only on Linux.
+aimed       A planted fault runs only the project with parts, and only the steps
+            of its claim. A fault of a tag needs no package.
 """
 import hashlib
 import json
@@ -51,6 +53,7 @@ VERSION = 'each package has the version of its tag'
 RIGHT_TAG, TAG = 'a right tag makes a release', 'the release has its tag'
 CLAIMS = (TARGETS, BYTES, *(NEED % one for one in NEEDS), WRITER, GREEN, LOST, STEPS, NOTES, SUMS, TITLE,
           *(NO_TAG % one for one in TAGS), RIGHT_TAG, TAG, VERSION, *READABLE)
+TAGGED = [NO_TAG % one for one in TAGS]
 SHELL = {
     'a tag with no text of its own makes a release': (
         FLOW, 'if [ "$(git cat-file -t "refs/tags/$TAG")" != tag ]', 'if false', NO_TAG % 'a tag that is only a name'),
@@ -101,9 +104,13 @@ LOCAL = '[toolchain]\nfolder = "%s"\nstore = "%s"\n'
 
 
 def needed(jobs, name):
-    before = jobs[name].get('needs', [])
-    before = [before] if isinstance(before, str) else before
-    return {*before, *(far for one in before for far in needed(jobs, one))}
+    found, left = set(), [name]
+    while left:
+        before = jobs[left.pop()].get('needs', [])
+        new = {before} if isinstance(before, str) else set(before)
+        left += new - found
+        found |= new
+    return found
 
 
 def job_faults(jobs):
@@ -228,14 +235,17 @@ def tag_rows(draw, root, tag):
     return far, rows, right, names, notes
 
 
-def tag_faults(draw, jobs_file, root, names, env, tag):
+def tag_faults(draw, jobs_file, root, names, env, tag, aimed):
     far, rows, right, names_there, notes = tag_rows(draw, root, tag)
-    for what, commit in (*draw.order(rows.items()), ('a right tag', right)):
+    chosen = {what: commit for what, commit in rows.items() if aimed in ('', NO_TAG % what)}
+    for what, commit in (*draw.order(chosen.items()), ('a right tag', right)):
         for place in (root, far):
             pointed(place, 'main', {**names_there, 'tags/' + tag: commit})
         passes, said = Job(jobs_file, 'verify', root, names, env).step('The tag')
         if passes != (commit == right):
             yield '%s: %s' % (RIGHT_TAG if commit == right else NO_TAG % what, said)
+    if aimed in TAGGED:
+        return
     passes, said = Job(jobs_file, 'join', root, names, env).step('The notes of the tag')
     held = (root / 'release' / 'notes.txt').read_text(encoding='utf-8')
     if not passes or held.strip() != notes:
@@ -279,18 +289,20 @@ def holds(draw, world):
     other = draw.pick([one for one in table if system in one])
     targets, wrong, answers = draw.order((here, other)), [*job_faults(jobs_file['jobs'])], []
     claim(not wrong, *wrong)
-    for name, parts in draw.order((('whole', False), ('parts', True))):
+    for name, parts in draw.order((('whole', False), ('parts', True))[bool(world.aimed):]):
         project, root = project_of(draw, world, name, parts, targets)
         part = draw.pick(project.programs).name if parts else ''
         tag = '%sv%d.%d.%d' % (part + '-' if parts else '', draw.below(9), draw.below(9), draw.below(99))
         names = {'github.ref_name': tag}
         env = {'MC23T_LOCKS': str(tools.store), 'MC23T_MACHINE': str(tools.store)}
-        world.good(root, 'fetch')
+        if world.aimed in TAGGED:
+            claim(False, *tag_faults(draw, jobs_file, root, names, env, tag, world.aimed))
+        world.need_good(root, 'fetch')
         made, kept = packed_of(jobs_file, root, names, env, targets)
         wrong += version_faults(made, kept, targets, tag)
         wrong += zip_faults(jobs_file, root, names, env, made, kept, part)
         if LINUX:
-            wrong += [*tag_faults(draw, jobs_file, root, names, env, tag),
+            wrong += [*tag_faults(draw, jobs_file, root, names, env, tag, world.aimed),
                       *sent_faults(jobs_file, root, names, env, tag, part)]
         answers.append([name, tag, targets])
     claim(not wrong, *wrong)

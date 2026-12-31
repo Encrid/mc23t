@@ -118,8 +118,8 @@ FAULTS = {
 FAULTS |= {
     'a held file stops the tool with its own error': (
         'testing/test_process.py', 'except PermissionError:', 'except KeyError:', HELD)} if WINDOWS else {}
-TABLES, ROWS, COPIES, LIMIT = 5, 5, 2, 20
-STORES = {'no_llvm': ('llvm',)}
+TABLES, ROWS, COPIES, LIMIT = 5, 5, 2, 10
+STORES = {'no_llvm': ('archives', 'llvm')}
 REFUSED = ('Traceback (most recent call last):', 'runtime error: ', 'Assertion failed: ')
 STOPS = (129, 130, 137, 143)
 SPEAKER, SETTINGS = 'tests/speaker.py', '.toolchain/project.toml'
@@ -224,7 +224,8 @@ def claims_of(case):
 
 MOST = 3
 AIMED = {'a red case keeps its files': 'a red case with a file',
-         'the run of the branches ends with the red cases': 'a red case with a file', PORTS: 'a case with a port'}
+         'the run of the branches ends with the red cases': 'a red case with a file', PORTS: 'a case with a port',
+         OTHERS: 'a crash'}
 
 
 def broken_by(claims):
@@ -400,15 +401,18 @@ def held(draw, world, root):
 
 def repeated(draw, world, root):
     count, name = 2 + draw.below(4), draw.word()
-    for group, words, wanted in (('copied', ('--copies', count), 'in %d of %d copies' % (count - 1, count)),
-                                 ('rounds', ('--copies', 1, '--rounds', count + 1), 'round 2 of %d' % (count + 1))):
+    for group, claimed, words, wanted in (
+            ('copied', COUNTS, ('--copies', count), 'in %d of %d copies' % (count - 1, count)),
+            ('rounds', ROUNDS, ('--copies', 1, '--rounds', count + 1), 'round 2 of %d' % (count + 1))):
+        if world.aimed not in ('', claimed):
+            continue
         case = {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'first={root}/%s.txt' % group],
                 'claims': {'line': ['first']}, 'process': 'command',
                 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line first'}}
         (root / 'tests' / 'cases' / (group + '.toml')).write_text(toml_text({'case': [case]}), encoding='utf-8')
         said = world.run(root, 'test', '--group', group, *map(str, words))
         claim(said.status != 0 and wanted in said.text and 'round 3 of' not in said.text, '%s: not %s: %d: %s' % (
-            COUNTS if group == 'copied' else ROUNDS, wanted, said.status, said.text[-2000:]))
+            claimed, wanted, said.status, said.text[-2000:]))
 
 
 def elsewhere(draw, world, root):
@@ -416,7 +420,7 @@ def elsewhere(draw, world, root):
     case = {'name': name, 'run': ['{python}', '-c', "print('here')"], 'claims': {'line': ['here']}, 'process': 'command',
             'systems': theirs[:1], 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
     (root / 'tests' / 'cases' / 'theirs.toml').write_text(toml_text({'case': [case]}), encoding='utf-8')
-    for words in ((), ('--break',), ('--leaks', '--branches')):
+    for words in ((), ('--break',), ('--leaks', '--branches')) if world.aimed != NO_GROUP else ():
         said = world.run(root, 'test', '--group', 'theirs', *words)
         claim(said.status == 0 and 'did not run: theirs: ' in said.text and name in said.text, '%s: %s: %d: %s' % (
             THEIRS, words, said.status, said.text[-2000:]))
@@ -470,14 +474,16 @@ def holds(draw, world):
     root = world.folder('project', project.changed(more=(
         (SETTINGS, settings), ('tests/cases/drawn.toml', text), (SPEAKER, speaker), (WORDS, 'the words'),
         (ARTIFACTS, files_of(project)[ARTIFACTS] + PLACING))))
-    if world.aimed not in (HELD, COUNTS, ROUNDS, THEIRS, NO_GROUP):
+    keeps, branches = list(AIMED)[:2]
+    if world.aimed not in (HELD, COUNTS, ROUNDS, THEIRS, NO_GROUP, branches):
         said = world.run(root, 'test', '--group', 'drawn')
         if world.aimed in ('', PORTS):
             ports(root, sum('bind={port}' in case.get('run', ()) for _, case, _ in every))
         judged(root, said, wanted, shapes)
         named_ones(others, said)
-    if world.aimed in ('', *list(AIMED)[:2]):
+    if world.aimed in ('', keeps):
         stay(root, wanted, world.run(root, 'test', '--group', 'drawn'), text)
+    if world.aimed in ('', branches):
         counted(wanted, world.run(root, 'test', '--group', 'drawn', '--branches', '--unmeasured'))
     if world.aimed in ('', COUNTS, ROUNDS):
         repeated(draw, world, root)

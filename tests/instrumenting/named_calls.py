@@ -21,6 +21,7 @@ chosen   C++ can have 2 functions with 1 name, and the compiler chooses by the t
          the argument. The program in C has no such call.
 bytes    A macro of the header can have the name of the function.
 part     On Windows, only C has strndup, so the program in C++ does not call it.
+aimed    A planted fault of 1 kind runs only the cases that name a place of it.
 VALUES   What a refused call gives, if the tools do not know it.
 """
 import sys
@@ -279,6 +280,9 @@ def judged(draw, world, language, name):
     rows = rows_of(name, language)
     order, files = files_of(draw, name, language, rows)
     cases = dict(cases_of(name, language, rows, order))
+    whats = {letter: PLACE % (rows[letter][0] if letter in rows else letter) if letter else WHOLE for letter in cases}
+    if world.aimed in whats.values():
+        cases = {letter: case for letter, case in cases.items() if whats[letter] == world.aimed}
     artifact = {'name': name, 'kind': 'program', 'include': ['src/' + name], 'sources': [
         path for path in files if path.endswith('.' + KINDS[language][0])],
         'flags': [] if WINDOWS else ['-lpthread', '-ldl']}
@@ -289,7 +293,6 @@ def judged(draw, world, language, name):
     files['tests/cases/main.toml'] = 'code = ["src/*/*"]\n' + toml_text({'case': list(cases.values())})
     root = world.folder(language, Project(draw.word(), (), tuple(files.items())))
     said = world.run(root, 'test', '--branches', '--leaks')
-    whats = {letter: PLACE % (rows[letter][0] if letter in rows else letter) if letter else WHOLE for letter in cases}
     asked = [one for one in cases if one and 'names the place %s,' % place_of(name, language, rows, one) in said.text]
     claim(not asked, *('%s: the code has no such place: %s' % (whats[one], said.text[-3000:]) for one in asked))
     claim('as written' in said.text, '%s: %s' % (NOBODY, said.text[-3000:]))

@@ -21,6 +21,8 @@ races    Another run writes the list between the read and the write. Then GitHub
          refuses the write, and both signatures must stay.
 settled  The rule tells each wrong row, since a fault can break more than 1.
 Hub      The answers. It refuses a write with the version of an older list.
+aimed    A planted fault runs only the rows of its claim, and 1 row with a
+         signature, so that the list has its branch.
 stopped  The list changes before each write, or GitHub answers with an error.
          Then the run is red and says why, and nobody passes.
 """
@@ -247,10 +249,21 @@ def judged(draw, world, root, rows, old, races):
     return people
 
 
+def of_claim(rows, aimed):
+    chosen = {ONCE: lambda row: row[1] is None and not row[3], COMMIT: lambda row: row[1] is None and not row[3],
+              ENDS: lambda row: row[4] == SIGNS, LIST: lambda row: row[4] == SIGNS}.get(aimed, lambda row: row[4] == aimed)
+    return [row for row in rows if not aimed or row[4] == PASSES or chosen(row)]
+
+
 def holds(draw, world):
-    root, rows = world.folder('project'), draw.order(ROWS)
+    root, rows = world.folder('project'), of_claim(draw.order(ROWS), world.aimed)
     (root / 'cla.md').write_bytes(('The agreement of %s.\n' % draw.word()).encode())
     first = [row for row in ROWS if row[2] == '%s' and row[0] == 'nothing' and row[3]]
-    people = [judged(draw, world, root, first, False, 0), rows, judged(draw, world, root, rows, True, 2)]
-    stopped(draw.inner('stopped'), world, root)
+    people = [rows]
+    if world.aimed in ('', BRANCH):
+        people.append(judged(draw, world, root, first, False, 0))
+    if world.aimed not in (BRANCH, BUSY, BROKEN):
+        people.append(judged(draw, world, root, rows, True, 2))
+    if world.aimed in ('', BUSY, BROKEN):
+        stopped(draw.inner('stopped'), world, root)
     return repr(people)

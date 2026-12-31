@@ -24,6 +24,8 @@ import os
 import shutil
 import zlib
 
+from projects.put_files import put_data, put_text
+
 MAKER = 'a <a@example.org> 1700000000 +0000'
 
 
@@ -40,7 +42,7 @@ def configured(root, **more):
                     'ignorecase': str(windows).lower(), **more.pop('core', {})}
     text = ''.join('[%s]\n%s' % (name, ''.join('\t%s = "%s"\n' % pair for pair in table.items()))
                    for name, table in {**rows, **more}.items())
-    (root / '.git' / 'config').write_text(text, encoding='utf-8', newline='\n')
+    put_text(root / '.git' / 'config', text)
 
 
 def stored(root, kind, data):
@@ -49,22 +51,28 @@ def stored(root, kind, data):
     path = root / '.git' / 'objects' / name[:2] / name[2:]
     if not path.is_file():
         path.parent.mkdir(exist_ok=True)
-        path.write_bytes(zlib.compress(whole, 1))
+        put_data(path, zlib.compress(whole, 1))
     return name
 
 
-def stored_folder(root, texts):
-    folders, rows = {}, []
-    for path, text in texts.items():
-        first, _, rest = path.partition('/')
-        folders.setdefault(first, {})[rest] = text
-    for first, held in folders.items():
-        text = held.get('')
-        name = stored_folder(root, held) if text is None else stored(
-            root, 'blob', text if isinstance(text, bytes) else text.encode())
-        rows.append((first + '/' * (text is None), b'40000' if text is None else b'100644', first, name))
+def stored_tree(root, rows):
     return stored(root, 'tree', b''.join(
-        b'%s %s\0' % (mode, first.encode()) + bytes.fromhex(name) for _, mode, first, name in sorted(rows)))
+        b'%s %s\0' % (mode, name.encode()) + bytes.fromhex(held) for _, mode, name, held in sorted(rows)))
+
+
+def stored_folder(root, texts):
+    rows = {'': []}
+    for path, text in texts.items():
+        folder, _, name = path.rpartition('/')
+        above = folder
+        while above not in rows:
+            rows[above], above = [], above.rpartition('/')[0]
+        held = stored(root, 'blob', text if isinstance(text, bytes) else text.encode())
+        rows[folder].append((name, b'100644', name, held))
+    for folder in sorted(filter(None, rows), key=lambda one: -one.count('/')):
+        above, _, name = folder.rpartition('/')
+        rows[above].append((name + '/', b'40000', name, stored_tree(root, rows[folder])))
+    return stored_tree(root, rows[''])
 
 
 def committed(root, message, *parents, texts=()):
@@ -81,8 +89,8 @@ def tagged(root, name, commit, message):
 def pointed(root, branch, names):
     shutil.rmtree(root / '.git' / 'refs')
     (root / '.git' / 'refs' / 'heads').mkdir(parents=True)
-    (root / '.git' / 'HEAD').write_text('ref: refs/heads/%s\n' % branch, encoding='utf-8', newline='\n')
+    put_text(root / '.git' / 'HEAD', 'ref: refs/heads/%s\n' % branch)
     for name, commit in names.items():
         path = root / '.git' / 'refs' / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(commit + '\n', encoding='utf-8', newline='\n')
+        put_text(path, commit + '\n')

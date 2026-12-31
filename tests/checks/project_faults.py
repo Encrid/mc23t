@@ -19,13 +19,14 @@ unread  The index of git is broken. A check that reads no file for that reason
 """
 import dataclasses
 import os
-import subprocess
 import tomllib
 from pathlib import Path
 
 from projects.claims import claim
 from projects.drawn_repository import repository
+from projects.put_files import put_data
 from projects.small_projects import draw_project, files_of, write
+from projects.tools import need_program
 
 LISTED = 'in git, a new file is read and an ignored one is not'
 UNREAD = 'a list that git cannot give is red'
@@ -102,7 +103,7 @@ def listed(draw, world, project):
     repository(root)
     for done in (False, True):
         if done:
-            subprocess.run(['git', '-C', str(root), 'add', '-A'], check=True, capture_output=True)
+            need_program('git', '-C', root, 'add', '-A')
         write(root, {**texts, new: text, ignored: text})
         said = world.run(root, 'license')
         claim(said.status == 1 and new + ':1: ' in said.text and ignored not in said.text,
@@ -112,8 +113,8 @@ def listed(draw, world, project):
 def unread(world, project):
     root = world.folder('unread', project)
     repository(root)
-    subprocess.run(['git', '-C', str(root), 'add', '-A'], check=True, capture_output=True)
-    (root / '.git' / 'index').write_bytes(b'no index')
+    need_program('git', '-C', root, 'add', '-A')
+    put_data(root / '.git' / 'index', b'no index')
     said = world.run(root, 'license')
     claim(said.status == 1 and 'git ls-files' in said.text and 'Traceback' not in said.text,
           '%s: %d: %s' % (UNREAD, said.status, said.text[-900:]))

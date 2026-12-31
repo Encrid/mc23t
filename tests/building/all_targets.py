@@ -119,16 +119,21 @@ def word_at(data, at, size=2):
     return int.from_bytes(data[at:at + size], 'little')
 
 
+def members_of(data):
+    at = 8
+    while at < len(data):
+        size = int(data[at + 48:at + 58])
+        yield data[at + 60:at + 60 + size]
+        at += 60 + size + size % 2
+
+
 def head_of(data):
     if data.startswith(b'!<arch>\n'):
-        at = 8
-        while at < len(data):
-            size = int(data[at + 48:at + 58])
-            head = head_of(data[at + 60:at + 60 + size])
-            if head:
-                return head
-            at += 60 + size + size % 2
-        return None
+        return next(filter(None, map(object_head, members_of(data))), None)
+    return object_head(data)
+
+
+def object_head(data):
     if data.startswith(b'\x7fELF'):
         return 'ELF', word_at(data, 18)
     if data.startswith(b'MZ'):
@@ -232,6 +237,7 @@ def holds(draw, world):
         for kind, wrong in wrong_of(files, texts, rows, target):
             judged.add(kind)
             answers += ['%s, in the build for %s' % (one, target) for one in wrong]
+        claim(not world.aimed or not any(one.startswith(world.aimed) for one in answers), *answers)
     claim(not answers, *answers)
     missed = kinds_of(world.tools) - judged
     claim(not missed, JUDGED + ': not %s' % ' '.join(sorted(missed)))
