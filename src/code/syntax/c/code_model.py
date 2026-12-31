@@ -118,10 +118,11 @@ def names_given(node, lists):
 
 
 def fields_of(node, plain, lists, path, record, places):
-    found = []
-    for one in node.get('inner', []):
+    found, left = [], node.get('inner', [])[::-1]
+    while left:
+        one = left.pop()
         if one.get('kind') == 'RecordDecl' and not one.get('name'):
-            found += fields_of(one, plain, lists, path, record, places)
+            left += reversed(one.get('inner', []))
         elif one.get('kind') == 'FieldDecl' and one.get('name'):
             places[one['id']] = [record, one['name']]
             kind = one.get('type', {})
@@ -149,7 +150,7 @@ def is_dead(node):
         or node.get('kind') == 'IntegerLiteral' and node.get('value') == '0'
 
 
-def slim(node, plain, places, lists, path):
+def slim_row(node, plain, places, lists, path):
     kind = node.get('type', {})
     row = {'kind': node.get('kind', ''), 'at': offset_of(node)}
     row.update({short: node[key] for key, short in NODE.items() if key in node})
@@ -163,12 +164,21 @@ def slim(node, plain, places, lists, path):
         row['to'] = [one.get('kind'), one.get('name'), one.get('id')]
     if node.get('referencedMemberDecl') in places:
         row['of'] = places[node['referencedMemberDecl']][0]
-    inner = [one for one in node.get('inner', []) if isinstance(one, dict)]
-    if row['kind'] == 'IfStmt' and is_dead(inner[0]):
-        inner = inner[:1] + inner[2:]
-    row['inner'] = [slim(one, plain, places, lists, path) if one else {'kind': '', 'at': 0, 'inner': []}
-                    for one in inner]
+    row['inner'] = []
     return row
+
+
+def slim(node, plain, places, lists, path):
+    whole = []
+    left = [(node, whole)]
+    while left:
+        one, rows = left.pop()
+        rows.append(slim_row(one, plain, places, lists, path) if one else {'kind': '', 'at': 0, 'inner': []})
+        inner = [part for part in one.get('inner', []) if isinstance(part, dict)]
+        if one.get('kind') == 'IfStmt' and is_dead(inner[0]):
+            inner = inner[:1] + inner[2:]
+        left += [(part, rows[-1]['inner']) for part in reversed(inner)]
+    return whole[0]
 
 
 def model_of(root, path, tree):

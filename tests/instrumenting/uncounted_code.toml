@@ -258,3 +258,43 @@ int odd(int a)
     return count_of(a);
 }
 """
+
+[[odd]]
+language = "c"
+command = "--branches"
+file = "odd.c"
+says = "the code before this label falls into it from a macro that writes more: write [[fallthrough]] outside of it"
+text = """
+#define NEXT(more) more; [[fallthrough]]
+
+int odd(int a);
+int odd(int a)
+{
+    switch (a) {
+        case 1:
+            NEXT(a++);
+!        default: a++;
+    }
+    return (a);
+}
+"""
+
+[[odd]]
+language = "c"
+command = "--branches"
+file = "odd.c"
+says = "this case is in a macro, and is not measured"
+text = """
+#include <stdlib.h>
+
+#define CHOOSE(asked) switch (asked) { case 1: asked++; [[fallthrough]]; default: asked++; }
+
+int odd(int a);
+int odd(int a)
+{
+!    CHOOSE(a)
+    if (a < 2)
+        exit(4);
+    return (a);
+}
+"""

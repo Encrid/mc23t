@@ -46,11 +46,13 @@ OWN = 'own'
 EXCEPTION = re.compile(r'^[^#\n]*\bexception\b', re.M)
 
 
-def merged(into, more, name, whence, above=()):
-    for key, value in more.items():
-        at = above + (key,)
+def merged(whole, more, name, whence):
+    left = [(whole, (key,), value) for key, value in reversed(more.items())]
+    while left:
+        into, at, value = left.pop()
+        key = at[-1]
         if isinstance(into.get(key), dict) and isinstance(value, dict):
-            merged(into[key], value, name, whence, at)
+            left += [(into[key], (*at, one), inner) for one, inner in reversed(value.items())]
         elif isinstance(into.get(key), list) and isinstance(value, list) \
                 and all(isinstance(item, dict) for item in into[key] + value):
             into[key] = into[key] + value
@@ -59,7 +61,7 @@ def merged(into, more, name, whence, above=()):
             die('%s states %s, and %s states it too' % (name, '.'.join(at), first))
         else:
             into[key], whence[at] = value, name
-    return into
+    return whole
 
 
 @functools.cache
@@ -106,14 +108,15 @@ def kinds_of(table):
     return found
 
 
-def no_exception(table, name, text, above=''):
-    for key, value in table.items():
-        if key == 'exception':
+def no_exception(whole, name, text):
+    left = [(whole, '')]
+    while left:
+        table, above = left.pop()
+        if 'exception' in table:
             found = EXCEPTION.search(text)
             die('%s:%d: [%s] states an exception, and no rule has one: repair the code'
                 % (name, text.count('\n', 0, found.start()) + 1 if found else 1, above[:-1]))
-        if isinstance(value, dict):
-            no_exception(value, name, text, above + key + '.')
+        left += [(value, above + key + '.') for key, value in reversed(table.items()) if isinstance(value, dict)]
 
 
 def no_unread(more, name):

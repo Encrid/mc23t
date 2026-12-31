@@ -145,12 +145,13 @@ def chosen_groups(config, groups, args):
     return chosen(groups, args.k) if args.k else groups
 
 
-def strings(item):
-    if isinstance(item, str):
-        return [item]
-    if isinstance(item, dict):
-        return [text for value in item.values() for text in strings(value)]
-    return [text for value in item for text in strings(value)] if isinstance(item, list) else []
+def strings(whole):
+    left, found = [whole], []
+    while left:
+        item = left.pop()
+        found += [item] if isinstance(item, str) else []
+        left += reversed(item.values() if isinstance(item, dict) else item if isinstance(item, list) else ())
+    return found
 
 
 def stem(text):

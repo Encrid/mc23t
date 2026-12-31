@@ -63,12 +63,16 @@ def field_of(node):
 
 
 def values(node):
-    node = uncast(node)
-    if node['kind'] == 'ConditionalOperator':
-        return values(node['inner'][1]) + values(node['inner'][2])
-    if node['kind'] == 'BinaryOperator' and node['op'] in ('=', ','):
-        return values(node['inner'][1])
-    return [node]
+    left, found = [node], []
+    while left:
+        one = uncast(left.pop())
+        if one['kind'] == 'ConditionalOperator':
+            left += [one['inner'][2], one['inner'][1]]
+        elif one['kind'] == 'BinaryOperator' and one['op'] in ('=', ','):
+            left.append(one['inner'][1])
+        else:
+            found.append(one)
+    return found
 
 
 def called(node):

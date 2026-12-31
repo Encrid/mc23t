@@ -95,6 +95,11 @@ FAULTS = {
         'instrumenting/c/branch_probes.py', "            self.past(node, raw)", "            pass", LABELED % 'lacks'),
     'a switch over an enumeration has a way past its labels': (
         'instrumenting/c/branch_probes.py', "self.is_named(asked) or ", "", LABELED % 'gives also'),
+    'a type that nobody knows counts as an enumeration': (
+        'instrumenting/c/branch_probes.py', "bool(ENUM.search(text)", "bool('128' in text or ENUM.search(text)",
+        LABELED % 'lacks'),
+    'a fallthrough stays, and no label follows it': (
+        'instrumenting/c/branch_writer.py', 'last = fell.get(at, at)', 'last = at', LOST),
     'the way past the labels ends in the code of the first one': (
         'instrumenting/c/branch_writer.py', "%shit_(%d); break; }", "%shit_(%d); }", SAME),
     'a label of C# is no branch': (

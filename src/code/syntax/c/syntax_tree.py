@@ -36,6 +36,13 @@ UNREAD_DAYS     A tree that no run read for so many days goes.
 SLOTS           The trees that the whole machine makes at the same time.
 layout_sizes    clang writes the layout of each type before the tree. So the
                 size of a type is the size that the compiler gives it.
+placed          clang keeps the parts of a node in `inner`. But if an array has
+                more places than values, all of them stand in array_filler,
+                and the value for the free places comes first.
+KNOWN           Each name of a list in a tree. The names besides the 2 with
+                parts have only references, types, comments, and what the
+                compiler counts for a template. Another name stops the run, so
+                no code can hide in it.
 dumped          Reads the tree while clang writes it, so no file holds the
                 whole text. An error of clang stops the run, and so does each
                 other status than 0.
@@ -82,6 +89,9 @@ RECORDS = ('CXXRecordDecl', 'ClassTemplateDecl', 'ClassTemplateSpecializationDec
 SCOPED = re.compile(rb'"kind": "(Enum|Namespace|%s)Decl"' % '|'.join(
     one.removesuffix('Decl') for one in RECORDS).encode())
 FACT = rb'\n {%d}"(name|isInline)": (?:"([^"]*)")?'
+KNOWN = frozenset(('inner', 'array_filler', 'lookups', 'bases', 'cleanups', 'path', 'exceptionTypes', 'args', 'attrs',
+                   'positions', 'explicitTemplateArgs', 'templateArgsAsWritten', 'previous', 'inherited from'))
+LIST, FIELD = re.compile(r'"([\w ]+)": \['), 80
 SLIM = ('id', 'kind', 'name', 'type', 'isImplicit', 'loc', 'range')
 CHUNK = 1 << 24
 TREE = ['-fsyntax-only', '-fdump-record-layouts-complete', '-ast-dump=json']
@@ -138,11 +148,15 @@ def inner_scope(node, scope):
 
 
 def enums_in(node, scope):
-    if node.get('kind') == 'EnumDecl':
-        kept = {key: node[key] for key in ENUM if key in node}
-        return [dict(kept, kind=VALUES, scope=scope, values=enum_values(node))]
-    return [found for one in children(node) for found in enums_in(one, inner_scope(node, scope))] \
-        if node.get('kind') in ('RecordDecl', *RECORDS) else []
+    left, found = [(node, scope)], []
+    while left:
+        node, scope = left.pop()
+        if node.get('kind') == 'EnumDecl':
+            kept = {key: node[key] for key in ENUM if key in node}
+            found.append(dict(kept, kind=VALUES, scope=scope, values=enum_values(node)))
+        elif node.get('kind') in ('RecordDecl', *RECORDS):
+            left += [(one, inner_scope(node, scope)) for one in reversed(children(node))]
+    return found
 
 
 def end_of(depth):
@@ -180,12 +194,19 @@ def enums_of(file, _):
     return found
 
 
-def top_nodes(node, root, scope=''):
-    if is_ours(node, root):
-        return [node]
-    if node.get('kind') in HOLDERS:
-        return [one for inner in node.get('inner', []) if isinstance(inner, dict)
-                for one in top_nodes(inner, root, inner_scope(node, scope))]
+def top_nodes(top, root):
+    left, found = [(top, '')], []
+    while left:
+        node, scope = left.pop()
+        if node.get('kind') in HOLDERS and not is_ours(node, root):
+            left += [(one, inner_scope(node, scope)) for one in reversed(node.get('inner', []))
+                     if isinstance(one, dict)]
+        else:
+            found += [node] if is_ours(node, root) else kept_nodes(node, scope)
+    return found
+
+
+def kept_nodes(node, scope):
     if node.get('kind') not in DECLARED:
         return enums_in(node, scope)
     slim = {key: node[key] for key in SLIM if key in node}
@@ -207,17 +228,27 @@ def layout_sizes(file):
     return sizes, ''
 
 
+def refuse_unknown(text):
+    unknown = sorted({*LIST.findall(text)} - KNOWN)
+    if unknown:
+        die('clang writes a list of parts under a name that this tool does not read: %s' % ', '.join(unknown))
+
+
 def parsed(file, root):
     state = [None]
 
     def placed(item):
         if 'offset' in item or 'spellingLoc' in item or 'expansionLoc' in item:
             state[0] = item['_file'] = item.get('file', state[0])
+        if 'array_filler' in item:
+            item['inner'] = item.pop('array_filler')
+            item['inner'].append(item['inner'].pop(0))
         return item
     decoder = json.JSONDecoder(object_hook=placed)
     sizes, text = layout_sizes(file)
     letters = codecs.getincrementaldecoder('utf-8')()
     text += letters.decode(file.read(CHUNK))
+    refuse_unknown(text)
     at = text.index('[', text.index('"inner"')) + 1
     top = dict(json.loads(text[:at] + ']}'), sizes=sizes)
     while True:
@@ -233,6 +264,7 @@ def parsed(file, root):
             if not more:
                 raise
             text, at = text[at:] + letters.decode(more), 0
+            refuse_unknown(text[-len(more) - FIELD:])
             continue
         top['inner'] += top_nodes(node, root)
         if at > CHUNK:
@@ -266,7 +298,7 @@ def run_alone(command, root, folder):
     check_ended(command, ran.stderr.decode('utf-8', 'replace').splitlines(), ran.returncode)
 
 
-def dumped(command, root, folder, read=parsed):
+def read_through(read, command, root, folder):
     folder.mkdir(parents=True, exist_ok=True)
     hits, why = None, None
     with tempfile.TemporaryFile(dir=folder) as errors, launched(command, folder) as words:
@@ -280,10 +312,6 @@ def dumped(command, root, folder, read=parsed):
         errors.seek(0)
         said = errors.read().decode('utf-8', 'replace').splitlines()
     check_ended(command, said, ran.returncode if not why else 0)
-    if isinstance(hits, dict):
-        hits['triple'] = command[command.index('-triple') + 1]
-    if hits and '-include-pch' in command:
-        hits['inner'] = hidden_enums(command, root, folder) + hits['inner']
     return hits if not why else die('%s. clang ended with %s. Its last lines:\n%s' % (
         why, status(ran.returncode), '\n'.join(said[-5:])))
 
@@ -300,9 +328,17 @@ def hidden_enums(command, root, folder):
                            folder / 'locks'):
         stored = read_tree(path, path.name)
         if stored is None:
-            stored = dumped(words, root, folder, enums_of)
+            stored = read_through(enums_of, words, root, folder)
             stored_at(path, stored)
     return stored
+
+
+def dumped(command, root, folder):
+    whole = read_through(parsed, command, root, folder)
+    whole['triple'] = command[command.index('-triple') + 1]
+    if '-include-pch' in command:
+        whole['inner'] = hidden_enums(command, root, folder) + whole['inner']
+    return whole
 
 
 def key_counted(flag, files, memo, zig=None):

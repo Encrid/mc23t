@@ -35,7 +35,7 @@ from pathlib import Path
 from building.project_parts import artifacts, is_kind
 from building.step_inputs import output_of, planned
 from core.settings import project_name
-from core.variables import NAME, expand, expanded, located
+from core.variables import NAME, expand, expanded, located, under
 from fetching.fetch import license_paths
 
 ENDED = r'(?![\w.-])'
@@ -86,12 +86,17 @@ def packed_in(config, view, values):
     return found
 
 
-def own_values(text, names, values):
-    def one(m):
-        value = values[m.group(1)] if m.group(1) in names else m.group()
-        value = value if isinstance(value, str) else json.dumps(value)
-        return own_values(value, names, values) if m.group(1) in names else value
-    return NAME.sub(one, text)
+def own_values(whole, names, values):
+    left, out = [(whole, 0, ())], []
+    while left:
+        text, at, above = left.pop()
+        found = next((m for m in NAME.finditer(text, at) if m.group(1) in names), None)
+        out.append(text[at:found.start() if found else len(text)])
+        if found:
+            value = values[found.group(1)]
+            left += [(text, found.end(), above), (value if isinstance(value, str) else json.dumps(value), 0,
+                                                  under(found.group(1), above))]
+    return ''.join(out)
 
 
 def setting_texts(config, artifact, kind, mine):

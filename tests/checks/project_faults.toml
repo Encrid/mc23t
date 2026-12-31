@@ -324,3 +324,36 @@ name = "an output with the name of a file of the tools"
 check = "build"
 files = { ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"obj\"\nkind = \"file\"\nsources = [\"readme.md\"]\n" }
 said = "the artifact obj makes obj, and the tools have an output with that name"
+
+[[row]]
+name = "a variable that holds itself"
+check = "build"
+files = { ".toolchain/config/more.toml" = """
+[variables]
+first_words = "a {second_words}"
+second_words = "{first_words} b"
+
+[[artifact]]
+name = "{name}_late"
+kind = "archive"
+sources = ["src/{folder}/{first_words}.c"]
+""" }
+said = "the variable {first_words} holds itself: {first_words} {second_words} {first_words}"
+
+[[row]]
+name = "2 archives of C++ that link each other"
+check = "build"
+files = { "src/{folder}/late.cpp" = "int late(int count)\n{\n\treturn count;\n}\n", ".toolchain/config/more.toml" = """
+[[artifact]]
+name = "{name}_one"
+kind = "archive.cxx"
+sources = ["src/{folder}/late.cpp"]
+archives = ["{out}/{name}_two.a"]
+
+[[artifact]]
+name = "{name}_two"
+kind = "archive.cxx"
+sources = ["src/{folder}/late.cpp"]
+archives = ["{out}/{name}_one.a"]
+""" }
+said = "the archives link each other in a circle: {name}_one {name}_two {name}_one"

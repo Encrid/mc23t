@@ -51,7 +51,7 @@ from core.locks import folder_held
 from core.own_writes import put_whole, text_written
 from core.report import die
 from core.tool_commands import compiler_env, run
-from core.variables import NAME, expand, expanded
+from core.variables import NAME, expand, expanded, flat_items
 from syntax.python.imports import reached_modules
 
 FEW = 100
@@ -89,26 +89,20 @@ def own_modules():
     return reached_modules((SOURCE / 'building' / 'build.py').as_posix(), SOURCE)
 
 
-def filled(text, values, seen=()):
-    for m in NAME.finditer(text):
-        value = values.get(m.group(1))
-        if value is None or m.group(1) in seen or isinstance(value, list) and m.group(2) is None:
-            return False
-        if not all(filled(str(one), values, seen + (m.group(1),)) for one in
-                   (value if isinstance(value, list) else [value])):
-            return False
+def filled(whole, values):
+    left = [(whole, ())]
+    while left:
+        text, seen = left.pop()
+        for name, between in (m.groups() for m in NAME.finditer(text)):
+            value = values.get(name)
+            if value is None or name in seen or isinstance(value, list) and between is None:
+                return False
+            left += [(str(one), (*seen, name)) for one in (value if isinstance(value, list) else [value])]
     return True
 
 
 def filled_items(items, values):
-    out = []
-    for item in items:
-        whole = NAME.fullmatch(item)
-        if whole and whole.group(2) is None and isinstance(values.get(whole.group(1)), list):
-            out += filled_items(values[whole.group(1)], values)
-        elif filled(item, values):
-            out.append(expand(item, values))
-    return out
+    return [expand(item, values) for item, _ in flat_items(items, values, ()) if filled(item, values)]
 
 
 def runtime_files(mine):

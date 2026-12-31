@@ -69,7 +69,8 @@ FAULTS = {
     'a build with --debug has the folder of the other one': (
         'core/variables.py', "('-debug' if args.debug else '')", "''", PLACES),
     'the second file of a table takes its place': (
-        'core/settings.py', '            merged(into[key], value, name, whence, at)\n', '            into[key] = value\n',
+        'core/settings.py', '            left += [(into[key], (*at, one), inner) for one, inner in reversed(value.items())]\n',
+        '            into[key] = value\n',
         DIVIDED),
     'the last value of a key counts': (
         'core/settings.py', "            die('%s states %s, and %s states it too' % (name, '.'.join(at), first))",

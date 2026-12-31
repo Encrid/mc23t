@@ -31,14 +31,18 @@ def loops_in(node):
 
 
 def questions(node):
-    node = uncast(node)
-    if node['kind'] == 'BinaryOperator' and node['op'] in ('&&', '||'):
-        return questions(node['inner'][0]) + questions(node['inner'][1])
-    if node['kind'] == 'UnaryOperator' and node['op'] == '!':
-        return questions(node['inner'][0])
-    if node['kind'] == 'BinaryOperator' and node['op'] in ('==', '!=') and uncast(node['inner'][1])['kind'] in NOTHING:
-        return questions(node['inner'][0])
-    return [node]
+    found, left = [], [node]
+    while left:
+        node = uncast(left.pop())
+        joins = node['kind'] == 'BinaryOperator' and node['op'] in ('&&', '||')
+        if joins or node['kind'] == 'UnaryOperator' and node['op'] == '!':
+            left += reversed(node['inner'][:2])
+        elif node['kind'] == 'BinaryOperator' and node['op'] in ('==', '!=') \
+                and uncast(node['inner'][1])['kind'] in NOTHING:
+            left.append(node['inner'][0])
+        else:
+            found.append(node)
+    return found
 
 
 def is_mark(node, loop, sets):
@@ -97,15 +101,17 @@ def single(loop, known):
             yield call, start.get('name') or start['to'][1]
 
 
-def staying(node, own=True):
-    inner, own = node['inner'], own and node['kind'] != 'SwitchStmt'
-    ends = [one['kind'] == 'ReturnStmt' or own and one['kind'] == 'BreakStmt' for one in inner]
-    if node['kind'] == 'ReturnStmt' or node['kind'] == 'CompoundStmt' and any(ends) and not any(
-            one['kind'] == 'ContinueStmt' for part in inner[:ends.index(True)] for one in walk(part)):
-        return
-    yield node
-    for one in inner:
-        yield from staying(one, own and one['kind'] not in LOOPS)
+def staying(loop):
+    left = [(loop, True)]
+    while left:
+        node, own = left.pop()
+        inner, own = node['inner'], own and node['kind'] != 'SwitchStmt'
+        ends = [one['kind'] == 'ReturnStmt' or own and one['kind'] == 'BreakStmt' for one in inner]
+        if node['kind'] == 'ReturnStmt' or node['kind'] == 'CompoundStmt' and any(ends) and not any(
+                one['kind'] == 'ContinueStmt' for part in inner[:ends.index(True)] for one in walk(part)):
+            continue
+        yield node
+        left += [(one, own and one['kind'] not in LOOPS) for one in reversed(inner)]
 
 
 def new_blocks(one, memory, takers):

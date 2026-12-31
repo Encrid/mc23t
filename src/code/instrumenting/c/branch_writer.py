@@ -9,7 +9,8 @@ the correct line.
 WRAPS    The probe of a condition stands around it.
 HITS     A run can come to a label from the code before it. So the probe of a
          label stands in a block that only a jump to the label enters. Then
-         `[[fallthrough]]` has no label behind it, and unsaid hides it.
+         `[[fallthrough]]` has no label behind it.
+FELL     This empty statement stands in its place, with the same lines.
 around   Texts that stand around a part of the code and measure nothing.
 inward   A macro can write a whole function. Each call of it is a function of
          its own, and __COUNTER__ tells them apart.
@@ -57,7 +58,8 @@ MAP = r'''#if !defined(__wasm__) && !defined(__cplusplus)
 }
 #endif
 '''
-WRAPS = {'condition': ('%(p)s((', '), %(n)d)'), 'unsaid': ('/* ', ' */')}
+WRAPS = {'condition': ('%(p)s((', '), %(n)d)')}
+FELL = '(void)0;'
 HITS = {'case': ' %shit_(%d); }', 'past': ' if (0) { default: %shit_(%d); break; }'}
 COUNTER = '_Pragma("clang diagnostic ignored \\"-Wc2y-extensions\\"")'
 
@@ -96,11 +98,13 @@ def probed_text(text, path, edits, prefix, part, forms, around=(), layer=NO_LAYE
             pieces.append(((shown, 3, 0), 'if (0) { '))
         pieces.append(((at, 2, 0), HITS.get(kind, ' %shit_(%d);') % (prefix, number)))
     inward(text, rows, pieces, edits, prefix)
-    pieces += [piece for edit in around for piece in wrapped(text, edit, prefix, 0, forms)]
+    pieces += [piece for edit in around if edit[0] != 'unsaid' for piece in wrapped(text, edit, prefix, 0, forms)]
+    fell = {begin: end for kind, begin, end, _ in around if kind == 'unsaid'}
+    pieces += [((begin, 1, 0), FELL + '\n' * text.count(b'\n', begin, end)) for begin, end in fell.items()]
     out, last = bytearray(), 0
     for (at, _, _), piece in sorted(pieces, key=lambda one: one[0]):
         out += text[last:at] + piece.encode()
-        last = at
+        last = fell.get(at, at)
     out += text[last:]
     values = {'p': prefix, 'start': part[0], 'bits': part[1], 'runtime': code_rewriter.RUNTIME}
     top, ends = forms.top % values, forms.map % values

@@ -63,25 +63,40 @@ def called_name(node):
     return (node.get('referencedDecl', {}).get('name') or node.get('name', 'a function')).lstrip('.->')
 
 
-def dropped(node, root, hidden=False):
+def unused_parts(node, root):
     kind, inner = node['kind'], children(node)
-    if gives_value(node):
-        return [(node, hidden)]
     if node.get('castKind') == CAST:
-        return [] if written_at(node, root)[0] else [one for part in inner for one in dropped(part, root, True)]
+        return [] if written_at(node, root)[0] else inner
     if kind == CHOICE:
-        inner = inner[1:]
-    elif kind == PAIR and node.get('opcode') in (',', '&&', '||'):
-        inner = inner[node['opcode'] != ',':]
-    elif kind == 'StmtExpr':
-        inner = children(inner[0])[-1:]
-    elif not (kind.endswith('CastExpr') or kind in WRAPS or node.get('opcode') == '__extension__'):
-        inner = []
-    return [one for part in inner for one in dropped(part, root, hidden)]
+        return inner[1:]
+    if kind == PAIR and node.get('opcode') in (',', '&&', '||'):
+        return inner[node['opcode'] != ',':]
+    if kind == 'StmtExpr':
+        return children(inner[0])[-1:]
+    return inner if kind.endswith('CastExpr') or kind in WRAPS or node.get('opcode') == '__extension__' else []
+
+
+def dropped(node, root):
+    left, found = [(node, False)], []
+    while left:
+        one, hidden = left.pop()
+        if gives_value(one):
+            found.append((one, hidden))
+        else:
+            hidden = hidden or one.get('castKind') == CAST
+            left += [(part, hidden) for part in reversed(unused_parts(one, root))]
+    return found
 
 
 def within(node):
-    return [node] if gives_value(node) else [call for one in children(node) for call in within(one)]
+    left, found = [node], []
+    while left:
+        one = left.pop()
+        if gives_value(one):
+            found.append(one)
+        else:
+            left += reversed(children(one))
+    return found
 
 
 def statements(node, last_is_value):
@@ -92,7 +107,8 @@ def statements(node, last_is_value):
     return found[:-1] if last_is_value and node['kind'] == 'CompoundStmt' else found
 
 
-def faults_in(node, root, found, value=False):
+def drops_of(node, root, value):
+    found = []
     ours = written_at(node, root)[0]
     for one in statements(node, value):
         for call, hidden in dropped(one, root):
@@ -103,12 +119,13 @@ def faults_in(node, root, found, value=False):
     if node.get('castKind') == CAST and written_at(node, root)[0]:
         path, at = written_at(node, root)
         found += [(path, at, "a cast to void drops the result of '%s'" % called_name(call)) for call in within(node)]
-    for one in children(node):
-        faults_in(one, root, found, node['kind'] == 'StmtExpr')
+    return found
 
 
 def dropped_in(root, _, tree):
-    found = []
-    for node in children(tree):
-        faults_in(node, root, found)
-    return sorted(set(found))
+    left, found = [(node, False) for node in children(tree)], set()
+    while left:
+        node, value = left.pop()
+        found.update(drops_of(node, root, value))
+        left += [(one, node['kind'] == 'StmtExpr') for one in children(node)]
+    return sorted(found)

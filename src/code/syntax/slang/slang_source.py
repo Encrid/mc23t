@@ -136,23 +136,26 @@ def statement_part(src, begun, end, level):
     return part
 
 
-def parted(src, start=0, end=None, level=0):
-    code, at, begun = src.code, start, start
-    end = len(code) if end is None else end
-    while at < end:
-        if code[at] == ';':
-            if code[begun:at].strip():
-                yield statement_part(src, begun, at, level)
-            begun = at + 1
-        elif code[at] == '{':
-            close = closing(code, at)
-            if not ASSIGNS.search(outside_brackets(code[begun:at])):
-                part = named_part(src, Part(first_of(code, begun, at), at, close, level), at)
-                yield part
-                if part.kind in HOLDS:
-                    yield from parted(src, at + 1, close, level + (part.kind != 'namespace'))
-                begun = close + 1
-            at = close
-        at += 1
-    if code[begun:end].strip():
-        yield Part(first_of(code, begun, end), None, end, level)
+def parted(src):
+    code, left = src.code, [(0, len(src.code), 0, 0)]
+    while left:
+        at, end, level, begun = left.pop()
+        while at < end:
+            if code[at] == ';':
+                if code[begun:at].strip():
+                    yield statement_part(src, begun, at, level)
+                begun = at + 1
+            elif code[at] == '{':
+                close = closing(code, at)
+                if not ASSIGNS.search(outside_brackets(code[begun:at])):
+                    part = named_part(src, Part(first_of(code, begun, at), at, close, level), at)
+                    yield part
+                    begun = close + 1
+                    if part.kind in HOLDS:
+                        left.append((begun, end, level, begun))
+                        at, end, level, begun = at + 1, close, level + (part.kind != 'namespace'), at + 1
+                        continue
+                at = close
+            at += 1
+        if code[begun:end].strip():
+            yield Part(first_of(code, begun, end), None, end, level)

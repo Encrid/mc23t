@@ -49,6 +49,7 @@ ALONE = re.compile(r'-emit-.*|-sys-header-deps|-M[PGV]|-W.*|-fdelayed-template-p
                    r'|-object-file-name=.*|-coverage-.*|-building-pch-with-obj|-f(debug|coverage)-compilation-dir=.*')
 FOLDERS = ('-I', '-isystem', '-iquote', '-idirafter', '-internal-isystem', '-internal-externc-isystem', '-isysroot',
            '-iframework', '-F', '-resource-dir')
+CACHES = 'ccache', 'sccache'
 MACHINES = {'x64': 'x86_64', 'x86': 'i686', 'arm64': 'aarch64'}
 INNER = r'\\+(?!["\\])|(?:\\\\)*\\"|(?:\\\\)+(?=")'
 APART = re.compile(r'(?:[^\s"\\]|%s|"(?:[^"\\]|%s)*")+' % (INNER, INNER))
@@ -79,9 +80,10 @@ def words_of(entry):
 
 def driver(zig, words):
     path = Path(words[0].replace('\\', '/'))
+    while path.name.lower().removesuffix('.exe') in CACHES:
+        words = words[1:]
+        path = Path(words[0].replace('\\', '/'))
     name = path.name.lower().removesuffix('.exe')
-    if name in ('ccache', 'sccache'):
-        return driver(zig, words[1:])
     if name == 'zig':
         return [zig, *words[1:]]
     if name in ('cl', 'clang-cl'):

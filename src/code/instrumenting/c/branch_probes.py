@@ -12,13 +12,18 @@ constant     A file with a condition in a part that never runs.
 placed_in    A label gets a block of its own around its probe. That is no
              statement alone, so the label must stand in a block.
 is_named     The build finds each name of an enumeration that has no label. So
-             such a switch has no way past its labels.
+             such a switch has no way past its labels. A type that the tree
+             does not show as an enumeration has one, also if it is unknown.
+falling      Each `[[fallthrough]]` since the last label. It goes only if the
+             next label gets a probe. A macro that writes more than this word
+             cannot lose it, so the label gets no probe then, and has a line.
 is_logical   The parts of && and || count, and not the whole.
 """
+import functools
 import re
 
 from instrumenting.c import fault_switches
-from syntax.c.syntax_tree import is_macro, project_path
+from syntax.c.syntax_tree import VALUES, children, is_macro, project_path
 
 DECIDED = {'IfStmt': 0, 'WhileStmt': 0, 'DoStmt': 1, 'ConditionalOperator': 0, 'ForStmt': 2}
 LOGICAL = ('&&', '||')
@@ -51,7 +56,7 @@ def stripped(node):
 
 
 LABELS = ('CaseStmt', 'DefaultStmt', 'LabelStmt')
-NUMBER = re.compile(r'\b(?:unsigned|int|char|short|long|bool|_Bool|_BitInt|wchar_t|char(?:8|16|32)_t|dependent)\b')
+ENUM, LAST = re.compile(r'\benum\b'), re.compile(r'\w+$')
 
 
 def is_reference(kind):
@@ -77,6 +82,15 @@ def own_labels(node):
         waiting += [part for part in one.get('inner', [])
                     if isinstance(part, dict) and part.get('kind') != 'SwitchStmt']
     return found
+
+
+def names_of_enums(top):
+    found, waiting = set(), [top]
+    while waiting:
+        one = waiting.pop()
+        found |= {one.get('name')} if one.get('kind') in ('EnumDecl', VALUES) else set()
+        waiting += children(one)
+    return found - {None}
 
 
 def child(raw, index):
@@ -116,6 +130,16 @@ class Probing:
         self.decided = {}
         self.written = 0
         self.placed_in = set()
+        self.falling = []
+        self.top = {}
+
+    def start(self, top):
+        self.top = top
+        self.walk(top)
+
+    @functools.cached_property
+    def enums(self):
+        return names_of_enums(self.top)
 
     def spelled(self, node):
         loc = node.get('range', {}).get('begin')
@@ -160,7 +184,7 @@ class Probing:
         elif inside and kind == 'SwitchStmt':
             self.past(node, raw)
         elif inside and kind == 'AttributedStmt' and any(one.get('kind') == 'FallThroughAttr' for one in raw):
-            self.unsaid(node, depth)
+            self.falling.append((node, depth))
         elif kind == 'CompoundStmt':
             self.placed_in |= {one.get('id') for part in raw for one in labels_from(part)}
         for at, one in enumerate(raw):
@@ -184,7 +208,7 @@ class Probing:
             return
         named = byte_of(node.get('loc'), False, self.root)[0]
         self.add(path, ('function', at), ('function', at + 1, named if isinstance(named, int) else at))
-        self.parents, self.calls = parents_of(body)
+        self.parents, self.calls, self.falling = *parents_of(body), []
         self.walk(body, True, depth + 1)
 
     def inward(self, begin):
@@ -200,32 +224,40 @@ class Probing:
         return True
 
     def label(self, node, raw):
-        shown, path = byte_of(node.get('range', {}).get('begin'), False, self.root)
+        falling, self.falling = self.falling, []
+        begin = node.get('range', {}).get('begin')
+        shown, path = byte_of(begin, False, self.root)
         if node['kind'] == 'CaseStmt':
             first = child(raw, 0) or {}
             at, path = byte_of(first.get('range', {}).get('end'), True, self.root)
+            at = self.called(path, at) if is_macro(first['range']['end']) and isinstance(at, int) and path else at
         else:
             at = shown + len('default') if isinstance(shown, int) else shown
-        if 'macro' in (at, shown):
-            self.skip(node.get('range', {}).get('begin'), 'case')
+        if is_macro(begin) or 'macro' in (at, shown):
+            self.skip(begin, 'case')
         elif node.get('id') not in self.placed_in:
-            self.skip(node.get('range', {}).get('begin'), 'alone')
+            self.skip(begin, 'alone')
+        elif any(self.partial(one) for one, _ in falling):
+            self.skip(begin, 'joined')
         elif isinstance(at, int) and isinstance(shown, int) and path:
+            for one, depth in falling:
+                self.unsaid(one, depth)
             self.add(path, ('case', at), ('case', at, shown))
             self.cuts.keep(path, ('case', at))
 
     def is_named(self, node):
         kind = node.get('type', {})
-        return NUMBER.search(kind.get('desugaredQualType', kind.get('qualType', ''))) is None
+        text = kind.get('desugaredQualType', kind.get('qualType', ''))
+        return bool(ENUM.search(text) or self.enums & {*LAST.findall(text)})
 
     def past(self, node, raw):
         body, asked = raw[-1], stripped(raw[-2])
-        at, path = byte_of(body.get('range', {}).get('begin'), False, self.root)
-        shown = byte_of(node.get('range', {}).get('begin'), False, self.root)[0]
+        block, begin = (one.get('range', {}).get('begin') for one in (body, node))
+        (at, path), (shown, _) = (byte_of(one, False, self.root) for one in (block, begin))
         if body.get('kind') != 'CompoundStmt' or self.is_named(asked) or 'DefaultStmt' in own_labels(body):
             return
-        if 'macro' in (at, shown):
-            self.skip(node.get('range', {}).get('begin'), 'switch')
+        if is_macro(block) or 'macro' in (at, shown):
+            self.skip(begin, 'switch')
         elif isinstance(at, int) and isinstance(shown, int) and path:
             self.add(path, ('past', at), ('past', at + 1, shown))
             self.cuts.keep(path, ('past', at))
@@ -234,6 +266,7 @@ class Probing:
         begin, path = self.edge(node.get('range', {}).get('begin'), False)
         end, last = self.edge(node.get('range', {}).get('end'), True)
         if isinstance(begin, int) and isinstance(end, int) and path and path == last:
+            end = self.called(path, end) if is_macro(node['range']['end']) else end
             self.add_around(path, 'unsaid', begin, end, depth)
 
     def add_around(self, path, kind, begin, end, depth):
@@ -299,5 +332,5 @@ class Probing:
 
 def walked(root, path, found, cut_files=()):
     probing = Probing(root, cut_files)
-    probing.walk(found)
+    probing.start(found)
     return probing

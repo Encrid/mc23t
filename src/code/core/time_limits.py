@@ -8,7 +8,8 @@ no free memory. A new thread can end before it tells that it runs, and Python
 then waits for it with no end. Thus the start of each thread has a limit too.
 
 START       Seconds. [test] thread_start replaces it.
-limited     The limit of a command. Its stop ends the command.
+limited     The limit of a command. Its stop ends the command, or it gives
+            AGAIN, and the whole time begins again.
 starting    The limit of the start of a thread. After it, the run ends.
 over        Ends each program of a case, then the process, without the
             end of Python: the thread that hangs cannot end. The system frees
@@ -24,11 +25,17 @@ import time
 from core.process_groups import end_all
 
 START = 60
+AGAIN = 'again'
 
 
 class Limit:
     def __init__(self, seconds, stop):
-        self.end, self.stop = time.monotonic() + seconds, stop
+        self.seconds, self.end, self.stop = seconds, time.monotonic() + seconds, stop
+
+    def again(self):
+        with WATCH.gate:
+            self.end = time.monotonic() + self.seconds
+            WATCH.gate.notify()
 
     def cancel(self):
         with WATCH.gate:
@@ -55,8 +62,9 @@ class Watcher:
         try:
             while True:
                 limit = self.late()
-                if limit:
-                    limit.stop()
+                if limit and limit.stop() is AGAIN:
+                    limit.again()
+                elif limit:
                     limit.cancel()
         except BaseException as error:
             self.over('the thread of the time limits stopped: %s: %s' % (type(error).__name__, error))

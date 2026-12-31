@@ -46,20 +46,23 @@ def is_instance(node):
     return any(one.get('kind') == 'TemplateArgument' for one in parts_in(node))
 
 
-def flattened(nodes, spaces=()):
-    for node in nodes:
+def flattened(nodes):
+    left = [((), node) for node in reversed(nodes)]
+    while left:
+        spaces, node = left.pop()
         kind, name = node.get('kind'), node.get('name', '')
+        inner = (*spaces, name) if name else spaces
         if kind in SPACES:
             yield spaces, {key: node.get(key, '') for key in ('kind', 'id', 'name')}
-            yield from flattened(parts_in(node), (*spaces, name) if name else spaces)
+            left += [(inner, one) for one in reversed(parts_in(node))]
         elif kind in TEMPLATES:
             yield from ((spaces, one) for one in parts_in(node) if one.get('kind') in FUNCTIONS + RECORDS
                         and is_instance(one))
         elif not node.get('isImplicit'):
             yield spaces, node
             if kind in RECORDS and name:
-                yield from flattened([one for one in parts_in(node) if one.get('kind') in RECORDS + METHODS
-                                   and one.get('name')], (*spaces, name))
+                left += [(inner, one) for one in reversed(parts_in(node)) if one.get('kind') in RECORDS + METHODS
+                         and one.get('name')]
 
 
 class Names:
@@ -117,7 +120,7 @@ def as_set(node):
         if one.get('referencedDecl', {}).get('name') == 'operator=' and len(node['inner']) == 3 else node
 
 
-def in_forms_of_c(node, spaces, names):
+def in_form_of_c(node, spaces, names):
     kind = node.get('kind')
     node = as_loop(node) if kind == 'CXXForRangeStmt' else as_set(node) if kind == 'CXXOperatorCallExpr' else dict(node)
     copied = kind == 'CXXConstructExpr' and len(parts_in(node)) == 1
@@ -128,9 +131,19 @@ def in_forms_of_c(node, spaces, names):
         one = node['referencedDecl']
         node['referencedDecl'] = dict(one, kind=ALIKE.get(one.get('kind'), one.get('kind')),
                                       name=names.given.get(one.get('id'), one.get('name')))
-    node['inner'] = [in_forms_of_c(one, spaces, names) if one else one for one in parts_in(node)
+    node['inner'] = [one for one in parts_in(node)
                      if one.get('kind') not in METHODS and not (one.get('kind') in RECORDS and one.get('name'))]
     return node
+
+
+def in_forms_of_c(node, spaces, names):
+    whole = [node]
+    left = [whole]
+    while left:
+        rows = left.pop()
+        rows[:] = [in_form_of_c(one, spaces, names) if one else one for one in rows]
+        left += [one['inner'] for one in rows if one]
+    return whole[0]
 
 
 def as_c(tree):

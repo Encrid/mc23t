@@ -8,9 +8,14 @@ It reads the syntax trees of clang, since a call through 3 files shows in no
 text.
 
 JUMPS       A C library can give setjmp another name, for example _setjmpex.
-key_of      2 files can each have a static function with 1 name, so the file
-            is a part of its key. 2 trees can take different branches of 1
-            function, so it has the calls of both.
+Given       held has the functions whose address stands in each place, in all
+            trees together. A parameter gets those of each call.
+graph_of    2 trees can take different branches of 1 function, so it has the
+            calls of both. A library calls each function that it gets, so such
+            a call counts for the function that gives the address. untold has
+            the calls whose functions nothing tells.
+name_untold No fault, since a program can get a function from a library. The
+            line says that the graph does not follow the call.
 """
 from pathlib import Path
 
@@ -19,6 +24,7 @@ from building.c.code_trees import code_of
 from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
 from core.report import report
+from syntax.c.called_names import UNKNOWN, key_of
 
 READS = ((CODE,), ('c',))
 JUMPS = ('setjmp', 'longjmp', '_setjmp', '_longjmp', 'sigsetjmp', 'siglongjmp', '__sigsetjmp', '__builtin_setjmp',
@@ -26,53 +32,82 @@ JUMPS = ('setjmp', 'longjmp', '_setjmp', '_longjmp', 'sigsetjmp', 'siglongjmp', 
          '__intrinsic_setjmpex')
 
 
-def key_of(path, name, static):
-    return '%s:%s' % (path, name) if static else name
+class Given:
+    def __init__(self, parts):
+        self.nodes = {key_of(*row[:3]) for part in parts for row in part['functions']}
+        self.rows = [row for part in parts for row in part['flows']]
+        self.passes = [row for part in parts for row in part['passes']]
+        self.held, more = {}, True
+        while more:
+            more = any([self.into(place, values) for place, values in self.rows]
+                       + [self.into('p:%s:%d' % (key, at), values) for called, at, values, _, _ in self.passes
+                          for key in self.functions(called) & self.nodes])
+
+    def into(self, place, values):
+        held = self.held.setdefault(place, set())
+        before = len(held)
+        held |= self.functions(values)
+        return len(held) > before
+
+    def functions(self, values):
+        levels, keys = [values], {}
+        for level in levels:
+            levels += [one[1] for one in level if isinstance(one, list)]
+        for level in reversed(levels):
+            keys[id(level)] = self.functions_in(level, keys)
+        return keys[id(values)]
+
+    def functions_in(self, values, inner):
+        found = set()
+        for one in values:
+            if isinstance(one, list):
+                keys = inner[id(one[1])]
+                found |= {UNKNOWN} if keys - self.nodes else set()
+                for key in keys & self.nodes:
+                    found |= self.held.get('r:' + key, set())
+            else:
+                found |= {one[2:]} if one.startswith('f:') else {one} if one == UNKNOWN else self.held.get(one, set())
+        return found
 
 
-def graph_of(files):
-    nodes, statics = {}, set()
-    for functions in files:
-        for path, name, static, at, calls in functions:
-            known = nodes.setdefault(key_of(path, name, static), (path, name, at, {}))
-            known[3].update(dict.fromkeys(map(tuple, calls)))
-            if static:
-                statics.add((path, name))
-    edges = {key: [(key_of(path, callee, (path, callee) in statics), callee, at) for callee, at in calls]
-             for key, (path, name, _, calls) in nodes.items()}
-    return nodes, edges
+def graph_of(parts):
+    given, nodes, untold = Given(parts), {}, set()
+    for path, name, static, at, calls, through in (row for part in parts for row in part['functions']):
+        key = key_of(path, name, static)
+        known = nodes.setdefault(key, (path, name, at, {}))
+        known[3].update(dict.fromkeys(map(tuple, calls)))
+        for place, values in through:
+            found = given.functions(values)
+            untold |= {(path, place, name)} if not found or UNKNOWN in found else set()
+            known[3].update(dict.fromkeys((one, one.rpartition(':')[2], place) for one in found - {UNKNOWN}))
+    for called, _, values, caller, at in given.passes:
+        if caller in nodes and given.functions(called) - given.nodes:
+            nodes[caller][3].update(dict.fromkeys((one, one.rpartition(':')[2], at)
+                                                  for one in given.functions(values) - {UNKNOWN}))
+    return nodes, {key: list(row[3]) for key, row in nodes.items()}, untold
 
 
 def cycles(nodes, edges):
-    index, low, stack, held, found, counter = {}, {}, [], set(), [], [0]
-
-    def visit(key):
-        index[key] = low[key] = counter[0]
-        counter[0] += 1
-        stack.append(key)
-        held.add(key)
-        for callee, _, _ in edges[key]:
-            if callee not in nodes:
+    index, low, stack, found = {}, {}, [], []
+    for first in sorted(nodes):
+        waiting = [] if first in index else [(first, None)]
+        while waiting:
+            key, left = waiting.pop()
+            if left is None:
+                index[key] = low[key] = len(index)
+                stack.append(key)
+                left = iter([callee for callee, _, _ in edges[key] if callee in nodes])
+            callee = next((one for one in left if one not in index), None)
+            if callee is not None:
+                waiting += [(key, left), (callee, None)]
                 continue
-            if callee not in index:
-                visit(callee)
-                low[key] = min(low[key], low[callee])
-            elif callee in held:
-                low[key] = min(low[key], index[callee])
-        if low[key] == index[key]:
-            group = []
-            while True:
-                one = stack.pop()
-                held.discard(one)
-                group.append(one)
-                if one == key:
-                    break
-            if len(group) > 1 or any(callee == key for callee, _, _ in edges[key]):
-                found.append(sorted(group))
-
-    for key in sorted(nodes):
-        if key not in index:
-            visit(key)
+            held = set(stack)
+            low[key] = min([low[key]] + [low[one] for one, _, _ in edges[key] if one in held])
+            if low[key] == index[key]:
+                group = stack[stack.index(key):]
+                del stack[stack.index(key):]
+                if len(group) > 1 or any(one == key for one, _, _ in edges[key]):
+                    found.append(sorted(group))
     return found
 
 
@@ -97,6 +132,15 @@ def faults(root, nodes, edges):
     return sorted(set(found))
 
 
+def name_untold(root, untold):
+    texts = {}
+    for path, line, name in sorted((path, line_of(root, path, at, texts), name) for path, at, name in untold):
+        print("%s:%d: '%s' calls a function that no code of the project gives. Look if it can call '%s' again"
+              % (path, line, name, name))
+    if untold:
+        print('calls that the graph does not follow: %d' % len(untold))
+
+
 def main():
     args = arguments()
     if not taken(args.root, *READS):
@@ -104,5 +148,6 @@ def main():
     config, values = ready(args)
     root = Path(values['root'])
     code = code_of(args, config, values, 'calls', ('c',))
-    nodes, edges = graph_of(code.found['c'])
+    nodes, edges, untold = graph_of(code.found['c'])
+    name_untold(root, untold)
     report(['%s:%d: %s %s' % fault[:4] for fault in faults(root, nodes, edges)] + code.said(), len(code.seen))

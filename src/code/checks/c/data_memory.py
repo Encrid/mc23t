@@ -52,10 +52,10 @@ def by_row(memory, one, call):
 
 def ends_of(memory):
     for one, call, ends in Owners(memory).ends():
-        for end, other, at in ends:
+        for end, other, at, _ in ends:
             if end in TEXTS:
                 yield other, at, TEXTS[end] % other.said
-        if any(end == GROWN for end, _, _ in ends) and by_row(memory, one, call):
+        if any(end == GROWN for end, *_ in ends) and by_row(memory, one, call):
             yield one, call['at'], "'%s' grows a table by a number of rows: give it 1.5 times its size" % one.said
 
 

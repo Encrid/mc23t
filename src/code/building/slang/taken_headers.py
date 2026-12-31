@@ -45,12 +45,19 @@ def import_refusal(root, folder, words, headers):
 
 
 def refusals(root, folder, words, headers):
-    said = import_refusal(root, folder, words, headers)
-    if not said or len(headers) == 1:
-        return {headers[0]: said} if said else {}
-    half = len(headers) // 2
-    found = {**refusals(root, folder, words, headers[:half]), **refusals(root, folder, words, headers[half:])}
-    return found or die('slangc refuses the headers %s, but no part of them alone:\n%s' % (' '.join(headers), said))
+    left, found, refused = [headers], {}, []
+    while left:
+        part = left.pop()
+        said, half = import_refusal(root, folder, words, part), len(part) // 2
+        if said and half:
+            refused.append((part, said))
+            left += [part[half:], part[:half]]
+        elif said:
+            found[part[0]] = said
+    for part, said in reversed(refused):
+        if found.keys().isdisjoint(part):
+            die('slangc refuses the headers %s, but no part of them alone:\n%s' % (' '.join(part), said))
+    return found
 
 
 def not_alone(root, reads):

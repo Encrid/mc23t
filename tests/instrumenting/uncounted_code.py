@@ -5,7 +5,8 @@
 with nothing counted.
 
 The rule adds 1 part that no run can count to a program, whose own branches all
-run. The run must then name the file, and the line if the part has one.
+run. The run must then name the file, and the line if the part has one. The
+cases must do the same as before.
 
 PARTS   uncounted_code.toml. Each `odd` part has its language, the command, the
         file, its text and the words that the run must say. A part with no file
@@ -38,8 +39,20 @@ FAULTS = {
         'instrumenting/cxx/branch_probes.py', "self.refuse(node, 'consteval')", 'pass',
         UNNAMED + ' "if consteval no run reaches the part for the compiler"'),
     'a label that stands in no block gets a probe': (
-        'instrumenting/c/branch_probes.py', "self.skip(node.get('range', {}).get('begin'), 'alone')", 'pass',
+        'instrumenting/c/branch_probes.py', "self.skip(begin, 'alone')", 'pass',
         UNNAMED + ' "this label stands in no block, so a probe cannot tell if a case reaches it"'),
+    'a macro that writes more than a fallthrough loses all of it': (
+        'instrumenting/c/branch_probes.py', 'any(self.partial(one) for one, _ in falling)', 'False',
+        UNNAMED + ' "the code before this label falls into it from a macro that writes more write [[fallthrough]] '
+                  'outside of it"'),
+    'a fallthrough goes although its label has no probe': (
+        'instrumenting/c/branch_probes.py', "            self.skip(begin, 'case')",
+        "            self.skip(begin, 'case')\n            for one, depth in falling:\n"
+        "                self.unsaid(one, depth)",
+        UNNAMED + ' "this case is in a macro, and is not measured"'),
+    'a label that a macro writes gets a probe behind the macro': (
+        'instrumenting/c/branch_probes.py', "is_macro(begin) or 'macro' in (at, shown)", "'macro' in (at, shown)",
+        UNNAMED + ' "this case is in a macro, and is not measured"'),
     'a source that names no call hides the header that does': (
         'syntax/c/possible_names.py', 'for path in files if path != source)', 'for path in files if False)',
         UNNAMED + ' "malloc"'),
@@ -146,7 +159,7 @@ def holds(draw, world):
         files = base(part)
         sources = [path for path in files if path.endswith(('.c', '.cpp', '.cs', '.slang'))]
         said = world.run(world.folder('odd%d' % at, project_of(draw, part, files, sources)), 'test', part['command'])
-        good = said.status and named(said, part, part.get('file'))
+        good = said.status and named(said, part, part.get('file')) and 'not as written' not in said.text
         answers.append((part, '' if good else '%s: of %s in %s: %d %s' % (
             claim_of(part), part['language'], part.get('file'), said.status, said.text[-2000:])))
     wrong = [text for _, text in answers if text]

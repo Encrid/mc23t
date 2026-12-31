@@ -89,18 +89,30 @@ def linked_with(config, values, artifact, mine, output_of):
             if full(Path(values['root']) / output_of(config, values, row)[1]) in links]
 
 
-def library_forms(config, values, artifact, mine, output_of):
+def own_form(values, artifact, mine):
     sources = [path for one in expanded(artifact['sources'], mine)
                for path in ([one] if Path(one).is_absolute() else files(Path(values['root']), [one]))]
     folders = expanded(artifact.get('include', []), mine)
     typeless = [mine['name']] if '-fno-rtti' in expanded(artifact.get('flags', []), mine) else []
     if artifact['kind'].endswith(FORM) and uses_library(values, sources, folders):
-        return {'cxx_alone': [], 'cxx_linked': ['-lc++'], 'typeless': typeless}
-    found = [library_forms(config, values, row, output_of(config, values, row)[0], output_of)
-             for row in linked_with(config, values, artifact, mine, output_of)]
-    if any(found):
-        return {'cxx_linked': ['-lc++'], 'typeless': [name for one in found for name in one.get('typeless', [])]}
+        return {'cxx_linked': ['-lc++'], 'typeless': typeless}
     return {}
+
+
+def library_forms(config, values, artifact, mine, output_of):
+    own, left, found = own_form(values, artifact, mine), [(artifact, mine, (artifact['name'],))], []
+    if own:
+        return {'cxx_alone': [], **own}
+    while left:
+        *user, above = left.pop()
+        for row in linked_with(config, values, *user, output_of):
+            if row['name'] in above:
+                die('the archives link each other in a circle: %s' % ' '.join((*above, row['name'])))
+            its = output_of(config, values, row)[0]
+            form = own_form(values, row, its)
+            found += [form] if form else []
+            left += [] if form else [(row, its, (*above, row['name']))]
+    return {'cxx_linked': ['-lc++'], 'typeless': [name for one in found for name in one['typeless']]} if found else {}
 
 
 def check_information(mine):

@@ -77,8 +77,7 @@ MAP = '#ifndef __wasm__\n' + QUIET + r'''#include "%(runtime)s/branches.h"
 #endif
 '''
 WRAPS = {'condition': ('%(p)s(static_cast<bool>(', '), %(n)d)'), 'items': ('%(p)sitems_(', ', %(n)d)'),
-         'selected': ('(void)(', '); %(t)s'), 'runtime': ('constexpr /*', '*/'),
-         'unsaid': ('/* ', ' */')}
+         'selected': ('(void)(', '); %(t)s'), 'runtime': ('constexpr /*', '*/')}
 CONDITION = re.compile(rb'\b(?:if(?:\s+constexpr)?|while|for|switch)\s*\(|&&|\|\||\?')
 FORMS = Forms('cxx', ('.h', '.hpp'), 'c23b_x%d_', calls_in_cxx.OWN, calls_in_cxx.ASKED, branch_probes.walked,
               calls_in_cxx.calls_found, calls_in_cxx.worded, TOP, MAP, WRAPS, CONDITION)

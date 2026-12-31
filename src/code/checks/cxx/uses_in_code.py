@@ -55,12 +55,15 @@ def check_template_arguments(src, facts):
             src.say('A4', src.line_of(m.start()), "'%s' with no template arguments" % m.group(1))
 
 
+def inside_of(text):
+    return text[1:closing(text, 0)].strip() if text.startswith('{') else ''
+
+
 def items_named(text, dimensions):
-    text = text.strip()
-    inside = text[1:closing(text, 0)].strip() if text.startswith('{') else ''
-    if not dimensions:
-        return not text.startswith('{') or not inside or inside.startswith('.')
-    return all(items_named(piece, dimensions - 1) for piece in split_top(inside, ',') if piece.strip())
+    inside = [inside_of(text.strip())]
+    for _ in range(dimensions):
+        inside = [inside_of(piece.strip()) for one in inside for piece in split_top(one, ',') if piece.strip()]
+    return all(not one or one.startswith('.') for one in inside)
 
 
 def check_values(src, facts):

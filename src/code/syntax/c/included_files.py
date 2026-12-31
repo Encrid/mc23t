@@ -25,7 +25,10 @@ read_files      The scanned files, without those that are only embedded.
 system_names    Each name in the headers of zig. A -D of such a name stays in
                 the key, because the scan does not read these headers.
 names_kept      The first scan reads 127 MB in about 4 seconds, so the names
-                stay in a file beside the headers.
+                stay in a file beside the headers. A zig of a person gets no
+                file of ours.
+VERSIONS        Projects with different versions of the tools share the store.
+                So this many of the newest files stay.
 SYSTEM_READ     The names to keep when the compiler is not zig.
 OWN             The sha256 of this file. A change of the scan makes each kept
                 result old.
@@ -34,13 +37,12 @@ import contextlib
 import hashlib
 import os
 import re
-import tempfile
 import threading
 from pathlib import Path
 
-from core.files import read_whole
+from core.files import only_newest, read_whole, write_whole
 from core.languages import LANGUAGES, language_module, language_named
-from core.own_writes import cleared, put_whole
+from core.own_writes import is_own
 
 INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include(?:_next)?\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
 EMBED = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*embed\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
@@ -58,6 +60,7 @@ PRECOMPILED = ('-include-pch', '-include-pth')
 FOLDERS = ('-isystem', '-iquote', '-idirafter')
 VALUED = ('-I', '-D', '-U') + FORCED + FORCED_LONG + FOLDERS + ('--embed-dir',)
 SYSTEM_READ = ('NDEBUG',)
+VERSIONS = 4
 OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
 NAMES = {}
 NAMED = threading.Lock()
@@ -276,7 +279,7 @@ def system_names(zig):
 
 
 def names_kept(lib):
-    kept = lib.parent / ('mc23t-names-%s.txt' % OWN.hex()[:16])
+    kept = lib.parent / ('names-%s.txt' % OWN.hex()[:16])
     if kept.is_file():
         with contextlib.suppress(OSError):
             return read_whole(kept)
@@ -287,21 +290,11 @@ def names_kept(lib):
             if path.is_file():
                 words.update(WORD.findall(path.read_bytes()))
     names = b'\n' + b'\n'.join(sorted(words)) + b'\n'
-    part = None
-    try:
-        with tempfile.NamedTemporaryFile('wb', dir=lib.parent, suffix='.part', delete=False) as out:
-            part = out.name
-            out.write(names)
-        put_whole(part, kept)
-    except OSError:
-        if part:
-            with contextlib.suppress(OSError):
-                cleared(part)
+    if not is_own(kept):
         return names
-    for old in lib.parent.glob('mc23t-names-*.txt'):
-        if old != kept:
-            with contextlib.suppress(OSError):
-                cleared(old)
+    with contextlib.suppress(OSError):
+        write_whole(kept, names.decode('ascii'))
+        only_newest(lib.parent.glob('*names-*.txt'), VERSIONS)
     return names
 
 

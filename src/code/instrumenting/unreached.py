@@ -46,9 +46,11 @@ def bits_of(probes, hits):
             for name, (start, bits) in found.items()}
 
 
-ALONE = 'this label stands in no block, so a probe cannot tell if a case reaches it'
-MACRO = 'is in a macro, and is not measured'
 SAYS = 'this file has a condition and no probe'
+ALONE = 'this label stands in no block, so a probe cannot tell if a case reaches it'
+JOINED = 'the code before this label falls into it from a macro that writes more: write [[fallthrough]] outside of it'
+MACRO = 'is in a macro, and is not measured'
+WORDS = {UNPROBED: SAYS, 'alone': ALONE, 'joined': JOINED}
 
 
 def unreached_of(probes, hits):
@@ -88,8 +90,7 @@ def report_branches(probes, gaps, hits, named=()):
     if cut:
         print('branches: branches left out, because the shipped build turns their cut off: %d' % cut)
     total = len(every)
-    gapped = [(name, row['line'], row['col'], SAYS if row['kind'] == UNPROBED
-               else ALONE if row['kind'] == 'alone' else 'this %s %s' % (row['kind'], MACRO))
+    gapped = [(name, row['line'], row['col'], WORDS.get(row['kind'], 'this %s %s' % (row['kind'], MACRO)))
               for name, rows in gaps.items() for row in rows
               if row['kind'] not in (DECIDES, ELSEWHERE)]
     for fault in sorted(unreached + gapped):

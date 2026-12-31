@@ -24,6 +24,7 @@ from core.report import die
 from instrumenting.c import branch_probes
 from instrumenting.c.branch_probes import DECIDED, LOGICAL, byte_of, child, parents_of
 from instrumenting.c.code_rewriter import placing
+from syntax.c.called_names import type_of
 
 MADE = 'TemplateInstantiationPattern'
 FUNCTIONS = ('FunctionDecl', 'CXXMethodDecl', 'CXXConstructorDecl', 'CXXDestructorDecl', 'CXXConversionDecl')
@@ -56,11 +57,6 @@ def kinds_in(node):
 
 def is_branch(node):
     return node.get('kind') in DECIDED or (node.get('kind') == 'BinaryOperator' and node.get('opcode') in LOGICAL)
-
-
-def type_of(node):
-    kind = node.get('type', {})
-    return kind.get('desugaredQualType', kind.get('qualType', ''))
 
 
 def is_vector(node):
@@ -232,7 +228,7 @@ def is_constant(node):
 
 def walked(root, path, found, cut_files=()):
     probing = Probing(root, cut_files)
-    probing.walk(found)
+    probing.start(found)
     if probing.refused:
         die('the run cannot measure these parts:\n%s' % '\n'.join(
             '%s:%d:%d: %s' % ((name,) + placing((root / name).read_bytes(), at) + (SAYS[why],))

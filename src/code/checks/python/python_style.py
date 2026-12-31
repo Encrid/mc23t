@@ -120,7 +120,11 @@ def names_of(tree):
 
 
 def scopes(table):
-    return [table] + [one for child in table.get_children() for one in scopes(child)]
+    found, left = [], [table]
+    while left:
+        found.append(left.pop())
+        left += found[-1].get_children()
+    return found
 
 
 def used_names(text, tree):

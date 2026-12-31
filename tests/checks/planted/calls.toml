@@ -1,0 +1,286 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["call_graph", "cxx_constructs"]
+words = true
+names = ["plant", "other"]
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/plant.c"]
+
+[[artifact]]
+name = "other_NN"
+kind = "program.cxx"
+sources = ["src/{folder}/other.cpp"]
+"""
+
+plants = [
+    ["C4 'plant_run' calls itself through plant_table", "    return count + 1;\n", "    return plant_table(count);\n", 16],
+    ["C4 'plant_run' calls itself through plant_twice", "    return count + 1;\n", "    return plant_twice(plant_help, count);\n", 16],
+    ["C4 'plant_run' calls itself through plant_box", "    return count + 1;\n", "    return plant_box(count);\n", 16],
+    ["C4 'plant_run' calls itself through plant_held", "    return count + 1;\n", "    return plant_held(count);\n", 16],
+    ["C4 'plant_run' calls itself through plant_list", "    return count + 1;\n", "    return plant_list(count);\n", 16],
+    ["C4 'plant_run' calls itself through plant_compare, plant_sorted", "    return count + 1;\n", "    return plant_sorted(plant_compare) + count;\n", 16],
+    ["C4 'plant_low' calls itself through plant_all", "    return count - 1;\n", "    return plant_all(count);\n", 31],
+    ["C4 'other_run' calls itself through other_table", "    return count + 2;\n", "    return other_table(count);\n", 30],
+    ["C4 'other_run' calls itself through other_twice", "    return count + 2;\n", "    return other_twice(other_help, count);\n", 30],
+    ["C4 'other_run' calls itself through other_held", "    return count + 2;\n", "    return other_held(count);\n", 30],
+    ["C4 'other_low' calls itself through other_all", "    return count - 2;\n", "    return other_all(count);\n", 16],
+    ["C4 'other_run' calls itself", "    return count + 2;\n", "    return other_made(count);\n", 30],
+    ["'plant_run' calls a function that no code of the project gives", "    return count + 1;\n", "@    return plant_given()(count);\n"],
+    ["'plant_run' calls a function that no code of the project gives", "    return count + 1;\n", "@    return ((plant_step_t)plant_place)(count);\n"],
+    ["'other_run' calls a function that no code of the project gives", "    return count + 2;\n", "@    return plant_given()(count);\n"],
+]
+
+[files]
+"plant.h" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#ifndef PLANT_H
+#define PLANT_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef int32_t (*plant_step_t)(int32_t count);
+typedef int32_t (*plant_compare_t)(const void *a, const void *b);
+
+extern void *plant_place;
+
+int32_t plant_all(int32_t count);
+int32_t plant_table(int32_t count);
+int32_t plant_twice(plant_step_t step, int32_t count);
+int32_t plant_box(int32_t count);
+int32_t plant_held(int32_t count);
+int32_t plant_list(int32_t count);
+int32_t plant_sorted(plant_compare_t compare);
+int32_t plant_compare(const void *a, const void *b);
+plant_step_t plant_given(void);
+
+static inline int32_t plant_low(int32_t count)
+{
+    return count - 1;
+}
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
+"""
+"plant.c" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#include "plant.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+void *plant_place;
+
+static int32_t plant_help(int32_t count);
+
+static int32_t plant_run(int32_t count)
+{
+    return count + 1;
+}
+
+static const struct {
+    const char *name;
+    plant_step_t run;
+} PLANT_TABLE[] = {{"run", plant_run}, {"help", plant_help}};
+
+typedef struct {
+    int32_t count;
+    union {
+        plant_step_t step;
+        void *place;
+    } to;
+} plant_box_t;
+
+static const plant_step_t PLANT_LIST[2] = {plant_run};
+
+static int32_t plant_help(int32_t count)
+{
+    return printf("%s", PLANT_TABLE[count > 1].name);
+}
+
+int32_t plant_table(int32_t count)
+{
+    return PLANT_TABLE[count > 1].run(count);
+}
+
+int32_t plant_twice(plant_step_t step, int32_t count)
+{
+    return step((*step)(count));
+}
+
+int32_t plant_box(int32_t count)
+{
+    plant_box_t box = {.count = count};
+
+    box.to.step = &plant_run;
+    return box.to.step(count);
+}
+
+static plant_step_t plant_pick(int32_t count)
+{
+    return count > 1 ? plant_run : NULL;
+}
+
+int32_t plant_held(int32_t count)
+{
+    plant_step_t held = plant_pick(count);
+
+    return held ? held(count) : 0;
+}
+
+int32_t plant_list(int32_t count)
+{
+    const plant_step_t *list = PLANT_LIST;
+
+    return list[0](count);
+}
+
+int32_t plant_compare(const void *a, const void *b)
+{
+    return plant_run(*(const int32_t *)a - *(const int32_t *)b);
+}
+
+int32_t plant_sorted(plant_compare_t compare)
+{
+    int32_t rows[2] = {2, 1};
+
+    qsort(rows, 2, sizeof(rows[0]), compare);
+    return rows[0];
+}
+
+int32_t plant_all(int32_t count)
+{
+    int32_t sum = plant_twice(plant_run, count) + plant_table(count) + plant_box(count) + plant_held(count);
+
+    return sum + plant_list(count) + plant_low(count) + plant_sorted(plant_compare);
+}
+
+int main(int count, char **words)
+{
+    return plant_all(count + words[0][0]) > 9;
+}
+"""
+"other.hpp" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#ifndef OTHER_HPP
+#define OTHER_HPP
+
+#include "plant.h"
+
+int32_t other_all(int32_t count);
+
+static constexpr bool OTHER_READY = true;
+
+static inline int32_t other_low(int32_t count)
+{
+    return count - 2;
+}
+
+#endif
+"""
+"other.cpp" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#include "other.hpp"
+
+struct other_command_t {
+    int32_t count;
+    plant_step_t run;
+};
+
+namespace other {
+
+static int32_t get_first(int32_t count)
+{
+    return count;
+}
+
+}
+
+static int32_t other_table(int32_t count);
+static int32_t other_twice(plant_step_t step, int32_t count);
+static int32_t other_held(int32_t count);
+static int32_t other_made(int32_t count);
+
+static int32_t other_help(int32_t count);
+
+static int32_t other_run(int32_t count)
+{
+    return count + 2;
+}
+
+static constexpr other_command_t OTHER_TABLE[] = {{.count = 1, .run = other_run}, {.count = 2, .run = other_help}};
+
+static int32_t other_help(int32_t count)
+{
+    return OTHER_TABLE[count > 1].count + other::get_first(count);
+}
+
+static int32_t other_table(int32_t count)
+{
+    return OTHER_TABLE[count > 1].run(count);
+}
+
+static int32_t other_twice(plant_step_t step, int32_t count)
+{
+    return step(step(count));
+}
+
+static int32_t other_held(int32_t count)
+{
+    plant_step_t held = count > 1 ? other_run : nullptr;
+
+    return held != nullptr ? held(count) : 0;
+}
+
+template <typename step_t>
+static int32_t other_kept(step_t count)
+{
+    return other_run(count);
+}
+
+static int32_t other_made(int32_t count)
+{
+    return other_kept(count) + plant_twice(other_run, count);
+}
+
+int32_t other_all(int32_t count)
+{
+    return other_table(count) + other_twice(other_run, count) + other_held(count) + other_low(count) + other_made(count);
+}
+
+int main(int count, char **words)
+{
+    return other_all(count + words[0][0]) > 9;
+}
+"""

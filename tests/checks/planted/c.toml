@@ -202,6 +202,8 @@ plants = [
     ["G3", "body", "    if (a > 1) {\n        take(1);\n@#ifdef READY_NN\n    } else {\n#endif\n        take(2);\n    }\n"],
     ["G3", "c", "static void cut_NN(void)\n{\n    take(1);\n@#ifdef __cplusplus\n}\n#endif\n"],
     ["G3", "body", "@#ifdef __cplusplus\n    take(1 +\n#else\n    take(2 +\n#endif\n        a);\n"],
+    ["G3", "h", "@    #ifdef __cplusplus\nextern \"C\" {\n    #endif\n"],
+    {name = "a linkage at the end of a text that somebody writes", changes = [["good.h", "\n#endif\n", "\n#endif\n\nextern \"C\" {"]], faults = []},
     {name = "a linkage behind a branch", changes = [["good.h", "    #include <stdint.h>\n", "    #include <stdint.h>\n\n    #ifdef __cplusplus\nextern \"C\" {\n    #endif\n"], ["good.h", "\n#endif", "\n    #ifdef __cplusplus\n}\n    #endif\n\n#endif"]], faults = []},
     ["H2", "    #define GOOD_H\n", "    #define OTHER_H\n", 1],
     {name = "a name that starts with return", changes = [["good.c", "    take(a);\n", "    return_value = a;\n    returned(a);\n"]], faults = []},

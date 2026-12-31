@@ -16,7 +16,7 @@ silenced        Spaces take the place of each comment and directive, and the
 macros          Only the text of each #define, without its name. It is code
                 too. words has it together with the code.
 LINKAGE         It only says how the linker names the functions inside. So it
-                is no block, and its brackets go away.
+                is no block, and its 2 brackets go away as a pair.
 one_branch      If a branch of #if leaves a bracket open, only the first branch
                 stays. Else each function after it would have wrong ends. whole
                 has all branches.
@@ -108,7 +108,8 @@ class Source:
         code = '\n'.join(lines)
         for m in LINKAGE.finditer(code):
             last = closing(code, m.end() - 1)
-            code = code[:m.start()] + same_length(m.group()) + code[m.end():last] + ' ' + code[last + 1:]
+            if code[last] == '}':
+                code = code[:m.start()] + same_length(m.group()) + code[m.end():last] + ' ' + code[last + 1:]
         self.whole = code
         return self.one_branch(code)
 

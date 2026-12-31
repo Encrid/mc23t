@@ -189,11 +189,25 @@ uint32_t other_row(const other_t *other, const plant_table_t *table)
     return table->rows[other_last.row].count;
 }
 
+static void other_clear(plant_row_t *first, uint32_t count)
+{
+    for (uint32_t at = 0; at < count; at++) {
+        first[at].count = 0;
+    }
+}
+
+static void other_start(plant_row_t *row)
+{
+    row->live = true;
+}
+
 int main(void)
 {
     plant_table_t table = plant_open(4);
     uint32_t sum = other_first(&table) + plant_sum(&table);
 
+    if (table.rows)
+        plant_each(&table, other_clear, other_start);
     plant_close(&table);
     return sum > 9;
 }

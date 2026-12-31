@@ -107,18 +107,30 @@ class Shader:
         return forms[words[1] if opcode == TYPE_INT and len(forms) > 1 else 0]
 
     def leaves_of(self, kind, path, offset, notes):
+        left, found = [(kind, path, offset, notes)], []
+        while left:
+            row = left.pop()
+            if self.types[row[0]][0] in (ARRAY, STRUCT):
+                left += reversed(self.members_of(*row))
+            else:
+                found += self.numbers_of(*row)
+        return found
+
+    def members_of(self, kind, path, offset, notes):
+        opcode, words = self.types[kind]
+        if opcode == ARRAY:
+            stride, count = self.notes[kind][ARRAY_STRIDE][0], self.constants[words[1]][1]
+            return [(words[0], path, offset + at * stride, notes) for at in range(count)]
+        return [(one, self.path_of(path, kind, at), offset + self.notes[kind, at][OFFSET][0], self.notes[kind, at])
+                for at, one in enumerate(words)]
+
+    def numbers_of(self, kind, path, offset, notes):
         opcode, words = self.types[kind]
         if opcode == VECTOR:
             form = self.form_of(words[0])
             return [Leaf(path, offset + at * struct.calcsize(form), form) for at in range(words[1])]
         if opcode == MATRIX:
             return self.matrix_leaves(words, path, offset, notes)
-        if opcode == ARRAY:
-            stride, count = self.notes[kind][ARRAY_STRIDE][0], self.constants[words[1]][1]
-            return [leaf for at in range(count) for leaf in self.leaves_of(words[0], path, offset + at * stride, notes)]
-        if opcode == STRUCT:
-            return [leaf for at, one in enumerate(words) for leaf in self.leaves_of(
-                one, self.path_of(path, kind, at), offset + self.notes[kind, at][OFFSET][0], self.notes[kind, at])]
         return [Leaf(path, offset, self.form_of(kind))]
 
     def path_of(self, path, kind, at):

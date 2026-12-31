@@ -31,13 +31,15 @@ def kept_places(config, args, build):
 
 
 def removed(folder, kept):
-    for path in sorted(folder.iterdir()):
-        if path in kept:
-            continue
-        if any(path in keep.parents for keep in kept) and not is_link(path):
-            removed(path, kept)
-        else:
-            cleared(path)
+    left = [folder]
+    while left:
+        for path in sorted(left.pop().iterdir()):
+            if path in kept:
+                continue
+            if any(path in keep.parents for keep in kept) and not is_link(path):
+                left.append(path)
+            else:
+                cleared(path)
 
 
 def main():

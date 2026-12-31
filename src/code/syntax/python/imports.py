@@ -14,12 +14,16 @@ import ast
 import functools
 from pathlib import Path
 
+PARTS = ast.stmt, ast.excepthandler, ast.match_case
+
 
 def all_statements(node):
-    for one in ast.iter_child_nodes(node):
-        if isinstance(one, (ast.stmt, ast.excepthandler, ast.match_case)):
+    left = [node]
+    while left:
+        one = left.pop()
+        if isinstance(one, PARTS):
             yield one
-            yield from all_statements(one)
+        left += reversed([inner for inner in ast.iter_child_nodes(one) if isinstance(inner, PARTS)])
 
 
 def imported_names(path):

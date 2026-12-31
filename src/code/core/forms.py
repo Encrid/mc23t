@@ -23,6 +23,7 @@ from core.report import die
 TEXT, WORDS, COUNT, SIZE = 'a text', 'a text or nothing', 'a count of 1 or more', 'a number above 0'
 NUMBER, YES, PATTERN, TABLE = 'a whole number', 'true or false', 'a regular expression', 'a table'
 VALUE, LARGEST = 'a text, a number or a list of texts', 1e300
+OR = ' or '
 TEXTS, LINES, NAMED = ('list', TEXT), ('list', WORDS), ('each', WORDS)
 CLAIMS = {'line': LINES, 'has': LINES, 'lacks': LINES, 'matches': ('list', PATTERN), 'matches_not': ('list', PATTERN),
           'order': LINES, 'refused': TEXTS, 'near': ('list', 'near claim'), 'output': TEXT}
@@ -114,41 +115,55 @@ PLAIN = {TEXT: lambda value: isinstance(value, str) and bool(value.strip()),
 
 
 def spoken(form):
-    if isinstance(form, dict):
-        return ' or '.join(map(spoken, form.values()))
-    if isinstance(form, tuple):
-        return '%s, each part %s' % ({'list': 'a list', 'each': TABLE}[form[0]], spoken(form[1]))
-    return form if form in PLAIN else TABLE
+    left, words = [form], []
+    while left:
+        one = left.pop()
+        if isinstance(one, dict):
+            left += [part for each in reversed(one.values()) for part in (each, OR)][:-1]
+        elif isinstance(one, tuple):
+            words.append('%s, each part ' % {'list': 'a list', 'each': TABLE}[one[0]])
+            left.append(one[1])
+        else:
+            words.append(one if one in PLAIN or one == OR else TABLE)
+    return ''.join(words)
 
 
 def fault(value, form, where):
-    wrong = '%s must be %s, and not %s' % (where, spoken(form), repr(value)[:60])
-    if isinstance(form, dict):
-        return fault(value, form[type(value)], where) if type(value) in form else wrong
-    if isinstance(form, tuple):
-        kind, part = form
-        if not isinstance(value, {'list': list, 'each': dict}[kind]):
-            return wrong
-        items = value.items() if kind == 'each' else enumerate(value, 1)
-        return next(filter(None, (fault(item, part, '%s.%s' % (where, at)) for at, item in items)), None)
-    if form in PLAIN:
-        return None if PLAIN[form](value) else wrong
-    return table_fault(value, form, where) if isinstance(value, dict) else wrong
+    left, found = [(value, form, where)], None
+    while left and not found:
+        found, inner = fault_and_parts(*left.pop())
+        left += reversed(inner)
+    return found
+
+
+def fault_and_parts(value, form, where):
+    if isinstance(form, dict) and type(value) in form:
+        return None, [(value, form[type(value)], where)]
+    if isinstance(form, tuple) and isinstance(value, {'list': list, 'each': dict}[form[0]]):
+        items = value.items() if form[0] == 'each' else enumerate(value, 1)
+        return None, [(item, form[1], '%s.%s' % (where, at)) for at, item in items]
+    if isinstance(form, str) and form in PLAIN and PLAIN[form](value):
+        return None, []
+    if isinstance(form, str) and form not in PLAIN and isinstance(value, dict):
+        forms = {key.lstrip('!'): one for key, one in TABLES[form].items()}
+        return table_fault(value, form, where), [(item, forms.get(key), '%s: %s' % (table_name(value, where), key))
+                                                 for key, item in value.items()]
+    return '%s must be %s, and not %s' % (where, spoken(form), repr(value)[:60]), []
+
+
+def table_name(table, where):
+    return '%s %s' % (where, table['name']) if isinstance(table.get('name'), str) else where
 
 
 def table_fault(table, what, where):
-    forms = {key.lstrip('!'): form for key, form in TABLES[what].items()}
-    named = '%s %s' % (where, table['name']) if isinstance(table.get('name'), str) else where
-    unknown = sorted(set(table) - set(forms))
+    named, unknown = table_name(table, where), sorted(set(table) - {key.lstrip('!') for key in TABLES[what]})
     if 'env' in unknown:
         return '%s: a %s sets the environment with env: give the value as an argument, so that the case shows it' \
             % (named, what)
     if unknown:
         return '%s: a %s has no key %s' % (named, what, ' '.join(unknown))
     missing = [key[1:] for key in TABLES[what] if key.startswith('!') and key[1:] not in table]
-    if missing:
-        return '%s: the %s states no %s' % (named, what, missing[0])
-    return next(filter(None, (fault(value, forms[key], '%s: %s' % (named, key)) for key, value in table.items())), None)
+    return '%s: the %s states no %s' % (named, what, missing[0]) if missing else None
 
 
 def known(table, what, where):

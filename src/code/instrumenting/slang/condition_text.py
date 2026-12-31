@@ -14,6 +14,8 @@ Text        The new text, and what each place of it is: a row of the report, or
             None for a place that another row counts already. owner is the
             place of the function. chosen says that an #if can leave it out.
 Scan        1 function. A bracket is a range of its own.
+Level       An open range. at is the next letter to read, and begun is where
+            its last piece starts. inner is the bracket that is read now.
 segment     A piece between 2 ends of an expression. Its operands are the
             conditions. A condition with no `&&` and no `||` is 1 operand.
 decided     A condition that is the word true or false has no second way.
@@ -46,6 +48,20 @@ class Text:
     decided: list
 
 
+@dataclasses.dataclass
+class Level:
+    start: int
+    at: int
+    begun: int
+    end: int
+    tests: bool = False
+    splits: list = dataclasses.field(default_factory=list)
+    first: list | None = None
+    asks: bool = False
+    word: str = ''
+    inner: tuple = ()
+
+
 class Scan:
     def __init__(self, code, silent):
         self.code, self.silent = code, silent
@@ -68,18 +84,6 @@ class Scan:
         elif start < end and not re.match(r'(?:let|var)\b', self.code[start:]):
             self.operands.append((start, end))
 
-    def tested(self, start, end):
-        splits, asks = self.scan(start, end)
-        if (asks or not splits) and self.code[start:end].strip():
-            self.operand(start, end)
-
-    def looped(self, start, end):
-        first = self.ended(start, end)
-        second = self.ended(first + 1, end)
-        self.scan(start, first)
-        self.tested(first + 1, second)
-        self.scan(second + 1, end)
-
     def ended(self, start, end):
         at = start
         while at < end and self.code[at] != ';':
@@ -87,31 +91,55 @@ class Scan:
             at += 1
         return at
 
-    def scan(self, start, end):
-        at, begun, splits, first, asks, word = start, start, [], None, False, ''
-        while found := TOKEN.search(self.code, at, end):
-            token, at = found.group(), found.end()
-            if token in SPLITS:
-                splits.append(found.start())
-            elif token in '([{':
-                close = closing(self.code, found.start())
-                inner = {'for': self.looped}.get(word, self.tested if word in TESTS else self.scan)
-                inner(at, close)
-                at = close + 1
-                if token == '{' or word in (*TESTS, 'for'):
-                    begun, splits = self.finished(begun, found.start(), splits, at)
-            elif token in ENDS:
-                asks |= token == '?'
-                self.ending(token, found.start(), splits)
-                first = splits if first is None else first
-                begun, splits = self.finished(begun, found.start(), splits, at)
-            word = token
-        self.segment(begun, end, splits)
-        return splits if first is None else first, asks
+    def levels(self, word, start, end):
+        if word != 'for':
+            return [Level(start, start, start, end, word in TESTS)]
+        first = self.ended(start, end)
+        second = self.ended(first + 1, end)
+        return [Level(at, at, at, last, tests) for at, last, tests in (
+            (second + 1, end, False), (first + 1, second, True), (start, first, False))]
 
-    def finished(self, begun, end, splits, at):
-        self.segment(begun, end, splits)
-        return at, []
+    def scan(self, start, end):
+        left = [Level(start, start, start, end)]
+        while left:
+            level = left[-1]
+            if level.inner:
+                self.closed(level, *level.inner)
+            found = TOKEN.search(self.code, level.at, level.end)
+            if not found:
+                self.finished(left.pop())
+            elif found.group() in '([{':
+                close = closing(self.code, found.start())
+                level.inner = found.group(), found.start(), close + 1
+                left += self.levels(level.word, found.end(), close)
+            else:
+                self.token(level, found.group(), found.start(), found.end())
+
+    def token(self, level, token, start, end):
+        level.at, level.word = end, token
+        if token in SPLITS:
+            level.splits.append(start)
+        elif token in ENDS:
+            level.asks |= token == '?'
+            self.ending(token, start, level.splits)
+            level.first = level.splits if level.first is None else level.first
+            self.cut(level, start)
+
+    def closed(self, level, token, start, end):
+        level.at, level.inner = end, ()
+        if token == '{' or level.word in (*TESTS, 'for'):
+            self.cut(level, start)
+        level.word = token
+
+    def cut(self, level, end):
+        self.segment(level.begun, end, level.splits)
+        level.begun, level.splits = level.at, []
+
+    def finished(self, level):
+        self.segment(level.begun, level.end, level.splits)
+        splits = level.splits if level.first is None else level.first
+        if level.tests and (level.asks or not splits) and self.code[level.start:level.end].strip():
+            self.operand(level.start, level.end)
 
     def ending(self, token, at, splits):
         if token == '?':

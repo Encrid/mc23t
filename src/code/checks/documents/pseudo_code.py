@@ -38,6 +38,7 @@ REFUSED = dict({'//': 'comments', '\u2190': 'the arrow of the guide: write <-', 
 TOKEN = re.compile(r'\d+(?:\.\d+)?|"[^"]*"|\'[^\']\'|[A-Za-z]\w*|<-|<>|<=|>=|:=|//|\S', re.A)
 NAME = re.compile(r'[A-Za-z]\w*', re.A)
 LITERAL = re.compile(r'\d+(?:\.\d+)?|"[^"]*"|\'[^\']\'|TRUE|FALSE')
+GROUP, GIVEN, PLACE = ('group', ')'), ('given', ')'), ('place', ']')
 
 
 def at(t, i):
@@ -65,17 +66,19 @@ def read_list(t, i, item, end):
     return want(t, i, end)
 
 
-def operand(t, i):
+def operand(t, i, opened):
     while at(t, i) in ('-', 'NOT'):
         i += 1
+    if at(t, i) == '(':
+        opened.append(GROUP)
+        return i + 1, False, True
     if LITERAL.fullmatch(at(t, i)):
-        return i + 1
-    if at(t, i) == '(':
-        return want(t, expression(t, i + 1), ')')
+        return i + 1, False, False
     i = read_name(t, i)
-    if at(t, i) == '(':
-        i = i + 2 if at(t, i + 1) == ')' else read_list(t, i + 1, expression, ')')
-    return selected(t, i)
+    if at(t, i) != '(' or at(t, i + 1) == ')':
+        return i + 2 * (at(t, i) == '('), True, False
+    opened.append(GIVEN)
+    return i + 1, False, True
 
 
 def selected(t, i):
@@ -85,18 +88,27 @@ def selected(t, i):
 
 
 def expression(t, i):
-    i = operand(t, i)
-    while at(t, i) in BINARY:
-        i = operand(t, i + 1)
+    opened, selects, starts = [], False, True
+    while starts or opened or at(t, i) in BINARY or selects and at(t, i) in ('.', '['):
+        if starts:
+            i, selects, starts = operand(t, i, opened)
+        elif selects and at(t, i) == '.':
+            i = read_name(t, i + 1)
+        elif selects and at(t, i) == '[':
+            opened.append(PLACE)
+            i, starts = i + 1, True
+        elif at(t, i) in BINARY or at(t, i) == ',' and opened[-1] != GROUP:
+            i, starts = i + 1, True
+        else:
+            selects = opened[-1] != GROUP
+            i = want(t, i, opened.pop()[1])
     return i
 
 
 def read_type(t, i):
-    if at(t, i) in TYPES:
-        return i + 1
-    if at(t, i) == 'ARRAY':
-        return read_type(t, want(t, read_list(t, want(t, i + 1, '['), bounds, ']'), 'OF'))
-    return read_name(t, need(at(t, i).upper() not in TYPES, i))
+    while at(t, i) == 'ARRAY':
+        i = want(t, read_list(t, want(t, i + 1, '['), bounds, ']'), 'OF')
+    return i + 1 if at(t, i) in TYPES else read_name(t, need(at(t, i).upper() not in TYPES, i))
 
 
 def bounds(t, i):

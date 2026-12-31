@@ -28,6 +28,8 @@ KEPT     A run with no change makes no tree again, but 1. The header that other
          compile.
 OLD      A tree that no run read for more days than this goes. A younger one
          stays.
+NAMES    The names in the headers of a compiler stay in a file beside them. A
+         compiler that a person installed gets no file.
 """
 import dataclasses
 import os
@@ -35,7 +37,7 @@ import re
 import time
 
 from projects.claims import claim
-from projects.small_projects import Project
+from projects.small_projects import Project, draw_project
 from projects.toml_text import toml_text
 
 BASE = '''#pragma once
@@ -76,6 +78,16 @@ void main()
 '''
 MODULE = 'module part_%s;\n\npublic static const int PART = 1;\n'
 BY_MACRO = '\n#define NAMED part_%s\nimport NAMED;\n'
+NAMES = """import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(sys.argv[2]))
+from syntax.c.included_files import names_kept
+
+for one in sys.argv[1].split('|'):
+    print('read' if names_kept(Path(one, 'lib')) == names_kept(Path(one, 'lib')) else 'lost', len(os.listdir(one)))
+"""
 SAID = 8
 TOLD = 6
 ENDINGS = {'c': ('c', 'h'), 'cxx': ('cpp', 'hpp'), 'slang': ('slang', 'h')}
@@ -84,8 +96,11 @@ CHECKS = {'c': 'dropped_results', 'cxx': 'dropped_results', 'slang': 'shader_bra
 OLD = 14
 CODE, KEPT, GONE = 'the answer is the one of the code', 'a tree stays while its code does', 'only an old tree goes'
 ANSWER, STAYS = 'the answer of slangc is the one of the code', 'an answer of slangc stays while its files do'
-CLAIMS = CODE, KEPT, GONE, ANSWER, STAYS
+BESIDE = 'only a compiler of the store gets a file with the names'
+CLAIMS = CODE, KEPT, GONE, ANSWER, STAYS, BESIDE
 FAULTS = {
+    'a compiler of a person gets a file': ('syntax/c/included_files.py', 'if not is_own(kept):', 'if False:', BESIDE),
+    'no compiler gets a file': ('syntax/c/included_files.py', 'if not is_own(kept):', 'if True:', BESIDE),
     'a header is no part of the key': (
         'syntax/c/syntax_tree.py', "included_files.digest(path, memo))", "b'')", CODE),
     'a macro of the build is no part of the key': (
@@ -193,7 +208,20 @@ def said_wrong(world, root, check, every, step):
         yield '%s: %s' % (stays, said.text[-1500:])
 
 
+def named_beside(draw, world):
+    root = world.folder('beside', draw_project(draw.inner('beside'), languages=('c',)))
+    script, places = world.place / 'names.py', [world.place / 'person', root / 'build' / 'zig']
+    script.write_text(NAMES, encoding='utf-8', newline='\n')
+    for place in places:
+        (place / 'lib' / 'include').mkdir(parents=True)
+        (place / 'lib' / 'include' / 'one.h').write_text('#define %s 1\n' % draw.word(), encoding='utf-8')
+    said = world.run(root, 'clean', hook=(str(script), '|'.join(map(str, places))))
+    claim(said.text.split() == ['read', '1', 'read', '2'], '%s: %s' % (BESIDE, said.text[-1500:]))
+
+
 def holds(draw, world):
+    if world.aimed in ('', BESIDE):
+        named_beside(draw, world)
     every, wrong, texts = [Ways(language, draw.word(), draw.word()) for language in draw.order(ENDINGS)], [], []
     checks = [check for check, claims in CLAIMED.items() if world.aimed in ('', *claims)]
     every = [ways for ways in every if CHECKS[ways.language] in checks]

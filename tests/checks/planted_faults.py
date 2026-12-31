@@ -89,10 +89,19 @@ FAULTS = {
     'a check stops in its own words after it told its faults': (
         'core/report.py', "        print('faults: %d' % len(faults))", "        die('it cannot go on')",
         ENDS % 'headers'),
+    'calls: what a call gives to a parameter is lost': (
+        'syntax/c/called_names.py', '            if given:', '            if False:',
+        FOUND % ("C4 'plant_run' calls itself through plant_twice", 'calls')),
+    'calls: nobody names a call that the graph cannot follow': (
+        'checks/c/call_graph.py', '    for path, line, name in sorted((', '    for path, line, name in () and sorted((',
+        FOUND % ("'plant_run' calls a function that no code of the project gives", 'calls')),
+    'bits: a list that is shorter than its array has no values': (
+        'syntax/c/syntax_tree.py', "if 'array_filler' in item:", "if False:",
+        FOUND % ("a number with a sign stands before '<<'", 'bit_operators')),
     'bits: a constant of others has no value': (
         'syntax/c/syntax_tree.py', "        return enums_in(node, scope)", "        return []", GOOD % 'bit_operators'),
     'bits: the number after an operator is not read': (
-        'syntax/c/bit_operators.py', "return [first] + [self.has_sign(part) for part in parts[1:]]",
+        'syntax/c/bit_operators.py', "return [first] + [self.signed[id(part)] for part in parts[1:]]",
         "return [first] + [False for part in parts[1:]]",
         FOUND % ("a number with a sign stands after '<<='", 'bit_operators')),
     'bits: a small number can grow': (
@@ -111,7 +120,7 @@ FAULTS = {
         'syntax/c/bit_operators.py', "abs(left) // abs(right) * (1 if (left < 0) == (right < 0) else -1)",
         "left // right", GOOD % 'bit_operators'),
     'bits: a header that a build forces has no enumerations': (
-        'syntax/c/syntax_tree.py', "hidden_enums(command, root, folder) + hits['inner']", "hits['inner']",
+        'syntax/c/syntax_tree.py', "hidden_enums(command, root, folder) + whole['inner']", "whole['inner']",
         ROW % ('a header that the build of others forces', 'bit_operators')),
     'bits: a macro of others that names our number is our code': (
         'syntax/c/bit_operators.py', "(len(parts) == 1 or len(set(uses)) == len(uses))", "uses",

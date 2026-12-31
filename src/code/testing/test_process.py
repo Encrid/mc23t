@@ -74,15 +74,11 @@ def timed_start(argv, root, timeout, env=None, use=None, processor=None):
     def stop():
         with contextlib.suppress(OSError):
             if waits.is_file() and time.time() - waits.stat().st_mtime < WAITING:
-                return again()
+                return time_limits.AGAIN
         if not proc.ended:
             running['late'].set()
         return proc.kill()
-
-    def again():
-        running['watch'] = time_limits.limited(timeout, stop)
-    running['again'] = again
-    again()
+    running['watch'] = time_limits.limited(timeout, stop)
     return running
 
 
@@ -115,8 +111,7 @@ def paced(running):
     for line in iter(running['proc'].stdout.readline, b''):
         running['said'].append(line)
         if MARK.fullmatch(line.strip()):
-            running['watch'].cancel()
-            running['again']()
+            running['watch'].again()
 
 
 def ended(running, text, rows=False):

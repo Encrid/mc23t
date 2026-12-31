@@ -13,7 +13,7 @@ from pathlib import Path
 
 from building.build_setup import ready
 from building.c.code_trees import code_of
-from checks.c.call_graph import faults, graph_of, line_of
+from checks.c.call_graph import faults, graph_of, line_of, name_untold
 from checks.cxx.files_of_artifacts import library_headers, marked_types
 from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
@@ -24,7 +24,7 @@ READS = ((CODE,), ('cxx',))
 
 
 def own_calls(trees, demanded):
-    owned = {name for _, functions, _ in trees for _, name, *_ in functions}
+    owned = {row[1] for _, called, _ in trees for row in called['functions']}
     return [(path, at, 'V2', "'%s' is for the library: call the function of ours that it calls" % name)
             for _, _, calls in trees for path, at, name, owner in calls if name in owned and owner in demanded]
 
@@ -38,7 +38,8 @@ def main():
     root, texts = Path(values['root']), {}
     code = code_of(args, config, values, 'calls')
     trees, paths = code.found['cxx'], sorted(code.files['cxx'])
-    nodes, edges = graph_of([functions for _, functions, *_ in trees] + code.found['c'])
+    nodes, edges, untold = graph_of([called for _, called, _ in trees] + code.found['c'])
+    name_untold(root, [one for one in untold if one[0] in paths])
     demanded = marked_types(root, paths)[1] | {DERIVED}
     placed = [(path, at, 'X1', 'the construct %s is not in the list of the guide' % kind)
               for one, *_ in trees for path, at, kind, owner in one if not owner or owner not in demanded]

@@ -70,6 +70,7 @@ unsigned plant_given(unsigned short small, int count)
     ["a number with a sign stands before '<<'", "1u << half;", "(uint32_t)((count > 2) << half);"],
     ["a number with a sign stands before '<<'", "(uint32_t)kind << 2;", "(uint32_t)(count << 2);"],
     ["a number with a sign stands after '<<='", "bits <<= small;", "bits <<= count;"],
+    ["a number with a sign stands before '<<'", "(uint32_t)kind << 2;", "((uint32_t[4]){(uint32_t)(count << 2)})[0];"],
     ["a number with a sign stands before '>>'", "part.low >> 1;", "(uint32_t)(part.high >> 1);"],
     ["a number with a sign stands after '>>'", "whole >> PLANT_SHIFT;", "whole >> (count - PLANT_SHIFT);"],
     ["a number with a sign stands before '|'", "(uint32_t)(kind | 1);", "(uint32_t)(level | 1);"],

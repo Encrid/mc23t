@@ -14,6 +14,9 @@ given_variable
 located     A path below the root of the project.
 expanded    A list that is a full item gives each of its items. Inside a text,
             a list needs a separator: {name:separator}.
+filled_text A row is a text, the place where the reading goes on, and the
+            variables above it. A text with no variables above it is done.
+under       A variable that holds itself has no text.
 this_target None: no target of the project runs on this machine.
 target_of   The target of a command: the named one, or the one of this machine.
 dist        The deliverable of 1 target.
@@ -45,27 +48,52 @@ def located(text, values):
 
 
 def expand(text, values):
-    def one(m):
-        if m.group(1) not in values:
-            die('no variable {%s} for %s' % (m.group(1), text))
-        value = values[m.group(1)]
-        if not isinstance(value, list):
-            return expand(str(value), values)
-        if m.group(2) is None:
-            die('{%s} is a list inside a text: write {%s:<separator>}' % (m.group(1), m.group(1)))
-        return m.group(2).join(expanded(value, values))
-    return NAME.sub(one, text)
+    return filled_text(text, values, ()) if '{' in text else text
 
 
 def expanded(items, values):
-    out = []
-    for item in items:
-        whole = NAME.fullmatch(item)
-        if whole and whole.group(2) is None and isinstance(values.get(whole.group(1)), list):
-            out += expanded(values[whole.group(1)], values)
+    return [filled_text(item, values, above) if '{' in item else item for item, above in flat_items(items, values, ())]
+
+
+def under(name, above):
+    if name in above:
+        die('the variable {%s} holds itself: %s' % (name, ' '.join('{%s}' % one for one in (*above, name))))
+    return (*above, name)
+
+
+def flat_items(items, values, above):
+    left, out = [(item, above) for item in reversed(items)], []
+    while left:
+        item, above = left.pop()
+        name, between = getattr(NAME.fullmatch(item), 'groups', lambda: (None, None))()
+        if between is None and isinstance(values.get(name), list):
+            left += [(one, under(name, above)) for one in reversed(values[name])]
         else:
-            out.append(expand(item, values))
+            out.append((item, above))
     return out
+
+
+def filled_text(whole, values, above):
+    left, out = [(whole, 0, above)], []
+    while left:
+        text, at, above = left.pop()
+        found = NAME.search(text, at) if above is not None else None
+        out.append(text[at:found.start() if found else len(text)])
+        if found:
+            left += [(text, found.end(), above), *reversed(parts_for(found, text, values, above))]
+    return ''.join(out)
+
+
+def parts_for(found, text, values, above):
+    name, between = found.groups()
+    if name not in values:
+        die('no variable {%s} for %s' % (name, text))
+    if not isinstance(values[name], list):
+        return [(str(values[name]), 0, under(name, above))]
+    if between is None:
+        die('{%s} is a list inside a text: write {%s:<separator>}' % (name, name))
+    rows = [(item, 0, over) for item, over in flat_items(values[name], values, under(name, above))]
+    return [part for row in rows for part in ((between, 0, None), row)][1:]
 
 
 def this_target(targets):

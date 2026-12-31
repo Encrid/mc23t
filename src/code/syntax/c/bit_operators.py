@@ -27,6 +27,8 @@ in_type     Python counts with no limit, and C counts in a type. So each step
 quotient    Python rounds down, and C rounds to 0.
 of_enum     2 enumerations of different classes can have 1 name. So a type with
             no full name counts only if all of them agree.
+read_parts  The answers of a node come from those of its parts. So the parts go
+            first, and also the value of each constant that a node names.
 has_sign    A bit operator of ours with such a number is a fault at its own
             place. So its result is no such number at the next operator.
 written_at  Where our code writes the operator, or nothing for one in a macro
@@ -98,18 +100,23 @@ def enum_kind(numbers):
 class Numbers:
     def __init__(self, root, tree):
         self.root, self.known, self.starts, self.enums, self.named, self.texts = root, {}, {}, {}, {}, {}
+        self.values, self.signed = {}, {}
         self.widths = dict(WIDTHS, long=64 if WIDE_LONG.match(tree['triple']) else 32,
                            wchar_t=16 if 'windows' in tree['triple'] else 32)
-        self.read(tree, '')
+        self.read(tree)
 
-    def read(self, node, scope):
-        if node['kind'] in (VALUES, 'EnumDecl'):
-            self.read_enum(node, node.get('scope', scope) + node.get('name', ''),
-                           node['values'] if node['kind'] == VALUES else enum_values(node))
-        elif node['kind'] == 'VarDecl' and CONSTANT.match(kind_of(node)):
-            self.starts[node['id']] = next((one for one in children(node) if not one['kind'].endswith('Attr')), None)
-        for one in children(node):
-            self.read(one, inner_scope(node, scope))
+    def read(self, tree):
+        left = [(tree, '')]
+        while left:
+            node, scope = left.pop()
+            if node['kind'] in (VALUES, 'EnumDecl'):
+                self.read_enum(node, node.get('scope', scope) + node.get('name', ''),
+                               node['values'] if node['kind'] == VALUES else enum_values(node))
+            elif node['kind'] == 'VarDecl' and CONSTANT.match(kind_of(node)):
+                self.starts[node['id']] = next((one for one in children(node)
+                                               if not one['kind'].endswith('Attr')), None)
+            inner = inner_scope(node, scope)
+            left += [(one, inner) for one in reversed(children(node))]
 
     def read_enum(self, node, name, values):
         kind = kind_of({'type': node.get('fixedUnderlyingType', {})}) \
@@ -149,12 +156,12 @@ class Numbers:
         if written is not None:
             return written
         if name in CASTS and parts:
-            value = self.value(parts[-1])
+            value = self.values[id(parts[-1])]
             same = value is None or (name in SAME and self.width(kind) is None)
             return value if same else self.in_type(value, kind, True)
         if name not in BITS or node['opcode'] not in (CHANGED if len(parts) == 1 else CALCULATED):
             return None
-        values = [self.value(part) for part in parts]
+        values = [self.values[id(part)] for part in parts]
         return None if None in values else self.calculated(node['opcode'], values, kind)
 
     def calculated(self, name, values, kind):
@@ -170,9 +177,23 @@ class Numbers:
     def started(self, to):
         if to.get('kind') == 'EnumConstantDecl':
             return self.of_enum(self.named, to['name'], kind_of(to))
-        start = self.starts.pop(to.get('id'), None)
-        self.known[to.get('id')] = self.value(start) if start else None
-        return self.known[to.get('id')]
+        return self.values.get(id(self.starts.get(to.get('id'))))
+
+    def parts_first(self, top):
+        left, seen = [(top, False)], set()
+        while left:
+            node, is_open = left.pop()
+            if is_open:
+                yield node
+            elif id(node) not in self.signed and id(node) not in seen:
+                seen.add(id(node))
+                start = self.starts.get(node.get('referencedDecl', {}).get('id'))
+                left += [(node, True), *((one, False) for one in children(node)), *([(start, False)] if start else [])]
+
+    def read_parts(self, top):
+        for node in self.parts_first(top):
+            self.values[id(node)] = self.value(node)
+            self.signed[id(node)] = self.has_sign(node)
 
     def plain(self, node):
         kind = self.number(node, '')
@@ -189,24 +210,22 @@ class Numbers:
         node, kind = self.plain(node)
         parts = children(node)
         if node.get('opcode') in BITS.get(node['kind'], ()):
-            return not self.written_at(node)[0] and any(self.signs(node))
+            return any(self.signs(node)) and not self.written_at(node)[0]
         if UNSIGNED.search(kind) or node.get('opcode') in TRUTHS:
             return False
-        value = self.value(node)
+        value = self.values[id(node)]
         if value is not None:
             return value < 0
-        if node['kind'] == 'ConditionalOperator':
-            return any(self.has_sign(part) for part in parts[1:])
-        return True
+        return node['kind'] != 'ConditionalOperator' or any(self.signed[id(part)] for part in parts[1:])
 
     def signs(self, node):
         parts, name = children(node), node['opcode']
         if name not in GROWS:
-            return [self.has_sign(part) for part in parts]
+            return [self.signed[id(part)] for part in parts]
         kind = kind_of({'type': node.get('computeLHSType', parts[0]['type'])})
-        value = self.value(node)
+        value = self.values[id(node)]
         first = not UNSIGNED.search(kind) and (value is None or value < 0)
-        return [first] + [self.has_sign(part) for part in parts[1:]]
+        return [first] + [self.signed[id(part)] for part in parts[1:]]
 
     def written_at(self, node):
         parts, op = children(node), node['opcode']
@@ -236,19 +255,17 @@ class Numbers:
         return found.start(1) if found else None
 
 
-def signs_in(node, numbers, found):
-    parts, name = children(node), node.get('opcode')
-    if name in BITS.get(node['kind'], ()) and kind_of(node) != DEPENDENT:
-        signed = numbers.signs(node)
-        path, at = numbers.written_at(node) if any(signed) else (None, 0)
-        if path:
-            where = 'after' if len(parts) == 1 else SIDES[tuple(signed)]
-            found.append((path, at, "a number with a sign stands %s '%s'" % (where, name)))
-    for one in parts:
-        signs_in(one, numbers, found)
-
-
 def signed_bits_in(root, _, tree):
-    numbers, found = Numbers(root, tree), []
-    signs_in(tree, numbers, found)
-    return sorted(set(found))
+    numbers, left, found = Numbers(root, tree), [tree], set()
+    while left:
+        node = left.pop()
+        parts, name = children(node), node.get('opcode')
+        if name in BITS.get(node['kind'], ()) and kind_of(node) != DEPENDENT:
+            numbers.read_parts(node)
+            signed = numbers.signs(node)
+            path, at = numbers.written_at(node) if any(signed) else (None, 0)
+            if path:
+                where = 'after' if len(parts) == 1 else SIDES[tuple(signed)]
+                found.add((path, at, "a number with a sign stands %s '%s'" % (where, name)))
+        left += reversed(parts)
+    return sorted(found)
