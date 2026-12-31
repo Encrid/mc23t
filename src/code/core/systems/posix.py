@@ -32,7 +32,8 @@ end_lone      The commands of the programs that did not end by themselves
               needs a second look here too.
 _ask_status   An orphan stays as an ended program until this tool asks for its
               status. Python asks for the status of a program that a group
-              has, so nobody else can.
+              has, so nobody else can. It gives the programs that Linux does
+              not count as ended yet.
 cores         The processors of each core. Each processor names the ones that
               share its core.
 path_letters  A path with other letters is another path.
@@ -119,7 +120,7 @@ def _look(group, pid, known, act):
 
 
 def group_programs(group, pid, known):
-    look = _look(group, pid, known, lambda one, leader: None)
+    look = _look(group, pid, known, _only_looks)
     return sorted(row.name for row in look.found.values()) or ['a program that Linux does not show'] * bool(look.unsure)
 
 
@@ -181,22 +182,31 @@ def _end_program(one, leader):
     return []
 
 
+def _only_looks(one, leader):
+    return []
+
+
+def _has_status(one):
+    try:
+        return os.waitpid(one, os.WNOHANG)[0] == one
+    except ChildProcessError:
+        return True
+
+
 def _ask_status(ended, known):
     with known() as groups:
-        for one in ended.difference(groups) if groups is not None else ():
-            with contextlib.suppress(ChildProcessError):
-                os.waitpid(one, os.WNOHANG)
+        return {one for one in (ended.difference(groups) if groups is not None else ()) if not _has_status(one)}
 
 
 def end_group(group, pid, seconds, known):
-    end, refused, before, pause = time.monotonic() + seconds, [], set(), PAUSE
+    end, before, pause = time.monotonic() + seconds, set(), PAUSE
     while pid:
-        look = _look(group, pid, known, lambda one, leader: refused.extend(_end_program(one, leader)))
-        _ask_status(look.ended, known)
+        look = _look(group, pid, known, _end_program)
+        look.unsure.update(_ask_status(look.ended, known))
         if not look.found and not look.unsure and look.blank <= before:
             break
-        if refused or time.monotonic() > end:
-            return sorted(row.name for row in look.found.values()), refused[0] if refused else (
+        if look.refused or time.monotonic() > end:
+            return sorted(row.name for row in look.found.values()), look.refused[0] if look.refused else (
                 '' if look.found else NOT_WHOLE)
         before = look.blank
         time.sleep(pause)
@@ -208,12 +218,12 @@ def end_lone(soon, seconds, known):
     patience, end, told, before = time.monotonic() + soon, time.monotonic() + soon + seconds, {}, set()
     while True:
         with known() as groups:
-            look, late = Programs('', NOBODY, groups, lambda one, leader: None), time.monotonic() > patience
+            look, late = Programs('', NOBODY, groups, _only_looks), time.monotonic() > patience
             sure = {one: row for one, row in look.lone.items()
                     if late and groups is not None and (one not in look.blank or one in before)}
             told.update({one: command_of(one, row) for one, row in sure.items()})
             refused = [text for one, row in sure.items() for text in _end_program(one, row.leader)]
-        _ask_status(look.ended, known)
+        look.unsure.update(_ask_status(look.ended, known))
         whole = groups is not None and not look.unsure
         if whole and not look.lone or refused or time.monotonic() > end:
             return sorted(told.values()), sorted(row.name for row in look.lone.values()), ''.join(refused[:1]) or (
@@ -237,7 +247,8 @@ def hold_children(seconds):
         finally:
             os._exit(128 + number)
     for number in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(number, stopped)
+        if signal.signal(number, stopped) not in (signal.SIG_DFL, signal.SIG_IGN):
+            die('the signal %d has a function already' % number)
 
 
 def link_folder(source, place):

@@ -32,6 +32,7 @@ import platform
 import tomllib
 
 from projects.claims import claim
+from projects.put_files import put_text
 from projects.small_projects import SETTINGS, Project
 from projects.toml_text import toml_text, written
 
@@ -217,14 +218,14 @@ def folder_of(world, kit, parts=True, faulty=False):
     for one, target in ((one, target) for one in kit.others for target in kit.targets):
         fetched = root / 'build' / kit.place(one).replace('{target}', target)
         fetched.mkdir(parents=True, exist_ok=True)
-        (fetched / (one + '.h')).write_text('enum { %s = %d };\n' % (one.upper(), kit.others[one]), encoding='utf-8')
-        (fetched / 'fetched.txt').write_text('a' * 64, encoding='utf-8')
+        put_text(fetched / (one + '.h'), 'enum { %s = %d };\n' % (one.upper(), kit.others[one]))
+        put_text(fetched / 'fetched.txt', 'a' * 64)
         for name in ('', '.exe'):
-            (fetched / (one + name)).write_text('a program', encoding='utf-8')
+            put_text(fetched / (one + name), 'a program')
             (fetched / (one + name)).chmod(0o755)
         for path in [path.replace('{target}', target) for path in kit.licenses(one) if path.startswith('build/')]:
             (root / path).parent.mkdir(exist_ok=True)
-            (root / path).write_text(notice(path), encoding='utf-8', newline='\n')
+            put_text(root / path, notice(path))
     (root / 'src' / kit.tool / 'start.sh').chmod(0o755)
     return root
 

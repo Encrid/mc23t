@@ -13,7 +13,8 @@ output_refused
           Then the build must refuse it.
 holds     A run with a planted fault needs only the part with its claim.
 """
-from projects.claims import claim
+from projects.claims import claim, run_part
+from projects.put_files import put_text
 from setup.drawn_options import (ADDRESS, HARD, LICENSES, LONGEST, SPACED, drawn_kit, drawn_languages, drawn_options,
                                  longest_name, told)
 
@@ -70,7 +71,7 @@ def refused(world, kit, first, options):
         claim(said.status and words in said.text and 'Traceback' not in said.text and not place.exists(),
               '%s: it takes it, or does not say why not: %s' % (REFUSED % why, said.text))
     place.mkdir()
-    (place / 'mine.txt').write_text('mine', encoding='utf-8')
+    put_text(place / 'mine.txt', 'mine')
     said = kit.run(world.place, 'new', str(place), *told(options))
     claim(said.status and [one.name for one in place.iterdir()] == ['mine.txt'],
           '%s: %s' % (REFUSED % 'a folder with a file', said.text))
@@ -102,11 +103,11 @@ def output_refused(draw, world, kit, options):
     name = draw.pick((name, name.lower()))
     said = kit.run(world.place, 'new', str(root), *told(options))
     claim(said.status == 0, 'new makes the project of the rule: %s' % said.text)
-    world.good(root, 'fetch')
+    world.need_good(root, 'fetch')
     settings = root / '.toolchain' / 'config' / 'artifacts.toml'
     text = settings.read_text(encoding='utf-8')
     claim('"%s"' % HARD in text, '%s: the rule finds no name to change' % (LIBRARY % 'build'))
-    settings.write_text(text.replace('"%s"' % HARD, '"%s"' % name), encoding='utf-8', newline='\n')
+    put_text(settings, text.replace('"%s"' % HARD, '"%s"' % name))
     said = world.run(root, 'build')
     claim(said.status and 'have a file with the name ' + name in said.text,
           '%s: not %s: %s' % (LIBRARY % 'build', name, said.text))
@@ -122,5 +123,5 @@ def holds(draw, world):
             ((LIBRARY % 'new',), lambda: library_refused(draw, world, kit, alone)),
             ((LIBRARY % 'build',), lambda: output_refused(draw, world, kit, alone))):
         if not world.aimed or world.aimed in claims:
-            part()
+            run_part(part)
     return repr([mixed, alone])

@@ -73,6 +73,37 @@ FAULTS = {
     'Python: a name of a folder has no function': (
         'syntax/python/function_calls.py', '            key = self.scopes[key[0], \'\'].names.get(key[1], key)\n', '',
         FOUND % ("P8 'plant_deep' can reach itself use a loop, through plant_step", 'python_imports')),
+    'Python: a function that gives nothing gives a value': (
+        'syntax/python/dropped_results.py', 'while before != givers:', 'while before is None:', GOOD % 'python'),
+    'Python: a call that nothing explains gives nothing': (
+        'syntax/python/dropped_results.py', '    if not isinstance(call.func, ast.Attribute):\n        return None\n',
+        '    if not isinstance(call.func, ast.Attribute):\n        return False\n', FOUND % ('P9', 'python')),
+    'Python: a field that can hold no function hides a function': (
+        'syntax/python/dropped_results.py', '                     and id(node) not in inert)', '                     )',
+        GOOD % 'python'),
+    'Python: a class of Python with a value hides behind a name': (
+        'syntax/python/dropped_results.py', 'return None if any(used.startswith(makers)',
+        'return False if any(used.startswith(makers)', FOUND % ('P9', 'python')),
+    'Python: a line can take the answer of a call that gives nothing': (
+        'syntax/python/dropped_results.py', ' is False and not ends_tool(', ' is None and not ends_tool(',
+        FOUND % ('P9', 'python')),
+    'Python: a function that stops the tool comes back': (
+        'syntax/python/dropped_results.py', 'while before != stops:', 'while before is None:', GOOD % 'python'),
+    'Python: a handler that goes on after a stop is not read': (
+        'syntax/python/dropped_results.py', 'one.handlers if not one.finalbody', '()',
+        FOUND % ('P9', 'python')),
+    'Python: a block that keeps the stop back is not read': (
+        'syntax/python/dropped_results.py',
+        ' and not any(\n                keeps_errors(item, calls, scope) for item in one.items):', ':',
+        FOUND % ('P9', 'python')),
+    'Python: a module that several tests import is a program of its own': (
+        'checks/python/python_style.py', 'if count > 1]', 'if count > 9]',
+        ROW % ('2 modules that several tests import have a function with 1 name', 'python_tests')),
+    'Python: nothing uses an import that only a comprehension names': (
+        'checks/python/python_style.py', 'return used | alone', 'return used or alone', GOOD % 'python'),
+    'Python: a call of Python gives nothing': (
+        'syntax/python/dropped_results.py', '        return name not in SILENT and', '        return False and',
+        FOUND % ('P9', 'python')),
     'Python: an object that a class of Python makes has no class': (
         'syntax/python/function_calls.py', 'if not key and CLASS.search(rest)', 'if False', GOOD % 'python_circles'),
     'C: a line that is 1 column too long is no fault': (
@@ -83,12 +114,14 @@ FAULTS = {
     'C: the text of a macro is not read': (
         'syntax/c/c_source.py', "begins = self.word_at(n) == 'define'", "begins = False", FOUND % ('A4', 'c')),
     'C: a function whose name stands in brackets is lost': (
-        'syntax/c/c_source.py', "return found and (found.group(1), found.end()", "return None and (found.group(1), found.end()",
+        'syntax/c/c_source.py', "return found and (found.group(1), found.end()",
+        "return None and (found.group(1), found.end()",
         FOUND % ('C3', 'c')),
     'C: each branch of a #if stays, also with 2 heads': (
         'syntax/c/c_source.py', "        return self.one_branch(code)", "        return code", FOUND % ('G3', 'c')),
     'C++: an assignment with an operator is none': (
-        'syntax/c/c_source.py', "ASSIGNS = re.compile(r'(?:<<|>>|", "ASSIGNS = re.compile(r'(?:", FOUND % ('F8', 'cxx')),
+        'syntax/c/c_source.py', "ASSIGNS = re.compile(r'(?:<<|>>|", "ASSIGNS = re.compile(r'(?:",
+        FOUND % ('F8', 'cxx')),
     'Slang: a pointer beside the type is no fault': (
         'checks/slang/slang_style.py', "self.say_at('V3', n, 'the pointer symbol belongs on the name')", 'pass',
         FOUND % ('V3', 'slang')),
@@ -102,7 +135,8 @@ FAULTS = {
     'C++: a struct with the word final is a list of values': (
         'checks/cxx/uses_in_code.py', "('final', 'override', 'const')", '()', OFTEN % ('V2', 'cxx')),
     'C: a loop can ask for each place if it is in use': (
-        'checks/c/data_loops.py', '            if first:', '            if False:', FOUND % ('asks if a place is in use', 'c_trees')),
+        'checks/c/data_loops.py', '            if first:', '            if False:',
+        FOUND % ('asks if a place is in use', 'c_trees')),
     'a header can name what the code does not have': (
         'checks/documents/file_headers.py', "' % one) for n, names in named_rows(lines)", "' % one) for n, names in ()",
         FOUND % ('the header names plant_none, and the code does not have it', 'headers')),
@@ -300,7 +334,8 @@ def wrong(name, copy, found):
 def unstated(home):
     named = {rule for table in TABLES.values() for row in table['plants'] for rule, *_ in (
         row['faults'] if isinstance(row, dict) else [row]) if NAMED.match(rule)}
-    stated = {name for page in PAGES for path in home.glob(page) for name in PAGED.findall(path.read_text(encoding='utf-8'))}
+    stated = {name for page in PAGES for path in home.glob(page)
+              for name in PAGED.findall(path.read_text(encoding='utf-8'))}
     return sorted({NAMED.match(rule).group() for rule in named} - stated)
 
 

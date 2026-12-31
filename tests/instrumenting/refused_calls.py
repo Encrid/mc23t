@@ -26,6 +26,7 @@ aimed    A planted fault runs only the program that its claim names, and one of 
 of       The words of a fault name the language, since C# has tools of its own.
 """
 from projects.claims import claim
+from projects.put_files import put_text
 from projects.small_projects import Project
 from projects.toml_text import toml_text
 
@@ -358,7 +359,7 @@ def holds(draw, world):
         if world.aimed not in ('', silent):
             continue
         text = 'code = ["src/*/*"]\n' + toml_text({'case': [bad]})
-        (root / 'tests' / 'cases' / 'main.toml').write_text(text, encoding='utf-8', newline='\n')
+        put_text(root / 'tests' / 'cases' / 'main.toml', text)
         said = world.run(root, 'test')
         claim(said.status != 0 and place in said.text, '%s: %s: %s' % (silent, place, said.text[-3000:]))
     return repr([(case['run'], case['fail'], case['claims']['line']) for case in (*cases, *wrong)])

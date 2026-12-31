@@ -41,6 +41,7 @@ import re
 import time
 
 from projects.claims import claim
+from projects.put_files import put_data, put_text
 from projects.small_projects import Project, draw_project
 from projects.toml_text import toml_text
 
@@ -229,7 +230,7 @@ def dropped(ways):
 
 def aged(folder, days):
     path = folder / ('%064x.json' % days)
-    path.write_text('{}', encoding='utf-8')
+    put_text(path, '{}')
     then = time.time() - days * 86400
     os.utime(path, (then, then))
     return path
@@ -249,10 +250,10 @@ def said_wrong(world, root, check, every, step):
 def named_beside(draw, world):
     root = world.folder('beside', draw_project(draw.inner('beside'), languages=('c',)))
     script, places = world.place / 'names.py', [world.place / 'person', root / 'build' / 'zig']
-    script.write_text(NAMES, encoding='utf-8', newline='\n')
+    put_text(script, NAMES)
     for place in places:
         (place / 'lib' / 'include').mkdir(parents=True)
-        (place / 'lib' / 'include' / 'one.h').write_text('#define %s 1\n' % draw.word(), encoding='utf-8')
+        put_text(place / 'lib' / 'include' / 'one.h', '#define %s 1\n' % draw.word())
     said = world.run(root, 'clean', hook=(str(script), '|'.join(map(str, places))))
     claim(said.text.split() == ['read', '1', 'read', '2'], '%s: %s' % (BESIDE, said.text[-1500:]))
 
@@ -260,8 +261,8 @@ def named_beside(draw, world):
 def edited(draw, world):
     root = world.folder('edited', draw_project(draw.inner('edited'), languages=('c',)))
     script, tools = world.place / 'edits.py', world.tools.copied(world.place / 'tools')
-    script.write_text(EDITS, encoding='utf-8', newline='\n')
-    said = tools.end(tools.start(root, 'dropped_results', hook=(str(script),)))
+    put_text(script, EDITS)
+    said = tools.end(tools.begin(root, 'dropped_results', hook=(str(script),)))
     kept = [path.name for path in (root / 'build' / 'trees').glob('*.facts')]
     claim(said.status and 'the code of the tools changed' in said.text and not kept, '%s: %s, and it keeps %s: %s' % (
         EDITED, said.status, kept, said.text[-1500:]))
@@ -270,7 +271,7 @@ def edited(draw, world):
 def asks_only(draw, world):
     root = world.folder('asks', draw_project(draw.inner('asks'), languages=('c',)))
     script, record = world.place / 'heard.py', world.place / 'heard.txt'
-    script.write_text(HEARD, encoding='utf-8', newline='\n')
+    put_text(script, HEARD)
     said = world.run(root, 'dropped_results', hook=(str(script), str(record)))
     asked = [line.split('|') for line in record.read_text(encoding='utf-8').splitlines()]
     linked = [words for words in asked if '-c' not in words]
@@ -297,7 +298,7 @@ def holds(draw, world):
         project = project_of(every)
         root = world.folder('project', project)
         for path in folder.glob('*.json') if 'half' in step else ():
-            path.write_bytes(path.read_bytes()[:path.stat().st_size // 2])
+            put_data(path, path.read_bytes()[:path.stat().st_size // 2])
         trees = [aged(folder, OLD + 1 + draw.below(9)), aged(folder, 1 + draw.below(OLD - 2))] if step == 'same' else []
         wrong += [one for check in checks for one in said_wrong(world, root, check, every, step)]
         texts.append(repr(project))

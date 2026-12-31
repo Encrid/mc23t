@@ -29,7 +29,8 @@ import subprocess
 import sys
 
 from core.whole_ends import BASE, CHILD, KINDS, MOST, RESTS, WINDOWS
-from projects.claims import claim
+from projects.claims import Broken, claim
+from projects.tools import need_ended
 
 COUNT, PATIENCE = 200, 120
 GONE, APART = 'an end finds each program of the group', 'an end leaves the programs of other groups alone'
@@ -66,7 +67,8 @@ FAULTS = {
         TREE, '        except LOST:\n            self.unsure.add(os.getpid())\n',
         '        except KeyError:\n            self.unsure.add(os.getpid())\n', WHOLE),
     'an end takes the orphans of each group': (TREE, 'return OTHERS if any(', 'return OURS if any(', APART),
-    'nobody asks for the status of an orphan': (LINUX, 'os.waitpid(one, os.WNOHANG)', 'pass', ASKED)}
+    'nobody asks for the status of an orphan': (LINUX, 'return os.waitpid(one, os.WNOHANG)[0] == one', 'return True',
+        ASKED)}
 HOPS = '''import os, sys
 print(0, flush=True)
 while os.fork() == 0:
@@ -190,11 +192,11 @@ def answered(world, way, kinds):
             [sys.executable, '-c', STAND, *words], capture_output=True, encoding='utf-8', timeout=MOST,
             env={**os.environ, 'MC23T_MACHINE': str(world.place)})
     except subprocess.TimeoutExpired:
-        return claim(False, '%s: %s: no end after %d s' % (GONE, way, MOST))
+        raise Broken('%s: %s: no end after %d s' % (GONE, way, MOST)) from None
     finally:
         if load:
             load.kill()
-            load.wait()
+            need_ended(load)
     claim(done.returncode == 0, '%s: %s: %s' % (GONE, way, done.stderr[-900:]))
     return json.loads(done.stdout)
 

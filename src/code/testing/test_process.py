@@ -11,13 +11,16 @@ timed_start  The time of a table starts again at each answer, so it is the time
              ends the wait for the programs that it left.
 fed          Waits for the end of the program too. The end of its group
              follows, so a second program that holds the output does not keep
-             the run.
+             the run. An error of the input ends the program first, since the
+             run reads the output to its end. If that fails, the run still gets
+             the error.
 scripted     Copies all files of a step first, and then renames them. So a
              program sees them change close together. It gives the text that
              the program never wrote, since no later step ran then.
 MARK         The first line of the answer of a row.
 """
 import collections
+import concurrent.futures
 import contextlib
 import os
 import re
@@ -28,8 +31,9 @@ from pathlib import Path
 
 from core import time_limits
 from core.machine import SYSTEM
-from core.own_writes import cleared, copied_file, swapped
+from core.own_writes import cleared, copied_file, put_data, swapped
 from core.report import die
+from core.tool_commands import status
 from core.variables import expand, located
 from testing import process_signals
 from testing.test_files import source_of
@@ -42,9 +46,10 @@ def environment(changes, values):
     env = dict(os.environ, PYTHONUNBUFFERED='1', C23_TEST='1',
                **values.get('program_environment', {}))
     for name, value in changes.items():
-        env.pop(name, None)
         if value is not False:
             env[name] = expand(str(value), values)
+        elif name in env:
+            del env[name]
     return {**env, **SYSTEM.memory_environment(env)}
 
 
@@ -77,7 +82,8 @@ def timed_start(argv, root, timeout, env=None, use=None, processor=None):
                 return time_limits.AGAIN
         if not proc.ended:
             running['late'].set()
-        return proc.kill()
+        proc.kill()
+        return None
     running['watch'] = time_limits.limited(timeout, stop)
     return running
 
@@ -92,19 +98,23 @@ def waited(running, text):
 
 def type_text(running, text):
     try:
-        running['proc'].stdin.write(text.encode('utf-8'))
+        put_data(running['proc'].stdin, text.encode('utf-8'))
         running['proc'].stdin.flush()
     except OSError:
         pass
 
 
-def fed(running, text):
-    type_text(running, text)
+def fed(running, text, ending):
     try:
-        running['proc'].stdin.close()
-    except OSError:
-        pass
-    running['proc'].wait()
+        type_text(running, text)
+        with contextlib.suppress(OSError):
+            running['proc'].stdin.close()
+        ending.set_result(running['proc'].wait())
+    except BaseException as error:
+        try:
+            running['proc'].kill()
+        finally:
+            ending.set_exception(error)
 
 
 def paced(running):
@@ -115,32 +125,35 @@ def paced(running):
 
 
 def ended(running, text, rows=False):
-    feed = threading.Thread(target=fed, args=(running, text))
+    ending = concurrent.futures.Future()
+    feed = threading.Thread(target=fed, args=(running, text, ending))
     with time_limits.starting('the input of a command'):
         feed.start()
     if rows:
         paced(running)
     if not running['proc'].stdout.closed:
         running['said'].append(running['proc'].stdout.read())
-    feed.join()
-    code = running['proc'].wait()
-    running['watch'].cancel()
+    code = ending.result()
+    running['watch'].forget()
     said = b''.join(running['said']).decode('utf-8', 'replace').replace('\r', '')
     return None if running['late'].is_set() else code, said
 
 
 def script_stop(running, text):
-    running['watch'].cancel()
+    running['watch'].forget()
+    over = running['proc'].poll() is not None
     running['proc'].kill()
-    running['proc'].wait()
-    die(text)
+    code = running['proc'].wait()
+    die('%s, and its program had ended with %s' % (text, status(code)) if over else text)
 
 
 def removals_of(running, step, values):
     landing = {located(path, values).resolve() for path in step.get('put', {})}
     gone = {}
     for path in step.get('remove', []):
-        gone.setdefault(located(path, values).resolve(), located(path, values))
+        whole = located(path, values).resolve()
+        if whole not in gone:
+            gone[whole] = located(path, values)
     for whole, path in gone.items():
         if whole not in landing and not path.exists():
             script_stop(running, 'the script removes %s, and it does not exist' % path.as_posix())

@@ -9,7 +9,7 @@ changed        The steps that --branches, --leaks and the failing calls share:
 measured       Writes each report of --branches and --leaks, also when the
                first one has faults. A case that is not as written ends each
                run with an error, also if the reports have no fault.
-some_groups    A run with no case tests nothing, so it is not green.
+need_groups    A run with no case tests nothing, so it is not green.
 made_only      Removes each output that this run does not need. Else a case
                could pass with a program that it does not name.
 built_of       Builds only what the chosen cases use. --build builds all.
@@ -27,15 +27,14 @@ from core.arguments import arguments
 from core.locks import folder_held
 from core.machine import SYSTEM
 from core.own_writes import cleared, data_written
-from core.report import Phases, die
+from core.report import Phases, die, need_nothing
 from core.settings import config_of, project_name
 from instrumenting import branch_places, changed_copies, copied_trees, resource_leaks, unreached
 from testing import affected_tests
 from testing.case_files import made_false
 from testing.case_seeds import seeds_added, seeds_told, swept
-from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_here, groups_of, left_told, masks_of,
+from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_here, groups_of, left_told, need_masks,
                            needed_only, run_of, unbuilt)
-from testing.claims import refusal_of
 from testing.failing_places import changes_calls, parts_changed, unknown_places
 from testing.other_targets import read_elsewhere
 from testing.test_lanes import TOGETHER, workers_of
@@ -59,7 +58,7 @@ def changed(args, run, write, begun=None, phases=None, uses=None):
     config, values = begun or ready(args, not getattr(args, 'built', False))
     folder_held(Path(values['build']).resolve())
     if phases:
-        phases.done('the preparation')
+        phases.phase_done('the preparation')
     values = dict(values, out=(Path(values['build']) / run / values['target']).as_posix())
     scoped = parts_config(config, set(args.part)) if args.part else config
     written = write(dict(scoped, dumped=needed_only(scoped, values, uses)) if uses else scoped, values)
@@ -68,7 +67,7 @@ def changed(args, run, write, begun=None, phases=None, uses=None):
     built = made_only(values, needed_only(config, values, uses) if uses else config, run)
     print('the build of the tree %s took %.1f s' % (run, time.monotonic() - start), flush=True)
     if phases:
-        phases.done('the build of the counted tree')
+        phases.phase_done('the build of the counted tree')
     groups = groups_of(config, values, args.broken)
     groups = chosen_groups(config, groups, args) if groups else groups
     return config, values, written, {name: paths[0] for name, paths in built}, groups
@@ -79,7 +78,7 @@ def measured(args):
         die('--branches and --leaks run each case one time: they take no --break, --toolchain, --copies or --rounds')
     phases = Phases('branches and leaks' if args.branches and args.leaks else 'leaks' if args.leaks else 'branches')
     config, values, written, outputs, groups = measured_tree(args, phases)
-    some_groups(config, groups)
+    need_groups(config, groups)
     if args.branches:
         changed_copies.places_settled(values, 'branches', written)
         hits = Path(values['out']) / 'hits.bin'
@@ -90,13 +89,13 @@ def measured(args):
     swept(values, wrong)
     seeds_told()
     report_possible('--branches and --leaks', wrong)
-    phases.done('the cases')
+    phases.phase_done('the cases')
     reports = [lambda: branches_told(args, written, hits)] * args.branches
     reports += [lambda: leaks_told(values, written, groups, args.unmeasured)] * args.leaks
     reports += [left_told, lambda: differed(wrong, False)]
     reports += [lone_told]
     failures = [failure for failure in map(failure_of, reports) if failure]
-    phases.done('the report')
+    phases.phase_done('the report')
     unread = changed_copies.unread_said(written['unread']) if written['unread'] else ''
     for line in written['nothing']:
         print(line)
@@ -108,7 +107,7 @@ def measured(args):
 
 def failure_of(report):
     try:
-        report()
+        need_nothing(report(), 'a report')
     except SystemExit as stop:
         return str(stop.code).partition(': ')[2]
     return None
@@ -148,13 +147,14 @@ def trees_built(args, config, values):
     if failing_of(args, config, values, chosen_groups(config, groups, args) if groups else groups, True):
         names.append('fail')
     if args.branches or args.leaks:
-        measured_tree(args)
-        names.append('branches' if args.branches else 'leaks')
+        _, mine, *_ = measured_tree(args)
+        names.append(Path(mine['out']).parent.name)
     return ', and the trees %s' % ', '.join(names) if names else ''
 
 
-def some_groups(config, groups):
-    return groups or die('%s holds no case, so nothing is tested' % config['test'].get('cases', 'tests/cases'))
+def need_groups(config, groups):
+    if not groups:
+        die('%s holds no case, so nothing is tested' % config['test'].get('cases', 'tests/cases'))
 
 
 def differed(wrong, broken):
@@ -224,12 +224,12 @@ def main():
     if (args.branches or args.leaks) and not args.built:
         return measured(args)
     config, values, built = built_of(args)
-    masks_of()
-    refusal_of(config)
+    need_masks()
     if args.built:
         return print('built %d artifacts%s' % (len(built), trees_built(args, config, values)))
     groups = groups_of(config, values, args.broken)
-    groups = chosen_groups(config, some_groups(config, groups), args)
+    need_groups(config, groups)
+    groups = chosen_groups(config, groups, args)
     groups = groups if args.broken else seeds_added(values, groups, args.seeds)
     copies = args.copies or (1 if args.broken else TOGETHER)
     rounds, failing = args.rounds or 1, failing_of(args, config, values, groups, args.broken)

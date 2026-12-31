@@ -34,8 +34,9 @@ import tomllib
 
 from projects.claims import claim
 from projects.drawn_repository import committed, pointed, repository
+from projects.put_files import put_text
 from projects.small_projects import draw_project, files_of, write
-from setup.git_repository import GIT, git_done
+from setup.git_repository import GIT, need_git
 from setup.workflow_files import LINUX, READABLE, SAID, Job, filled, workflow_read
 
 CI = '../../.github/workflows/ci.yml'
@@ -145,8 +146,9 @@ class Case:
 def stand_ins(tools, place):
     home = tools.home / 'src' / 'code'
     for name in ('fetching/fetch', 'checks/check', 'testing/test', 'building/build', 'checks/c/clang_tidy'):
-        with open(home / (name + '.py'), 'a', encoding='utf-8') as file:
-            file.write(STAND_IN.format(name=name.rpartition('/')[2], place=place.as_posix()))
+        path = home / (name + '.py')
+        put_text(path, path.read_text(encoding='utf-8') + STAND_IN.format(
+            name=name.rpartition('/')[2], place=place.as_posix()))
 
 
 def called(path):
@@ -168,13 +170,13 @@ def cases_of(draw, world, name, only_python, branches, targets):
     source = next(path for path in sorted(texts) if path.startswith('src/') and path.endswith(('.c', '.py')))
     changed = {**texts, source: texts[source] + '\n'}
     write(root, changed)
-    (root / '.toolchain' / 'config' / 'toolchain.local.toml').write_text(
-        LOCAL % (tools.home.as_posix(), tools.store.as_posix()), encoding='utf-8')
+    put_text(root / '.toolchain' / 'config' / 'toolchain.local.toml', 
+        LOCAL % (tools.home.as_posix(), tools.store.as_posix()))
     repository(root)
     base = committed(root, 'the first one', texts=texts)
     head = committed(root, 'the second one', base, texts=changed)
     pointed(root, 'mine', {'heads/mine': head, **{'heads/' + one: base for one in branches.values()}})
-    git_done(root, 'read-tree', 'HEAD')
+    need_git(root, 'read-tree', 'HEAD')
     return [Case(root, side, into, base, head, tuple(targets), only_python) for side, into in branches.items()]
 
 
@@ -220,7 +222,7 @@ def red_faults(workflow, case, mine, calls):
     for row in mine[:1]:
         wanted = case.commands(row['gate'], row['target'])
         for red in dict.fromkeys(' '.join(one.split()[:2]) for one in wanted):
-            calls.with_name('red.txt').write_text(red, encoding='utf-8')
+            put_text(calls.with_name('red.txt'), red)
             passes, _ = Job(workflow, 'gate', case.root, case.names(row)).step('Gate')
             calls.with_name('red.txt').unlink()
             ran = commands_run(calls)

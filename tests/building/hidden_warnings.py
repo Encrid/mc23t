@@ -111,7 +111,8 @@ FAULTS = {
     'a file of flags is an input': (
         'checks/project/compiler_flags.py', "'-.+|@.+|", "'-.+|", LOST + ' of csharp'),
     'a program of C++ gets no flags of C': (
-        'checks/project/compiler_flags.py', 'both = SHARING if language in SHARING else (language,)', 'both = (language,)', SAFE),
+        'checks/project/compiler_flags.py', 'both = SHARING if language in SHARING else (language,)',
+        'both = (language,)', SAFE),
     'no flag for a macro is permitted': ('toolchain.toml', "'-D(?!_FORTIFY", "'-Q(?!_FORTIFY", SAFE),
     'each program judges a source': (
         'checks/project/compiler_flags.py', 'if compiler_of(command) else compiled', 'if True else compiled', UNREAD),

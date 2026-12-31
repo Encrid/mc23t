@@ -7,6 +7,9 @@ part    --tag adds the part of the tag, so a release acts on that part only.
 valued  Each option with a value, as a name, or as a name, a type and an
         action.
 flags   Each option with no value.
+read_options
+        A row has the name of the option and its form. With `some`, a word that
+        no row names is right.
 """
 import argparse
 import sys
@@ -17,23 +20,26 @@ from core.git import TAG
 from core.report import die
 
 
+ALWAYS = (
+    ('--target', {}), ('--part', {'action': 'append'}), ('--group', {'action': 'append'}), ('--tag', {}),
+    ('--debug', {'action': 'store_true'}), ('--sanitize', {'action': 'store_true'}), ('--out', {'type': Path}),
+    ('--set', {'action': 'append', 'default': [], 'metavar': 'NAME=VALUE'}))
+
+
+def read_options(rows, given=None, some=False, **how):
+    parser = argparse.ArgumentParser(**how)
+    names = [parser.add_argument(name, **form).dest for name, form in rows]
+    read = parser.parse_known_args(given)[0] if some else parser.parse_args(given)
+    return argparse.Namespace(**{name: getattr(read, name) for name in names})
+
+
 def arguments(*valued, **flags):
-    ap = argparse.ArgumentParser(prog=Path(sys.argv[0]).name)
-    ap.add_argument('--root', type=Path, default=start_root())
-    ap.add_argument('--target')
-    ap.add_argument('--part', action='append')
-    ap.add_argument('--group', action='append')
-    ap.add_argument('--tag')
-    ap.add_argument('--debug', action='store_true')
-    ap.add_argument('--sanitize', action='store_true')
-    ap.add_argument('--out', type=Path)
-    ap.add_argument('--set', action='append', default=[], metavar='NAME=VALUE')
+    rows = [('--root', {'type': Path, 'default': start_root()}), *ALWAYS]
     for option in valued:
         name, kind, *how = option if isinstance(option, tuple) else (option, str)
-        ap.add_argument(name, type=kind, action=how[0] if how else 'store')
-    for name, flag in flags.items():
-        ap.add_argument(flag, dest=name, action='store_true')
-    args = ap.parse_args()
+        rows.append((name, {'type': kind, 'action': how[0] if how else 'store'}))
+    rows += [(flag, {'dest': name, 'action': 'store_true'}) for name, flag in flags.items()]
+    args = read_options(rows, prog=Path(sys.argv[0]).name)
     args.root = args.root.resolve()
     args.debug = args.debug or args.sanitize
     tag = args.tag and (TAG.fullmatch(args.tag) or die('the tag %s is not v<major>.<minor>.<patch> or '

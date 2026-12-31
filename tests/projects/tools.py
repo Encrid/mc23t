@@ -88,6 +88,11 @@ def need_program(*words):
         raise OSError('%s ended with %d: %s' % (words[0], done.returncode, done.stderr[-900:] or done.stdout[-900:]))
 
 
+def need_ended(running, most=None):
+    if running.wait(most) is None:
+        raise OSError('%s has not ended' % running.args)
+
+
 def store_named(store, name):
     return store.with_name('%s_%s' % (store.name, name))
 
@@ -116,7 +121,7 @@ class Tools:
     def of_seed(self):
         return Tools(self.store, self.home, [])
 
-    def changed(self, path, old, new):
+    def put_change(self, path, old, new):
         file = self.home / CODE / path
         text = file.read_text(encoding='utf-8')
         if self.home == HERE or text.count(old) != 1:
@@ -124,6 +129,9 @@ class Tools:
         put_text(file, text.replace(old, new))
         seconds = SINCE + int(hashlib.sha256(file.read_bytes()).hexdigest(), 16) % SPAN
         os.utime(file, (seconds, seconds))
+
+    def changed(self, path, old, new):
+        self.put_change(path, old, new)
         return self
 
     def env(self, root):
@@ -131,7 +139,7 @@ class Tools:
                 'PYTHONPYCACHEPREFIX': str(self.store / 'python'), 'PYTHONUTF8': '1', 'PYTHONUNBUFFERED': '',
                 'MC23T_LOCKS': str(self.store), 'MC23T_MACHINE': str(self.store)}
 
-    def start(self, root, *words, hook=(), errors=subprocess.STDOUT, place=None, more=None, given=subprocess.DEVNULL,
+    def begin(self, root, *words, hook=(), errors=subprocess.STDOUT, place=None, more=None, given=subprocess.DEVNULL,
               kind=subprocess.Popen):
         argv = [sys.executable, *hook, str(self.home / CODE / 'commands.py'), *words]
         running = kind(argv, cwd=place or root, env={**self.env(root), **(more or {})}, stdin=given,
@@ -146,7 +154,7 @@ class Tools:
             self.over(running)
             raise Broken('%s: %s did not end in %d s, so the rule stopped it' % (late, running.args, most)) from None
         said = said.decode('utf-8', 'replace').replace('\r\n', '\n')
-        self.tell(running, said)
+        self.note_run(running, said)
         return Said(running.returncode, said)
 
     def over(self, running):
@@ -157,12 +165,12 @@ class Tools:
             left = True
         if left:
             running.kill()
-        self.tell(running, 'it did not end, so the rule stopped it')
+        self.note_run(running, 'it did not end, so the rule stopped it')
 
-    def tell(self, running, said):
+    def note_run(self, running, said):
         start, root = getattr(running, 'since', (None, 'no known folder'))
         self.told.append('== %s\nin %s, from %s to %s, ended with %s\n%s' % (
             running.args, root, clock(start), clock(time.time()), running.returncode, said))
 
     def run(self, root, *words, **how):
-        return self.end(self.start(root, *words, **how))
+        return self.end(self.begin(root, *words, **how))

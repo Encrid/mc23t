@@ -65,9 +65,12 @@ class TrueVariants:
             if is_same(held['stamp'], self.stamp, Path(values['out']).as_posix()):
                 self.passed, self.stamp = set(held['passed']), {**held['stamp'], **self.stamp}
 
-    def add(self, group, case, passed):
+    def keep_end(self, group, case, passed):
         with self.gate:
-            (self.passed.add if passed else self.passed.discard)(variant_key(group, case))
+            if passed:
+                self.passed.add(variant_key(group, case))
+            else:
+                self.passed.discard(variant_key(group, case))
 
     def fails(self, group, case, run):
         key = variant_key(group, case)
@@ -77,10 +80,10 @@ class TrueVariants:
             if key not in self.passed and key not in self.failed:
                 named, ends = run()
                 bad = next((how for _, ok, how in named if not ok), None)
-                self.add(group, case, bad is None)
+                self.keep_end(group, case, bad is None)
                 if bad is not None:
                     self.failed[key] = WHY % bad, ends
         return self.failed.get(key)
 
-    def stored(self):
+    def keep_passed(self):
         write_whole(self.path, json.dumps({'stamp': self.stamp, 'passed': sorted(self.passed)}, indent=1))

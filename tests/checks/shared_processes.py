@@ -35,11 +35,11 @@ import subprocess
 import sys
 import time
 
-from building.same_as_new import started_made
 from checks.all_shown import PLANTS, documents
 from core.process_groups import Program
 from projects.claims import claim
 from projects.languages import LANGUAGES
+from projects.made_headers import started_made
 from projects.put_files import put_text
 from projects.small_projects import draw_project
 from projects.stuck_programs import stuck, with_stacks
@@ -55,10 +55,10 @@ FAULTS = {
         'checks/documents/document_links.py', '    found = []\n    for m in CITED',
         "    faults.kept = found = getattr(faults, 'kept', [])\n    for m in CITED", SAME),
     'a program of a check gets the requests': (
-        'checks/check_server.py', '        os.dup2(empty.fileno(), sys.stdin.fileno())\n', '        pass\n', READ),
+        'checks/check_server.py', '        need_turned(empty.fileno(), sys.stdin)\n', '        pass\n', READ),
     'a request that nobody takes stops the run': (
-        'checks/check.py', '        with contextlib.suppress(OSError):\n            server.stdin.write',
-        '        with contextlib.suppress(KeyError):\n            server.stdin.write', LOST),
+        'checks/check.py', '        with contextlib.suppress(OSError):\n            put_data(server.stdin',
+        '        with contextlib.suppress(KeyError):\n            put_data(server.stdin', LOST),
     'a tool gives its own input to a program': (
         'core/tool_commands.py', 'stdin=subprocess.DEVNULL', 'stdin=sys.stdin', OWN),
     'a stop of a command ends only its own process': (
@@ -109,11 +109,12 @@ SOON, MOMENT, MANY = 10, 2, 8
 
 
 def answers(world, root, order):
-    run = world.tools.start(root, 'check_server', given=subprocess.PIPE)
+    run = world.tools.begin(root, 'check_server', given=subprocess.PIPE)
     try:
         said = run.communicate(''.join(json.dumps([name]) + '\n' for name in order).encode(), LIMIT)[0]
-    except subprocess.TimeoutExpired:
-        said = world.tools.over(run).text.encode()
+    except subprocess.TimeoutExpired as late:
+        said = late.stdout or b''
+        world.tools.over(run)
     found = ENDED.findall(said.decode('utf-8', 'replace').replace('\r\n', '\n'))
     return ['%s%s' % (STATE.sub('', text), status) for text, status in found]
 
@@ -147,7 +148,7 @@ def stopped(draw, world, root, names):
     beats, few = world.place / 'beats.txt', draw.order(names)[:MANY]
     tools = with_checks(world, 'beaten', few, BEATER % (BEATS, beats.as_posix()))
     words, end = [word for name in few for word in ('--only', name)], time.monotonic() + PATIENCE
-    run = tools.start(root, 'check', *words, kind=Program)
+    run = tools.begin(root, 'check', *words, kind=Program)
     while not size_of(beats) and run.poll() is None and time.monotonic() < end:
         time.sleep(0.05)
     claim(size_of(beats), '%s: %s started no program' % (STOPPED, few))
@@ -168,7 +169,7 @@ def read(draw, world, root, names):
     few, word = draw.order(names)[:MANY], draw.word()
     tools = with_stacks(with_checks(world, 'tools', few, READER % word), world.place)
     start = time.monotonic()
-    run = tools.start(root, 'check', *(part for one in few for part in ('--only', one)))
+    run = tools.begin(root, 'check', *(part for one in few for part in ('--only', one)))
     try:
         said, waits = run.communicate(timeout=PATIENCE)[0].decode('utf-8', 'replace'), ''
     except subprocess.TimeoutExpired as late:

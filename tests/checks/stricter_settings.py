@@ -32,11 +32,13 @@ SETTINGS = '.toolchain/project.toml'
 FAULTS = {
     'a file that a setting names is left out': (
         'core/file_classes.py', 'if path and (root / path).is_file())',
-        "if path and (root / path).is_file() and '\"%s\"' % path not in (root / '.toolchain/project.toml').read_text())",
+        "if path and (root / path).is_file() "
+        "and '\"%s\"' % path not in (root / '.toolchain/project.toml').read_text())",
         STAYS),
     'a rule that a setting names is left out': (
         'checks/python/python_style.py', 'for fault in sorted(found)], len(paths)',
-        "for fault in sorted(found) if '\"%s\"' % fault[2] not in (args.root / '.toolchain/project.toml').read_text()], "
+        "for fault in sorted(found) "
+        "if '\"%s\"' % fault[2] not in (args.root / '.toolchain/project.toml').read_text()], "
         "len(paths)", STAYS)}
 CHECKS = {'python_style': 'P4', 'simplified_english': 'words in a sentence', 'document_links': 'no_such_page',
           'forbidden_text': 'ASCII', 'style': 'F3'}

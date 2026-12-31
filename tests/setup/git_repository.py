@@ -18,13 +18,19 @@ NAMED = ('-c', 'user.name=a', '-c', 'user.email=a@example.org')
 
 
 def started(words, root, env=None):
-    done = subprocess.run(words, cwd=root, env=env or fresh_variables(), stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8',
+    done = subprocess.run(words, cwd=root, env=env or fresh_variables(), stdin=subprocess.DEVNULL, capture_output=True,
+                          encoding='utf-8',
                           errors='replace')
     return done.returncode == 0, done.stdout + done.stderr
 
 
 def git_run(root, *words, env=None):
     return started(['git', '-C', str(root), *NAMED, *words], root, env)
+
+
+def need_git(root, *words):
+    passes, said = git_run(root, *words)
+    claim(passes, '%s: %s fails: %s' % (GIT, ' '.join(words), said))
 
 
 def git_done(root, *words):

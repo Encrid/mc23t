@@ -110,7 +110,7 @@ def named(tree, place):
     end = time.monotonic() + 60
     while not place.is_dir():
         try:
-            tree.rename(place)
+            os.rename(tree, place)
         except OSError as error:
             if time.monotonic() > end:
                 stop('%s cannot be made: %s' % (place.as_posix(), error))
@@ -141,10 +141,11 @@ def main():
     store = given.get('store', clone.parent / '.my_toolchain')
     place = chosen_tools(given, store)
     sys.pycache_prefix, sys.dont_write_bytecode = str(store / 'python'), False
-    os.environ.pop('PYTHONDONTWRITEBYTECODE', None)
+    if 'PYTHONDONTWRITEBYTECODE' in os.environ:
+        del os.environ['PYTHONDONTWRITEBYTECODE']
     os.environ.update(PYTHONPYCACHEPREFIX=sys.pycache_prefix, C23_STORE=str(store))
     sys.path.insert(0, str(place / CODE))
-    importlib.import_module('commands').main(ROOT)
+    sys.exit(importlib.import_module('commands').main(ROOT))
 
 
 if __name__ == '__main__':

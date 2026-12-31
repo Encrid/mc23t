@@ -21,7 +21,7 @@ from projects.claims import claim
 from projects.drawn_repository import committed, pointed, repository, tagged
 from projects.small_projects import draw_project, files_of, write
 from setup.drawn_messages import message_of, table_rules
-from setup.git_repository import GIT, git_done
+from setup.git_repository import GIT, need_git
 from setup.pull_requests import HEADING, LONGER, MARKED, ORDER, PULLS, SPELLED, TAGGED, TITLE, WITHIN, wrong_pulls
 
 MESSAGES = 'checks/project/commit_messages.py'
@@ -150,7 +150,7 @@ def wrong_reads(draw, world, root, rules):
     said = world.run(inner, 'commit_messages')
     if said.status or named(said, [one]):
         yield '%s: %s' % (OUTER, said.text)
-    git_done(root, 'fsck', '--strict', '--full')
+    need_git(root, 'fsck', '--strict', '--full')
 
 
 def holds(draw, world):

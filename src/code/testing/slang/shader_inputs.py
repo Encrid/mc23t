@@ -170,12 +170,11 @@ class Inputs:
         image, view = self.driver.picture(form[1], size, USAGE)
         found = self.held[name] = Picture(*form, size, image, view)
         staged = self.driver.buffer(struct.pack('<%d%s' % (len(values), form[0]), *values))[0] if values else None
-
-        def record(call):
+        with self.driver.recording():
             self.driver.wait_before([image])
             if staged:
-                call('CopyBufferToImage', ctypes.c_uint64(staged), ctypes.c_uint64(image), 1, 1, self.whole(size))
-        self.driver.submit(record)
+                self.driver.record_command('CopyBufferToImage', ctypes.c_uint64(staged), ctypes.c_uint64(image), 1, 1,
+                                           self.whole(size))
         return found
 
     def whole(self, size):
@@ -201,8 +200,9 @@ class Inputs:
         across, down = picture.size
         size = across * down * picture.count
         staged, place = self.driver.buffer(bytes(NUMBER * size))
-        self.driver.submit(lambda call: call('CopyImageToBuffer', ctypes.c_uint64(picture.image), 1,
-                                             ctypes.c_uint64(staged), 1, self.whole(picture.size)))
+        with self.driver.recording():
+            self.driver.record_command('CopyImageToBuffer', ctypes.c_uint64(picture.image), 1, ctypes.c_uint64(staged),
+                                       1, self.whole(picture.size))
         return struct.unpack('<%d%s' % (size, picture.form), ctypes.string_at(place, NUMBER * size))
 
     def shown_lines(self):

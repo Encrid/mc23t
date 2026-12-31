@@ -60,16 +60,25 @@ def pin_found(config, name):
     return next((path for path in sorted(folder.glob(file)) if path.is_file()), None)
 
 
-def pinned(config, name):
+def looked_up(config, name):
     pin = config['pins'][name]
     lacks = SYSTEM.libraries_missing(pin.get('system_libraries', []))
     if lacks:
         die('%s needs %s of the system, and it is not there: install the package that has it' % (
             pin['title'], ' and '.join(lacks)))
-    home = this_target(tools_table()['targets'])
-    return pin_found(config, name) or found_later(config, name) or die(
-        missing(config, name, home) or '%s %s is not fetched: run fetch%s' % (
+    return pin_found(config, name) or found_later(config, name)
+
+
+def need_pin(config, name):
+    if not looked_up(config, name):
+        pin, home = config['pins'][name], this_target(tools_table()['targets'])
+        die(missing(config, name, home) or '%s %s is not fetched: run fetch%s' % (
             pin['title'], pin['version'], ' --' + pin['option'] if 'option' in pin else ''))
+
+
+def pinned(config, name):
+    need_pin(config, name)
+    return pin_found(config, name)
 
 
 def found_later(config, name):
@@ -81,9 +90,14 @@ def found_later(config, name):
 
 
 def fetch_pin(config, name, home):
+    need_fetched(config, name, home)
+    return pin_found(config, name)
+
+
+def need_fetched(config, name, home):
     pin, folder = config['pins'][name], pinned_folder(config['pins'][name])
     if pin_found(config, name):
-        return pin_found(config, name)
+        return
     if missing(config, name, home):
         die(missing(config, name, home))
     packs = packs_of(config, name, home)
@@ -91,7 +105,8 @@ def fetch_pin(config, name, home):
         if not pin_found(config, name):
             made_whole(packs, folder, config['fetch'], lambda: pin_found(config, name))
     licensed(pin, home, folder)
-    return pin_found(config, name) or die('the archive %s has no %s' % (packs[-1].url, pin['file']))
+    if not pin_found(config, name):
+        die('the archive %s has no %s' % (packs[-1].url, pin['file']))
 
 
 def licensed(pin, home, folder):

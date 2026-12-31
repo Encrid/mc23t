@@ -45,8 +45,8 @@ def other_builds(root):
         forms = [kind for name, kind in config['kinds'].items() if name.partition('.')[0] == row['kind']]
         if any(run in tools for form in forms for run in runs_of(form)):
             ours |= globbed(root, row)
-        elif forms:
-            given.setdefault(row['name'], globbed(root, row))
+        elif forms and row['name'] not in given:
+            given[row['name']] = globbed(root, row)
     paths = [path for path, (one, language) in found.items() if one in (CODE, TEST) and language in SHARING]
     reached = includers(root, paths, HEADERS) if given else {}
     others = {}

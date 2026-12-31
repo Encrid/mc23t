@@ -72,8 +72,7 @@ def counter_from(entry):
                    SIDES[side], entry.get('function', ''))
 
 
-def counters_of(text):
-    table = json.loads(text)
+def need_counters(table):
     if {key: table.get(key) for key in FORM} != FORM:
         unknown_form('the format %s, version %s' % (table.get('format'), table.get('version')))
     keys_known(table, 'file of the counters')
@@ -84,7 +83,12 @@ def counters_of(text):
     found = [counter_from(entry) for entry in table['entries']]
     if sorted(one.number for one in found) != list(range(table['counter_count'])):
         unknown_form('%d counters for %d places' % (table['counter_count'], len(found)))
-    return found
+
+
+def counters_of(text):
+    table = json.loads(text)
+    need_counters(table)
+    return [counter_from(entry) for entry in table['entries']]
 
 
 def written_code(head, bound, found):
@@ -95,10 +99,11 @@ def written_code(head, bound, found):
 
 
 def counted_code(code, manifest):
-    counters_of(manifest)
+    table = json.loads(manifest)
+    need_counters(table)
     head = struct.unpack('<%dI' % START, code[:4 * START])
     bound, found = with_moved_cases(head[3], list(instructions(code)))
-    text = json.dumps(json.loads(manifest), separators=(',', ':'))
+    text = json.dumps(table, separators=(',', ':'))
     parts = [(MARK + text[at:at + PART]).encode('ascii') for at in range(0, len(text), PART)]
     last = max(at for at, (opcode, _) in enumerate(found) if opcode in (OPCODES['name'], MEMBER_NAME))
     notes = [(PROCESSED, struct.unpack('<%dI' % (len(part) // 4 + 1), part.ljust(len(part) // 4 * 4 + 4, b'\0')))

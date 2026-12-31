@@ -216,7 +216,8 @@ FAULTS = {
         'instrumenting/c/refused_calls.py', "and name in declared and ('\"%s\"' % name) in source]",
         "and name in declared and ('\"%s\"' % name) not in source]", PLACE % 'loaded'),
     'a pointer in a variable is no call': (
-        'instrumenting/c/code_rewriter.py', "elif kind == 'VarDecl' and name in self.names and pointed(node):",
+        'instrumenting/c/code_rewriter.py',
+        "elif kind == 'VarDecl' and name in self.names and name not in self.declared and pointed(node):",
         'elif False:', PLACE % 'pointer'),
     'a function has 1 declaration': (
         'instrumenting/c/code_rewriter.py', 'if all(types_of(one, self.typedefs) != types_of(told, '

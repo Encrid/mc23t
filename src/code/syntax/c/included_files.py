@@ -194,7 +194,7 @@ def macro_files(one, text, match, how, macros, memo):
     return [(value[:1], value[1:-1]) for value in sorted(values)]
 
 
-def values_of(name, path, memo):
+def defines_of(path, memo):
     known = ('defines', path)
     if known not in memo:
         bare = COMMENT.sub(lambda match: match.group(1) or b' ', SPLICE.sub(b'', facts(path, memo)[0]))
@@ -202,7 +202,11 @@ def values_of(name, path, memo):
         for match in DEFINED.finditer(bare):
             found.setdefault(match.group(1), []).append(match.group(2))
         memo[known] = found
-    return memo[known].get(name, [])
+    return memo[known]
+
+
+def values_of(name, path, memo):
+    return defines_of(path, memo).get(name, [])
 
 
 def unscannable(starts, dirs, flags, memo, embeds=()):

@@ -9,6 +9,7 @@ sources = ["src/code/building/runtime/windows_x86_64_*.c"]
 name = "windows_guard"
 kind = "archive"
 test = true
+folder = "x86_64"
 target = "x86_64-windows-gnu"
 sources = ["src/code/building/runtime/windows_guard.c"]
 
@@ -16,6 +17,7 @@ sources = ["src/code/building/runtime/windows_guard.c"]
 name = "windows_guard"
 kind = "archive"
 test = true
+folder = "aarch64"
 target = "aarch64-windows-gnu"
 sources = ["src/code/building/runtime/windows_guard.c"]
 
@@ -28,7 +30,7 @@ include = ["src/code/instrumenting/runtime/c"]
 
 [[artifact]]
 name = "wasm_runtime"
-kind = "wasm_module"
+kind = "wasm_archive"
 test = true
 sources = ["src/code/instrumenting/runtime/c/area.c", "tests/instrumenting/refused_call.c"]
 include = ["src/code/instrumenting/runtime/c"]
@@ -36,9 +38,9 @@ include = ["src/code/instrumenting/runtime/c"]
 [variables]
 wasm = ["-target", "wasm32-freestanding", "-O2", "-nostdlib", "{c}", "-Wno-unused-command-line-argument"]
 
-[kinds.wasm_module]
-output = "{name}.wasm"
+[kinds.wasm_archive]
+output = "{name}.a"
 each = { run = ["{zig}", "cc", "-c", "{wasm}", "{defines}", "{include}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
-    { run = ["{zig}", "cc", "{wasm}", "-Wl,--no-entry", "-Wl,--export=C23B_BRANCHES", "-Wl,--export=allocate", "-o", "{output}", "{objects}"] },
+    { run = ["{zig}", "ar", "rcs", "{output}", "{objects}"] },
 ]

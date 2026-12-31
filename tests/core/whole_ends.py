@@ -29,7 +29,7 @@ import os
 import subprocess
 import sys
 
-from projects.claims import claim
+from projects.claims import Broken, claim
 
 WINDOWS = sys.platform == 'win32'
 MOMENT, SHORT, MOST = 0.7, 2, 20
@@ -179,7 +179,7 @@ def ended(world, way, kinds):
             capture_output=True, encoding='utf-8', timeout=MOST,
             env={**os.environ, 'MC23T_MACHINE': str(world.place)})
     except subprocess.TimeoutExpired:
-        return claim(False, '%s: %s: no end after %d s' % (WAYS[way], way, MOST))
+        raise Broken('%s: %s: no end after %d s' % (WAYS[way], way, MOST)) from None
 
 
 def judged(way, done):

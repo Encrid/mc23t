@@ -53,13 +53,12 @@ def folder_stamp(packs):
                     for pack in packs)
 
 
-def fetched(url, digest, folder, fetch, finish):
+def fetched(url, digest, folder, fetch):
     archive = shared_archive(url, digest, archive_folder(fetch) / digest[:64], fetch)
     fresh = emptied(folder)
     fresh.mkdir(parents=True)
     unpacked(archive, fresh, None)
-    finish(fresh)
-    put_in_place(folder, fresh)
+    return fresh
 
 
 def lock_of(folder):

@@ -11,7 +11,8 @@ key_of      2 files can each have a static function with 1 name, so the file
             that declares it is a part of its key.
 Reader      functions has the path, the name, if it is static, the place, its
             direct calls and its calls through a value. Keys are the keys of
-            the functions by the id of clang.
+            the functions by the id of clang. The calls in the value of a
+            variable run before main, so no function has them.
             An address that a function names counts as a call of it.
 flows       A place and the values that come into it. A value is the key of a
             function after `f:`, a place, the result of a call after `r`, or
@@ -176,15 +177,15 @@ class Reader:
                 self.flows += [[place, values]] if values else []
 
     def read(self, top, caller=''):
-        calls, through = [], []
+        self.calls, self.through = [], []
         for node in every_part(top):
             kind, parts, to = node['kind'], children(node), node.get('referencedDecl', {})
             if kind == 'DeclRefExpr' and to.get('kind') in FUNCTIONS:
-                calls.append([*self.key(to), offset_of(node)])
+                self.calls.append([*self.key(to), offset_of(node)])
             elif kind == 'MemberExpr' and node.get('referencedMemberDecl') in self.keys:
-                calls.append([*self.keys[node['referencedMemberDecl']][:2], offset_of(node)])
+                self.calls.append([*self.keys[node['referencedMemberDecl']][:2], offset_of(node)])
             elif kind == 'UnresolvedLookupExpr':
-                calls += [[*self.key(one), offset_of(node)] for one in node.get('lookups', [])]
+                self.calls += [[*self.key(one), offset_of(node)] for one in node.get('lookups', [])]
             elif kind == 'VarDecl' and parts:
                 for one in parts:
                     self.put(self.places[node['id']], one)
@@ -197,13 +198,12 @@ class Reader:
             elif kind == 'ReturnStmt' and parts:
                 self.put('r:' + caller, parts[0])
             elif kind in CALLS and parts:
-                self.called(node, parts, caller, through)
-        return calls, through
+                self.called(node, parts, caller)
 
-    def called(self, node, parts, caller, through):
+    def called(self, node, parts, caller):
         values = self.values_of(parts[0])
         if any(one[:2] != 'f:' for one in values) or not values:
-            through.append([offset_of(node), values])
+            self.through.append([offset_of(node), values])
         for at, one in enumerate(parts[1:]):
             given = self.values_of(one) if self.is_address(one) else []
             if given:
@@ -211,7 +211,8 @@ class Reader:
 
     def function(self, node, path, static):
         key, name = self.keys[node['id']][:2]
-        self.functions.append([path, name, static, offset_of(node), *self.read(node, key)])
+        self.read(node, key)
+        self.functions.append([path, name, static, offset_of(node), self.calls, self.through])
 
     def facts(self):
         return {'functions': self.functions, 'flows': self.flows, 'passes': self.passes}

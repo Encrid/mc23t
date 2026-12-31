@@ -31,7 +31,7 @@ from core.files import sha256, write_whole
 from core.report import die
 from core.settings import pinned_folder
 from core.variables import expanded
-from fetching.pins import pinned
+from fetching.pins import need_pin, pinned
 
 
 HOMES = ('DOTNET_CLI_HOME', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME',
@@ -66,7 +66,7 @@ def libraries_file(values, libraries):
 
 def tool_values(config, values):
     program, rules = pinned(config, 'dotnet'), pinned_folder(config['pins']['csharp_guidelines'])
-    pinned(config, 'csharp_guidelines')
+    need_pin(config, 'csharp_guidelines')
     sdk = program.parent
     whole = sdk / 'sdk' / config['pins']['dotnet']['version']
     packs = sorted((sdk / 'packs' / 'Microsoft.NETCore.App.Ref').glob('*/ref/net*'))

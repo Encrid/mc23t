@@ -40,7 +40,8 @@ FAULTS = {
     'the check of C reads no rule there': (
         'checks/c/style.py', "fault[2] != 'G4' or not is_counting(root, fault[0])",
         'not is_counting(root, fault[0])', RULES)}
-ROWS = {'csharp': ('csharp_style', 'D8', 'instrumenting/runtime/csharp/Probe.cs', 'instrumenting/runtime/csharp/Host.cs',
+ROWS = {'csharp': ('csharp_style', 'D8', 'instrumenting/runtime/csharp/Probe.cs',
+                   'instrumenting/runtime/csharp/Host.cs',
                     'syntax/csharp/*/*.cs'),
         'c': ('style', 'G4', 'instrumenting/runtime/c/area.c', 'instrumenting/runtime/c/branches.h',
               'testing/runtime/c/*.h')}

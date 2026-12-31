@@ -104,7 +104,8 @@ FAULTS = {
     'a label counts also when the code before it goes on into it': (
         'instrumenting/c/branch_writer.py', "' %shit_(%d); }'", "' } %shit_(%d);'", LABELED % ('lacks', NATIVE)),
     'a switch with no default has no way past its labels': (
-        'instrumenting/c/branch_probes.py', "            self.past(node, raw)", "            pass", LABELED % ('lacks', NATIVE)),
+        'instrumenting/c/branch_probes.py', "            self.past(node, raw)", "            pass",
+        LABELED % ('lacks', NATIVE)),
     'a switch over an enumeration has a way past its labels': (
         'instrumenting/c/branch_probes.py', "self.is_named(asked) or ", "", LABELED % ('gives also', NATIVE)),
     'a type that nobody knows counts as an enumeration': (
@@ -126,7 +127,8 @@ FAULTS = {
         'syntax/csharp/change/Switches.cs', 'if ( node.Labels.Count > 1 )', 'if ( node.Labels.Count > 99 )',
         LABELED % ('lacks', SHARP)),
     'a switch of C# with no default has no way past its labels': (
-        'syntax/csharp/change/Copy.cs', 'node is SwitchStatementSyntax ways && ', 'node is SwitchStatementSyntax ways && false && ',
+        'syntax/csharp/change/Copy.cs', 'node is SwitchStatementSyntax ways && ',
+        'node is SwitchStatementSyntax ways && false && ',
         LINE),
     'the value before ?? is no branch': (
         'syntax/csharp/change/Copy.cs', 'one.IsKind( SyntaxKind.CoalesceExpression ) && one.Left == node', 'false',

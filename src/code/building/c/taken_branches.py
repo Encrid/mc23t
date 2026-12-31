@@ -79,7 +79,7 @@ class Branches:
         self.reached, self.wanted = reached, tracked_files(root, paths)
         texts = {path: (root / path).read_text(encoding='utf-8') for path in every}
         self.left = {path: found for path in paths for found in [branches.branches_in(path, texts[path])] if found}
-        self.ran, self.shown = set(), collections.defaultdict(set)
+        self.ran, self.shown, self.takers = set(), collections.defaultdict(set), []
         self.changed = {name for text in texts.values() for name in CHANGED.findall(text)}
 
     def fixed(self, target, compiles):
@@ -94,29 +94,37 @@ class Branches:
         return [one for one in users[path] if one not in self.ran
                 and (whole or shape_of(one.command) not in self.shown[path])][:count]
 
+    def takers_of(self, target, compiles):
+        self.take_away(target, compiles)
+        return self.takers
+
     def take_away(self, target, compiles):
         users = {path: [one for one in compiles if one.files & {path, *self.reached.get(path, ())}]
                  for path in self.left}
-        known, takers, count = self.fixed(target, compiles) if self.left else (), [], 1
+        known, count = self.fixed(target, compiles) if self.left else (), 1
+        self.takers = []
         while True:
             batch = {}
             for path in self.left:
                 batch.update(dict.fromkeys(self.picked(path, users, known, count)))
             if not batch:
-                return takers
+                return
             self.ran.update(batch)
             with concurrent.futures.ThreadPoolExecutor(target.values['jobs']) as pool:
                 for one, found in zip(batch, pool.map(lambda one: kept_lines(target, one, self.wanted), batch)):
-                    takers += [one] * any([self.took(path, set(lines), shape_of(one.command))
-                                           for path, lines in found.items()])
+                    self.takers += [one] * any(self.takes(path, set(lines)) for path, lines in found.items())
+                    for path, lines in found.items():
+                        self.took(path, set(lines), shape_of(one.command))
             count *= 4
+
+    def takes(self, path, lines):
+        return any(set(one.lines) & lines for one in self.left.get(path, []))
 
     def took(self, path, lines, shape=None):
         self.shown[path].add(shape)
-        before = self.left.pop(path, [])
-        after = [one for one in before if not set(one.lines) & lines]
-        self.left.update({path: after} if after else {})
-        return len(after) < len(before)
+        after = [one for one in self.left.get(path, []) if not set(one.lines) & lines]
+        others = {one: found for one, found in self.left.items() if one != path}
+        self.left = {**others, path: after} if after else others
 
 
 def branch_said(one, what, rule=''):

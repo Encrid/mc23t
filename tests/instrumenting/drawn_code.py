@@ -150,7 +150,8 @@ FORMS = {
                   '"{{out}}/{name}{{exe}}", "{given}"', NATIVE['ends'])}
 DECIDES = FALLS = ('c', 'cxx', 'mixed')
 TURNS, MOST = 2, 60
-FELL = ('[[fallthrough]];', '[[fallthrough]] /* the next */ ;', '{upper}_FALL;', '{upper}_FALLS()', '[[fallthrough\n]];')
+FELL = ('[[fallthrough]];', '[[fallthrough]] /* the next */ ;', '{upper}_FALL;', '{upper}_FALLS()',
+        '[[fallthrough\n]];')
 ASKED = {'c': 'if (a % 2) { [[fallthrough]]; } else { break; }', 'cxx': 'if (a % 2) [[fallthrough]]; else break;'}
 ASKED['mixed'] = ASKED['c']
 STEPS = ('add', 'choose', 'if', 'if', 'if', 'loop', 'switch')
@@ -273,7 +274,7 @@ class Model:
             if kind == 'end' and len(running) == 1:
                 return total
             if kind == 'end':
-                running.pop()
+                del running[-1]
                 running[-1][2] += total
             elif kind == 'call':
                 running.append(self.begun(given[0], total % 97))
@@ -282,8 +283,11 @@ class Model:
             else:
                 running[-1][2] = self.after(kind, given, a, total)
 
-    def tested(self, spot, true):
+    def note(self, spot, true):
         self.spots.add((spot, str(bool(true)).lower()))
+
+    def tested(self, spot, true):
+        self.note(spot, true)
         return true
 
     def leaf(self, leaf, a, total):
@@ -299,19 +303,19 @@ class Model:
             return total + (given[1] if self.leaf(given[0], a, total) else given[2])
         if kind == 'loop':
             added = sum(at for at in range(a % given[1]) if self.tested(given[0], True))
-            self.tested(given[0], False)
+            self.note(given[0], False)
             return total + added
         if kind == 'fixed':
             return total + (LIMIT > given[1])
         if kind == 'entered':
             return total + self.entered(given, a % 3)
         if kind == 'named':
-            self.tested(given[0], a % 2)
-            self.tested(given[1 + a % 2], True)
+            self.note(given[0], a % 2)
+            self.note(given[1 + a % 2], True)
             return total + 1 + a % 2
         if kind == 'listed':
             return total + (4 if self.tested(given[0], a % 2) else 5)
-        self.tested(given[a >= MOST], True)
+        self.note(given[a >= MOST], True)
         return total + (a < MOST)
 
     def asked(self, join, leaves, first, second, a, total):
@@ -321,7 +325,7 @@ class Model:
     def switched(self, groups, past, a, total):
         value, places = total % 5, {one: (at, spot) for at, (labels, *_) in enumerate(groups) for spot, one in labels}
         at, spot = places.get(value, places.get(None, (len(groups), past)))
-        self.tested(spot, True)
+        self.note(spot, True)
         ran = []
         for _, steps, falls in groups[at:]:
             ran += steps
@@ -331,9 +335,9 @@ class Model:
 
     def entered(self, given, value):
         loop, first, second, past = given
-        self.tested((first, second, past)[value], True)
+        self.note((first, second, past)[value], True)
         for turn in range(TURNS if value < 2 else 0):
-            self.tested(loop, turn < TURNS - 1)
+            self.note(loop, turn < TURNS - 1)
         return (3 * TURNS, 3 * TURNS - 1, 0)[value]
 
 

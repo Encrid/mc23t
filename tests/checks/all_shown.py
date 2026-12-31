@@ -24,10 +24,10 @@ chosen   A run with a planted fault asks only what its claim needs: the checks
 """
 import re
 
-from building.same_as_new import started_made
 from checks.planted_faults import TABLES
 from projects.claims import claim
 from projects.languages import LANGUAGES
+from projects.made_headers import started_made
 from projects.put_files import put_text
 from projects.small_projects import README, draw_project
 from projects.tools import LIMIT
@@ -46,12 +46,14 @@ FAULTS = {
         SHOWN),
     'the checks have no order': (
         'checks/check.py', 'in zip(tools, pool.map(lambda tool: checked(tool, args, servers), tools)):',
-        'in sorted(zip(tools, pool.map(lambda tool: checked(tool, args, servers), tools)), key=lambda one: hash(one[0])):',
+        'in sorted(zip(tools, pool.map(lambda tool: checked(tool, args, servers), tools)), '
+        'key=lambda one: hash(one[0])):',
         ORDER),
     'a check that ends its process is green': (
         'checks/check.py', "return 1, '%sthe process", "return 0, '%sthe process", OVER),
     'a header of the build counts only after a build': (
-        'building/c/file_uses.py', "output_of(config, values, artifact)[1].as_posix() for artifact in artifacts(config)]",
+        'building/c/file_uses.py',
+        "output_of(config, values, artifact)[1].as_posix() for artifact in artifacts(config)]",
         "path.as_posix() for path in Path(values['out']).rglob('*')]", SAME),
     'a check keeps the build folder': ('checks/check_server.py', '        folders_left()\n', '', LEFT)}
 CLAIMS = READ, COUNTS, SHOWN, ORDER, SAME, OVER, LEFT
@@ -81,9 +83,9 @@ def parts_of(text, tools):
 
 
 def documents(draw):
-    chosen = draw.order(PLANTS)[:1 + draw.below(len(PLANTS))]
+    picked = draw.order(PLANTS)[:1 + draw.below(len(PLANTS))]
     return [(tool, 'docs/%s.md' % word, '# The page of %s\n\n%s\n' % (word, text.replace('{word}', word)))
-            for tool, text in [chosen[0], *chosen] for word in [draw.word()]]
+            for tool, text in [picked[0], *picked] for word in [draw.word()]]
 
 
 def wrong_parts(parts, programs):
@@ -103,10 +105,10 @@ def chosen(draw, world, names, plants):
 
 def run(world, tools, root, only=()):
     words = [word for name in only for word in ('--only', name)]
-    return tools.end(tools.start(root, 'check', *words), PATIENCE if world.aimed == LEFT else LIMIT, LEFT)
+    return tools.end(tools.begin(root, 'check', *words), PATIENCE if world.aimed == LEFT else LIMIT, LEFT)
 
 
-def over(draw, world, root, names, only):
+def ended_early(draw, world, root, names, only):
     tools, name, word = world.tools.copied(world.place / 'tools'), draw.pick(only or names), draw.word()
     path = next((tools.home / 'src' / 'code' / 'checks').glob('*/%s.py' % name))
     put_text(path, path.read_text(encoding='utf-8') + ENDER % word)
@@ -123,14 +125,16 @@ def holds(draw, world):
     project, plants = started_made(draw, draw_project(draw, languages=draw.order(LANGUAGES)[:MOST])), documents(draw)
     links = ''.join('\nThe page `%s` tells more.\n' % path for _, path, _ in plants)
     more = [('readme.md', README.format(name=project.name).replace('\n## Security', links + '\n## Security'))]
-    root = world.folder('project', project.changed(more=(*project.more, *more, *((path, text) for _, path, text in plants))))
+    root = world.folder('project', project.changed(more=(*project.more, *more,
+        *((path, text) for _, path, text in plants))))
     checks = {path.stem: path.read_text(encoding='utf-8')
               for path in (world.tools.home / 'src' / 'code' / 'checks').glob('*/*.py')}
     names = sorted(name for name, text in checks.items() if '\ndef main(' in text and '\nDEMAND = ' not in text)
     only = chosen(draw.inner('only'), world, names, plants)
     if world.aimed == OVER:
-        return over(draw, world, root, names, only)
-    said = [TIME.sub('', run(world, world.tools, root, only).text) for _ in range(2 if world.aimed in ('', ORDER, SAME) else 1)]
+        return ended_early(draw, world, root, names, only)
+    said = [TIME.sub('', run(world, world.tools, root, only).text)
+            for _ in range(2 if world.aimed in ('', ORDER, SAME) else 1)]
     parts = [parts_of(text, checks) for text in said]
     claim(list(parts[0]) == list(parts[-1]) and (not only or list(parts[0])[-len(only):] == list(only)),
           '%s: %s and %s' % (ORDER, list(parts[0]), list(parts[-1])))
@@ -143,5 +147,5 @@ def holds(draw, world):
         wrong += [] if times == 1 else ['%s: %s of %s %d times: %s' % (SHOWN, tool, path, times, parts[0].get(tool))]
     claim(not wrong, *wrong)
     claim(said[0] == said[-1], '%s: %s\n%s' % (SAME, said[0], said[-1]))
-    ended = '' if world.aimed else over(draw, world, root, [*parts[0]], ())
+    ended = '' if world.aimed else ended_early(draw, world, root, [*parts[0]], ())
     return repr(sorted(parts[0].items())) + ended

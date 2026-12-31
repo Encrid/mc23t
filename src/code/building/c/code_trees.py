@@ -141,7 +141,7 @@ class Target:
     def shown(self, compiles, name, failed, alone):
         found = self.facts_told([one for one in compiles if one.source not in alone], name, failed)
         seen, left = {path for files, _ in found for path in files}, [one for one in compiles if one.source in alone]
-        self.facts_told([one for one in left if alone[one.source] in seen], name, failed, True)
+        found += self.facts_told([one for one in left if alone[one.source] in seen], name, failed, True)
         return found + self.facts_told([one for one in left if alone[one.source] not in seen], name, failed)
 
 
@@ -150,10 +150,13 @@ class Code:
         self.found, self.seen, self.faults, self.others, self.directives, self.unread = {}, set(), [], [], [], 0
         self.files, self.targets, self.reached, self.branches, self.shared = {}, {}, {}, None, set()
 
-    def said(self):
+    def others_told(self):
         if self.others or self.directives:
             print('%d files are for another target or language, and %d have only directives: %s'
                   % (len(self.others), len(self.directives), NAMED))
+
+    def said(self):
+        self.others_told()
         if self.unread:
             return ['no tree shows the code of %d files: %s' % (self.unread, NAMED)]
         return ['the trees have %d faults: %s' % (len(self.faults), NAMED)] if self.faults else []
@@ -242,7 +245,7 @@ def code_of(args, config, values, name, languages=('c', 'cxx')):
         code.branches.take_away(here, compiles)
         plans.append((here, compiles, alone))
     for here, compiles, alone in plans:
-        tests = code.branches.take_away(here, here.tests(compiles)) if code.branches.left else []
+        tests = code.branches.takers_of(here, here.tests(compiles)) if code.branches.left else []
         failed = dict.fromkeys([*alone, *(one.source for one in compiles if one.every is not None)])
         shown = here.shown(compiles, name, failed, alone)
         code.found[here.language] = [one for _, one in shown + here.facts_told(tests, name, {})]

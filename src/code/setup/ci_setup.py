@@ -44,4 +44,5 @@ def main():
     target = args.target or this_target(settings['targets'])
     row = settings['targets'].get(target) or die('no machine runs the target %s' % target)
     lines = installs(packages_of(settings).get(row['system'], []), row)
-    sys.stdout.buffer.write(''.join(line + '\n' for line in lines).encode('utf-8'))
+    sys.stdout.reconfigure(newline='\n')
+    print(''.join(line + '\n' for line in lines), end='')

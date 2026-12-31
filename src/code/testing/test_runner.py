@@ -27,7 +27,7 @@ from core import time_limits
 from core.files import read_whole, write_whole
 from core.memory import Room, floor_of
 from core.process_groups import end_all, lone_ended
-from core.report import die
+from core.report import die, need_nothing
 from core.tool_commands import status
 from testing.case_runs import run_copies
 from testing.case_seeds import seeded, seeds_file
@@ -76,8 +76,8 @@ def group_results(group, mine, broken, lists):
 def kept(times, trues, took):
     NOBODYS.extend(lone_ended())
     sys.stdout.writelines(LONE % command + '\n' for command in NOBODYS)
-    times.stored(took)
-    trues.stored()
+    times.keep_times(took)
+    trues.keep_passed()
 
 
 def lone_told():
@@ -118,8 +118,7 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
     begun, took = time.monotonic(), []
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         with time_limits.starting('a worker'):
-            for lane in lanes_of(jobs, uses, times.known, slots):
-                pool.submit(ran, lane)
+            working = [pool.submit(ran, lane) for lane in lanes_of(jobs, uses, times.known, slots)]
         try:
             for (group, _), mine in zip(groups, jobs):
                 group_results(group, mine, broken, (took, wrong))
@@ -127,6 +126,8 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
             stop.set()
             sys.stdout.writelines(text + '\n' for text in end_all())
             raise
+        for one in working:
+            need_nothing(one.result(), 'a worker')
     kept(times, trues, took)
     timed(took, time.monotonic() - begun, limit, tables_of(groups))
     return wrong
@@ -139,7 +140,7 @@ class Times:
             self.known = {name: float(seconds) for name, seconds in json.loads(
                 read_whole(self.path)).items()}
 
-    def stored(self, took):
+    def keep_times(self, took):
         self.known.update({'%s: %s' % (group, name): round(seconds, 3) for seconds, group, name in took})
         write_whole(self.path, json.dumps(self.known, sort_keys=True, indent=1))
 
@@ -191,7 +192,7 @@ def run_one(config, values, outputs, group, index, case, broken, copies, counted
     void = broken and is_alone(case) and values[TRUE].fails(group, case, lambda: run(False))
     named, ends = ([(case['name'], False, void[0])], void[1]) if void else run(broken)
     if not broken and not counted:
-        values[TRUE].add(group, case, all(ok for _, ok, _ in named))
+        values[TRUE].keep_end(group, case, all(ok for _, ok, _ in named))
     file = '%s/%s.toml' % (config['test'].get('cases', 'tests/cases'), group)
     if not all(ok for _, ok, _ in named):
         failure_marked(values['out'], where)

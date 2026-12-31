@@ -71,7 +71,7 @@ from pathlib import Path
 
 from core import locks, time_limits
 from core.files import read_whole
-from core.own_writes import cleared, put_whole
+from core.own_writes import cleared, need_at, put_data, put_whole
 from core.report import die
 from core.tool_commands import compiler_env, status
 from syntax.c import front_commands, included_files
@@ -309,7 +309,7 @@ def read_through(read, command, root, folder):
                 why = 'the tree of %s is not JSON: %s' % (command[-1], error)
             except MemoryError:
                 why = 'the tree of %s needs more memory than this machine has free' % command[-1]
-        errors.seek(0)
+        need_at(errors, 0)
         said = errors.read().decode('utf-8', 'replace').splitlines()
     check_ended(command, said, ran.returncode if not why else 0)
     return hits if not why else die('%s. clang ended with %s. Its last lines:\n%s' % (
@@ -386,6 +386,14 @@ class Told:
             with self.gate:
                 print('the trees: %d of %d made' % (self.done, self.total), flush=True)
 
+    def begin_ticks(self):
+        with time_limits.starting('the progress of the trees'):
+            self.thread.start()
+
+    def end_ticks(self):
+        self.stop.set()
+        self.thread.join()
+
     def one(self):
         with self.gate:
             self.done += 1
@@ -433,7 +441,7 @@ def stored_text(path, text):
     out = tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent, suffix='.part', delete=False)
     try:
         with out:
-            out.write(text)
+            put_data(out, text)
         put_whole(out.name, path)
     except OSError as error:
         cleared(out.name)
@@ -464,13 +472,11 @@ def dumping(jobs, told, kept, width):
     SLOTS[0], before = width, locks.WAITED[0]
     print('the trees: %d jobs need %d trees, %d of them kept from a run before, %d at a time'
           % (jobs, told.total, kept, width), flush=True)
-    with time_limits.starting('the progress of the trees'):
-        told.thread.start()
+    told.begin_ticks()
     try:
         yield
     finally:
-        told.stop.set()
-        told.thread.join()
+        told.end_ticks()
     print('the trees: waited %.1f s for other runs' % (locks.WAITED[0] - before), flush=True)
 
 

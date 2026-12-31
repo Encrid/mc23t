@@ -11,12 +11,15 @@ refused_file
 output_read
           A program can stop reading the output, as head does. The rest of it
           then goes nowhere, and the command ends with 1.
+need_turned
+          The stream then reads or writes at the place of the handle.
 """
 import importlib
 import os
 import sys
 
 from core.folders import SOURCE
+from core.report import die, need_nothing
 from core.tool_commands import COMMANDS, tool_path
 
 
@@ -26,7 +29,8 @@ def run_tool(tool, given, named=False):
     try:
         if named:
             print(path.name, flush=True)
-        importlib.import_module('.'.join(path.relative_to(SOURCE).with_suffix('').parts)).main()
+        module = importlib.import_module('.'.join(path.relative_to(SOURCE).with_suffix('').parts))
+        need_nothing(module.main(), path.name)
     except SystemExit as end:
         if isinstance(end.code, str):
             print(end.code, file=sys.stderr, flush=True)
@@ -47,6 +51,11 @@ def output_read():
     try:
         sys.stdout.flush()
     except OSError:
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        need_turned(os.open(os.devnull, os.O_WRONLY), sys.stdout)
         return False
     return True
+
+
+def need_turned(handle, stream):
+    if os.dup2(handle, stream.fileno()) != stream.fileno():
+        die('%s does not go to a different place' % stream.name)

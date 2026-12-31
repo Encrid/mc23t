@@ -38,6 +38,7 @@ beside=<count> <seconds> <place>
 end=<status>    Ends with this status. An act after it never runs.
 crash           Ends as a program with a wrong pointer does.
 """
+import ctypes
 import hashlib
 import os
 import signal
@@ -71,15 +72,15 @@ def listening(came):
         if name == 'hang-up':
             sent(b'heard hang-up\n')
             os._exit(0)
+        return True
     if os.name != 'nt':
         for number, name in zip((signal.SIGINT, signal.SIGTERM, signal.SIGHUP), SIGNALS):
             if signal.getsignal(number) != signal.SIG_IGN and signal.signal(
                     number, lambda *_, name=name: got(name)) is None:
                 raise OSError('another library handles the signal %d' % number)
         return
-    import ctypes
     HELD.append(ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)(
-        lambda event: event < len(SIGNALS) and (got(SIGNALS[event]) or 1)))
+        lambda event: event < len(SIGNALS) and got(SIGNALS[event])))
     if not ctypes.WinDLL('kernel32').SetConsoleCtrlHandler(HELD[-1], True):
         raise ctypes.WinError()
 

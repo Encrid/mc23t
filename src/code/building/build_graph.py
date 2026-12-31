@@ -177,21 +177,25 @@ def run_graph(values, steps, out):
          '-Dgraph=' + graph.as_posix()], values['root'], compiler_env())
 
 
-def results_of(done):
-    found = []
+def besides_of(artifact, mine):
+    return [Path(mine['root'], file) for file in expanded(artifact.get('beside', []), mine)]
+
+
+def finish(done):
     for artifact, mine in done:
         said = Path(mine['work'] + '.said')
         if said.is_file():
-            sys.stdout.write(said.read_text(encoding='utf-8'))
-        output = Path(mine['output'])
-        besides = [Path(mine['root'], file) for file in expanded(artifact.get('beside', []), mine)]
-        for file in besides:
-            copy_file(output.parent / file.name, file)
-        found.append((mine['name'], [output] + [output.parent / file.name for file in besides]))
-    return found
+            print(said.read_text(encoding='utf-8'), end='')
+        for file in besides_of(artifact, mine):
+            copy_file(Path(mine['output']).parent / file.name, file)
 
 
-def graphed(config, values, chosen, tree=None):
+def results_of(done):
+    return [(mine['name'], [output] + [output.parent / file.name for file in besides_of(artifact, mine)])
+            for artifact, mine in done for output in [Path(mine['output'])]]
+
+
+def build_now(config, values, chosen, tree=None):
     if not chosen:
         return []
     folder_held(Path(values['build']).resolve())
@@ -207,6 +211,12 @@ def graphed(config, values, chosen, tree=None):
     run_graph(values, steps, out)
     if staging:
         staged(out, done)
+    return done
+
+
+def graphed(config, values, chosen, tree=None):
+    done = build_now(config, values, chosen, tree)
+    finish(done)
     return results_of(done)
 
 

@@ -21,6 +21,7 @@ last_run The seeds of the last run, in their order. 2 copies share them, so each
 import re
 
 from projects.claims import claim
+from projects.put_files import put_text
 from projects.small_projects import draw_project
 from projects.toml_text import toml_text
 
@@ -44,7 +45,8 @@ FAULTS = {
     'each kind of run has the same failed seeds': (
         'testing/case_seeds.py', "Path(values['dist']).name", "'all'", APART),
     'a claim can hold nothing': (
-        'core/stated_claims.py', '        if value is False or value == [] or value == {}:', '        if False:', NOTHING),
+        'core/stated_claims.py', '        if value is False or value == [] or value == {}:', '        if False:',
+        NOTHING),
     'a seed that passes stays': (
         'testing/case_seeds.py', '    cleared(failed_file(values, group, case))\n', '', GONE)}
 PROGRAM = '''"""seeds fails for some seeds."""
@@ -100,7 +102,7 @@ def empty_claims(draw, world, root):
     path = root / 'tests' / 'cases' / 'seeds.toml'
     for claims in ({'line': []}, {'inputs': False}, {'status': 0, 'order': []}, {'status': 0, 'files': {}}):
         case = {**case_of(CASES[0], [1]), 'name': draw.word(), 'claims': claims}
-        path.write_text(toml_text({'case': [case]}), encoding='utf-8')
+        put_text(path, toml_text({'case': [case]}))
         said = world.run(root, 'case_files')
         claim(said.status == 1 and case['name'] in said.text and 'claims nothing' in said.text, '%s: %s: %d: %s' % (
             NOTHING, claims, said.status, said.text[-900:]))
@@ -130,19 +132,18 @@ def holds(draw, world):
             claim(set(seeds) <= set(last), '%s: %s, and not %s' % (AGAIN, last, seeds))
             claim(last[:len(seeds)] == seeds, '%s: %s, and not %s' % (FIRST, last, seeds))
             named(again, name, seeds, 'a run after it')
-    (root / 'build' / 'log' / 'good.txt').write_text('good', encoding='utf-8')
-    world.good(root, *words, '--debug')
+    put_text(root / 'build' / 'log' / 'good.txt', 'good')
+    world.need_good(root, *words, '--debug')
     for name in CASES:
         claim(last_run(root, name) == stated, '%s: --debug ran %s' % (APART, last_run(root, name)))
     said = world.good(root, *words)
     for name, seeds in failed.items():
         claim(last_run(root, name) != stated, '%s: the next run has %s' % (APART, last_run(root, name)))
-        new = [seed for seed in seeds if seed not in stated]
         shown = next((line for line in said.lines() if 'the case %s: seeds = ' % name in line), '')
         claim(last_run(root, name)[:len(seeds)] == seeds, '%s: not in the run that passes' % FIRST)
-        claim(all(re.search(r'\b%d\b' % seed, shown) for seed in new),
-              'a run that passes shows each new seed: not %s: %s' % (new, said.text[-1000:]))
-    world.good(root, *words)
+        claim(all(re.search(r'\b%d\b' % seed, shown) for seed in {*seeds}.difference(stated)),
+              'a run that passes shows each new seed: not %s: %s' % (seeds, said.text[-1000:]))
+    world.need_good(root, *words)
     for name in CASES:
         claim(last_run(root, name) == stated, '%s: %s' % (GONE, last_run(root, name)))
     empty_claims(draw.inner('empty'), world, root)

@@ -9,7 +9,8 @@ second. So the fault before could run again, and the rule of the second fault
 would prove nothing. Here 2 texts of the same size go into 1 tool, 1 after the
 other. Each one must be in what the tool says.
 
-CHANGE   The change of a rule: Tools.changed, from the files of the copy.
+CHANGE   The change of a rule: Tools.put_change, from the files of the copy. What
+         the copy does not have comes from the tests themselves.
 ROUNDS   The 2 changes must come in the same second. If the clock goes on
          between them, the rule tries again.
 """
@@ -18,6 +19,7 @@ import sys
 import time
 
 from projects.claims import claim
+from projects.small_projects import HERE
 
 ACTS = 'each change of a tool runs'
 CLAIMS = (ACTS,)
@@ -26,18 +28,18 @@ FAULTS = {
         '../../tests/projects/tools.py', '        os.utime(file, (seconds, seconds))\n', '', ACTS)}
 CHANGE = '''import sys
 
-sys.path.insert(0, sys.argv[1])
+sys.path[:0] = sys.argv[1:3]
 from projects.tools import Tools
 
-Tools(sys.argv[2], sys.argv[3]).changed(*sys.argv[4:])
+Tools(sys.argv[3], sys.argv[4]).put_change(*sys.argv[5:])
 '''
 TOOL, OLD = 'core/tool_runs.py', 'name a command: '
 SIZE, ROUNDS = 5, 40
 
 
 def changed(world, tools, old, new):
-    done = subprocess.run([sys.executable, '-c', CHANGE, str(world.tools.home / 'tests'), str(tools.store),
-                           str(tools.home), TOOL, old, new], capture_output=True, encoding='utf-8')
+    done = subprocess.run([sys.executable, '-c', CHANGE, str(world.tools.home / 'tests'), str(HERE / 'tests'),
+                           str(tools.store), str(tools.home), TOOL, old, new], capture_output=True, encoding='utf-8')
     if done.returncode:
         raise RuntimeError(done.stderr)
     return int(time.time())
@@ -49,7 +51,7 @@ def holds(draw, world):
         words.append(draw.word()[:SIZE - 2].ljust(SIZE - 2, '_') + '%02d' % at)
         new = OLD.replace('command', words[-1])
         moments.append(changed(world, tools, old, new))
-        said, old = tools.end(tools.start(world.place, 'none')).text, new
+        said, old = tools.end(tools.begin(world.place, 'none')).text, new
         claim(new in said, '%s: not %s, and it says %s' % (ACTS, new, said))
         if at and moments[-1] == moments[-2]:
             return repr(words[0])

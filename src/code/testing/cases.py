@@ -61,14 +61,21 @@ GIVEN, LEFT_OUT = {'masks': None, 'seeds': None}, {}
 
 
 def masks_of():
+    need_masks()
+    return stated_masks()
+
+
+def need_masks():
+    masks = stated_masks()
+    if isinstance(masks, bool) or not isinstance(masks, int) or not 1 <= masks <= 16:
+        die('--masks is a count from 1 to 16, or all')
+
+
+def stated_masks():
     masks = GIVEN['masks'] or 1
     if masks == 'all':
         return 16
-    if isinstance(masks, str) and masks.isdigit():
-        masks = int(masks)
-    if isinstance(masks, bool) or not isinstance(masks, int) or not 1 <= masks <= 16:
-        die('--masks is a count from 1 to 16, or all')
-    return masks
+    return int(masks) if isinstance(masks, str) and masks.isdigit() else masks
 
 
 def ready_cases(config, values, group, cases):

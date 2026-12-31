@@ -20,9 +20,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-if __name__ == '__main__':
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
 from projects.claims import claim
 from projects.draw import Draw
 from projects.small_projects import Project
@@ -115,7 +112,7 @@ class Library:
     def judged(self, name, what, got, to, wanted):
         if got != self.start + to or self.room.raw != wanted:
             sys.exit('%s %s: %s' % (name, DIFFERENT, what))
-        ctypes.memmove(self.room, self.first, ROOM)
+        self.room.raw = self.first
 
     def ordered(self, count):
         one, other = bytearray(self.first[:count]), bytearray(self.first[:count])
@@ -154,11 +151,12 @@ def holds(draw, world):
     more = {path: SOURCE, 'tests/cases/main.toml': 'code = ["src/*/*"]\n',
             '.toolchain/config/artifacts.toml': artifacts}
     root = world.folder('project', Project(draw.word(), (), tuple(more.items())))
-    world.good(root, 'build', *(['--debug'] if draw.happens() else []))
+    world.need_good(root, 'build', *(['--debug'] if draw.happens() else []))
     built = next(path for path in (root / 'build').glob('*/scratch/%s.*' % name) if path.suffix in ('.dll', '.so'))
     try:
-        done = subprocess.run([sys.executable, __file__, str(built), str(draw.seed)], capture_output=True, encoding='utf-8',
-                              timeout=60)
+        done = subprocess.run([sys.executable, '-m', 'building.replaced_functions', str(built), str(draw.seed)],
+                              cwd=Path(__file__).resolve().parents[1], capture_output=True,
+                              encoding='utf-8', timeout=60)
     except subprocess.TimeoutExpired:
         done = None
     claim(done and (DIFFERENT in done.stderr or 'lengths' in done.stdout), '%s: %s' % (

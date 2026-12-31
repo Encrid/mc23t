@@ -185,7 +185,8 @@ FAULTS = {
     'the plan of a row stays': (
         'testing/runtime/c/rows.h', '        rows_mark(words, count, false);\n', '', ROWED),
     'a hold waits for nothing': (
-        'instrumenting/runtime/c/refused.h', 'while (atomic_load_explicit(own->ended', 'while (false && atomic_load_explicit(own->ended',
+        'instrumenting/runtime/c/refused.h', 'while (atomic_load_explicit(own->ended',
+        'while (false && atomic_load_explicit(own->ended',
         HELD),
     'the part of a place is not found': (
         'core/settings.py', "if top in ('src', 'include', 'tests') else None", 'if False else None', SWEPT),

@@ -22,6 +22,7 @@ import subprocess
 from projects.claims import claim
 from projects.drawn_repository import repository
 from projects.languages import LANGUAGES
+from projects.put_files import put_text
 from projects.small_projects import draw_project, files_of
 
 USER = 'a command writes nothing into the folder of the user'
@@ -61,19 +62,20 @@ def holds(draw, world):
     project = draw_project(draw, languages=['csharp'] if world.aimed == USER else draw.some(LANGUAGES, 1)[:2])
     texts, home, wrong = files_of(project), world.place / 'home', []
     name = '.toolchain/config/artifacts.toml'
-    root = world.folder('project', project.changed(more=((name, texts[name] + NOTE), (LOCAL, '[check.retired]\n%s = "%s"\n' % (
+    root = world.folder('project', project.changed(more=((name, texts[name] + NOTE),
+        (LOCAL, '[check.retired]\n%s = "%s"\n' % (
         draw.word(), draw.word())))))
     home.mkdir()
     repository(root)
     hook = root / '.git' / 'hooks' / draw.pick(('commit-msg', 'pre-push'))
     hook.parent.mkdir()
-    hook.write_text(HOOK, encoding='utf-8', newline='\n')
+    put_text(hook, HOOK)
     before = files_in(root)
     listed = subprocess.run(['git', '-C', str(root), 'ls-files', '-co', '--exclude-standard'], check=True,
                             capture_output=True, encoding='utf-8').stdout.splitlines()
     chosen = [*COMMANDS[:2], CHECK, *sorted(draw.order(COMMANDS[2:])[:2], key=COMMANDS.index)]
     for words in chosen:
-        world.good(root, *words, more=dict.fromkeys(HOMES, str(home)))
+        world.need_good(root, *words, more=dict.fromkeys(HOMES, str(home)))
         after, more = files_in(root), [path.relative_to(home).as_posix() for path in home.rglob('*')]
         differ = sorted(one for one in {*before, *after} if before.get(one) != after.get(one))
         wrong += ['a command changes no file of a project: not %s: %s' % (' '.join(words), differ)] if differ else []

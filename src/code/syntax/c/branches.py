@@ -75,7 +75,7 @@ def branches_in(path, text):
             stack.append((start, Branch(path, number, said + (' after ' + start if name in TURNS else ''), [], names)))
             found.append(stack[-1][1])
         elif name == 'endif':
-            stack.pop()
+            del stack[-1]
         elif stack and (name not in STOPS if word else line.strip()):
             stack[-1][1].lines.append(number)
     return [one for one in found if one.lines]

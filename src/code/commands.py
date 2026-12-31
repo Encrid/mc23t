@@ -12,13 +12,13 @@ keep_inside
           clean gets no temporary folder, since it removes the folder that
           holds it. A wrong --root stops before the first folder.
 """
-import argparse
 import sys
 from pathlib import Path
 
+from core.arguments import read_options
 from core.folders import keep_inside, start_root
 from core.process_groups import own_group
-from core.settings import project_file
+from core.settings import need_project
 from core.tool_commands import COMMANDS
 from core.tool_runs import output_read, run_tool
 
@@ -27,11 +27,9 @@ def main(root):
     own_group()
     command, given = sys.argv[1] if len(sys.argv) > 1 else '', sys.argv[2:]
     tool, *first = COMMANDS.get(command, [command])
-    rooted = argparse.ArgumentParser(allow_abbrev=False, add_help=False)
-    rooted.add_argument('--root', type=Path)
-    stated = rooted.parse_known_args(given)[0].root
+    stated = read_options([('--root', {'type': Path})], given, some=True, allow_abbrev=False, add_help=False).root
     if stated:
-        project_file(stated.resolve())
+        need_project(stated.resolve())
     keep_inside((stated or root).resolve(), tool != 'clean')
     status = run_tool(tool, first + given)
     more = ('git_hooks',) if command == 'fetch' and not status else ()

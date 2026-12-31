@@ -11,6 +11,7 @@ DEAD  The function calls itself, only the header has its name, only a test
 LIVE  A use in the same file, by an import, as an attribute, or in a text.
 """
 from projects.claims import claim
+from projects.put_files import put_text
 
 FOUND, LEFT = 'a name that no code uses is a fault', 'a name with a use is no fault'
 CLAIMS = FOUND, LEFT
@@ -31,15 +32,15 @@ def holds(draw, world):
     text = '\n\n'.join(FORMS['function' if way == 'itself' else draw.pick(list(FORMS))].format(
         name=name, inner=name + '()' if way == 'itself' else '0') for way, name in draw.order(list(names.items())))
     folder = tools.home / 'src' / 'code' / 'core'
-    (folder / 'first_drawn.py').write_text(
-        head % ('first_drawn', names['header']) + text + '\n\nprint(%s)\n' % names['same file'], encoding='utf-8')
-    (folder / 'second_drawn.py').write_text(
+    put_text(folder / 'first_drawn.py',
+        head % ('first_drawn', names['header']) + text + '\n\nprint(%s)\n' % names['same file'])
+    put_text(folder / 'second_drawn.py',
         head % ('second_drawn', 'none') + 'from core import first_drawn\nfrom core.first_drawn import %s\n\n'
-        "print(first_drawn.%s, getattr(first_drawn, '%s'))\n" % tuple(names[way] for way in LIVE[1:]), encoding='utf-8')
+        "print(first_drawn.%s, getattr(first_drawn, '%s'))\n" % tuple(names[way] for way in LIVE[1:]))
     test = tools.home / 'tests' / 'core' / 'drawn.py'
     test.parent.mkdir(parents=True)
-    test.write_text('from core.first_drawn import %s\n' % names['test'], encoding='utf-8')
-    said = tools.end(tools.start(tools.home, 'check', '--only', 'tools/unused_code.py'))
+    put_text(test, 'from core.first_drawn import %s\n' % names['test'])
+    said = tools.end(tools.begin(tools.home, 'check', '--only', 'tools/unused_code.py'))
     claim(said.status == 1 and 'faults: ' in said.text, '%s: %d: %s' % (FOUND, said.status, said.text[-900:]))
     for way, name in names.items():
         claim(('no code uses %s:' % name in said.text) == (way in DEAD), '%s: %s, %s: %s' % (

@@ -21,7 +21,7 @@ import hashlib
 import sys
 from pathlib import Path
 
-from building.build_graph import graphed
+from building.build_graph import build_now, finish
 from building.project_parts import artifacts, is_kind
 from building.step_inputs import output_of, planned, read, searched
 from core.languages import language_named
@@ -97,7 +97,7 @@ def name_of(config, values, artifact):
 def inputs_made(config, values, needing):
     makers = makers_needed(config, values, needing)
     try:
-        graphed(config, values, makers)
+        finish(build_now(config, values, makers))
     except SystemExit:
         print('the build of a made input of the dumps stopped: %s'
               % ', '.join(name_of(config, values, artifact) for artifact in makers), file=sys.stderr)
@@ -127,7 +127,9 @@ def dump_jobs(config, values, tests=False, shipped=None, language='c', rows=None
             command = expanded(tree_command(kind['each']['run']), dict(mine, source=source))
             at = command.index('-o')
             key = source, tuple(command[:at] + command[at + 2:])
-            jobs.setdefault(key, (command, parts.setdefault(source, set())))
+            parts[source] = parts.get(source, set())
+            if key not in jobs:
+                jobs[key] = command, parts[source]
             if shipped is not None and not artifact.get('test'):
                 shipped.add(key)
         for source in mine['sources']:

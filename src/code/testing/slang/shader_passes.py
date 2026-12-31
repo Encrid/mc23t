@@ -79,7 +79,7 @@ class Pass:
         sizes = [driver.made('PoolSize', type=one.kind, count=1) for one, _ in rows]
         pool = driver.new('DescriptorPool', sets=len(self.layouts), count=len(sizes), sizes=sizes)
         found = (ctypes.c_uint64 * len(self.layouts))()
-        driver('AllocateDescriptorSets', driver.device, ctypes.byref(driver.made(
+        driver.vk('AllocateDescriptorSets', driver.device, ctypes.byref(driver.made(
             'DescriptorSetAllocateInfo', pool=pool, count=len(self.layouts), layouts=self.layouts)), found)
         return found
 
@@ -111,8 +111,8 @@ class Pass:
         if key not in self.pipelines:
             name, info = self.pipeline_info(self.stage_rows(specials))
             found = ctypes.c_uint64()
-            self.driver('Create%sPipelines' % name, self.driver.device, ctypes.c_uint64(0), 1, ctypes.byref(info), None,
-                        ctypes.byref(found))
+            self.driver.vk('Create%sPipelines' % name, self.driver.device, ctypes.c_uint64(0), 1, ctypes.byref(info),
+                           None, ctypes.byref(found))
             self.pipelines[key] = found
         return self.pipelines[key]
 
@@ -132,22 +132,26 @@ class Pass:
                 sampler = inputs.sampler(one) if one.kind in (SAMPLER_KIND, COMBINED) else 0
                 view = inputs.of(one).view if one.image else 0
                 image = self.driver.made('ImagePlace', sampler=sampler, view=view, layout=GENERAL)
-            self.driver('UpdateDescriptorSets', self.driver.device, 1, ctypes.byref(self.driver.made(
+            self.driver.vk('UpdateDescriptorSets', self.driver.device, 1, ctypes.byref(self.driver.made(
                 'WriteDescriptorSet', set=self.sets[one.place[0]], binding=one.place[1], count=1, type=one.kind,
                 image=image, buffer=buffer)), 0, None, gives=False)
 
-    def begun(self, call, point, pipeline, pushed):
-        call('BindPipeline', point, pipeline)
+    def record_places(self, point, pipeline, pushed):
+        self.driver.record_command('BindPipeline', point, pipeline)
         if self.sets:
-            call('BindDescriptorSets', point, ctypes.c_uint64(self.layout), 0, len(self.sets), self.sets, 0, None)
+            self.driver.record_command('BindDescriptorSets', point, ctypes.c_uint64(self.layout), 0, len(self.sets),
+                                       self.sets, 0, None)
         if self.pushed:
-            call('PushConstants', ctypes.c_uint64(self.layout), self.places['pushed'][1], 0, len(pushed), pushed)
+            self.driver.record_command('PushConstants', ctypes.c_uint64(self.layout), self.places['pushed'][1], 0,
+                                       len(pushed), pushed)
 
-    def run(self, inputs, reached):
+    def run_pass(self, inputs, reached):
         self.bound(inputs, reached)
         pushed, pipeline = inputs.pushed(self.pushed) if self.pushed else b'', self.pipeline(inputs)
-        self.driver.submit(self.recorded(inputs, pipeline, pushed))
-        reached.kept()
+        made = self.made_for(inputs)
+        with self.driver.recording():
+            self.record_pass(made, pipeline, pushed)
+        reached.keep_counts()
 
 
 class Compute(Pass):
@@ -158,11 +162,12 @@ class Compute(Pass):
     def pipeline_info(self, stages):
         return 'Compute', self.driver.made('ComputePipelineCreateInfo', stage=stages[0], layout=self.layout, index=-1)
 
-    def recorded(self, inputs, pipeline, pushed):
-        def record(call):
-            self.begun(call, COMPUTE, pipeline, pushed)
-            call('Dispatch', *self.groups)
-        return record
+    def made_for(self, inputs):
+        return None
+
+    def record_pass(self, made, pipeline, pushed):
+        self.record_places(COMPUTE, pipeline, pushed)
+        self.driver.record_command('Dispatch', *self.groups)
 
 
 class Draw(Pass):
@@ -215,19 +220,19 @@ class Draw(Pass):
             found.append(self.driver.buffer(struct.pack('<%d%s' % (len(values), one.leaves[0].form), *values))[0])
         return found
 
-    def recorded(self, inputs, pipeline, pushed):
+    def made_for(self, inputs):
         made, vertices = self.driver.made, self.vertices(inputs)
         colors = [made('RenderingAttachmentInfo', view=one.view, layout=GENERAL, load=CLEAR, store=KEEP)
                   for one in self.targets(inputs)]
         across, down = self.size
-        area = made('RenderingInfo', width=across, height=down, layers=1, count=len(colors), colors=colors)
+        return made('RenderingInfo', width=across, height=down, layers=1, count=len(colors), colors=colors), vertices
 
-        def record(call):
-            call('BeginRendering', ctypes.byref(area))
-            self.begun(call, GRAPHICS, pipeline, pushed)
-            if vertices:
-                call('BindVertexBuffers', 0, len(vertices), (ctypes.c_uint64 * len(vertices))(*vertices),
-                     (ctypes.c_uint64 * len(vertices))())
-            call('Draw', self.count, 1, 0, 0)
-            call('EndRendering')
-        return record
+    def record_pass(self, made, pipeline, pushed):
+        area, vertices = made
+        self.driver.record_command('BeginRendering', ctypes.byref(area))
+        self.record_places(GRAPHICS, pipeline, pushed)
+        if vertices:
+            kind = ctypes.c_uint64 * len(vertices)
+            self.driver.record_command('BindVertexBuffers', 0, len(vertices), kind(*vertices), kind())
+        self.driver.record_command('Draw', self.count, 1, 0, 0)
+        self.driver.record_command('EndRendering')

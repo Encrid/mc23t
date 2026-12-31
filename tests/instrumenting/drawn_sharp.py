@@ -82,7 +82,7 @@ def shared(spot, leaf, tested, value='total % 5', known=None):
 
     def ran(model, a, total):
         at = min(total % 5, 3) if known is None else known
-        model.tested(spots[at], True)
+        model.note(spots[at], True)
         return total + 2 + at // 2
     ends = [[('        total += %d;' % count,), ('        break;',)] for count in (2, 3)]
     return [('switch (%s) {' % value,), *rows[:2], *ends[0], *rows[2:], *ends[1], ('}',)], ran
@@ -96,7 +96,7 @@ def open_ways(spot, leaf, tested):
     label, past = spot(), spot()
 
     def ran(model, a, total):
-        model.tested(label if total % 5 == 1 else past, True)
+        model.note(label if total % 5 == 1 else past, True)
         return total + (2 if total % 5 == 1 else 0)
     return [('switch (total % 5) {', ('past', past)), ('    case 1:', ('case', label)), ('        total += 2;',),
             ('        break;',), ('}',)], ran
@@ -118,6 +118,6 @@ def types(spot, leaf, tested):
 
     def ran(model, a, total):
         for one in (field, more, named, every):
-            model.tested(one, True)
+            model.note(one, True)
         return total + 2 + (1 if model.tested(passed, a % 5 < 2) else 2)
     return rows, ('lines', [('total += new Whole( a ).All + Start;',)], ran)

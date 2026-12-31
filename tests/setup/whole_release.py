@@ -35,6 +35,7 @@ from pathlib import Path
 
 from projects.claims import claim
 from projects.drawn_repository import committed, configured, pointed, repository, tagged
+from projects.put_files import put_data, put_folder, put_text
 from projects.small_projects import draw_project, proof_of
 from projects.toml_text import toml_text
 from setup.workflow_files import LINUX, READABLE, SAID, Job, workflow_read
@@ -135,17 +136,16 @@ def project_of(draw, world, name, parts, targets):
             row['part'] = program.name
         text = toml_text(table) + ''.join(PART % (one.name, one.name, one.folder.rpartition('/')[2],
                                                   one.name, proof_of(one)) for one in project.programs)
-        (config / 'artifacts.toml').write_text(text, encoding='utf-8')
+        put_text(config / 'artifacts.toml', text)
     for one in project.programs:
         page = root / 'docs' / 'usage' / (one.name + '.md')
         page.parent.mkdir(parents=True, exist_ok=True)
-        page.write_text('# %s\n\nIt writes a number.\n' % one.name, encoding='utf-8')
+        put_text(page, '# %s\n\nIt writes a number.\n' % one.name)
     stated = root / '.toolchain' / 'project.toml'
     lines = stated.read_text(encoding='utf-8').splitlines()
-    stated.write_text('\n'.join('targets = %s' % json.dumps(targets) if line.startswith('targets = ') else line
-                                for line in lines) + '\n', encoding='utf-8')
-    (config / 'toolchain.local.toml').write_text(LOCAL % (world.tools.home.as_posix(), world.tools.store.as_posix()),
-                                                 encoding='utf-8')
+    put_text(stated, '\n'.join('targets = %s' % json.dumps(targets) if line.startswith('targets = ') else line
+                                for line in lines) + '\n')
+    put_text(config / 'toolchain.local.toml', LOCAL % (world.tools.home.as_posix(), world.tools.store.as_posix()))
     return project, root
 
 
@@ -162,7 +162,7 @@ def packed_of(jobs_file, root, names, env, targets):
         claim(passes, '%s: Pack for %s: %s' % (STEPS, row['target'], said[-2000:]))
         for path in (root / 'build').glob('*.zip'):
             made[path.name] = path.read_bytes()
-            (kept / path.name).write_bytes(made[path.name])
+            put_data(kept / path.name, made[path.name])
     ends = sorted(target for target in targets for name in made if name.endswith('-%s.zip' % target))
     claim(ends == sorted(targets) and len(made) == len(targets), '%s: not 1 for each of %s: %s'
           % (TARGETS, ' '.join(sorted(targets)), ' '.join(sorted(made))))
@@ -196,7 +196,7 @@ def zip_faults(jobs_file, root, names, env, made, kept, part):
         if passes or lost.name not in said:
             yield '%s: or it does not name %s: %s' % (LOST, lost.name, said)
         shutil.rmtree(root / 'release', ignore_errors=True)
-    downloaded(kept, assets)
+    claim(downloaded(kept, assets), STEPS + ': no zip is kept')
     passes, said = Job(jobs_file, 'join', root, names, env).step('Join the zips of a part')
     claim(passes, '%s: the join: %s' % (STEPS, said))
     folder = root / 'release' if LINUX else assets
@@ -231,7 +231,7 @@ def tag_rows(draw, root, tag):
     names = {'heads/main': main, 'heads/far_side': committed(root, 'five', beside), 'remotes/origin/main': main}
     right = tagged(root, tag, main, text)
     configured(root, **{'remote "origin"': {'url': far.as_posix(), 'fetch': '+refs/heads/*:refs/remotes/origin/*'}})
-    shutil.copytree(root / '.git', far / '.git')
+    put_folder(root / '.git', far / '.git')
     return far, rows, right, names, notes
 
 
@@ -254,10 +254,10 @@ def tag_faults(draw, jobs_file, root, names, env, tag, aimed):
 
 def sent_faults(jobs_file, root, names, env, tag, part):
     place = root.with_name('publish') / 'work'
-    shutil.copytree(root / 'release', place / 'release')
+    put_folder(root / 'release', place / 'release')
     runner = place.parent / 'runner'
     runner.mkdir()
-    (runner / 'gh').write_text(GH, encoding='utf-8')
+    put_text(runner / 'gh', GH)
     (runner / 'gh').chmod(0o755)
     names = {**names, 'github.token': 'none', 'github.repository': 'someone/work'}
     passes, said = Job(jobs_file, 'publish', place, names, env).step(

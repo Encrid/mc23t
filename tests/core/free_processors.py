@@ -23,6 +23,7 @@ import subprocess
 import sys
 
 from projects.claims import claim
+from projects.tools import need_ended
 
 WINDOWS = sys.platform == 'win32'
 SPREAD, APART = 'a free core comes before a second program on a core', 'no 2 runs share a processor while one is free'
@@ -118,7 +119,8 @@ def spread(draw, world):
 
 
 def ended(one):
-    one[0].communicate('\n')
+    print(file=one[0].stdin, flush=True)
+    need_ended(one[0])
 
 
 def real(world):

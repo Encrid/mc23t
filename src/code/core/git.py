@@ -42,6 +42,12 @@ def answer(root, *words, fine=(0,)):
     return None if done.returncode else done.stdout
 
 
+def need_quiet(root, *words):
+    said = answer(root, *words)
+    if said:
+        die('git %s says in %s: %s' % (' '.join(words), Path(root).as_posix(), said.decode('utf-8', 'replace').strip()))
+
+
 def one_line(found):
     return found and found.decode('utf-8', 'replace').strip()
 

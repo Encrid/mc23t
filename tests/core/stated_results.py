@@ -25,6 +25,8 @@ targets   A list with no target, 2 times the same one or an unknown one is refus
           So is a target that the project does not list.
 unstarted A system with no memory starts no thread, and then Python waits. LATE does
           the same for the thread of 1 name. The run must end and name it.
+unfed     SHUT closes the input of a program before the tool writes it. That error
+          is of no kind that the tool expects, and the run must end with it.
 STORES    fetch keeps the drawn archives in a store of the rules.
 MAKE      A script of a drawn project. It counts its runs beside the output, so
           the rule sees a step that runs again.
@@ -35,10 +37,12 @@ import re
 import subprocess
 from fractions import Fraction
 
-from building.no_second_work import STORE, STORES, with_libraries
 from core.tool_commands import COMMANDS
-from projects.claims import claim
+from projects import drawn_libraries
+from projects.claims import claim, run_part
+from projects.drawn_libraries import STORE, with_libraries
 from projects.languages import C_NOTICE
+from projects.put_files import put_data, put_text
 from projects.rule import GOOD
 from projects.small_projects import HERE, draw_project, files_of
 from projects.toml_text import toml_text
@@ -52,10 +56,14 @@ DIVIDED, TWICE = 'the settings can stand in each file', 'a key in 2 files is a f
 APART, JOINED = 'options that exclude each other stop', 'a product and a sum stay apart'
 TARGETS = 'only a known target of the project is built, and each one stands 1 time'
 STARTED = 'a run names a thread that does not start'
-CLAIMS = WORDS, UNKNOWN, KEPT, GONE, STEPS, ALWAYS, SET, PLACES, DIVIDED, TWICE, APART, JOINED, GOOD, STARTED, TARGETS
+FED = 'a run ends with the error of its input'
+STORES = drawn_libraries.STORES
+CLAIMS = WORDS, UNKNOWN, KEPT, GONE, STEPS, ALWAYS, SET, PLACES, DIVIDED, TWICE, APART, JOINED, GOOD, STARTED, \
+    TARGETS, FED
 FAULTS = {
     'an unknown word starts nothing and is good': (
-        'core/tool_runs.py', "or sys.exit('project.py: name a command: ' + ' '.join(COMMANDS))", 'or sys.exit(0)', UNKNOWN),
+        'core/tool_runs.py', "or sys.exit('project.py: name a command: ' + ' '.join(COMMANDS))", 'or sys.exit(0)',
+        UNKNOWN),
     'clean removes the failed seeds': (
         'building/clean.py', "{build / 'tmp' / 'seeds' / 'failed', build / LOCK}", '{build / LOCK}', KEPT),
     'distclean does the work of clean': (
@@ -69,7 +77,8 @@ FAULTS = {
     'a build with --debug has the folder of the other one': (
         'core/variables.py', "('-debug' if args.debug else '')", "''", PLACES),
     'the second file of a table takes its place': (
-        'core/settings.py', '            left += [(into[key], (*at, one), inner) for one, inner in reversed(value.items())]\n',
+        'core/settings.py',
+        '            left += [(into[key], (*at, one), inner) for one, inner in reversed(value.items())]\n',
         '            into[key] = value\n',
         DIVIDED),
     'the last value of a key counts': (
@@ -83,7 +92,10 @@ FAULTS = {
     'a target can stand 2 times': (
         'core/settings.py', "die('[project] targets: %s comes 2 times' % name)", 'pass', TARGETS),
     'a run waits for a thread that does not start': (
-        'core/time_limits.py', 'limit = WATCH.watch(Limit(START, lambda', 'limit = WATCH.watch(Limit(900, lambda', STARTED)}
+        'core/time_limits.py', 'limit = WATCH.watch(Limit(START, lambda', 'limit = WATCH.watch(Limit(900, lambda',
+        STARTED),
+    'the error of the input stays in its thread': (
+        'testing/test_process.py', 'except BaseException as error:', 'except OSError as error:', FED)}
 ROW = re.compile(r'^\| `([a-z]+)(?: <\w+>)?` \|', re.M)
 TOOLS = 'new', 'pin', 'gate'
 EXCLUDED = (('--masks', '2'), ('--branches', '--break'), ('--leaks', '--copies', '2'), ('--seeds', '2', '--break'),
@@ -93,7 +105,7 @@ from pathlib import Path
 
 output, text = sys.argv[1:]
 count = Path(output).parents[1] / 'runs.txt'
-runs = int(count.read_text()) + 1 if count.is_file() else 1
+runs = int(count.read_text(encoding='utf-8')) + 1 if count.is_file() else 1
 count.write_text(str(runs))
 Path(output).write_bytes(text.encode())
 '''
@@ -127,19 +139,19 @@ def below(root):
 
 def cleaned(draw, world):
     root = world.folder('cleaned', with_libraries(draw, draw_project(draw, languages=('c', 'cxx'))))
-    world.good(root, 'fetch')
-    world.good(root, 'build')
+    world.need_good(root, 'fetch')
+    world.need_good(root, 'build')
     sources = {name for name in below(root) if name.startswith('build/third_party/')}
     seeds, locked = root / 'build/tmp/seeds/failed' / draw.word(), root / 'build' / draw.word() / 'odd.txt'
     for path in (seeds, locked):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text('1\n', encoding='utf-8')
+        put_text(path, '1\n')
     locked.chmod(0o444)
-    world.good(root, 'clean')
+    world.need_good(root, 'clean')
     kept = {*sources, seeds.relative_to(root).as_posix(), 'build/folder.lock'}
     claim(sources and below(root) == kept, '%s: %s differ' % (KEPT, sorted(below(root) ^ kept)[:20]))
     seeds.chmod(0o444)
-    world.good(root, 'distclean')
+    world.need_good(root, 'distclean')
     claim(not (root / 'build').exists(), '%s: %s' % (GONE, sorted(below(root))[:20]))
 
 
@@ -155,7 +167,7 @@ def own_project(world, name, draw, table):
     root = world.folder(name)
     for path, text in texts.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        (root / path).write_bytes(text if isinstance(text, bytes) else text.encode())
+        put_data(root / path, text if isinstance(text, bytes) else text.encode())
     return root
 
 
@@ -165,7 +177,7 @@ def made(root, table, form=''):
 
 
 def runs(root):
-    return [int(path.read_text()) for path in (root / 'build').rglob('runs.txt')]
+    return [int(path.read_text(encoding='utf-8')) for path in (root / 'build').rglob('runs.txt')]
 
 
 def step_of(text):
@@ -180,17 +192,17 @@ def kind(draw, world):
         **({'always': True} if always and world.aimed != ALWAYS else {}))
     always = 'always' in next(iter(table['kinds'].values()))
     root = own_project(world, 'kind', draw, table)
-    world.good(root, 'build')
+    world.need_good(root, 'build')
     content = bytes([len(name)]) + name.encode() + more.encode()
     size = [len(content)] if len(content) < 128 else [len(content) & 127 | 128, len(content) >> 7]
     wanted = text.encode() + b'\0' + bytes(size) + content
     copied = next((root / 'build').rglob(copy.rpartition('/')[2])).read_bytes()
     claim(made(root, table) == wanted == copied, '%s: %r, and not %r' % (STEPS, made(root, table)[:80], wanted[:80]))
-    world.good(root, 'build')
+    world.need_good(root, 'build')
     claim(runs(root) == [1 + always], '%s: %s runs, and always is %s' % (ALWAYS, runs(root), always))
     script = root / 'tools' / 'make.py'
-    script.write_text(script.read_text().replace('text.encode()', 'text.upper().encode()'))
-    world.good(root, 'build')
+    put_text(script, script.read_text(encoding='utf-8').replace('text.encode()', 'text.upper().encode()'))
+    world.need_good(root, 'build')
     claim(made(root, table).startswith(text.upper().encode()), '%s: a changed script changes nothing' % ALWAYS)
 
 
@@ -199,7 +211,7 @@ def variable(draw, world):
     root = own_project(world, 'variable', draw, table)
     found = []
     for more in ((), ('--set', 'spoken=' + value), ()):
-        world.good(root, 'build', *more)
+        world.need_good(root, 'build', *more)
         found.append(made(root, table).decode())
     claim(found == ['as_stated', value, 'as_stated'], '%s: %s' % (SET, found))
     said = world.run(root, 'build', '--set', '%s=1' % draw.word())
@@ -209,13 +221,13 @@ def variable(draw, world):
 def places(draw, world):
     table, out = kind_of(draw, draw.word(), [step_of('{spoken}')]), draw.word()
     root = own_project(world, 'places', draw, table)
-    world.good(root, 'build')
+    world.need_good(root, 'build')
     before = made(root, table)
-    world.good(root, 'build', '--debug', '--set', 'spoken=' + out)
+    world.need_good(root, 'build', '--debug', '--set', 'spoken=' + out)
     apart = [path.name for path in (root / 'build').glob('*-*-debug')]
     claim(apart and made(root, table) == before and made(root, table, '-debug') == out.encode(),
           '%s: --debug has %s' % (PLACES, apart))
-    world.good(root, 'build', '--out', str(root / 'build' / out), '--set', 'spoken=' + out)
+    world.need_good(root, 'build', '--out', str(root / 'build' / out), '--set', 'spoken=' + out)
     claim(made(root, table) == before and list((root / 'build' / out).glob('*/scratch/*.bin')),
           PLACES + ', also with --out')
 
@@ -223,25 +235,25 @@ def places(draw, world):
 def divided(draw, world):
     project = draw_project(draw, least=2)
     root = world.folder('divided', project)
-    world.good(root, 'build')
+    world.need_good(root, 'build')
     before, artifacts = world.outputs(root), files_of(project)[ARTIFACTS].split('[[artifact]]')
     own, check = files_of(project)[SETTINGS].split('[check]\n')
     check, test = check.split('[test]\n')
-    own, targets = own.split('targets = ')
+    own, found = own.split('targets = ')
     texts = {SETTINGS: own, ARTIFACTS: artifacts[0]}
     parts = ['[check]\n' + check, '[test]\n' + test, '[test]\nworkers = 2\n',
-             '[project]\ntargets = ' + targets]
+             '[project]\ntargets = ' + found]
     parts += ['[[artifact]]' + one for one in artifacts[1:]]
     texts.update({'.toolchain/config/%s.toml' % draw.word(): part for part in parts})
     texts[ARTIFACTS] = texts[ARTIFACTS] or '\n'
-    world.folder('divided', project.changed(more=tuple(texts.items())))
+    world.put('divided', project.changed(more=tuple(texts.items())))
     said = world.run(root, 'build')
     claim(said.status == 0 and world.outputs(root) == before, '%s: %s' % (DIVIDED, said.text[-2000:]))
     said = world.run(root, 'test', '--build')
     claim(said.status == 0, '%s: test: %s' % (DIVIDED, said.text[-2000:]))
     again = '.toolchain/config/%s.toml' % draw.word()
     texts[again] = '[test]\nworkers = 3\n'
-    world.folder('divided', project.changed(more=tuple(texts.items())))
+    world.put('divided', project.changed(more=tuple(texts.items())))
     said = world.run(root, 'build')
     claim(said.status == 1 and 'test.workers' in said.text and again in said.text, '%s: %d: %s' % (
         TWICE, said.status, said.text))
@@ -264,10 +276,11 @@ def floats(draw, world):
         {'name': name, 'kind': 'program', 'sources': ['src/kept/sum.c'], 'flags': JOINS + more}
         for name, more in zip(names, ([], ['-ffp-contract=fast']))]}
     root = own_project(world, 'floats', draw, table)
-    (root / 'src/kept/sum.c').write_text(SUM, encoding='utf-8', newline='\n')
-    world.good(root, 'build')
+    put_text(root / 'src/kept/sum.c', SUM)
+    world.need_good(root, 'build')
     end = '.exe' if os.name == 'nt' else ''
-    found = [float.fromhex(subprocess.run([str(next((root / 'build').glob('*-*/scratch/' + name + end))), *map(float.hex, (a, b, c))],
+    found = [float.fromhex(subprocess.run([str(next((root / 'build').glob('*-*/scratch/' + name + end))),
+        *map(float.hex, (a, b, c))],
                                           capture_output=True, encoding='utf-8').stdout) for name in names]
     claim(found == wanted and wanted[0] != wanted[1], '%s: %s, and not %s' % (JOINED, found, wanted))
 
@@ -278,15 +291,16 @@ def targets(draw, world):
     line = re.search(r'targets = \[.*\]\n', text).group()
     known = re.findall('"(.*?)"', line)
     two, other = draw.order(known)[:2], draw.word()
-    for at, (listed, words, said) in enumerate((
+    for at, (listed, given, said) in enumerate((
             ([], (), 'targets'), ([two[0], *two], (), two[0] + ' comes 2 times'),
             ([*two, other], (), other + ' is not a target'),
-            (two, ('--target', next(one for one in known if one not in two)), two[1]), (two, ('--target', other), other))):
+            (two, ('--target', next(one for one in known if one not in two)), two[1]),
+            (two, ('--target', other), other))):
         new = 'targets = [%s]\n' % ', '.join('"%s"' % one for one in listed)
         root = world.folder('targets%d' % at, project.changed(more=((SETTINGS, text.replace(line, new)),)))
-        end = world.run(root, 'build', *words)
+        end = world.run(root, 'build', *given)
         claim(end.status == 1 and said in end.text and 'Traceback' not in end.text and not world.outputs(root),
-              '%s: not %s with %s: %d: %s' % (TARGETS, listed, words, end.status, end.text[-900:]))
+              '%s: not %s with %s: %d: %s' % (TARGETS, listed, given, end.status, end.text[-900:]))
 
 
 LATE = '''import os, runpy, sys, threading, time
@@ -303,6 +317,7 @@ threading.Thread._bootstrap = late
 sys.path.insert(0, os.path.dirname(sys.argv[0]))
 runpy.run_path(sys.argv[0], run_name='__main__')
 '''
+SHUT = LATE.replace('        time.sleep(20)\n', "        thread._args[0]['proc'].stdin.close()\n") % 'fed'
 THREADS = {'fed': 'the input of a command', '_worker': 'a worker'}
 
 
@@ -316,13 +331,21 @@ def unstarted(draw, world):
               '%s: not %s: %d: %s' % (STARTED, name, said.status, said.text[-1500:]))
 
 
+def unfed(draw, world):
+    root = world.folder('unfed', draw_project(draw, languages=('python',)))
+    said = world.tools.end(world.tools.begin(root, 'test', hook=('-c', SHUT)), 60, FED)
+    claim(said.status == 1 and 'write to closed file' in said.text, '%s: %d: %s' % (
+        FED, said.status, said.text[-1500:]))
+
+
 PARTS = {words: (WORDS, UNKNOWN), cleaned: (KEPT, GONE), kind: (STEPS, ALWAYS), variable: (SET,), places: (PLACES,),
-         divided: (DIVIDED, TWICE), options: (APART,), floats: (JOINED,), unstarted: (STARTED,), targets: (TARGETS,)}
+         divided: (DIVIDED, TWICE), options: (APART,), floats: (JOINED,), unstarted: (STARTED,),
+         unfed: (FED,), targets: (TARGETS,)}
 
 
 def holds(draw, world):
     world.tools = world.tools.with_store(STORE)
     for part, claims in PARTS.items():
         if world.aimed in ('', *claims):
-            part(draw.inner(part.__name__), world)
+            run_part(part, draw.inner(part.__name__), world)
     return draw.word()

@@ -24,7 +24,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
 PLAIN = (ast.Constant, ast.Name, ast.BinOp, ast.operator, ast.Tuple, ast.expr_context)
 TOOLS, TESTS = HERE / 'src' / 'code', HERE / 'tests'
-USED = (('projects.rule', 'named'), ('core.report', 'report'))
+USED = 'projects.rule', 'core.report'
 
 
 def value_of(node, rule):
@@ -67,18 +67,18 @@ def shared(rule, path, known):
 
 
 def main():
-    sys.path[:0] = [str(TESTS), str(TOOLS)]
-    named, report = (getattr(importlib.import_module(place), name) for place, name in USED)
+    sys.path[:0] = [str(TESTS), str(TESTS / 'projects'), str(TOOLS)]
+    rules, core_report = (importlib.import_module(name) for name in USED)
     faults, count, known = [], 0, {}
     for path in sorted(TESTS.glob('*/*.py')):
         tree = ast.parse(path.read_text(encoding='utf-8'))
         if any(isinstance(one, ast.Assign) and getattr(one.targets[0], 'id', '') == 'FAULTS' for one in tree.body):
             name, count = path.relative_to(TESTS).with_suffix('').as_posix(), count + 1
             rule = importlib.import_module(name.replace('/', '.'))
-            named(rule)
+            core_report.need_nothing(rules.named(rule), 'named')
             faults += lost(rule, path.relative_to(HERE).as_posix(), tree)
             faults += shared(rule, path.relative_to(HERE).as_posix(), known)
-    report(faults, count, 'rules')
+    core_report.report(faults, count, 'rules')
 
 
 if __name__ == '__main__':

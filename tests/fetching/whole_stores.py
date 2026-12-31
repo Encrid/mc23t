@@ -19,7 +19,8 @@ stamped   The time and the size of each file. A file that fetch writes again has
 BLOCK     The pin of the analyzers of C#, which the rule replaces. Each project
           with C# fetches it.
 gone_back The source gets another archive, and fetch stops at each file that it
-          removes. Each time, the settings name the first one again.
+          removes. Each time, the settings name the first one again. The store
+          loses the new archive first, so fetch also stops in its download.
 machines  The tool has an archive for each target. The folder gets the tool and
           the stamp of another one, as in a store that 2 machines share.
           Then the folder is away for PAUSE seconds, with its lock held.
@@ -28,6 +29,7 @@ stopped   fetch starts in empty folders and stops in the middle of a write, for
 """
 import hashlib
 import io
+import os
 import re
 import shutil
 import tarfile
@@ -39,6 +41,7 @@ from core.settings import tools_table
 from core.variables import this_target
 from fetching.unpack import one_run
 from projects.claims import claim
+from projects.put_files import put_data, put_text
 from projects.small_projects import HERE, draw_project
 
 LACKS, SURPLUS = 'the folder has each file that keep names', 'a file that keep no longer names is gone'
@@ -48,6 +51,7 @@ BACK = 'a stopped change of a source leaves the old one or the new one whole'
 MACHINE = 'a tool of another machine is no tool of this one'
 MOMENT = 'a command waits for a tool that gets a new folder'
 CLAIMS = LACKS, SURPLUS, PATCHED, AGAIN, STOPPED, BACK, MACHINE, MOMENT
+STOP, WHOLE = 86, ('none', 'removes')
 STOPPER = (HERE / 'tests' / 'projects' / 'stopper.py').as_posix()
 FAULTS = {
     'the stamp does not state what keep names': (
@@ -60,25 +64,21 @@ FAULTS = {
     'a source that is there is fetched again': (
         'fetching/fetch.py', "return (into / STAMP).is_file() and", 'return False and', AGAIN),
     'a source gets its name before its patch and its stamp': (
-        'fetching/unpack.py', '''\
-    finish(fresh)
-    put_in_place(folder, fresh)
+        'fetching/fetch.py', '''\
+        finish_source(source, fresh, fresh / tree.relative_to(into), patches, stamp)
+        put_in_place(into, fresh)
 ''', '''\
-    put_in_place(folder, fresh)
-    finish(folder)
+        put_in_place(into, fresh)
+        finish_source(source, into, tree, patches, stamp)
 ''', BACK),
     'a source is removed before the new one is whole': (
         'fetching/unpack.py', '''\
     fresh = emptied(folder)
     fresh.mkdir(parents=True)
-    unpacked(archive, fresh, None)
-    finish(fresh)
-    put_in_place(folder, fresh)
 ''', '''\
     cleared(folder)
-    folder.mkdir(parents=True)
-    unpacked(archive, folder, None)
-    finish(folder)
+    fresh = emptied(folder)
+    fresh.mkdir(parents=True)
 ''', BACK),
     'the stamp of each machine is right': (
         'fetching/pins.py', '!= folder_stamp(packs_of(config, name, home)):',
@@ -86,7 +86,7 @@ FAULTS = {
     'all machines of a store have 1 folder': (
         'core/settings.py', "target=this_target(",
         "target='any' if pin['title'] == 'a drawn archive' else this_target(", MACHINE),
-    'nobody waits for the new folder': ('fetching/pins.py', 'found_later(config, name) or ', '', MOMENT),
+    'nobody waits for the new folder': ('fetching/pins.py', ' or found_later(config, name)', '', MOMENT),
     'a tool is unpacked in its place': (
         'fetching/unpack.py', '''\
     fresh.mkdir()
@@ -158,11 +158,17 @@ def stamped(*folders):
             for folder in folders for path in folder.rglob('*') if path.is_file()}
 
 
+def need_fetched(tools, root, claimed, kind='', **how):
+    said = tools.run(root, 'fetch', **how)
+    claim(said.status == (STOP if kind and kind not in WHOLE else 0), '%s: fetch%s ended with %d: %s' % (
+        claimed, kind and ' with the stop ' + kind, said.status, said.text[-900:]))
+
+
 def fetched(tools, root, *folders):
     said = tools.run(root, 'fetch')
     claim(said.status == 0, 'a good project gives no error: fetch ended with %d: %s' % (said.status, said.text))
     before = stamped(*folders)
-    tools.run(root, 'fetch')
+    need_fetched(tools, root, AGAIN)
     after = stamped(*folders)
     claim(before == after, '%s: %s' % (AGAIN, sorted(str(path) for path in after if after[path] != before.get(path))))
 
@@ -177,11 +183,12 @@ def stopped(draw, tools, root, *folders):
     def run(kind):
         for folder in folders:
             shutil.rmtree(folder)
-        tools.run(root, 'fetch', hook=(STOPPER, record, kind))
+        need_fetched(tools, root, STOPPED, kind, hook=(STOPPER, record, kind))
         return dict.fromkeys(record.read_text(encoding='utf-8').splitlines())
-    found = {(kind.rpartition('/')[0], kind.partition(' ')[2]): kind for kind in draw.order(run('none')) if not kind.startswith('*/')}
+    found = {(kind.rpartition('/')[0], kind.partition(' ')[2]): kind for kind in draw.order(run('none'))
+             if not kind.startswith('*/')}
     for kind in found.values():
-        run(kind)
+        claim(kind in run(kind), '%s: the run writes no %s' % (STOPPED, kind))
         said = tools.run(root, 'fetch')
         differ = [name for folder, old in zip(folders, whole)
                   for name in old if not (folder / name).is_file() or (folder / name).read_bytes() != old[name]]
@@ -196,15 +203,17 @@ def gone_back(draw, tools, root, into, texts):
     top = into / tomllib.loads(old)['source'][0]['top']
     fresh = packed({'%s/%s' % (top.name, name): data for name, data in (
         ('text.txt', b'first\nsecond\n'), (draw.word() + '.txt', b'new'))})
-    new = old.replace(digest, hashlib.sha256(fresh).hexdigest()).replace('drawn.zip', 'fresh.zip')
-    (root / 'third_party' / 'fresh.zip').write_bytes(fresh)
+    named = hashlib.sha256(fresh).hexdigest()
+    new = old.replace(digest, named).replace('drawn.zip', 'fresh.zip')
+    put_data(root / 'third_party' / 'fresh.zip', fresh)
 
     def run(kind):
-        settings.write_text(new, encoding='utf-8')
-        tools.run(root, 'fetch', hook=(STOPPER, record, kind))
+        put_text(settings, new)
+        shutil.rmtree(tools.store / 'archives' / named, ignore_errors=True)
+        need_fetched(tools, root, BACK, kind, hook=(STOPPER, record, kind))
         left = files_in(into)
-        settings.write_text(old, encoding='utf-8')
-        tools.run(root, 'fetch')
+        put_text(settings, old)
+        need_fetched(tools, root, BACK)
         return left
     good = whole, run('removes')
     for kind in dict.fromkeys(record.read_text(encoding='utf-8').splitlines()):
@@ -218,27 +227,26 @@ def machines(draw, world, tools, root, settings, pin):
     for target in TARGETS:
         found[target] = packed({'in/tool.bin': target.encode()})
         path = world.place / ('%s.zip' % target)
-        path.write_bytes(found[target])
+        put_data(path, found[target])
         rows.append('%s = { host = "%s", digest = "%s" }' % (target, target, hashlib.sha256(found[target]).hexdigest()))
-    table.write_text(BLOCK.sub(lambda _: PIN.format(
+    put_text(table, BLOCK.sub(lambda _: PIN.format(
         name=pin, first='tool.bin', url=world.place.as_uri() + '/{host}.zip', digest='', keep='').replace(
-            'digest = ""\n', '').replace('{version}', '{version}-{target}') + ARCHIVES % '\n'.join(rows), text),
-        encoding='utf-8', newline='\n')
+            'digest = ""\n', '').replace('{version}', '{version}-{target}') + ARCHIVES % '\n'.join(rows), text))
     folder = tools.store / pin / ('1-' + here)
-    tools.run(root, 'fetch')
+    need_fetched(tools, root, MACHINE)
     tool, stamp = folder / 'in' / 'tool.bin', folder / 'fetched.txt'
     claim(tool.is_file() and tool.read_bytes() == here.encode(), '%s: %s has no tool of %s' % (MACHINE, folder, here))
-    tool.write_bytes(other.encode())
-    stamp.write_text(hashlib.sha256(found[other]).hexdigest(), encoding='utf-8')
+    put_data(tool, other.encode())
+    put_text(stamp, hashlib.sha256(found[other]).hexdigest())
     said = tools.run(root, 'fetch')
     claim(tool.read_bytes() == here.encode(), '%s: it is that of %s: %s' % (MACHINE, other, said.text[-900:]))
     if world.aimed in ('', MOMENT):
         away = folder.with_name('away')
         with one_run(folder):
-            folder.rename(away)
-            running = tools.start(root, 'build')
+            os.rename(folder, away)
+            running = tools.begin(root, 'build')
             time.sleep(PAUSE)
-            away.rename(folder)
+            os.rename(away, folder)
         said = tools.end(running)
         claim('is not fetched' not in said.text, '%s: %s' % (MOMENT, said.text[-900:]))
 
@@ -251,7 +259,7 @@ def holds(draw, world):
     pin, source, tops = draw.word() + '_pin', draw.word(), draw.order(['one', 'two'])
     archive, digest = world.place / ('drawn.' + form), hashlib.sha256(files).hexdigest()
     archive.parent.mkdir(parents=True, exist_ok=True)
-    archive.write_bytes(files)
+    put_data(archive, files)
     tools = world.tools.with_store('archives').copied(world.place / 'tools')
     folder, table = tools.store / pin / '1', tools.home / 'src' / 'code' / 'toolchain.toml'
     shutil.rmtree(folder.parent, ignore_errors=True)
@@ -260,10 +268,9 @@ def holds(draw, world):
     start = draw_project(draw, languages=('csharp',))
     for at, keep in enumerate(KEEPS):
         kept, top = {names[letter] for letter in keep or names}, tops[at % 2]
-        table.write_text(BLOCK.sub(lambda _: PIN.format(
+        put_text(table, BLOCK.sub(lambda _: PIN.format(
             name=pin, first=names['a'], url=archive.as_uri(), digest=digest,
-            keep='keep = [%s]\n' % ', '.join('"%s"' % one for one in sorted(kept)) if keep else ''), text),
-            encoding='utf-8', newline='\n')
+            keep='keep = [%s]\n' % ', '.join('"%s"' % one for one in sorted(kept)) if keep else ''), text))
         root = world.folder('project', start.changed(more=(
             ('.toolchain/config/sources.toml', SOURCE % (source, hashlib.sha256(texts).hexdigest(), source, top)),
             ('third_party/drawn.zip', texts), ('third_party/drawn.patch', PATCH))))

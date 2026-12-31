@@ -31,10 +31,11 @@ import shutil
 
 from projects.claims import claim
 from projects.drawn_repository import committed, configured, pointed, repository
+from projects.put_files import put_copy, put_data, put_text
 from projects.small_projects import draw_project, files_of
 from projects.tools import fresh_variables
 from setup.drawn_messages import message_of, table_rules
-from setup.git_repository import GIT, git_done, git_run, started
+from setup.git_repository import GIT, git_run, need_git, started
 
 HOOKS, MESSAGES = 'setup/git_hooks.py', 'checks/project/commit_messages.py'
 LINUX = platform.system() != 'Windows'
@@ -89,7 +90,9 @@ FAULTS = {
     'a push runs no check': (
         HOOKS, "('check', '')", "('commit_messages', '')", PUSH),
     'an older hook of ours stays': (
-        HOOKS, "    text_given(hook, text, hook.read_text(encoding='utf-8', errors='replace') if hook.is_file() else None, 0o755)",
+        HOOKS,
+        "    text_given(hook, text, "
+        "hook.read_text(encoding='utf-8', errors='replace') if hook.is_file() else None, 0o755)",
         '    text_given(hook, text, None, 0o755) if not hook.is_file() else None', OLDER_GOES),
     'a hook of the user goes': (
         HOOKS, 'if hook.is_file() and MARK not in', 'if False and MARK not in',
@@ -122,13 +125,13 @@ def hook_words(root, name, *words):
 
 def given_to_git(root, form, text, more=()):
     path = root / '.git' / 'COMMIT_EDITMSG'
-    path.write_bytes(given(form, text).encode())
+    put_data(path, given(form, text).encode())
     env = {**fresh_variables(), **dict(more)}
     if not LINUX:
         env.update({'GIT_EDITOR': ':'} if form in QUIET else {})
         return started(hook_words(root, 'commit-msg', '.git/COMMIT_EDITMSG'), root, env)
     draft = root / '.git' / 'draft'
-    draft.write_bytes(path.read_bytes())
+    put_data(draft, path.read_bytes())
     how = ['-F', str(draft), *['--cleanup=strip'] * (form in WAITS)] if form in QUIET else [
         '--edit', '-m', 'x', *['-v'] * (form == 'scissors')]
     env.update({} if form in QUIET else {'GIT_EDITOR': 'cp %s' % shlex.quote(str(draft))})
@@ -146,7 +149,7 @@ def wrong_messages(draw, world, root, rules, first):
             'cleanup': 'whitespace' if wrong == 'kept by a setting' else 'strip' if form == 'strip' else 'default'})
         waits = root / '.git' / WAITS.get(form, 'none')
         if form in WAITS:
-            waits.write_text(first + '\n', encoding='utf-8')
+            put_text(waits, first + '\n')
         passes, said = given_to_git(root, form, text)
         waits.unlink(missing_ok=True)
         if passes == bool(wrong):
@@ -157,7 +160,7 @@ def wrong_messages(draw, world, root, rules, first):
     theirs = root / 'build' / 'theirs'
     theirs.mkdir(parents=True, exist_ok=True)
     for name in ('json', 'pathlib', 'tomllib'):
-        (theirs / (name + '.py')).write_text('raise SystemExit("a module of the user")\n', encoding='utf-8')
+        put_text(theirs / (name + '.py'), 'raise SystemExit("a module of the user")\n')
     passes, said = given_to_git(root, 'plain', message_of(draw, rules, ''), {'PYTHONPATH': str(theirs)})
     if not passes:
         yield '%s: %s' % (OWN_PYTHON, said)
@@ -175,42 +178,41 @@ def pushed(root, far):
 def settled(world, root):
     hooks, far, inner = root / '.git' / 'hooks', world.place / 'hooks_of_all', root / 'inner'
     (inner / '.toolchain').mkdir(parents=True)
-    shutil.copy2(root / '.toolchain' / 'project.toml', inner / '.toolchain' / 'project.toml')
+    put_copy(root / '.toolchain' / 'project.toml', inner / '.toolchain' / 'project.toml')
     hooks.mkdir(exist_ok=True)
     far.mkdir()
     configured(root, core={'hooksPath': far.as_posix()})
-    world.good(root, 'git_hooks')
+    world.need_good(root, 'git_hooks')
     claim(not any(far.iterdir()), FAR + ': it wrote 1')
     configured(root)
     there = {one.name for one in hooks.iterdir()}
-    world.good(root, 'git_hooks', '--root', str(inner))
+    world.need_good(root, 'git_hooks', '--root', str(inner))
     claim({one.name for one in hooks.iterdir()} == there, BELOW + ': it wrote 1')
     shutil.rmtree(inner)
-    (hooks / 'commit-msg').write_text(OLDER, encoding='utf-8', newline='\n')
-    (hooks / 'pre-push').write_text(THEIRS, encoding='utf-8', newline='\n')
-    world.good(root, 'fetch')
+    put_text(hooks / 'commit-msg', OLDER)
+    put_text(hooks / 'pre-push', THEIRS)
+    world.need_good(root, 'fetch')
     claim((hooks / 'commit-msg').read_text(encoding='utf-8') != OLDER, OLDER_GOES + ': it stays')
     claim((hooks / 'pre-push').read_text(encoding='utf-8') == THEIRS, THEIRS_STAYS + ': it is gone')
     (hooks / 'pre-push').unlink()
-    world.good(root, 'git_hooks')
+    world.need_good(root, 'git_hooks')
 
 
 def stopped(draw, root, rules):
     side, hook = root.with_name('side'), root / '.git' / 'hooks' / 'commit-msg'
-    git_done(root, 'worktree', 'add', '-q', '-b', 'side', str(side))
+    need_git(root, 'worktree', 'add', '-q', '-b', 'side', str(side))
     good, wrong = message_of(draw, rules, ''), message_of(draw, rules, 'long')
     passes, said = git_run(side, 'commit', '--allow-empty', '-m', wrong)
     claim(not passes and 'the description has' in said, '%s: %s' % (WORKTREE, said))
     for text in (None, 'print("an old one")\n'):
         (side / 'project.py').unlink()
         if text:
-            (side / 'project.py').write_text(text, encoding='utf-8')
+            put_text(side / 'project.py', text)
         passes, said = git_run(side, 'commit', '--allow-empty', '-m', good)
         claim(passes and 'message did not run' in said, '%s: %s' % (NO_PROJECT, said))
-        (side / 'project.py').write_bytes((root / 'project.py').read_bytes())
+        put_data(side / 'project.py', (root / 'project.py').read_bytes())
     lines = hook.read_text(encoding='utf-8').splitlines(keepends=True)
-    hook.write_text(''.join('python=/gone/python\n' if line.startswith('python=') else line for line in lines),
-                    encoding='utf-8')
+    put_text(hook, ''.join('python=/gone/python\n' if line.startswith('python=') else line for line in lines))
     passes, said = git_run(side, 'commit', '--allow-empty', '-m', good)
     claim(not passes and 'the Python of fetch is gone' in said, '%s: %s' % (NO_PYTHON, said))
 
@@ -220,13 +222,13 @@ def holds(draw, world):
     project, branch = draw_project(draw, languages=('python',)), 'heads/' + table_rules(world, 'branches')['work']
     root, first = world.folder('project', project), message_of(draw, rules, '')
     (root / '.toolchain' / 'config').mkdir(exist_ok=True)
-    (root / '.toolchain' / 'config' / 'toolchain.local.toml').write_text(
-        LOCAL % (world.tools.home.as_posix(), world.tools.store.as_posix()), encoding='utf-8')
+    put_text(root / '.toolchain' / 'config' / 'toolchain.local.toml', 
+        LOCAL % (world.tools.home.as_posix(), world.tools.store.as_posix()))
     repository(root)
     repository(far)
     commit = committed(root, first, texts=files_of(project))
     pointed(root, 'work', {branch: commit, 'heads/work': commit})
-    git_done(root, 'read-tree', 'HEAD')
+    need_git(root, 'read-tree', 'HEAD')
     settled(world, root)
     if world.aimed in ('', OWN_PYTHON, *(TAKES % one for one in WRONG), *(REFUSES % one for one in FORMS)):
         wrong = list(wrong_messages(draw.inner('messages'), world, root, rules, commit))
@@ -234,7 +236,7 @@ def holds(draw, world):
     page = root / 'docs' / 'usage.md'
     page.parent.mkdir(exist_ok=True)
     for fault in (True, False):
-        page.write_text('# Usage\n\n' + ('[More](gone.md)\n' if fault else 'Run it.\n'), encoding='utf-8')
+        put_text(page, '# Usage\n\n' + ('[More](gone.md)\n' if fault else 'Run it.\n'))
         passes, said = pushed(root, far)
         claim(passes != fault, '%s: %s' % (PUSH if fault else GOOD_PUSH, said[-2000:]))
     if LINUX:

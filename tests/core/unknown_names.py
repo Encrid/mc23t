@@ -39,7 +39,7 @@ FAULTS = {
         'building/step_inputs.py', "die('%s: no file matches its sources %s'",
         "print('%s: no file matches its sources %s'",
         FILE),
-    'a wrong root gets a folder': ('commands.py', '        project_file(stated.resolve())\n', '        pass\n', PLACE),
+    'a wrong root gets a folder': ('commands.py', '        need_project(stated.resolve())\n', '        pass\n', PLACE),
     'the debug build changes each variable': (
         'core/settings.py', "if name not in tools['debug'] and (", 'if False and (', TAKEN),
     'a source or a program gets each name': (
@@ -134,7 +134,8 @@ def holds(draw, world):
     texts = files_of(project)
     checks = [word for one in READERS for word in ('--only', one)]
     wrong += kept_names(world, project) if world.aimed in ('', TAKEN, OWN) else []
-    for turn, (commands, file, way, value) in enumerate([] if world.aimed in (TAKEN, PLACE) else [*FORCED, *draw.order(NAMES)[:TURNS]]):
+    for turn, (commands, file, way, value) in enumerate([] if world.aimed in (TAKEN, PLACE)
+        else [*FORCED, *draw.order(NAMES)[:TURNS]]):
         value = value.replace('{end}', end) if isinstance(value, str) else value
         table = tomllib.loads(texts[file])
         put(draw, table, way, value)

@@ -8,21 +8,11 @@ The rule draws what a program does, and so it knows what the program writes. It
 then draws claims, some true and some false. A model of a few lines gives the
 result, and `test` must give the same one for each case and each row.
 
-ACTS     What a program does, with the steps of the script that it needs.
-MOST     So many claims for a case at most. For each key, a true value and a false one. A case with steps also claims
-         each of its lines, so each step must happen.
-REFUSED  Lines that tell of a fault. If no claim names one, the case is red.
-ROWS     A crash gives the whole table 1 line. A row that ends the program with
-         the right status leaves the rows after it with no answer.
 SHAPES   A fault is noticed only in a case where nothing else is wrong. So each seed
          has 1 case of each shape, and a table with 1 row that ends the program.
 counted  The run that counts the branches judges the cases too, and ends with the
          same red ones.
 stay     A red case keeps its files, and also those of its last red run.
-STOPS    Statuses of a program that somebody ended. They count only if a claim
-         names the status.
-several  A program sees the first file of a step last. So when it is there, the
-         others are there too.
 others   Cases of another system or target, and 1 that needs what the store of
          this rule lacks. They must not run, and the last lines name each one.
 drawn_ones
@@ -34,15 +24,17 @@ repeated A case that is right only 1 time in a folder. So 1 of its copies is rig
 held     Windows cannot put a file in the place of one that a program holds. The
          run must then stop and name the file. Linux can.
 """
-import dataclasses
 import re
 import sys
 import tomllib
 
 from projects.claims import claim
+from projects.drawn_cases import (
+    ACTS, PLACED, PORT, SPEAKER, STOPS, WORDS, Shape, bind, broken_by, drawn_case, drawn_table, hear, line_said, make,
+    put, refuse, remove, several, spoil)
 from projects.languages import LANGUAGES
+from projects.put_files import put_text
 from projects.small_projects import HERE, draw_project, files_of
-from projects.speaker import SPLIT
 from projects.toml_text import toml_text
 
 RIGHT, PORTS = '%s has its right result', 'each run of a case has a port of its own'
@@ -82,7 +74,8 @@ FAULTS = {
         'testing/test_process.py', "            running['proc'].stdout.close()\n", '            pass\n',
         RIGHT % 'a step that closes the output'),
     'a program keeps its text back': (
-        'testing/test_process.py', "PYTHONUNBUFFERED='1'", "PYTHONUNBUFFERED=''", RIGHT % 'a case that flushes nothing'),
+        'testing/test_process.py', "PYTHONUNBUFFERED='1'", "PYTHONUNBUFFERED=''",
+        RIGHT % 'a case that flushes nothing'),
     'the input goes in before an answer is read': (
         'testing/test_process.py', '        feed.start()\n', '        feed.run()\n        feed.start()\n',
         RIGHT % 'a case with a long answer'),
@@ -118,133 +111,16 @@ FAULTS = {
 FAULTS |= {
     'a held file stops the tool with its own error': (
         'testing/test_process.py', 'except PermissionError:', 'except KeyError:', HELD)} if WINDOWS else {}
-TABLES, ROWS, COPIES, LIMIT = 5, 5, 2, 10
+TABLES, COPIES, LIMIT = 5, 2, 10
 STORES = {'no_llvm': ('archives', 'llvm')}
-REFUSED = ('Traceback (most recent call last):', 'runtime error: ', 'Assertion failed: ')
-STOPS = (129, 130, 137, 143)
-SPEAKER, SETTINGS = 'tests/speaker.py', '.toolchain/project.toml'
-WORDS = 'tests/words.txt'
-PLACED, PORT, ARTIFACTS = 'placed.txt', 'port.txt', '.toolchain/config/artifacts.toml'
+SETTINGS, ARTIFACTS = '.toolchain/project.toml', '.toolchain/config/artifacts.toml'
 PLACING = '\n[[artifact]]\nname = "%s"\nkind = "file"\nsources = ["%s"]\n' % (PLACED, WORDS)
 SYSTEMS = [['windows', 'x86_64-windows-gnu', 'aarch64-windows-gnu'], ['posix', 'x86_64-linux-gnu', 'aarch64-linux-gnu']]
 
 
-class Case:
-    def __init__(self, draw):
-        self.draw, self.name = draw, draw.word()
-        self.acts, self.lines, self.script, self.files, self.made = [], [], [], {}, {}
-        self.crash, self.status, self.signal = False, 0, draw.pick(('interrupt', 'termination'))
-
-
-def say(case):
-    text = '%s %d.%d' % (case.draw.word(), case.draw.below(90), 1 + case.draw.below(9))
-    return ['say=' + text], [text], []
-
-
-def refuse(case):
-    text = case.draw.pick(REFUSED) + case.draw.word()
-    return ['say=' + text], [text], []
-
-
-def read(case):
-    text = case.draw.word()
-    return ['read'], ['read ' + text], [{'type': text}]
-
-
-def put(case):
-    ready, name = case.draw.word(), '{case}/%s.txt' % case.draw.word()
-    return (['say=' + ready, 'read', 'show=' + name], [ready, 'read ' + ready, 'shown the words'],
-            [{'wait': ready, 'put': {name: WORDS}, 'type': ready}])
-
-
-def remove(case):
-    ready, name = case.draw.word(), '{case}/%s.txt' % case.draw.word()
-    case.files[name] = 'old ' + ready
-    return (['show=' + name, 'say=' + ready, 'read', 'show=' + name],
-            ['shown old ' + ready, ready, 'read ' + ready, 'no file'],
-            [{'wait': ready, 'remove': [name], 'type': ready}])
-
-
-def hear(case):
-    ready = case.draw.word()
-    return ['hear=' + ready], [ready, 'heard ' + case.signal], [{'wait': ready, 'signal': case.signal}]
-
-
-def several(case):
-    ready, names = case.draw.word(), ['{case}/%s.txt' % case.draw.word() for _ in range(3)]
-    return (['say=' + ready, 'meet=' + names[0], 'there=' + '|'.join(names)],
-            [ready, 'met', 'there 3'], [{'wait': ready, 'put': dict.fromkeys(names, WORDS)}])
-
-
-def spoil(case):
-    return ['add={case}/held/' + PLACED], [], []
-
-
-def bind(case):
-    if 'bind={port}' in case.acts:
-        return say(case)
-    return ['bind={port}', 'make={case}/%s_%s=port {port}' % (case.draw.word(), PORT)], ['bound'], []
-
-
-def make(case):
-    name, text = '{case}/%s.txt' % case.draw.word(), case.draw.word()
-    case.made[name] = text
-    return ['make=%s=%s' % (name, text)], [], []
-
-
-ACTS = (say, say, say, read, put, several, remove, hear, make, bind, refuse)
-ROW_ACTS = (say, say, say, say, refuse)
-
-
-def far(line, by):
-    name, _, number = line.rpartition(' ')
-    return {'line': '%s %.2f' % (name, float(number) + by), 'absolute': 0.1}
-
-
-def claims_of(case):
-    lines, status = case.lines, case.status
-    one, other = case.draw.pick(lines), case.draw.word()
-    numbers = [line for line in lines if re.fullmatch(r'\S+ \d+\.\d', line)]
-    two = sorted(case.draw.order(range(len(set(lines))))[:2])
-    pair = [list(dict.fromkeys(lines))[at] for at in two] if len(set(lines)) == len(lines) else []
-    found = {'line': ([one], [one + ' ' + other]), 'has': ([one[1:]], [other]), 'lacks': ([other], [one[:-1]]),
-             'matches': (['(?m)^%s$' % re.escape(one)], [re.escape(other)]), 'matches_not': ([other], [re.escape(one)])}
-    if numbers:
-        number = case.draw.pick(numbers)
-        found['near'] = [far(number, 0.05)], [far(number, 0.25)]
-    if len(pair) == 2:
-        found['order'] = pair, pair[::-1]
-    if status is not None:
-        found.update({'status': (status, status + 1), 'status_not': (status + 1, status)})
-        if case.made:
-            name = case.draw.pick(case.made)
-            found['files'] = {name: case.made[name]}, {name: other}
-    return found
-
-
-MOST = 3
 AIMED = {'a red case keeps its files': 'a red case with a file',
          'the run of the branches ends with the red cases': 'a red case with a file', PORTS: 'a case with a port',
          OTHERS: 'a crash'}
-
-
-def broken_by(claims):
-    key, value = next(iter(claims.items()))
-    one = next(iter(value)) if isinstance(value, (list, dict)) else value
-    return key if key == 'order' else '%s %s' % (key, one['line'] if key == 'near' else one)
-
-
-@dataclasses.dataclass(frozen=True)
-class Shape:
-    name: str
-    act: object = say
-    statuses: tuple = (0,)
-    claimed: str = ''
-    avoided: tuple = ()
-    wrong: bool = False
-    named: bool = True
-    crash: bool = False
-    ends: bool = False
 
 
 SHAPES = (Shape('a crash', crash=True),
@@ -256,7 +132,7 @@ SHAPES = (Shape('a crash', crash=True),
           Shape('a case that writes into a built file', spoil),
           Shape('a step that removes a file', remove), Shape('a step that sends a signal', hear),
           Shape('a red case with a file', make, wrong=True))
-ENDED, WHOLE = Shape('a table that ends early', ends=True), Shape('a table that runs to its end')
+ENDED = Shape('a table that ends early', ends=True)
 STATED = HANGS, IGNORES, CUTS, PAUSES, MUTES, LONG, RAW, HELPS, WAITS, SILENT = (
     'a step that hangs up', 'a case that ignores the interrupt', 'a step that closes the output', 'a step that pauses',
     'a case that flushes nothing', 'a case with a long answer', 'an output that is no text', 'a case with a helper',
@@ -265,78 +141,6 @@ CLAIMS = (*(RIGHT % name for name in STATED), *(RIGHT % shape.name for shape in 
           RIGHT % 'a drawn table', RIGHT % 'a drawn case', 'a run with a red case ends with 1',
           'the run of the branches ends with the red cases', 'a red case keeps its files',
           PORTS, OTHERS, HELD, SLOWEST, COUNTS, ROUNDS, THEIRS, NO_GROUP)
-
-
-def keys_of(case, kinds, shape):
-    keys = case.draw.order(kinds)
-    if shape:
-        keys = [key for key in keys if key == shape.claimed] + [
-            key for key in keys if key not in (shape.claimed, *shape.avoided)]
-    return keys[:1 + case.draw.below(MOST)]
-
-
-def drawn_claims(case, shape):
-    kinds, found, true = claims_of(case), {}, True
-    for at, key in enumerate(keys_of(case, kinds, shape)):
-        wrong = shape.wrong and not at if shape else case.draw.happens(6)
-        found[key], true = kinds[key][wrong], true and not wrong
-    refusals = [line for line in case.lines if line.startswith(REFUSED)]
-    named = [line for line in refusals if (shape.named if shape else not case.draw.happens(4))]
-    if named:
-        found['refused'] = named
-    if case.script:
-        found.setdefault('line', case.lines)
-        found.update({'line': case.lines} if shape and not shape.wrong else {})
-    return found, true, len(named) == len(refusals)
-
-
-def drawn_case(draw, first, shape=None):
-    case, stdin = Case(draw), []
-    for kind in [say, first] + [draw.pick((say,) if shape else ACTS) for _ in range(draw.below(4))]:
-        acts, lines, script = kind(case)
-        case.acts, case.lines, case.script = case.acts + acts, case.lines + lines, case.script + script
-    for _ in range(draw.below(3)):
-        stdin.append(draw.word())
-        case.acts, case.lines = case.acts + ['read'], case.lines + ['read ' + stdin[-1]]
-    case.crash = shape.crash if shape else draw.happens(6)
-    statuses = shape.statuses if shape else (0, 0, 0, 1, 3, 77, 255) + STOPS[:1 + draw.below(4)]
-    case.status = None if case.crash else draw.pick(statuses)
-    claims, true, named = drawn_claims(case, shape)
-    ended = not case.crash and (case.status not in STOPS or 'status' in claims or 'status_not' in claims)
-    row = {'name': case.name, 'run': ['{python}', '{root}/' + SPEAKER, *case.acts,
-                                      'crash' if case.crash else 'end=%d' % case.status, 'say=never'],
-           'script': case.script, 'files': case.files, 'stdin': ''.join(line + '\n' for line in stdin),
-           'claims': claims, 'process': 'command',
-           'false': {'run': ['{python}', '-c', 'print()'], 'breaks': broken_by(claims)}}
-    spoils = any(act.startswith('add=') for act in case.acts)
-    if spoils:
-        row['folders'] = {'{case}/held': [PLACED]}
-    return {key: value for key, value in row.items() if value}, {
-        case.name: bool(true and named and ended and not spoils)}
-
-
-def drawn_table(draw, shape=None):
-    rows, wanted, whole, lost, crash = [], {}, True, False, False
-    last = draw.below(ROWS - 1) if shape and shape.ends else ROWS
-    for at in range(ROWS):
-        case = Case(draw)
-        for kind in [say] + [draw.pick((say,) if shape else ROW_ACTS) for _ in range(draw.below(3))]:
-            acts, lines, _ = kind(case)
-            case.acts, case.lines = case.acts + acts, case.lines + lines
-        case.status = None
-        stop = 'end=0' if at == last else '' if shape else draw.pick([''] * 14 + ['crash', 'end=0'])
-        claims, true, named = drawn_claims(case, shape)
-        refused = any(line.startswith(REFUSED) for line in case.lines)
-        whole = whole and (lost or (not refused if stop else named))
-        crash, lost = crash or stop == 'crash' and not lost, lost or bool(stop)
-        wanted[case.name] = true and not lost
-        rows.append({'name': case.name, 'in': SPLIT.join(case.acts + [stop] * bool(stop)), 'claims': claims,
-                     'false': {'in': 'say=' + draw.word(), 'breaks': broken_by(claims)}})
-    status = draw.pick((0, 0, 1))
-    right, name = whole and not crash and (lost or status == 0), draw.word()
-    return ({'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'rows', str(status)],
-             'claims': {'status': 0},
-             'rows': rows}, {name: False} if crash else {row: right and good for row, good in wanted.items()})
 
 
 def stated_cases(draw):
@@ -365,7 +169,8 @@ def stated_ones(draw):
         name = draw.word()
         yield shape, {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, *acts], 'claims': claims, **more,
                       'process': 'command', 'false': {
-                          'run': ['{python}', '-c', 'print()'], 'breaks': broken_by(claims)}}, {name: shape not in (WAITS, SILENT)}
+                          'run': ['{python}', '-c', 'print()'],
+                          'breaks': broken_by(claims)}}, {name: shape not in (WAITS, SILENT)}
 
 
 def here_or_else(draw, every):
@@ -373,10 +178,10 @@ def here_or_else(draw, every):
     for _, case, _ in every:
         if draw.happens(4):
             case['systems'] = [mine[0], *draw.some(theirs, 1)]
-    others = [drawn_case(draw, say)[0] for _ in range(2)]
+    others = [drawn_case(draw, line_said)[0] for _ in range(2)]
     for case, systems in zip(others, (theirs[:1], theirs[1:])):
         case['systems'] = systems
-    others.append(dict(drawn_case(draw, say)[0], needs=[draw.pick(('llvm', 'sanitize'))]))
+    others.append(dict(drawn_case(draw, line_said)[0], needs=[draw.pick(('llvm', 'sanitize'))]))
     return others
 
 
@@ -392,7 +197,7 @@ def held(draw, world, root):
             'files': {path: 'old'}, 'script': [{'wait': ready, 'put': {path: WORDS}, 'type': ready}],
             'claims': {'line': ['read ' + ready]}, 'process': 'command',
             'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line read ' + ready}}
-    (root / 'tests/cases/held.toml').write_text(toml_text({'case': [case]}), encoding='utf-8')
+    put_text(root / 'tests/cases/held.toml', toml_text({'case': [case]}))
     said = world.run(root, 'test', '--group', 'held')
     words = '/%s.txt, and a program holds that file' % name if WINDOWS else name + ': as written'
     claim(words in said.text and (said.status != 0) == WINDOWS and 'Traceback' not in said.text,
@@ -409,7 +214,7 @@ def repeated(draw, world, root):
         case = {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'first={root}/%s.txt' % group],
                 'claims': {'line': ['first']}, 'process': 'command',
                 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line first'}}
-        (root / 'tests' / 'cases' / (group + '.toml')).write_text(toml_text({'case': [case]}), encoding='utf-8')
+        put_text(root / 'tests' / 'cases' / (group + '.toml'), toml_text({'case': [case]}))
         said = world.run(root, 'test', '--group', group, *map(str, words))
         claim(said.status != 0 and wanted in said.text and 'round 3 of' not in said.text, '%s: not %s: %d: %s' % (
             claimed, wanted, said.status, said.text[-2000:]))
@@ -417,9 +222,10 @@ def repeated(draw, world, root):
 
 def elsewhere(draw, world, root):
     theirs, name = (SYSTEMS if WINDOWS else SYSTEMS[::-1])[1], draw.word()
-    case = {'name': name, 'run': ['{python}', '-c', "print('here')"], 'claims': {'line': ['here']}, 'process': 'command',
+    case = {'name': name, 'run': ['{python}', '-c', "print('here')"], 'claims': {'line': ['here']},
+            'process': 'command',
             'systems': theirs[:1], 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
-    (root / 'tests' / 'cases' / 'theirs.toml').write_text(toml_text({'case': [case]}), encoding='utf-8')
+    put_text(root / 'tests' / 'cases' / 'theirs.toml', toml_text({'case': [case]}))
     for words in ((), ('--break',), ('--leaks', '--branches')) if world.aimed != NO_GROUP else ():
         said = world.run(root, 'test', '--group', 'theirs', *words)
         claim(said.status == 0 and 'did not run: theirs: ' in said.text and name in said.text, '%s: %s: %d: %s' % (

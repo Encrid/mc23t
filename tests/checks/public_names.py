@@ -94,7 +94,8 @@ def holds(draw, world):
         if at < 2:
             texts['docs/%s.%s.md' % (header, end)] = page(draw, every, missing)
         wanted |= {(header, name) for name in missing}
-    said = world.checked(world.folder('project', draw_project(draw).changed(more=tuple(texts.items()))), 'documented_names')
+    said = world.checked(world.folder('project', draw_project(draw).changed(more=tuple(texts.items()))),
+                         'documented_names')
     found = {match.groups() for match in LINE.finditer(said.text)}
     claim(found >= wanted, '%s: not %s: %s' % (FOUND, sorted(wanted - found), said.text[-2000:]))
     claim(found <= wanted, '%s: %s: %s' % (NONE, sorted(found - wanted), said.text[-2000:]))

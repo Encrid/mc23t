@@ -29,6 +29,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from projects.claims import claim
+from projects.put_files import put_text
 from projects.small_projects import Project, files_of
 from projects.toml_text import toml_text
 
@@ -103,12 +104,12 @@ def paths_kept_out(draw, world, name, home):
     for form, change in FORMS.items():
         path = change(places.get(form, root).resolve().as_posix() + '/' + draw.word())
         data = path if isinstance(path, bytes) else path.encode()
-        world.folder('project', project_of(name, b'\0\1' + data + b'\0', package))
+        world.put('project', project_of(name, b'\0\1' + data + b'\0', package))
         said = world.run(root, 'pack', more=more)
         claim(said.status == 1 and name + '.bin holds ' in said.text and not zips(root), '%s: %s: %d: %s: %s' % (
             PATHS % form, data, said.status, zips(root), said.text[-900:]))
     data = '/%s/%s C:\\%s\\%s' % tuple(draw.word() for _ in range(4))
-    world.folder('project', project_of(name, data.encode(), package))
+    world.put('project', project_of(name, data.encode(), package))
     said = world.run(root, 'pack', more=more)
     claim(said.status == 0, '%s: %s: %s' % (OTHER, data, said.text[-900:]))
 
@@ -120,17 +121,17 @@ def proofs(draw, world, name):
     [folder] = (root / 'build').glob('*/scratch/proof') if said.status == 0 else [None]
     claim(folder and zips(root), '%s: %s: %s' % (EMPTY, wanted, said.text[-900:]))
     old = folder / (draw.word() + '.h')
-    old.write_text('old', encoding='utf-8')
+    put_text(old, 'old')
     said = world.run(root, 'pack')
     claim(said.status == 0, '%s: beside %s: %s' % (EMPTY, old.name, said.text[-900:]))
-    old.write_text('old', encoding='utf-8')
+    put_text(old, 'old')
     with open(old, encoding='utf-8'):
         said = world.run(root, 'pack')
     claim(bool(said.status) == WINDOWS, '%s: %s is open: %d: %s' % (
         EMPTY, old.name, said.status, said.text[-900:]))
     claim(bool(zips(root)) != WINDOWS, '%s: %s is open: %s' % (RED, old.name, zips(root)))
-    world.good(root, 'pack')
-    world.folder('project', project_of(name, draw.word().encode(), package_of(ENDS)))
+    world.need_good(root, 'pack')
+    world.put('project', project_of(name, draw.word().encode(), package_of(ENDS)))
     said = world.run(root, 'pack')
     claim(said.status == 1 and 'ended with 3' in said.text and not zips(root), '%s: %d: %s: %s' % (
         RED, said.status, zips(root), said.text[-900:]))
@@ -153,7 +154,8 @@ def lacking(draw, world, name):
 def claimed(draw, world, name):
     word, source = draw.word(), 'data/%s.bin' % name
     for claims, right in (({'line': [word]}, True), ({'line': [word + ' of it']}, False), ({'lacks': [word]}, False),
-                          ({'line': []}, False), ({'files': {name + '.bin': word}}, True), ({'files': {source: word}}, False),
+                          ({'line': []}, False), ({'files': {name + '.bin': word}}, True),
+                          ({'files': {source: word}}, False),
                           ({'files': {'{root}/' + source: word}}, False), ({'output': 'said.txt'}, False)):
         root = world.folder('project', project_of(name, word.encode(), package_of("print('%s')" % word, **claims),
                                                  (('said.txt', word + '\n'),)))

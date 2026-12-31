@@ -20,7 +20,7 @@ import traceback
 
 from core.arguments import arguments
 from core.locks import folders_left
-from core.tool_runs import run_tool
+from core.tool_runs import need_turned, run_tool
 
 ENDED = '\0ended '
 
@@ -28,7 +28,7 @@ ENDED = '\0ended '
 def requests():
     given = os.fdopen(os.dup(sys.stdin.fileno()), encoding='utf-8')
     with open(os.devnull, encoding='utf-8') as empty:
-        os.dup2(empty.fileno(), sys.stdin.fileno())
+        need_turned(empty.fileno(), sys.stdin)
     return given
 
 

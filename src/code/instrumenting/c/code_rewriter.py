@@ -144,7 +144,8 @@ def copy_area(root, where, more=()):
 
 
 def copied_once(source, target):
-    return target if Path(target).is_file() else copied_file(source, target, 'times')
+    if not Path(target).is_file():
+        copied_file(source, target, 'times')
 
 
 def plain(kind):
@@ -261,10 +262,10 @@ class Uses:
         kind, name = node.get('kind'), node.get('name')
         if called_by(node, self.declared) in self.names:
             self.called(called_by(node, self.declared), node.get('range', {}).get('begin', {}), where)
-        elif kind == 'TypedefDecl':
-            self.typedefs.setdefault(name, plain(node.get('type', {})))
-        elif kind == 'VarDecl' and name in self.names and pointed(node):
-            self.declared.setdefault(name, pointed(node))
+        elif kind == 'TypedefDecl' and name not in self.typedefs:
+            self.typedefs[name] = plain(node.get('type', {}))
+        elif kind == 'VarDecl' and name in self.names and name not in self.declared and pointed(node):
+            self.declared[name] = pointed(node)
         elif kind == 'FunctionDecl' and name in self.names and not node.get('isImplicit'):
             self.declares(node, where.space)
 

@@ -14,6 +14,8 @@ wrong_pulls The faults of 1 description are in 1 text, so 1 run shows them all.
 """
 import json
 
+from projects.put_files import put_text
+
 HEADED = '## %s\n\nText.\n'
 BEFORE = ('', '> ', '- ', '* ', '| ', '# ', '[ ] ', '[x] ', '1. ', '2) ', '<b>', '<a title="<x>">', '> - **')
 MARKED, SPELLED = 'a line of attribution is found', 'a mark counts in each form'
@@ -40,7 +42,7 @@ def unmarked(draw, starts):
 
 
 def judged_pull(world, root, title, body):
-    (root / 'event.json').write_text(json.dumps({'pull_request': {'title': title, 'body': body}}), encoding='utf-8')
+    put_text(root / 'event.json', json.dumps({'pull_request': {'title': title, 'body': body}}))
     return world.run(root, 'commit_messages', '--event', str(root / 'event.json'))
 
 

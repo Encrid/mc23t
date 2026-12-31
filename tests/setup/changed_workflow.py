@@ -22,6 +22,7 @@ import re
 
 from projects.claims import claim
 from projects.drawn_repository import repository
+from projects.put_files import put_text
 from projects.small_projects import draw_project, files_of, write
 
 GIVEN, OWN = 'checks/project/given_files.py', 'checks/project/github_workflows.py'
@@ -52,10 +53,12 @@ KINDS = (
      r"\1 {runs-on: ubuntu-26.04, if: github.event.action != 'edited'}\n", 'cannot read this job'))
 PULLED, OTHERS = ('pull_request', 'pull_request_target'), ('push', 'workflow_call', 'issue_comment')
 FORMS = {
-    'as 1 word': 'on: %s\n', 'as 1 word in quotes': "on: '%s'\n", 'in a list of 1 line': 'on: [workflow_dispatch, %s]\n',
+    'as 1 word': 'on: %s\n', 'as 1 word in quotes': "on: '%s'\n",
+    'in a list of 1 line': 'on: [workflow_dispatch, %s]\n',
     'in a list of 1 line with quotes': 'on: [ "%s", workflow_dispatch ]\n',
     'in a list': 'on:\n  - workflow_dispatch\n  - %s\n', 'in a list with no indent': 'on:\n- %s\n- workflow_dispatch\n',
-    'as a key': 'on:\n  workflow_dispatch:\n  %s:\n', 'as a key with types': 'on:\n  %s:\n    types: [created, edited]\n',
+    'as a key': 'on:\n  workflow_dispatch:\n  %s:\n',
+    'as a key with types': 'on:\n  %s:\n    types: [created, edited]\n',
     'as a key with a table in its line': 'on:\n  %s: {types: [created, edited]}\n',
     'as a key in quotes': "on:\n  '%s':\n", 'below a key in quotes': '"on":\n  %s:\n',
     'below a comment': 'on:  # the events\n\n  # 1 of them\n  %s:\n'}
@@ -91,7 +94,9 @@ FAULTS = {
     'pin writes a commit before it has it': (
         'setup/pin.py', '    if not (HERE.parent / commit).is_dir():\n', '    if False:\n', KEEPS),
     'pin leaves a changed file': (
-        'setup/pin.py', "        text_given(path, text, path.read_text(encoding='utf-8', errors='replace') if path.is_file() else None)\n",
+        'setup/pin.py',
+        "        text_given(path, text, "
+        "path.read_text(encoding='utf-8', errors='replace') if path.is_file() else None)\n",
         "        if not path.is_file():\n            text_given(path, text)\n",
         BACK),
     'a tab before a text is no fault': (
@@ -103,7 +108,8 @@ FAULTS = {
     'a row can state another machine': (
         OWN, "if values.get(key, '') != wanted]", 'if False]', FOUND % 'another runner'),
     'a row in another order is not compared': (
-        OWN, r'(\S+)[ \t]*\n((?:\1 .*\n|[ \t]*\n)*)', r'(\S+)[ \t]*\n((?: +runner: .*\n +architecture: .*\n(?: +llvm: .*\n)?)?)',
+        OWN, r'(\S+)[ \t]*\n((?:\1 .*\n|[ \t]*\n)*)',
+        r'(\S+)[ \t]*\n((?: +runner: .*\n +architecture: .*\n(?: +llvm: .*\n)?)?)',
         FOUND % 'another runner after its processor'),
     'a key with a wrong name is no fault': (
         OWN, 'if keys[-1] not in known_keys(keys)]', 'if False]', FOUND % 'a key with a wrong name'),
@@ -177,19 +183,19 @@ def given_faults(draw, world, kit):
             yield '%s: %s, %s: %s' % (CHANGE, path, how, named)
     lost, more = draw.pick([path for path in right if path.startswith(FLOWS)]), FLOWS + draw.word() + '.yml'
     (root / lost).unlink()
-    (root / more).write_text('name: more\n', encoding='utf-8')
+    put_text(root / more, 'name: more\n')
     named = kit.run(root, 'given_files').text
     if lost + ' is not there' not in named:
         yield '%s: %s: %s' % (LOST, lost, named)
     if more + ': the tools give no workflow' not in named:
         yield '%s: %s: %s' % (MORE, more, named)
     (root / more).unlink()
-    kit.run(root, 'pin')
-    if {path: (root / path).read_text(encoding='utf-8') for path in right} != right:
-        yield BACK + ': they differ'
+    said = kit.run(root, 'pin')
+    if said.status or {path: (root / path).read_text(encoding='utf-8') for path in right} != right:
+        yield '%s: they differ: %s' % (BACK, said.text[-900:])
     path = root / '.toolchain' / 'project.toml'
     stated = path.read_text(encoding='utf-8').replace('https://github.com/someone/tools', (root / 'none').as_posix())
-    path.write_text(stated, encoding='utf-8', newline='\n')
+    put_text(path, stated)
     said = kit.run(root, 'pin', '%040x' % draw.number())
     if said.status != 1 or path.read_text(encoding='utf-8') != stated:
         yield '%s: %d: %s' % (KEEPS, said.status, said.text)
@@ -197,7 +203,7 @@ def given_faults(draw, world, kit):
 
 def write_all(root, texts):
     for path, text in texts.items():
-        (root / path).write_text(text, encoding='utf-8', newline='\n')
+        put_text(root / path, text)
 
 
 def own_faults(draw, kit, aimed):
@@ -224,7 +230,8 @@ def event_faults(draw, kit):
     for skips in (True, False):
         mine = rows if skips else [row for row in rows if row[0] != REFUSES]
         names = {'%s_%d.yml' % (draw.word(), at): row for at, row in enumerate(mine)}
-        write_all(flows, {name: FLOW % (name[:-4], texts[form] % event, draw.word(), "    if: github.event.action != 'edited'\n" * skips)
+        write_all(flows, {name: FLOW % (name[:-4], texts[form] % event, draw.word(),
+            "    if: github.event.action != 'edited'\n" * skips)
                           for name, (_, form, event) in names.items()})
         lines = kit.run(kit.home, 'github_workflows').lines()
         for name, (kind, form, event) in names.items():
@@ -240,7 +247,7 @@ def holds(draw, world):
     kit = world.tools.copied(world.place / ('%040x' % draw.number()))
     for path in ('.toolchain/project.toml', '.toolchain/config/c.toml', '.toolchain/config/csharp.toml'):
         (kit.home / path).parent.mkdir(parents=True, exist_ok=True)
-        (kit.home / path).write_text('' if 'config' in path else OWN_SETTINGS, encoding='utf-8')
+        put_text(kit.home / path, '' if 'config' in path else OWN_SETTINGS)
     repository(kit.home)
     given, wrong = (CHANGE, LOST, MORE, BACK, KEEPS), []
     if world.aimed in ('', *given):

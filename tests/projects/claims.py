@@ -19,3 +19,8 @@ class Broken(Exception):
 def claim(holds, *texts):
     if not holds:
         raise Broken(*texts)
+
+
+def run_part(part, *given):
+    left = part(*given)
+    claim(left is None, 'a part of the rule gives a value that nothing reads: %s' % left)

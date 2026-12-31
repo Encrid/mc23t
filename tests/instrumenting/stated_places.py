@@ -124,7 +124,8 @@ WRONG = (
     ({'pairs': {'strdup': '{name}_number'}}, '{name}_number gives back a resource, and does not get a pointer first'),
     ({'kinds': {'odd': {'takes': {'{name}_several': 'result'}}}}, '{name}_several takes a list of arguments of no'))
 MORE, LINE = 'data/more.toml', re.compile(r'^leaks: (\w+) (keeps|gives back) (\d+) (\w+)', re.M)
-PLACE, REFUSED = 'the count of the kind %s is that of the model', 'a table that does not fit stops the run, with the words %s'
+PLACE = 'the count of the kind %s is that of the model'
+REFUSED = 'a table that does not fit stops the run, with the words %s'
 STATUS = 'the run is red if a value is left'
 CLAIMS = *(PLACE % kind for kind in PLACES), *(REFUSED % why.replace('{name}', 'it') for _, why in WRONG), STATUS
 FAULTS = {

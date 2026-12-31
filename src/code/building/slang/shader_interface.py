@@ -65,7 +65,7 @@ def interface_of(code):
 
 
 def main():
-    sys.stdout.write('\n'.join(interface_of(Path(sys.argv[1]).read_bytes())) + '\n')
+    print('\n'.join(interface_of(Path(sys.argv[1]).read_bytes())))
 
 
 if __name__ == '__main__':

@@ -97,9 +97,13 @@ def fault_row(fault):
 
 
 def ask_csharp(config, values, request):
+    return asked_program(values, request, program(config, values))
+
+
+def asked_program(values, request, reader):
     root = Path(values['root']).resolve()
     given = {**request, 'references': [(root / path).as_posix() for path in request.get('references', [])]}
-    done = subprocess.run([*expanded(['{csharp_run}'], values), str(program(config, values))],
+    done = subprocess.run([*expanded(['{csharp_run}'], values), str(reader)],
                           input=json.dumps(given).encode(), capture_output=True, cwd=root)
     if done.returncode:
         die('the code of C# cannot be read:\n%s' % done.stderr.decode('utf-8', 'replace').replace('\r\n', '\n'))
@@ -113,21 +117,20 @@ def state_of(values, request, reader):
     return sha256(json.dumps([request, reader.as_posix(), texts, others], sort_keys=True).encode())
 
 
-def kept_answer(config, values, request, jobs):
+def kept_answer(values, request, jobs, reader):
     folder = Path(values['build']) / 'csharp_program' / 'answers'
-    path = folder / (state_of(values, request, program(config, values)) + '.json')
+    path = folder / (state_of(values, request, reader) + '.json')
     with locks.uses_locked(['csharp.' + path.stem[-2:]], 'the code of C#', folder / 'locks'):
         with contextlib.suppress(FileNotFoundError):
             return json.loads(read_whole(path))
-        answer = json.dumps(ask_csharp(config, values, dict(request, jobs=jobs)))
+        answer = json.dumps(asked_program(values, dict(request, jobs=jobs), reader))
         write_whole(path, answer)
         only_newest(folder.glob('*.json'), KEPT)
         return json.loads(answer)
 
 
 def ask_csharp_all(config, values, requests):
-    program(config, values)
-    jobs = max(1, values['jobs'] // max(1, len(requests)))
+    reader, jobs = program(config, values), max(1, values['jobs'] // max(1, len(requests)))
     with concurrent.futures.ThreadPoolExecutor(values['jobs']) as pool:
-        return list(pool.map(lambda one: kept_answer(config, values, one, jobs) if one['mode'] == 'check'
-                             else ask_csharp(config, values, dict(one, jobs=jobs)), requests))
+        return list(pool.map(lambda one: kept_answer(values, one, jobs, reader) if one['mode'] == 'check'
+                             else asked_program(values, dict(one, jobs=jobs), reader), requests))

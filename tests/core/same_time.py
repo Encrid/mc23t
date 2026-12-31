@@ -48,24 +48,31 @@ import time
 
 if sys.platform == 'win32':
     import _winapi
+    import msvcrt
 
-from building.no_second_work import STORE, STORES, with_libraries
 from core.locks import file_locked
+from projects import drawn_libraries
 from projects.claims import claim
+from projects.drawn_libraries import STORE, with_libraries
 from projects.languages import LANGUAGES
+from projects.put_files import put_text, send_data
 from projects.small_projects import HERE, draw_project
 from projects.toml_text import toml_text
+from projects.tools import need_ended
 
 SLOT, TURN = 'only so many cases as stated use a thing at the same time', 'a run that waits gets its turn'
 MEMORY = 'only 1 case runs with no free memory'
-PARTS_OF, GONE = 'runs with the same number of a process write no file of each other', 'what a stopped run left goes away'
+PARTS_OF = 'runs with the same number of a process write no file of each other'
+GONE = 'what a stopped run left goes away'
 BESIDE = 'a run waits for no other build folder'
 ALONE = 'a run of the cases waits for a run that holds the folder'
 HELD, ENDS = 'fetch waits for a run that holds the folder', 'a command beside others ends well'
 FREE = 'a run waits for a file that another program holds'
 STUCK = 'a try that never works ends with the path and the reason'
 TWICE, WHOLE = '2 runs of a case that share a file are red', 'a case with all slots runs alone and 1 time'
-CLAIMS = (SLOT, TURN, MEMORY, TWICE, WHOLE, PARTS_OF, GONE, HELD, ENDS, 'runs at the same time give the same outputs', BESIDE,
+STORES = drawn_libraries.STORES
+CLAIMS = (SLOT, TURN, MEMORY, TWICE, WHOLE, PARTS_OF, GONE, HELD, ENDS, 'runs at the same time give the same outputs',
+          BESIDE,
           ALONE, 'a run with a shared thing ends well', 'each case runs', FREE,
           STUCK)
 WINDOWS = sys.platform == 'win32'
@@ -75,7 +82,7 @@ FAULTS = {
     'a lock is tried again with no end': (
         'core/locks.py', 'for _ in range(TRIES):', 'while True:', STUCK),
     'a refused file is tried again with no end': (
-        'core/own_writes.py', '            if time.monotonic() > end:', '            if not end:', STUCK),
+        'core/own_writes.py', 'if time.monotonic() > end:', 'if not end:', STUCK),
     'nobody waits for the use of a thing': (
         'testing/test_lanes.py', '    count = runs_at_once(names, slots, case, copies)\n',
         '    count, names = runs_at_once(names, slots, case, copies), []\n', SLOT),
@@ -84,7 +91,7 @@ FAULTS = {
         "with contextlib.nullcontext([paused() for _ in range(20) if Path.cwd().name == 'few_project']):",
         TURN),
     'the memory of the PC does not count': (
-        'core/memory.py', 'while self.floor and self.busy and', 'while False and', MEMORY),
+        'core/memory.py', 'return not (self.floor and self.busy and', 'return not (False and', MEMORY),
     'the copies run one after the other': (
         'testing/case_runs.py', 'ThreadPoolExecutor(count)', 'ThreadPoolExecutor(1)', TWICE),
     'a case takes 1 slot and not all': (
@@ -102,7 +109,8 @@ FAULTS = {
     'what a stopped run left stays': (
         'core/files.py', 'if time.time() - left.stat().st_mtime > OLD:', 'if False:', GONE)}
 FAULTS |= {
-    'a run does not wait for a file': ('core/own_writes.py', 'if time.monotonic() > end:', 'if True:', FREE)} if WINDOWS else {}
+    'a run does not wait for a file': ('core/own_writes.py', 'if time.monotonic() > end:', 'if True:',
+        FREE)} if WINDOWS else {}
 TOGETHER = (('build',), ('test',), ('pack',))
 SPEAKER, SLOTS, MANY, PATIENCE = 'tests/speaker.py', 3, 6, 100
 WORKERS, COPIES = 4, 2
@@ -212,13 +220,13 @@ def until(happens, running):
 
 
 def together(draw, world, project):
-    alone, root = world.folder('alone', project), world.folder('together', project)
+    single, root = world.folder('alone', project), world.folder('together', project)
     for words in TOGETHER:
-        world.good(alone, *words)
-    ends = [world.tools.end(one) for one in [world.tools.start(root, *words) for words in draw.order(TOGETHER)]]
+        world.need_good(single, *words)
+    ends = [world.tools.end(one) for one in [world.tools.begin(root, *words) for words in draw.order(TOGETHER)]]
     claim(not any(end.status for end in ends), '%s: not %s' % (ENDS, [
         end.text[-900:] for end in ends if end.status]))
-    one, other = world.outputs(alone), world.outputs(root)
+    one, other = world.outputs(single), world.outputs(root)
     differ = sorted(name for name in {*one, *other} if one.get(name) != other.get(name))
     claim(not differ, 'runs at the same time give the same outputs: not %s' % differ)
     return sorted(one)
@@ -233,23 +241,25 @@ def turns(draw, world, project):
     slots, waits = 1 + draw.below(SLOTS), world.place / 'waits.txt'
     test = {'workers': WORKERS, 'uses': {'thing': {'files': ['src/**'], 'slots': slots} if slots > 1 else ['src/**']}}
     places = world.place / 'many', world.place / 'few'
-    roots = [world.folder(place.name + '_project', with_cases(project, worked(draw, count, 'during=' + place.as_posix()), test))
+    roots = [world.folder(place.name + '_project',
+                          with_cases(project, worked(draw, count, 'during=' + place.as_posix()), test))
              for place, count in zip(places, (MANY, 1))]
     for place, root in zip(places, roots):
         place.mkdir(parents=True)
-        world.good(root, 'build')
+        world.need_good(root, 'build')
     own = {'MC23T_LOCKS': str(world.place / 'locks'), 'MC23T_MACHINE': str(world.place / 'locks')}
-    many = world.tools.start(roots[0], 'test', more=own)
+    many = world.tools.begin(roots[0], 'test', more=own)
     each = min(slots, COPIES)
     until(lambda: len(list(places[0].glob('*.start'))) >= each, many)
-    few = world.tools.start(roots[1], 'test', more={**own, 'C23_WAITS': str(waits)})
+    few = world.tools.begin(roots[1], 'test', more={**own, 'C23_WAITS': str(waits)})
     until(lambda: waits.is_file() or any(places[1].glob('*.start')), few)
     (world.place / 'go.txt').touch()
     ended_well(world, (many, few))
     first, second = map(spans_of, places)
     most = most_at_once(first + second)
     claim(most <= slots, '%s: %d and not %d' % (SLOT, most, slots))
-    claim(len(first) == MANY * each and len(second) == each, 'each case runs: only %d and %d' % (len(first), len(second)))
+    claim(len(first) == MANY * each and len(second) == each,
+          'each case runs: only %d and %d' % (len(first), len(second)))
     claim(second[0][0] < max(start for start, _ in first), '%s: not the run with 1 case' % TURN)
     return slots
 
@@ -262,8 +272,9 @@ def memory(draw, world, project):
     place = world.place / 'memory'
     place.mkdir(parents=True)
     root = world.folder('memory_project', with_cases(
-        project, worked(draw, 3, beside(world, MEMORY, COPIES + 1, place)), {'memory_floor': ALL_MEMORY, 'workers': WORKERS}))
-    world.good(root, 'test')
+        project, worked(draw, 3, beside(world, MEMORY, COPIES + 1, place)),
+        {'memory_floor': ALL_MEMORY, 'workers': WORKERS}))
+    world.need_good(root, 'test')
     most = most_at_once(spans_of(place))
     claim(most == COPIES, '%s: %d runs' % (MEMORY, most))
 
@@ -274,11 +285,12 @@ def whole(draw, world, project):
     test = {'workers': WORKERS, 'uses': {'thing': {'files': ['src/**'], 'slots': slots}}}
     counts = [1 + draw.below(2) for _ in range(2)]
     roots = [world.folder('whole_%d' % at, with_cases(
-        project, worked(draw, count, beside(world, WHOLE, 2, place), slots='all'), test)) for at, count in enumerate(counts)]
+        project, worked(draw, count, beside(world, WHOLE, 2, place), slots='all'), test))
+        for at, count in enumerate(counts)]
     for root in roots:
-        world.good(root, 'build')
+        world.need_good(root, 'build')
     own = {'MC23T_LOCKS': str(world.place / 'locks'), 'MC23T_MACHINE': str(world.place / 'locks')}
-    ended_well(world, [world.tools.start(root, 'test', more=own) for root in roots])
+    ended_well(world, [world.tools.begin(root, 'test', more=own) for root in roots])
     spans = spans_of(place)
     claim(most_at_once(spans) == 1 and len(spans) == sum(counts), '%s: %d at once, and %d runs of %d cases' % (
         WHOLE, most_at_once(spans), len(spans), sum(counts)))
@@ -312,16 +324,17 @@ class Mirrors(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def do_GET(self):
+    def answer(self):
         name = self.path[1:]
         data = b''.join(b'https://%s.example.org/%d\n' % (name.encode(), at) for at in range(LINES))
         self.send_response(200)
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
-        self.wfile.write(data[:len(data) // 2])
-        if name == self.server.first:
-            self.server.over.wait(PATIENCE)
-        self.wfile.write(data[len(data) // 2:])
+        send_data(self.wfile, data[:len(data) // 2])
+        if name != self.server.first or self.server.over.wait(PATIENCE):
+            send_data(self.wfile, data[len(data) // 2:])
+
+    do_GET = answer
 
 
 def both_ends(world, server, names, store, folder):
@@ -348,7 +361,7 @@ def parts(draw, world, _):
     kept.parent.mkdir(parents=True)
     for name, age in (('old', 9), ('young', 0)):
         left = kept.with_name('%s.%s.part' % (kept.name, name))
-        left.write_text('it', encoding='utf-8')
+        put_text(left, 'it')
         os.utime(left, (new - age * 86400,) * 2)
     young = {left.name}
     with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mirrors) as server:
@@ -389,23 +402,23 @@ def texts(draw, world, _):
 
 def held_file(path, shares):
     if not WINDOWS:
-        return path.open('rb').close
+        return path.open('rb')
     handle = _winapi.CreateFile(str(path), _winapi.GENERIC_READ, shares, 0, _winapi.OPEN_EXISTING, 0, 0)
-    return lambda: _winapi.CloseHandle(handle)
+    return open(msvcrt.open_osfhandle(handle, os.O_RDONLY), 'rb')
 
 
 def held(draw, world, _):
     folder, names = world.place / 'held', []
     folder.mkdir(parents=True)
     path = folder / 'kept.txt'
-    path.write_text('old', encoding='utf-8')
+    put_text(path, 'old')
     for shares in draw.order(SHARES):
         names.append(draw.word())
-        here, release = folder / ('here%d' % shares), held_file(path, shares)
+        here, reader = folder / ('here%d' % shares), held_file(path, shares)
         run = python(KEEPER, world.tools.home / 'src' / 'code', path, names[-1], here)
         until(here.is_file, run)
         time.sleep(MOMENT)
-        release()
+        reader.close()
         end, text = world.tools.end(run), path.read_text(encoding='utf-8')
         claim(end.status == 0 and text == names[-1], '%s: it has %s and not %s: %s' % (
             FREE, text, names[-1], end.text[-600:]))
@@ -415,13 +428,13 @@ def held(draw, world, _):
 def fetched(draw, world, project):
     tools, waits = world.tools.with_store(STORE), world.place / 'fetch_waits.txt'
     root = world.folder('fetched', with_libraries(draw, project))
-    beside = world.folder('beside', with_libraries(draw, project))
+    next_to = world.folder('beside', with_libraries(draw, project))
     with file_locked('folder', root / 'build'), file_locked('folder', tools.store):
-        run = tools.start(root, 'fetch', more={'C23_WAITS': str(waits)})
+        run = tools.begin(root, 'fetch', more={'C23_WAITS': str(waits)})
         until(waits.is_file, run)
-        other, late = tools.start(beside, 'fetch'), False
+        other, late = tools.begin(next_to, 'fetch'), False
         try:
-            other.wait(SHORT if world.aimed == BESIDE else PATIENCE)
+            need_ended(other, most=SHORT if world.aimed == BESIDE else PATIENCE)
         except subprocess.TimeoutExpired:
             late = True
             other.kill()
@@ -436,7 +449,7 @@ def fetched(draw, world, project):
 def stuck(draw, world, project):
     root = world.folder('stuck', project)
     for change, wanted in NEVER.items():
-        said = world.tools.end(world.tools.start(root, 'build', hook=('-c', PATCHED % (LONGEST, change))),
+        said = world.tools.end(world.tools.begin(root, 'build', hook=('-c', PATCHED % (LONGEST, change))),
                                late='%s: %s' % (STUCK, change))
         claim(said.status == 1 and 'Traceback' not in said.text and all(one in said.text for one in wanted),
               '%s: %s: %d: %s' % (STUCK, change, said.status, said.text[-1200:]))
@@ -447,7 +460,7 @@ def alone(draw, world, project):
     waits, root = world.place / 'test_waits.txt', world.folder('tools', with_cases(
         project, worked(draw, 1, 'own={case}/' + draw.word()), {}))
     with file_locked('folder', root / 'build'):
-        run = world.tools.start(root, 'test', '--toolchain', *way, more={'C23_WAITS': str(waits)})
+        run = world.tools.begin(root, 'test', '--toolchain', *way, more={'C23_WAITS': str(waits)})
         until(waits.is_file, run)
         early = [path.as_posix() for path in (root / 'build').glob('*/scratch/cases/*')]
     end = world.tools.end(run)
@@ -466,6 +479,7 @@ def holds(draw, world):
     return repr((project.name, found))
 
 
-PARTS = ((together, CLAIMS[8:10]), (turns, (SLOT, TURN)), (memory, (MEMORY,)), (twice, (TWICE,)), (whole, (WHOLE,)), (parts, (PARTS_OF, GONE)),
+PARTS = ((together, CLAIMS[8:10]), (turns, (SLOT, TURN)), (memory, (MEMORY,)), (twice, (TWICE,)), (whole, (WHOLE,)),
+         (parts, (PARTS_OF, GONE)),
          (texts, (PARTS_OF,)), (held, (FREE,)), (fetched, (HELD, BESIDE)), (alone, (ALONE,)),
          (stuck, (STUCK,)))

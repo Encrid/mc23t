@@ -6,7 +6,7 @@ levels, its loops, its lines and its assertions.
 
 Walk              Goes through the text 1 time, and knows the block of each
                   statement. An else if is no new level.
-check_bound       It refuses a loop that states no end. That a stated end is
+is_endless        It refuses a loop that states no end. That a stated end is
                   reached, only a person can tell. The syntax tree shows it in
                   C and C++, so this reads only macros and the shaders.
 check_assertions  An assertion that changes a value does so only in the build
@@ -22,6 +22,7 @@ from core.text_splitting import split_top
 from syntax.c.c_source import (ASSIGNS, CONTROL, DECLARES, SNAKE, UPPER, closing, constant_in, outer, tokens_of,
                                top_level)
 
+ENDLESS = 'a loop with no condition that can change'
 CONSTANT, NAME = re.compile(r'\b(?:true|false|nullptr|\d[\w.]*)\b'), re.compile(r'[A-Za-z_]')
 ASSERTION = re.compile(r'\b(?:assert|static_assert|(?:[a-z]\w*_)?require)\s*\(')
 BRACES = re.compile(r'\{(?:[^{}]|\{[^{}]*\})*\}')
@@ -59,11 +60,11 @@ def blank_lines(src, first, last):
     return [n for n in range(first, last + 1) if not src.lines[n - 1].strip()]
 
 
-def check_bound(say, kind, head, line):
+def is_endless(kind, head):
     parts = split_top(without_brackets(head.strip()), ';')
     condition = without_brackets(parts[0 if kind == 'while' else 1 % len(parts)].strip())
-    if kind in ('for', 'while') and condition not in ('0', 'false') and not NAME.search(CONSTANT.sub('', condition)):
-        say('C5', line, 'a loop with no condition that can change')
+    return kind in ('for', 'while') and condition not in ('0', 'false') \
+        and not NAME.search(CONSTANT.sub('', condition))
 
 
 def check_assertions(src, f, lines):
@@ -103,7 +104,6 @@ class Walk:
                 self.say_at('L2', n, 'indented by %d, and its level is %d' % (column, expected))
         elif n == self.ended:
             self.say_at('L1', n, 'more than one statement on the line')
-        return n
 
     def coded(self):
         block = self.blocks[-1]
@@ -186,7 +186,8 @@ class Walk:
 
     def control(self, word, at):
         own = self.level()
-        n = self.starts(at, own)
+        n = self.src.line_of(at)
+        self.starts(at, own)
         last, kind = at + len(word) - 1, word
         if word == 'else' and self.i + 1 < len(self.tokens) and self.tokens[self.i + 1][0] == 'if':
             self.i += 1
@@ -263,7 +264,8 @@ class Walk:
             self.say_at('C2', n, 'a ternary used to control the flow')
 
     def statement(self, at):
-        n = self.starts(at, self.level())
+        n = self.src.line_of(at)
+        self.starts(at, self.level())
         end = self.end_of(at)
         text = ' '.join(self.code[at:end].split())
         if text.startswith('goto') and re.match(r'goto\b', text):
@@ -277,7 +279,7 @@ class Walk:
         self.ended = self.src.line_of(end)
         self.skip_to(end)
 
-    def walk(self):
+    def walk_body(self):
         while self.i < len(self.tokens):
             word, at = self.tokens[self.i]
             if word == '}':
@@ -308,7 +310,7 @@ def check_body(src, f, walk):
         src.say('L4', opens, "a function's opening bracket is alone on its line", f.name)
     if src.lines[closes - 1].strip() != '}':
         src.say('L4', closes, "a function's closing bracket is alone on its line", f.name)
-    walk.walk()
+    walk.walk_body()
     empty = blank_lines(src, opens + 1, closes - 1)
     for n in empty:
         if n not in walk.allowed:

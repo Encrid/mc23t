@@ -13,6 +13,7 @@ import os
 
 def open_library(path, options):
     for name, value in options.items():
-        ctypes.CDLL('msvcrt')._putenv(b'%s=%s' % (name.encode(), value.encode()))
+        if ctypes.CDLL('msvcrt')._putenv(b'%s=%s' % (name.encode(), value.encode())):
+            raise OSError('msvcrt does not take the option %s' % name)
     with os.add_dll_directory(os.path.dirname(path)):
         return ctypes.CDLL(path)

@@ -25,6 +25,7 @@ import subprocess
 import sys
 
 from projects.claims import claim
+from projects.put_files import put_text
 from projects.tools import fresh_variables
 
 LINUX = platform.system() != 'Windows'
@@ -69,7 +70,7 @@ class Node:
     def ends_at(self, text, mine):
         return mine < self.depth or self.rows and mine == self.depth and not text.startswith('- ')
 
-    def closed(self):
+    def put_value(self):
         self.place[self.key] = self.rows or self.table
 
 
@@ -82,7 +83,7 @@ def node_of(lines):
         if not text or text.startswith('#'):
             continue
         while nodes[-1].ends_at(text, mine):
-            nodes.pop().closed()
+            nodes.pop().put_value()
         node = nodes[-1]
         if text.startswith('- '):
             node.rows.append(plain(text[2:]))
@@ -101,7 +102,7 @@ def node_of(lines):
         else:
             nodes.append(Node(next_depth(lines, at, mine), node.table, key))
     for node in reversed(nodes):
-        node.closed()
+        node.put_value()
     return whole['whole']
 
 
@@ -166,10 +167,10 @@ class Job:
         work = self.root.parent / 'runner'
         work.mkdir(exist_ok=True)
         python, given = work / 'python', work / 'given.txt'
-        python.write_text('#!/bin/sh\nexec %s "$@"\n' % shlex.quote(sys.executable), encoding='utf-8')
+        put_text(python, '#!/bin/sh\nexec %s "$@"\n' % shlex.quote(sys.executable))
         python.chmod(0o755)
-        given.write_text('', encoding='utf-8')
-        (work / 'step.sh').write_text(script, encoding='utf-8')
+        put_text(given, '')
+        put_text(work / 'step.sh', script)
         env = {**env, 'GITHUB_OUTPUT': str(given), 'RUNNER_TEMP': str(work), 'PATH': '%s:%s' % (work, env['PATH'])}
         done = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', str(work / 'step.sh')],
                               cwd=self.root, env=env, stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8',

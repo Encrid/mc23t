@@ -124,13 +124,15 @@ def project_of(draw, name, case):
 
 def holds(draw, world):
     name, rows = draw.word(), rows_of(draw)
-    case = {'name': 'table', 'run': ['{csharp_run}', '{out}/%s.dll' % name], 'kind': 'whole', 'catches': 'a refusal that comes to nobody', 'claims': {'status': 0}}
+    case = {'name': 'table', 'run': ['{csharp_run}', '{out}/%s.dll' % name], 'kind': 'whole',
+            'catches': 'a refusal that comes to nobody', 'claims': {'status': 0}}
     said = world.run(world.folder('late', project_of(draw, name, {**case, 'sweep': [CALL], 'rows': rows})), 'test')
     claim('written' in said.text, '%s: %s' % (NOBODY, said.text[-3000:]))
     claim(said.status == 0, '%s: %s' % (LATE, said.text[-3000:]))
     said = world.run(world.folder('bare', project_of(draw, name, {**case, 'rows': rows})), 'test')
     claim(said.status != 0 and 'states no sweep' in said.text, '%s: %s' % (CHECKED, said.text[-3000:]))
-    given = {**case, 'process': 'command', 'stdin': rows[0]['in'] + '\n', 'false': {'stdin': 'none\n', 'breaks': 'status'}}
+    given = {**case, 'process': 'command', 'stdin': rows[0]['in'] + '\n',
+             'false': {'stdin': 'none\n', 'breaks': 'status'}}
     said = world.run(world.folder('given', project_of(draw, name, given)), 'test')
     claim(said.status != 0 and 'its case has no sweep' in said.text, '%s: %s' % (STOPPED, said.text[-3000:]))
     return repr(rows)

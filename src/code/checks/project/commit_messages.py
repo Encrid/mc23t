@@ -71,7 +71,7 @@ def cleaned_by_git(root, lines, char, hooked):
 def message_of(path, root, hooked=False):
     encoding = git_setting(root, 'i18n.commitEncoding', 'utf-8')
     try:
-        codecs.lookup(encoding)
+        encoding = codecs.lookup(encoding).name
     except LookupError:
         encoding = 'utf-8'
     lines = Path(path).read_bytes().decode(encoding, errors='replace').replace('\r', '').split('\n')

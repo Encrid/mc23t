@@ -45,10 +45,9 @@ def named_inputs(text):
 def number(word, form):
     try:
         value = float(word) if form in 'efd' else int(word, 0)
-        struct.pack('<' + form, value)
+        return struct.unpack('<' + form, struct.pack('<' + form, value))[0]
     except (ValueError, OverflowError, struct.error):
         raise Refused('%s is no number of the form that the shader reads' % word) from None
-    return value
 
 
 def numbers(words, form_at):
@@ -75,8 +74,7 @@ def answer_rows(answer):
     for row, line in enumerate(sys.stdin, 1):
         said('row %d:' % row)
         try:
-            answer(line)
-            status = 0
+            status = answer(line)
         except Refused as why:
             said('run_shader: %s' % why)
             status = USAGE

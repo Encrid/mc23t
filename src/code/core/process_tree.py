@@ -14,12 +14,13 @@ children_of    The kernel lists the children of each thread. If a thread ends
                whole, and `unsure` has the program of the thread.
 row_of         A program whose first thread has ended still runs.
 Programs       `found` has the programs of the group. `act` gets each one at
-               once, since it can be gone at the end of the look. `ended` has
-               the children of the tool that have ended. Nobody asked for their
-               status yet. `unsure` has those that ended before their row was
-               read, or that end now and still hold their files. `blank` has
-               those with no environment: Linux takes it away for a moment at
-               each start.
+               once, since it can be gone at the end of the look. It gives a
+               text for each one that Linux refuses. `ended` has the children
+               of the tool that have ended and wait for the question for their
+               status. `unsure` has those that ended before their row was read,
+               or that end now and still hold their files. `blank` has those
+               with no environment: Linux takes it away for a moment at each
+               start.
 owner_of       A child of the tool. The children of a program of the group are
                of the group too.
 LONE           A program with no mark of a group, since its parent gave it a
@@ -91,6 +92,7 @@ def command_of(pid, row):
 class Programs:
     def __init__(self, mark, pid, groups, act):
         self.mark, self.pid, self.groups, self.act = (mark + '=1').encode(), pid, groups or (), act
+        self.refused = []
         self.found, self.lone, self.ended, self.unsure, self.blank = {}, {}, set(), set(), set()
         self.walked()
 
@@ -123,7 +125,7 @@ class Programs:
             return False
         if owner == OURS:
             self.found[one] = row
-            self.act(one, row.leader)
+            self.refused += self.act(one, row.leader)
         elif row.ending:
             self.unsure.add(one)
         else:

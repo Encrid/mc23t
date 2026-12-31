@@ -38,8 +38,7 @@ IMPORTS = re.compile(rb'\b(?:import|__include)\b')
 def by_macro(files, words, memo):
     given = {word[2:].partition('=')[0].encode() for word in words if word.startswith('-D')}
     for path in files:
-        included_files.values_of(b'', path, memo)
-        made = memo['defines', path]
+        made = included_files.defines_of(path, memo)
         given |= {*made}
         if any(IMPORTS.search(value) for values in made.values() for value in values):
             return True
@@ -79,5 +78,5 @@ class Kept:
                         stored_at(self.folder / (keys[path] + '.json'), value)
         return known | made
 
-    def said(self):
+    def count_told(self):
         print('slangc: %d answers, %d of them kept from a run before' % (self.asked, self.found), flush=True)

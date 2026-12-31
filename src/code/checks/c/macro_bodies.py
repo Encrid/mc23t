@@ -12,7 +12,7 @@ code.
 import re
 
 from checks.c.directives import last_line
-from checks.c.function_bodies import check_bound, nested_ternary
+from checks.c.function_bodies import ENDLESS, is_endless, nested_ternary
 from checks.c.line_layout import LOOSE
 from syntax.c.c_source import closing
 
@@ -38,6 +38,7 @@ def check_macros(src):
             if loose:
                 src.say('A2', n + at, "'%s' has no fixed width: use a type such as int32_t or size_t" % loose.group())
         for m in LOOP.finditer(body):
-            check_bound(say, m.group(1), body[m.end():closing(body, m.end()) + 1], m.start())
+            if is_endless(m.group(1), body[m.end():closing(body, m.end()) + 1]):
+                say('C5', m.start(), ENDLESS)
         if nested_ternary(body):
             say('C2', body.index('?'), 'nested or chained ternaries')

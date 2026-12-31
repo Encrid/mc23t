@@ -16,10 +16,10 @@ placed   The case places a file that is in no folder of the tests. A new text
 CASES    So many cases for each way, so each seed has each of them.
 """
 from projects.claims import claim
+from projects.drawn_cases import SPEAKER, WORDS
 from projects.languages import LANGUAGES
 from projects.small_projects import HERE, draw_project
 from projects.toml_text import toml_text
-from testing.judged_cases import SPEAKER, WORDS
 
 FAULTS = {
     'a false variant that breaks another claim counts': (
@@ -102,14 +102,16 @@ def drawn(draw, way):
 
 def placed(draw, world, project, speaker):
     name, word, path = draw.word(), draw.word(), 'data/%s.txt' % draw.word()
-    case = {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'show={case}/held/%s' % path.rpartition('/')[2], 'end=0'],
+    case = {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'show={case}/held/%s' % path.rpartition('/')[2],
+        'end=0'],
             'folders': {'{case}/held': [path]}, 'process': 'status', 'claims': {'status': 0, 'line': ['shown ' + word]},
             'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
     for text in (word, draw.word() + ' of it'):
         root = world.folder('placed', project.changed(more=(
             (SPEAKER, speaker), (path, text), ('tests/cases/placed.toml', toml_text({'case': [case]})))))
         said = world.run(root, 'test', '--group', 'placed', '--break')
-        claim(said.status == (text != word), '%s: %s holds %s: %d: %s' % (PLACED, path, text, said.status, said.text[-1500:]))
+        claim(said.status == (text != word), '%s: %s holds %s: %d: %s' % (PLACED, path, text, said.status,
+            said.text[-1500:]))
 
 
 def holds(draw, world):

@@ -18,6 +18,7 @@ import tomllib
 
 from building.drawn_package import UNNAMED, draw_kit, folder_of, refused, shapes_of, this_target
 from projects.claims import claim
+from projects.put_files import put_data, put_text
 from projects.toml_text import toml_text
 
 TESTED, RUN_ONLY = 'a source of the tests needs no license', 'a source that only runs needs no license'
@@ -60,22 +61,21 @@ SHAPES = {'a source that an artifact names', 'a source in an archive of another 
           'a source that only runs', 'a source that a tool copies'}
 
 
-def told(world, root, said, rows):
+def need_told(world, root, said, rows, absent=()):
     checked = refused(world, root, ['license'], CHECKED)
     lost = ['%s: %s, and not %s' % (why, said[-2000:], one) for why, one in rows if one not in said]
     lost += ['%s: %s, and not %s' % (CHECKED, checked[-2000:], one) for _, one in rows if one not in checked]
     claim(not lost, *lost)
-    return checked
+    for why, one in absent:
+        claim(one not in said + checked, '%s: %s%s' % (why, said[-2000:], checked[-2000:]))
 
 
 def lacking(world, kit):
     root = folder_of(world, kit, faulty=True)
     said = refused(world, root, ['pack', '--part', kit.tool], SOURCE)
     *four, idle, ran, cited = kit.others
-    checked = told(world, root, said, [(why, UNNAMED + one) for why, one in zip(
-        (MEMBER, SOURCE, ABOVE, STEP, COPIED), (*four, cited))])
-    for why, one in ((TESTED, idle), (RUN_ONLY, ran)):
-        claim(UNNAMED + one not in said + checked, '%s: %s%s' % (why, said[-2000:], checked[-2000:]))
+    need_told(world, root, said, [(why, UNNAMED + one) for why, one in zip(
+        (MEMBER, SOURCE, ABOVE, STEP, COPIED), (*four, cited))], ((TESTED, UNNAMED + idle), (RUN_ONLY, UNNAMED + ran)))
     return shapes_of(root, kit)
 
 
@@ -87,14 +87,14 @@ def alone(world, kit):
         text = (root / path).read_bytes()
         (root / path).unlink()
         said = refused(world, root, ['pack'], GONE)
-        told(world, root, said, [(GONE, near + ' has no license at '), (GONE, path)])
-        (root / path).write_bytes(text)
+        need_told(world, root, said, [(GONE, near + ' has no license at '), (GONE, path)])
+        put_data(root / path, text)
     settings = root / '.toolchain' / 'config' / 'artifacts.toml'
     table = tomllib.loads(settings.read_text(encoding='utf-8'))
     table['source'][0]['license'] = []
-    settings.write_text(toml_text(table), encoding='utf-8')
+    put_text(settings, toml_text(table))
     said = refused(world, root, ['pack'], EMPTY)
-    told(world, root, said, [(EMPTY, near + ' names no file of a license')])
+    need_told(world, root, said, [(EMPTY, near + ' names no file of a license')])
     return shapes
 
 

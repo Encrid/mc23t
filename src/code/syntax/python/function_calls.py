@@ -23,6 +23,8 @@ used_by     A function that is only given to another one counts too, since that
 targets_of  What a name means. A class means its `__init__`. The object `self`
             can be of a class below, so a function there counts too. If no
             line shows the class of an object, there is no key.
+CLASS       A class of Python, or 1 of its functions with a small letter that
+            make an object.
 guessed     A call on such an object can go to each class of ours that has a
             method with this name. No call is left out in silence.
 function_circles
@@ -38,7 +40,7 @@ import re
 
 FUNCTIONS = ast.FunctionDef, ast.AsyncFunctionDef
 SCOPES = (*FUNCTIONS, ast.ClassDef)
-CLASS = re.compile(r'(?:^|\.)[A-Z][A-Za-z]*$')
+CLASS = re.compile(r'(?:^|\.)([A-Z][A-Za-z]*|(de)?compressobj|popen|signature)$')
 START, NOTHING = '__init__', (None, None)
 
 
@@ -141,6 +143,8 @@ class Calls:
             self.read_scopes(Scope((path, ''), tree, modules_in(path, trees), {}, None))
         for scope in self.scopes.values():
             scope.names.update({name: self.followed(key) for name, key in scope.names.items()})
+        firsts = {name.split('.')[0] for names in self.libraries.values() for name in names.values()} - {''}
+        self.modules = tuple(sorted(first for first in firsts if not file_of([], first, trees)))
         self.bases = {key: self.above(key) for key, node in self.nodes.items() if isinstance(node, ast.ClassDef)}
         for scope in self.scopes.values():
             if isinstance(scope.node, ast.ClassDef):

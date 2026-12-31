@@ -15,7 +15,7 @@ viewed          The configuration of 1 part as the configuration of a project,
 """
 import graphlib
 
-from core.forms import known
+from core.forms import need_known
 from core.languages import language_named, title_of
 from core.report import die
 
@@ -25,7 +25,7 @@ def artifacts(config):
     for row in [dict(defaults, **module) for module in config.get('modules', [])] + config.get('artifact', []):
         found += [row] + [dict(row, **variant) for variant in row.get('variants', [])]
     for row in found:
-        known(row, 'artifact', '[[artifact]]')
+        need_known(row, 'artifact', '[[artifact]]')
         if row.get('target', next(iter(config['targets']))) not in config['targets']:
             die('%s: no target %s; the targets: %s' % (row['name'], row['target'], ' '.join(config['targets'])))
     rank, found = ranked(config), [dict(artifact, kind=formed(config['kinds'], artifact)) for artifact in found]
@@ -58,18 +58,22 @@ def ranked(config):
         die('the uses of the parts make a cycle: %s' % ' '.join(cycle.args[1]))
 
 
-def part_table(config, part):
+def need_part(config, part):
     parts = config.get('parts', {})
     for name in [part] + parts.get(part, {}).get('uses', []):
         if name not in parts:
             die('no part %s; the parts: %s' % (name, ' '.join(parts)))
-    return parts[part]
+
+
+def part_table(config, part):
+    need_part(config, part)
+    return config['parts'][part]
 
 
 def check_parts(config):
     parts = config.get('parts', {})
     for part in parts:
-        part_table(config, part)
+        need_part(config, part)
     tables = [(artifact['name'], artifact) for artifact in artifacts(config)]
     tables += [('[compose.%s]' % name, table) for name, table in config.get('compose', {}).items()]
     for name, table in tables:

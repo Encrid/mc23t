@@ -27,13 +27,13 @@ fewer     The check takes half of the time, and it grows with each language. 2
           first source of CHANGED, so there this language is enough. The build
           stops only if 2 programs have the same ending, so it has all of them.
 """
-import shutil
 
 from projects.claims import claim
 from projects.drawn_repository import repository
+from projects.put_files import put_folder, put_text
 from setup.drawn_options import (ADDRESS, HARD, LICENSES, SPACED, drawn_kit, drawn_languages, drawn_options,
                                  longest_name, told)
-from setup.git_repository import GIT, git_done
+from setup.git_repository import GIT, git_done, need_git
 
 ALL, HIDDEN, ONE = 'all languages', 'a name that hides one of .NET', '1 language'
 PASSES, MADE = 'a new project of %s passes %s', 'new makes a project'
@@ -92,14 +92,14 @@ def noticed(world, root, source):
         changed = text
         for line, word in zip(mine, words if path == source else ['SPDX-FileCopyrightText: 2026 A', LICENSES[1]]):
             changed = changed.replace(line, line[:line.index('SPDX-')] + word, 1)
-        (root / path).write_text(changed, encoding='utf-8', newline='\n')
+        put_text(root / path, changed)
         said = world.run(root, 'check', '--only', check)
         claim(said.status and path in said.text, '%s: another one is no fault: %s' % (why, said.text))
-        (root / path).write_text(text, encoding='utf-8', newline='\n')
+        put_text(root / path, text)
 
 
 def passed(world, kit, root, name, languages, commands, kind):
-    shutil.copytree(world.warm, root / 'build' / 'zig-cache')
+    put_folder(world.warm, root / 'build' / 'zig-cache')
     repository(root)
     wanted = {name, *('%s_%s' % (name, one) for one in languages[1:])}
     mix = ' and '.join(languages)
@@ -108,8 +108,8 @@ def passed(world, kit, root, name, languages, commands, kind):
         claim(said.status == 0, '%s: %s ends with %d for %s: %s' % (
             PASSES % (kind, words[0]), ' '.join(words), said.status, mix, said.text[-3000:]))
         if words[0] == 'fetch' and kind == ALL:
-            git_done(root, 'add', '-A')
-            git_done(root, '-c', 'core.hooksPath=none', 'commit', '-q', '-m', 'feat(app): add the first programs')
+            need_git(root, 'add', '-A')
+            need_git(root, '-c', 'core.hooksPath=none', 'commit', '-q', '-m', 'feat(app): add the first programs')
         if kind == ALL and words in (('build',), *commands[-1:]):
             left = git_done(root, 'status', '--porcelain')
             claim(not left, '%s: after %s of %s: %s' % (CLEAN, words[0], mix, left[:2000]))

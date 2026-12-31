@@ -38,7 +38,6 @@ WAITED      The seconds that this run waited for other runs.
 """
 import contextlib
 import os
-import sys
 import threading
 import time
 from pathlib import Path
@@ -170,7 +169,8 @@ def folder_held(place):
 def folders_left():
     while HELD:
         gave(HELD.pop())
-        os.environ.pop('C23_FOLDER', None)
+        if 'C23_FOLDER' in os.environ:
+            del os.environ['C23_FOLDER']
 
 
 @contextlib.contextmanager
@@ -179,7 +179,8 @@ def uses_locked(names, group, place=None):
     try:
         for name in sorted(names):
             inner = run_lock(name if place is None else str(Path(place) / name))
-            inner.acquire()
+            if not inner.acquire():
+                die('the lock of this run for %s was not free' % name)
             taken.append((inner, None))
             handle = opened(name, place)
             try:
@@ -254,15 +255,3 @@ def counted_uses(slots, group, taken):
         for name, count in sorted(slots.items()):
             held.enter_context(some_of('use.' + name, count, group, taken or count))
         yield
-
-
-def main():
-    if len(sys.argv) < 4:
-        sys.exit('usage: python locks.py <folder> <seconds> <use> ...')
-    os.environ['MC23T_LOCKS'] = sys.argv[1]
-    names = sys.argv[3:]
-    with uses_locked(names, 'locks'):
-        print('held ' + ' '.join(sorted(names)), flush=True)
-        done = threading.Event()
-        threading.Thread(target=lambda: (sys.stdin.readline(), done.set()), daemon=True).start()
-        done.wait(float(sys.argv[2]))

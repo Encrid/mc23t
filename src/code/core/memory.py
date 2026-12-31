@@ -27,10 +27,13 @@ class Room:
     def __init__(self, floor):
         self.floor, self.busy, self.gate = floor, 0, threading.Condition()
 
+    def is_free(self):
+        return not (self.floor and self.busy and (SYSTEM.free_memory() or self.floor) < self.floor)
+
     def __enter__(self):
         with self.gate:
-            while self.floor and self.busy and (SYSTEM.free_memory() or self.floor) < self.floor:
-                self.gate.wait(WAIT)
+            while not self.gate.wait_for(self.is_free, WAIT):
+                pass
             self.busy += 1
 
     def __exit__(self, *_):

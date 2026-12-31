@@ -23,6 +23,12 @@ def put_data(path, data):
         raise OSError('%s has %d of %d bytes' % (path, count, len(data)))
 
 
+def send_data(stream, data):
+    count = stream.write(data)
+    if count != len(data):
+        raise OSError('the stream took %d of %d bytes' % (count, len(data)))
+
+
 def put_copy(source, target):
     if not Path(shutil.copy2(source, target)).is_file():
         raise OSError('%s has no copy at %s' % (source, target))

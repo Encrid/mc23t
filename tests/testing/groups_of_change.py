@@ -35,6 +35,7 @@ import subprocess
 from projects.claims import claim
 from projects.drawn_repository import committed, pointed
 from projects.drawn_repository import repository as made_repository
+from projects.put_files import put_text
 from projects.small_projects import SETTINGS as STATED
 from projects.small_projects import Project, files_of
 from projects.toml_text import toml_text
@@ -67,8 +68,10 @@ FAULTS = {
     'a star goes into each folder': (
         'core/files.py', "'*': '[^/]*'", "'*': '.*'", ALSO + ' after deep'),
     'a new file is no change': (
-        'core/git.py', "    return [*paths_in(answer(root, 'diff', '--name-only', '-z', since)),\n            *paths_in(",
-        "    return [*paths_in(answer(root, 'diff', '--name-only', '-z', since)),\n            *paths_in(b'' and ", NEW),
+        'core/git.py',
+        "    return [*paths_in(answer(root, 'diff', '--name-only', '-z', since)),\n            *paths_in(",
+        "    return [*paths_in(answer(root, 'diff', '--name-only', '-z', since)),\n            *paths_in(b'' and ",
+        NEW),
     'git writes the name of a file in its own form': (
         'core/git.py', "'diff', '--name-only', '-z', since", "'diff', '--name-only', since", HELD_NEW),
     'without another branch, nothing changed': (
@@ -80,7 +83,8 @@ AFTER = {'deleted': 'a deleted file', 'lost': 'a deleted file', 'setting': 'a ne
          'cases': 'a changed case file', 'check': 'a changed key of check', 'call': 'a changed call'}
 RED, GIT_FAILS = 'the tool names the groups of each good change', 'git does what the rule asks'
 CLAIMS = (*('%s after %s' % (one, AFTER.get(kind, kind)) for one in (LACKS, ALSO) for kind in (
-    'source', 'deep', 'helper', 'free', 'text', 'deleted', 'setting', 'cases', 'check', 'call')), FREE, *ASKED, RED, GIT_FAILS)
+    'source', 'deep', 'helper', 'free', 'text', 'deleted', 'setting', 'cases', 'check', 'call')), FREE, *ASKED, RED,
+    GIT_FAILS)
 CALLS, PROJECT = '.toolchain/config/calls.toml', '.toolchain/project.toml'
 GIT = ('git', '-c', 'user.name=case', '-c', 'user.email=case@example.org', '-c', 'commit.gpgsign=false', '-c',
        'core.hooksPath=/none')
@@ -146,7 +150,8 @@ class Repository:
             return False
         folder = path.rpartition('/')[0]
         above = {one + '/**/*.py' for one in (folder, folder.rpartition('/')[0])}
-        return path in patterns or folder + '/*' in patterns or bool(above & {*patterns}) or kind == 'code' and path.startswith(('src/', 'tests/'))
+        return path in patterns or folder + '/*' in patterns or bool(above & {*patterns}) \
+            or kind == 'code' and path.startswith(('src/', 'tests/'))
 
     def testers(self, path):
         return {name for name in self.groups if self.tests(name, path)}
@@ -158,7 +163,8 @@ class Repository:
         source = draw.pick(self.sources)
         group = draw.pick([name for name, (one, _) in self.groups.items() if one != 'code'])
         path, text = {
-            'source': (source, 'VALUE = 2\n'), 'deep': (self.deep, 'VALUE = 2\n'), 'helper': (draw.pick(self.helpers), 'VALUE = 2\n'),
+            'source': (source, 'VALUE = 2\n'), 'deep': (self.deep, 'VALUE = 2\n'),
+            'helper': (draw.pick(self.helpers), 'VALUE = 2\n'),
             'cases': (self.file(group), self.cases(group, 0)), 'deleted': (source, None), 'lost': (LONE, None),
             'free': ('src/free/%s.py' % draw.word(), 'VALUE = 1\n'), 'text': ('docs/words.md', '# More words\n'),
             'setting': ('.toolchain/config/more.toml', '[variables]\nmore = "1"\n'),
@@ -196,7 +202,7 @@ def holds(draw, world):
 def asked_git(draw, world, repository, root):
     path = 'src/free/%s\u00e9.py' % draw.word()
     (root / path).parent.mkdir(parents=True, exist_ok=True)
-    (root / path).write_text('VALUE = 1\n', encoding='utf-8')
+    put_text(root / path, 'VALUE = 1\n')
     for name, words, branch, wanted in ((NEW, (), 'dev', path), (HELD_NEW, ('add', '-A'), 'dev', path),
                                         (ALONE, ('rm', '-q', '--cached', path), 'none', '')):
         if words:
@@ -222,9 +228,9 @@ def judged(draw, world, repository, coded):
     for kind in draw.order(CHANGES):
         change = repository.change(draw, kind)
         texts = {**files_of(start), change.path: change.text}
-        world.folder(place, start.changed(more=tuple(
+        world.put(place, start.changed(more=tuple(
             (path, text) for path, text in texts.items() if text is not None)))
-        listed.write_text(change.path + '\n', encoding='utf-8')
+        put_text(listed, change.path + '\n')
         for branch in ('dev', 'main'):
             said = world.run(root, 'affected_tests', '--changed', str(listed), '--into', branch)
             wanted, told = repository.expected(change, branch == 'main'), named(said)

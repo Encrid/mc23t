@@ -72,9 +72,10 @@ def answered_by(driver, passes, reached, text):
     inputs = Inputs(driver, named_inputs(text))
     try:
         for one in passes:
-            one.run(inputs, reached)
+            one.run_pass(inputs, reached)
         inputs.unused()
         said('\n'.join(inputs.shown_lines()))
+        return 0
     finally:
         driver.release()
 
@@ -93,9 +94,9 @@ def seeds_judged(driver, passes, reached, given, seeds):
     for seed in seeds:
         inputs = Inputs(driver, {**given, SEED: [str(seed & LOW), str(seed >> 32)], FAULT: ['0']})
         for one in passes[:-1]:
-            one.run(inputs, reached)
+            one.run_pass(inputs, reached)
         digests.append(inputs_said(inputs))
-        passes[-1].run(inputs, reached)
+        passes[-1].run_pass(inputs, reached)
         inputs.unused()
         fault = next(line for line in inputs.shown_lines() if line.split()[0] == FAULT).split()[1:]
         if any(word != '0' for word in fault):
@@ -116,7 +117,7 @@ def run_passes(path, words):
         return seeds_judged(driver, passes, reached, named_inputs(given), [int(one) for one in Path(
             options['--seeds']).read_text(encoding='utf-8').split()])
     if not answer_rows(lambda line: answered_by(driver, passes, reached, given + ';' + line)):
-        answered_by(driver, passes, reached, given)
+        return answered_by(driver, passes, reached, given)
     return 0
 
 

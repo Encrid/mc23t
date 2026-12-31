@@ -146,8 +146,8 @@ def fault_and_parts(value, form, where):
         return None, []
     if isinstance(form, str) and form not in PLAIN and isinstance(value, dict):
         forms = {key.lstrip('!'): one for key, one in TABLES[form].items()}
-        return table_fault(value, form, where), [(item, forms.get(key), '%s: %s' % (table_name(value, where), key))
-                                                 for key, item in value.items()]
+        return table_fault(value, form, where), [(value[key], forms[key], '%s: %s' % (table_name(value, where), key))
+                                                 for key in value if key in forms]
     return '%s must be %s, and not %s' % (where, spoken(form), repr(value)[:60]), []
 
 
@@ -166,8 +166,12 @@ def table_fault(table, what, where):
     return '%s: the %s states no %s' % (named, what, missing[0]) if missing else None
 
 
-def known(table, what, where):
+def need_known(table, what, where):
     found = fault(table, what, where)
     if found:
         die(found)
+
+
+def known(table, what, where):
+    need_known(table, what, where)
     return table

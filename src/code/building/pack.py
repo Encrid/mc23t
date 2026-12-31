@@ -49,7 +49,7 @@ from building.step_inputs import copy_file, planned
 from core.files import LICENSE, files, own_name
 from core.folders import store_folder
 from core.machine import SYSTEM
-from core.own_writes import cleared, own_path, put_whole, zip_extracted, zip_opened
+from core.own_writes import cleared, need_own, put_whole, zip_extracted, zip_opened
 from core.report import die
 from core.settings import config_of, project_name
 from core.stated_claims import claims_checked, untrue
@@ -216,7 +216,7 @@ def composed(config, view, values, leave):
     others = [(LICENSE, root / LICENSE), *licenses(config, view, values).items()]
     others += [('readme.md', root / view['readme'])] if view.get('readme') else []
     for name, path in [*package_files(view, values), *others]:
-        own_path(dist / name, dist)
+        need_own(dist / name, dist)
         wrong += [] if path.is_file() else ['%s is not there, and the package needs it' % path.as_posix()]
         if kit.setdefault(name, path).resolve() != path.resolve():
             wrong.append('2 files of the package have the name %s: %s and %s' % (name, kit[name].as_posix(),

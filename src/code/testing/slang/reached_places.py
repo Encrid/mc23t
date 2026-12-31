@@ -6,7 +6,8 @@ branches it reached into the file that test --branches reads.
 
 PLACES     The writer of the counted copy puts this file beside that one. It
            has the place of each branch, and the files that the run measures.
-kept       Each pass writes at once. So a later pass that never ends takes
+keep_counts
+           Each pass writes at once. So a later pass that never ends takes
            nothing away.
 own_file   slangc names a file of the counted copy or of the project. The place
            has the name of the file in the project.
@@ -18,7 +19,7 @@ import struct
 from pathlib import Path
 
 from building.slang.shader_counters import counters_in, own_file
-from core.own_writes import opened_own, when_free
+from core.own_writes import need_at, opened_own, put_data, when_free
 from testing.slang.row_answers import Refused
 
 VARIABLE, PLACES, SIZE = 'C23_BRANCHES', 'shader_places.json', 4
@@ -54,11 +55,11 @@ class Reached:
                 found[one.number] = self.table['places'][key]
         return found
 
-    def kept(self):
+    def keep_counts(self):
         for _, place, size, places in self.buffers.values() if self.table else ():
             counts = struct.unpack('<%dI' % (size // SIZE), ctypes.string_at(place, size))
             with when_free(lambda: opened_own(self.hits, 'r+b', buffering=0)) as hits:
                 for number, at in places.items():
                     if counts[number]:
-                        hits.seek(at)
-                        hits.write(b'\1')
+                        need_at(hits, at)
+                        put_data(hits, b'\1')

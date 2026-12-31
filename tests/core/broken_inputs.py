@@ -28,6 +28,7 @@ import tomllib
 
 from core import forms
 from projects.claims import claim
+from projects.put_files import put_data, put_text
 from projects.small_projects import draw_project, files_of
 from projects.toml_text import toml_text
 
@@ -151,7 +152,7 @@ def added(draw, root):
     name = draw.pick(sorted(tables))
     value = drawn(draw, tables[name])
     path = root / '.toolchain' / 'config' / 'added.toml'
-    path.write_text(toml_text({name: value}), encoding='utf-8', newline='\n')
+    put_text(path, toml_text({name: value}))
     keys = map(str, value if isinstance(value, dict) else ())
     return '[%s] %r' % (name, value), (), [path.name, '[' + name, *keys, 'none']
 
@@ -163,7 +164,7 @@ def spoiled(kind, root, name):
     if kind == 'a folder':
         path.mkdir()
     elif kind != 'gone':
-        path.write_bytes({'no text': b'\xff\xfe\x00' + data, 'empty': b'', 'no TOML': data + b'\n[[[\n'}[kind])
+        put_data(path, {'no text': b'\xff\xfe\x00' + data, 'empty': b'', 'no TOML': data + b'\n[[[\n'}[kind])
 
 
 def broken(draw, root, texts, turn):
@@ -184,18 +185,18 @@ def broken(draw, root, texts, turn):
         return added(draw, root)
     if turn in FORCED:
         name, text, keys = forced(draw, turn, texts)
-        (root / name).write_text(text, encoding='utf-8', newline='\n')
+        put_text(root / name, text)
         return '%s in %s' % (turn, name), (), [name.rpartition('/')[2], *keys]
     name = draw.pick([name for name in settings if name.startswith('tests/') == (turn == 'a case')])
     text, path, keys = (other_type if turn == 'a type' else changed)(draw, texts[name])
-    (root / name).write_text(text, encoding='utf-8', newline='\n')
+    put_text(root / name, text)
     return '%s of %s' % (path, name), (), [name.rpartition('/')[2], *keys]
 
 
 def unread(draw, world, root):
     command, errors = draw.pick(SPEAKERS), world.place / 'errors.txt'
     with open(errors, 'wb') as file:
-        running = world.tools.start(root, command, errors=file)
+        running = world.tools.begin(root, command, errors=file)
         running.stdout.close()
         status = running.wait()
     said = errors.read_text(encoding='utf-8', errors='replace')
@@ -234,6 +235,6 @@ def holds(draw, world):
         for name in texts:
             if (root / name).is_dir():
                 shutil.rmtree(root / name)
-        world.folder('project', project)
+        world.put('project', project)
     claim(not found, *found)
     return repr(said_all)

@@ -69,4 +69,4 @@ def run(argv, root, env=None):
     code, said = ended_with(argv, root, env)
     if code:
         die('%s\n  ended with %s\n%s' % (' '.join(argv), status(code), said))
-    sys.stdout.write(said)
+    print(said, end='')

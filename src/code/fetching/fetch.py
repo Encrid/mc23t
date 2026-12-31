@@ -27,13 +27,13 @@ from core.file_classes import languages_in
 from core.files import read_whole, sha256, write_whole
 from core.languages import LANGUAGES, language_module
 from core.locks import folder_held
-from core.own_writes import own_path
+from core.own_writes import need_own, own_path
 from core.report import die
 from core.settings import config_of
 from core.variables import expand, given_variable, located, target_of, this_target, variables
 from fetching.patches import patched
 from fetching.pins import fetch_pin
-from fetching.unpack import STAMP, fetched
+from fetching.unpack import STAMP, fetched, put_in_place
 
 
 def language_values(config, values):
@@ -68,7 +68,7 @@ def placed(config, values):
     for source in config.get('source', []):
         into = own_path(located(source['into'], values), located(THIRD, values))
         tree = into / expand(source.get('top', ''), values)
-        own_path(tree / STAMP, into)
+        need_own(tree / STAMP, into)
         given_variable(values, source['name'], tree.as_posix(), 'a [[source]]')
         found.append((source, into, tree))
     return found
@@ -87,12 +87,14 @@ def sources(config, values, fetching):
         if not fetching:
             die('%s is not fetched as project.toml states: run fetch' % source['name'])
         url = expand(source['url'], values)
-        fetched(url if '://' in url else located(url, values).as_uri(), stamp.split(' ')[0], into, config['fetch'],
-                lambda fresh: finished(source, fresh, fresh / tree.relative_to(into), patches, stamp))
+        fresh = fetched(url if '://' in url else located(url, values).as_uri(), stamp.split(' ')[0], into,
+                        config['fetch'])
+        finish_source(source, fresh, fresh / tree.relative_to(into), patches, stamp)
+        put_in_place(into, fresh)
         licenses_there(source, values)
 
 
-def finished(source, fresh, tree, patches, stamp):
+def finish_source(source, fresh, tree, patches, stamp):
     if not tree.is_dir():
         die('%s: the archive has no folder %s' % (source['name'], tree.relative_to(fresh).as_posix()))
     for patch in patches:

@@ -42,6 +42,7 @@ import threading
 import zipfile
 
 from projects.claims import claim
+from projects.put_files import put_text, send_data
 from projects.small_projects import draw_project
 from projects.toml_text import toml_text
 
@@ -50,24 +51,27 @@ END, SECOND = 'a patch with no end is refused', 'fetch asks each address until 1
 OUT = 'an archive writes only into its folder'
 USELESS, LETTERS = 'a patch that changes nothing stops fetch', 'a patch keeps the bytes of a file in any encoding'
 FULL = 'fetch names a disk that takes no more bytes'
-CLAIMS = (BYTES, REST, END, SECOND, OUT, USELESS, LETTERS, FULL, 'a patch of another file is refused', 'a source from a good server is there',
+CLAIMS = (BYTES, REST, END, SECOND, OUT, USELESS, LETTERS, FULL, 'a patch of another file is refused',
+          'a source from a good server is there',
           'fetch has no error of its own', 'fetch ends with 1 for a refused patch')
 FAULTS = {
     'no digest is compared': (
         'fetching/download.py', "            if found != digest:\n                cleared(part)",
         "            if False:\n                cleared(part)", BYTES),
     'a full disk is a fault of the network': (
-        'fetching/download.py', '    except OSError as error:\n        die(', '    except ZeroDivisionError as error:\n        die(', FULL),
+        'fetching/download.py', '    except OSError as error:\n        die(',
+        '    except ZeroDivisionError as error:\n        die(', FULL),
     'a stopped download ends fetch': (
         'fetching/download.py', 'if now == had:', 'if True:', REST),
     'a patch that ends inside a hunk is whole': (
         'fetching/patches.py', '            if not whole:', '            if False:', END),
     'only the first mirror is asked': (
-        'fetching/download.py', 'for address in mirrors())', 'for address in mirrors()[:1])', SECOND),
+        'fetching/download.py', 'for address in addresses:', 'for address in addresses[:1]:', SECOND),
     'a patch with no line of git is whole': (
         'fetching/patches.py', '    if not parts:', '    if False:', USELESS),
     'a file is read as UTF-8': (
-        'fetching/patches.py', "read_bytes().decode('latin-1').split(", "read_bytes().decode('utf-8', 'replace').split(",
+        'fetching/patches.py', "read_bytes().decode('latin-1').split(",
+        "read_bytes().decode('utf-8', 'replace').split(",
         LETTERS),
     'an archive can write outside': (
         'fetching/unpack.py', "filter='data',", "filter='fully_trusted',", OUT)}
@@ -167,7 +171,7 @@ class Answer(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def do_GET(self):
+    def answer(self):
         path = self.path.partition('?')[0]
         data, acts = self.server.files[path], self.server.acts[path]
         act = acts.pop(0) if acts else ('whole',)
@@ -181,8 +185,11 @@ class Answer(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         if act[0] == 'wrong':
             rest = bytes(byte ^ (at == act[1]) for at, byte in enumerate(rest, start))
-        self.wfile.write(rest[:max(1, act[1] % len(rest))] if act[0] == 'cut' else b'' if act[0] == 'none' else rest)
+        send_data(self.wfile, rest[:max(1, act[1] % len(rest))] if act[0] == 'cut' else
+                  b'' if act[0] == 'none' else rest)
         self.close_connection = True
+
+    do_GET = answer
 
 
 def packed(form, files):
@@ -263,9 +270,9 @@ def mirrored(draw, world, server):
         tools = world.tools.with_store('archives').copied(world.place / ('tools%d' % at))
         table = tools.home / 'src' / 'code' / 'toolchain.toml'
         pin = PIN % (name, inner, server.server_port, form, server.server_port, hashlib.sha256(data).hexdigest())
-        table.write_text(BLOCK.sub(lambda _: pin, table.read_text(encoding='utf-8')), encoding='utf-8', newline='\n')
+        put_text(table, BLOCK.sub(lambda _, pin=pin: pin, table.read_text(encoding='utf-8')))
         mirrors = name + '-mirrors.txt'
-        tools.changed('fetching/download.py', "MIRRORS = 'zig-mirrors.txt'", "MIRRORS = '%s'" % mirrors)
+        tools.put_change('fetching/download.py', "MIRRORS = 'zig-mirrors.txt'", "MIRRORS = '%s'" % mirrors)
         (tools.store / 'archives' / mirrors).unlink(missing_ok=True)
         shutil.rmtree(tools.store / 'archives' / hashlib.sha256(data).hexdigest(), ignore_errors=True)
         shutil.rmtree(tools.store / name, ignore_errors=True)
@@ -304,18 +311,19 @@ def useless(draw, world, tools):
     data, body = packed('zip', {file: old}), '@@ -1,3 +1,3 @@\n %s\n \xe9 of it\n-last\n+other\n' % line.decode()
     git, near = 'diff --git a/{0} b/{0}\n'.format(file), '--- a/{0}\n+++ b/{0}\n'.format(file)
     forms = {'good': git + near + body, 'plain': near + body, 'empty': '', 'words': 'It changes nothing.\n',
-             'no prefix': git + near.replace('a/', '').replace('b/', '') + body, 'mode': git + 'old mode 1\nnew mode 2\n',
+             'no prefix': git + near.replace('a/', '').replace('b/', '') + body,
+             'mode': git + 'old mode 1\nnew mode 2\n',
              'new file': git + '--- /dev/null\n+++ b/%s\n@@ -0,0 +1 @@\n+one\n' % draw.word(),
              'gone file': git + near.replace('b/' + file, '/dev/null') + '@@ -1,3 +0,0 @@\n-one\n',
              'no hunk': git + near, 'same': git + near + '@@ -1 +1 @@\n %s\n' % line.decode()}
-    stated = toml_text({'source': [{'name': name, 'url': 'third_party/of_it.zip', 'into': '{build}/third_party/' + name,
+    table = toml_text({'source': [{'name': name, 'url': 'third_party/of_it.zip', 'into': '{build}/third_party/' + name,
                                     'license': '{build}/third_party/%s/%s' % (name, file),
                                     'sha256': hashlib.sha256(data).hexdigest(),
                                     'patches': ['third_party/of_it.patch']}]})
     start = draw_project(draw.inner('useless'), languages=('c',))
     for form, text in forms.items():
         root = world.folder('useless', start.changed(more=(
-            ('.toolchain/config/sources.toml', stated), ('third_party/of_it.zip', data),
+            ('.toolchain/config/sources.toml', table), ('third_party/of_it.zip', data),
             ('third_party/of_it.patch', text.encode('latin-1')))))
         shutil.rmtree(root / 'build' / 'third_party', ignore_errors=True)
         said, place = tools.run(root, 'fetch'), root / 'build' / 'third_party' / name
@@ -323,7 +331,8 @@ def useless(draw, world, tools):
             claim(said.status == 0 and (place / file).read_bytes() == new, '%s: %s' % (LETTERS, said.text[-900:]))
             continue
         claim(said.status == 1 and 'of_it.patch' in said.text and 'Traceback' not in said.text
-              and not (place / 'fetched.txt').exists(), '%s: %s: %d: %s' % (USELESS, form, said.status, said.text[-900:]))
+              and not (place / 'fetched.txt').exists(),
+              '%s: %s: %d: %s' % (USELESS, form, said.status, said.text[-900:]))
 
 
 def full_disk(draw, world, tools):

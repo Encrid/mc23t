@@ -36,7 +36,7 @@ class Plant:
 
     def wait(self):
         with self.gate:
-            self.gate.wait()
+            return self.gate.wait()
 
     def plant_size(self):
         return len(self.kept)

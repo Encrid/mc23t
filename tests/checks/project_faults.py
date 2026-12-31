@@ -127,6 +127,7 @@ def holds(draw, world):
         listed(draw, world, project)
     if world.aimed in ('', UNREAD):
         unread(world, project)
-    wrong = [fault for row in draw.order(ROWS) if world.aimed in ('', row['name']) for fault in judged(world, project, row)]
+    wrong = [fault for row in draw.order(ROWS) if world.aimed in ('', row['name'])
+             for fault in judged(world, project, row)]
     claim(not wrong, *wrong)
     return project.name + repr(sorted(files_of(project)))

@@ -120,7 +120,7 @@ def holds(draw, world):
 
 
 def judged(world, root, project, name, target):
-    world.good(root, 'build', '--target', target)
+    world.need_good(root, 'build', '--target', target)
     of = {name: 'c', **{program.name: program.language for program in project.programs}}
     folders = [root.resolve(), world.tools.home, Path(world.tools.store).resolve(), Path.home()]
     outputs = {path: data for path, data in world.outputs(root).items()

@@ -76,7 +76,7 @@ import time
 import traceback
 from pathlib import Path
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[1] / one) for one in ('', '../src/code')]
+import tool_paths
 from core.files import own_name, own_word
 from core.folders import store_folder
 from core.own_writes import cleared
@@ -137,7 +137,7 @@ class World:
 
     def run(self, root, *words, **how):
         start = time.monotonic()
-        said = self.tools.run(root, *words, **how)
+        said = self.tools.end(self.tools.begin(root, *words, **how))
         self.spent[words[0]] = self.spent.get(words[0], 0) + time.monotonic() - start
         return said
 
@@ -210,7 +210,7 @@ def named(rule):
 
 
 def asked(name, rule, case, store, numbers, fault, place):
-    start, tools, broken_claim = time.monotonic(), Tools(store), ''
+    start, tools, broken_claim = time.monotonic(), Tools(store, tool_paths.HOME), ''
     if fault:
         *change, broken_claim = rule.FAULTS[fault]
         tools = tools.copied(place).changed(*change)

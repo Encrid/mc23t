@@ -129,7 +129,7 @@ class Reads:
                 within.append(self.copy / self.paths[number])
                 part.files.add(self.paths[number])
             elif kind == 'end':
-                within.pop()
+                del within[-1]
             else:
                 part.imports.update(self.copied_files([within[-1].parent, *folders], names_in(spot.group())[:1]))
         return None, parts
@@ -191,5 +191,5 @@ def shader_reads(args, config):
                     asked.setdefault(found.words_of(values, command), set()).update(sources)
         for words, sources in asked.items():
             found.read(words, sources)
-    found.kept.said()
+    found.kept.count_told()
     return found

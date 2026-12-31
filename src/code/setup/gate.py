@@ -79,7 +79,8 @@ def main():
     into = args.into or config['branches']['work']
     rows = job_rows(config, languages_in(args.root), into, args.gate)
     if args.jobs:
-        return print(json.dumps(rows))
+        print(json.dumps(rows))
+        return
     target = args.target or this_target(config['targets'])
     names = [row['gate'] for row in rows if row['target'] == target] or die('no gate runs on %s' % target)
     shared = base(args.root, into)

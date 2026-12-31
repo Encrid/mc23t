@@ -184,7 +184,7 @@ class Probing:
         if kind == 'VarDecl' and self.cuts.headers and not inside:
             self.cuts.declared(node, byte_of(node.get('loc'), False, self.root)[1])
         if kind == 'FunctionDecl' and self.cuts.headers:
-            self.cuts.asked(node, byte_of(node.get('loc'), False, self.root)[1])
+            self.cuts.note_asked(node, byte_of(node.get('loc'), False, self.root)[1])
         if inside and self.cuts.headers:
             self.cuts.watched(node)
         stored = node.get('storageClass') == 'static' or node.get('constexpr')

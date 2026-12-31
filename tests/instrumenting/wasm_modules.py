@@ -203,7 +203,8 @@ PLAIN, NOBODY = 'a module of a plain build shows no area', 'the run judges each 
 CLAIMS = SIDES, KEPT, REFUSED, TRAPPED, PLAIN, NOBODY
 FAULTS = {
     'the area names no branches': (
-        'instrumenting/runtime/c/area.c', '.branches_end = C23_AREA_BRANCHES_END', '.branches_end = C23_AREA_BRANCHES', SIDES),
+        'instrumenting/runtime/c/area.c', '.branches_end = C23_AREA_BRANCHES_END', '.branches_end = C23_AREA_BRANCHES',
+        SIDES),
     'the area names no counts': (
         'instrumenting/runtime/c/area.c', '.counts_end = C23_AREA_COUNTS_END', '.counts_end = C23_AREA_COUNTS', KEPT),
     'the area names a wrong place for the plan': (

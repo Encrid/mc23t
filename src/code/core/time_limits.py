@@ -38,7 +38,7 @@ class Limit:
             self.end = time.monotonic() + self.seconds
             WATCH.gate.notify()
 
-    def cancel(self):
+    def forget(self):
         with WATCH.gate:
             WATCH.limits = [one for one in WATCH.limits if one is not self]
 
@@ -52,9 +52,9 @@ class Watcher:
             self.limits.append(limit)
             if not self.live:
                 begun = threading.Event()
-                _thread.start_new_thread(self.run, (begun,))
+                number = _thread.start_new_thread(self.run, (begun,))
                 self.live = begun.wait(START) or self.over(
-                    'the thread of the time limits did not start in %g seconds' % START)
+                    'the thread %d of the time limits did not start in %g seconds' % (number, START))
             self.gate.notify()
         return limit
 
@@ -66,18 +66,20 @@ class Watcher:
                 if limit and limit.stop() is AGAIN:
                     limit.again()
                 elif limit:
-                    limit.cancel()
+                    limit.forget()
         except BaseException as error:
             self.over('the thread of the time limits stopped: %s: %s' % (type(error).__name__, error))
 
+    def first_end(self):
+        return min((one.end for one in self.limits), default=None)
+
     def late(self):
         with self.gate:
-            now = time.monotonic()
-            first = min(self.limits, key=lambda one: one.end, default=None)
-            if first and first.end <= now:
-                return first
-            self.gate.wait(first.end - now if first else None)
-            return None
+            end = self.first_end()
+            left = None if end is None else max(0, end - time.monotonic())
+            if self.gate.wait_for(lambda: self.first_end() != end, left):
+                return None
+            return next((one for one in self.limits if one.end <= time.monotonic()), None)
 
     def over(self, why):
         try:
@@ -102,4 +104,4 @@ def starting(what):
     try:
         yield
     finally:
-        limit.cancel()
+        limit.forget()

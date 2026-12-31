@@ -43,6 +43,7 @@ from core.machine import SYSTEM
 from core.variables import this_target
 from projects.claims import claim
 from projects.languages import LANGUAGES
+from projects.put_files import put_text
 from projects.small_projects import draw_project
 from projects.toml_text import toml_text
 
@@ -57,7 +58,8 @@ AGAIN = 'the folder of --out is ours in each later run'
 CLAIMS = (SAFE, STOPS, KEPT, HOLDS, RACED, GOES, ON, AGAIN, *(() if WINDOWS else (NAMED, LINKED)), LONE)
 DOOR = 'core/own_writes.py'
 FAULTS = {
-    'each path is ours': (DOOR, '    return any(whole.is_relative_to(one)', '    return True or any(whole.is_relative_to(one)', SAFE),
+    'each path is ours': (DOOR, '    return any(whole.is_relative_to(one)',
+                          '    return True or any(whole.is_relative_to(one)', SAFE),
     'a path out of our folders is left out': (
         'building/old_outputs.py', '    for name in set(chain(*old.values())) - set(chain(*lists.values())):\n',
         "    for name in {one for one in chain(*old.values()) if '..' not in one} - set(chain(*lists.values())):\n",
@@ -66,7 +68,8 @@ FAULTS = {
         'building/clean.py', "for target in config['targets']:", "for target in list(config['targets'])[:1]:", KEPT),
     'no right is given': (DOOR, 'SYSTEM.let_delete(one)', 'pass', GOES),
     'a file that is gone stops the removal': (
-        DOOR, '    with contextlib.suppress(FileNotFoundError):\n        try:', '    with contextlib.nullcontext():\n        try:',
+        DOOR, '        except FileNotFoundError:\n            return\n',
+        '        except InterruptedError:\n            return\n',
         ON),
     'distclean gives the lock back first': (
         'building/clean.py', '    removed(build, {build / LOCK} if',
@@ -74,7 +77,8 @@ FAULTS = {
     'only a lock marks the folder of --out': (DOOR, '    os.close(lock_opened(mark))\n', '', AGAIN),
     'a write of a text is no write': ('../../tools/lone_writes.py', "'write_text', ", '', LONE)}
 FAULTS |= {'the first answer of Windows counts': (
-    'core/systems/windows.py', '    return found.replace(', '    return found or found.replace(', RACED)} if WINDOWS else {
+    'core/systems/windows.py', '    return found.replace(', '    return found or found.replace(',
+    RACED)} if WINDOWS else {
     'a link is what it shows': (DOOR, '    return stat.S_ISLNK(found.st_mode) or', '    return', LINKED),
     'a lock with no name is a lock': (
         'core/locks.py', '        return os.path.samestat(', '        return True or os.path.samestat(', NAMED)}
@@ -216,7 +220,8 @@ def top_way(spot):
     text = 'diff --git a/{0} b/{0}\n'.format(spot.name) + PATCH.format(spot.name)
     return [('fetch',)], [(SETTINGS, source_of(
         spot.word, '{build}/third_party/' + spot.word, data, patches=['third_party/lost.patch'],
-        top=spot.seen_from('build/third_party/' + spot.word))), (ZIP % spot.word, data), ('third_party/lost.patch', text)]
+        top=spot.seen_from('build/third_party/' + spot.word))), (ZIP % spot.word, data),
+        ('third_party/lost.patch', text)]
 
 
 def record_way(spot):
@@ -288,7 +293,7 @@ def refused(draw, world, way, target):
     (world.place / way.__name__ / 'beside').mkdir(parents=True)
     project = draw_project(draw.inner(way.__name__), languages=draw.order(LANGUAGES)[:1])
     more = [(path, text) for path, text in more]
-    world.folder(way.__name__ + '/project', project.changed(more=(
+    world.put(way.__name__ + '/project', project.changed(more=(
         *more, (spot.path, FIRST), *((spot.folder + '/' + name, draw.word()) for name in ('more.txt', 'license')))))
     before = state(root)
     for words in commands:
@@ -296,25 +301,26 @@ def refused(draw, world, way, target):
         for _ in range(2):
             said = world.run(root, *words)
             same(before, root, '%s with %s' % (' '.join(words), spot.path), said)
-            claim(said.status and (REFUSAL in said.text or 'the tools did not make' in said.text), '%s: %s: %s: %d %s' % (
+            claim(said.status and (REFUSAL in said.text or 'the tools did not make' in said.text),
+                  '%s: %s: %s: %d %s' % (
                 STOPS, way.__name__, ' '.join(words), said.status, said.text[-1500:]))
     return spot.path
 
 
 def links(draw, world):
     root = world.folder('links/project', draw_project(draw.inner('links'), languages=draw.order(LANGUAGES)[:1]))
-    beside = root.parent / 'beside' / draw.word()
-    beside.mkdir(parents=True)
-    (beside / 'one.txt').write_text(FIRST, encoding='utf-8')
+    strange = root.parent / 'beside' / draw.word()
+    strange.mkdir(parents=True)
+    put_text(strange / 'one.txt', FIRST)
     before = state(root)
     for words in (('clean',), ('distclean',)):
-        world.good(root, 'fetch')
+        world.need_good(root, 'fetch')
         inner = root / 'build' / draw.word()
         inner.mkdir()
         for place in (root / 'build', inner):
-            SYSTEM.link_folder(beside, place / 'to_folder')
-            os.symlink(beside / 'one.txt', place / 'to_file')
-            os.symlink(beside / 'none.txt', place / 'to_nothing')
+            SYSTEM.link_folder(strange, place / 'to_folder')
+            os.symlink(strange / 'one.txt', place / 'to_file')
+            os.symlink(strange / 'none.txt', place / 'to_nothing')
         said = world.run(root, *words)
         same(before, root, '%s with a link' % words[0], said, LINKED)
         left = [path.name for path in (root / 'build').glob('**/to_*')]
@@ -328,8 +334,8 @@ def kept(draw, world):
     root = world.folder('kept', project.changed(more=(
         (SETTINGS, source_of(name, '{build}/third_party/%s/{target}' % name, data)), (ZIP % name, data))))
     for target in chosen:
-        world.good(root, 'fetch', '--target', target)
-    world.good(root, 'clean')
+        world.need_good(root, 'fetch', '--target', target)
+    world.need_good(root, 'clean')
     lost = [one for one in chosen if not (root / 'build' / 'third_party' / name / one / 'a.txt').is_file()]
     claim(not lost, '%s: %s are gone' % (KEPT, lost))
     return chosen
@@ -337,9 +343,9 @@ def kept(draw, world):
 
 def holds_lock(draw, world):
     root = world.folder('lock', draw_project(draw.inner('lock'), languages=('c',)))
-    world.good(root, 'build')
+    world.need_good(root, 'build')
     watcher, record = world.place / 'watcher.py', world.place / 'record.txt'
-    watcher.write_text(WATCHER, encoding='utf-8', newline='\n')
+    put_text(watcher, WATCHER)
     said = world.run(root, 'distclean', hook=(str(watcher), str(record), str(root / 'build')))
     seen = record.read_text(encoding='utf-8').split()
     claim(seen and set(seen) == {'held'}, '%s: %d removals, %d with a free lock: %s' % (
@@ -351,7 +357,7 @@ def holds_lock(draw, world):
 def raced(draw, world):
     root = world.folder('raced', draw_project(draw.inner('raced'), languages=('c',)))
     racer = world.place / 'racer.py'
-    racer.write_text(RACER, encoding='utf-8', newline='\n')
+    put_text(racer, RACER)
     said = world.run(root, 'clean', hook=(str(racer), str(root / 'build')))
     claim(said.text.split() in (['300', 'of', '300'], ['330', 'of', '330']), '%s: ours are %s' % (
         RACED, said.text[-1500:]))
@@ -362,7 +368,7 @@ def cleaned(draw, world, name, claimed, hook=()):
     folder = root / 'build' / draw.word() / 'shared'
     folder.mkdir(parents=True)
     for one in 'abc':
-        (folder / one).write_text(draw.word(), encoding='utf-8')
+        put_text(folder / one, draw.word())
     if not hook:
         (folder / 'a' if WINDOWS else folder).chmod(stat.S_IREAD if WINDOWS else 0)
     said = world.run(root, 'clean', hook=hook)
@@ -380,7 +386,7 @@ def no_right(draw, world):
 def beside(draw, world):
     program = world.place / 'beside.py'
     program.parent.mkdir(parents=True, exist_ok=True)
-    program.write_text(BESIDE, encoding='utf-8', newline='\n')
+    put_text(program, BESIDE)
     cleaned(draw, world, 'goes_on', ON, (str(program),))
 
 
@@ -389,7 +395,7 @@ def waited(draw, world):
     lock = root / 'build' / 'folder.lock'
     handle = os.open(lock, os.O_RDWR | os.O_CREAT)
     claim(SYSTEM.take_lock(handle), '%s: the rule has no lock' % NAMED)
-    run = world.tools.start(root, 'build')
+    run = world.tools.begin(root, 'build')
     while (line := run.stdout.readline()) and b'waits for another run' not in line:
         pass
     shutil.rmtree(root / 'build')
@@ -419,7 +425,7 @@ def lone(draw, world):
     path, lines = draw.pick(paths), draw.order([*WRITES, *READS])
     text = path.read_text(encoding='utf-8').rstrip('\n') + '\n\n\ndef drawn(one, two):\n'
     start = text.count('\n') + 1
-    path.write_text(text + ''.join('    %s\n' % line for line in lines), encoding='utf-8', newline='\n')
+    put_text(path, text + ''.join('    %s\n' % line for line in lines))
     said = tools.run(tools.home, 'check', '--only', 'tools/lone_writes.py')
     name = re.escape(path.relative_to(tools.home).as_posix())
     found = {lines[int(at) - start] for at in re.findall(r'(?m)^%s:(\d+): ' % name, said.text)}

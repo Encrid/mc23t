@@ -36,6 +36,7 @@ from pathlib import Path
 
 from projects.claims import claim
 from projects.drawn_repository import committed, configured, pointed, repository
+from projects.put_files import put_data, put_text, send_data
 from projects.tools import fresh_variables
 
 OWN, WHOLE = 'a project runs the tools of its commit', 'only a whole commit is a commit'
@@ -84,7 +85,8 @@ class Served(http.server.BaseHTTPRequestHandler):
         path, _, query = self.path.partition('?')
         env = {**os.environ, 'GIT_PROJECT_ROOT': str(self.server.folder), 'GIT_HTTP_EXPORT_ALL': '1',
                'PATH_INFO': path, 'QUERY_STRING': query, 'REQUEST_METHOD': self.command,
-               'CONTENT_TYPE': self.headers.get('Content-Type', ''), 'GIT_PROTOCOL': self.headers.get('Git-Protocol', ''),
+               'CONTENT_TYPE': self.headers.get('Content-Type', ''),
+               'GIT_PROTOCOL': self.headers.get('Git-Protocol', ''),
                'HTTP_CONTENT_ENCODING': self.headers.get('Content-Encoding', '')}
         given = self.rfile.read(int(self.headers.get('Content-Length', 0)))
         said = subprocess.run(['git', 'http-backend'], input=given, capture_output=True, env=env).stdout
@@ -95,7 +97,7 @@ class Served(http.server.BaseHTTPRequestHandler):
             self.send_header(name, value)
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        send_data(self.wfile, body)
 
     do_GET = do_POST = answer
 
@@ -115,7 +117,8 @@ def commits_of(draw, world, origin):
     origin.mkdir(parents=True)
     repository(origin)
     configured(origin, uploadpack={'allowanysha1inwant': 'true'})
-    others = {name: (world.tools.home / name).read_bytes() for name in ('project.py', 'license', '.gitattributes', '.gitignore')}
+    others = {name: (world.tools.home / name).read_bytes()
+              for name in ('project.py', 'license', '.gitattributes', '.gitignore')}
     code, found, last = {'toolchain.toml': b'[none]\n'}, {}, []
     for _ in range(COMMITS):
         code['commands.py'] = TOOL.encode() + b'# %s\n' % draw.word().encode()
@@ -138,12 +141,12 @@ def started(root, *words):
 
 def ended(tools, running):
     said, errors = (text.decode('utf-8', 'replace').replace('\r', '') for text in running.communicate())
-    tools.tell(running, said + errors)
+    tools.note_run(running, said + errors)
     return running.returncode, said, errors
 
 
 def named(root, origin, commit):
-    (root / '.toolchain' / 'project.toml').write_text(PIN % (origin, commit), encoding='utf-8')
+    put_text(root / '.toolchain' / 'project.toml', PIN % (origin, commit))
 
 
 def holds(draw, world):
@@ -156,20 +159,20 @@ def local(root, world, word, asked):
     good = path.read_text(encoding='utf-8')
     for text in (*('%s = "%s"' % (key, value) for key in ('store', 'folder') for value in ('here', '', '~/here')),
                  'store = 1', 'cache = "%s"' % store, 'store = "%s' % store):
-        path.write_text('[toolchain]\n%s\n' % text, encoding='utf-8')
+        put_text(path, '[toolchain]\n%s\n' % text)
         status, said, errors = ended(world.tools, started(root, word))
         claim(status and not said and not asked and errors.startswith('project.py: ') and path.name in errors,
               '%s: %s: %s%s' % (LOCAL, text, said, errors))
-    path.write_text(good, encoding='utf-8')
+    put_text(path, good)
 
 
 def pinned(draw, world, address, asked):
     origin, root = world.place / 'origin', world.place / draw.pick(('project', 'my project'))
     commits, word = commits_of(draw, world, origin), draw.word()
     (root / '.toolchain' / 'config').mkdir(parents=True)
-    (root / 'project.py').write_bytes((world.tools.home / 'project.py').read_bytes())
-    (root / '.toolchain' / 'config' / 'toolchain.local.toml').write_text(
-        '[toolchain]\nstore = "%s"\n' % (world.place / 'store').as_posix(), encoding='utf-8')
+    put_data(root / 'project.py', (world.tools.home / 'project.py').read_bytes())
+    put_text(root / '.toolchain' / 'config' / 'toolchain.local.toml', 
+        '[toolchain]\nstore = "%s"\n' % (world.place / 'store').as_posix())
     local(root, world, word, asked)
     commit = draw.pick(list(commits))
     for name in ('main', 'HEAD', commit[:12], commit[:39] + 'A', NONE):
@@ -181,9 +184,10 @@ def pinned(draw, world, address, asked):
     order = draw.order(commits)
     for at, commit in enumerate([*order, order[0]]):
         if at == len(order):
-            origin.rename(world.place / 'gone')
+            os.rename(origin, world.place / 'gone')
         named(root, address, commit)
-        for status, said, errors in [ended(world.tools, one) for one in [started(root, word, 'more') for _ in range(2)]]:
+        for status, said, errors in [ended(world.tools, one)
+            for one in [started(root, word, 'more') for _ in range(2)]]:
             wanted = ['%s %s' % one for one in sorted(commits[commit].items())] + ['words %s more' % word]
             stored = said.partition('\nstore ')[2].strip()
             claim(Path(stored or '.') == world.place / 'store', '%s: %s' % (STORE, stored))

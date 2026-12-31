@@ -25,10 +25,10 @@ needing  A table whose second row has its right answer only after the first one.
 from pathlib import Path
 
 from projects.claims import claim
+from projects.drawn_cases import ACTS, SPEAKER, WHOLE, WORDS, drawn_case, drawn_table
 from projects.languages import LANGUAGES
 from projects.small_projects import HERE, draw_project
 from projects.toml_text import toml_text
-from testing.judged_cases import ACTS, SPEAKER, WHOLE, WORDS, drawn_case, drawn_table
 
 OWN, ANSWER = 'a case has a folder of its own', 'a row gets its own answer'
 NEEDS = 'a row that needs an earlier one is red'

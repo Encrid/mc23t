@@ -28,7 +28,8 @@ own_group Puts the tool itself into a group, so its end ends what it started. A
           command can start another command. The group of the outer one then
           holds the inner one, and all that the inner one starts.
 end_all   Ends each group that runs, and each later one at its start. It ends
-          all of them, and then gives the text of each that stays.
+          all of them, and then gives the text of each that stays, and the
+          commands of the programs with no group.
 """
 import contextlib
 import subprocess
@@ -139,12 +140,15 @@ def end_all():
     OVER.set()
     with GUARD:
         groups, stayed = list(RUNNING), []
-    for end in [*(group.kill for group in groups), lambda: lone_ended(0)]:
+    for group in groups:
         try:
-            end()
+            group.kill()
         except SystemExit as error:
             stayed.append(str(error))
-    return stayed
+    try:
+        return stayed + ['this program was in no group, so its case is not known: %s' % one for one in lone_ended(0)]
+    except SystemExit as error:
+        return [*stayed, str(error)]
 
 
 def own_group():

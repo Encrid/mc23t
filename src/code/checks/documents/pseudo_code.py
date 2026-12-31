@@ -51,6 +51,11 @@ def need(holds, i):
     return i
 
 
+def need_whole(end, t):
+    if end != len(t):
+        raise ValueError
+
+
 def want(t, i, token):
     return need(at(t, i) == token, i + 1)
 
@@ -179,11 +184,11 @@ def block_faults(lines, first):
             elif top[0] == 'CASE' and head != 'ENDCASE':
                 if 'OTHERWISE' in top[1]:
                     found.append((n, 'a clause after OTHERWISE'))
-                need(clause(t) == len(t), 0)
+                need_whole(clause(t), t)
                 if head == 'OTHERWISE':
                     top[1] = {'ENDCASE', 'OTHERWISE'}
             else:
-                need(statement(t) == len(t), 0)
+                need_whole(statement(t), t)
         except ValueError:
             lower = [word for word in t if word != word.upper() and word.upper() in KEYWORDS]
             found.append((n,
@@ -191,7 +196,7 @@ def block_faults(lines, first):
         if head in CLOSERS:
             key = ' '.join(t[:2]) if head == 'NEXT' else head
             if key in top[1]:
-                stack.pop()
+                del stack[-1]
             else:
                 found.append((n, '%s does not match the open block: %s' % (key, top[0])))
         if head in BLOCKS:

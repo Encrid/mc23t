@@ -41,6 +41,7 @@ import sys
 import time
 
 from projects.claims import claim
+from projects.put_files import put_text
 from projects.small_projects import SETTINGS as STATED
 from projects.small_projects import Project
 from projects.toml_text import toml_text
@@ -56,7 +57,8 @@ CLAIMS = UNNAMED, LEFT, LATE, STARTED, *(STATUS % end for ends in ENDS for end i
 AIMED = {UNNAMED: 0, STATUS % 'soon': 1, LEFT: 2, LATE: 3}
 FAULTS = {
     'a program that holds the output keeps the run': (
-        'testing/test_process.py', "    running['proc'].wait()\n\n\ndef paced", '\n\ndef paced',
+        'testing/test_process.py', "set_result(running['proc'].wait())",
+        "set_result(super(type(running['proc']), running['proc']).wait())",
         UNNAMED),
     'a case that leaves programs is good': ('testing/claims.py', 'if mine[ALIVE]:', 'if False:', UNNAMED),
     'a program is not seen': (
@@ -66,10 +68,12 @@ FAULTS = {
         'core/process_groups.py', 'SOON = 10', 'SOON = 0', STATUS % 'soon'),
     'the limit hides the names of the programs': (
         'testing/test_process.py', 'if not proc.ended:', 'if True:', UNNAMED),
-    'the time limit ends no program': ('testing/test_process.py', 'return proc.kill()', 'return None', LATE),
+    'the time limit ends no program': (
+        'testing/test_process.py', '        proc.kill()\n        return None\n', '        return None\n', LATE),
     'a stop of the tool leaves the programs': (
         'core/systems/windows.py', 'Limits(flags=KILL_ON_CLOSE)', 'Limits(flags=0)', LEFT) if WINDOWS else (
-        'core/systems/posix.py', '        signal.signal(number, stopped)', '        pass', LEFT)}
+        'core/systems/posix.py', 'if signal.signal(number, stopped) not in', 'if signal.getsignal(number) not in',
+        LEFT)}
 BEAT = '''import subprocess, sys, time
 from pathlib import Path
 place, kind, depth = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
@@ -131,7 +135,7 @@ def sizes(folder):
 
 
 def stopped_in_time(tools, root, folder, end, count):
-    running, start = tools.start(root, 'test'), time.monotonic()
+    running, start = tools.begin(root, 'test'), time.monotonic()
     if end == 'stop':
         while len(sizes(folder)) < count and running.poll() is None and time.monotonic() - start < SOON:
             time.sleep(0.05)
@@ -153,7 +157,7 @@ def ended(draw, world, at):
     try:
         return end, judged(world, root, folder, end, count, rows)
     finally:
-        over.write_text('', encoding='utf-8')
+        put_text(over, '')
         silent(folder)
 
 

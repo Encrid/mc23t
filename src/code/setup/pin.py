@@ -14,14 +14,14 @@ repinned
          A folder of the machine that stands in for the commit would write the
          files of a different one.
 """
-import argparse
 import re
 import subprocess
 import sys
 
 from checks.project.given_files import given_texts
+from core.arguments import read_options
 from core.folders import HERE, build_folder, holds_tools, start_root
-from core.git import answer
+from core.git import need_quiet
 from core.own_writes import cleared, text_given
 from core.report import die
 from core.settings import STATED, config_of
@@ -30,8 +30,8 @@ from core.settings import STATED, config_of
 def there(place, repository, commit):
     cleared(place)
     place.mkdir(parents=True)
-    answer(place, 'init', '--quiet', '--bare')
-    answer(place, 'fetch', '--quiet', '--depth', '1', repository, commit)
+    need_quiet(place, 'init', '--quiet', '--bare')
+    need_quiet(place, 'fetch', '--quiet', '--depth', '1', repository, commit)
     cleared(place)
 
 
@@ -48,9 +48,7 @@ def repinned(root, commit):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog='project.py pin', allow_abbrev=False)
-    ap.add_argument('commit', nargs='?')
-    asked, root = ap.parse_args(), start_root()
+    asked, root = read_options([('commit', {'nargs': '?'})], prog='project.py pin', allow_abbrev=False), start_root()
     if holds_tools(root):
         die('these are the tools themselves, and they name no commit')
     if asked.commit:

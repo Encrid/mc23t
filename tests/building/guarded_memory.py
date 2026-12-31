@@ -132,7 +132,7 @@ def ran(argv):
 def holds(draw, world):
     size, counts = 16 * (1 + draw.below(8)), []
     root = world.folder('project', project_of(draw, size))
-    world.good(root, 'build')
+    world.need_good(root, 'build')
     folder = next(path.parent for path in (root / 'build').glob('*/scratch/program_c*') if path.suffix in ('', '.exe'))
     guards = {}
     for name in NAMES:

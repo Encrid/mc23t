@@ -21,9 +21,10 @@ cleared     Removes a file, a link or a whole folder. A link goes, and what it
             gets its right first.
 when_free   Windows refuses a file for a moment while another run gives it its
             name, and a new text for a file that somebody reads. So it tries
-            again, for `most` seconds. `enough` tells that the other run did
-            the same work.
-put_whole   Gives a finished file or folder its name.
+            again, for `most` seconds.
+put_whole   Gives a finished file or folder its name. `enough` tells that the
+            other run did the same work.
+put_data    A pipe or a full disk can take a part of the bytes.
 lock_opened Asks to make the file only if it is not there. Linux can refuse
             that flag in /tmp for a file of a different user.
 zip_extracted
@@ -80,10 +81,14 @@ def is_own(path, inside=None, itself=False):
         within is None or whole != within and whole.is_relative_to(within))
 
 
-def own_path(path, inside=None, itself=False):
+def need_own(path, inside=None, itself=False):
     if not is_own(path, inside, itself):
         die('%s is not in %s, so the tools write nothing there and remove nothing there' % (
             real_place(path, itself).as_posix(), Path(inside).as_posix() if inside else 'a folder of the tools'))
+
+
+def own_path(path, inside=None, itself=False):
+    need_own(path, inside, itself)
     return Path(path)
 
 
@@ -106,20 +111,39 @@ def is_link(path):
     return stat.S_ISLNK(found.st_mode) or getattr(found, 'st_reparse_tag', 0) == LINKED
 
 
-def _done(act, path):
-    with contextlib.suppress(FileNotFoundError):
-        try:
-            return act(path)
-        except PermissionError:
-            for one in (path.parent, path):
-                if is_own(one) and not is_link(one):
-                    SYSTEM.let_delete(one)
-            return act(path)
+def _let_change(path):
+    for one in (path.parent, path):
+        if is_own(one) and not is_link(one):
+            SYSTEM.let_delete(one)
 
 
 def _names_in(folder):
-    with os.scandir(folder) as found:
-        return [(Path(one.path), one.is_dir(follow_symlinks=False)) for one in found]
+    for refused in (False, True):
+        try:
+            with os.scandir(folder) as found:
+                return [(Path(one.path), one.is_dir(follow_symlinks=False)) for one in found]
+        except FileNotFoundError:
+            return []
+        except PermissionError:
+            if refused:
+                raise
+            _let_change(folder)
+
+
+def _removed(path, folder=False):
+    for refused in (False, True):
+        try:
+            if folder:
+                os.rmdir(path)
+            else:
+                os.unlink(path)
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError:
+            if refused:
+                raise
+            _let_change(path)
 
 
 def cleared(path, sure=True, inside=None):
@@ -127,37 +151,47 @@ def cleared(path, sure=True, inside=None):
     folders = [path] if path.is_dir() and not is_link(path) else []
     with contextlib.nullcontext() if sure else contextlib.suppress(OSError):
         for folder in folders:
-            for one, holds in _done(_names_in, folder) or ():
+            for one, holds in _names_in(folder):
                 if holds and not is_link(one):
                     folders.append(one)
                 else:
-                    _done(os.unlink, one)
+                    _removed(one)
         for folder in reversed(folders):
-            _done(os.rmdir, folder)
+            _removed(folder, folder=True)
         if not folders:
-            _done(os.unlink, path)
+            _removed(path)
 
 
 def empty_removed(folder):
     own_path(folder, itself=True).rmdir()
 
 
-def when_free(act, enough=lambda: False, most=HELD):
+def _wait_more(error, end, most):
+    if time.monotonic() > end:
+        raise PermissionError(error.errno, REFUSED % most, error.filename, None, error.filename2) from None
+    time.sleep(0.01)
+
+
+def when_free(act, most=HELD):
     end = time.monotonic() + most
     while True:
         try:
             return act()
         except PermissionError as error:
-            if enough():
-                return None
-            if time.monotonic() > end:
-                raise PermissionError(error.errno, REFUSED % most, error.filename, None, error.filename2) from None
-        time.sleep(0.01)
+            _wait_more(error, end, most)
 
 
 def put_whole(part, path, enough=lambda: False, most=HELD):
     source, target = own_path(part, itself=True), own_path(path, itself=True)
-    when_free(lambda: os.replace(source, target), enough, most)
+    end = time.monotonic() + most
+    while True:
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError as error:
+            if enough():
+                return
+            _wait_more(error, end, most)
 
 
 def swapped(source, target, inside=None):
@@ -179,20 +213,36 @@ def opened_own(path, mode, encoding=None, buffering=-1):
     return open(own_path(path), mode, buffering, encoding=encoding)
 
 
+def put_data(out, data):
+    if out.write(data) != len(data):
+        die('%s took only a part of %d bytes' % (out.name, len(data)))
+
+
+def need_at(opened, place):
+    if opened.seek(place) != place:
+        die('%s does not go to the place %d' % (opened.name, place))
+
+
 def text_written(path, text, newline=None, inside=None):
-    own_path(path, inside).write_text(text, encoding='utf-8', newline=newline)
+    with open(own_path(path, inside), 'w', encoding='utf-8', newline=newline) as out:
+        put_data(out, text)
 
 
 def data_written(path, data, inside=None):
-    own_path(path, inside).write_bytes(data)
+    with open(own_path(path, inside), 'wb') as out:
+        put_data(out, data)
 
 
 def copied_file(source, target, keeps='text', inside=None):
-    return COPIES[keeps](source, own_path(target, inside))
+    place = own_path(target, inside)
+    if COPIES[keeps](source, place) != place:
+        die('the copy of %s is not at %s' % (source, place))
 
 
 def copied_folder(source, target, **how):
-    shutil.copytree(source, own_path(target), **how)
+    place = own_path(target)
+    if shutil.copytree(source, place, **how) != place:
+        die('the copy of %s is not at %s' % (source, place))
 
 
 def linked_file(source, target, inside=None):
@@ -212,7 +262,7 @@ def all_extracted(packed, folder, **how):
 
 
 def zip_extracted(zipped, members, folder):
-    own_path(folder)
+    need_own(folder)
     for member in members:
         name = PureWindowsPath(member.filename)
         if name.drive or name.root or '..' in name.parts:
@@ -229,6 +279,6 @@ def text_given(path, text, old=None, mode=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     if now != text:
         with open(path, 'x' if old is None else 'w', encoding='utf-8', newline='\n') as out:
-            out.write(text)
+            put_data(out, text)
     if mode:
         path.chmod(mode)

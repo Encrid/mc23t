@@ -64,7 +64,7 @@ from core.report import die
 
 KILL_ON_CLOSE, ONE_SET, AT_MOST, EXTENDED_LIMITS, SUSPENDED = 0x2000, 0x10, 0x8, 9, 0x4
 PROGRAMS, MOST, ASKS, LONGEST = 3, 1024, 0x1000, 32768
-WAITS, ENDED, NOBODY = 0x100000, 0, 87
+WAITS, ENDED, NOBODY, TOO_SMALL = 0x100000, 0, 87, 122
 FLAGS_AT, FILLED, A_CORE = 0xBC, 0x20, 0
 BUSY = (errno.EACCES, errno.EDEADLOCK)
 MACHINE = r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
@@ -107,9 +107,14 @@ def temp_folder():
         return os.path.expandvars(winreg.QueryValueEx(key, 'TEMP')[0])
 
 
+def _need_start(handle):
+    if os.lseek(handle, 0, os.SEEK_SET):
+        die('Windows does not go to the start of the file of a lock')
+
+
 def take_lock(handle):
     try:
-        os.lseek(handle, 0, os.SEEK_SET)
+        _need_start(handle)
         msvcrt.locking(handle, msvcrt.LK_NBLCK, 1)
     except OSError as error:
         if error.errno in BUSY:
@@ -119,7 +124,7 @@ def take_lock(handle):
 
 
 def give_lock(handle):
-    os.lseek(handle, 0, os.SEEK_SET)
+    _need_start(handle)
     msvcrt.locking(handle, msvcrt.LK_UNLCK, 1)
 
 
@@ -172,12 +177,17 @@ def group_environment(job, environment):
     return environment
 
 
+def _need_closed(k, handle):
+    if not k.CloseHandle(handle):
+        die('Windows does not close a handle: error %d' % ctypes.get_last_error())
+
+
 def _program_name(k, pid):
     program, name, size = k.OpenProcess(ASKS, 0, pid), ctypes.create_unicode_buffer(LONGEST), ctypes.c_uint32(LONGEST)
     if not program:
         return None
     known = k.QueryFullProcessImageNameW(program, 0, name, ctypes.byref(size))
-    k.CloseHandle(program)
+    _need_closed(k, program)
     return os.path.basename(name.value) if known else None
 
 
@@ -202,7 +212,8 @@ def _numbers_of(mask):
 
 def cores():
     k, size = _job_calls(), ctypes.c_uint32()
-    k.GetLogicalProcessorInformation(None, ctypes.byref(size))
+    if k.GetLogicalProcessorInformation(None, ctypes.byref(size)) or ctypes.get_last_error() != TOO_SMALL:
+        die('Windows does not tell how many rows the cores have: error %d' % ctypes.get_last_error())
     rows = (Shared * (size.value // ctypes.sizeof(Shared)))()
     if not k.GetLogicalProcessorInformation(rows, ctypes.byref(size)):
         die('Windows does not tell the cores of the machine: error %d' % ctypes.get_last_error())
@@ -286,7 +297,7 @@ def end_group(job, pid, seconds, known):
     for handle, name in held.items():
         most = 0 if error else max(0, int(1000 * (end - time.monotonic())))
         left += [name] if k.WaitForSingleObject(handle, most) != ENDED else []
-        k.CloseHandle(handle)
+        _need_closed(k, handle)
     return sorted(left), error
 
 
@@ -296,7 +307,7 @@ def end_lone(soon, seconds, known):
 
 def close_group(job):
     if job:
-        _job_calls().CloseHandle(job)
+        _need_closed(_job_calls(), job)
 
 
 def hold_children(seconds):
@@ -353,6 +364,6 @@ def rename_file(source, target):
     opened = handle not in (None, wintypes.HANDLE(-1).value)
     done = opened and k.SetFileInformationByHandle(handle, RENAMES, ctypes.byref(info), ctypes.sizeof(info))
     if opened:
-        k.CloseHandle(handle)
+        _need_closed(k, handle)
     if not done:
         os.replace(source, target)

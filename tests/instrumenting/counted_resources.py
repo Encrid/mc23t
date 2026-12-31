@@ -227,7 +227,8 @@ SHARP_MAIN = '''
 STATIC, EMPTY = 'y', 'z'
 ACTS = {'c': {'m': ('memory', 1, 'memory'), 'c': ('memory', 1, 'memory'), 's': ('memory', 1, 'memory'),
               'o': ('{name}_open', 1, 'door'), 'g': ('{name}_room', 1, 'room'), STATIC: ('{name}_open', -1, None)},
-        'csharp': {**dict.fromkeys('mspt', ('disposable', 1, 'disposable')), **dict.fromkeys('kw', ('disposable', 0, None)),
+        'csharp': {**dict.fromkeys('mspt', ('disposable', 1, 'disposable')),
+                   **dict.fromkeys('kw', ('disposable', 0, None)),
                    'e': ('event', 1, None), 'u': ('event', -1, None), 'o': ('Open{title}', 1, 'door'),
                    'n': ('Open{title}', 0, None), STATIC: ('Open{title}', -1, None)}}
 GIVES = {'c': {'memory': 'f', 'door': 'x', 'room': 'l'}, 'csharp': {'disposable': 'f', 'door': 'x'}}
@@ -261,10 +262,10 @@ class Case:
             self.held[at] = 'memory'
             return None
         letter = self.draw.pick(ACTS[self.kind])
-        kind, count, holds = ACTS[self.kind][letter]
+        kind, count, kept = ACTS[self.kind][letter]
         self.act(letter, at)
         self.counts[kind] += count
-        self.held[at] = holds or self.held[at]
+        self.held[at] = kept or self.held[at]
         return None
 
     def take(self, letter):
@@ -289,7 +290,8 @@ class Case:
         return self
 
     def lines(self, name):
-        rows = [(self.name, count, kind.format(name=name, title=title_of(name))) for kind, count in self.counts.items() if count]
+        rows = [(self.name, count, kind.format(name=name, title=title_of(name)))
+                for kind, count in self.counts.items() if count]
         return ['%s keeps %d %s' % (case, count, kind) if count > 0 else
                 '%s gives back %d %s that it did not take' % (case, -count, kind) for case, count, kind in rows]
 
@@ -368,7 +370,7 @@ def reaches_none(draw, world, project):
     said = world.run(root, 'test', '--leaks')
     claim(said.status == 1 and 'no case ran a counted file' in said.text, '%s: %d: %s' % (
         NONE, said.status, said.text[-900:]))
-    world.good(root, 'test', '--leaks', '--unmeasured')
+    world.need_good(root, 'test', '--leaks', '--unmeasured')
 
 
 def holds(draw, world):

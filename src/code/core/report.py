@@ -9,6 +9,9 @@ another one reads each character on each system.
 Phases  Writes the time of each part of a pass. C23_PHASES_CUT leaves out 1
         part, and only a case of the tools can set it.
 die     Ends the tool, with its name before the reason.
+need_nothing
+        A tool calls some functions through a name that can mean each of them.
+        If such a function gives a value, it can be a fault that nobody sees.
 said_at_once
         For a tool that ends in this moment. Nothing waits in a buffer.
 """
@@ -27,7 +30,7 @@ class Phases:
         if self.cut is not None and os.environ.get('C23_TEST') != '1':
             die('C23_PHASES_CUT is set, and only a case of test.py can set it')
 
-    def done(self, name):
+    def phase_done(self, name):
         now = time.monotonic()
         if name != self.cut:
             print('the %s pass: %s took %.1f s' % (self.label, name, now - self.at), flush=True)
@@ -36,6 +39,11 @@ class Phases:
 
 def die(why):
     sys.exit('%s: %s' % (Path(sys.argv[0]).name, why))
+
+
+def need_nothing(given, what):
+    if given is not None:
+        die('%s gives a value that nobody reads: %s' % (what, ascii(given)[:200]))
 
 
 def said_at_once(text):

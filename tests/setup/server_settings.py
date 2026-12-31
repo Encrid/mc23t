@@ -19,6 +19,7 @@ import json
 import tomllib
 
 from projects.claims import claim
+from projects.put_files import put_text
 from projects.small_projects import draw_project
 
 TOOL = 'checks/project/github_settings.py'
@@ -92,7 +93,8 @@ def right_answers(draw, branches, own=None):
 
 def changed(answers, path, change):
     answers = copy.deepcopy(answers)
-    change(answers[path])
+    if change(answers[path]) is not None:
+        raise OSError('the change of %s gives a value' % path)
     return answers
 
 
@@ -133,7 +135,7 @@ def wrong_rows(draw, answers, branches):
 
 
 def answered_by(world, root, answers):
-    (root / 'answers.json').write_text(json.dumps(answers), encoding='utf-8')
+    put_text(root / 'answers.json', json.dumps(answers))
     return world.run(root, 'github_settings', '--answers', str(root / 'answers.json'))
 
 
@@ -141,7 +143,7 @@ def holds(draw, world):
     text = (world.tools.home / 'src' / 'code' / 'toolchain.toml').read_text(encoding='utf-8')
     branches, wrong = tomllib.loads(text)['branches'], []
     root = world.folder('project', draw_project(draw, languages=('python',)))
-    (root / 'cla.md').write_text('# The agreement\n', encoding='utf-8')
+    put_text(root / 'cla.md', '# The agreement\n')
     answers = right_answers(draw, branches)
     said = answered_by(world, root, answers)
     claim(said.status == 0, '%s: %s' % (RIGHT_PASSES, said.text))
@@ -153,8 +155,8 @@ def holds(draw, world):
         elif 'faults: %d' % (1 + (what == WRONG[-1])) not in said.lines():
             wrong.append('%s: %s: %s' % (ONE, what, said.text))
     key = draw.pick(RIGHT)
-    given = changed(answers, REPO, lambda one: one.pop(key))
-    del given[REPO + '/private-vulnerability-reporting']
+    given = copy.deepcopy(answers)
+    del given[REPO][key], given[REPO + '/private-vulnerability-reporting']
     said = answered_by(world, root, given)
     wrong += ['%s: %s' % (UNREAD, said.text)] if said.status else []
     wrong += ['%s: not %s: %s' % (TOLD, one, said.text) for one in (

@@ -144,7 +144,7 @@ class Probing(branch_probes.Probing):
         if node.get('immediate'):
             self.consteval(node)
         if self.cuts.headers and node['kind'] == 'FunctionDecl':
-            self.cuts.asked(node, byte_of(node.get('loc'), False, self.root)[1])
+            self.cuts.note_asked(node, byte_of(node.get('loc'), False, self.root)[1])
         self.function(node, node.get('inner', []), depth)
         values = [part for one in inner for part in children(one) if one['kind'] == 'CXXCtorInitializer' or (
             one['kind'] == 'ParmVarDecl' and one.get('init'))]

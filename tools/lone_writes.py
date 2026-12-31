@@ -69,7 +69,7 @@ def given_away(path, tree):
 
 def main():
     sys.path.insert(0, str(TOOLS))
-    report = importlib.import_module('core.report').report
+    core_report = importlib.import_module('core.report')
     faults, paths = [], [path.relative_to(TOOLS).as_posix() for path in sorted(TOOLS.rglob('*.py'))]
     for path in paths:
         if path == DOOR or SYSTEMS in path:
@@ -79,7 +79,7 @@ def main():
             path, line, name, DOOR) for line, name in dict.fromkeys(writes(tree))]
         faults += ['src/code/%s:%d: only a tool of setup/ gives a file to a project' % (path, line)
                    for line in given_away(path, tree)]
-    report(faults, len(paths), 'tools')
+    core_report.report(faults, len(paths), 'tools')
 
 
 if __name__ == '__main__':

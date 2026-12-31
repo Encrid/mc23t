@@ -121,10 +121,10 @@ def found_in(root, _, tree):
     for node in waiting:
         reader.declared(node)
     tops = below(children(tree), HOLDERS)
-    reader.called = Calls(root, reader.names, tops)
+    called = reader.called = Calls(root, reader.names, tops)
     for node in tops:
         if project_path(node.get('loc', {}), root):
-            reader.called.declared(node)
+            called.declared(node)
     while waiting:
         node = waiting.pop(0)
         reader.path = project_path(node.get('loc', {}), root)
@@ -134,5 +134,5 @@ def found_in(root, _, tree):
             waiting += children(node)
     for node in tops:
         if node['kind'] == 'VarDecl' and project_path(node.get('loc', {}), root):
-            reader.called.read(node)
+            called.read(node)
     return [reader.faults, reader.called.facts(), reader.calls]

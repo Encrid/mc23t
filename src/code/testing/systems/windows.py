@@ -20,7 +20,7 @@ from ctypes import wintypes as w
 from core import time_limits
 from core.process_groups import Group, Program
 from core.report import die
-from core.systems.windows import SUSPENDED
+from core.systems.windows import SUSPENDED, TOO_SMALL
 
 EVENTS, TRIES, REFUSED = {'interrupt': 0, 'termination': 1}, 40, 0xFFFFFFFF
 EVENT = ("import ctypes, sys; k = ctypes.WinDLL('kernel32', use_last_error=True); pid, event = map(int, sys.argv[1:]); "
@@ -92,7 +92,7 @@ class Console:
     def __init__(self, argv, given, grouped):
         coord, start_type, process_type = _console_types()
         self.k = k = _kernel(coord)
-        k.SetConsoleCtrlHandler(None, False)
+        self.check(k.SetConsoleCtrlHandler(None, False), 'SetConsoleCtrlHandler')
         self.closing, self.ended = None, False
         tty_read, tty_write = self.pipe()
         screen_read, screen_write = self.pipe()
@@ -122,7 +122,7 @@ class Console:
             self.group.close()
             raise
         for handle in (tty_read, screen_write, in_read, out_write, info.thread):
-            k.CloseHandle(handle)
+            self.check(k.CloseHandle(handle), 'CloseHandle')
         self.pid, self.process = info.pid, info.process
         self.tty = self.opened(tty_write, 'wb', 0)
         self.stdin = self.opened(in_write, 'wb')
@@ -130,7 +130,8 @@ class Console:
 
     def attributes_of(self, in_read, out_write):
         k, size = self.k, ctypes.c_size_t()
-        k.InitializeProcThreadAttributeList(None, 2, 0, ctypes.byref(size))
+        self.check(not k.InitializeProcThreadAttributeList(None, 2, 0, ctypes.byref(size))
+                   and ctypes.get_last_error() == TOO_SMALL, 'the size of InitializeProcThreadAttributeList')
         attributes = ctypes.create_string_buffer(size.value)
         self.check(k.InitializeProcThreadAttributeList(attributes, 2, 0, ctypes.byref(size)),
                    'InitializeProcThreadAttributeList')
@@ -174,17 +175,17 @@ class Console:
 
     def close(self):
         if not self.closing:
-            self.closing = threading.Thread(target=self.k.ClosePseudoConsole, args=(self.console,), daemon=True)
+            ender = self.closing = threading.Thread(target=self.k.ClosePseudoConsole, args=(self.console,), daemon=True)
             with time_limits.starting('the end of a console'):
-                self.closing.start()
+                ender.start()
 
     def kill(self):
         self.group.kill()
 
     def wait(self):
         code = ctypes.c_ulong()
-        self.k.WaitForSingleObject(self.process, 0xFFFFFFFF)
-        self.k.GetExitCodeProcess(self.process, ctypes.byref(code))
+        self.check(self.k.WaitForSingleObject(self.process, 0xFFFFFFFF) == 0, 'WaitForSingleObject')
+        self.check(self.k.GetExitCodeProcess(self.process, ctypes.byref(code)), 'GetExitCodeProcess')
         self.ended = True
         self.group.close()
         self.close()

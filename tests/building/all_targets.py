@@ -36,6 +36,7 @@ import zipfile
 
 from projects.claims import claim
 from projects.languages import LANGUAGES
+from projects.put_files import put_text
 from projects.small_projects import draw_project
 from projects.toml_text import toml_text
 
@@ -173,12 +174,12 @@ def packed_sources(draw, root):
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         table += '[targets.%s]\n%s_digest = "%s"\n\n' % (target, name, digest)
     table += SOURCED.replace('{one}', name)
-    (root / '.toolchain' / 'config' / 'sources.toml').write_text(table, encoding='utf-8')
+    put_text(root / '.toolchain' / 'config' / 'sources.toml', table)
     return lambda target: root / 'build' / 'third_party' / name / target / 'words.txt'
 
 
 def wrong_fetched(world, root, place, target):
-    world.good(root, 'fetch', '--target', target)
+    world.need_good(root, 'fetch', '--target', target)
     path = place(target)
     held = path.read_text(encoding='utf-8') if path.is_file() else 'nothing'
     return [] if held == 'The words of %s.\n' % target else ['%s: for %s it is %s' % (FETCHED, target, held)]

@@ -21,16 +21,17 @@ OWN       The checks that treat the tools as a different kind of project.
 settings  One more of them asks GitHub, so a file gives the answers.
 """
 import json
+import os
 import re
-import shutil
 import tomllib
 
 from projects.claims import claim
 from projects.languages import LANGUAGES
+from projects.put_files import put_copy, put_text
 from projects.small_projects import draw_project
 from projects.tools import HERE as OURS
 from projects.tools import Tools
-from setup.git_repository import GIT, git_done
+from setup.git_repository import GIT, git_done, need_git
 from setup.server_settings import right_answers
 
 HERE = 'a command works in the folder of the project'
@@ -62,9 +63,9 @@ def version(world, name):
         source = next((home / path for home in (world.tools.home, OURS) if (home / path).is_file()), None)
         if path and source:
             (place / path).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, place / path)
-    git_done(place, 'init', '-q')
-    git_done(place, 'add', '-A')
+            put_copy(source, place / path)
+    need_git(place, 'init', '-q')
+    need_git(place, 'add', '-A')
     return place
 
 
@@ -73,7 +74,7 @@ def settings(draw, world, root):
     jobs = (root / '.github' / 'workflows' / 'toolchain.yml').read_text(encoding='utf-8')
     checks = ['toolchain (%s)' % target for target in re.findall(r'^ *- target: (\S+)$', jobs, re.M)]
     answers = world.place / 'answers.json'
-    answers.write_text(json.dumps(right_answers(draw, branches, [*checks, 'description', 'cla'])), encoding='utf-8')
+    put_text(answers, json.dumps(right_answers(draw, branches, [*checks, 'description', 'cla'])))
     return world.run(root, 'github_settings', '--answers', str(answers))
 
 
@@ -83,7 +84,7 @@ def own_place(draw, world):
         for said in (world.run(root, 'check', *OWN), settings(draw, world, root)):
             claim(said.status == 0, '%s: it ends with %d: %s' % (OTHER, said.status, said.text[-2000:]))
     if world.aimed != OTHER:
-        (root / 'tests' / 'cases').rename(root / 'tests' / draw.word())
+        os.rename(root / 'tests' / 'cases', root / 'tests' / draw.word())
         said = Tools(world.tools.store, root, world.tools.told).run(root, 'case_files')
         claim(said.status != 0 and 'names no file of the toolchain' in said.text, '%s: it ends with %d: %s' % (
             MOVED, said.status, said.text[-2000:]))

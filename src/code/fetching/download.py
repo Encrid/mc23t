@@ -20,6 +20,7 @@ copied          The limit of the speed starts after grace seconds. It does not
                 count the head of the answer, so a mirror that sends its head
                 1 byte at a time holds the run.
 """
+import functools
 import hashlib
 import http.client
 import random
@@ -65,7 +66,7 @@ def shared_archive(url, digest, folder, fetch, mirrors=None):
             print('%s in the archives has a different digest: downloading it again' % path.name, file=sys.stderr,
                   flush=True)
         if mirrors and not path.is_file():
-            any(mirrored(address, path, digest, fetch) for address in mirrors())
+            ask_mirrors(mirrors(), path, digest, fetch)
         kept = size_of(part) > 0
         while not path.is_file():
             had = size_of(part)
@@ -85,6 +86,12 @@ def shared_archive(url, digest, folder, fetch, mirrors=None):
                 die('%s is not what the maker publishes: its digest is %s' % (path.name, found))
             put_whole(part, path)
     return path
+
+
+def ask_mirrors(addresses, path, digest, fetch):
+    for address in addresses:
+        if mirrored(address, path, digest, fetch):
+            break
 
 
 def size_of(path):
@@ -147,7 +154,7 @@ def downloaded(url, part, had, timeout, rate=0, most=0):
     try:
         with urllib.request.urlopen(asked, timeout=timeout) as got, disk_done(
                 part, lambda: opened_own(part, 'ab' if got.getcode() == 206 else 'wb', buffering=0)) as f:
-            return copied(got, lambda block: disk_done(part, lambda: written_whole(f, block)), timeout, rate, most)
+            return copied(got, part, f, (timeout, rate, most))
     except urllib.error.HTTPError as error:
         if error.code != 416 or not had:
             raise
@@ -163,16 +170,16 @@ def disk_done(path, act):
         die('%s cannot be written: %s' % (path.as_posix(), error))
 
 
-def written_whole(f, block):
+def block_written(part, f, block):
     rest = memoryview(block)
     while rest:
-        rest = rest[f.write(rest):]
+        rest = rest[disk_done(part, functools.partial(f.write, rest)):]
 
 
-def copied(got, keep, grace, rate, most):
-    start, size = time.monotonic(), 0
+def copied(got, part, f, limits):
+    (grace, rate, most), start, size = limits, time.monotonic(), 0
     while block := got.read1(1 << 16):
-        keep(block)
+        block_written(part, f, block)
         size, spent = size + len(block), time.monotonic() - start
         if getattr(got, 'length', None) == 0:
             return True

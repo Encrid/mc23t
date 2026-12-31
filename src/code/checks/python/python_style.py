@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""python_style checks the rules P2 to P8 of the tools in Python. Its faults name
-the rule. Python has no page of its own, so the rules stand here.
+"""python_style checks the rules P2 to P9 of the tools and the tests in Python.
+Its faults name the rule. Python has no page, so the rules stand here.
 
 P2  A line has a most number of columns, and [style.python] gives it.
 P3  A function has a most number of lines, from the same table.
@@ -19,13 +19,20 @@ P8  No function can reach itself, also not through others, through `yield` or
     as a value that it gives. A loop with a list of its own does the work. A
     call on an object that nothing explains counts for each class of ours
     that has the method.
+P9  A call that gives a value never stands alone. If nothing shows what it
+    gives, that is a fault too. The value is used, or the function gives
+    nothing, or a function of ours takes it and stops the tool. The other way
+    is a fault too: a call that gives nothing has no answer to use.
 
 again_of         The second definition of a name hides the first, and Python
                  says nothing.
 undefined_of     Python looks for a name only when it runs the line. The
-                 compiler adds names of its own, and no line has them.
+                 compiler adds names of its own, and no line has them. It does
+                 not tell each name in a comprehension outside of functions.
 unique_of        A name that 2 tools have means 2 things to a reader. The
-                 module of each language or system has the same names.
+                 module of each language or system has the same names. A file
+                 of the tests is a program of its own. It counts only if 2 or
+                 more files import it, and beside the other files of this kind.
 lone_of          The files of the systems, as windows.py and posix.py, have the
                  same functions. Else a tool stops on 1 system only. A function
                  that its file alone uses starts with _.
@@ -44,11 +51,12 @@ import symtable
 import sys
 
 from core.arguments import arguments
-from core.file_classes import CODE, none_of, taken
+from core.file_classes import CODE, TEST, none_of, taken
 from core.languages import LANGUAGES
 from core.report import report
 from core.settings import config_of, tools_table
-from syntax.python.function_calls import Calls, function_circles
+from syntax.python.dropped_results import lone_calls
+from syntax.python.function_calls import Calls, found_by, function_circles, imports_in, own_nodes
 from syntax.python.imports import own_names
 
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
@@ -60,7 +68,7 @@ CLASS = re.compile(r'_?[A-Z][A-Za-z0-9]*\Z')
 SPECIAL = re.compile(r'__[a-z]+__\Z')
 TEXT = ('open', 'read_text', 'write_text')
 STARTS = ('run', 'Popen', 'call', 'check_call', 'check_output')
-READS = ((CODE,), ('python',))
+READS = ((CODE, TEST), ('python',))
 CIRCLE = "'%s' can reach itself: use a loop%s"
 GUESSED = "'%s' may reach itself%s: no line shows the class of the object in %s. " \
     'Use a method name that no other class has, or a loop'
@@ -126,7 +134,8 @@ def names_of(tree):
         given = node.targets if isinstance(node, ast.Assign) else []
         for target in [node.target] if isinstance(node, ast.AnnAssign) else given:
             found += [(node.lineno, 'P5', "the name '%s' of the module is not in uppercase words" % name.id)
-                      for name in ast.walk(target) if isinstance(name, ast.Name) and not UPPER.match(name.id)]
+                      for name in ast.walk(target) if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Store)
+                      and not UPPER.match(name.id)]
     return found
 
 
@@ -142,12 +151,14 @@ def used_names(text, tree):
     top = symtable.symtable(text, 'tool', 'exec')
     lines = {}
     for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
-            lines.setdefault(node.id, node.lineno)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id not in lines:
+            lines[node.id] = node.lineno
     used = {one.get_name() for scope in scopes(top) for one in scope.get_symbols()
             if one.is_referenced() and (scope is top or one.is_global())}
-    return used, {one.get_name() for one in top.get_symbols() if one.is_assigned() or one.is_imported()
-                  or one.is_namespace()}, lines
+    defined = {one.get_name() for one in top.get_symbols() if one.is_assigned() or one.is_imported()
+               or one.is_namespace()}
+    alone = {node.id for node in own_nodes(tree) if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)}
+    return used | alone.intersection(top.get_identifiers()), defined, lines
 
 
 def undefined_of(text, tree):
@@ -214,8 +225,8 @@ def again_of(tree):
                 if type(child) in DEFINED and child.name in first:
                     found.append((child.lineno, 'P6', 'the %s %s is defined again, first at line %d'
                                   % (DEFINED[type(child)], child.name, first[child.name])))
-                if type(child) in DEFINED:
-                    first.setdefault(child.name, child.lineno)
+                elif type(child) in DEFINED:
+                    first[child.name] = child.lineno
     return found
 
 
@@ -235,6 +246,12 @@ def unique_of(trees):
         for path, line in places]
 
 
+def shared_of(trees):
+    users = collections.Counter(file for path, tree in trees.items() for file in {
+        found_by(path, node, alias, trees)[0] for node, alias in imports_in(tree)} - {None, path})
+    return [path for path, count in users.items() if count > 1]
+
+
 def lone_of(trees):
     folders = collections.defaultdict(dict)
     for path, tree in trees.items():
@@ -247,8 +264,7 @@ def lone_of(trees):
             for lone in sorted(set().union(*files.values()) - names)]
 
 
-def circles_told(trees):
-    calls = Calls(trees)
+def circles_told(calls):
     return [(circle[0][0], calls.nodes[circle[0]].lineno, 'P8', (GUESSED if texts else CIRCLE) % (
         circle[0][1], ''.join(', through %s' % name for _, name in circle[1:]), *([', '.join(texts)] if texts else [])))
             for circle, texts in function_circles(calls)]
@@ -267,5 +283,9 @@ def main():
         found += [(path,) + fault for fault in lines_of(text, limits) + sizes_of(tree, limits)
                   + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)
                   + undefined_of(text, tree)]
-    found += unique_of(trees) + lone_of(trees) + circles_told(trees)
+    calls = Calls(trees)
+    tools = {path: trees[path] for path in taken(root, (CODE,), READS[1])}
+    shared = {path: trees[path] for path in shared_of(trees) if path not in tools}
+    found += unique_of(tools) + unique_of(shared) + lone_of(trees) + circles_told(calls)
+    found += [(path, line, 'P9', what) for path, line, what in lone_calls(calls)]
     report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths), absent=none_of(READS[1]))

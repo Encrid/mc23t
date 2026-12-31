@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """proxy takes each request of a program for the network, and answers none.
 
-told      Gets the address of each request.
+told      The function gets the address of each request, and gives nothing.
 names     The variables of the environment that bring the requests of a program
           to the proxy. near are the machines that the program still reaches.
 """
@@ -16,8 +16,7 @@ class Refused(http.server.BaseHTTPRequestHandler):
         pass
 
     def answer(self):
-        self.server.told(self.path)
-        self.send_error(502)
+        self.send_error(500 if self.server.told(self.path) else 502)
 
     do_CONNECT = do_GET = do_HEAD = do_POST = answer
 

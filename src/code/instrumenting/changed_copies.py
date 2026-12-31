@@ -95,5 +95,5 @@ def copies_made(config, values, run, counts=False, measures=False, named=(), cla
         found['counting'] += counting
         change = dataclasses.replace(change, first=parts(probes, change.first)[1])
     if phases:
-        phases.done('the rewrite')
+        phases.phase_done('the rewrite')
     return found

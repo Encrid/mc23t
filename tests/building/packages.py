@@ -35,13 +35,13 @@ OLD       The deliverable gets this time before the last pack, so a zip with the
 """
 import os
 import platform
-import shutil
 import stat
 import subprocess
 import zipfile
 
 from building.drawn_package import NOTE, TARGETS, draw_kit, folder_of, judges, notice, refused, shapes_of, this_target
-from projects.claims import claim
+from projects.claims import claim, run_part
+from projects.put_files import put_copy, put_folder, put_text
 from projects.small_projects import Project
 from projects.toml_text import toml_text
 
@@ -60,7 +60,8 @@ JOINED, JOINED_MODE = 'the zip of all targets has each file', 'the zip of all ta
 LICENSED = 'the package has the license of each code of others'
 SHAPED = 'the project of the rule has each shape of a package'
 OTHERS = 'a build of 1 part leaves the files of the others'
-CLAIMS = (LESS, FAILED, STARTS, LACKS, EXTRA, MODE, BYTES, AGAIN, BARE, TWICE, RESERVED, ALONE, OURS, APART, NOTED, MINE,
+CLAIMS = (LESS, FAILED, STARTS, LACKS, EXTRA, MODE, BYTES, AGAIN, BARE, TWICE, RESERVED, ALONE, OURS, APART, NOTED,
+          MINE,
           GIVEN, JOINED, JOINED_MODE, LICENSED, SHAPED, OTHERS)
 OPENS = 'return (!fopen("%s", "r") || '
 LATER = LESS, APART, BARE, TWICE, MINE, OTHERS
@@ -76,7 +77,8 @@ FAULTS = {
     '42: the proof is built and does not run': (
         'building/pack.py', "        run([built[0].as_posix()], clean.as_posix())\n", '        pass\n', FAILED),
     '42: the proof starts in the folder of the project': (
-        'building/pack.py', 'run([built[0].as_posix()], clean.as_posix())', "run([built[0].as_posix()], values['root'])", STARTS),
+        'building/pack.py', 'run([built[0].as_posix()], clean.as_posix())',
+        "run([built[0].as_posix()], values['root'])", STARTS),
     '42: the proof gets no header of its own': (
         'building/pack.py', "includes += expanded(config['package'].get('include', []), values)", 'pass', GIVEN),
     '42: the proof gets no archive of its own': (
@@ -139,8 +141,8 @@ def aided(world, kit, root, targets):
                  {'name': name, 'kind': 'archive', 'sources': ['src/%s/*.c' % name]}]})}
     maker = world.folder('aid', Project(name, (), tuple(texts.items())))
     for target in targets:
-        world.good(maker, 'build', '--target', target)
-        shutil.copyfile(maker / 'build' / target / 'scratch' / (name + '.a'),
+        world.need_good(maker, 'build', '--target', target)
+        put_copy(maker / 'build' / target / 'scratch' / (name + '.a'),
                         root / 'build' / kit.place(list(kit.others)[4]) / (target + '.a'))
 
 
@@ -185,7 +187,7 @@ def exact(held, wanted, what):
 def started(world, kit, root, target):
     folder, name = world.folder('user'), kit.tool + TARGETS[target][0]
     with zipfile.ZipFile(root / kit.zipped(kit.tool, target)) as packed:
-        packed.extract(name, folder)
+        packed.extractall(folder, [name])
     (folder / name).chmod(0o755)
     done = subprocess.run([str(folder / name)], cwd=folder, capture_output=True, encoding='utf-8', timeout=60)
     _, far, over, *_ = kit.others.values()
@@ -200,14 +202,14 @@ def enough(world, kit, root, pack):
     claim(header in said, '%s: the proof does not name %s: %s' % (LESS, header, said[-2000:]))
     proof = root / 'tests' / kit.name / 'proof.c'
     right = proof.read_text(encoding='utf-8')
-    proof.write_text(right.replace('!= %d' % kit.sum, '!= %d' % (kit.sum + 1)), encoding='utf-8')
-    refused(world, root, pack, FAILED)
+    put_text(proof, right.replace('!= %d' % kit.sum, '!= %d' % (kit.sum + 1)))
+    claim(refused(world, root, pack, FAILED), FAILED + ': it gives no reason')
     for path in 'include/%s/%s' % (kit.name, header), 'tests/%s/proof.c' % kit.name:
-        proof.write_text('#include <stdio.h>\n\n' + right.replace('return (', OPENS % path), encoding='utf-8')
+        put_text(proof, '#include <stdio.h>\n\n' + right.replace('return (', OPENS % path))
         said = world.run(root, *pack)
         claim((said.status == 0) == path.startswith('include'), '%s: %s: %d: %s' % (
             STARTS, path, said.status, said.text[-2000:]))
-    proof.write_text(right, encoding='utf-8')
+    put_text(proof, right)
 
 
 def packed_again(world, kit, root, target, pack):
@@ -215,7 +217,7 @@ def packed_again(world, kit, root, target, pack):
     for path in (root / 'build' / target).rglob('*'):
         if path.is_file() and 'scratch' not in path.relative_to(root).parts:
             os.utime(path, (OLD, OLD))
-    world.good(root, *pack)
+    world.need_good(root, *pack)
     claim((root / kit.zipped(kit.name, target)).read_bytes() == first, AGAIN + ': the second one differs')
 
 
@@ -227,7 +229,7 @@ def lacking(world, kit):
 
 
 def beside(world, kit, root):
-    world.good(root, 'build')
+    world.need_good(root, 'build')
     every = set(world.outputs(root))
     said = world.good(root, 'build', '--part', kit.name)
     lost = sorted(every - set(world.outputs(root)))
@@ -237,14 +239,14 @@ def beside(world, kit, root):
 def apart(world, kit, root):
     settings, fresh = root / '.toolchain' / 'config' / 'artifacts.toml', root / 'build' / 'apart'
     right = settings.read_text(encoding='utf-8')
-    shutil.copytree(root / 'build' / 'third_party', fresh / 'third_party')
-    settings.write_text(right.replace('"uses" = ["%s"]' % kit.name, '"uses" = []'), encoding='utf-8')
+    put_folder(root / 'build' / 'third_party', fresh / 'third_party')
+    put_text(settings, right.replace('"uses" = ["%s"]' % kit.name, '"uses" = []'))
     claim(settings.read_text(encoding='utf-8') != right, '%s: the rule finds no uses to change' % APART)
     commands = [['pack', '--part', kit.tool, '--out', str(fresh)]] + [['standalone_parts']] * LINUX
     for words in commands:
         said = refused(world, root, words, APART)
         claim('%s.a is not there' % kit.name in said, '%s: %s' % (APART, said[-2000:]))
-    settings.write_text(right, encoding='utf-8')
+    put_text(settings, right)
 
 
 def reserved(world, kit, held):
@@ -263,7 +265,7 @@ def licensed(kit, held, parts, target, what):
 
 
 def joined(world, kit, root):
-    world.good(root, 'join', '--part', kit.name, '--part', kit.tool)
+    world.need_good(root, 'join', '--part', kit.name, '--part', kit.tool)
     for part in (kit.name, kit.tool):
         wanted = {'%s/%s' % (target, path): one for target in kit.targets
                   for path, one in members(root / kit.zipped(part, target)).items()}
@@ -310,14 +312,14 @@ def with_parts(world, kit):
             ((APART,), lambda: apart(world, kit, root)),
             ((BARE, TWICE, MINE), lambda: lacking(world, kit))):
         if judges(world, *claims):
-            part()
+            run_part(part)
     return shapes
 
 
 def alone(world, kit):
     root, here = folder_of(world, kit, parts=False), this_target()
     aided(world, kit, root, [here])
-    world.good(root, 'pack')
+    world.need_good(root, 'pack')
     held, what = members(root / kit.zipped(kit.name, here)), 'the package of a project with no parts'
     noted(held, kit.name, here, what)
     licensed(kit, held, (kit.name, kit.tool), here, what)

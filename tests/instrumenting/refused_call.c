@@ -9,7 +9,9 @@
 
 refused_call.c calls the code of runtime/c as a wrapper of refused_calls.py
 does. It is built for a program and for a wasm module, so each check reads both
-parts of that code.
+parts of that code. c.toml of .toolchain makes archives of it and links none.
+A module has no entry and names its exports. The rule wasm_modules links the
+runtime in that form, also for a refused call.
 
 allocate    The wrapper of a call with 1 result, without the call.
 

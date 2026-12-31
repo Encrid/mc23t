@@ -70,7 +70,7 @@ def not_alone(root, reads):
                 found = refusals(root, Path(name).resolve(), own, left)
             return {path: lone_fault(root, path, found[path]) if path in found else '' for path in left}
         faults = reads.kept.answers('alone', own, headers, ask) | {path: said for path, said in faults.items() if said}
-    reads.kept.said()
+    reads.kept.count_told()
     return [said for said in faults.values() if said]
 
 

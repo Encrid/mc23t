@@ -41,7 +41,8 @@ class Seats:
 
     def take(self, count):
         with self.gate:
-            self.gate.wait_for(lambda: self.free > 0)
+            while not self.gate.wait_for(lambda: self.free > 0):
+                pass
             self.free -= count
 
     def give(self, count):

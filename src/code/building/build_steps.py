@@ -27,7 +27,7 @@ from pathlib import Path
 from building.cxx.library_forms import check_information
 from building.sanitizers import sanitized
 from building.step_inputs import leb, rooted, searched, wrote
-from core.own_writes import copied_file, opened_own, put_whole, text_written
+from core.own_writes import copied_file, opened_own, put_data, put_whole, text_written
 from core.report import die
 from core.tool_commands import compiler_env, run, whole_path
 from core.variables import expand, expanded, located
@@ -83,7 +83,7 @@ def do(step, values, unstamped):
         name = step['section'].encode('utf-8')
         content = leb(len(name)) + name + expand(step['text'], values).encode('utf-8')
         with opened_own(values['output'], 'ab') as f:
-            f.write(b'\0' + leb(len(content)) + content)
+            put_data(f, b'\0' + leb(len(content)) + content)
     if 'contains' in step and expand(step['contains'],
                                      values).encode('utf-8') not in Path(values['output']).read_bytes():
         die('%s does not hold %r' % (values['output'], expand(step['contains'], values)))

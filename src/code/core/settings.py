@@ -37,7 +37,7 @@ import tomllib
 
 from core.files import files, own_places, toml_of
 from core.folders import DEFAULTS, store_folder
-from core.forms import SETTINGS, TEXTS, WHOLE, fault, known
+from core.forms import SETTINGS, TEXTS, WHOLE, fault, known, need_known
 from core.report import die
 from core.variables import located, this_target
 
@@ -63,7 +63,6 @@ def merged(whole, more, name, whence):
             die('%s states %s, and %s states it too' % (name, '.'.join(at), first))
         else:
             into[key], whence[at] = value, name
-    return whole
 
 
 @functools.cache
@@ -71,14 +70,16 @@ def tools_table():
     return tomllib.loads(DEFAULTS.read_text(encoding='utf-8'))
 
 
-def project_file(root):
-    own = root / STATED
-    return own if own.is_file() else die('%s is no project: it has no file %s' % (root.as_posix(), STATED))
+def need_project(root):
+    if not (root / STATED).is_file():
+        die('%s is no project: it has no file %s' % (root.as_posix(), STATED))
 
 
 def config_of(root, every=False):
     whole, whence = {}, {}
-    own = project_file(root) if not every else root / STATED
+    if not every:
+        need_project(root)
+    own = root / STATED
     matched = [('toolchain.toml', DEFAULTS)] + [('project.toml', own)] * own.is_file()
     where = root / '.toolchain' / 'config'
     matched += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))
@@ -109,7 +110,7 @@ def kinds_of(table):
     for name, row in table.items():
         found.update({name: row} if 'output' in row else {'%s.%s' % (name, one): form for one, form in row.items()})
     for name, form in found.items():
-        known(form, 'form of a kind', '[kinds.%s]' % name)
+        need_known(form, 'form of a kind', '[kinds.%s]' % name)
     return found
 
 

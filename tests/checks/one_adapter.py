@@ -142,7 +142,8 @@ def project_of(folders, libraries, archives, uses, fresh):
         {'name': 'parts', 'kind': 'library', 'sources': sharp}] if sharp else []})
     texts.update(stated(folders.levels))
     texts['.toolchain/config/csharp.toml'] = toml_text({'csharp': {
-        'rules': [path for path, _ in fresh], 'references': ['{build}/third_party/%s/%s.dll' % (name, name) for name, (language, *_) in libraries.items()
+        'rules': [path for path, _ in fresh],
+        'references': ['{build}/third_party/%s/%s.dll' % (name, name) for name, (language, *_) in libraries.items()
                        if language == 'csharp']}})
     texts[SOURCES] = toml_text({'source': [
         {'name': name, 'url': 'third_party/%s.zip' % name, 'sha256': hashlib.sha256(data).hexdigest(),

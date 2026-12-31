@@ -8,6 +8,9 @@ The workflow cla runs it from the default branch, with the right to write. So
 it reads a pull request as data, and never runs code of it.
 
 DEMAND      check never runs it.
+call        Each answer that is no success stops the run. A caller names the
+            statuses that are a true answer for it, as 404 for a list that
+            nobody has made.
 decide      Only the author signs, with 1 exact sentence. The words of another
             person do not count.
 record      GitHub refuses a write if another run wrote first. So it reads the
@@ -52,7 +55,7 @@ def decide(author, signed, by=None, said=None):
     return 'ask', False, '%s has not signed cla.md' % author
 
 
-def call(method, path, body=None, empty=(404,)):
+def call(method, path, body=None, empty=()):
     request = urllib.request.Request(
         '%s/repos/%s%s' % (os.environ.get('GITHUB_API_URL', 'https://api.github.com'), os.environ['GITHUB_REPOSITORY'],
                            path), method=method,
@@ -68,23 +71,28 @@ def call(method, path, body=None, empty=(404,)):
         die('%s %s answered %d: %s' % (method, path, wrong.code, wrong.read().decode('utf-8', 'replace')))
 
 
+def need_made(path, body):
+    if call('POST', path, body) is None:
+        die('POST %s made nothing' % path)
+
+
 def agreement():
     with open('cla.md', 'rb') as text:
         return hashlib.sha256(text.read()).hexdigest()
 
 
 def signatures():
-    found = call('GET', '/contents/%s?ref=%s' % (RECORD, BRANCH))
+    found = call('GET', '/contents/%s?ref=%s' % (RECORD, BRANCH), empty=(404,))
     if found is None:
         return [], None
     return json.loads(base64.b64decode(found['content'])), found['sha']
 
 
 def record(user, digest, number):
-    if call('GET', '/git/ref/heads/%s' % BRANCH) is None:
+    if call('GET', '/git/ref/heads/%s' % BRANCH, empty=(404,)) is None:
         default = call('GET', '')['default_branch']
         tip = call('GET', '/git/ref/heads/%s' % default)['object']['sha']
-        call('POST', '/git/refs', {'ref': 'refs/heads/' + BRANCH, 'sha': tip})
+        need_made('/git/refs', {'ref': 'refs/heads/' + BRANCH, 'sha': tip})
     item = {'name': user['login'], 'id': user['id'], 'cla': digest, 'day': datetime.date.today().isoformat(),
             'pull_request': number}
     for _ in range(TRIES):
@@ -101,7 +109,7 @@ def record(user, digest, number):
 def asked(number, question):
     page = 1
     while True:
-        comments = call('GET', '/issues/%d/comments?per_page=%d&page=%d' % (number, PAGE, page)) or []
+        comments = call('GET', '/issues/%d/comments?per_page=%d&page=%d' % (number, PAGE, page))
         if any(question in one['body'] for one in comments):
             return True
         if len(comments) < PAGE:
@@ -114,7 +122,7 @@ def pulls(event):
         return [call('GET', '/pulls/%d' % event['issue']['number'])]
     run = event['workflow_run']
     head = '%s:%s' % (run['head_repository']['owner']['login'], run['head_branch'])
-    found = call('GET', '/pulls?state=open&per_page=%d&head=%s' % (PAGE, urllib.parse.quote(head))) or []
+    found = call('GET', '/pulls?state=open&per_page=%d&head=%s' % (PAGE, urllib.parse.quote(head)))
     return [pull for pull in found if pull['head']['sha'] == run['head_sha']]
 
 
@@ -126,9 +134,8 @@ def settle_pull(pull, comment, digest, signed):
         record(user, digest, number)
     question = ASK % (user['login'], SENTENCE)
     if what == 'ask' and not asked(number, question):
-        call('POST', '/issues/%d/comments' % number, {'body': question})
-    call('POST', '/statuses/' + tip, {'state': 'success' if passes else 'failure', 'context': 'cla',
-                                      'description': why})
+        need_made('/issues/%d/comments' % number, {'body': question})
+    need_made('/statuses/' + tip, {'state': 'success' if passes else 'failure', 'context': 'cla', 'description': why})
     print('#%d: %s' % (number, why))
 
 

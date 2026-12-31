@@ -149,7 +149,7 @@ def counting_layers(config, values, change, forms):
         mark=code_rewriter.mark_of({**calls, **names}, callbacks, forms.own),
         names={**calls, **names, **dict.fromkeys(forms.asked)}, language=forms.language), names)
     if change.phases:
-        change.phases.done('the trees')
+        change.phases.phase_done('the trees')
     for (path, used, declared, ends, places), parts in files:
         layers[path] = [], ''
         if not used:

@@ -40,7 +40,8 @@ def main():
         return kind == stop
 
     def heard(event, given):
-        if event == 'os.remove' and stop.startswith('removes') and stopped_at('removes ' + kind_of(os.fsdecode(given[0]))):
+        if event == 'os.remove' and stop.startswith('removes') and stopped_at(
+                'removes ' + kind_of(os.fsdecode(given[0]))):
             os._exit(STOPPED)
         if event != 'open' or not isinstance(given[0], (str, bytes, os.PathLike)) or not (given[2] or 0) & WRITES:
             return

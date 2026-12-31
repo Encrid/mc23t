@@ -21,10 +21,10 @@ grouped  A project with a part for each program. A folder of cases has the name
 import tomllib
 
 from projects.claims import claim
+from projects.drawn_cases import ACTS, SPEAKER, WHOLE, WORDS, drawn_case, drawn_table, line_said
 from projects.languages import LANGUAGES
 from projects.small_projects import HERE, draw_project, files_of, only_tested
 from projects.toml_text import toml_text
-from testing.judged_cases import ACTS, SPEAKER, WHOLE, WORDS, drawn_case, drawn_table, say
 from testing.mixed_order import results
 
 EMPTY, SAME = 'a case runs alone in an empty folder', 'a case alone has its result of the full run'
@@ -63,7 +63,7 @@ def grouped(draw, world):
     for program in project.programs:
         parts[draw.word()] = {'name': program.name, 'folder': program.name, 'uses': [], 'third_party': []}
         for folder in (program.name, program.name + 's'):
-            groups.update({'%s/%s' % (folder, draw.word()): [drawn_case(draw, say) for _ in range(2)]
+            groups.update({'%s/%s' % (folder, draw.word()): [drawn_case(draw, line_said) for _ in range(2)]
                            for _ in range(1 + draw.below(2))})
     for row in table['artifact']:
         row['part'] = next(part for part, one in parts.items() if one['name'] == row['name'])

@@ -226,4 +226,5 @@ def main():
         print('case groups that test the change: %d' % len(found))
     elif found:
         words = ['--group %s' % group for group in found] + ['--unmeasured'] * bare
-        sys.stdout.buffer.write((' '.join(words) + '\n').encode('utf-8'))
+        sys.stdout.reconfigure(newline='\n')
+        print(' '.join(words))

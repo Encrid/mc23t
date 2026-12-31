@@ -14,6 +14,7 @@ import platform
 import re
 
 from projects.claims import claim
+from projects.put_files import put_text
 from projects.small_projects import draw_project
 
 TOLD = 'a command says that the pin has no archive for this PC'
@@ -28,14 +29,14 @@ HOME = '%s-%s' % ('aarch64' if platform.machine().lower() in ('arm64', 'aarch64'
                   'windows-gnu' if platform.system() == 'Windows' else 'linux-gnu')
 
 
-def without(tools, pin):
+def without_archive(tools, pin):
     path = tools.home / 'src' / 'code' / 'toolchain.toml'
     text = path.read_text(encoding='utf-8')
     head, start, rest = text.partition('[pins.%s.archives]\n' % pin)
     table, end, after = rest.partition('\n[')
     less = re.sub(r'(?m)^"?%s"? = .*\n?' % re.escape(HOME), '', table)
     claim(start and less != table, 'the pin has an archive for this PC: not %s for %s' % (pin, HOME))
-    path.write_text(head + start + less + end + after, encoding='utf-8', newline='\n')
+    put_text(path, head + start + less + end + after)
     return re.search(r'(?ms)^\[pins\.%s\].*?^version = "([^"]+)"' % pin, text)[1]
 
 
@@ -43,7 +44,7 @@ def holds(draw, world):
     pairs = [(language, pin) for language, pins in NEEDS.items() for pin in pins]
     language, pin = pairs[int(draw.seed) % len(pairs)]
     tools = world.tools.copied(world.place / 'tools')
-    version = without(tools, pin)
+    version = without_archive(tools, pin)
     root = world.folder('project', draw_project(draw, languages=(language,)))
     for words in (('fetch',), (draw.pick(('build', 'test', 'pack')),)):
         said = tools.with_store('no_' + pin).run(root, *words)

@@ -31,6 +31,7 @@ from checks.check_server import ENDED
 from core.arguments import arguments
 from core.folders import SOURCE
 from core.languages import LANGUAGES
+from core.own_writes import put_data
 from core.report import die
 from core.settings import config_of
 from core.tool_commands import status, tool_command
@@ -80,7 +81,7 @@ class Servers:
         except queue.Empty:
             server = self.started()
         with contextlib.suppress(OSError):
-            server.stdin.write(json.dumps(words).encode() + b'\n')
+            put_data(server.stdin, json.dumps(words).encode() + b'\n')
             server.stdin.flush()
         said = []
         for line in server.stdout:
@@ -93,11 +94,14 @@ class Servers:
         return 1, '%sthe process of the check ended with %s\n' % (''.join(said), status(server.wait()))
 
     def end_servers(self):
+        found = []
         for server in self.every:
             with contextlib.suppress(OSError):
                 server.stdin.close()
-            server.stdout.read()
-        return [status(server.wait()) for server in self.every if server.wait() and server not in self.told]
+            said = server.stdout.read().decode('utf-8', 'replace')
+            if server not in self.told and (said or server.wait()):
+                found.append('%s after its last check: %s' % (status(server.wait()), said))
+        return found
 
 
 def checked(tool, args, servers):
@@ -117,7 +121,7 @@ def main():
             print('%s\n%s' % (tool, said), end='', flush=True)
             failed += [tool] if code else []
     for late in servers.end_servers():
-        print('a process of the checks ended with %s after its last check' % late)
+        print('a process of the checks ended with %s' % late)
         failed.append('check_server')
     if failed:
         die('failed: ' + ' '.join(failed))

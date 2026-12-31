@@ -141,7 +141,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `tree_rules` | The C and the C++ code: the rules that the text alone does not show: A3, C5, G4 in a function, and V4. |
 | `slang_style` | The shaders in Slang. |
 | `shader_branches` | The shaders in Slang: that a compile reads each file and each branch of `#if`, and that each header they include compiles alone in Slang. |
-| `python_style` | The tools. |
+| `python_style` | The tools and the tests. |
 | `layers`, `outside_libraries` | The order of the layers, that no circle of files is there, and that 1 folder speaks with each library of others. |
 | `stated_names` | That each name in the settings, the cases and the code is there. |
 | `environment_variables`, `handwritten_tests` | The tests. |

@@ -42,7 +42,8 @@ FAULTS = {
     'only the first circle is shown': (
         'checks/project/layers.py', '        graph[circle[1]].discard(circle[0])', '        return found', CIRCLE),
     'a project with no levels can have circles': (
-        'checks/project/layers.py', 'return found + circles_of(uses)', 'return found + circles_of(uses if levels else {})',
+        'checks/project/layers.py', 'return found + circles_of(uses)',
+        'return found + circles_of(uses if levels else {})',
         FLAT),
     'a folder can use another one of its level': (
         'checks/project/layers.py', ' or theirs[0] == mine[0] and theirs[1] != mine[1])', ')', NONE),

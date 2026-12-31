@@ -63,7 +63,7 @@ def judged(world, way, names, word):
     root = world.folder('project_' + way, Project(word, (), (
         ('.toolchain/project.toml', STATED.format(name='lone', layers='"src"')), ('tests/data/start.py', START),
         ('tests/cases/main.toml', toml_text({'case': cases})))))
-    said = world.tools.end(world.tools.start(root, 'test'), 60)
+    said = world.tools.end(world.tools.begin(root, 'test'), 60)
     text = '%s: %s' % (way, said.text[-1500:])
     if way != 'leaves':
         claim(said.status == 0, '%s: %s' % (GOOD, text))

@@ -91,11 +91,15 @@ class Owners:
         self.copying = memory.reaching(COPIES)
         self.rows, self.answers, self.waits, self.closed, self.left, self.row = {}, {}, {}, set(), [], None
 
-    def ask(self, *row):
+    def put_question(self, row):
         key = tuple(id(one) if isinstance(one, dict) else tuple(one) if isinstance(one, list) else one for one in row)
         if key not in self.rows:
             self.rows[key], self.answers[key], self.waits[key] = row, {OPEN}, {}
             self.left.append(key)
+        return key
+
+    def ask(self, *row):
+        key = self.put_question(row)
         if self.row:
             self.waits[key][self.row] = True
         return self.answers[key]
@@ -109,8 +113,7 @@ class Owners:
         return found
 
     def answered(self, *row):
-        self.row, turns = None, collections.Counter()
-        self.ask(*row)
+        turns, first = collections.Counter(), self.put_question(row)
         while self.left or self.closes():
             self.row = self.left.pop()
             kind, *asked = self.rows[self.row]
@@ -122,7 +125,7 @@ class Owners:
                 self.answers[self.row] = answer
                 self.left += self.waits[self.row]
         self.row = None
-        return self.ask(*row)
+        return self.answers[first]
 
     def is_address(self, one, name):
         return self.locals[one].get(name, {'type': '*'}).get('type', '').endswith('*')

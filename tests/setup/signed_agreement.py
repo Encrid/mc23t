@@ -25,6 +25,8 @@ aimed    A planted fault runs only the rows of its claim, and 1 row with a
          signature, so that the list has its branch.
 stopped  The list changes before each write, or GitHub answers with an error.
          Then the run is red and says why, and nobody passes.
+refused  GitHub answers 404 to 1 kind of request, as it does for a token with
+         too few rights. The run is red, since that request made nothing.
 """
 import base64
 import contextlib
@@ -35,6 +37,7 @@ import threading
 import urllib.parse
 
 from projects.claims import claim
+from projects.put_files import put_data, put_text, send_data
 
 TOOL = 'checks/project/contributor_agreement.py'
 SIGNED, NEW_OWNER = 'only an author who signed passes', 'a signature is of an account'
@@ -44,7 +47,8 @@ ENDS, LIST = 'each event gets its answer', 'the list keeps each signature'
 PASSES, SIGNS = 'each author who signed passes', 'the sentence signs'
 COMMIT, BRANCH = 'only the commit of the event gets a status', 'the list has a branch of its own'
 BUSY, BROKEN = 'a list that changes at each try ends red', 'an error of the server ends red'
-CLAIMS = SIGNED, NEW_OWNER, OLD_TEXT, PART, OTHER, ONCE, ENDS, LIST, PASSES, SIGNS, COMMIT, BRANCH, BUSY, BROKEN
+LOST = 'a request that GitHub refuses ends red'
+CLAIMS = SIGNED, NEW_OWNER, OLD_TEXT, PART, OTHER, ONCE, ENDS, LIST, PASSES, SIGNS, COMMIT, BRANCH, BUSY, BROKEN, LOST
 MANY = 50
 FAULTS = {
     'the words of another person sign': (
@@ -58,10 +62,12 @@ FAULTS = {
     'each open pull request of a branch counts': (
         TOOL, "if pull['head']['sha'] == run['head_sha']", 'if pull', COMMIT),
     'nobody makes the branch of the list': (
-        TOOL, "if call('GET', '/git/ref/heads/%s' % BRANCH) is None:", 'if False:', BRANCH),
+        TOOL, "if call('GET', '/git/ref/heads/%s' % BRANCH, empty=(404,)) is None:", 'if False:', BRANCH),
     'a list that never rests is no fault': (
         TOOL, "die('%s changed %d times during the record", "print('%s changed %d times during the record", BUSY),
     'each error of the server is an empty answer': (TOOL, 'if wrong.code in empty:', 'if True:', BROKEN),
+    'a request that made nothing is no fault': (
+        TOOL, "if call('POST', path, body) is None:", "if call('POST', path, body, (404,)) is False:", LOST),
     'an author who did not sign passes': (TOOL, "'success' if passes else 'failure'", "'success'", SIGNED)}
 SENTENCE = 'I have read cla.md and I sign it.'
 ROWS = (
@@ -72,6 +78,8 @@ ROWS = (
     ('old text', 'author', '%s', True, SIGNS), ('nothing', 'author', 'No. %s', False, PART),
     ('nothing', 'other', '%s', False, OTHER), ('signed', 'other', 'Good work.', True, OTHER))
 AGAIN, PAGE, RECORD = 2, 100, '/contents/signatures.json'
+REQUESTS = (('POST', '/git/refs', '%s'), ('POST', '/issues/', 'No.'), ('POST', '/statuses/', 'No.'),
+            ('GET', '/pulls', 'No.'), ('GET', '/issues/', 'No.'))
 
 
 class Hub(http.server.ThreadingHTTPServer):
@@ -81,7 +89,7 @@ class Hub(http.server.ThreadingHTTPServer):
         super().__init__(('127.0.0.1', 0), Answers)
         self.signed, self.races, self.branch = signed, races, bool(signed)
         self.pulls, self.comments, self.states = {}, {}, {}
-        self.wrong, self.broken = [], False
+        self.wrong, self.broken, self.refused = [], False, None
 
     def version(self):
         return hashlib.sha256(json.dumps(self.signed).encode()).hexdigest()
@@ -127,13 +135,17 @@ class Answers(http.server.BaseHTTPRequestHandler):
     def answer(self):
         parts = urllib.parse.urlsplit(self.path)
         path, size = parts.path.removeprefix('/repos/someone/work'), int(self.headers.get('Content-Length') or 0)
-        code, said = self.server.write(path, json.loads(self.rfile.read(size))) if size else self.server.read(
-            path, urllib.parse.parse_qs(parts.query))
+        body, denied = self.rfile.read(size), self.server.refused
+        if denied and self.command == denied[0] and path.startswith(denied[1]):
+            code, said = 404, {}
+        else:
+            code, said = self.server.write(path, json.loads(body)) if size else self.server.read(
+                path, urllib.parse.parse_qs(parts.query))
         data = json.dumps(said).encode()
         self.send_response(code)
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        send_data(self.wfile, data)
 
     do_GET = do_POST = do_PUT = answer
 
@@ -174,7 +186,7 @@ def pulls_of(draw, hub, people):
 
 
 def asked_hub(world, root, hub, event):
-    (root / 'event.json').write_text(json.dumps(event), encoding='utf-8')
+    put_text(root / 'event.json', json.dumps(event))
     return world.run(root, 'cla', more={
         'GITHUB_API_URL': 'http://127.0.0.1:%d' % hub.server_port, 'GITHUB_REPOSITORY': 'someone/work',
         'GITHUB_TOKEN': 'none', 'GITHUB_EVENT_PATH': str(root / 'event.json'), 'NO_PROXY': '127.0.0.1'})
@@ -224,6 +236,18 @@ def stopped(draw, world, root):
     claim(not wrong, *wrong)
 
 
+def refused(draw, world, root):
+    wrong = []
+    for method, path, words in REQUESTS:
+        with served(Hub([], [])) as hub:
+            pulls_of(draw, hub, [(draw.word().replace('_', '-'), 100)])
+            hub.refused = method, path
+            said = asked_hub(world, root, hub, event_of(draw, hub, ('nothing', 'author', words), hub.pulls[1]))
+            if not said.status or 'answered 404' not in said.text:
+                wrong.append('%s: %s %s ends with %d: %s' % (LOST, method, path, said.status, said.text))
+    claim(not wrong, *wrong)
+
+
 def judged(draw, world, root, rows, old, races):
     digest = hashlib.sha256((root / 'cla.md').read_bytes()).hexdigest()
     people, wrong = [(draw.word().replace('_', '-'), 100 + at) for at in range(len(rows))], []
@@ -243,7 +267,8 @@ def judged(draw, world, root, rows, old, races):
         wrong += [COMMIT + ': another one gets it'] * ('e' * 40 in hub.states)
         new = [(name, number) for (name, number), row in zip(people, rows) if row[3] and row[1] == 'author']
         found = sorted((one['name'], one['id'], one['cla']) for one in hub.signed)
-        right = sorted([(one['name'], one['id'], one['cla']) for one in signed + races] + [(*one, digest) for one in new])
+        right = sorted([(one['name'], one['id'], one['cla']) for one in signed + races] + [(*one, digest)
+            for one in new])
         wrong += ['%s: it has %s, and not %s' % (LIST, found, right)] if found != right else []
         claim(not wrong, *wrong)
     return people
@@ -251,19 +276,22 @@ def judged(draw, world, root, rows, old, races):
 
 def of_claim(rows, aimed):
     chosen = {ONCE: lambda row: row[1] is None and not row[3], COMMIT: lambda row: row[1] is None and not row[3],
-              ENDS: lambda row: row[4] == SIGNS, LIST: lambda row: row[4] == SIGNS}.get(aimed, lambda row: row[4] == aimed)
+              ENDS: lambda row: row[4] == SIGNS, LIST: lambda row: row[4] == SIGNS}.get(aimed,
+              lambda row: row[4] == aimed)
     return [row for row in rows if not aimed or row[4] == PASSES or chosen(row)]
 
 
 def holds(draw, world):
     root, rows = world.folder('project'), of_claim(draw.order(ROWS), world.aimed)
-    (root / 'cla.md').write_bytes(('The agreement of %s.\n' % draw.word()).encode())
+    put_data(root / 'cla.md', ('The agreement of %s.\n' % draw.word()).encode())
     first = [row for row in ROWS if row[2] == '%s' and row[0] == 'nothing' and row[3]]
     people = [rows]
     if world.aimed in ('', BRANCH):
         people.append(judged(draw, world, root, first, False, 0))
-    if world.aimed not in (BRANCH, BUSY, BROKEN):
+    if world.aimed not in (BRANCH, BUSY, BROKEN, LOST):
         people.append(judged(draw, world, root, rows, True, 2))
     if world.aimed in ('', BUSY, BROKEN):
         stopped(draw.inner('stopped'), world, root)
+    if world.aimed in ('', LOST):
+        refused(draw.inner('refused'), world, root)
     return repr(people)

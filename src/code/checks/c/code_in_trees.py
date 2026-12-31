@@ -54,7 +54,7 @@ def main():
         return report([], 0, absent=none_of(READS[1]))
     config, values = ready(args)
     code = code_of(args, config, values, 'dropped')
-    code.said()
+    code.others_told()
     others, dead = dead_in(args, code)
     for line in code.others + others + ['%s: it has only directives' % path for path in code.directives]:
         print(line)

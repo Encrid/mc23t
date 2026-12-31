@@ -89,7 +89,7 @@ class Marks:
         self.names[node.get('id')] = name
         self.values[name] = constant_of(inner[0]) if node.get('constexpr') and inner else VARIES
 
-    def asked(self, node, path):
+    def note_asked(self, node, path):
         if path in self.headers and node.get('type', {}).get('qualType') == CALLED:
             self.asks[node.get('id')] = path
 

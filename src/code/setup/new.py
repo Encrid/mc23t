@@ -32,14 +32,13 @@ HOLDER
       The name stands in a comment of each file. So it has only characters of
       ASCII, no end of a comment, and no more than its line can hold.
 """
-import argparse
 import datetime
 import re
-import sys
 from pathlib import Path
 
 from building.build_graph import PACKED, TAKEN, has_libraries, name_free
 from checks.project.given_files import given_texts
+from core.arguments import read_options
 from core.folders import HERE, SOURCE
 from core.git import answer, commit_named, repository
 from core.languages import LANGUAGES, language_module
@@ -47,7 +46,7 @@ from core.own_writes import text_given
 from core.report import die
 from core.settings import config_of, tools_table
 from core.variables import this_target
-from fetching.pins import fetch_pin
+from fetching.pins import need_fetched
 
 NAME = re.compile(r'https://[^/\s]+/[^/\s]+/([a-z][a-z0-9_]{0,39})')
 HOLDER = re.compile(r'(?! )[ -)+-\[\]-~]{1,48}(?<! )')
@@ -136,13 +135,12 @@ def license_text(name):
 
 
 def new_options():
-    ap = argparse.ArgumentParser(prog='project.py new', allow_abbrev=False)
-    ap.add_argument('folder', type=Path)
-    for name in ('--repository', '--holder', '--license'):
-        ap.add_argument(name, required=True)
-    ap.add_argument('--language', choices=[name for name in LANGUAGES if language_module(name, 'first_files')],
-                    required=True, action='append')
-    return ap.parse_args()
+    known = [name for name in LANGUAGES if language_module(name, 'first_files')]
+    return read_options([
+        ('folder', {'type': Path}),
+        *((name, {'required': True}) for name in ('--repository', '--holder', '--license')),
+        ('--language', {'choices': known, 'required': True, 'action': 'append'})],
+        prog='project.py new', allow_abbrev=False)
 
 
 def quoted_words(command, name):
@@ -158,7 +156,7 @@ def programs_of(config, languages, values):
         first, name = language_module(language, 'first_files'), values['name']
         name += '_' + language if texts else ''
         for pin in LANGUAGES[language]['fetch'] if has_libraries(language) else []:
-            fetch_pin(config, pin, this_target(config['targets']))
+            need_fetched(config, pin, this_target(config['targets']))
         name_free(config, language, name)
         mine = {**values, 'name': name, 'title': name.title().replace('_', ''), 'source': first.SOURCE,
                 'ending': Path(first.SOURCE).suffix}
@@ -197,4 +195,4 @@ def main():
     texts.update(given_texts({'toolchain': pin, 'branches': tools_table()['branches']}, False))
     for name, text in texts.items():
         text_given(args.folder / name, text)
-    sys.stdout.write('made %s: %d files\n' % (args.folder.as_posix(), len(texts)))
+    print('made %s: %d files' % (args.folder.as_posix(), len(texts)))

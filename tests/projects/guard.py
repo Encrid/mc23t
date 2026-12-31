@@ -140,9 +140,9 @@ def second_names(folder):
                 continue
             if state.st_nlink > 1:
                 found[state.st_dev, state.st_ino, state.st_nlink].append(path)
-    linked = [paths[0] for (_, _, count), paths in found.items() if len(paths) < count]
-    if linked:
-        ended('%s is also the file of another folder, so no fault runs' % linked[0])
+    joined = [paths[0] for (_, _, count), paths in found.items() if len(paths) < count]
+    if joined:
+        ended('%s is also the file of another folder, so no fault runs' % joined[0])
 
 
 def safe(folder):

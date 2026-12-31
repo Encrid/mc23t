@@ -14,7 +14,7 @@ def libraries_missing(names):
     missing = []
     for name in names:
         try:
-            ctypes.CDLL(name)
+            missing += [] if ctypes.CDLL(name)._handle else [name]
         except OSError:
             missing.append(name)
     return missing
