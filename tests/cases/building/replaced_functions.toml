@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "our functions of memory give the same as those of the system for each length and overlap"
+run = ["{python}", "tests/projects/rule.py", "building/replaced_functions", "{seeds}", "{build}", "{case}"]
+systems = ["x86_64-windows-gnu"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "building/replaced_functions", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

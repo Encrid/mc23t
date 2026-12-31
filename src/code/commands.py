@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""commands runs each command and each tool. project.py starts it for a person,
+and a tool starts it for its children.
+
+main      fetch also writes the hooks of git. check also reads the case files,
+          as test does. Then it names the groups of cases that test the change.
+          A person runs only those. clean gets no temporary folder, since it
+          removes the folder that holds it.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+from core.folders import keep_inside, start_root
+from core.tool_commands import COMMANDS
+from core.tool_runs import output_read, run_tool
+
+
+def main(root):
+    command, given = sys.argv[1] if len(sys.argv) > 1 else '', sys.argv[2:]
+    tool, *first = COMMANDS.get(command, [command])
+    rooted = argparse.ArgumentParser(allow_abbrev=False, add_help=False)
+    rooted.add_argument('--root', type=Path, default=root)
+    keep_inside(rooted.parse_known_args(given)[0].root.resolve(), tool != 'clean')
+    status = run_tool(tool, first + given)
+    more = ('git_hooks',) if command == 'fetch' and not status else ()
+    if command == 'check' and '--only' not in given:
+        more = ('case_files', 'affected_tests')
+    for one in more:
+        status = run_tool(one, [], command == 'check') or status
+    sys.exit(status if output_read() else 1)
+
+
+if __name__ == '__main__':
+    main(start_root())

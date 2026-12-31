@@ -1,0 +1,187 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""test_process runs the program of a case, types its input and does the steps of
+its script.
+
+free_port    Asks the system for a port that nobody uses.
+timed_start  The time of a table starts again at each answer, so it is the time
+             of 1 row. A case whose own run waits for a lock gets its
+             time again. After the end of the program, the limit only
+             ends the wait for the programs that it left.
+fed          Waits for the end of the program too. The end of its group
+             follows, so a second program that holds the output does not keep
+             the run.
+scripted     Copies all files of a step first, and then renames them. So a
+             program sees them change close together.
+MARK         The first line of the answer of a row.
+"""
+import collections
+import contextlib
+import os
+import re
+import shutil
+import socket
+import threading
+import time
+from pathlib import Path
+
+from core import time_limits
+from core.machine import SYSTEM
+from core.report import die
+from core.variables import expand, located
+from testing import process_signals
+from testing.test_files import source_of
+
+MARK = re.compile(rb'row \d+:')
+WAITING = 2
+
+
+def environment(changes, values):
+    env = dict(os.environ, PYTHONUNBUFFERED='1', C23_TEST='1',
+               **values.get('program_environment', {}))
+    for name, value in changes.items():
+        env.pop(name, None)
+        if value is not False:
+            env[name] = expand(str(value), values)
+    return {**env, **SYSTEM.memory_environment(env)}
+
+
+def bound(kind, port):
+    with socket.socket(socket.AF_INET, kind) as free:
+        try:
+            free.bind(('127.0.0.1', port))
+        except OSError:
+            return 0
+        return free.getsockname()[1]
+
+
+def free_port():
+    port = 0
+    while port == 0:
+        port = bound(socket.SOCK_STREAM, bound(socket.SOCK_DGRAM, 0))
+        with PORTED:
+            port = 0 if port in PORTS else port
+            PORTS.extend([port] if port else [])
+    return port
+
+
+def timed_start(argv, root, timeout, env=None, use=None, processor=None):
+    proc = process_signals.started(argv, root, env, use or {}, processor)
+    running, waits = {'proc': proc, 'late': threading.Event(), 'said': []}, Path((env or {}).get('C23_WAITS', ''))
+
+    def stop():
+        with contextlib.suppress(OSError):
+            if waits.is_file() and time.time() - waits.stat().st_mtime < WAITING:
+                return again()
+        if not proc.ended:
+            running['late'].set()
+        return proc.kill()
+
+    def again():
+        running['watch'] = time_limits.limited(timeout, stop)
+    running['again'] = again
+    again()
+    return running
+
+
+def waited(running, text):
+    for line in iter(running['proc'].stdout.readline, b''):
+        running['said'].append(line)
+        if text.encode('utf-8') in line:
+            return True
+    return False
+
+
+def type_text(running, text):
+    try:
+        running['proc'].stdin.write(text.encode('utf-8'))
+        running['proc'].stdin.flush()
+    except OSError:
+        pass
+
+
+def fed(running, text):
+    type_text(running, text)
+    try:
+        running['proc'].stdin.close()
+    except OSError:
+        pass
+    running['proc'].wait()
+
+
+def paced(running):
+    for line in iter(running['proc'].stdout.readline, b''):
+        running['said'].append(line)
+        if MARK.fullmatch(line.strip()):
+            running['watch'].cancel()
+            running['again']()
+
+
+def ended(running, text, rows=False):
+    feed = threading.Thread(target=fed, args=(running, text))
+    with time_limits.starting('the input of a command'):
+        feed.start()
+    if rows:
+        paced(running)
+    if not running['proc'].stdout.closed:
+        running['said'].append(running['proc'].stdout.read())
+    feed.join()
+    code = running['proc'].wait()
+    running['watch'].cancel()
+    said = b''.join(running['said']).decode('utf-8', 'replace').replace('\r', '')
+    return None if running['late'].is_set() else code, said
+
+
+def script_stop(running, text):
+    running['watch'].cancel()
+    running['proc'].kill()
+    running['proc'].wait()
+    die(text)
+
+
+def removals_of(running, step, values):
+    landing = {located(path, values).resolve() for path in step.get('put', {})}
+    gone = {}
+    for path in step.get('remove', []):
+        gone.setdefault(located(path, values).resolve(), located(path, values))
+    for whole, path in gone.items():
+        if whole not in landing and not path.exists():
+            script_stop(running, 'the script removes %s, and it does not exist' % path.as_posix())
+        if whole not in landing and not path.is_file():
+            script_stop(running, 'the script removes %s, and it is not a file' % path.as_posix())
+    return list(gone.values())
+
+
+def scripted(running, script, outputs, values):
+    for step in script:
+        if 'wait' in step and not waited(running, expand(step['wait'], values)):
+            return
+        spares = [(Path('%s.put%d' % (values['case'], number)), path, source_of(item, outputs, values))
+                  for number, (path, item) in enumerate(step.get('put', {}).items())]
+        for _, _, source in spares:
+            if not source.exists():
+                script_stop(running, 'the script puts %s, and it does not exist' % source.as_posix())
+            if not source.is_file():
+                script_stop(running, 'the script puts %s, and it is not a file' % source.as_posix())
+        gone = removals_of(running, step, values)
+        for spare, _, source in spares:
+            shutil.copy(source, spare)
+        for spare, path, _ in reversed(spares):
+            try:
+                SYSTEM.rename_file(spare, located(path, values))
+            except PermissionError:
+                script_stop(running, 'the script puts %s, and a program holds that file' % expand(path, values))
+        for path in gone:
+            path.unlink()
+        if 'type' in step:
+            type_text(running, expand(step['type'], values) + '\n')
+        if 'close' in step:
+            running['proc'].stdout.close()
+        if 'signal' in step:
+            process_signals.CALLS.send_signal(running['proc'], step['signal'])
+        if 'pause' in step:
+            time.sleep(step['pause'])
+
+
+PORTS, PORTED = collections.deque(maxlen=256), threading.Lock()

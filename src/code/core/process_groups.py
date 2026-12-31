@@ -1,0 +1,105 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""process_groups starts a program so that its end also ends each program that it
+started.
+
+Else a program of a case that hangs can leave a second one, which holds the
+output open. The run then waits for it with no end.
+
+Group     The end of the first program ends the rest of the group too. `left`
+          names what still ran then. A group that a tool ended has none.
+SOON      The seconds that the rest has to end by itself, since a child can end
+          after its parent on a full machine. A kill ends the wait too, and
+          `left` then has the names of the last look.
+own_group Puts the tool itself into a group, so its end ends what it started.
+end_all   Ends each group that runs, and each later one at its start.
+"""
+import subprocess
+import threading
+import time
+
+from core.machine import SYSTEM
+
+RUNNING, GUARD, OVER, OWN = set(), threading.Lock(), threading.Event(), []
+SOON = 10
+
+
+class Group:
+    def __init__(self, processor=None):
+        self.system, self.pid, self.guard = SYSTEM.new_group(processor), 0, threading.Lock()
+        self.left, self.stopped = [], False
+
+    def take(self, pid, handle=None):
+        self.pid = pid
+        SYSTEM.join_group(self.system, handle)
+        SYSTEM.fill_memory(handle)
+        with GUARD:
+            RUNNING.add(self)
+
+    def kill(self):
+        with self.guard:
+            self.stopped = True
+            SYSTEM.end_group(self.system, self.pid)
+
+    def rest(self):
+        end, names = time.monotonic() + SOON, []
+        while not self.stopped and self.pid:
+            with self.guard:
+                names = SYSTEM.group_programs(self.system, self.pid)
+            if not names or time.monotonic() > end:
+                break
+            time.sleep(0.02)
+        return names
+
+    def close(self):
+        self.left += self.rest()
+        self.kill()
+        with self.guard:
+            SYSTEM.close_group(self.system)
+            self.system, self.pid = None, 0
+        with GUARD:
+            RUNNING.discard(self)
+
+
+class Program(subprocess.Popen):
+    ended = False
+
+    def __init__(self, argv, processor=None, **given):
+        self.group = Group(processor)
+        given['env'] = SYSTEM.group_environment(self.group.system, given.get('env'))
+        try:
+            with SYSTEM.starting_on(processor):
+                super().__init__(argv, **SYSTEM.start_options(), **given)
+            handle = int(getattr(self, '_handle', 0))
+            self.group.take(self.pid, handle)
+            SYSTEM.resume(handle)
+        except BaseException:
+            if getattr(self, 'pid', None):
+                super().kill()
+            self.group.close()
+            raise
+        if OVER.is_set():
+            self.kill()
+
+    def kill(self):
+        self.group.kill()
+
+    def wait(self, timeout=None):
+        code = super().wait(timeout)
+        self.ended = True
+        self.group.close()
+        return code
+
+
+def end_all():
+    OVER.set()
+    with GUARD:
+        groups = list(RUNNING)
+    for group in groups:
+        group.kill()
+
+
+def own_group():
+    if not OWN:
+        OWN.append(SYSTEM.hold_children())

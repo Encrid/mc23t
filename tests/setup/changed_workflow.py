@@ -1,0 +1,232 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""changed_workflow: a workflow that somebody changed by hand is found.
+
+given_faults  A project gets its workflows from the tools. The rule changes 1
+              place of each of them: a lost line, 1 other character, a line more.
+              Then `check` must name the file, and `pin` must give the bytes
+              back. A lost file and a file more are faults too.
+own_faults    The workflows of the tools themselves have no such copy. So the
+              rule changes them in each way that made a job start late, run on
+              another machine, or not run. The check must name the line.
+event_faults  YAML has many forms for the events of a workflow. The rule writes 1
+              workflow for each form with each event of PULLED, and for each
+              form with a different event. Each has a job that an `if` can skip.
+              The check must name those of PULLED alone. With no `if`, it names
+              none. It must refuse each form of UNREAD.
+KINDS         The text to find, the text in its place, and the words of the
+              check. The rule draws the place among all that have the text.
+"""
+import re
+
+from projects.claims import claim
+from projects.drawn_repository import repository
+from projects.small_projects import draw_project, files_of, write
+
+GIVEN, OWN = 'checks/project/given_files.py', 'checks/project/github_workflows.py'
+FOUND = 'the check finds %s'
+CHANGE, LOST, MORE = (FOUND % one for one in ('a changed file', 'a lost file', 'a file that the tools do not give'))
+BACK = 'pin gives the bytes back'
+KINDS = (
+    ('a tab before the text', r'(?m)^( +)(runs-on: )', '\t\\1\\2', 'a tab stands before the text'),
+    ('an expression with no end', r'(\$\{\{ matrix\.runner) \}\}', r'\1', 'an expression has no end'),
+    ('a value with a colon', r'(?m)^( +- name: )(\w[^:\n]*)$', r'\1Step: \2', 'so it needs quotes'),
+    ('a key with a wrong name', r'(?m)^( +)timeout-minutes:', r'\1timeout_minutes:', 'it knows no key timeout_minutes'),
+    ('a job that is not there', r'(?m)^( +needs: )\w+$', r'\1gone', 'no job has the name gone'),
+    ('a machine that changes on its own', r'(runs-on: ubuntu)-[\d.]+', r'\1-latest', 'changes on its own'),
+    ('a lost target', r'(?m)^ +- target: \S+\n +runner: \S+\n +architecture: \S+\n', '', 'the matrix does not test'),
+    ('a target of nobody', r'(?m)^( +- target: )\S+$', r'\1other-target', 'is not a target of the tools'),
+    ('a key of a cache with no file', r"(hashFiles\(')", r'\1gone/', 'which is no file'),
+    ('a job of a pull request that an edit skips', r'(?m)^(name: ci\n[\s\S]*?\n)( +runs-on: )',
+     r"\1    if: github.event.action != 'edited'\n\2", 'can skip the job'),
+    ('a job of a pull request in 1 line', r'(?ms)^(name: pull_request\n.*?\n  description:).*\Z',
+     r"\1 {runs-on: ubuntu-26.04, if: github.event.action != 'edited'}\n", 'cannot read this job'))
+PULLED, OTHERS = ('pull_request', 'pull_request_target'), ('push', 'workflow_call', 'issue_comment')
+FORMS = {
+    'as 1 word': 'on: %s\n', 'as 1 word in quotes': "on: '%s'\n", 'in a list of 1 line': 'on: [workflow_dispatch, %s]\n',
+    'in a list of 1 line with quotes': 'on: [ "%s", workflow_dispatch ]\n',
+    'in a list': 'on:\n  - workflow_dispatch\n  - %s\n', 'in a list with no indent': 'on:\n- %s\n- workflow_dispatch\n',
+    'as a key': 'on:\n  workflow_dispatch:\n  %s:\n', 'as a key with types': 'on:\n  %s:\n    types: [created, edited]\n',
+    'as a key with a table in its line': 'on:\n  %s: {types: [created, edited]}\n',
+    'as a key in quotes': "on:\n  '%s':\n", 'below a key in quotes': '"on":\n  %s:\n',
+    'below a comment': 'on:  # the events\n\n  # 1 of them\n  %s:\n'}
+UNREAD = {'in a table of 1 line': 'on: {%s: {types: [edited]}}\n', 'in a list of 2 lines': 'on: [push,\n  %s]\n',
+          'below its key': 'on:\n  ? %s\n'}
+SKIPS, REFUSES = 'the check finds a skipped job with its event %s', 'the check refuses an event %s'
+GOOD = 'the check reads each form, and a good workflow is no fault'
+FLOW = '''name: %s
+
+%s
+permissions: {}
+
+jobs:
+  %s:
+%s    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - run: true
+'''
+CLAIMS = (*(SKIPS % one for one in FORMS), *(REFUSES % one for one in UNREAD), GOOD, CHANGE, LOST, MORE, BACK,
+          *(FOUND % what for what, *_ in KINDS), 'pin writes the workflows of a project',
+          'the files that pin writes are no fault', 'the workflows of the tools are no fault',
+          'each kind of change has a place')
+FAULTS = {
+    'a changed file is no fault': (
+        GIVEN, "errors='replace') != text:", "errors='replace') == '':", CHANGE),
+    'a lost file is no fault': (
+        GIVEN, '    for path, text in compared(root, config).items():\n',
+        '    for path, text in compared(root, config).items():\n        if not (root / path).is_file():\n'
+        '            continue\n', LOST),
+    'a file more is no fault': (GIVEN, 'for path in mine if path not in texts]', 'for path in ()]',
+                                MORE),
+    'pin leaves a changed file': (
+        'setup/pin.py', "        path.write_text(text, encoding='utf-8', newline='\\n')\n",
+        "        if not path.is_file():\n            path.write_text(text, encoding='utf-8', newline='\\n')\n",
+        BACK),
+    'a tab before a text is no fault': (
+        OWN, "* ('\\t' in line[:len(line) - len(line.lstrip())])", '* 0', FOUND % 'a tab before the text'),
+    'an open expression is no fault': (
+        OWN, "* (line.count('${{') > line.count('}}'))", '* 0', FOUND % 'an expression with no end'),
+    'a value with a colon is no fault': (
+        OWN, "and (': ' in value or value.endswith(':'))]", 'and False]', FOUND % 'a value with a colon'),
+    'a key with a wrong name is no fault': (
+        OWN, 'if keys[-1] not in known_keys(keys)]', 'if False]', FOUND % 'a key with a wrong name'),
+    'a job that needs a lost job is no fault': (
+        OWN, 'if name not in jobs]', 'if False]', FOUND % 'a job that is not there'),
+    'a machine that changes on its own is no fault': (
+        OWN, "for label in dict.fromkeys(MOVING.findall(text))]", 'for label in ()]',
+        FOUND % 'a machine that changes on its own'),
+    'a target with no test is no fault': (
+        OWN, 'for target in every if target not in named]', 'for target in ()]', FOUND % 'a lost target'),
+    'a key of a cache that names no file is no fault': (
+        OWN, 'if not files(root, [name])]', 'if False]', FOUND % 'a key of a cache with no file'),
+    'a job that an edit skips is no fault': (
+        OWN, "and value != 'always()']", 'and False]', FOUND % 'a job of a pull request that an edit skips'),
+    'the events that a caller gives do not count': (
+        OWN, 'if caller else []', 'if False else []', FOUND % 'a job of a pull request that an edit skips'),
+    'an event in a list is not read': (
+        OWN, "return {row.strip('- \"\\'') for row in rows}", 'return {None} - {None}', SKIPS % 'in a list'),
+    'an event in the line of its key is not read': (
+        OWN, "return set(re.findall(r'\\w+', value)) if", 'return set() if', SKIPS % 'as 1 word'),
+    'only 1 event of a pull request counts': (
+        OWN, "{'pull_request', 'pull_request_target'}", "{'pull_request'}", SKIPS % 'as a key'),
+    'a key in quotes is no key': (
+        OWN, '''(["']?)on''', '()on', SKIPS % 'below a key in quotes'),
+    'a form that the check cannot read is no fault': (
+        OWN, '    if None in events:\n', '    if None in events:\n        return []\n    if None in events:\n',
+        REFUSES % 'in a table of 1 line'),
+    'each event counts as one of a pull request': (
+        OWN, 'if not PULLED & set().union(*events):', 'if not events:',
+        'the workflows of the tools are no fault'),
+    'a job in 1 line is no fault': (
+        OWN, '(value or keys[1:] and keys[1] not in read)', 'False', FOUND % 'a job of a pull request in 1 line')}
+OWN_SETTINGS = '''[project]
+name = "my_tools"
+license = "AGPL-3.0-only"
+notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: AGPL-3.0-only"]
+targets = ["x86_64-windows-gnu", "x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-windows-gnu"]
+'''
+FLOWS = '.github/workflows/'
+PIN = 'repository = "https://github.com/someone/tools"\ncommit = "%s"'
+
+
+def one_changed(draw, text):
+    lines = text.splitlines(keepends=True)
+    at = draw.pick([at for at, line in enumerate(lines) if line.strip()])
+    how = draw.pick(('a lost line', 'another character', 'a line more'))
+    changed = {'a lost line': [], 'another character': [lines[at][:-2] + ('x' if lines[at][-2] != 'x' else 'y') + '\n'],
+               'a line more': [lines[at], '# %s\n' % draw.word()]}[how]
+    return how, ''.join(lines[:at] + changed + lines[at + 1:])
+
+
+def given_faults(draw, world, kit):
+    root = world.place / 'project'
+    texts = files_of(draw_project(draw, languages=('python',)))
+    settings, commit = texts['.toolchain/project.toml'], kit.home.name
+    texts['.toolchain/project.toml'] = re.sub(r'repository = .*\ncommit = .*', PIN % commit, settings)
+    root.mkdir()
+    write(root, {**texts, 'cla.md': '# The agreement\n'})
+    repository(root)
+    said = kit.run(root, 'pin')
+    paths = [line.removeprefix('wrote ') for line in said.lines() if line.startswith('wrote ')]
+    claim(said.status == 0 and len(paths) > 5, 'pin writes the workflows of a project: %s' % said.text)
+    right = {path: (root / path).read_text(encoding='utf-8') for path in paths}
+    said = kit.run(root, 'given_files')
+    claim(said.status == 0, 'the files that pin writes are no fault: %s' % said.text)
+    ways = {path: one_changed(draw, text) for path, text in right.items()}
+    write_all(root, {path: text for path, (_, text) in ways.items()})
+    named = kit.run(root, 'given_files').text
+    for path, (how, _) in ways.items():
+        if path + ' is not the file of the commit' not in named:
+            yield '%s: %s, %s: %s' % (CHANGE, path, how, named)
+    lost, more = draw.pick([path for path in right if path.startswith(FLOWS)]), FLOWS + draw.word() + '.yml'
+    (root / lost).unlink()
+    (root / more).write_text('name: more\n', encoding='utf-8')
+    named = kit.run(root, 'given_files').text
+    if lost + ' is not there' not in named:
+        yield '%s: %s: %s' % (LOST, lost, named)
+    if more + ': the tools give no workflow' not in named:
+        yield '%s: %s: %s' % (MORE, more, named)
+    (root / more).unlink()
+    kit.run(root, 'pin')
+    if {path: (root / path).read_text(encoding='utf-8') for path in right} != right:
+        yield BACK + ': they differ'
+
+
+def write_all(root, texts):
+    for path, text in texts.items():
+        (root / path).write_text(text, encoding='utf-8', newline='\n')
+
+
+def own_faults(draw, kit, aimed):
+    flows = {path.name: path.read_text(encoding='utf-8') for path in (kit.home / FLOWS).iterdir()}
+    said = kit.run(kit.home, 'github_workflows')
+    claim(said.status == 0, 'the workflows of the tools are no fault: %s' % said.text)
+    for what, old, new, words in draw.order([one for one in KINDS if aimed in ('', FOUND % one[0])]):
+        places = [(name, found) for name, text in sorted(flows.items()) for found in re.finditer(old, text)]
+        claim(places, 'each kind of change has a place: not %s' % what)
+        name, found = draw.pick(places)
+        text = flows[name]
+        write_all(kit.home / FLOWS, {name: text[:found.start()] + found.expand(new) + text[found.end():]})
+        said = kit.run(kit.home, 'github_workflows')
+        if not said.status or FLOWS + name not in said.text or words not in said.text:
+            yield '%s: in %s: %s' % (FOUND % what, name, said.text)
+        write_all(kit.home / FLOWS, {name: text})
+
+
+def event_faults(draw, kit):
+    rows = [(kind, form, event) for kind, forms, events in (
+        (SKIPS, FORMS, PULLED), (REFUSES, UNREAD, PULLED), (GOOD, FORMS, (draw.pick(OTHERS),)))
+        for form in forms for event in events]
+    texts, flows = {**FORMS, **UNREAD}, kit.home / FLOWS
+    for skips in (True, False):
+        mine = rows if skips else [row for row in rows if row[0] != REFUSES]
+        names = {'%s_%d.yml' % (draw.word(), at): row for at, row in enumerate(mine)}
+        write_all(flows, {name: FLOW % (name[:-4], texts[form] % event, draw.word(), "    if: github.event.action != 'edited'\n" * skips)
+                          for name, (_, form, event) in names.items()})
+        lines = kit.run(kit.home, 'github_workflows').lines()
+        for name, (kind, form, event) in names.items():
+            said = [line for line in lines if line.startswith(FLOWS + name + ':')]
+            words = {SKIPS: 'can skip the job', REFUSES: 'cannot read which events'}.get(kind if skips else GOOD)
+            if (not said) == bool(words) or words and words not in said[0]:
+                yield '%s: %s %s, %s an if: %s' % (kind % form if skips and kind != GOOD else GOOD, event, form,
+                                                   'with' if skips else 'without', said)
+            (flows / name).unlink()
+
+
+def holds(draw, world):
+    kit = world.tools.copied(world.place / ('%040x' % draw.number()))
+    for path in ('.toolchain/project.toml', '.toolchain/config/c.toml', '.toolchain/config/csharp.toml'):
+        (kit.home / path).parent.mkdir(parents=True, exist_ok=True)
+        (kit.home / path).write_text('' if 'config' in path else OWN_SETTINGS, encoding='utf-8')
+    repository(kit.home)
+    given, wrong = (CHANGE, LOST, MORE, BACK), []
+    if world.aimed in ('', *given):
+        wrong += given_faults(draw.inner('given'), world, kit)
+    if world.aimed not in given:
+        wrong += own_faults(draw.inner('own'), kit, world.aimed)
+    if world.aimed not in (*given, *(FOUND % what for what, *_ in KINDS)):
+        wrong += event_faults(draw.inner('events'), kit)
+    claim(not wrong, *wrong)
+    return repr(kit.home.name)

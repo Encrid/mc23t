@@ -1,0 +1,220 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[odd]]
+language = "c"
+command = "--branches"
+says = "is in a macro, and is not measured"
+file = "odd.c"
+text = '''
+#define PICK(a) ((a) < 2 ? 1 : 2)
+
+int odd(int a);
+int odd(int a)
+{
+!    return (PICK(a));
+}
+'''
+
+[[odd]]
+language = "c"
+command = "--branches"
+says = "this file has a condition and no probe"
+file = "alone.h"
+text = '''
+#include <stdint.h>
+
+static inline int alone(int a)
+{
+    return (a > 1 ? 1 : 2);
+}
+'''
+
+[[odd]]
+language = "c"
+command = "--branches"
+says = "the ending of these files names no language"
+file = "odd.inc"
+text = '''
+static inline int half(int a)
+{
+    if (a > 1)
+        return (a / 2);
+    return (a);
+}
+'''
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+says = "this file has a condition and no probe"
+file = "alone.hpp"
+text = '''
+#include <stdint.h>
+
+static inline int alone(int a)
+{
+    return (a > 1 ? 1 : 2);
+}
+'''
+
+[[odd]]
+language = "c"
+command = "--leaks"
+says = "malloc"
+file = "odd.h"
+text = '''
+#include <stdlib.h>
+
+static inline void *taken(void)
+{
+!    return (malloc(8));
+}
+
+int odd(int a);
+'''
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+says = "if consteval: no run reaches the part for the compiler"
+file = "odd.cpp"
+text = '''
+constexpr int which(void)
+{
+!    if consteval {
+        return (1);
+    }
+    return (2);
+}
+
+int odd(int a);
+int odd(int a)
+{
+    return (which() + a);
+}
+'''
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+says = "a variable in a condition"
+file = "odd.cpp"
+text = '''
+int odd(int a);
+int odd(int a)
+{
+!    if (int b = a - 1)
+        return (b);
+    return (0);
+}
+'''
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+says = "a loop over a class"
+file = "odd.cpp"
+text = '''
+struct list_t {
+    int items[2];
+    const int *begin(void) const { return (items); }
+    const int *end(void) const { return (items + 2); }
+};
+
+int odd(int a);
+int odd(int a)
+{
+    list_t list = {{a, a}};
+    int all = 0;
+
+!    for (int one : list.items[0] ? list : list)
+        all += one;
+    return (all);
+}
+'''
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+says = "a static variable with a condition"
+file = "odd.cpp"
+text = '''
+int odd(int a);
+int odd(int a)
+{
+!    static int kept = a > 1 ? 1 : 2;
+
+    return (kept);
+}
+'''
+
+[[odd]]
+language = "cxx"
+command = "--leaks"
+says = "new"
+file = "odd.cpp"
+text = '''
+int odd(int a);
+int odd(int a)
+{
+!    int *kept = new int(a);
+    int got = *kept;
+
+!    delete kept;
+    return (got);
+}
+'''
+
+[[odd]]
+language = "csharp"
+command = "--branches"
+says = "the call of 'OpenRead'"
+file = "Odd.cs"
+text = '''
+using System.IO;
+
+public sealed class Next
+{
+	public Next? One;
+
+	public void OpenRead()
+	{
+	}
+}
+
+public static class Odd
+{
+	public static int Get( int a )
+	{
+		Next? one = new Next();
+
+!		one?.One.OpenRead();
+		return a;
+	}
+}
+'''
+
+[[odd]]
+language = "python"
+command = "--branches"
+says = "this run reads no code"
+
+[[green]]
+language = "slang"
+command = "--leaks"
+says = "leaks: nothing in 1 files of Slang, since"
+
+[[green]]
+language = "c"
+command = "--branches"
+says = "files that only a different target compiles"
+file = "only_{other}.c"
+text = '''
+int odd(int a);
+int odd(int a)
+{
+    return (a > 1 ? 1 : 2);
+}
+'''

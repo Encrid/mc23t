@@ -1,0 +1,228 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["simplified_english", "pseudo_code", "document_links", "forbidden_text", "machine_paths"]
+words = true
+names = ["plant"]
+
+plants = [
+    ["26 words in a sentence, and 25", "so this sentence is good.", "so this sentence is good now."],
+    ["26 words in a sentence, and 25", "so this sentence is good.\n", "so this sentence is good +now.\n"],
+    ["26 words in a sentence, and 25", "has as many words as it can have.", "has as many words as it can ever have.", 10],
+    ["21 words in a sentence, and 20", "the page of the plant.", "the page of the plant now."],
+    ["26 words in a sentence, and 25", "has a lower limit.", "has a much lower limit."],
+    ["26 words in a sentence, and 25", "has a limit of its own.", "has a lower limit of its own."],
+    ["26 words in a sentence, and 25", "never come together in 1 sentence.", "never come together here in 1 sentence."],
+    ["7 sentences in a paragraph, and 6", "It is 6.\n", "It is 6. It is 7.\n", 5],
+    ["the tag 'none' is not one of", "```text\n", "```none\n"],
+    ["the tag '' is not one of", "```text\n", "```\n"],
+    ["the profile refuses comments", "   RETURN at\n", "   RETURN at // it\n"],
+    ["the profile refuses comments", "   RETURN at\n", "   RETURN at // := it\n"],
+    ["the profile refuses :=", "total <- at\n", "total := at\n"],
+    ["the profile refuses input and output", "CONSTANT LOWEST = -3\n", "CONSTANT LOWEST = -3\n@INPUT text\n"],
+    ["the profile refuses input and output", "CONSTANT LOWEST = -3\n", "CONSTANT LOWEST = -3\n@OUTPUT text\n"],
+    ["the profile refuses file handling", "CONSTANT LOWEST = -3\n", "CONSTANT LOWEST = -3\n@OPENFILE text\n"],
+    ["the profile refuses classes and objects", "CONSTANT LOWEST = -3\n", "CONSTANT LOWEST = -3\n@CLASS plant\n"],
+    ["indented by 4, and its level needs 3", "   RETURN at\n", "    RETURN at\n"],
+    ["indented by 3, and its level needs 0", "ENDFUNCTION\n", "   ENDFUNCTION\n"],
+    ["not a line of the profile", "   RETURN at\n", "   GIVE at\n"],
+    ["not a line of the profile", "CONSTANT LOWEST = -3\n", "CONSTANT LOWEST = text\n"],
+    ["not a line of the profile", "CONSTANT LOWEST = -3\n", "CONSTANT LOWEST = -3 4\n"],
+    ["not a line of the profile", "      total <- 0\n", "      THEN <- 0\n"],
+    ["not a line of the profile", "      2 TO 4: total <- 5\n", "      2 TO 4: WHILE total\n"],
+    ["not a line of the profile", "      2 TO 4: total <- 5\n", "      2 TO 4: total <- 5 6\n"],
+    ["the keyword return is not in upper case", "   RETURN at\n", "   return at\n"],
+    ["the keyword Integer is not in upper case", "   DECLARE count: INTEGER\n", "   DECLARE count: Integer\n"],
+    ["a TYPE holds only DECLARE lines", "   DECLARE count: INTEGER\n", "   count <- 1\n"],
+    ["a clause after OTHERWISE", "      OTHERWISE: RETURN total\n", "      OTHERWISE: RETURN total\n@      5: RETURN total\n"],
+    ["ENDWHILE does not match the open block: FUNCTION", "   RETURN at\nENDFUNCTION\n", "   RETURN at\n@ENDWHILE\n"],
+    ["NEXT more does not match the open block: FOR", "   NEXT at\n", "   NEXT more\n"],
+    ["FUNCTION is not closed", "FUNCTION plant_get(at: U32) RETURNS U32\n   RETURN at\nENDFUNCTION\n", "@FUNCTION plant_get(at: U32) RETURNS U32\n   RETURN at\n"],
+    ["a character that is not ASCII", "It is 6.\n", "It is 6\u00e9.\n"],
+    ["a character that is not ASCII", "a # in a text\"\nmore", "a # in a text\u00e9\"\nmore"],
+    ["a control character, U+0007", "It is 6.\n", "It is 6\u0007.\n"],
+    ["a comment", "It is 6.\n", "It is 6.\n\n@<!-- it -->\n"],
+    ["a comment", "name = \"a # in a text\"\n", "name = \"a # in a text\" # it\n"],
+    ["a comment", "name: \"a # in a text\"\n", "name: \"a # in a text\"\n@# it\n"],
+    ["a comment", "    return 'a # in a text'\n", "    return 'a # in a text'  # it\n"],
+    ["a string statement", "def plant_code():\n", "def plant_code():\n@    'it'\n"],
+    ["a string statement", "def plant_code():\n", "def plant_code():\n@    \"\"\"it\"\"\"\n"],
+    ["'GreenOld' is retired: write 'new'", "The page is short.\n", "The page is short. It is a GreenOld.\n", 8],
+    ["'greengone' is retired", "    return 'a # in a text'\n", "    return 'greengone'\n"],
+    ["'gone' is refused by", "    is_gone(1);\n", "    gone (1);\n"],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `C{no}:/Users/x`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `d{no}:/work`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `-IC{no}:/work`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `-isystemC{no}:/work`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `C{no}:\\work`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `C{no}:\\\\work`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `C{no}:\\\\\\\\work`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `/home{no}/x`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `/Users{no}/x`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `/var{no}/folders/x`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `/mnt{no}/d/x`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `/c{no}/Users/x`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `\\\\{no}wsl$\\x`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `\\\\{no}wsl.localhost`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `\\\\{no}server\\share`.\n", 8],
+    ["a path of a machine: ", "The page is short.\n", "The page is short. It is `\\\\\\\\{no}server\\\\share`.\n", 8],
+    ["a path of a machine: ", "    return 'a # in a text'\n", "    return 'C{no}:/Users/x'\n"],
+    ["docs/{folder}/none.md is not a file of the project", "`docs/{folder}` is a folder.", "`docs/{folder}/none.md` is a file."],
+    ["docs/{folder}/page.md has no heading None", "`docs/{folder}/page.md`, *The plant page*", "`docs/{folder}/page.md`, *None*"],
+    ["none.md is not a file of the project", "`page.md`, *The plant\npage*", "`none.md`, *The plant\npage*"],
+    ["this document has no heading None", "and *The plant page*. A star", "and *None*. A star"],
+    ["this document has no heading No heading", "and *The plant page*. A star", "and *No heading*. A star"],
+    ["this document has no heading Seven marks", "*The last plant*. A star at", "*Seven marks*. A star at"],
+    ["root.md has no heading The plant page", "`root.md`, *The page of the root*", "`root.md`, *The plant page*"],
+    ["'greenold' is retired: write 'new'", "This word is old.", "This word is greenold."],
+    ["the link goes to docs/{folder}/none.md", "The page is short.\n", "The page is short. See [it](none.md).\n", 8],
+    ["it starts src/{folder}/none.py", "The page is short.\n", "The page is short. Run `python src/{folder}/none.py`.\n", 8],
+    ["project.py has no command none", "The page is short.\n", "The page is short. Run `python project.py none`.\n", 8],
+    ["src/{folder}/none.py is not a file of the project", "The newgreenold is no old word.\n", "The newgreenold is no old word.\nIt needs src/{folder}/none.py.\n"],
+]
+
+[project]
+".toolchain/config/words.toml" = '''
+[check]
+refuse = ["{root}/tests/refused.txt"]
+retired = { greenold = "new", greengone = "" }
+'''
+"tests/refused.txt" = '''
+gone
+
+none_a
+'''
+
+"root.md" = """
+# The page of the root
+"""
+"page.md" = """
+# A page that is not beside the other one
+"""
+
+[files]
+"tests/page.md" = """
+# A page of the tests
+
+This word is old. A document of the tests has no limit for a sentence, so this one can have more than 25 words, and `docs/none.md` needs no file.
+"""
+"docs/page.md" = '''
+# The plant page
+
+The plant page has 25 words in 1 sentence, and each code span counts as 1 word, for example `one. two three`, so this sentence is good.
+
+It is 1. It is 2! It is 3? It is 4.5 of 5. It is 5.
+It is 6.
+
+The page is short.
+
+This sentence of the page starts on 1 line and
+goes on in the next line, and has as many words as it can have. End.
+
+1. Open the plant page of this project, read each line of it, and then close the page of the plant.
+
+- The item of the page has 25 words in 1 sentence too, since only a step of a list with numbers has a lower limit.
+It is a paragraph of its own, since it stands at the start of the line, so this one has a limit of its own.
+
+| A cell of the plant page | Each cell of tables is a text of its own, so the words of 2 cells of a page never come together in 1 sentence. |
+| --- | --- |
+
+## A plant heading has no limit, so it can have as many words as it needs, also more than the 25 words of a sentence in the text
+
+See `docs/{folder}/page.md`, *The plant page*, and `page.md`, *The plant
+page*, and *The plant page*. A star in `*.md` or 3 * 4 * 5 starts no reference, and `docs/{folder}` is a folder.
+A name of a folder as `docs/{folder}/none`, a path of no folder of the project as `more/none.md`, and `at docs/none.md` are no files. See `root.md`, *The page of the root*, and
+*The last plant*. A star at * the start and at the end * of a text starts no reference.
+
+This text ends with a star, *The first
+
+part* of the page starts no reference.
+
+####### Seven marks
+
+###### The last plant  
+
+The address http://[::1]/home/y, the text %d:/n and D:/ are no paths.
+
+```text
+This block is no text, so its 1 sentence can have more than 25 words, and a path as `docs/{folder}/none.md` in it is only an example of 1 path.
+# No heading
+```
+
+```pseudo
+TYPE plant_t
+   DECLARE count: INTEGER
+   DECLARE rows: ARRAY[0:7] OF U32
+ENDTYPE
+CONSTANT LOWEST = -3
+text <- "one // two"
+count <- plant.rows[at] + get_count() DIV 2
+PROCEDURE plant_run(BYREF total: U32, BYVAL more: U32)
+   IF total > 3 AND NOT is_open THEN
+      total <- 0
+   ELSE
+      CALL plant_stop(total)
+   ENDIF
+   CASE OF total
+      1: CALL plant_stop(total)
+      2 TO 4: total <- 5
+      OTHERWISE: RETURN total
+   ENDCASE
+   FOR at <- 0 TO 7 STEP 2
+      total <- at
+   NEXT at
+   WHILE total < 3
+      total <- total + 1
+   ENDWHILE
+   REPEAT
+      total <- total - 1
+   UNTIL total = 0
+ENDPROCEDURE
+FUNCTION plant_get(at: U32) RETURNS U32
+   RETURN at
+ENDFUNCTION
+```
+'''
+"plant_set.toml" = '''
+name = "a # in a text"
+more = "a \" and a # in it"
+long = """
+a # in 3 quotes
+"""
+'''
+"plant_flow.yml" = '''
+name: "a # in a text"
+'''
+"plant_code.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant_code gives the number of a plant. The newgreenold is no old word.
+"""
+
+
+def plant_code():
+    return 'a # in a text'
+'''
+"plant_call.c" = '''
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+plant_call calls what a plant can call.
+
+===============================================================================
+*/
+
+void plant_call(void)
+{
+    gone_later(1);
+    is_gone(1);
+}
+'''

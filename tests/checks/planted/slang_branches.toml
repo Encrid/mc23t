@@ -1,0 +1,1812 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["code_in_trees", "shader_branches", "dropped_results"]
+names = ["good", "more", "light", "lamp", "other", "shared", "tool", "plus", "check", "wide"]
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+"""
+
+[[plants]]
+name = "a dead branch"
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifdef NEVER
+float wrong(void)
+{
+    return "text";
+}
+#endif
+"""],
+]
+faults = [["X2", "more.slang", 3]]
+
+[[plants]]
+name = "a dead branch in the file of the entry point"
+changes = [
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#if 0
+float wrong(void)
+{
+    return "text";
+}
+#endif
+"""],
+]
+faults = [["X2", "good.slang", 5]]
+
+[[plants]]
+name = "a dead #else"
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifndef NEVER
+float right(void)
+{
+    return 1.0;
+}
+#else
+float wrong(void)
+{
+    return "text";
+}
+#endif
+"""],
+]
+faults = [["X2", "more.slang", 8]]
+
+[[plants]]
+name = "a dead #elif"
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifndef NEVER
+float right(void)
+{
+    return 1.0;
+}
+#elif 1
+float wrong(void)
+{
+    return "text";
+}
+#endif
+"""],
+]
+faults = [["X2", "more.slang", 8]]
+
+[[plants]]
+name = "a branch of 1 variant"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+defines = ["WIDE=0"]
+variants = [{ name = "good_wide_NN", defines = ["WIDE=1"] }]
+"""
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#if WIDE
+float right(void)
+{
+    return 1.0;
+}
+#endif
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a branch of the plain artifact only"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+defines = ["WIDE=0"]
+variants = [{ name = "good_wide_NN", defines = ["WIDE=1"] }]
+"""
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#if !WIDE
+float right(void)
+{
+    return 1.0;
+}
+#endif
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a branch that a variant cannot take"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+defines = ["WIDE=0"]
+variants = [{ name = "good_wide_NN", defines = ["WIDE=1"] }]
+"""
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#if WIDE == 2
+float wrong(void)
+{
+    return "text";
+}
+#endif
+"""],
+]
+faults = [["X2", "more.slang", 3]]
+
+[[plants]]
+name = "a branch for the macro of another artifact"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+defines = ["LOWEST"]
+
+[[artifact]]
+name = "other_NN"
+kind = "program"
+sources = ["src/{folder}/other.slang"]
+"""
+changes = [
+    ["other.slang", "", """
+module other;
+
+import more;
+
+#ifdef LOWEST
+float wrong(void)
+{
+    return "text";
+}
+#endif
+
+[[vk::binding(0, 0)]]
+RWStructuredBuffer<float> values;
+
+[shader("compute")]
+[numthreads(8, 1, 1)]
+void run_other(uint3 id: SV_DispatchThreadID)
+{
+    values[id.x] = get_more(values[id.x]);
+}
+"""],
+]
+faults = [["X2", "other.slang", 5]]
+
+[[plants]]
+name = "a dead branch in a live one"
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifndef NEVER
+float right(void)
+{
+    return 1.0;
+}
+    #ifdef NEVER
+float wrong(void)
+{
+    return "text";
+}
+    #endif
+#endif
+"""],
+]
+faults = [["X2", "more.slang", 8]]
+
+[[plants]]
+name = "a true condition in a dead branch"
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifdef NEVER
+    #ifndef NEVER
+float wrong(void)
+{
+    return "text";
+}
+    #endif
+#endif
+"""],
+]
+faults = [["X2", "more.slang", 4]]
+
+[[plants]]
+name = "a dead branch behind a comment of 2 lines"
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifdef NEVER /* a
+    b */
+float wrong(void)
+{
+    return "text";
+}
+#endif
+"""],
+]
+faults = [["X2", "more.slang", 3]]
+
+[[plants]]
+name = "a live branch behind a comment of 2 lines"
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifndef NEVER /* a
+    b */ float right(void)
+{
+    return 1.0;
+}
+#endif
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a condition of 2 lines"
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#if defined(NEVER) \\
+    || defined(NOT_EVER)
+float wrong(void)
+{
+    return "text";
+}
+#endif
+"""],
+]
+faults = [["X2", "more.slang", 3]]
+
+[[plants]]
+name = "a branch with only #error"
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifdef NEVER
+    #error "never"
+#endif
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a dead branch with only a macro"
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifdef NEVER
+    #define LIMIT 1
+#endif
+"""],
+]
+faults = [["X2", "more.slang", 3]]
+
+[[plants]]
+name = "a live branch with only a macro"
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifndef NEVER
+    #define LIMIT 1
+#endif
+"""],
+]
+faults = []
+
+[[plants]]
+name = "an import in a dead branch"
+changes = [
+    ["light.slang", "", """
+module light;
+
+public float get_light(void)
+{
+    return 1.0;
+}
+"""],
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifdef NEVER
+import light;
+#endif
+"""],
+]
+faults = [["X2", "light.slang", 1], ["X2", "more.slang", 3]]
+
+[[plants]]
+name = "an import in a live branch"
+changes = [
+    ["light.slang", "", """
+module light;
+
+public float get_light(void)
+{
+    return 1.0;
+}
+"""],
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifndef NEVER
+import light;
+#endif
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a module that nobody imports"
+changes = [
+    ["light.slang", "", """
+module light;
+
+public float get_light(void)
+{
+    return 1.0;
+}
+"""],
+]
+faults = [["X2", "light.slang", 1]]
+
+[[plants]]
+name = "2 modules that only import each other"
+changes = [
+    ["light.slang", "", """
+module light;
+
+import lamp;
+"""],
+    ["lamp.slang", "", """
+module lamp;
+
+import light;
+"""],
+]
+faults = [["X2", "light.slang", 1], ["X2", "lamp.slang", 1]]
+
+[[plants]]
+name = "a dead branch in a part of a module"
+changes = [
+    ["light.slang", "", """
+implementing more;
+
+#ifdef NEVER
+float wrong(void)
+{
+    return "text";
+}
+#endif
+"""],
+    ["more.slang", "module more;\n", """
+module more;
+
+__include light;
+"""],
+]
+faults = [["X2", "light.slang", 3]]
+
+[[plants]]
+name = "a dead branch in an included file"
+changes = [
+    ["light.slang", "", """
+#ifdef NEVER
+float wrong(void)
+{
+    return "text";
+}
+#endif
+"""],
+    ["more.slang", "module more;\n", """
+module more;
+
+#include "light.slang"
+"""],
+]
+faults = [["X2", "light.slang", 1]]
+
+[[plants]]
+name = "a macro that an included file sets"
+changes = [
+    ["light.slang", "", """
+#define WIDE 1
+"""],
+    ["more.slang", "module more;\n", """
+module more;
+
+#include "light.slang"
+
+#if WIDE
+float right(void)
+{
+    return 1.0;
+}
+#endif
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a branch of a variant for 1 other target"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+variants = [{ name = "good_arm_NN", defines = ["ARM"], target = "aarch64-linux-gnu" }]
+"""
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifdef ARM
+float right(void)
+{
+    return 1.0;
+}
+#endif
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a branch of a debug build"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+flags = ["{level}"]
+"""
+changes = [
+    ["more.slang", "module more;\n", """
+module more;
+
+#ifdef SLOW
+float right(void)
+{
+    return 1.0;
+}
+#endif
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a shader of the tests that nobody compiles"
+changes = [
+    ["tests/light.slang", "", """
+module light;
+
+public float get_light(void)
+{
+    return 1.0;
+}
+"""],
+]
+faults = [["X2", "tests/light.slang", 1]]
+
+[[plants]]
+name = "a dead branch in a shader of the tests"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "check_NN"
+kind = "program"
+sources = ["tests/{folder}/check.slang"]
+test = true
+"""
+changes = [
+    ["tests/check.slang", "", """
+module check;
+
+#ifdef NEVER
+float wrong(void)
+{
+    return "text";
+}
+#endif
+
+[[vk::binding(0, 0)]]
+RWStructuredBuffer<float> values;
+
+[shader("compute")]
+[numthreads(8, 1, 1)]
+void run_check(uint3 id: SV_DispatchThreadID)
+{
+    values[id.x] = 1.0;
+}
+"""],
+]
+faults = [["X2", "tests/check.slang", 3]]
+
+[[plants]]
+name = "a shared header with a branch for C and one for Slang"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a shared header that C++ reads too"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+
+[[artifact]]
+name = "plus_NN"
+kind = "program"
+sources = ["src/{folder}/plus.cpp"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["plus.cpp", "", """
+#include "shared.h"
+
+int main()
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a header that only C++ and Slang share"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "plus_NN"
+kind = "program"
+sources = ["src/{folder}/plus.cpp"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["plus.cpp", "", """
+#include "shared.h"
+
+int main()
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a shared header with a branch that no language takes"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+#ifdef NEVER
+typedef float never_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = [["X2", "shared.h", 10]]
+
+[[plants]]
+name = "a header of 3 languages with a branch that none takes"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+
+[[artifact]]
+name = "plus_NN"
+kind = "program"
+sources = ["src/{folder}/plus.cpp"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+#ifdef NEVER
+typedef float never_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["plus.cpp", "", """
+#include "shared.h"
+
+int main()
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = [["X2", "shared.h", 10]]
+
+[[plants]]
+name = "a branch for Slang in a header that no shader includes"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+]
+faults = [["X2", "shared.h", 4]]
+
+[[plants]]
+name = "a branch for C++ in a shared header"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+
+[[artifact]]
+name = "plus_NN"
+kind = "program"
+sources = ["src/{folder}/plus.cpp"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+#ifdef __cplusplus
+typedef double wide_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["plus.cpp", "", """
+#include "shared.h"
+
+int main()
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a dead branch inside the one of Slang"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+#ifdef __SLANG__
+typedef int one_t;
+#ifdef NEVER
+typedef int two_t;
+#endif
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = [["X2", "shared.h", 12]]
+
+[[plants]]
+name = "a branch for a macro of a shader in a shared header"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+defines = ["WIDE"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+#ifdef WIDE
+typedef int wide_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a header that needs another one only in Slang"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["other.h", "", """
+#ifndef OTHER_H
+#define OTHER_H
+
+#ifdef __SLANG__
+struct pair {
+    limit_t left;
+};
+#else
+struct pair {
+    unsigned left;
+};
+#endif
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "other.h"
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+#include "other.h"
+"""],
+]
+faults = [["H1", "other.h", 1], ["undefined", "other.h", 6]]
+
+[[plants]]
+name = "a header that needs another one only in C"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["other.h", "", """
+#ifndef OTHER_H
+#define OTHER_H
+
+#ifdef __SLANG__
+struct pair {
+    uint left;
+};
+#else
+struct pair {
+    limit_t left;
+};
+#endif
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+#include "other.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+#include "other.h"
+"""],
+]
+faults = [["H1", "other.h", 1]]
+
+[[plants]]
+name = "a type of C in a header that no shader includes"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+struct row {
+    unsigned char small;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a header that includes a shared one"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["other.h", "", """
+#ifndef OTHER_H
+#define OTHER_H
+
+#include "shared.h"
+
+struct pair {
+    limit_t left;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "other.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "other.h"
+"""],
+]
+faults = []
+
+[[plants]]
+name = "2 headers with the same names, each for its own shader"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+
+[[artifact]]
+name = "other_NN"
+kind = "program"
+sources = ["src/{folder}/other.slang"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["other.h", "", """
+#ifndef OTHER_H
+#define OTHER_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+    ["other.slang", "", """
+module other;
+
+import more;
+
+#include "other.h"
+
+[[vk::binding(0, 0)]]
+RWStructuredBuffer<float> values;
+
+[shader("compute")]
+[numthreads(8, 1, 1)]
+void run_other(uint3 id: SV_DispatchThreadID)
+{
+    values[id.x] = get_more(values[id.x]);
+}
+"""],
+]
+faults = []
+
+[[plants]]
+name = "2 headers, and 1 has a wrong type in Slang"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["other.h", "", """
+#ifndef OTHER_H
+#define OTHER_H
+
+#ifdef __SLANG__
+typedef uinty limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct column {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+#include "other.h"
+"""],
+]
+faults = [["H1", "other.h", 1], ["undefined", "other.h", 5]]
+
+[[plants]]
+name = "a header that only a shader includes"
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a header with code for Slang only"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#endif
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a dead branch in a header with code for Slang only"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#endif
+#ifdef NEVER
+typedef uint never_t;
+#endif
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = [["X2", "shared.h", 7]]
+
+[[plants]]
+name = "a dropped result in a branch that a shader and only a test in C take"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+defines = ["WIDE"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+
+[[artifact]]
+name = "wide_NN"
+kind = "program"
+sources = ["tests/{folder}/wide.c"]
+include = ["src/{folder}"]
+defines = ["WIDE"]
+test = true
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+#ifdef WIDE
+static inline int one_of(int a)
+{
+    return a;
+}
+
+static inline void go(int a)
+{
+    one_of(a);
+}
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+    ["tests/wide.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    go(1);
+    return 0;
+}
+"""],
+]
+faults = [["F7", "shared.h", 18]]
+
+[[plants]]
+name = "a dropped result in a branch that only a shader takes"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+defines = ["WIDE"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+#ifdef WIDE
+static inline int one_of(int a)
+{
+    return a;
+}
+
+static inline void go(int a)
+{
+    one_of(a);
+}
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+]
+faults = []
+
+[[plants]]
+name = "a dropped result in a branch that only a test in C takes"
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/good.slang"]
+
+[[artifact]]
+name = "tool_NN"
+kind = "program"
+sources = ["src/{folder}/tool.c"]
+
+[[artifact]]
+name = "wide_NN"
+kind = "program"
+sources = ["tests/{folder}/wide.c"]
+include = ["src/{folder}"]
+defines = ["WIDE"]
+test = true
+"""
+changes = [
+    ["shared.h", "", """
+#ifndef SHARED_H
+#define SHARED_H
+
+#ifdef __SLANG__
+typedef uint limit_t;
+#else
+typedef unsigned limit_t;
+#endif
+
+#ifdef WIDE
+static inline int one_of(int a)
+{
+    return a;
+}
+
+static inline void go(int a)
+{
+    one_of(a);
+}
+#endif
+
+struct row {
+    limit_t limit;
+    float weight;
+};
+
+#endif
+"""],
+    ["tool.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    return (0);
+}
+"""],
+    ["good.slang", "module good;\n\nimport more;\n", """
+module good;
+
+import more;
+
+#include "shared.h"
+"""],
+    ["tests/wide.c", "", """
+#include "shared.h"
+
+int main(void)
+{
+    go(1);
+    return 0;
+}
+"""],
+]
+faults = [["F7", "shared.h", 18]]
+
+[project]
+".toolchain/config/level.toml" = """
+[variables]
+level = "-DQUICK"
+
+[debug]
+level = "-DSLOW"
+"""
+
+[files]
+"good.slang" = """
+module good;
+
+import more;
+
+[[vk::binding(0, 0)]]
+RWStructuredBuffer<float> values;
+
+[shader("compute")]
+[numthreads(8, 1, 1)]
+void run_good(uint3 id: SV_DispatchThreadID)
+{
+    values[id.x] = get_more(values[id.x]);
+}
+"""
+"more.slang" = """
+module more;
+
+public float get_more(float value)
+{
+    return (value * 2.0);
+}
+"""

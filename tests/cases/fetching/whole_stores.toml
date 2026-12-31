@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "a changed setting of fetch gives the files that it names, and no change gives none"
+run = ["{python}", "tests/projects/rule.py", "fetching/whole_stores", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "fetching/whole_stores", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

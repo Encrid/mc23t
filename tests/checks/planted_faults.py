@@ -1,0 +1,255 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""planted_faults: a fault against a rule of the guides is found, at its line, in
+each language that has the rule.
+
+Each file of `planted` has some good files of 1 language or more, and a row for
+each fault. The rule makes a copy of the good files for each row, plants the
+fault, and gives new names to the copy. A last copy has no fault. The checks
+must then name each fault, and nothing in the last copy. A new fault needs only
+a row.
+
+names   The words of the good files that get a drawn word in each copy.
+project Files that the whole project has 1 time.
+row     Its fault comes exactly 1 time at its line. If the text breaks 2 parts of 1
+        rule, the row states how often: `P4 2`. Else 1 of them can go, and the
+        other one hides that.
+words   A check with no short names for its rules: a row then states words of the
+        text of its fault.
+{no}    Goes away in the copy. Else a planted path of a machine would be a fault
+        of this repository.
+places  Where a row puts its text: a text of a good file, and what comes in its
+        place. A row can also name the text itself.
+changes Where a row is a table: each change with its file, its old text and its
+        new one. An empty old text makes a file. `faults` of such a row are all
+        that the checks tell of its copy, each 1 time, and none for good code.
+artifact
+        The settings that each copy has for itself. {folder} is its folder in
+        `src`, and a file of `tests` stands in the same folder there.
+ENDS    A check that stops says nothing of the rows that it did not reach, and
+        the other checks of its table hide that. So each one must end first.
+MARK    Starts the line where the check must show the fault. With no mark, it is
+        the first line that differs. A row about a whole file states its line.
+"""
+import dataclasses
+import re
+import tomllib
+from pathlib import Path
+
+from projects.claims import claim
+from projects.languages import LANGUAGES
+from projects.small_projects import Project
+
+FOUND, OFTEN = '%s of %s is found', '%s of %s is found as often as it is there'
+ENDS = 'each check of %s ends by itself'
+ROW = 'the row %s of %s gives its faults'
+GOOD = 'good code of %s gives no fault'
+FAULTS = {
+    'C: a line that is 1 column too long is no fault': (
+        'checks/c/line_layout.py', "> src.limits['columns']:", "> src.limits['columns'] + 1:", FOUND % ('F3', 'c')),
+    'C: each fault is shown 1 line too late': (
+        'checks/c/style.py', "'%s:%d: %s %s' % fault[:4] for",
+        "'%s:1%d: %s %s' % fault[:4] for", FOUND % ('F3', 'c')),
+    'Slang: a pointer beside the type is no fault': (
+        'checks/slang/slang_style.py', "self.say('V3', n, 'the pointer symbol belongs on the name')", 'pass',
+        FOUND % ('V3', 'slang')),
+    'C#: a list that gives a new list takes no memory': (
+        'syntax/csharp/check/Blocks.cs', '|| HasItems( one.ReturnType )', '', FOUND % ('data', 'csharp')),
+    'C++: a cast in the form of C is no fault': (
+        'checks/cxx/uses_in_code.py', 'if m.group(1) not in facts.demanded:', 'if False:', FOUND % ('A6', 'cxx')),
+    'Python: an import that nothing uses is no fault': (
+        'checks/python/python_style.py', 'found += [] if name in used else', 'found += [] if name else',
+        FOUND % ('P4', 'python')),
+    'C++: a struct with the word final is a list of values': (
+        'checks/cxx/uses_in_code.py', "('final', 'override', 'const')", '()', OFTEN % ('V2', 'cxx')),
+    'C: a loop can ask for each place if it is in use': (
+        'checks/c/data_loops.py', '            if first:', '            if False:', FOUND % ('asks if a place is in use', 'c_trees')),
+    'a header can name what the code does not have': (
+        'checks/documents/file_headers.py', "' % one) for n, names in named_rows(lines)", "' % one) for n, names in ()",
+        FOUND % ('the header names plant_none, and the code does not have it', 'headers')),
+    'C: the third argument of main reads nothing': (
+        'syntax/c/text_rules.py', "|' + MAIN, re.M)", "|' + '(?!)', re.M)",
+        FOUND % ('a test reads the environment int main(int count, char **words, char **envp', 'headers')),
+    'a check stops with an error of Python after it told its faults': (
+        'core/report.py', "        print('faults: %d' % len(faults))", '        raise ValueError(faults)',
+        ENDS % 'headers'),
+    'a check stops in its own words after it told its faults': (
+        'core/report.py', "        print('faults: %d' % len(faults))", "        die('it cannot go on')",
+        ENDS % 'headers'),
+    'bits: a constant of others has no value': (
+        'syntax/c/syntax_tree.py', "        return enums_in(node, scope)", "        return []", GOOD % 'bit_operators'),
+    'bits: the number after an operator is not read': (
+        'syntax/c/bit_operators.py', "return [first] + [self.has_sign(part) for part in parts[1:]]",
+        "return [first] + [False for part in parts[1:]]",
+        FOUND % ("a number with a sign stands after '<<='", 'bit_operators')),
+    'bits: a small number can grow': (
+        'syntax/c/bit_operators.py', "GROWS = ('<<', '<<=', '~')", "GROWS = ()",
+        FOUND % ("a number with a sign stands before '<<'", 'bit_operators')),
+    'bits: a cast does not cut its number': (
+        'syntax/c/bit_operators.py', "cut = (value - low) % (1 << bits) + low", "cut = value",
+        FOUND % ("a number with a sign stands after '|'", 'bit_operators')),
+    'bits: a number that does not fit has a value': (
+        'syntax/c/bit_operators.py', "cut if wraps or low == 0 or cut == value else None", "cut",
+        ROW % ('a header that the build of others forces', 'bit_operators')),
+    'bits: a long has too many bits': (
+        'syntax/c/bit_operators.py', "long=64 if WIDE_LONG.match(tree['triple']) else 32", "long=128",
+        FOUND % ("a number with a sign stands before '<<'", 'bit_operators')),
+    'bits: a division rounds down': (
+        'syntax/c/bit_operators.py', "abs(left) // abs(right) * (1 if (left < 0) == (right < 0) else -1)",
+        "left // right", GOOD % 'bit_operators'),
+    'bits: a header that a build forces has no enumerations': (
+        'syntax/c/syntax_tree.py', "hidden_enums(command, root, folder) + hits['inner']", "hits['inner']",
+        ROW % ('a header that the build of others forces', 'bit_operators')),
+    'bits: a macro of others that names our number is our code': (
+        'syntax/c/bit_operators.py', "(len(parts) == 1 or len(set(uses)) == len(uses))", "uses",
+        GOOD % 'bit_operators'),
+    'bits: a number is an int, as the language makes it': (
+        'syntax/c/bit_operators.py', "        while node['kind'] in SAME and children(node):", "        while False:",
+        GOOD % 'bit_operators'),
+    'C++: each cast is a fault': (
+        'checks/cxx/uses_in_code.py', ' and OF_TYPE.match(src.names, m.end())', ' and False', GOOD % 'cxx')}
+TABLES = {path.stem: tomllib.loads(path.read_text(encoding='utf-8'))
+          for path in sorted((Path(__file__).parent / 'planted').glob('*.toml'))}
+MARK = re.compile(r'^@', re.M)
+FAULT = re.compile(r'((?:src|tests)/\S+?):(\d+): (\w+) ', re.M)
+ARTIFACTS = '.toolchain/config/artifacts.toml'
+SAID = re.compile(r'((?:src|tests|docs)/\S+?):(\d+): (.+)')
+TIMES = re.compile(r'(\w+) (\d+)')
+LETTERS = 'bdfgklmnprstvz', 'aeiou'
+
+
+@dataclasses.dataclass(frozen=True)
+class Copy:
+    folder: str
+    row: object
+    texts: dict
+    settings: str
+    faults: list
+
+
+def short_word(draw):
+    while True:
+        word = ''.join(draw.pick(LETTERS[at % 2]) for at in range(5))
+        if word not in draw.words:
+            draw.words.add(word)
+            return word
+
+
+def renamed(text, words):
+    for old, new in words.items():
+        for form in (str.lower, str.upper, str.title):
+            text = re.sub(r'(?<![A-Za-z])%s(?![a-z])' % form(old), form(new), text)
+    return text
+
+
+def planted(table, row):
+    _, place, text, *line = row
+    old, form = table.get('places', {}).get(place, (place, '{}'))
+    name = next((name for name, good in table['files'].items() if old in good), None)
+    claim(name, 'a good file has the text of each row: none has the text of the row %s' % row)
+    good = table['files'][name]
+    new = good.replace(old, form.replace('{}', text), 1)
+    marks = [new.count('\n', 0, mark.start()) + 1 for mark in MARK.finditer(new)]
+    new = MARK.sub('', new)
+    same = next((at for at, pair in enumerate(zip(good.splitlines(), new.splitlines()), 1) if pair[0] != pair[1]), 0)
+    return name, new, (line or marks or [same])[0]
+
+
+def changed(table, row):
+    texts = dict(table['files'])
+    for name, old, new in row['changes']:
+        claim(texts.get(name, '').count(old) == 1 if old else name not in texts,
+              'each change of a row fits: the row %s has a change that does not fit: %s %s' % (row['name'], name, old))
+        texts[name] = texts[name].replace(old, new) if old else new
+    return texts, [tuple(fault) for fault in row['faults']]
+
+
+def rule_of(row):
+    often = TIMES.fullmatch(row[0])
+    return (often.group(1), int(often.group(2))) if often else (row[0].replace(': ', ' '), 1)
+
+
+def claims_of(name, table):
+    found = []
+    for row in table['plants']:
+        found += [ROW % (row['name'], name)] if isinstance(row, dict) else [
+            form % (rule_of(row)[0], name) for form in (FOUND, OFTEN)]
+    return dict.fromkeys([*found, GOOD % name, ENDS % name, 'a check of %s finds something' % name])
+
+
+CLAIMS = (*(one for name, table in TABLES.items() for one in claims_of(name, table)),
+          'each language has its table', 'a good file has the text of each row', 'each change of a row fits')
+
+
+def texts_of(table, row):
+    if isinstance(row, dict):
+        return changed(table, row)
+    if not row:
+        return table['files'], []
+    (name, new, line), often = planted(table, row), TIMES.fullmatch(row[0])
+    return {**table['files'], name: new}, [(often.group(1) if often else row[0], name, line)]
+
+
+def path_of(name, folder, words):
+    top = next((top for top in ('tests', 'docs') if name.startswith(top + '/')), 'src')
+    return '%s/%s/%s' % (top, folder, renamed(name.removeprefix(top + '/'), words))
+
+
+def copy_of(draw, table, at, row):
+    texts, faults = texts_of(table, row)
+    words, folder = {name: short_word(draw) for name in table['names']}, short_word(draw)
+
+    def filled(text):
+        return renamed(text.replace('NN', str(at)), words).replace('{folder}', folder).replace('{no}', '')
+    settings = row.get('artifact') if isinstance(row, dict) else None
+    return Copy(folder, row, {path_of(name, folder, words): filled(text) for name, text in texts.items()},
+                filled(settings or table.get('artifact', '')),
+                sorted((path_of(name, folder, words), line, filled(rule)) for rule, name, line in faults))
+
+
+def texts_of_all(table, copies):
+    texts = {**table.get('project', {}), **{path: text for copy in copies for path, text in copy.texts.items()}}
+    settings = ''.join(copy.settings for copy in copies)
+    return {**texts, ARTIFACTS: texts.get(ARTIFACTS, '') + settings} if settings else texts
+
+
+def found_in(table, copies, said):
+    if not table.get('words'):
+        return [(path, int(line), rule) for path, line, rule in FAULT.findall(said)]
+    words = {(path, line): rule for copy in copies for path, line, rule in copy.faults}
+    found = [(path, int(line), text) for path, line, text in SAID.findall(said)]
+    return [(path, line, words[path, line] if words.get((path, line), '\n') in text else text)
+            for path, line, text in found]
+
+
+def wrong(name, copy, found):
+    mine = sorted(one for one in found if one[0].split('/')[1] == copy.folder)
+    if isinstance(copy.row, dict):
+        return [] if mine == copy.faults else ['%s: %s, and not %s' % (
+            ROW % (copy.row['name'], name), mine, copy.faults)]
+    if not copy.row:
+        return ['%s: %s:%d %s' % (GOOD % name, *one) for one in mine]
+    count, (rule, often) = mine.count(copy.faults[0]), rule_of(copy.row)
+    if count == often:
+        return []
+    return ['%s: %d times: %s' % ((OFTEN if count else FOUND) % (rule, name), count, (
+        copy.row, copy.faults[0], [one[1:] for one in mine if one[0] == copy.faults[0][0]]))]
+
+
+def holds(draw, world):
+    answers = ['each language has its table: not %s' % language for language in sorted({*LANGUAGES} - {*TABLES})]
+    every = []
+    for name, table in TABLES.items():
+        if world.aimed and world.aimed not in claims_of(name, table):
+            continue
+        inner = draw.inner(name)
+        copies = [copy_of(inner, table, at, row) for at, row in enumerate([*inner.order(table['plants']), None])]
+        root = world.folder(name, Project('planted', (), tuple(texts_of_all(table, copies).items())))
+        said = [world.checked(root, check, ends=ENDS % name).text for check in table['checks']]
+        found = found_in(table, copies, '\n'.join(said))
+        answers += [fault for copy in copies for fault in wrong(name, copy, found)]
+        answers += [] if found else ['a check of %s finds something: %s' % (name, '\n'.join(said)[-2000:])]
+        every += sorted(found)
+    claim(not answers, *answers)
+    return repr(every)

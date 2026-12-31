@@ -1,6 +1,7 @@
-# Project Name
+# my_toolchain
 
-One line that tells what the project does.
+Builds, tests and checks a project with 1 command each, and with nothing to install but Python and git.
+It knows C, C++, C#, Slang and Python, on Windows and Linux.
 
 ## Security
 
@@ -9,41 +10,69 @@ Do not write a vulnerability in a public issue.
 
 ## Install
 
-Python 3.11.4 or a later version.
+Python 3.11.4 or a later version, and git. A project needs no other thing: it names 1 commit of my_toolchain, and its `project.py` gets it.
+
+A new project comes from a clone of my_toolchain:
+
+```sh
+python project.py new <folder> --repository <address> --holder <name> --license <license> --language <language>
+```
 
 ## Usage
 
-| Command | Result |
+```sh
+python project.py fetch
+python project.py build
+python project.py test
+python project.py check
+python project.py pack
+```
+
+| Page | Content |
 | --- | --- |
-| `python project.py fetch` | Downloads what the build needs. |
-| `python project.py build` | Builds the project. |
-| `python project.py pack` | Packs the build for a release. |
-| `python project.py test` | Runs the tests. |
-| `python project.py test --break` | Runs the tests with their claims made false. Each test must fail. |
-| `python project.py test --branches` | Runs the tests on a build with probes. Each branch of the code must run. |
-| `python project.py test --leaks` | Runs the tests on a build with counts. Each test must give back what the code takes. |
-| `python project.py check` | Checks the project. |
-| `python project.py clean` | Removes what the build made. Keeps what `fetch` downloaded. |
-| `python project.py distclean` | Removes the folder `build`, also what `fetch` downloaded. |
+| `docs/toolchain.md` | The commands, the options and what the tools do. |
+| `docs/languages.md` | The languages and the targets, and what each one has. |
+| `docs/settings.md` | What a project states. |
+| `docs/cases.md` | How to write a case of the tests. |
+
+A project never changes my_toolchain, and holds no copy of a tool: `docs/settings.md`.
+
+A tool only prints, and never sends anything. `fetch` reads the network.
+
+## Guidelines
+
+The rules that the projects share: how to decide, how to write the code and the documents, how to test, and how to contribute.
+
+| Page | Content |
+| --- | --- |
+| `src/guidelines/needs.md` | The needs that each decision meets. |
+| `src/guidelines/decisions.md` | The steps of a decision. |
+| `src/guidelines/documentation_style.md` | How to write the documents, and the header of a file. |
+| `src/guidelines/tests.md` | How to test. |
+| `src/guidelines/commits.md` | How to write a commit. |
+| `src/guidelines/pull_request.md` | How to write a pull request. |
+| `src/guidelines/code.md` | The rules for code in each language. |
+| `src/guidelines/coding_style.md` | The rules that C and C++ share. |
+| `src/guidelines/coding_style_c.md` | The rules that only C has. |
+| `src/guidelines/coding_style_cxx.md` | The rules that only C++ has. |
+| `src/guidelines/coding_style_csharp.md` | How to write C#. |
+| `src/guidelines/coding_style_slang.md` | The form that the shared rules have in Slang. |
+
+A project follows these pages on the branch `main`. It links them, and does not copy them. Its readme names the pages that apply to it.
+It writes only what is its own: its needs, its targets, its layers and its limits.
+No page of a project changes a rule of a page here. If a rule is wrong, it changes here, for each project.
+
+A page tells the rule. The documents of the tools tell the command, the setting and the message.
 
 ## Contributing
 
 Report a bug or ask for a change in an issue: https://github.com/Encrid/mc23t/issues.
+Before the first pull request, sign `cla.md`: `docs/agreement.md`.
 
-| Document | Content |
-| --- | --- |
-| `docs/contributing/needs.md` | The needs that each decision meets. |
-| `docs/contributing/decisions.md` | The steps of a decision. |
-| `docs/contributing/coding_style.md` | How to write the C code. |
-| `docs/contributing/coding_style_python.md` | How to write the Python code of the tools. |
-| `docs/contributing/coding_style_cxx.md` | How to write the code of C++. This guide is a work in progress, and no tool checks it. |
-| `docs/contributing/documentation_style.md` | How to write the documents. |
-| `docs/contributing/tests.md` | How to write the tests. |
-| `docs/contributing/commits.md` | How to write a commit. |
-| `docs/contributing/pull_request.md` | How to write a pull request. |
-| `docs/contributing/agreement.md` | The agreement `cla.md`, which each contributor signs. |
+Your change follows the pages of *Guidelines*, and the tools here check them.
+
+A change of a rule and of its check is 1 commit.
 
 ## License
 
-The GNU Affero General Public License, version 3 only. The file `LICENSES/AGPL-3.0-only.txt` holds the text.
-Each source of third-party code has its notice in `third_party/<source>/license`.
+The GNU Affero General Public License, version 3 only. The file `license` holds the text.

@@ -3,17 +3,18 @@ name: pull_request
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: pull_request-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   description:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     defaults:
       run:
@@ -26,4 +27,4 @@ jobs:
         with:
           python-version: '3.13'
       - name: Title and description
-        run: python .toolchain/tools/commits.py --event "$GITHUB_EVENT_PATH"
+        run: python project.py commit_messages --event "$GITHUB_EVENT_PATH"

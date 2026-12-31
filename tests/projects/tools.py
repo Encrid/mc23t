@@ -1,0 +1,133 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""tools runs the commands of my_toolchain as a person does, each in a process
+of its own.
+
+A fault is 1 change of the text of a tool. It goes into a copy of all tools, so
+the whole tool runs with it. The guard keeps such a copy in the folder of its
+case.
+
+Tools    The tools of this repository, or a copy of them.
+changed  Changes 1 text of a copy. The tools of the repository never change.
+         Python takes a compiled file for the source with the same size and the
+         same second. 2 faults can have both, so the time comes from the text.
+by_itself
+         A check that stops with an error can have told some faults before, and
+         its status is 1 too. So the status 1 needs the count of the faults,
+         which a check prints last. An error of Python is never an end.
+stopped  Ends the rule with 2, since a rule with no tools proves nothing.
+with_store
+         One of the STORES of the rule, in place of the usual store.
+told     The whole text of each command that ended, with its status and its
+         time. A claim shows only a part of a text.
+end      Reads a command to its end. After `most` seconds it stops the command, and
+         the status is then None.
+start    Starts a command and gives the process. The rule can stop it, start it
+         in another place, or give it more variables of the environment.
+SHARED   The folders of the store that no command here changes. A link leads to
+         them. The cache of zig is not one: a fault must not reach the real one.
+"""
+import dataclasses
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[2]
+CODE = Path('src') / 'code'
+OWN = 'tests/projects/tools.py'
+SINCE, SPAN = 10 ** 9, 6 * 10 ** 8
+SHARED = ('archives', 'csharp_guidelines', 'dotnet', 'lavapipe', 'llvm', 'slangc', 'wasmtime', 'zig')
+COUNTED = re.compile(r'^faults: [1-9][0-9]*$', re.M)
+
+
+@dataclasses.dataclass(frozen=True)
+class Said:
+    status: int
+    text: str
+
+    def lines(self):
+        return self.text.splitlines()
+
+    def by_itself(self):
+        return self.status in (0, 1) and 'Traceback (most recent call last)' not in self.text and (
+            self.status == len(COUNTED.findall(self.text)))
+
+
+def clock(at):
+    return time.strftime('%H:%M:%S', time.localtime(at)) if at else 'no known time'
+
+
+def stopped(why):
+    print(why, flush=True)
+    sys.exit(2)
+
+
+def store_named(store, name):
+    return store.with_name('%s_%s' % (store.name, name))
+
+
+class Tools:
+    def __init__(self, store, home=HERE, told=None):
+        self.home, self.store, self.told = Path(home), Path(store), [] if told is None else told
+
+    def copied(self, place):
+        shutil.rmtree(place, ignore_errors=True)
+        shutil.copytree(self.home / CODE, place / CODE, ignore=shutil.ignore_patterns('__pycache__'))
+        (place / OWN).parent.mkdir(parents=True)
+        for name in ('project.py', 'license', '.gitattributes', '.gitignore', OWN):
+            shutil.copy2(self.home / name, place / name)
+        for name in ('.github', '.toolchain'):
+            shutil.copytree(self.home / name, place / name)
+        return Tools(self.store, place, self.told)
+
+    def with_store(self, name):
+        return Tools(store_named(self.store, name), self.home, self.told)
+
+    def of_seed(self):
+        return Tools(self.store, self.home, [])
+
+    def changed(self, path, old, new):
+        file = self.home / CODE / path
+        text = file.read_text(encoding='utf-8')
+        if self.home == HERE or text.count(old) != 1:
+            stopped('the change finds its text %d times in %s: %s' % (text.count(old), file, old))
+        file.write_text(text.replace(old, new), encoding='utf-8', newline='\n')
+        seconds = SINCE + int(hashlib.sha256(file.read_bytes()).hexdigest(), 16) % SPAN
+        os.utime(file, (seconds, seconds))
+        return self
+
+    def env(self, root):
+        return {**os.environ, 'C23_ROOT': str(root), 'C23_STORE': str(self.store),
+                'PYTHONPYCACHEPREFIX': str(self.store / 'python'), 'PYTHONUTF8': '1', 'PYTHONUNBUFFERED': '',
+                'MC23T_LOCKS': str(self.store), 'MC23T_MACHINE': str(self.store)}
+
+    def start(self, root, *words, hook=(), errors=subprocess.STDOUT, place=None, more=None, given=subprocess.DEVNULL):
+        argv = [sys.executable, *hook, str(self.home / CODE / 'commands.py'), *words]
+        running = subprocess.Popen(argv, cwd=place or root, env={**self.env(root), **(more or {})}, stdin=given,
+                                   stdout=subprocess.PIPE, stderr=errors)
+        running.since = time.time(), root
+        return running
+
+    def end(self, running, most=None):
+        try:
+            said = running.communicate(timeout=most)[0]
+        except subprocess.TimeoutExpired:
+            running.kill()
+            said = b'it did not end, so the rule stopped it'
+        said = said.decode('utf-8', 'replace').replace('\r\n', '\n')
+        self.tell(running, said)
+        return Said(running.returncode, said)
+
+    def tell(self, running, said):
+        start, root = getattr(running, 'since', (None, 'no known folder'))
+        self.told.append('== %s\nin %s, from %s to %s, ended with %s\n%s' % (
+            running.args, root, clock(start), clock(time.time()), running.returncode, said))
+
+    def run(self, root, *words, **how):
+        return self.end(self.start(root, *words, **how))

@@ -2,17 +2,18 @@ name: cla
 
 on:
   workflow_run:
-    workflows: [ci, toolchain]
+    workflows: [toolchain]
     types: [requested]
   issue_comment:
     types: [created]
+  workflow_call:
 
 permissions: {}
 
 jobs:
   cla:
     if: github.event_name == 'workflow_run' || github.event.issue.pull_request
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: write

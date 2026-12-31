@@ -1,0 +1,427 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""same_time: runs at the same time give the same as one after the other. They
+stay in the memory of the PC, and each one that waits gets its turn.
+
+The rule starts several commands of 1 project at once, and compares the outputs
+with those of a run after the other. Then 2 projects test at the same time, and
+their cases use 1 thing of the machine. Each case writes when it starts and when
+it ends.
+
+TWICE   A case that 2 runs can start together is tried so. A fixed file is then
+        red, also in a table and in a rule, whose seeds are its runs.
+whole   2 worktrees use the same thing, and each case takes all its slots. So
+        1 case runs at a time, and each case runs 1 time.
+SLOTS   So many cases of the machine can use the thing at the same time.
+MANY    The first project has so many cases, and the second one has 1. That one
+        must not wait until the first project has no case left.
+turns   The first cases hold the thing until the second project waits for it. So
+        the rule needs no luck with the time.
+WORKERS More than SLOTS, also on a machine with few processors. So a run that
+        does not wait has too many cases at once.
+parts   2 runs take the list of the mirrors into 1 store. A stand-in gives both
+        the same number of a process, as 2 containers do. The first one has half
+        of its list when the second one starts and ends. The server gives each
+        one a list of its own, so a file that both write has lines of both.
+texts   2 runs write 1 file with a different text. The first one has its text
+        beside the file when the second one starts and ends.
+held    A program of Windows can hold a file so that nobody reads it, or so that
+        nobody replaces it. The rule does both while a run writes the file.
+fetched The rule holds the folder of a project, as a build does.
+alone   A case empties its folder before it runs. The cases of the tools need
+        no build, and 2 runs of them would use the same folders.
+LINES   So many that half of them is more than Python keeps in its memory for
+        a file. Windows gives the size of an open file too late, so the rule
+        reads the bytes.
+memory  A setting asks for more free memory than a machine has. Then 1 case runs
+        at a time, and all of them still end.
+"""
+import http.server
+import os
+import subprocess
+import sys
+import threading
+import time
+
+if sys.platform == 'win32':
+    import _winapi
+
+from building.no_second_work import STORE, STORES, with_libraries
+from core.locks import file_locked
+from projects.claims import claim
+from projects.languages import LANGUAGES
+from projects.small_projects import HERE, draw_project
+from projects.toml_text import toml_text
+
+SLOT, TURN = 'only so many cases as stated use a thing at the same time', 'a run that waits gets its turn'
+MEMORY = 'only 1 case runs with no free memory'
+PARTS_OF, GONE = 'runs with the same number of a process write no file of each other', 'what a stopped run left goes away'
+BESIDE = 'a run waits for no other build folder'
+ALONE = 'a run of the cases waits for a run that holds the folder'
+HELD, ENDS = 'fetch waits for a run that holds the folder', 'a command beside others ends well'
+FREE = 'a run waits for a file that another program holds'
+TWICE, WHOLE = '2 runs of a case that share a file are red', 'a case with all slots runs alone and 1 time'
+CLAIMS = (SLOT, TURN, MEMORY, TWICE, WHOLE, PARTS_OF, GONE, HELD, ENDS, 'runs at the same time give the same outputs', BESIDE,
+          ALONE, 'a run with a shared thing ends well', 'each case runs', FREE)
+WINDOWS = sys.platform == 'win32'
+FAULTS = {
+    'all projects of a folder have 1 lock': (
+        'core/locks.py', "handle = opened('folder', Path(place))\n    if not SYSTEM.take_lock(handle):\n        print(",
+        "handle = opened('folder', Path(place).parents[1])\n    if not SYSTEM.take_lock(handle):\n        print(", BESIDE),
+    'nobody waits for the use of a thing': (
+        'testing/test_lanes.py', '    count = runs_at_once(names, slots, case, copies)\n',
+        '    count, names = runs_at_once(names, slots, case, copies), []\n', SLOT),
+    'a run that waits gets no turn': (
+        'core/locks.py', "with file_locked(name + '.turn', place):",
+        "with contextlib.nullcontext([paused() for _ in range(20) if Path.cwd().name == 'few_project']):",
+        TURN),
+    'the memory of the PC does not count': (
+        'core/memory.py', 'while self.floor and self.busy and', 'while False and', MEMORY),
+    'the copies run one after the other': (
+        'testing/case_runs.py', 'ThreadPoolExecutor(count)', 'ThreadPoolExecutor(1)', TWICE),
+    'a case takes 1 slot and not all': (
+        'testing/test_lanes.py', "None if 'slots' in case else count", 'count', WHOLE),
+    'a run names its file by its process': (
+        'fetching/download.py', 'part = own_name(kept)',
+        "part = kept.with_name('%s.%d.part' % (kept.name, __import__('os').getpid()))", PARTS_OF),
+    'a text has 1 fixed name before it is whole': (
+        'core/files.py', 'part = own_name(path)', "part = path.with_name(path.name + '.part')", PARTS_OF),
+    'fetch works in the folder of another run': (
+        'fetching/fetch.py', "            folder_held(Path(values['build']).resolve())\n", '            pass\n', HELD),
+    'the cases of the tools run in the folder of another run': (
+        'testing/test.py', "        folder_held(Path(values['build']).resolve())\n        return config, values, []\n",
+        '        return config, values, []\n', ALONE),
+    'what a stopped run left stays': (
+        'core/files.py', 'if time.time() - left.stat().st_mtime > OLD:', 'if False:', GONE)}
+FAULTS |= {
+    'a run does not wait for a file': ('core/files.py', 'if time.monotonic() > end:', 'if True:', FREE)} if WINDOWS else {}
+TOGETHER = (('build',), ('test',), ('pack',))
+SPEAKER, SLOTS, MANY, PATIENCE = 'tests/speaker.py', 3, 6, 100
+WORKERS, COPIES = 4, 2
+LINES = 20000
+STAND_IN = '''import os
+import sys
+
+os.getpid = lambda: 7
+sys.path.insert(0, sys.argv[1])
+from fetching.download import mirrors_of
+
+fetch = {'archives': 'archives', 'mirrors_age': 0, 'mirror_timeout': 100, 'mirror_rate': 0, 'mirror_size': 0}
+print(*mirrors_of({'mirrors': sys.argv[2], 'source': 'it'}, fetch, 'a.zip'), sep='\\n')
+'''
+WRITER = '''import os
+import sys
+import time
+from pathlib import Path
+
+os.getpid = lambda: 7
+sys.path.insert(0, sys.argv[1])
+from core.files import write_whole
+
+replace, (path, text, here, go) = os.replace, sys.argv[2:]
+
+
+def later(*words):
+    Path(here).touch()
+    while not Path(go).is_file():
+        time.sleep(0.05)
+    replace(*words)
+
+
+os.replace = later
+write_whole(Path(path), text)
+'''
+KEEPER = '''import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from core.files import write_whole
+
+Path(sys.argv[4]).touch()
+write_whole(Path(sys.argv[2]), sys.argv[3])
+'''
+SHARES, MOMENT = (0, 3), 0.5
+ALL_MEMORY, SHORT, FORMS = 1 << 60, 2, ('plain', 'rows', 'seeds')
+
+
+def worked(draw, count, act, **keys):
+    return [{'name': draw.word(), 'run': ['{python}', '{root}/' + SPEAKER, act, 'end=0'],
+             'claims': {'status': 0, 'line': ['done']},
+             'process': 'status', 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}, **keys}
+            for _ in range(count)]
+
+
+def with_cases(project, cases, test):
+    return project.changed(more=(
+        (SPEAKER, (HERE / 'tests' / 'projects' / 'speaker.py').read_text(encoding='utf-8')),
+        ('.toolchain/config/uses.toml', toml_text({'test': test})),
+        ('tests/cases/main.toml', toml_text({'code': ['src/*/*'], 'case': cases}))))
+
+
+def spans_of(place):
+    return [tuple(map(float, path.read_text(encoding='utf-8').split())) for path in place.glob('*.end')]
+
+
+def most_at_once(spans):
+    now, most = 0, 0
+    for _, step in sorted([(start, 1) for start, _ in spans] + [(end, -1) for _, end in spans]):
+        now += step
+        most = max(most, now)
+    return most
+
+
+def until(happens, running):
+    end = time.monotonic() + PATIENCE
+    while time.monotonic() < end and running.poll() is None and not happens():
+        time.sleep(0.05)
+
+
+def together(draw, world, project):
+    alone, root = world.folder('alone', project), world.folder('together', project)
+    for words in TOGETHER:
+        world.good(alone, *words)
+    ends = [world.tools.end(one) for one in [world.tools.start(root, *words) for words in draw.order(TOGETHER)]]
+    claim(not any(end.status for end in ends), '%s: not %s' % (ENDS, [
+        end.text[-900:] for end in ends if end.status]))
+    one, other = world.outputs(alone), world.outputs(root)
+    differ = sorted(name for name in {*one, *other} if one.get(name) != other.get(name))
+    claim(not differ, 'runs at the same time give the same outputs: not %s' % differ)
+    return sorted(one)
+
+
+def ended_well(world, runs):
+    for end in [world.tools.end(one) for one in runs]:
+        claim(end.status == 0, 'a run with a shared thing ends well: %d: %s' % (end.status, end.text[-1500:]))
+
+
+def turns(draw, world, project):
+    slots, waits = 1 + draw.below(SLOTS), world.place / 'waits.txt'
+    test = {'workers': WORKERS, 'uses': {'thing': {'files': ['src/**'], 'slots': slots} if slots > 1 else ['src/**']}}
+    places = world.place / 'many', world.place / 'few'
+    roots = [world.folder(place.name + '_project', with_cases(project, worked(draw, count, 'during=' + place.as_posix()), test))
+             for place, count in zip(places, (MANY, 1))]
+    for place, root in zip(places, roots):
+        place.mkdir(parents=True)
+        world.good(root, 'build')
+    own = {'MC23T_LOCKS': str(world.place / 'locks'), 'MC23T_MACHINE': str(world.place / 'locks')}
+    many = world.tools.start(roots[0], 'test', more=own)
+    each = min(slots, COPIES)
+    until(lambda: len(list(places[0].glob('*.start'))) >= each, many)
+    few = world.tools.start(roots[1], 'test', more={**own, 'C23_WAITS': str(waits)})
+    until(lambda: waits.is_file() or any(places[1].glob('*.start')), few)
+    (world.place / 'go.txt').touch()
+    ended_well(world, (many, few))
+    first, second = map(spans_of, places)
+    most = most_at_once(first + second)
+    claim(most <= slots, '%s: %d and not %d' % (SLOT, most, slots))
+    claim(len(first) == MANY * each and len(second) == each, 'each case runs: only %d and %d' % (len(first), len(second)))
+    claim(second[0][0] < max(start for start, _ in first), '%s: not the run with 1 case' % TURN)
+    return slots
+
+
+def beside(world, name, count, place):
+    return 'beside=%d %d %s' % (count, PATIENCE // 3 if world.aimed == name else SHORT, place.as_posix())
+
+
+def memory(draw, world, project):
+    place = world.place / 'memory'
+    place.mkdir(parents=True)
+    root = world.folder('memory_project', with_cases(
+        project, worked(draw, 3, beside(world, MEMORY, COPIES + 1, place)), {'memory_floor': ALL_MEMORY, 'workers': WORKERS}))
+    world.good(root, 'test')
+    most = most_at_once(spans_of(place))
+    claim(most == COPIES, '%s: %d runs' % (MEMORY, most))
+
+
+def whole(draw, world, project):
+    place, slots = world.place / 'whole', COPIES + draw.below(SLOTS - 1)
+    place.mkdir(parents=True)
+    test = {'workers': WORKERS, 'uses': {'thing': {'files': ['src/**'], 'slots': slots}}}
+    counts = [1 + draw.below(2) for _ in range(2)]
+    roots = [world.folder('whole_%d' % at, with_cases(
+        project, worked(draw, count, beside(world, WHOLE, 2, place), slots='all'), test)) for at, count in enumerate(counts)]
+    for root in roots:
+        world.good(root, 'build')
+    own = {'MC23T_LOCKS': str(world.place / 'locks'), 'MC23T_MACHINE': str(world.place / 'locks')}
+    ended_well(world, [world.tools.start(root, 'test', more=own) for root in roots])
+    spans = spans_of(place)
+    claim(most_at_once(spans) == 1 and len(spans) == sum(counts), '%s: %d at once, and %d runs of %d cases' % (
+        WHOLE, most_at_once(spans), len(spans), sum(counts)))
+
+
+def with_file(draw, form, place):
+    own, claims = 'own=%s/%s' % (place, draw.word()), {'line': ['done']}
+    run, other = ['{python}', '{root}/' + SPEAKER], ['{python}', '-c', 'print()']
+    case = {'name': draw.word(), 'claims': {'status': 0, **claims}, 'process': 'status'}
+    if form == 'rows':
+        rows = [{'name': draw.word(), 'in': one, 'claims': {'line': [said]}, 'kind': 'message',
+                 'false': {'in': 'say=no', 'breaks': 'line'}} for one, said in ((own, 'done'), ('say=yes', 'yes'))]
+        return {'name': case['name'], 'run': [*run, 'rows', '0'], 'claims': {'status': 0}, 'rows': rows}
+    if form == 'plain':
+        return {**case, 'run': [*run, own], 'false': {'run': other, 'breaks': 'line'}}
+    case['claims']['inputs'] = True
+    return {**case, 'run': [*run, own, 'seeds={seeds}'], 'seeds': draw.order(range(9))[:2 + draw.below(3)],
+            'false': {'run': [*other, '{seeds}'], 'breaks': 'line'}}
+
+
+def twice(draw, world, project):
+    cases = {(form, place): with_file(draw, form, place) for form in FORMS for place in ('{case}', '{root}/build')}
+    said = world.run(world.folder('twice', with_cases(project, list(cases.values()), {})), 'test')
+    for (form, place), case in cases.items():
+        green = '%s: as written' % case.get('rows', [case])[0]['name'] in said.text.splitlines()
+        claim(green == (place == '{case}'), '%s: the %s in %s is %s: %s' % (
+            TWICE, form, place, 'green' if green else 'red', said.text[-1200:]))
+
+
+class Mirrors(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        name = self.path[1:]
+        data = b''.join(b'https://%s.example.org/%d\n' % (name.encode(), at) for at in range(LINES))
+        self.send_response(200)
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data[:len(data) // 2])
+        if name == self.server.first:
+            self.server.over.wait(PATIENCE)
+        self.wfile.write(data[len(data) // 2:])
+
+
+def both_ends(world, server, names, store, folder):
+    runs = []
+    for name in names:
+        runs.append(python(STAND_IN, world.tools.home / 'src' / 'code', 'http://127.0.0.1:%d/%s' % (
+            server.server_port, name), env={**os.environ, 'C23_STORE': str(store)}))
+        until(lambda: sum(len(read_or_none(path)) for path in folder.iterdir()) > LINES, runs[0])
+    second = world.tools.end(runs[1])
+    server.over.set()
+    return world.tools.end(runs[0]), second
+
+
+def read_or_none(path):
+    try:
+        return path.read_bytes()
+    except OSError:
+        return b''
+
+
+def parts(draw, world, _):
+    names, store = [draw.word() for _ in range(2)], world.place / 'store_of_parts'
+    kept, new = store / 'archives' / 'zig-mirrors.txt', time.time()
+    kept.parent.mkdir(parents=True)
+    for name, age in (('old', 9), ('young', 0)):
+        left = kept.with_name('%s.%s.part' % (kept.name, name))
+        left.write_text('it', encoding='utf-8')
+        os.utime(left, (new - age * 86400,) * 2)
+    young = {left.name}
+    with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mirrors) as server:
+        server.first, server.over = names[0], threading.Event()
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        ends = both_ends(world, server, names, store, kept.parent)
+        server.shutdown()
+    for name, end in zip(names, ends):
+        wanted = ['https://%s.example.org/%d/a.zip?source=it' % (name, at) for at in range(LINES)]
+        claim(sorted(end.lines()) == sorted(wanted), '%s: the run for %s has %d lines: %s' % (
+            PARTS_OF, name, len(end.lines()), end.text[:300]))
+    left = {path.name for path in kept.parent.iterdir()} - {kept.name}
+    claim(left == young, '%s: %s is there, and not only %s' % (GONE, sorted(left), sorted(young)))
+    return names
+
+
+def python(*words, **how):
+    return subprocess.Popen([sys.executable, '-c', *map(str, words)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, **how)
+
+
+def texts(draw, world, _):
+    folder, names = world.place / 'texts', [draw.word() for _ in range(2)]
+    folder.mkdir(parents=True)
+    path, here, go = (folder / name for name in ('kept.txt', 'here', 'go'))
+    code = world.tools.home / 'src' / 'code'
+    first = python(WRITER, code, path, names[0], here, go)
+    until(here.is_file, first)
+    second = world.tools.end(python(WRITER, code, path, names[1], folder / 'other', here))
+    between = path.read_text(encoding='utf-8') if path.is_file() else ''
+    go.touch()
+    ends = [world.tools.end(first), second]
+    found = [between, path.read_text(encoding='utf-8')]
+    claim(not any(end.status for end in ends) and found == names[::-1], '%s: %s and not %s: %s' % (
+        PARTS_OF, found, names[::-1], [end.text[-300:] for end in ends]))
+    return names
+
+
+def held_file(path, shares):
+    if not WINDOWS:
+        return path.open('rb').close
+    handle = _winapi.CreateFile(str(path), _winapi.GENERIC_READ, shares, 0, _winapi.OPEN_EXISTING, 0, 0)
+    return lambda: _winapi.CloseHandle(handle)
+
+
+def held(draw, world, _):
+    folder, names = world.place / 'held', []
+    folder.mkdir(parents=True)
+    path = folder / 'kept.txt'
+    path.write_text('old', encoding='utf-8')
+    for shares in draw.order(SHARES):
+        names.append(draw.word())
+        here, release = folder / ('here%d' % shares), held_file(path, shares)
+        run = python(KEEPER, world.tools.home / 'src' / 'code', path, names[-1], here)
+        until(here.is_file, run)
+        time.sleep(MOMENT)
+        release()
+        end, text = world.tools.end(run), path.read_text(encoding='utf-8')
+        claim(end.status == 0 and text == names[-1], '%s: it has %s and not %s: %s' % (
+            FREE, text, names[-1], end.text[-600:]))
+    return names
+
+
+def fetched(draw, world, project):
+    tools, waits = world.tools.with_store(STORE), world.place / 'fetch_waits.txt'
+    root = world.folder('fetched', with_libraries(draw, project))
+    beside = world.folder('beside', with_libraries(draw, project))
+    with file_locked('folder', root / 'build'), file_locked('folder', world.place):
+        run = tools.start(root, 'fetch', more={'C23_WAITS': str(waits)})
+        until(waits.is_file, run)
+        other, late = tools.start(beside, 'fetch'), False
+        try:
+            other.wait(SHORT if world.aimed == BESIDE else PATIENCE)
+        except subprocess.TimeoutExpired:
+            late = True
+            other.kill()
+        early = [path.as_posix() for path in (root / 'build').rglob('fetched.txt')]
+    text, end = tools.end(other).text, tools.end(run)
+    claim(not late, '%s: %s' % (BESIDE, text))
+    claim(waits.is_file() and not early, '%s: it got %s: %s' % (HELD, early, end.text[-600:]))
+    claim(end.status == 0 and any((root / 'build').rglob('fetched.txt')),
+          '%s: not fetch: %s' % (ENDS, end.text[-900:]))
+
+
+def alone(draw, world, project):
+    way = draw.pick(((), ('--break',)))
+    waits, root = world.place / 'test_waits.txt', world.folder('tools', with_cases(
+        project, worked(draw, 1, 'own={case}/' + draw.word()), {}))
+    with file_locked('folder', root / 'build'):
+        run = world.tools.start(root, 'test', '--toolchain', *way, more={'C23_WAITS': str(waits)})
+        until(waits.is_file, run)
+        early = [path.as_posix() for path in (root / 'build').glob('*/scratch/cases/*')]
+    end = world.tools.end(run)
+    claim(waits.is_file() and not early, '%s: it made %s: %s' % (ALONE, early, end.text[-900:]))
+    claim(end.status == 0 and 'waits for another run in' in end.text, '%s: not test %s: %s' % (
+        ENDS, way, end.text[-900:]))
+    return way
+
+
+def holds(draw, world):
+    project = draw_project(draw, languages=draw.some(LANGUAGES, 1)[:1])
+    found = []
+    for part, claims in PARTS:
+        if world.aimed in ('', *claims):
+            found.append(part(draw.inner(part.__name__), world, project))
+    return repr((project.name, found))
+
+
+PARTS = ((together, CLAIMS[8:10]), (turns, (SLOT, TURN)), (memory, (MEMORY,)), (twice, (TWICE,)), (whole, (WHOLE,)), (parts, (PARTS_OF, GONE)),
+         (texts, (PARTS_OF,)), (held, (FREE,)), (fetched, (HELD, BESIDE)), (alone, (ALONE,)))

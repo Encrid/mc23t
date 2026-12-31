@@ -1,0 +1,282 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""rule runs 1 rule: python rule.py <folder>/<rule> <seeds> <build> <case> [<fault>]
+
+With the word faults, it runs the rule 1 time with each of its faults. It then
+fails if the rule noticed each one. So the false variant of a case needs no list
+of the faults.
+
+Each seed must notice each fault. A fault that 1 seed misses is found only by
+luck, and the next change of the draw can lose it. So a rule makes the shape that
+a fault needs in each seed, and draws the rest.
+
+A rule is a module in a folder beside this one. It has:
+
+FAULTS   The faults that the rule must notice. Each has its change of a tool: a
+         file, the text there, and the text in its place. Then comes the name
+         of the claim that it breaks, whole. A tool that only stops with an
+         error, or that breaks another claim, does not count as noticed.
+CLAIMS   The name of each claim, 1 time. A rule with a name 2 times, with a fault
+         that names no claim, or with a broken claim that has no name here, stops.
+holds    Gets a stream of numbers and a World. It breaks off with Broken if the
+         rule does not hold, and gives the text of what the tools answered.
+
+STORES   Optional. More stores, and which of the SHARED folders each one lacks.
+         They exist before the guard, since Windows lets no program with a guard
+         make a link to a folder outside.
+cache_copied
+         zig compiles its own programs 1 time for each cache, and that takes
+         minutes. So the store of the rules starts with a copy of the cache. A
+         tool with a fault can change only the copy. The lists in `h` come
+         first, since each one names files of the others. A list that a build
+         holds is not ready, so the copy leaves it out.
+warmed   zig compiles the program that runs a graph 1 time for each place of
+         the tools, and that takes 8 seconds. So each folder starts with that
+         program, and with nothing of its own project. Windows gives a folder no
+         new name while a program reads a file of it, so that is tried again.
+         The changed tools of all faults stand in 1 place, one after the other.
+         So they need this program 1 time.
+World    The folder and the tools of 1 seed. A rule that changes the tools
+         takes a copy of its own. `aimed` is the claim that the fault of the
+         run breaks, or an empty text. A rule with independent parts can then
+         run only the part of that claim.
+RECORDS  Files with the times and the results of this PC. They can differ.
+told_whole
+         A claim shows only a part of a text. If a seed is red, or misses its
+         fault, each command of it goes whole into a file of the store. The end
+         of the run names the file, and no later run takes it away.
+checked  Runs a check. A rule that reads only its text would not see that it
+         stopped, so it claims first that the check ended by itself. `ends` is
+         the name of that claim.
+shown    The text of a tool gets 4 spaces, so an error of a tool with a fault does
+         not look like an error of the rule. A case refuses the second one, also
+         in its false variant. For the same reason, a word such as `runtime
+         error:` or `can't open file` gets a space after its first letter.
+STOPPED  A rule with an error of its own proves nothing, so it ends with 2.
+WIDTH    So many seeds run at the same time.
+"""
+import ast
+import concurrent.futures
+import contextlib
+import hashlib
+import importlib
+import re
+import shutil
+import sys
+import time
+import traceback
+from pathlib import Path
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / one) for one in ('', '../src/code')]
+from core.files import own_name, own_word
+from core.folders import store_folder
+from fetching.unpack import given_name
+from projects.claims import Broken, claim
+from projects.draw import Draw
+from projects.guard import guarded
+from projects.small_projects import draw_project, files_of, write
+from projects.tools import SHARED, Tools, stopped, store_named
+from testing.claims import REFUSED, UNSTARTED
+from testing.test_files import cleared
+
+WIDTH = 4
+RECORDS = ('times.json', 'times_broken.json', 'passed.json')
+STOPPED = 'the rule itself stopped:\n'
+GOOD = 'a good project gives no error'
+ENDED = 'a check ends by itself'
+SHARED_CLAIMS = GOOD, ENDED
+WHOLE = []
+
+
+def ended(said, check, ends=ENDED):
+    claim(said.by_itself(), '%s: %s ended with %d: %s' % (ends, check, said.status, said.text[-3000:]))
+    return said
+
+
+class World:
+    def __init__(self, folder, tools, warm, aimed=''):
+        self.place, self.tools, self.warm, self.aimed, self.spent = folder, tools, warm, aimed, {}
+
+    def folder(self, name, project=None):
+        path = self.place / name
+        if not path.is_dir():
+            shutil.copytree(self.warm, path / 'build' / 'zig-cache')
+        if project:
+            write(path, files_of(project))
+        return path
+
+    def outputs(self, root):
+        paths = [path for form in ('*-*/*', '*-*/scratch/*', '*.zip') for path in (root / 'build').glob(form)]
+        return {path.relative_to(root).as_posix(): path.read_bytes() for path in paths
+                if path.is_file() and not path.name.startswith(RECORDS)}
+
+    def own_tools(self):
+        self.tools = self.tools.copied(self.place / 'tools')
+        self.warm = warmed(self.tools)
+        return self.tools
+
+    def run(self, root, *words, **how):
+        start = time.monotonic()
+        said = self.tools.run(root, *words, **how)
+        self.spent[words[0]] = self.spent.get(words[0], 0) + time.monotonic() - start
+        return said
+
+    def good(self, root, *words, **how):
+        said = self.run(root, *words, **how)
+        claim(said.status == 0, '%s: %s ended with %d: %s' % (
+            GOOD, ' '.join(words), said.status, said.text[-3000:]))
+        return said
+
+    def checked(self, root, *words, ends=ENDED, **how):
+        return ended(self.run(root, *words, **how), ' '.join(words), ends)
+
+
+def warmed(tools):
+    graph = tools.home / 'src' / 'code' / 'building' / 'graph.zig'
+    warm = tools.store / 'warm' / hashlib.sha256(graph.as_posix().encode() + graph.read_bytes()).hexdigest()[:16]
+    if not warm.is_dir():
+        root = own_name(warm)
+        root.mkdir(parents=True)
+        write(root, files_of(draw_project(Draw(0, 'warm'), languages=('c',))))
+        made = tools.run(root, 'build')
+        if made.status:
+            stopped('the first build of these tools fails: %s' % made.text)
+        with contextlib.suppress(OSError):
+            given_name(root / 'build' / 'zig-cache', warm)
+        cleared(root)
+        if not warm.is_dir():
+            stopped('the first build has no place at %s' % warm)
+    return warm
+
+
+def told_whole(name, seed, store, texts, aimed):
+    path = store / 'red' / ('%s_%s_seed%s_%s.txt' % (
+        time.strftime('%Y%m%d_%H%M%S'), name.replace('/', '_'), seed, own_word()))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('\n'.join(['the claim that a fault breaks: %s' % (aimed or 'none'), *texts]), encoding='utf-8')
+    WHOLE.append(path)
+
+
+def judged(rule, name, seed, case, tools, warm, aimed):
+    place = case / ('seed%s' % seed)
+    cleared(place)
+    world = World(place, tools.of_seed(), warm, aimed)
+    try:
+        answer, names = rule.holds(Draw(seed, name), world), ()
+        fault = ''
+    except Broken as broken:
+        answer = fault = '\n'.join(broken.args)
+        names = {text.partition(': ')[0] for text in broken.args}
+        if not names <= {*SHARED_CLAIMS, *rule.CLAIMS}:
+            fault = '%sno claim has the name %s' % (STOPPED, sorted(names - {*SHARED_CLAIMS, *rule.CLAIMS}))
+    except Exception:
+        answer, fault, names = '', STOPPED + traceback.format_exc(), ()
+    if (fault and not aimed) or aimed not in ('', *names) or fault.startswith(STOPPED):
+        told_whole(name, seed, tools.store, [*world.tools.told, fault or 'the seed holds'], aimed)
+    return seed, hashlib.sha256(answer.encode()).hexdigest()[:16], names, fault, world.spent
+
+
+def named(rule):
+    text = Path(rule.__file__).read_text(encoding='utf-8')
+    words = [one.value for one in ast.walk(ast.parse(text)) if isinstance(one, ast.Constant)]
+    for name in rule.CLAIMS:
+        if rule.CLAIMS.count(name) > 1 or sum(str(one).startswith(name + ': ') for one in words) > 1:
+            stopped('2 claims have the name "%s"' % name)
+    for fault, (*_, name) in rule.FAULTS.items():
+        if name not in (*SHARED_CLAIMS, *rule.CLAIMS):
+            stopped('the fault "%s" names no claim: "%s"' % (fault, name))
+
+
+def asked(name, rule, case, store, numbers, fault, place):
+    start, tools, broken_claim = time.monotonic(), Tools(store), ''
+    if fault:
+        *change, broken_claim = rule.FAULTS[fault]
+        tools = tools.copied(place).changed(*change)
+    warm = warmed(tools)
+    with concurrent.futures.ThreadPoolExecutor(WIDTH) as pool:
+        rows = list(pool.map(lambda seed: judged(rule, name, seed, case, tools, warm, broken_claim), numbers))
+    ends = [broken for *_, broken, _ in rows]
+    for seed, _, _, broken, spent in rows:
+        print('seed %s: %s' % (seed, shown(broken)) if broken else 'seed %s holds: %s' % (
+            seed, ' '.join('%s %.1f s' % one for one in spent.items())))
+    print('inputs: ' + ' '.join(digest for _, digest, *_ in rows))
+    print('%d seeds in %.1f s' % (len(rows), time.monotonic() - start), flush=True)
+    if any(one.startswith(STOPPED) for one in ends):
+        return 2
+    missed = [seed for seed, _, names, *_ in rows if broken_claim not in names]
+    if fault and missed:
+        print('not noticed, since the seeds %s do not break "%s": %s' % (' '.join(missed), broken_claim, fault))
+        return 0
+    return int(any(ends))
+
+
+def copied_or_left(source, place):
+    try:
+        shutil.copy2(source, place)
+    except OSError:
+        Path(place).unlink(missing_ok=True)
+
+
+def cache_copied(cache):
+    if cache.is_dir():
+        return
+    fresh, real = own_name(cache), store_folder() / 'zig-cache'
+    fresh.mkdir(parents=True)
+    try:
+        for name in ('h', 'b', 'o', 'z'):
+            if (real / name).is_dir():
+                copy = copied_or_left if name == 'h' else shutil.copy2
+                shutil.copytree(real / name, fresh / name, copy_function=copy)
+        with contextlib.suppress(OSError):
+            fresh.rename(cache)
+    finally:
+        shutil.rmtree(fresh, ignore_errors=True)
+
+
+def stores_of(rule, store):
+    cache_copied(store / 'zig-cache')
+    links = {one: store_folder() / one for one in SHARED}
+    return {store: links} | {
+        store_named(store, name): {'zig-cache': store / 'zig-cache'} | {
+            one: folder for one, folder in links.items() if one not in without}
+        for name, without in getattr(rule, 'STORES', {}).items()}
+
+
+def shown(broken):
+    if broken.startswith(STOPPED):
+        return broken
+    told = re.sub('%s|%s' % (REFUSED, UNSTARTED.pattern), lambda found: found[0][:1] + ' ' + found[0][1:], broken)
+    return told.replace('\n', '\n    ')
+
+
+def each_fault(name, rule, case, store, numbers):
+    ends = []
+    for at, fault in enumerate(rule.FAULTS):
+        print('the fault: %s' % fault)
+        ends.append(asked(name, rule, case / str(at), store, numbers, fault, case / 'tools'))
+    left = [fault for fault, end in zip(rule.FAULTS, ends) if end != 1]
+    print('%d of %d faults NOT NOTICED: %s' % (len(left), len(ends), ' / '.join(left)) if left else
+          'each fault is noticed: %d' % len(ends))
+    return 2 if 2 in ends else min(ends)
+
+
+def main():
+    name, seeds, build, case, *fault = sys.argv[1:]
+    rule = importlib.import_module(name.replace('/', '.'))
+    named(rule)
+    if fault and fault[0] not in (*rule.FAULTS, 'faults'):
+        print('no fault %s of %s' % (fault[0], name))
+        return 2
+    case, store = Path(case).resolve(), Path(build) / 'rule_store'
+    numbers = Path(seeds).read_text(encoding='utf-8').split()
+    guarded(case, stores_of(rule, store))
+    end = each_fault(name, rule, case, store, numbers) if fault == ['faults'] else asked(
+        name, rule, case, store, numbers, *(fault or ['']), case / 'tools')
+    for path in WHOLE:
+        print('the whole text of a red seed: %s' % path)
+    return end
+
+
+if __name__ == '__main__':
+    sys.exit(main())

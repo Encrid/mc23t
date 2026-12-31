@@ -1,0 +1,17 @@
+[[artifact]]
+name = "windows_memory"
+kind = "archive"
+target = "x86_64-windows-gnu"
+sources = ["src/code/building/runtime/windows_x86_64_*.c"]
+
+[[artifact]]
+name = "windows_guard"
+kind = "archive"
+target = "x86_64-windows-gnu"
+sources = ["src/code/building/runtime/windows_guard.c"]
+
+[[artifact]]
+name = "windows_guard_aarch64"
+kind = "archive"
+target = "aarch64-windows-gnu"
+sources = ["src/code/building/runtime/windows_guard.c"]
