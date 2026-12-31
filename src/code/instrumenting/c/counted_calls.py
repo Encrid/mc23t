@@ -25,28 +25,21 @@ PLACES = {'take': re.compile(r'result(\.[A-Za-z_]\w*)?|\*?[1-9][0-9]*|\*[1-9][0-
           'give': re.compile(r'result|\*?[1-9][0-9]*')}
 VERBS = {'take': 'take', 'give': 'give back'}
 PREFIX = code_rewriter.COUNTING
-TESTED = '    if (%s' + PREFIX + 'held(&(%s), sizeof(%s)))\n        %skept[%d]%s;\n'
+TESTED = '    if (%sc23_held_is(&(%s), sizeof(%s)))\n        __atomic_fetch_%s(&%skept[%d], 1, __ATOMIC_RELAXED);\n'
 QUALIFIED = re.compile(r'(\s*\b(?:const|volatile|restrict|__restrict|__restrict__)\b)+$')
-COUNTS = r'''#ifdef __wasm__
+COUNTS = r'''#include <stdint.h>
+#include "%(runtime)s/held.h"
+#ifdef __wasm__
 [[gnu::section("c23l"), gnu::used]] static struct {
     unsigned slots;
     unsigned length;
-    _Atomic long long kept[%(slots)d];
+    int64_t kept[%(slots)d];
     char path[%(size)d];
 } %(p)schunk = { %(slots)du, %(length)du, {}, "%(name)s" };
-static _Atomic long long *const %(p)skept = %(p)schunk.kept;
+static int64_t *const %(p)skept = %(p)schunk.kept;
 #else
-static _Atomic long long %(p)skept[%(slots)d];
+static int64_t %(p)skept[%(slots)d];
 #endif
-[[maybe_unused]] static bool %(p)sheld(const void *at, typeof(sizeof(0)) size)
-{
-    const unsigned char *byte = at;
-
-    for (typeof(sizeof(0)) i = 0; i < size; i++)
-        if (byte[i])
-            return (true);
-    return (false);
-}
 '''
 
 
@@ -102,7 +95,7 @@ def tested(effect, kinds):
     value = 'r' if number == 'result' else 'a%d' % (int(number) - 1)
     guard = value + ' && ' if place.startswith('*') else ''
     value = ('(*%s)' % value if guard else value) + ('.' + field if field else '')
-    return TESTED % (guard, value, value, PREFIX, kinds.index(kind), '++' if act == 'take' else '--')
+    return TESTED % (guard, value, value, 'add' if act == 'take' else 'sub', PREFIX, kinds.index(kind))
 
 
 def counting_code(name, effects, kinds, declared, prefix=PREFIX):
@@ -115,8 +108,9 @@ def counter_of(name, effects, kinds, declaration, signed):
     returned, parameters, _, _, _ = declaration
     fitted(name, effects, returned, parameters)
     if effects[0][0] == 'move':
-        body = ('    typeof(%s) r;\n\n    if (!a1)\n        %skept[%d]++;\n    r = %s;\n    if (!a0 && r)\n'
-                '        %skept[%d]++;\n    return (r);\n'
+        body = ('    typeof(%s) r;\n\n    if (!a1)\n        __atomic_fetch_add(&%skept[%d], 1, __ATOMIC_RELAXED);\n'
+                '    r = %s;\n    if (!a0 && r)\n'
+                '        __atomic_fetch_add(&%skept[%d], 1, __ATOMIC_RELAXED);\n    return (r);\n'
                 % (call, PREFIX, len(kinds), call, PREFIX, kinds.index(effects[0][1])))
         return head + body + '}\n'
     before = ''.join(tested(one, kinds) for one in effects if one[0] == 'give' and one[2] != 'result')
@@ -130,7 +124,8 @@ def counting_layer(text, path, used, ends, declared, names, kinds, rows):
     text += b'\n'
     at = code_rewriter.included(text)
     slots = len(kinds) + 1
-    values = {'p': PREFIX, 'slots': slots, 'name': path, 'length': len(path), 'size': len(path) + 1, 'kept': 'kept'}
+    values = {'p': PREFIX, 'slots': slots, 'name': path, 'length': len(path), 'size': len(path) + 1, 'kept': 'kept',
+              'runtime': code_rewriter.RUNTIME}
     places = {name: max(at, text.index(b'\n', ends[name]) + 1) if name in ends else at for name in used}
     blocks = [(places[name], ''.join((code_rewriter.DECLARED, code_rewriter.SAVED, code_rewriter.NAMED))
                % {'p': PREFIX, 'n': name}) for name in used]

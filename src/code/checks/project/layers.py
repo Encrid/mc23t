@@ -60,26 +60,30 @@ def all_uses(args, paths, known):
     return found
 
 
-def faults(args, levels, paths):
-    known = {path for path in paths if classes(args.root)[path][1] and not path.startswith(OUTSIDE)}
+def level_faults(levels, known):
     empty = [name for level in levels for name in level if not any(place_of([[name]], path) for path in known)]
-    outside = sorted(path for path in known if not place_of(levels, path))
     names = [name for level in levels for name in level]
     found = ['[check] layers: src is no layer: name the folders in it'] if 'src' in names else []
     found += ['[check] layers: %s is in the layer %s: name it 1 time' % (name, other)
               for name in names for other in names if name.startswith(other + '/') and other != 'src']
     found += ['[check] layers: %s holds no file of the code' % name for name in empty]
-    found += ['%s: no layer of [check] layers holds this file' % path for path in outside]
-    uses = all_uses(args, sorted(known - set(outside)), known)
-    found += ['%s: uses %s, which is not in a layer below' % (path, others[0]) for path, given in uses.items()
-              for others in given if all(refused(levels, path, other) for other in others)]
-    return found + circles_of(uses), len(uses)
+    return found + ['%s: no layer of [check] layers holds this file' % path
+                    for path in sorted(known) if not place_of(levels, path)]
 
 
 def unleveled(paths):
     folders = {path.split('/')[1] for path in paths if path.startswith('src/') and path.count('/') > 1}
-    return (['[check] layers: src has %d folders, and no setting gives their levels, so nothing checks them: write '
-             'the levels' % len(folders)] if len(folders) > 1 else []), len(paths)
+    return ['[check] layers: src has %d folders, and no setting gives their levels, so nothing checks them: write '
+            'the levels' % len(folders)] if len(folders) > 1 else []
+
+
+def faults(args, levels, paths):
+    known = {path for path in paths if classes(args.root)[path][1] and not path.startswith(OUTSIDE)}
+    found = level_faults(levels, known) if levels else unleveled(paths)
+    uses = all_uses(args, sorted(path for path in known if not levels or place_of(levels, path)), known)
+    found += ['%s: uses %s, which is not in a layer below' % (path, others[0]) for path, given in uses.items()
+              for others in given if levels and all(refused(levels, path, other) for other in others)]
+    return found + circles_of(uses), len(uses)
 
 
 def main():
@@ -88,5 +92,4 @@ def main():
     levels = config_of(root).get('check', {}).get('layers', [])
     if not all(isinstance(level, list) and level for level in levels):
         die('[check] layers is a list of levels, and each level is a list of folders')
-    paths = [path for path, (one, _) in classes(root).items() if one != TEST]
-    report(*faults(args, levels, paths) if levels else unleveled(paths))
+    report(*faults(args, levels, [path for path, (one, _) in classes(root).items() if one != TEST]))

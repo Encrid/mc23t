@@ -13,6 +13,8 @@ spaces     The namespaces, with the places of their brackets.
 templates  The heads of the templates: the parameters, and the clause requires.
 functions_of  A definition can have the namespace before its name.
 Record     A structure: its name, its bases and the places of its brackets.
+           stated is its place in memory and its attributes, which C writes
+           at the same place. No form of the text for C has them.
 """
 import re
 
@@ -25,7 +27,9 @@ REQUIRES = re.compile(r'\s*(requires\b[^\n;{}]*)')
 ARGUMENTS = re.compile(r'(?<=\w)<(?=[\w(:>\s])[^<>;{}=]*>(?!>?=)')
 CONCEPT = re.compile(r'\bconcept\s+(\w+)\s*=')
 LINKED = re.compile(r'\bstatic\s+(?:constexpr|consteval)\b(?=[^=;{}()]*\()')
-RECORD = re.compile(r'(?<!enum )\b(struct|union|class)\s+((?:[A-Z][A-Z0-9_]*\s+)?)(\w+)\s*'
+STATED = (r'((?:(?:alignas|__attribute__|__declspec)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*'
+          r'|\[\[[^\[\]]*\]\]\s*)*)')
+RECORD = re.compile(r'(?<!enum )\b(struct|union|class)\s+' + STATED + r'((?:[A-Z][A-Z0-9_]*\s+)?)(\w+)\s*'
                     r'(final\b)?\s*(?::(?!:)([^{};]*))?\{')
 
 
@@ -58,9 +62,10 @@ class Template:
 class Record:
     def __init__(self, found, end):
         self.names = found.string
-        self.word, self.macro, self.name = found.group(1), found.group(2).strip(), found.group(3)
-        self.final, self.bases = bool(found.group(4)), (found.group(5) or '').strip()
+        self.word, self.stated, self.macro, self.name = found[1], found.span(2), found[3].strip(), found[4]
+        self.final, self.bases = bool(found[5]), (found[6] or '').strip()
         self.begun, self.open_at, self.close_at = found.start(), found.end() - 1, end
+        self.name_at = found.start(4)
         self.first = max(self.names.rfind(char, 0, self.begun) for char in ';{}') + 1
 
 
@@ -82,6 +87,8 @@ class CxxSource(Source):
         self.no_templates()
         self.records = [Record(m, closing(self.names, m.end() - 1)) for m in RECORD.finditer(self.names)
                         if not self.in_template_head(m.start())]
+        for one in self.records:
+            self.code = replaced(self.code, *one.stated)
         self.in_words_of_c()
 
     def in_template_head(self, at):

@@ -107,6 +107,11 @@ A `static thread_local` pointer or count can name the call that runs on this thr
 Use it only for a callback that has no argument for its user, since the thread is then the only link. It works as a value on the stack.
 State that stays after the call is no such call. It goes into the object that the caller gives.
 
+A `static` variable in a function is the same state, so the same rule holds for it. It is constant, or it is such a pointer or count.
+
+The counting code that the tools add to a copy for `test --branches` and `test --leaks` can get no object.
+Its calls stand in the code of others. So its counts are static. No other code has this.
+
 This code obeys the rule:
 
 ```c

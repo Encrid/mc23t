@@ -75,10 +75,11 @@ def check_values(src, facts):
 
 
 def check_casts(src, facts):
+    named = {one.name_at for one in src.records}
     for m in CAST.finditer(src.names):
         before = statement_before(src.names, m.start())
         if re.search(r'\b(?:struct|union|class|enum|concept|sizeof|alignof)\s+\Z|[:<]\s*\Z|\)\s*->\s*\Z', before) \
-                or m.group(2) == '(' and OF_TYPE.match(src.names, m.end()):
+                or m.group(2) == '(' and OF_TYPE.match(src.names, m.end()) or m.start() in named:
             continue
         if m.group(1) not in facts.demanded:
             src.say('A6', src.line_of(m.start()), "'%s%s': write static_cast, or = {.field = value}" % m.groups())
@@ -93,7 +94,8 @@ def check_casts(src, facts):
 
 def check_constants(src):
     for m in STAYS.finditer(src.names):
-        if not re.search(r'\b(?:constexpr|constinit|extern|operator|typedef)\b', m.group(1)):
+        if re.search(r'\b(?:const|thread_local)\b', m.group(1)) and not re.search(
+                r'\b(?:constexpr|constinit|extern|operator|typedef)\b', m.group(1)):
             line = src.line_of(m.start(1) + len(m.group(1)) - len(m.group(1).lstrip()))
             src.say('G4', line, 'a variable that stays has no constexpr and no constinit')
 

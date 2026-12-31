@@ -420,7 +420,7 @@ A program checks each rule or part of a rule that it can decide. A person checks
 | O3 | The number of the functions. | One logical entity in a file. | An entity is a choice of design. |
 | O4 | The snake case. | The English. | The check has no dictionary. |
 | G1 | The notice of C, Python and Zig. | The notice of each other file. | Other files can have no comment. |
-| G4 | That a variable is constant, or a `static thread_local` pointer or count. | The start and the end of the call. | The check does not follow the calls. |
+| G4 | That a variable is constant, or a `static thread_local` pointer or count. `tree_rules` reads those in a function. | The start and the end of the call. | The check does not follow the calls. |
 | G5 | A name that no header declares. | A name before `(` that is no declaration. | The check reads the text, and not the types. |
 | F1, V2 | Nothing. | Each rule. | Each one is a choice of design. |
 | F2 | The snake case. | The verb, `is_`, `has_` and `get_`. | A name can hold its verb at any place. |

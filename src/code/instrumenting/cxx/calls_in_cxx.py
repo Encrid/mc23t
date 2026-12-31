@@ -25,9 +25,7 @@ from instrumenting.c.branch_probes import byte_of
 ASKED = ('new', 'delete')
 OWN = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 QUIET = '#pragma clang diagnostic ignored "-Weverything"\n'
-WORDS = (('const unsigned char *byte = at;', 'const unsigned char *byte = (const unsigned char *)at;'),
-         ('[[gnu::dllimport]] int __stdcall', 'extern "C" [[gnu::dllimport]] int __stdcall'),
-         ('auto c23b_fr =', 'decltype(auto) c23b_fr ='), ('typeof(', '__typeof__('))
+WORDS = (('auto c23b_fr =', 'decltype(auto) c23b_fr ='), ('typeof(', '__typeof__('))
 REFERENCE = re.compile(r'\(([^()]+?) ?&\)\{\}')
 HEAD = r'^static typeof\(.*\) %s\(.*\)$'
 BODY = r'\n\{\n(?:.*\n)*?\}\n'

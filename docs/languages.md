@@ -13,7 +13,7 @@ Each language has the same commands, the same cases and the same shared rules of
 | Compiler | zig | zig | The SDK of .NET | slangc | None: the Python that runs the tools |
 | Artifacts | `program`, `library`, `archive` | `program`, `library`, `archive` | `program`, `library` | `program`: 1 file of SPIR-V | `file`: 1 source, as it is |
 | Rules | `coding_style.md`, `coding_style_c.md` | `coding_style.md`, `coding_style_cxx.md` | `coding_style_csharp.md` | `coding_style_slang.md` | `code.md` |
-| Checks of the style | `code_in_trees`, `style`, `call_graph`, `data_rows`, `data_loops`, `data_memory`, `dropped_results`, `signed_bits`, `clang_tidy` | `code_in_trees`, `cxx_style`, `cxx_constructs`, `data_rows`, `data_loops`, `data_memory`, `dropped_results`, `signed_bits`, `clang_tidy` | `csharp_style`, `csharp_analyzers` | `slang_style`, `shader_branches` | `python_style` |
+| Checks of the style | `code_in_trees`, `style`, `call_graph`, `data_rows`, `data_loops`, `data_memory`, `dropped_results`, `signed_bits`, `tree_rules`, `clang_tidy` | `code_in_trees`, `cxx_style`, `cxx_constructs`, `data_rows`, `data_loops`, `data_memory`, `dropped_results`, `signed_bits`, `tree_rules`, `clang_tidy` | `csharp_style`, `csharp_analyzers` | `slang_style`, `shader_branches` | `python_style` |
 | `test --branches` | Yes | Yes | Yes | Yes | No: the run says so |
 | `test --leaks` counts | Memory, and the calls of `[leaks]` | As C | Each object with `Dispose`, each function that an event holds, and the calls of `[leaks.pairs]` | Nothing, since a shader takes nothing that it must free | Nothing: the run says so |
 | `[fail]` | Yes | As C | Yes | Nothing, since a shader calls nothing that can fail | No |

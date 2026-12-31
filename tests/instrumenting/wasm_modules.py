@@ -69,7 +69,9 @@ KEEPER = '''#include "branches.h"
 
 int keep_branches(const unsigned char *bytes, size_t start, size_t count)
 {
-    return (c23_branches_keep(bytes, start, count) != nullptr);
+    c23_branches_file_t file = {};
+
+    return (c23_branches_keep(&file, bytes, start, count) != nullptr);
 }
 
 int keep_counts(char *line, const char *path, const int64_t *counts, size_t slots)
@@ -133,7 +135,7 @@ class Module:
 
     def area(self):
         value = Value()
-        self.asked('wasm_global_get', self.asked('wasm_extern_as_global', self.named['c23b_branches']),
+        self.asked('wasm_global_get', self.asked('wasm_extern_as_global', self.named['C23B_BRANCHES']),
                    ctypes.byref(value))
         return self.words(value.of & 0xffffffff, 7)
 
@@ -167,7 +169,7 @@ def kept(module, keeper, branches, branches_end, counts, counts_end):
 
 def main():
     module, keeper = Module(sys.argv[1], sys.argv[2]), ctypes.CDLL(sys.argv[3])
-    if 'c23b_branches' not in module.named:
+    if 'C23B_BRANCHES' not in module.named:
         print('no area')
         return print(*(module.pick(int(one)) for one in sys.argv[4:]))
     version, *chunks, plan, room = module.area()
@@ -187,7 +189,7 @@ module = ["-target", "wasm32-freestanding", "-O2", "-nostdlib", "-Wl,--no-entry"
           "-Wno-unused-command-line-argument"]
 [kinds.wasm_module]
 output = "{name}.wasm"
-probed = ["-Wl,--export=c23b_branches", "{tree}/c23b_area.c"]
+probed = ["-Wl,--export=C23B_BRANCHES", "{tree}/c23b_area.c"]
 each = { run = ["{zig}", "cc", "-c", "{module}", "{defines}", "{include}", "{source}",
                 "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
@@ -199,14 +201,13 @@ SIDES, KEPT = 'the branches of a module reach the report', 'the counts of a modu
 REFUSED, TRAPPED = 'a call of a module fails at its place', 'a call of a module at a trap makes the case red'
 PLAIN, NOBODY = 'a module of a plain build shows no area', 'the run judges each case'
 CLAIMS = SIDES, KEPT, REFUSED, TRAPPED, PLAIN, NOBODY
-AREA = '__start_c23b, __stop_c23b, __start_c23l, __stop_c23l, c23b_plan, sizeof'
 FAULTS = {
     'the area names no branches': (
-        'instrumenting/c/code_rewriter.py', AREA, AREA.replace('__stop_c23b', '__start_c23b'), SIDES),
+        'instrumenting/runtime/c/area.c', '.branches_end = C23_AREA_BRANCHES_END', '.branches_end = C23_AREA_BRANCHES', SIDES),
     'the area names no counts': (
-        'instrumenting/c/code_rewriter.py', AREA, AREA.replace('__stop_c23l', '__start_c23l'), KEPT),
+        'instrumenting/runtime/c/area.c', '.counts_end = C23_AREA_COUNTS_END', '.counts_end = C23_AREA_COUNTS', KEPT),
     'the area names a wrong place for the plan': (
-        'instrumenting/c/code_rewriter.py', AREA, AREA.replace('c23b_plan', 'c23b_plan + 2000'), REFUSED)}
+        'instrumenting/runtime/c/area.c', '.plan = c23b_plan', '.plan = c23b_plan + 2000', REFUSED)}
 SIDE = re.compile(r'^(src/\S+?):(\d+):\d+: (no case .+)$', re.M)
 LEAK = re.compile(r'^leaks: (\w+ (?:keeps|gives back) .+)$', re.M)
 

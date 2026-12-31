@@ -50,7 +50,7 @@ FAULTS = {
     'a file of C# that takes nothing counts as not run': (
         'instrumenting/csharp/changed_copy.py', "text + (COUNTS % path if path in counting else '')", 'text', RAN),
     'a block that comes back does not count': (
-        'instrumenting/c/counted_calls.py', "'++' if act == 'take' else '--'", "'++' if act == 'take' else '+= 0'",
+        'instrumenting/c/counted_calls.py', "'add' if act == 'take' else 'sub'", "'add' if act == 'take' else 'or'",
         DIFFER + ' has also a memory that a case keeps'),
     'nobody says what came back and was not taken': (
         'instrumenting/resource_leaks.py', 'elif count < 0:', 'elif count < -99:',

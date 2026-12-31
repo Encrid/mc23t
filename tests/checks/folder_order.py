@@ -22,6 +22,8 @@ pair     2 folders of the levels that stand in 1 folder, which is no level.
 twin     2 headers of C with 1 name. Nobody knows which one is meant, so the use
          is a fault only if both are wrong. In the first pair, only 1 is wrong.
 SETTINGS The faults of the setting, and the words that the check must say.
+flat     A small project has 1 folder or none, and states no levels. 2 of its
+         files use each other.
 """
 from projects.claims import claim
 from projects.small_projects import SETTINGS as STATED, Project
@@ -32,23 +34,27 @@ NONE, ALSO = 'no use inside 1 level is named', 'the check names what is good'
 SETTING = 'the fault "%s" of the setting is not named'
 LANGUAGES, TWO = ('c', 'cxx', 'csharp', 'python', 'slang'), 'a use of a name with 2 files is not named'
 FALSE, STATUS = 'the check gives a circle that is none', 'the check is red if it names a use or a circle'
+FLAT = 'a circle in a project with no levels is not named'
 WAYS = 'one', 'inner', 'lost', 'empty', 'none'
 CLAIMS = (*('%s of %s is not named' % (one, language) for one in (UP, SAME) for language in LANGUAGES),
-          CIRCLE, NONE, ALSO, TWO, FALSE, STATUS, *(SETTING % way for way in WAYS))
+          CIRCLE, NONE, ALSO, TWO, FALSE, STATUS, FLAT, *(SETTING % way for way in WAYS))
 FAULTS = {
     'only the first circle is shown': (
         'checks/project/layers.py', '        graph[circle[1]].discard(circle[0])', '        return found', CIRCLE),
+    'a project with no levels can have circles': (
+        'checks/project/layers.py', 'return found + circles_of(uses)', 'return found + circles_of(uses if levels else {})',
+        FLAT),
     'a folder can use another one of its level': (
         'checks/project/layers.py', ' or theirs[0] == mine[0] and theirs[1] != mine[1])', ')', NONE),
     'a use of C# is not read': (
         'building/csharp/file_uses.py', "if use['other'] in known and use['path'] in found:", 'if False:',
         SAME + ' of csharp is not named'),
     'a name with 2 files is wrong if 1 of them is': (
-        'checks/project/layers.py', 'if all(refused(levels, path, other)', 'if any(refused(levels, path, other)', ALSO),
+        'checks/project/layers.py', 'levels and all(refused(levels', 'levels and any(refused(levels', ALSO),
     'src can be 1 level': (
         'checks/project/layers.py', "if 'src' in names else []", 'if False else []', SETTING % 'one'),
     'a project with no levels is green': (
-        'checks/project/layers.py', "if len(folders) > 1 else []), len(paths)", 'if False else []), len(paths)',
+        'checks/project/layers.py', 'if len(folders) > 1 else []', 'if False else []',
         SETTING % 'none')}
 USES = {
     'c': ('{name}.h', '#include "{name}.h"', '', ''),
@@ -205,4 +211,15 @@ def holds(draw, world):
         said = world.run(root, 'layers')
         claim(said.status and SETTINGS[way] in said.text, '%s: %s: %d %s' % (
             SETTING % way, levels, said.status, said.text[-2000:]))
+    flat(draw, world)
     return repr((folders.levels, down, any_uses, twins))
+
+
+def flat(draw, world):
+    language, folder = draw.pick(tuple(USES)), draw.pick(('src', 'src/' + draw.word()))
+    names = draw.word(), draw.word()
+    texts = {'%s/%s' % (folder, USES[language][0].format(**words_of(one))): text_of(language, one, [other])
+             for one, other in (names, names[::-1])}
+    said = world.checked(world.folder('flat', project_of(draw, None, texts, [])), 'layers')
+    claim(said.status and all(path in said.text.partition('in a circle: ')[2] for path in texts), '%s: %s: %s' % (
+        FLAT, sorted(texts), said.text[-2000:]))

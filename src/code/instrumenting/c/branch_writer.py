@@ -3,6 +3,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """branch_writer writes the probes into the copy of a file.
 
+A text of C stands here only if it needs a name or a number of the copy. All
+other code is in runtime/c, where each check reads it.
+
 The first line of the code keeps its number, so a message of the compiler names
 the correct line.
 
@@ -11,6 +14,8 @@ HITS     A run can come to a label from the code before it. So the probe of a
          label stands in a block that only a jump to the label enters. Then
          `[[fallthrough]]` has no label behind it.
 FELL     This empty statement stands in its place, with the same lines.
+FILE     The headers of 1 source share the mapping of the file, so a program
+         maps it only 1 time for each source.
 around   Texts that stand around a part of the code and measure nothing.
 inward   A macro can write a whole function. Each call of it is a function of
          its own, and __COUNTER__ tells them apart.
@@ -20,38 +25,40 @@ from instrumenting.branch_places import DECIDES, parts
 from instrumenting.c import code_rewriter
 
 NO_LAYER = ([], '')
-TOP = r'''#ifdef __wasm__
+TOP = r'''#include "%(runtime)s/probes.h"
+#ifdef __wasm__
 [[gnu::section("c23b"), gnu::used]] static struct {
     unsigned bits;
     unsigned start;
-    _Atomic unsigned char hits[%(bits)d];
+    unsigned char hits[%(bits)d];
 } %(p)schunk = { %(bits)du, %(start)du, {} };
-static _Atomic unsigned char *%(p)sat = %(p)schunk.hits;
+static unsigned char *%(p)sat = %(p)schunk.hits;
 #else
-static _Atomic unsigned char %(p)shits[%(bits)d];
-static _Atomic unsigned char *%(p)sat = %(p)shits;
+static unsigned char %(p)shits[%(bits)d];
+static unsigned char *%(p)sat = %(p)shits;
 #endif
 [[maybe_unused]] static bool %(p)s(bool c, unsigned id)
 {
-    unsigned %(p)sk = 2u * id + (c ? 1u : 0u);
-
-    if (!%(p)sat[%(p)sk])
-        %(p)sat[%(p)sk] = 1;
+    c23_probes_mark(&%(p)sat[2u * id], c);
     return (c);
 }
 [[maybe_unused]] static void %(p)shit_(unsigned id)
 {
-    if (!%(p)sat[2u * id + 1u])
-        %(p)sat[2u * id + 1u] = 1;
+    c23_probes_mark(&%(p)sat[2u * id], true);
 }
+'''
+FILE = '''#ifndef C23B_FILE
+    #define C23B_FILE
+static c23_branches_file_t c23b_file;
+#endif
 '''
 MAP = r'''#if !defined(__wasm__) && !defined(__cplusplus)
 #pragma clang diagnostic ignored "-Wshadow"
 #include "%(runtime)s/branches.h"
-[[gnu::constructor]] static void %(p)smap(void)
+''' + FILE + r'''[[gnu::constructor]] static void %(p)smap(void)
 {
-    _Atomic unsigned char *%(p)sall = c23_branches_keep_own(
-        (const unsigned char *)%(p)shits, %(start)du, %(bits)du);
+    unsigned char *%(p)sall = c23_branches_keep_own(&c23b_file,
+        %(p)shits, %(start)du, %(bits)du);
 
     if (%(p)sall)
         %(p)sat = %(p)sall;

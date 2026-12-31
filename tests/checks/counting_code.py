@@ -35,12 +35,19 @@ FAULTS = {
     'the path is enough': (ASKS, STANDS, 'return str(path).endswith(tuple(added_names()))', PROJECT),
     'the check of C# reads no rule there': (
         'checks/csharp/csharp_style.py', 'row[2] != STATE or not is_counting(root, row[0])',
-        'not is_counting(root, row[0])', RULES)}
+        'not is_counting(root, row[0])', RULES),
+    'the check of C reads no rule there': (
+        'checks/c/style.py', "fault[2] != 'G4' or not is_counting(root, fault[0])",
+        'not is_counting(root, fault[0])', RULES)}
 ROWS = {'csharp': ('csharp_style', 'D8', 'instrumenting/runtime/csharp/Probe.cs', 'instrumenting/runtime/csharp/Host.cs',
-                    'syntax/csharp/*/*.cs')}
-PLANT = {'csharp': '\tprivate static readonly System.Collections.Generic.List<int> s_held = [];\n\n'}
-OTHER = {'csharp': ('S1', '\tprivate delegate int Held( int one );\n\n')}
-OPENS = {'csharp': re.compile(r'^(?:public|internal) static class \w+\n\{\n', re.M)}
+                    'syntax/csharp/*/*.cs'),
+        'c': ('style', 'G4', 'instrumenting/runtime/c/area.c', 'instrumenting/runtime/c/branches.h',
+              'testing/runtime/c/*.h')}
+PLANT = {'csharp': '\tprivate static readonly System.Collections.Generic.List<int> s_held = [];\n\n',
+         'c': 'static int s_held[2];\n'}
+OTHER = {'csharp': ('S1', '\tprivate delegate int Held( int one );\n\n'), 'c': ('A2', 'typedef long held_t;\n')}
+OPENS = {'csharp': re.compile(r'^(?:public|internal) static class \w+\n\{\n', re.M),
+         'c': re.compile(r'^ *#include .*\n(?!(?:.*\n)*? *#include )', re.M)}
 TOOLS, ARTIFACTS = 'src/code/', '.toolchain/config/artifacts.toml'
 LIBRARY = '\n[[artifact]]\nname = "counting"\nkind = "library"\nsources = ["%s"]\n'
 
@@ -57,9 +64,8 @@ def faults_of(said, rule):
 
 
 def holds(draw, world):
-    names = []
+    home, names = world.own_tools().home, []
     for language, (check, state, counting, beside, others) in ROWS.items():
-        home = world.own_tools().home
         files = sorted(path.relative_to(home).as_posix() for path in (home / TOOLS).glob(others)
                        if OPENS[language].search(path.read_text(encoding='utf-8')))
         other, (rule, fault) = draw.pick(files), OTHER[language]

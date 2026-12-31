@@ -30,6 +30,7 @@ from core.headers import header_of
 from core.languages import HEADERS
 from core.report import report
 from core.settings import config_of
+from instrumenting.counting_code import is_counting
 from syntax.c.c_source import Source, TYPED_POINTER, file_scope
 
 READS = ((CODE,), ('c',))
@@ -109,5 +110,6 @@ def main():
     for path in paths:
         found += file_faults(path, (root / path).read_text(encoding='utf-8'), declared, config['style']['c'], types,
                              public)
-    found.sort(key=lambda fault: fault[:4])
+    found = sorted((fault for fault in found if fault[2] != 'G4' or not is_counting(root, fault[0])),
+                   key=lambda fault: fault[:4])
     report(['%s:%d: %s %s' % fault[:4] for fault in found], len(paths), absent=none_of(READS[1]))

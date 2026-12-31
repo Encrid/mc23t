@@ -15,3 +15,27 @@ name = "windows_guard_aarch64"
 kind = "archive"
 target = "aarch64-windows-gnu"
 sources = ["src/code/building/runtime/windows_guard.c"]
+
+[[artifact]]
+name = "refused_call"
+kind = "archive"
+test = true
+sources = ["tests/instrumenting/refused_call.c"]
+include = ["src/code/instrumenting/runtime/c"]
+
+[[artifact]]
+name = "wasm_runtime"
+kind = "wasm_module"
+test = true
+sources = ["src/code/instrumenting/runtime/c/area.c", "tests/instrumenting/refused_call.c"]
+include = ["src/code/instrumenting/runtime/c"]
+
+[variables]
+wasm = ["-target", "wasm32-freestanding", "-O2", "-nostdlib", "{c}", "-Wno-unused-command-line-argument"]
+
+[kinds.wasm_module]
+output = "{name}.wasm"
+each = { run = ["{zig}", "cc", "-c", "{wasm}", "{defines}", "{include}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+steps = [
+    { run = ["{zig}", "cc", "{wasm}", "-Wl,--no-entry", "-Wl,--export=C23B_BRANCHES", "-Wl,--export=allocate", "-o", "{output}", "{objects}"] },
+]

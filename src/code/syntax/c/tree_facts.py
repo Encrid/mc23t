@@ -45,11 +45,14 @@ from syntax.c.called_names import calls_in
 from syntax.c.dropped_calls import dropped_in
 from syntax.c.syntax_tree import (DECLARED, HOLDERS, SLIM, UNSCANNED, Told, run_alone, dumped, dumping, project_path,
                                   pruned, read_tree, stored_text)
+from syntax.c.tree_rules import broken_in
 from syntax.cxx import code_model as of_cxx
 from syntax.cxx.constructs import found_in
 
-FACTS = {'c': {'calls': calls_in, 'dropped': dropped_in, 'bits': signed_bits_in, 'data': of_c.model_of},
-         'cxx': {'calls': found_in, 'dropped': dropped_in, 'bits': signed_bits_in, 'data': of_cxx.model_of}}
+FACTS = {'c': {'calls': calls_in, 'dropped': dropped_in, 'bits': signed_bits_in, 'data': of_c.model_of,
+               'rules': broken_in},
+         'cxx': {'calls': found_in, 'dropped': dropped_in, 'bits': signed_bits_in, 'data': of_cxx.model_of,
+                 'rules': broken_in}}
 MARK = hashlib.sha256(json.dumps(tools_table()['style']['cxx']['constructs']).encode() + b''.join(
     path.read_bytes() for part in FACTS for path in sorted((SOURCE / 'syntax' / part).glob('*.py')))).hexdigest()[:16]
 

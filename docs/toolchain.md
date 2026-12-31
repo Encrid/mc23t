@@ -136,6 +136,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `cxx_style`, `cxx_constructs` | The C++ code. |
 | `dropped_results` | The C and the C++ code: that each result of a call is used. |
 | `signed_bits` | The C and the C++ code: that no number with a sign stands at a bit operator. |
+| `tree_rules` | The C and the C++ code: the rules that the text alone does not show. This is G4 for a variable in a function. |
 | `slang_style` | The shaders in Slang. |
 | `shader_branches` | The shaders in Slang: that a compile reads each file and each branch of `#if`, and that each header they include compiles alone in Slang. |
 | `python_style` | The tools. |

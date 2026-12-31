@@ -6,6 +6,8 @@ V6 of src/guidelines/coding_style_c.md.
 
 The type of a number is not in the text of its use. So this check reads the
 syntax trees.
+
+reported  Each fact of the trees that is a list of faults is told in this way.
 """
 from pathlib import Path
 
@@ -19,14 +21,18 @@ from core.report import report
 READS = ((CODE,), ('c', 'cxx'))
 
 
-def main():
+def reported(fact, form):
     args = arguments()
     paths = taken(args.root, *READS)
     if not paths:
         return report([], 0, absent=none_of(READS[1]))
     config, values = ready(args)
     root, texts = Path(values['root']), {}
-    code = code_of(args, config, values, 'bits')
+    code = code_of(args, config, values, fact)
     found = {(path, line_of(root, path, at, texts), what) for trees in code.found.values() for faults in trees
              for path, at, what in faults if path in paths}
-    return report(['%s:%d: V6 %s' % fault for fault in sorted(found)] + code.said(), len(code.seen))
+    return report([form % fault for fault in sorted(found)] + code.said(), len(code.seen))
+
+
+def main():
+    return reported('bits', '%s:%d: V6 %s')

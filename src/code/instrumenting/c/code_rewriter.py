@@ -6,6 +6,7 @@ measures calls.
 
 copy_area  The folders of the tests that a layer changes go into the copy too.
            A file that another language wrote there stays.
+AREA       A kind of wasm links this file, and names it at the top of the copy.
 headed     A layer changes only a source. So a call that it must reach, and
            that stands in a header, is a fault.
 Where      The place of a node of the tree. top is the start of the
@@ -42,6 +43,7 @@ from core.folders import SOURCE
 from core.own_writes import copied_file, copied_folder, text_written
 from core.report import die
 from core.text_splitting import split_top
+from instrumenting import counting_code
 from syntax.c.syntax_tree import KEPT, TOPS, is_macro, project_path
 
 RUNTIME = (SOURCE / 'instrumenting' / 'runtime' / 'c').as_posix()
@@ -68,30 +70,16 @@ WRITER = r'''#ifndef __wasm__
 #include "%(runtime)s/counts.h"
 [[gnu::destructor]] static void %(p)swrite(void)
 {
-    static char %(p)sline[C23_COUNTS_ROOM(%(length)du, %(slots)du)];
-    int64_t %(p)scounts[%(slots)d];
+    char %(p)sline[C23_COUNTS_ROOM(%(length)du, %(slots)du)];
 
-    for (unsigned %(p)si = 0; %(p)si < %(slots)du; %(p)si++)
-        %(p)scounts[%(p)si] = %(p)s%(kept)s[%(p)si];
-    (void)c23_counts_keep(%(p)sline, "%(name)s", %(p)scounts, %(slots)du);
+    c23_counts_write(%(p)sline, "%(name)s", %(p)s%(kept)s, %(slots)du);
 }
 #endif
 '''
-AREA = r"""[[gnu::weak]] extern unsigned char __start_c23b[];
-[[gnu::weak]] extern unsigned char __stop_c23b[];
-[[gnu::weak]] extern unsigned char __start_c23l[];
-[[gnu::weak]] extern unsigned char __stop_c23l[];
-char c23b_plan[4096];
-struct {
-    unsigned version;
-    unsigned char *branches;
-    unsigned char *branches_end;
-    unsigned char *counts;
-    unsigned char *counts_end;
-    char *plan;
-    unsigned room;
-} c23b_branches = { 1u, __start_c23b, __stop_c23b, __start_c23l, __stop_c23l, c23b_plan, sizeof(c23b_plan) };
-"""
+AREA = '''#include "%s/%s"
+[[gnu::section("c23b"), gnu::used]] static const unsigned c23b_no_branches[1] = {};
+[[gnu::section("c23l"), gnu::used]] static const long long c23b_no_counts[1] = {};
+''' % (RUNTIME, counting_code.AREA[0])
 
 
 def mark_of(names, callbacks=(), own=''):

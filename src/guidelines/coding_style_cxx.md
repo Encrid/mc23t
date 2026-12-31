@@ -36,17 +36,17 @@ These rules of `coding_style_c.md` hold for C++ too. Their text is there, and th
 
 The first value of each global variable is a constant expression. Thus no code runs before `main` or after `main`.
 This also applies to a `static` variable in a function and to a `thread_local` variable.
-Mark each of these variables `constexpr`, or `constinit` if its value can change. Then the compiler proves that the first value is constant.
+Mark a constant `constexpr`. A `static thread_local` pointer or count of G4 can change, so mark it `constinit`. Then the compiler proves that the first value is constant.
 
 ```cpp
 constexpr double GOLDEN_RATIO = 1.61803398875;
 
-[[nodiscard]] static uint32_t count_frame(void)
-{
-    static constinit uint32_t frames = 0;
+static thread_local constinit struct call_t *latest = nullptr;
 
-    frames++;
-    return (frames);
+void start_call(call_t *call)
+{
+    call->outer = latest;
+    latest = call;
 }
 ```
 
@@ -670,7 +670,7 @@ The refused features are in groups, by what they hide. Each row gives the reason
 | `[[likely]]` and `[[unlikely]]` | Nothing. They only guide the compiler. | Allowed. |
 | The suffixes `z` and `uz` of an integer | Nothing. They give the signed type of `size_t`, and `size_t`. | Allowed. |
 | The headers of the C library | Only what they hide in C | Allowed only in the list of *The allowed headers of the C library*. |
-| `constexpr` variables and `constinit` | Nothing. They add a check. | Allowed, G4. |
+| `constexpr` variables and `constinit` | Nothing. They add a check. | Allowed, G4. `constinit` is for a pointer or count of a call. |
 | `constexpr` and `consteval` functions | A `constexpr` function can run at run time, as a call that the code shows. | Allowed, H1. |
 | Designated initializers, also nested, `.in.a = 1` | Nothing | Allowed, with the fields in their order. Nested designators need the flag `-Wno-c99-designator` of *The flags*. |
 | `#embed` | Nothing. It gives the bytes of a file where it is written. | Allowed. It needs the flag `-Wno-c23-extensions` of *The flags*. The check refuses each other extension of C23 that this flag lets through. |

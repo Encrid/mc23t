@@ -177,8 +177,7 @@ private static readonly FrozenSet<string> Known = FrozenSet.Create( "first", "se
 private static ReadOnlySpan<int> Steps => [1, 2, 4];
 ```
 
-The counting code that the tools add to a copy for `test --branches` and `test --leaks` can get no object.
-Its calls stand in the code of others. So its counts are static. No other code has this.
+`coding_style.md`, G4, names the 1 case for code of the tools.
 
 Rules get each value as a parameter, also the time: they never read a clock, a file or an input.
 

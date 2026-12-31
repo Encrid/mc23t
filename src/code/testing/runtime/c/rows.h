@@ -22,7 +22,8 @@ rows_mark       +refuse <function>=<number> at the start of a row makes that
                 call of the function fail in this row only. Another word that
                 begins with + is an argument. The calls of 1 mark have a comma
                 between them.
-rows_give       The words of the row itself, with a name before them.
+rows_give       The words of the row itself. The first word of given is the
+                name of the program, and stays.
 rows_say        Takes the answer of printf. The answer must reach the runner
                 before the code runs, since the code can end the program.
 rows_run        Writes "row <n>:" before a row, then "status <result>" and
@@ -74,13 +75,11 @@ static inline void rows_mark(char **words, int32_t count, bool on)
 [[nodiscard]] static inline int32_t rows_give(char **words, int32_t count,
     char **given)
 {
-    static char name[] = "row";
     int32_t at = 0;
 
     assert(words != nullptr);
     while (at + 1 < count && !strcmp(words[at], "+refuse"))
         at += 2;
-    given[0] = name;
     for (int32_t i = at; i < count; i++)
         given[i - at + 1] = words[i];
     given[count - at + 1] = nullptr;
@@ -95,9 +94,10 @@ static inline void rows_say(int32_t length)
 
 [[nodiscard]] static inline int32_t rows_run(void *held)
 {
-    static char line[ROWS_LINE];
+    char name[] = "row";
+    char line[ROWS_LINE];
     char *words[ROWS_WORDS];
-    char *given[ROWS_WORDS];
+    char *given[ROWS_WORDS] = { name };
     int32_t count;
     int32_t row = 0;
 

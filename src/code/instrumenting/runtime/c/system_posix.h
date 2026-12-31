@@ -22,7 +22,6 @@ c23_system_append           A program of C# locks the file, then it looks for
     #include <errno.h>
     #include <fcntl.h>
     #include <sched.h>
-    #include <stdatomic.h>
     #include <stddef.h>
     #include <stdint.h>
     #include <stdlib.h>
@@ -47,7 +46,7 @@ static constexpr char C23_SYSTEM_STOPPED[] =
     abort();
 }
 
-[[nodiscard]] static inline atomic_uchar *c23_system_map(const char *path,
+[[nodiscard]] static inline unsigned char *c23_system_map(const char *path,
     size_t *size)
 {
     int32_t fd = open(path, O_RDWR);
@@ -61,7 +60,7 @@ static constexpr char C23_SYSTEM_STOPPED[] =
     if (length < 0 || close(fd) != 0 || (length > 0 && all == MAP_FAILED))
         c23_system_stop("map its results: ", path);
     *size = (size_t)length;
-    return (length > 0 ? (atomic_uchar *)all : nullptr);
+    return (length > 0 ? (unsigned char *)all : nullptr);
 }
 
 [[nodiscard]] static inline bool c23_system_append(const char *path,
