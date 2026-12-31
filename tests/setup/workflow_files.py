@@ -17,6 +17,7 @@ by_hand        The guard of Windows lets no shell start. So the rule itself
                they write. It then says that no shell ran. A line with another
                command is not proven there, and `unread` holds it.
 """
+import dataclasses
 import platform
 import re
 import shlex
@@ -37,11 +38,15 @@ READABLE = READ, VALUE, STEP
 SAID = 'the shell did not run on this system: the rule started the commands of Python that each step names'
 
 
+def bare(value):
+    return value[1:-1] if value[:1] in ('"', "'") and value[-1] == value[0] else value
+
+
 def plain(value):
     value = re.sub(r'\s+#.*$', '', value) if value[:1] not in '\'"' else value
     if value.startswith('[') and value.endswith(']'):
-        return [plain(one.strip()) for one in value[1:-1].split(',')]
-    return {} if value == '{}' else value[1:-1] if value[:1] in ('"', "'") and value[-1] == value[0] else value
+        return [bare(one.strip()) for one in value[1:-1].split(',')]
+    return {} if value == '{}' else bare(value)
 
 
 def block_of(lines, at, depth):
@@ -53,31 +58,51 @@ def block_of(lines, at, depth):
     return '\n'.join(line[inner:] for line in held).rstrip('\n') + '\n', at
 
 
-def node_of(lines, at, depth):
-    table, rows = {}, []
+@dataclasses.dataclass(frozen=True)
+class Node:
+    depth: int
+    place: object
+    key: object
+    table: dict = dataclasses.field(default_factory=dict)
+    rows: list = dataclasses.field(default_factory=list)
+
+    def ends_at(self, text, mine):
+        return mine < self.depth or self.rows and mine == self.depth and not text.startswith('- ')
+
+    def closed(self):
+        self.place[self.key] = self.rows or self.table
+
+
+def node_of(lines):
+    whole, at = {}, 0
+    nodes = [Node(0, whole, 'whole')]
     while at < len(lines):
         line = lines[at]
-        text, mine = line.strip(), len(line) - len(line.lstrip())
+        text, mine, at = line.strip(), len(line) - len(line.lstrip()), at + 1
         if not text or text.startswith('#'):
-            at += 1
             continue
-        if mine < depth:
-            break
+        while nodes[-1].ends_at(text, mine):
+            nodes.pop().closed()
+        node = nodes[-1]
         if text.startswith('- '):
-            lines[at] = ' ' * (mine + 2) + text[2:]
-            row, at = node_of(lines, at, mine + 2) if KEY.fullmatch(text[2:]) else (plain(text[2:]), at + 1)
-            rows.append(row)
-            continue
+            node.rows.append(plain(text[2:]))
+            if not KEY.fullmatch(text[2:]):
+                continue
+            node = Node(mine + 2, node.rows, len(node.rows) - 1)
+            nodes.append(node)
+            text, mine = text[2:].strip(), mine + 2
         stated = KEY.fullmatch(text)
-        claim(stated and mine == depth, '%s: not %s' % (READ, line))
+        claim(stated and mine == node.depth, '%s: not %s' % (READ, line))
         key, value = plain(stated[1]), stated[2] or ''
         if value.startswith('|'):
-            table[key], at = block_of(lines, at + 1, mine)
+            node.table[key], at = block_of(lines, at, mine)
         elif value:
-            table[key], at = plain(value), at + 1
+            node.table[key] = plain(value)
         else:
-            table[key], at = node_of(lines, at + 1, next_depth(lines, at + 1, mine))
-    return rows or table, at
+            nodes.append(Node(next_depth(lines, at, mine), node.table, key))
+    for node in reversed(nodes):
+        node.closed()
+    return whole['whole']
 
 
 def next_depth(lines, at, depth):
@@ -87,23 +112,31 @@ def next_depth(lines, at, depth):
 
 
 def workflow_read(path):
-    return node_of(path.read_text(encoding='utf-8').splitlines(), 0, 0)[0]
+    return node_of(path.read_text(encoding='utf-8').splitlines())
 
 
-def answered(text, names):
+def value_of(text, names):
     text = text.strip()
-    for sign, choose in (('||', lambda one, other: one or other), ('&&', lambda one, other: one and other)):
-        if sign in text:
-            first, _, rest = text.partition(sign)
-            return choose(answered(first, names), answered(rest, names))
-    for sign in ('==', '!='):
-        if sign in text:
-            one, other = (answered(part, names) for part in text.split(sign))
-            return (one == other) == (sign == '==')
     if text.startswith("'") and text.endswith("'"):
         return text[1:-1]
     claim(text in names, '%s: not for %s' % (VALUE, text))
     return names[text]
+
+
+def compared(text, names):
+    for sign in ('==', '!='):
+        if sign in text:
+            one, other = (value_of(part, names) for part in text.split(sign))
+            return (one == other) == (sign == '==')
+    return value_of(text, names)
+
+
+def answered(text, names):
+    either = []
+    for part in text.split('||'):
+        every = [compared(one, names) for one in part.split('&&')]
+        either.append(next((one for one in every if not one), every[-1]))
+    return next((one for one in either if one), either[-1])
 
 
 def filled(text, names):

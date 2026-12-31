@@ -7,7 +7,9 @@ A text of C stands here only if it needs a name or a number of the copy. All
 other code is in runtime/c, where each check reads it.
 
 The first line of the code keeps its number, so a message of the compiler names
-the correct line.
+the correct line. Only declarations stand before it, and each #include of ours
+stands behind the last line. A header of the system can depend on a macro that
+the file sets.
 
 WRAPS    The probe of a condition stands around it.
 HITS     A run can come to a label from the code before it. So the probe of a
@@ -25,7 +27,7 @@ from instrumenting.branch_places import DECIDES, parts
 from instrumenting.c import code_rewriter
 
 NO_LAYER = ([], '')
-TOP = r'''#include "%(runtime)s/probes.h"
+TOP = r'''static void c23_probes_mark(unsigned char *sides, bool value);
 #ifdef __wasm__
 [[gnu::section("c23b"), gnu::used]] static struct {
     unsigned bits;
@@ -52,12 +54,13 @@ FILE = '''#ifndef C23B_FILE
 static c23_branches_file_t c23b_file;
 #endif
 '''
-MAP = r'''#if !defined(__wasm__) && !defined(__cplusplus)
+MAP = r'''#include "%(runtime)s/probes.h"
+#if !defined(__wasm__) && !defined(__cplusplus)
 #pragma clang diagnostic ignored "-Wshadow"
 #include "%(runtime)s/branches.h"
 ''' + FILE + r'''[[gnu::constructor]] static void %(p)smap(void)
 {
-    unsigned char *%(p)sall = c23_branches_keep_own(&c23b_file,
+    void *%(p)sall = c23_branches_keep_own(&c23b_file,
         %(p)shits, %(start)du, %(bits)du);
 
     if (%(p)sall)
@@ -90,6 +93,10 @@ def wrapped(text, edit, prefix, number, forms):
     return [((begin, 1, depth), before), ((end, 0, -depth), after)]
 
 
+def guarded(name, text):
+    return '#ifndef %s\n    #define %s\n%s#endif\n' % (name, name, text)
+
+
 def probed_text(text, path, edits, prefix, part, forms, around=(), layer=NO_LAYER):
     rows, pieces = [], [((at, -1, 0), block) for at, block in code_rewriter.blocks_of(text, layer)]
     for edit in sorted((one for one in edits.values() if one[0] != 'macro'), key=lambda one: (one[1], one[0])):
@@ -116,9 +123,8 @@ def probed_text(text, path, edits, prefix, part, forms, around=(), layer=NO_LAYE
     values = {'p': prefix, 'start': part[0], 'bits': part[1], 'runtime': code_rewriter.RUNTIME}
     top, ends = forms.top % values, forms.map % values
     if path.endswith(forms.headers):
-        guard = prefix.upper() + 'GUARD'
-        block = '#ifndef %s\n    #define %s\n%s%s#endif\n#line 1\n' % (guard, guard, top, ends)
-        out = block.encode() + bytes(out)
+        begun, ended = (guarded(prefix.upper() + name, part) for name, part in (('TOP', top), ('END', ends)))
+        out = (begun + '#line 1\n').encode() + bytes(out) + b'\n' + ended.encode()
     else:
         out = (top + '#line 1\n').encode() + bytes(out) + b'\n' + (layer[1] + ends).encode()
     return out, [dict(zip(('kind', 'line', 'col'), (kind,) + code_rewriter.placing(text, at))) for kind, at in rows]

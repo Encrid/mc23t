@@ -134,8 +134,7 @@ FAULTS = {
     'the counts of a library are never written': (
         'instrumenting/c/code_rewriter.py', '[[gnu::destructor]] static void', '[[maybe_unused]] static void', COUNTED),
     'the side of a fault counts as not reached': (
-        'instrumenting/c/fault_switches.py', "    if kind == 'cut':\n        return values.get(given[0])",
-        "    if kind == 'cut':\n        return None", LEFT)}
+        'instrumenting/c/fault_switches.py', "held.append(values.get(name))", "held.append(None)", LEFT)}
 SIDE = re.compile(r'^(src/\S+?):(\d+):\d+: (no case .+)$', re.M)
 
 

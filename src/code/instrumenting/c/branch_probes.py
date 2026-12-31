@@ -18,9 +18,13 @@ falling      Each `[[fallthrough]]` since the last label. It goes only if the
              next label gets a probe. A macro that writes more than this word
              cannot lose it, so the label gets no probe then, and has a line.
 is_logical   The parts of && and || count, and not the whole.
+Step         1 node that waits, with all that its place in the tree gives it.
+now          The step that is read. later() puts the next ones before each step
+             that waits already, so the steps come in the order of the text.
 """
 import functools
 import re
+import typing
 
 from instrumenting.c import fault_switches
 from syntax.c.syntax_tree import VALUES, children, is_macro, project_path
@@ -113,6 +117,16 @@ def parents_of(top):
     return parents, calls
 
 
+class Step(typing.NamedTuple):
+    node: dict
+    inside: bool
+    depth: float
+    held: list
+    parents: dict
+    calls: dict
+    templates: tuple
+
+
 class Probing:
     unmeasured, joins = UNMEASURED, JOINS
 
@@ -124,8 +138,7 @@ class Probing:
         self.constant = {}
         self.skips = {}
         self.texts = {}
-        self.parents = {}
-        self.calls = {}
+        self.now, self.waiting = None, []
         self.constants = set()
         self.decided = {}
         self.written = 0
@@ -135,7 +148,16 @@ class Probing:
 
     def start(self, top):
         self.top = top
-        self.walk(top)
+        self.waiting.append(Step(top, False, 0, [], {}, {}, ()))
+        while self.waiting:
+            self.now = self.waiting.pop()
+            self.cuts.held = self.now.held
+            self.read(self.now.node, self.now.inside, self.now.depth)
+        self.now = None
+
+    def later(self, nodes, **changed):
+        self.waiting += [self.now._replace(node=one, **changed) for one in reversed(nodes)
+                         if isinstance(one, dict) and one]
 
     @functools.cached_property
     def enums(self):
@@ -155,7 +177,7 @@ class Probing:
         if path and isinstance(at, int):
             self.skips.setdefault(path, {})[at] = kind
 
-    def walk(self, node, inside=False, depth=0):
+    def read(self, node, inside, depth):
         kind = node.get('kind')
         if kind == 'VarDecl' and node.get('constexpr') and not is_reference(node['type']):
             self.constants.add(node.get('id'))
@@ -187,11 +209,8 @@ class Probing:
             self.falling.append((node, depth))
         elif kind == 'CompoundStmt':
             self.placed_in |= {one.get('id') for part in raw for one in labels_from(part)}
-        for at, one in enumerate(raw):
-            if isinstance(one, dict) and one:
-                self.cuts.held = held + arms.get(at, [])
-                self.walk(one, inside, depth + 1)
-        self.cuts.held = held
+        for at, one in reversed([*enumerate(raw)]):
+            self.later([one], depth=depth + 1, held=held + arms.get(at, []))
 
     def placed(self, node):
         return DECIDED[node['kind']]
@@ -208,8 +227,9 @@ class Probing:
             return
         named = byte_of(node.get('loc'), False, self.root)[0]
         self.add(path, ('function', at), ('function', at + 1, named if isinstance(named, int) else at))
-        self.parents, self.calls, self.falling = *parents_of(body), []
-        self.walk(body, True, depth + 1)
+        parents, calls = parents_of(body)
+        self.falling = []
+        self.later([body], inside=True, depth=depth + 1, parents=parents, calls=calls)
 
     def inward(self, begin):
         if not is_macro(begin):
@@ -290,13 +310,25 @@ class Probing:
         self.cuts.keep(path, ('condition', begin, end), node)
 
     def fixed(self, node):
-        kind, kids = node.get('kind'), [kid for kid in node.get('inner', []) if isinstance(kid, dict) and kid]
-        if kind == 'DeclRefExpr':
-            named = node.get('referencedDecl', {})
-            return named.get('kind') == 'EnumConstantDecl' or named.get('id') in self.constants
-        joined = kind in self.joins or (kind in ('UnaryOperator', 'BinaryOperator') and node.get('opcode') in SIGNS
-                                    and (kind == 'BinaryOperator' or node['opcode'] not in ('*', '&')))
-        return kind in LITERALS or (joined and bool(kids) and all(self.fixed(kid) for kid in kids))
+        waiting = [node]
+        while waiting:
+            one = waiting.pop()
+            parts = [] if self.is_fixed(one) else self.joined(one)
+            if parts is None:
+                return False
+            waiting += parts
+        return True
+
+    def is_fixed(self, node):
+        named = node.get('referencedDecl', {})
+        return node.get('kind') in LITERALS or node.get('kind') == 'DeclRefExpr' and (
+            named.get('kind') == 'EnumConstantDecl' or named.get('id') in self.constants)
+
+    def joined(self, node):
+        kind, sign = node.get('kind'), node.get('opcode')
+        joins = kind in self.joins or kind == 'BinaryOperator' and sign in SIGNS or (
+            kind == 'UnaryOperator' and sign in SIGNS and sign not in ('*', '&'))
+        return joins and children(node) or None
 
     def edge(self, loc, end):
         at, path = byte_of(loc, end, self.root)
@@ -307,12 +339,12 @@ class Probing:
     def partial(self, node):
         inner, held = parents_of(node)
         mine = {call: set().union(*found.values()) for call, found in held.items()}
-        above, at = set(), self.parents.get(node.get('id'))
-        while at:
+        above, at = set(), self.now.parents.get(node.get('id'))
+        while at and at not in above:
             above.add(at)
-            at = self.parents.get(at)
+            at = self.now.parents.get(at)
         return any(one not in inner and (one not in above or not seen <= mine[call])
-                   for call in mine for one, seen in self.calls[call].items())
+                   for call in mine for one, seen in self.now.calls[call].items())
 
     def called(self, path, at):
         text = self.texts.setdefault(path, (self.root / path).read_bytes())

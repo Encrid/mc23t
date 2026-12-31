@@ -9,6 +9,8 @@ another one reads each character on each system.
 Phases  Writes the time of each part of a pass. C23_PHASES_CUT leaves out 1
         part, and only a case of the tools can set it.
 die     Ends the tool, with its name before the reason.
+said_at_once
+        For a tool that ends in this moment. Nothing waits in a buffer.
 """
 import os
 import sys
@@ -34,6 +36,12 @@ class Phases:
 
 def die(why):
     sys.exit('%s: %s' % (Path(sys.argv[0]).name, why))
+
+
+def said_at_once(text):
+    left = text.encode('ascii', 'replace')
+    while left:
+        left = left[os.write(2, left):]
 
 
 def report(faults, count, items='files', absent=None):

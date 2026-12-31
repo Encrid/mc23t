@@ -7,7 +7,8 @@ levels, its loops, its lines and its assertions.
 Walk              Goes through the text 1 time, and knows the block of each
                   statement. An else if is no new level.
 check_bound       It refuses a loop that states no end. That a stated end is
-                  reached, only a person can tell.
+                  reached, only a person can tell. The syntax tree shows it in
+                  C and C++, so this reads only macros and the shaders.
 check_assertions  An assertion that changes a value does so only in the build
                   that keeps it, so the 2 builds differ.
 REQUIRE           A joined condition hides which part was false.
@@ -21,7 +22,7 @@ from core.text_splitting import split_top
 from syntax.c.c_source import (ASSIGNS, CONTROL, DECLARES, SNAKE, UPPER, closing, constant_in, outer, tokens_of,
                                top_level)
 
-ENDLESS = re.compile(r'\(\s*(?:true|0*[1-9]\d*[uUlL]*)\s*\)\Z')
+CONSTANT, NAME = re.compile(r'\b(?:true|false|nullptr|\d[\w.]*)\b'), re.compile(r'[A-Za-z_]')
 ASSERTION = re.compile(r'\b(?:assert|static_assert|(?:[a-z]\w*_)?require)\s*\(')
 BRACES = re.compile(r'\{(?:[^{}]|\{[^{}]*\})*\}')
 STEPS = re.compile(r'\+\+|--')
@@ -59,12 +60,10 @@ def blank_lines(src, first, last):
 
 
 def check_bound(say, kind, head, line):
-    inner = head.strip()[1:-1] if head.strip().startswith('(') else head
-    parts = split_top(inner, ';')
-    if kind == 'for' and len(parts) == 3 and not parts[1].strip():
-        say('C5', line, 'a for loop with no condition')
-    elif kind == 'while' and ENDLESS.match(head.strip()):
-        say('C5', line, 'a while loop with a condition that is always true')
+    parts = split_top(without_brackets(head.strip()), ';')
+    condition = without_brackets(parts[0 if kind == 'while' else 1 % len(parts)].strip())
+    if kind in ('for', 'while') and condition not in ('0', 'false') and not NAME.search(CONSTANT.sub('', condition)):
+        say('C5', line, 'a loop with no condition that can change')
 
 
 def check_assertions(src, f, lines):
@@ -133,7 +132,7 @@ class Walk:
         self.i += 1
         if block['do'] and self.next_word() == 'while':
             end = closing(self.code, self.tokens[self.i + 1][1])
-            check_bound(self.say, 'while', self.code[self.tokens[self.i + 1][1]:end + 1], n)
+            self.bound('while', self.code[self.tokens[self.i + 1][1]:end + 1], n)
             self.skip_to(end + 1)
         elif self.i < len(self.tokens) and self.src.line_of(self.tokens[self.i][1]) == n \
                 and self.next_word() != 'else':
@@ -168,8 +167,11 @@ class Walk:
             self.say('L1', n, 'a condition and an assignment on one line')
         if nested_ternary(text):
             self.say('C2', n, 'nested or chained ternaries')
-        check_bound(self.say, kind, text, n)
+        self.bound(kind, text, n)
         return last
+
+    def bound(self, kind, head, n):
+        pass
 
     def branches(self, word, own, n):
         if word == 'if':

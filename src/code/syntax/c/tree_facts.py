@@ -67,27 +67,31 @@ class Job:
 
 
 def files_shown(root, nodes):
-    found = set()
-    for node in nodes:
+    found, waiting = set(), [*nodes]
+    while waiting:
+        node = waiting.pop()
         if isinstance(node, dict) and 'kind' in node:
             loc = node.get('loc', {})
             found.add(project_path(loc.get('expansionLoc', loc), root))
-            found |= files_shown(root, node.get('inner', [])) if node['kind'] in HOLDERS else set()
+            waiting += node.get('inner', []) if node['kind'] in HOLDERS else []
     return found - {None}
 
 
 def without_made(root, nodes, every):
-    kept = []
-    for node in nodes:
+    whole = []
+    waiting = [(node, whole) for node in reversed(nodes)]
+    while waiting:
+        node, kept = waiting.pop()
         path = project_path(node.get('loc', {}).get('expansionLoc', node.get('loc', {})), root) \
             if isinstance(node, dict) else None
         if isinstance(node, dict) and node.get('kind') in HOLDERS:
-            kept.append(dict(node, inner=without_made(root, node.get('inner', []), every)))
+            kept.append(dict(node, inner=[]))
+            waiting += [(one, kept[-1]['inner']) for one in reversed(node.get('inner', []))]
         elif path is None or path in every:
             kept.append(node)
         elif node['kind'] in DECLARED:
             kept.append({key: node[key] for key in SLIM if key in node})
-    return kept
+    return whole
 
 
 def path_of(folder, job, language):

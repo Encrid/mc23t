@@ -61,7 +61,7 @@ FAULTS = {
     'a case that leaves programs is good': ('testing/claims.py', 'if mine[ALIVE]:', 'if False:', UNNAMED),
     'a program is not seen': (
         'core/systems/windows.py', 'found.pids[:found.given]', 'found.pids[:0]', UNNAMED) if WINDOWS else (
-        'core/systems/posix.py', "(group + '=1').encode() in", 'None in', LEFT),
+        'core/process_tree.py', 'if self.judged(one, row_of(one), direct):', 'if False:', LEFT),
     'a program that ends soon after the case is a fault': (
         'core/process_groups.py', 'SOON = 10', 'SOON = 0', STATUS % 'soon'),
     'the limit hides the names of the programs': (

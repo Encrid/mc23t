@@ -24,13 +24,12 @@ import concurrent.futures
 import dataclasses
 import hashlib
 import itertools
-import json
 import re
 import subprocess
 from pathlib import Path
 
 from building.c.given_commands import tracked_files
-from core.own_writes import text_written
+from building.c.predefined_macros import predefined
 from core.tool_commands import compiler_env
 from syntax.c import branches
 from syntax.c.front_commands import FRONT, launched, shape_of
@@ -75,27 +74,6 @@ def kept_lines(target, one, wanted):
     return stored
 
 
-def predefined(target):
-    folder, asked = Path(target.values['build']) / 'trees', []
-    rows = [target.values['zig'], [(one['triple'], one['cpu']) for one in target.config['targets'].values()], OWN]
-    name = hashlib.sha256(json.dumps(rows).encode()).hexdigest()
-    stored = read_tree(folder / (name + '.json'), name)
-    if stored:
-        return set(stored)
-    folder.mkdir(parents=True, exist_ok=True)
-    for word, end in (('cc', '.c'), ('c++', '.cpp')):
-        empty = folder / ('empty' + end)
-        text_written(empty, '')
-        asked += [[target.values['zig'], word, '-target', triple, '-mcpu=' + cpu, '-E', '-dM', empty.as_posix()]
-                  for triple, cpu in rows[1]]
-    with concurrent.futures.ThreadPoolExecutor(target.values['jobs']) as pool:
-        texts = pool.map(lambda words: subprocess.run(words, cwd=target.root, stdout=subprocess.PIPE, check=True,
-                                                      env=compiler_env()).stdout.decode(), asked)
-        found = {macro for text in texts for macro in CHANGED.findall(text)}
-    stored_at(folder / (name + '.json'), sorted(found))
-    return found
-
-
 class Branches:
     def __init__(self, root, paths, every, reached):
         self.reached, self.wanted = reached, tracked_files(root, paths)
@@ -109,7 +87,7 @@ class Branches:
                  for pair in itertools.pairwise(one.command)}
         given = {(FLAG.fullmatch(first).group(1) or second).partition('=')[0]
                  for first, second in words if FLAG.fullmatch(first)}
-        return (given | predefined(target)) - self.changed
+        return given.union(*predefined(target.config, target.values).values()) - self.changed
 
     def picked(self, path, users, known, count):
         whole = {name for one in self.left[path] for name in one.names} - known

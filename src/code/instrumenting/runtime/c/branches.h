@@ -53,7 +53,8 @@ chunk.
    and a byte 0, then the value of C23_FAIL_PART and a byte 0. If that gives
    false, the host tells it. A place of the plan can be long, so room is 4096.
 2. Before the memory of an instance goes, the host gives each chunk to
-   c23_branches_keep or c23_counts_keep. It gives the plan to c23_places_tell
+   c23_branches_keep or c23_counts_keep. The counts are atomic_int_least64_t,
+   which has 8 bytes on each target. It gives the plan to c23_places_tell
    of places_told.h, since the module writes into the plan which places it
    reached. It does so also after a trap and at a reload.
 3. The host checks each address and each size against the size of the memory.
@@ -65,6 +66,7 @@ chunk.
     #define C23_BRANCHES_H
 
     #include <assert.h>
+    #include <stdatomic.h>
     #include <stddef.h>
     #include <stdint.h>
     #include <stdlib.h>
@@ -72,7 +74,7 @@ chunk.
     #include "system.h"
 
 typedef struct {
-    unsigned char *all;
+    atomic_uchar *all;
     size_t size;
     bool is_tried;
 } c23_branches_file_t;
@@ -88,7 +90,7 @@ static inline void c23_branches_map(c23_branches_file_t *file)
     file->all = c23_system_map(path, &file->size);
 }
 
-[[nodiscard]] static inline unsigned char *c23_branches_keep(
+[[nodiscard]] static inline atomic_uchar *c23_branches_keep(
     c23_branches_file_t *file, const unsigned char *bytes, size_t start,
     size_t count)
 {
@@ -97,15 +99,16 @@ static inline void c23_branches_map(c23_branches_file_t *file)
         return (nullptr);
     for (size_t i = 0; i < count; i++)
         if (bytes[i])
-            __atomic_store_n(&file->all[start + i], 1, __ATOMIC_RELAXED);
+            atomic_store_explicit(&file->all[start + i], 1,
+                memory_order_relaxed);
     return (file->all + start);
 }
 
-[[nodiscard]] static inline unsigned char *c23_branches_keep_own(
+[[nodiscard]] static inline atomic_uchar *c23_branches_keep_own(
     c23_branches_file_t *file, const unsigned char *bytes, size_t start,
     size_t count)
 {
-    unsigned char *all = c23_branches_keep(file, bytes, start, count);
+    atomic_uchar *all = c23_branches_keep(file, bytes, start, count);
     const char *path = getenv("C23_BRANCHES");
 
     assert(count > 0);

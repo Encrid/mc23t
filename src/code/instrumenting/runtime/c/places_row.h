@@ -11,8 +11,8 @@ places_row.h reads 1 row of the plan that a case gives in C23_FAIL:
 <word><state><place>=<number>. It needs no library, so the code of a wasm
 module can have it too. places_state.h has the signs of the state.
 
-c23_places_row_t        next is the place after the row. If the row has no
-                        place, equals is state.
+c23_places_row_t        place is after the sign of the state, and next is after
+                        the row. If the row has no place, equals is before it.
 c23_places_get_row      The word is empty after the last row.
 c23_places_is           The row has this word and a place.
 c23_places_match        It gives the length of the place. It gives 0 for
@@ -25,12 +25,14 @@ c23_places_is_joined    Both rows have the same number.
 #ifndef C23_PLACES_ROW_H
     #define C23_PLACES_ROW_H
 
+    #include <stdatomic.h>
     #include <stddef.h>
 
 typedef struct {
     const char *word;
-    char *state;
-    char *equals;
+    atomic_char *state;
+    const char *place;
+    const char *equals;
     char *next;
 } c23_places_row_t;
 
@@ -39,12 +41,14 @@ typedef struct {
     c23_places_row_t row = {};
 
     static_assert('z' - 'a' == 25, "the letters stand in 1 range");
+    static_assert(sizeof(*row.state) == 1, "the state is 1 sign of the text");
     while (*text == ' ')
         text++;
     row.word = text;
     while (*text >= 'a' && *text <= 'z')
         text++;
-    row.state = text;
+    row.state = (atomic_char *)(void *)text;
+    row.place = text + 1;
     row.equals = text;
     for (; *text && *text != ' '; text++)
         if (*text == '=')
@@ -62,13 +66,13 @@ typedef struct {
         at++;
         word++;
     }
-    return (!*word && at == row->state && row->equals > row->state);
+    return (!*word && at + 1 == row->place && row->equals >= row->place);
 }
 
 [[nodiscard]] static inline size_t c23_places_match(
     const c23_places_row_t *row, const char *place)
 {
-    const char *at = row->state + 1;
+    const char *at = row->place;
 
     while (*place && at < row->equals && *at == *place) {
         at++;
@@ -76,7 +80,7 @@ typedef struct {
     }
     if (*place || (at < row->equals && *at != ':'))
         return (0);
-    return (at < row->next ? (size_t)(at - row->state - 1) : 0);
+    return (at < row->next ? (size_t)(at - row->place) : 0);
 }
 
 [[nodiscard]] static inline bool c23_places_is_joined(

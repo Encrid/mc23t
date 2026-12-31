@@ -32,6 +32,7 @@ c23_places_give         It writes the plan of the case into the area of a
     #define C23_PLACES_TOLD_H
 
     #include <assert.h>
+    #include <stdatomic.h>
     #include <stddef.h>
     #include <stdint.h>
     #include <stdlib.h>
@@ -66,7 +67,7 @@ static inline void c23_places_say(const char *word, const char *text,
 [[nodiscard]] static inline size_t c23_places_get_length(
     const c23_places_row_t *row)
 {
-    const char *at = row->state + 1;
+    const char *at = row->place;
     int32_t parts = 0;
 
     assert(row->equals >= at);
@@ -76,7 +77,7 @@ static inline void c23_places_say(const char *word, const char *text,
         else if (*at == ':' && ++parts == 3)
             break;
     }
-    return ((size_t)(at - row->state - 1));
+    return ((size_t)(at - row->place));
 }
 
 static inline void c23_places_tell(char *plan)
@@ -85,13 +86,14 @@ static inline void c23_places_tell(char *plan)
 
     assert(plan != nullptr);
     for (; *row.word; row = c23_places_get_row(row.next)) {
-        char was = __atomic_load_n(row.state, __ATOMIC_ACQUIRE);
+        char was = atomic_load_explicit(row.state, memory_order_acquire);
         char now = was == '+' ? '-' : '|';
 
-        if ((was != '+' && was != '!') || !__atomic_compare_exchange_n(
-            row.state, &was, now, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+        if ((was != '+' && was != '!')
+            || !atomic_compare_exchange_strong_explicit(row.state, &was, now,
+                memory_order_acq_rel, memory_order_acquire))
             continue;
-        c23_places_say("ran ", row.state + 1, c23_places_get_length(&row));
+        c23_places_say("ran ", row.place, c23_places_get_length(&row));
         if (now == '|' && !c23_places_is(&row, "after"))
             c23_places_say(c23_places_is(&row, "at") ? "refused " : "trapped ",
                 row.equals + 1, (size_t)(row.next - row.equals - 1));

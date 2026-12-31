@@ -79,6 +79,7 @@ Each result of a call is used. No cast to `void` and no `_ =` drops one, and no 
 - If an object keeps the error, the function that records it gives nothing.
 - If a function of others gives a result that nobody needs, 1 function of ours calls it, examines the result and gives nothing.
 
+An `if` that asks for a result, and then does the same on each side, does not use the result.
 A lambda or a function with `=>` that gives nothing does not hide the result of its call either.
 An operator is no call here, also not one that a library declares.
 

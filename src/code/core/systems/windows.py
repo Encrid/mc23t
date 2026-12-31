@@ -24,6 +24,7 @@ end_group     Windows ends the programs of a job after its answer, and the job
               programs, and Windows refuses each new one. Else one that starts
               after the look has nobody who waits for it. Windows can refuse,
               so the answer has the names that stay, and the error.
+end_lone      No program leaves its job, so each one has a group.
 resume        A program that does not start would wait for its time limit.
 hold_children Puts the tool itself into a job. If a person kills the tool,
               Windows ends all that it started.
@@ -180,7 +181,7 @@ def _program_name(k, pid):
     return os.path.basename(name.value) if known else None
 
 
-def group_programs(job, pid):
+def group_programs(job, pid, known):
     k, found = _job_calls(), Members()
     if not k.QueryInformationJobObject(job, PROGRAMS, ctypes.byref(found), ctypes.sizeof(found), None):
         die('Windows does not tell the programs of a job: error %d' % ctypes.get_last_error())
@@ -274,7 +275,7 @@ def _held_programs(k, job):
     return held, error
 
 
-def end_group(job, pid, seconds):
+def end_group(job, pid, seconds, known):
     if not job:
         return [], ''
     k, end = _job_calls(), time.monotonic() + seconds
@@ -287,6 +288,10 @@ def end_group(job, pid, seconds):
         left += [name] if k.WaitForSingleObject(handle, most) != ENDED else []
         k.CloseHandle(handle)
     return sorted(left), error
+
+
+def end_lone(soon, seconds, known):
+    return [], [], ''
 
 
 def close_group(job):

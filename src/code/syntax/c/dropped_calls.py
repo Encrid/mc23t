@@ -17,7 +17,15 @@ hidden      A cast to void of a macro of others drops the value. Then only a
 used_at     A macro of others can make the call, for example putc.
 within      A cast to void that our code writes drops each of these calls.
 statements  The last line of a statement expression is its value.
+idle_ifs    An `if` drops the results of its condition too, if all its sides
+            do the same. Empty sides do so at each place. `return;` does the
+            same as the end of a function, `continue;` as the end of a loop,
+            and `break;` as the end of a switch. Each of them also does the
+            same as an equal statement after the `if`.
+last_of     The statements that only such an end or such a statement follows.
 """
+import itertools
+
 from syntax.c.syntax_tree import children, project_path
 
 ATOMIC = 'AtomicExpr'
@@ -30,6 +38,10 @@ FOR = (0, 3, 4)
 DEPENDENT = '<dependent type>'
 JOINED = '<scratch space>'
 WRAPS = ('ParenExpr', 'ExprWithCleanups', 'ConstantExpr')
+LEAVES = {**dict.fromkeys(('FunctionDecl', 'CXXMethodDecl', 'CXXConstructorDecl', 'CXXDestructorDecl'), 'ReturnStmt'),
+          **dict.fromkeys(('WhileStmt', 'ForStmt', 'CXXForRangeStmt', 'DoStmt'), 'ContinueStmt'),
+          'SwitchStmt': 'BreakStmt'}
+HOLDS = ('CompoundStmt', 'CaseStmt', 'DefaultStmt', 'LabelStmt', 'AttributedStmt')
 CAST, CHOICE, PAIR = 'ToVoid', 'ConditionalOperator', 'BinaryOperator'
 
 
@@ -107,6 +119,47 @@ def statements(node, last_is_value):
     return found[:-1] if last_is_value and node['kind'] == 'CompoundStmt' else found
 
 
+def sides_asked(node):
+    left, conditions, sides = [node], [], []
+    while left:
+        one = left.pop()
+        if one['kind'] == 'IfStmt':
+            condition, *more = children(one)[bool(one.get('hasInit')) + bool(one.get('hasVar')):]
+            conditions.append(condition)
+            left += more
+        else:
+            sides.append(one)
+    return conditions, sides
+
+
+def is_idle(node, leaves):
+    while node['kind'] == 'CompoundStmt' and len(children(node)) == 1:
+        node = children(node)[0]
+    return node['kind'] == 'NullStmt' or node['kind'] in ('CompoundStmt', leaves) and not children(node)
+
+
+def last_of(node):
+    inner = children(node)
+    found = [(inner[0 if node['kind'] == 'DoStmt' else -1], LEAVES[node['kind']])] if node['kind'] in LEAVES and inner \
+        else []
+    if node['kind'] == 'CompoundStmt':
+        found += [(first, second['kind']) for first, second in itertools.pairwise(inner)
+                  if second['kind'] in LEAVES.values() and not children(second)]
+    return found
+
+
+def idle_ifs(node):
+    waiting, found = last_of(node) + [(one, None) for one in children(node) if one['kind'] == 'IfStmt'], []
+    while waiting:
+        one, leaves = waiting.pop()
+        conditions, sides = sides_asked(one) if one['kind'] == 'IfStmt' else ([], [])
+        if conditions and all(is_idle(side, leaves) for side in sides):
+            found += conditions
+        elif leaves and one['kind'] in ('IfStmt', *HOLDS):
+            waiting += [(side, leaves) for side in sides or children(one)[-1:]]
+    return found
+
+
 def drops_of(node, root, value):
     found = []
     ours = written_at(node, root)[0]
@@ -116,6 +169,8 @@ def drops_of(node, root, value):
             path, at = place(call, root)
             if path:
                 found.append((path, at, "the result of '%s' is dropped" % called_name(call)))
+    found += [(*written_at(call, root), "the result of '%s' changes nothing" % called_name(call))
+              for condition in idle_ifs(node) for call in within(condition) if written_at(call, root)[0]]
     if node.get('castKind') == CAST and written_at(node, root)[0]:
         path, at = written_at(node, root)
         found += [(path, at, "a cast to void drops the result of '%s'" % called_name(call)) for call in within(node)]

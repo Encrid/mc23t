@@ -21,7 +21,7 @@ from instrumenting.cxx import branch_probes, calls_in_cxx
 
 BUILT, DROPPED, HOLD = copy_of_c.BUILT, copy_of_c.DROPPED, copy_of_c.HOLD
 QUIET = '#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
-TOP = QUIET + r'''#include "%(runtime)s/probes.h"
+TOP = QUIET + r'''static void c23_probes_mark(unsigned char *sides, bool value);
 #ifdef __wasm__
 [[gnu::section("c23b"), gnu::used]] static struct {
     unsigned bits;
@@ -64,17 +64,19 @@ constexpr %(p)sitems_t<item_t, size> %(p)sitems_(item_t (&all)[size], unsigned i
 }
 #pragma clang diagnostic pop
 '''
-MAP = '#ifndef __wasm__\n' + QUIET + r'''#include "%(runtime)s/branches.h"
+MAP = QUIET + r'''#include "%(runtime)s/probes.h"
+#ifndef __wasm__
+#include "%(runtime)s/branches.h"
 ''' + FILE + r'''[[gnu::constructor]] static void %(p)smap(void)
 {
-    unsigned char *%(p)sall = c23_branches_keep_own(&c23b_file,
+    void *%(p)sall = c23_branches_keep_own(&c23b_file,
         %(p)shits, %(start)du, %(bits)du);
 
     if (%(p)sall)
-        %(p)sat = %(p)sall;
+        %(p)sat = static_cast<unsigned char *>(%(p)sall);
 }
-#pragma clang diagnostic pop
 #endif
+#pragma clang diagnostic pop
 '''
 WRAPS = {'condition': ('%(p)s(static_cast<bool>(', '), %(n)d)'), 'items': ('%(p)sitems_(', ', %(n)d)'),
          'selected': ('(void)(', '); %(t)s'), 'runtime': ('constexpr /*', '*/')}

@@ -39,7 +39,7 @@ c23_places_fits         The row does not ask for a result that is not there.
 [[nodiscard]] static inline bool c23_places_is_result(
     const c23_places_row_t *row, size_t at, const char *results)
 {
-    const char *said = row->state + 1 + at;
+    const char *said = row->place + at;
 
     if (!results || !*results || said == row->equals)
         return (results && !*results && said == row->equals);

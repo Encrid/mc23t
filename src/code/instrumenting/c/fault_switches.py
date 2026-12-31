@@ -10,6 +10,10 @@ the tests.
 cut_values  The name of a variable is no reason. Its value in each shipped
             build decides.
 VARIES      A changed variable is no constant, so its branches stay.
+sense       What a condition says about the switches. It is a list of steps: a
+            value, and then the sign that joins the 1 or 2 values before it.
+truth       True, False, or None if the switches do not decide it. A local
+            variable that the code changes has no such value.
 jumps       A block that always ends with a jump. The code after it is then as
             impossible as the switch itself.
 """
@@ -20,6 +24,7 @@ ARMS = {'IfStmt': (0, {1: True, 2: False}), 'ConditionalOperator': (0, {1: True,
         'WhileStmt': (0, {1: True}), 'ForStmt': (2, {3: True, 4: True})}
 VARIES = 'varies'
 WRITES = {'BinaryOperator': ('=',), 'UnaryOperator': ('&', '++', '--')}
+SIGNS = {('UnaryOperator', '!'): 'not', ('BinaryOperator', '&&'): 'and', ('BinaryOperator', '||'): 'or'}
 CALLED = 'bool (const char *)'
 
 
@@ -38,26 +43,30 @@ def constant_of(node):
     return None
 
 
-def truth(sense, values):
-    if sense is None:
-        return None
-    kind, *given = sense
-    if kind == 'cut':
-        return values.get(given[0])
-    if kind == 'local':
-        return truth(given[1], values)
-    sides = [truth(one, values) for one in given]
-    if kind == 'not':
-        return None if sides[0] is None else not sides[0]
-    ends = kind == 'or'
-    return ends if ends in sides else None if None in sides else not ends
+def truth(sense, values, changed):
+    held = [None]
+    for kind, name in sense or ():
+        if kind == 'cut':
+            held.append(values.get(name))
+        elif kind == 'local':
+            held[-1] = None if name in changed else held[-1]
+        elif kind == 'not':
+            held[-1] = None if held[-1] is None else not held[-1]
+        else:
+            sides, ends = [held.pop(), held.pop()], kind == 'or'
+            held.append(ends if ends in sides else None if None in sides else not ends)
+    return held[-1]
 
 
-def entered(node, inside=False):
-    kind = node.get('kind')
-    if kind == 'LabelStmt' or (not inside and kind in ('CaseStmt', 'DefaultStmt')):
-        return True
-    return any(entered(one, inside or kind == 'SwitchStmt') for one in node.get('inner', []) if isinstance(one, dict))
+def entered(node):
+    waiting = [(node, False)]
+    while waiting:
+        one, inside = waiting.pop()
+        kind = one.get('kind')
+        if kind == 'LabelStmt' or (not inside and kind in ('CaseStmt', 'DefaultStmt')):
+            return True
+        waiting += [(part, inside or kind == 'SwitchStmt') for part in one.get('inner', []) if isinstance(part, dict)]
+    return False
 
 
 def jumps(node):
@@ -101,37 +110,28 @@ class Marks:
             return None
         name = path + '()'
         self.values[name] = value if self.values.get(name, value) == value else VARIES
-        return 'cut', name
+        return [('cut', name)]
 
     def named_sense(self, node):
         at = node.get('referencedDecl', {}).get('id')
         if self.names.get(at):
-            return 'cut', self.names[at]
-        return ('local', at, self.locals[at]) if self.locals.get(at) else None
-
-    def settled(self, sense):
-        if sense is None or sense[0] == 'cut':
-            return sense
-        if sense[0] == 'local':
-            return None if sense[1] in self.changed else ('local', sense[1], self.settled(sense[2]))
-        return (sense[0], *[self.settled(one) for one in sense[1:]])
+            return [('cut', self.names[at])]
+        return [*self.locals[at], ('local', at)] if self.locals.get(at) else None
 
     def sense(self, node):
-        node = bare(node)
-        inner, sign = node.get('inner', []), node.get('opcode')
-        if node.get('kind') == 'DeclRefExpr':
-            return self.named_sense(node)
-        if node.get('kind') in ('CallExpr', 'CXXBoolLiteralExpr'):
-            return self.macro_sense(node)
-        if node.get('kind') == 'UnaryOperator' and sign == '!':
-            return self.joined('not', inner)
-        if node.get('kind') == 'BinaryOperator' and sign in ('&&', '||'):
-            return self.joined('and' if sign == '&&' else 'or', inner)
-        return None
-
-    def joined(self, kind, inner):
-        sides = [self.sense(one) for one in inner]
-        return (kind, *sides) if any(sides) else None
+        steps, waiting, known = [], [node], False
+        while waiting:
+            one = bare(waiting.pop())
+            sign = SIGNS.get((one.get('kind'), one.get('opcode')))
+            if sign:
+                steps.append((sign, None))
+                waiting += one.get('inner', [])
+                continue
+            found = self.named_sense(one) if one.get('kind') == 'DeclRefExpr' else self.macro_sense(one) \
+                if one.get('kind') in ('CallExpr', 'CXXBoolLiteralExpr') else None
+            steps += reversed(found or [('cut', None)])
+            known = known or bool(found)
+        return steps[::-1] if known else None
 
     def arms(self, node, raw):
         kind = node.get('kind')
@@ -194,7 +194,7 @@ def left_out(trees):
         for path, table in marks.needs.items():
             for key, places in table.items():
                 gone = {side for side in places[0]
-                        if all(any(truth(marks.settled(sense), values) is (not want) for sense, want in sides[side])
+                        if all(any(truth(sense, values, marks.changed) is (not want) for sense, want in sides[side])
                                for sides in places)}
                 kept = found.setdefault(path, {})
                 kept[key] = kept[key] & gone if key in kept else gone

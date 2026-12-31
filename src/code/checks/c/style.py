@@ -18,7 +18,7 @@ prototypes   Reads all headers first. G5 needs each name that a header
 import re
 
 from checks.c import atomics_and_extensions
-from checks.c.declarations import check_enums, check_hidden, check_outside, check_tags
+from checks.c.declarations import check_enums, check_outside, check_tags
 from checks.c.directives import check_directives, check_guard, check_includes
 from checks.c.function_bodies import check_function
 from checks.c.line_layout import check_lines
@@ -60,7 +60,6 @@ def check_file(src, functions):
     check_directives(src)
     check_guard(src)
     check_enums(src)
-    check_hidden(src)
     check_includes(src)
 
 

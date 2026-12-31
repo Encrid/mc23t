@@ -26,14 +26,16 @@ c23_places_is_ended     It tells if the row has ended.
 #ifndef C23_PLACES_STATE_H
     #define C23_PLACES_STATE_H
 
+    #include <stdatomic.h>
+
     #include "places_row.h"
 
 static inline void c23_places_come(const c23_places_row_t *row)
 {
     char was = '@';
 
-    while (was == '@' && !__atomic_compare_exchange_n(row->state, &was, '+',
-        true, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+    while (was == '@' && !atomic_compare_exchange_weak_explicit(row->state,
+        &was, '+', memory_order_acq_rel, memory_order_acquire))
         ;
 }
 
@@ -41,15 +43,15 @@ static inline void c23_places_finish(const c23_places_row_t *row)
 {
     char was = '@';
 
-    while (was != '!' && was != '|' && !__atomic_compare_exchange_n(
-        row->state, &was, '!', true, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+    while (was != '!' && was != '|' && !atomic_compare_exchange_weak_explicit(
+        row->state, &was, '!', memory_order_acq_rel, memory_order_acquire))
         ;
 }
 
 [[nodiscard]] static inline bool c23_places_is_ended(
     const c23_places_row_t *row)
 {
-    char state = __atomic_load_n(row->state, __ATOMIC_ACQUIRE);
+    char state = atomic_load_explicit(row->state, memory_order_acquire);
 
     return (state == '!' || state == '|');
 }

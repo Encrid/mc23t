@@ -8,6 +8,9 @@ Times   The seconds of each case in the last run, for the order of the next.
 timed   The limit of a table is for 1 row, so its whole time says nothing.
 told    Writes the output of a failed case, and each claim that a program could
         not make here.
+lone_told
+        No case has this fault, since nothing tells which one. The run is
+        still not good.
 report_possible
         A case that its time limit ended ran only a part of the code. So a
         report would blame the other cases.
@@ -23,7 +26,7 @@ from pathlib import Path
 from core import time_limits
 from core.files import read_whole, write_whole
 from core.memory import Room, floor_of
-from core.process_groups import end_all
+from core.process_groups import end_all, lone_ended
 from core.report import die
 from core.tool_commands import status
 from testing.case_runs import run_copies
@@ -38,6 +41,7 @@ from testing.true_variants import TrueVariants, is_alone
 
 TRUE = 'the true variants that passed'
 MOST = 600
+NOBODYS, LONE = [], 'a case left this program with a clean environment, and nothing tells which case: %s'
 
 
 def verdict(config, values, outputs, group, index, case, broken, copies, counted=False, failing=None):
@@ -67,6 +71,18 @@ def group_results(group, mine, broken, lists):
     print('%s: %d claims made false: %d cases failed' % (group, count, right) if broken else
           '%s: %d cases: %d as written' % (group, count, right))
     print('%s: its cases took %.1f s' % (group, spent), flush=True)
+
+
+def kept(times, trues, took):
+    NOBODYS.extend(lone_ended())
+    sys.stdout.writelines(LONE % command + '\n' for command in NOBODYS)
+    times.stored(took)
+    trues.stored()
+
+
+def lone_told():
+    if NOBODYS:
+        die('a case left %d programs with a clean environment' % len(NOBODYS))
 
 
 def report_possible(flag, wrong):
@@ -111,8 +127,7 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
             stop.set()
             sys.stdout.writelines(text + '\n' for text in end_all())
             raise
-    times.stored(took)
-    trues.stored()
+    kept(times, trues, took)
     timed(took, time.monotonic() - begun, limit, tables_of(groups))
     return wrong
 

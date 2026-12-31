@@ -134,9 +134,11 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `csharp_style` | The C# code: the rules D, S1, L1 and AV2310, the section on the data of `code.md`, and recursion. |
 | `csharp_analyzers` | The C# code: the rules AV, CA, CS, IDE and N, with the analyzers of others. |
 | `cxx_style`, `cxx_constructs` | The C++ code. |
+| `included_headers` | The C++ code: that each header it includes is in the list of the guide. All others are of the project, or of a library that an artifact names. |
 | `dropped_results` | The C and the C++ code: that each result of a call is used. |
+| `compiler_names` | The C and the C++ code: that A4 allows each name of the compiler, and that code for 1 processor has an `#else`. The compilers give the macros of all targets. |
 | `signed_bits` | The C and the C++ code: that no number with a sign stands at a bit operator. |
-| `tree_rules` | The C and the C++ code: the rules that the text alone does not show. This is G4 for a variable in a function. |
+| `tree_rules` | The C and the C++ code: the rules that the text alone does not show: A3, C5, G4 in a function, and V4. |
 | `slang_style` | The shaders in Slang. |
 | `shader_branches` | The shaders in Slang: that a compile reads each file and each branch of `#if`, and that each header they include compiles alone in Slang. |
 | `python_style` | The tools. |
@@ -147,10 +149,11 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `commit_messages`, `contributor_agreement` | The commits and the pull request. |
 
 The rules P2 to P7 of `python_style` stand in its header, since Python has no page.
-2 names are of no rule of a style. They tell that a check did not see the whole code:
+3 names are of no rule of a style. They tell that a check did not see the whole code:
 
 - X1, from `cxx_constructs`: the C++ code uses a construct that is not in the list of the guide.
 - X2, from `code_in_trees` and `shader_branches`: no compile shows a file, a branch of `#if` or a part of the code.
+- X3, from `tree_rules`: the compiler sees a function or a structure that the checks of the text do not find. Write its head in the usual form.
 
 `clang_tidy` runs only in CI or by its name, since its archive has 2 GB. It names each source that it does not read, with the reason: a build of others compiles it, or no artifact does.
 

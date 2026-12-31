@@ -328,20 +328,43 @@ lacks = ["checks", "text_rules", "file_uses", "changed_copy", "first_files"]
 
 [compilers.clang]
 names = ["cc", "c++", "clang", "clang++"]
-weakens = ['-w', '-Wno-(?!unused-command-line-argument$).+', '-fno-sanitize(?!=vptr$|=function$|=undefined$|-recover).*', '-fsanitize-recover.*', '-fpermissive', '-fno-stack-.+', '-fno-ubsan.*', '-U_FORTIFY_SOURCE', '-D_FORTIFY_SOURCE=0', '--no-warnings']
-weakens_debug = ["-fno-sanitize=undefined"]
+allows = [
+    '-(?:c|s|o|MD|MF|target|include|shared|static|pthread|nostdlib|fsyntax-only)', '-nostdlib\+\+',
+    '-[IL].*', '-l.+', '-U[A-Za-z]\w*', '-D(?!_FORTIFY_SOURCE(?!=[123]$))[A-Z_]\w*(?:=.*)?', '-O[0-3sz]?', '-g[0-3]?',
+    '-W(?!no-)[a-z][a-z0-9+=-]*', '-Wno-unused-command-line-argument',
+    '-m(?:arch|cpu|tune)=.+', '-m(?:no-)?(?:simd128|relaxed-simd|bulk-memory|sign-ext|nontrapping-fptoint)',
+    '-m(?:no-)?(?:mutable-globals|multivalue|reference-types|multimemory|tail-call|exception-handling|atomics)',
+    '-m(?:no-)?(?:avx\w*|sse[0-9.]*|ssse3|fma|f16c|aes|pclmul|popcnt|bmi2?|lzcnt|sha|crc|crc32)',
+    '-f(?:PIC|pic|PIE|pie|strip|no-strip)', '-fvisibility=(?:hidden|default)', '-femit-bin=.+',
+    '-fno-(?:exceptions|rtti|builtin|omit-frame-pointer|fast-math|rounding-math|math-errno)', '-fmath-errno',
+    '-f(?:freestanding|function-sections|data-sections)', '-falign-(?:functions|loops)=\d+',
+    '-ffp-contract=off', '-fstack-protector-(?:strong|all)', '-fsanitize(?:-trap)?=.+',
+    '-fno-sanitize=(?:vptr|function)', '-fno-sanitize-recover=.+',
+    '-Wl,--(?:no-)?whole-archive', '-Wl,--(?:stack,\d+|export=\w+|no-entry|gc-sections|import-memory|(?:initial|max)-memory=\d+)',
+    '-Wl,-(?:rpath|soname),.+', '-Wl,-z,(?:stack-size=\d+|relro|now|noexecstack|defs)',
+]
+allows_release = ["-fno-sanitize=undefined"]
 silent = ["-isystem-after", "-isystem", "-cxx-isystem", "-iframework", "-idirafter"]
 
 [compilers.csc]
 names = ["csc"]
-weakens = ['(?i:[-/](?:nowarn.*|warnaserror-.*|(?:w|warn):[0-8]|nullable-|nullable:(?!enable$).*))']
-weakens_debug = []
+allows = [
+    '(?i:[-/](?:nologo|utf8output|noconfig|nostdlib\+|deterministic\+?|checked\+?|optimize[+-]?))',
+    '(?i:[-/](?:t|target|out|r|reference|d|define|res|resource|linkres|m|main|doc|platform|pathmap):.+)',
+    '(?i:[-/]debug(?:[+-]|:\w+)?)', '(?i:[-/](?:warn|w):9\d*)', '(?i:[-/]warnaserror(?:\+(?::.+)?|:.+)?)',
+    '(?i:[-/]nullable(?:\+|:enable)?)', '(?i:[-/](?:a|analyzer|additionalfile):.+)',
+]
+allows_release = []
 silent = []
 
 [compilers.slangc]
 names = ["slangc"]
-weakens = ['-Wno-.+', '-warnings-disable', '-skip-spirv-validation', '-disable-non-essential-validations', '-ignore-capabilities', '-incomplete-library']
-weakens_debug = []
+allows = [
+    '-(?:target|profile|stage|entry|o|depfile|capability|module-name|fvk-use-entrypoint-name|emit-spirv-directly)',
+    '-[ID].*', '-O[0-3]?', '-g[0-3]?', '-W(?!no-)[a-z][a-z0-9-]*', '-matrix-layout-(?:row|column)-major',
+    '-fvk-(?:use-(?:gl|dx|scalar)-layout|[bstu]-shift|bind-globals|invert-y)',
+]
+allows_release = []
 silent = []
 
 [kinds.program.c]

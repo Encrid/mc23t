@@ -25,6 +25,7 @@ from instrumenting.c import branch_probes
 from instrumenting.c.branch_probes import DECIDED, LOGICAL, byte_of, child, parents_of
 from instrumenting.c.code_rewriter import placing
 from syntax.c.called_names import type_of
+from syntax.c.syntax_tree import children
 
 MADE = 'TemplateInstantiationPattern'
 FUNCTIONS = ('FunctionDecl', 'CXXMethodDecl', 'CXXConstructorDecl', 'CXXDestructorDecl', 'CXXConversionDecl')
@@ -45,14 +46,12 @@ SAYS = {'consteval': 'if consteval: no run reaches the part for the compiler, so
         'static': 'a static variable with a condition in its first value: write constinit'}
 
 
-def inner_of(node):
-    return [one for one in node.get('inner', []) if isinstance(one, dict) and one]
-
-
-def kinds_in(node):
-    yield node
-    for one in inner_of(node):
-        yield from kinds_in(one)
+def nodes_in(node):
+    waiting = [node]
+    while waiting:
+        one = waiting.pop()
+        yield one
+        waiting += children(one)
 
 
 def is_branch(node):
@@ -69,7 +68,6 @@ class Probing(branch_probes.Probing):
 
     def __init__(self, root, cut_files=()):
         super().__init__(root, cut_files)
-        self.templates = []
         self.refused = set()
 
     def refuse(self, node, why):
@@ -78,33 +76,33 @@ class Probing(branch_probes.Probing):
             self.refused.add((path, at, why))
 
     def settle(self, node):
-        for one in filter(is_branch, kinds_in(node)):
+        for one in filter(is_branch, nodes_in(node)):
             at, path = self.edge(one.get('range', {}).get('begin'), False)
             if path and isinstance(at, int):
                 self.constant.setdefault(path, {})[at] = 'constant'
 
-    def walk(self, node, inside=False, depth=0):
+    def read(self, node, inside, depth):
         kind = node.get('kind')
         if MADE in node or kind in ELSEWHERE:
             return
         if kind in self.unmeasured or is_constant(node):
             self.settle(node)
-            if kind == 'VarDecl' and node.get('constexpr') and not self.templates:
-                super().walk(node, inside, depth)
+            if kind == 'VarDecl' and node.get('constexpr') and not self.now.templates:
+                super().read(node, inside, depth)
             return
         if kind in TEMPLATES:
             return self.template(node, depth)
         if kind in FUNCTIONS:
             return self.written_function(node, depth)
         if kind == 'FieldDecl' and node.get('hasInClassInitializer'):
-            return self.within(inner_of(node)[-1], depth)
+            return self.within(children(node)[-1], depth)
         if inside:
             self.examine(node, kind)
         if kind == 'CXXForRangeStmt' and inside:
             return self.loop(node, depth)
         if kind == 'IfStmt' and node.get('isConstexpr') and inside:
             return self.selected(node, depth)
-        super().walk(node, inside, depth)
+        super().read(node, inside, depth)
 
     def examine(self, node, kind):
         if kind == 'IfStmt' and node.get('isConsteval'):
@@ -113,7 +111,7 @@ class Probing(branch_probes.Probing):
             self.refuse(node, 'variable')
         if kind == 'CXXFoldExpr' and node.get('opcode') in LOGICAL + (None,):
             self.refuse(node, 'pack')
-        if kind == 'VarDecl' and node.get('storageClass') == 'static' and any(map(self.decides, kinds_in(node))):
+        if kind == 'VarDecl' and node.get('storageClass') == 'static' and any(map(self.decides, nodes_in(node))):
             self.refuse(node, 'static')
 
     def decides(self, node):
@@ -125,37 +123,33 @@ class Probing(branch_probes.Probing):
         return DECIDED[node['kind']] + (bool(node.get('hasInit')) if node['kind'] == 'IfStmt' else 0)
 
     def template(self, node, depth):
-        inner = inner_of(node)
-        self.templates.append({one.get('name') for one in inner if one['kind'].endswith('ParmDecl')} - {None})
+        inner = children(node)
+        names = {one.get('name') for one in inner if one['kind'].endswith('ParmDecl')} - {None}
         for one in inner:
-            if one['kind'].endswith('Decl'):
-                self.walk(one, False, depth + 1)
-            else:
+            if not one['kind'].endswith('Decl'):
                 self.settle(one)
-        self.templates.pop()
+        self.later([one for one in inner if one['kind'].endswith('Decl')], inside=False, depth=depth + 1,
+                   templates=(*self.now.templates, names))
 
     def within(self, node, depth):
-        held = self.parents, self.calls
-        self.parents, self.calls = parents_of(node)
-        self.walk(node, True, depth + 1)
-        self.parents, self.calls = held
+        parents, calls = parents_of(node)
+        self.later([node], inside=True, depth=depth + 1, parents=parents, calls=calls)
 
     def written_function(self, node, depth):
         if node.get('isImplicit') or node.get('explicitlyDefaulted'):
             return
-        inner, held = inner_of(node), (self.parents, self.calls)
-        for one in inner:
-            if one['kind'] == 'ParmVarDecl' and one.get('init') or one['kind'] == 'CXXCtorInitializer':
-                for part in inner_of(one):
-                    self.within(part, depth)
-            if one['kind'] == 'CoroutineBodyStmt':
-                self.refuse(node, 'coroutine')
+        inner = children(node)
+        if any(one['kind'] == 'CoroutineBodyStmt' for one in inner):
+            self.refuse(node, 'coroutine')
         if node.get('immediate'):
             self.consteval(node)
         if self.cuts.headers and node['kind'] == 'FunctionDecl':
             self.cuts.asked(node, byte_of(node.get('loc'), False, self.root)[1])
         self.function(node, node.get('inner', []), depth)
-        self.parents, self.calls = held
+        values = [part for one in inner for part in children(one) if one['kind'] == 'CXXCtorInitializer' or (
+            one['kind'] == 'ParmVarDecl' and one.get('init'))]
+        for part in reversed(values):
+            self.within(part, depth)
 
     def consteval(self, node):
         begin, path = byte_of(node.get('range', {}).get('begin'), False, self.root)
@@ -170,8 +164,8 @@ class Probing(branch_probes.Probing):
 
     def loop(self, node, depth):
         raw = node.get('inner', [])
-        held = inner_of(child(raw, 1) or {})
-        items = inner_of(held[0])[0] if held and inner_of(held[0]) else {}
+        held = children(child(raw, 1) or {})
+        items = children(held[0])[0] if held and children(held[0]) else {}
         kind = type_of(held[0]).rstrip('&').rstrip() if held else ''
         begin, path = self.edge(items.get('range', {}).get('begin'), False)
         end, last = self.edge(items.get('range', {}).get('end'), True)
@@ -181,9 +175,7 @@ class Probing(branch_probes.Probing):
             self.skip(items.get('range', {}).get('begin'), 'condition')
         else:
             self.add(path, ('condition', begin, end), ('items', begin, end, depth))
-        for one in (child(raw, 0), items, child(raw, len(raw) - 1)):
-            if one:
-                self.walk(one, True, depth + 1)
+        self.later([child(raw, 0), items, child(raw, len(raw) - 1)], depth=depth + 1)
 
     def selected(self, node, depth):
         raw = node.get('inner', [])
@@ -192,18 +184,16 @@ class Probing(branch_probes.Probing):
         begin, path = self.edge(asked.get('range', {}).get('begin'), False)
         end, last = self.edge(asked.get('range', {}).get('end'), True)
         whole = isinstance(begin, int) and isinstance(end, int) and path and path == last
+        self.later(raw[:at] + raw[at + 1:], depth=depth + 1)
         if whole and asked.get('kind') == 'ConstantExpr':
             self.decided.setdefault(path, set()).add((begin, end))
             self.settle(asked)
         elif whole:
             self.add_around(path, 'selected', begin, end, depth - 0.5)
             self.condition(asked, depth)
-            self.walk(asked, True, depth + 1)
+            self.later([asked], depth=depth + 1)
         else:
             self.skip(asked.get('range', {}).get('begin'), 'condition')
-        for one in raw[:at] + raw[at + 1:]:
-            if isinstance(one, dict) and one:
-                self.walk(one, True, depth + 1)
 
     def condition(self, node, depth):
         if not isinstance(node, dict) or not node or is_vector(node):
@@ -211,19 +201,19 @@ class Probing(branch_probes.Probing):
         super().condition(node, depth)
 
     def is_named(self, node):
-        return super().is_named(node) and not set().union(*self.templates) & set(WORD.findall(type_of(node)))
+        return super().is_named(node) and not set().union(*self.now.templates) & set(WORD.findall(type_of(node)))
 
-    def fixed(self, node):
-        if node.get('kind') == 'UnaryExprOrTypeTraitExpr':
-            names = set().union(*self.templates)
-            asked = [node.get('argType', {}).get('qualType', '')] + [type_of(one) for one in kinds_in(node)]
-            return not any('dependent' in one or names & set(WORD.findall(one)) for one in asked)
-        return super().fixed(node)
+    def is_fixed(self, node):
+        if node.get('kind') != 'UnaryExprOrTypeTraitExpr':
+            return super().is_fixed(node)
+        names = set().union(*self.now.templates)
+        asked = [node.get('argType', {}).get('qualType', '')] + [type_of(one) for one in nodes_in(node)]
+        return not any('dependent' in one or names & set(WORD.findall(one)) for one in asked)
 
 
 def is_constant(node):
     return node.get('kind') == 'VarDecl' and (node.get('constexpr') or any(
-        one['kind'] == 'ConstInitAttr' for one in inner_of(node)))
+        one['kind'] == 'ConstInitAttr' for one in children(node)))
 
 
 def walked(root, path, found, cut_files=()):

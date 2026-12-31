@@ -85,14 +85,19 @@ FORCED = NAMES[0], NAMES[3], *(row for row in NAMES if 'exception' in row[2])
 
 
 def put(draw, table, way, value):
-    key, *rest = way
-    if key == '*':
-        return put(draw, draw.pick(table), rest, value)
-    if key == '+':
-        return table.append(value)
-    if rest:
-        return put(draw, table[int(key)] if isinstance(table, list) else table.setdefault(key, {}), rest, value)
-    table[int(key) if isinstance(table, list) else key] = value
+    *before, last = way
+    for key in before:
+        if key == '*':
+            table = draw.pick(table)
+        elif isinstance(table, list):
+            table = table[int(key)]
+        else:
+            table[key] = table.get(key, {})
+            table = table[key]
+    if last == '+':
+        table.append(value)
+    else:
+        table[int(last) if isinstance(table, list) else last] = value
 
 
 def claim_of(way):

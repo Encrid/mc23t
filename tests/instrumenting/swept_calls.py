@@ -180,11 +180,11 @@ CLAIMS_OF = ('no list of the call', 'no fixed count of arguments', 'a value and 
 CLAIMS = SWEPT, ROWED, HELD, NOBODY, ENDED, PLACED, *(SAID % one for one in CLAIMS_OF)
 FAULTS = {
     'a call of another part ends the sweep': (
-        'instrumenting/runtime/c/refused.h', 'own->is_own ? ', 'own->turn >= -1 ? ', SWEPT),
+        'instrumenting/runtime/c/refused.h', 'if (!own->is_own)', 'if (own->turn < -1)', SWEPT),
     'the plan of a row stays': (
         'testing/runtime/c/rows.h', '        rows_mark(words, count, false);\n', '', ROWED),
     'a hold waits for nothing': (
-        'instrumenting/runtime/c/refused.h', 'while (__atomic_load_n(own->ended', 'while (false && __atomic_load_n(own->ended',
+        'instrumenting/runtime/c/refused.h', 'while (atomic_load_explicit(own->ended', 'while (false && atomic_load_explicit(own->ended',
         HELD),
     'the part of a place is not found': (
         'core/settings.py', "if top in ('src', 'include', 'tests') else None", 'if False else None', SWEPT),

@@ -70,11 +70,13 @@ PLAIN = {forms.COUNT: (1, 3, 10 ** 9), forms.NUMBER: (0, 1, -1, 10 ** 9), forms.
          **dict.fromkeys((forms.TEXT, forms.WORDS, forms.VALUE), TEXTS)}
 
 
-def leaves(value, path=()):
-    items = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()
-    found = [path] if path else []
-    for key, one in items:
-        found += leaves(one, (*path, key))
+def leaves(tables):
+    left, found = [((), tables)], []
+    while left:
+        path, value = left.pop()
+        items = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()
+        found += [path] if path else []
+        left += [((*path, key), one) for key, one in items]
     return found
 
 
@@ -118,15 +120,25 @@ def changed(draw, text):
 
 
 def drawn(draw, form):
-    if isinstance(form, dict):
-        return drawn(draw, draw.pick(form.values()))
-    if isinstance(form, tuple):
-        items = [drawn(draw, form[1]) for _ in range(draw.below(3))]
-        return items if form[0] == 'list' else {'none%d' % at: item for at, item in enumerate(items)}
-    if form in PLAIN:
-        return draw.pick(PLAIN[form])
-    return {key.lstrip('!'): drawn(draw, one) for key, one in forms.TABLES[form].items()
-            if key[0] == '!' or draw.happens(4)}
+    whole, left = {}, [('whole', form)]
+    places = [whole]
+    while left:
+        (key, form), at = left.pop(), places.pop()
+        while isinstance(form, dict):
+            form = draw.pick(form.values())
+        if isinstance(form, tuple):
+            count = draw.below(3)
+            at[key] = [None] * count if form[0] == 'list' else {}
+            inner = [(one if form[0] == 'list' else 'none%d' % one, form[1]) for one in range(count)]
+        elif form in PLAIN:
+            at[key], inner = draw.pick(PLAIN[form]), []
+        else:
+            at[key] = {}
+            inner = [(name.lstrip('!'), one) for name, one in forms.TABLES[form].items()
+                     if name[0] == '!' or draw.happens(4)]
+        left += inner
+        places += [at[key]] * len(inner)
+    return whole['whole']
 
 
 def added(draw, root):

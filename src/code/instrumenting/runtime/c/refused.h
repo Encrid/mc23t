@@ -29,6 +29,7 @@ c23_refused_count     It gives the number of the call, or -1. Each turn counts
 #ifndef C23_REFUSED_H
     #define C23_REFUSED_H
 
+    #include <stdatomic.h>
     #include <stdint.h>
 
     #include "places.h"
@@ -41,7 +42,7 @@ c23_refused_count     It gives the number of the call, or -1. Each turn counts
     #endif
 
 typedef struct {
-    int64_t *ended;
+    atomic_int_least64_t *ended;
     int64_t turn;
     bool is_own;
 } c23_refused_t;
@@ -60,7 +61,7 @@ static inline void c23_refused_begin(const c23_refused_t *own,
         times = c23_places_get_times(plan, place);
     if (times)
         c23_places_tell(plan);
-    while (__atomic_load_n(own->ended, __ATOMIC_ACQUIRE) < times)
+    while (atomic_load_explicit(own->ended, memory_order_acquire) < times)
         c23_system_give_turn();
 }
 
@@ -79,14 +80,14 @@ static inline void c23_refused_end(const c23_refused_t *own, const char *place,
     const char *call)
 {
     char *plan = c23_plan_get();
-    int64_t ended = 1;
+    int64_t ended = 0;
 
     if (!plan)
         return;
     c23_places_end(plan, place);
     if (c23_places_is_until(plan, call))
-        ended = __atomic_add_fetch(own->ended, 1, __ATOMIC_ACQ_REL);
-    c23_plan_require(ended > 0, "the number of a hold is too large\n");
+        ended = atomic_fetch_add_explicit(own->ended, 1, memory_order_acq_rel);
+    c23_plan_require(ended >= 0, "the number of a hold is too large\n");
 }
 
 [[nodiscard]] static inline bool c23_refused_is_turn(c23_refused_t *own)
@@ -99,13 +100,15 @@ static inline void c23_refused_end(const c23_refused_t *own, const char *place,
 }
 
 [[nodiscard]] static inline int64_t c23_refused_count(const c23_refused_t *own,
-    int64_t *count, int64_t *counted)
+    atomic_int_least64_t *count, int64_t *counted)
 {
     if (own->turn != *counted) {
         *counted = own->turn;
-        __atomic_store_n(count, 0, __ATOMIC_RELEASE);
+        atomic_store_explicit(count, 0, memory_order_release);
     }
-    return (own->is_own ? __atomic_add_fetch(count, 1, __ATOMIC_ACQ_REL) : -1);
+    if (!own->is_own)
+        return (-1);
+    return (atomic_fetch_add_explicit(count, 1, memory_order_acq_rel) + 1);
 }
 
 #endif

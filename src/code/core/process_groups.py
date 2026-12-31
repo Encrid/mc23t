@@ -15,12 +15,22 @@ SOON      The seconds that the rest has to end by itself, since a child can end
 LAST      The seconds that Windows or Linux has to end the programs after a
           kill. After that, or if the system refuses, the run stops. Else a
           program could hold a file or a processor of the next case.
+
+groups_now
+          The numbers of the groups that run, for a look at the programs of 1
+          of them. There is no answer while a program starts. No other one
+          starts as long as somebody holds the answer.
+lone_ended
+          Ends each program that a group started and that no group has now.
+          It gives the commands, since nothing tells the case at fault.
+
 own_group Puts the tool itself into a group, so its end ends what it started. A
           command can start another command. The group of the outer one then
           holds the inner one, and all that the inner one starts.
 end_all   Ends each group that runs, and each later one at its start. It ends
           all of them, and then gives the text of each that stays.
 """
+import contextlib
 import subprocess
 import threading
 import time
@@ -28,9 +38,15 @@ import time
 from core.machine import SYSTEM
 from core.report import die
 
-RUNNING, GUARD, OVER, OWN = set(), threading.Lock(), threading.Event(), []
+RUNNING, STARTING, GUARD, OVER, OWN = set(), set(), threading.Lock(), threading.Event(), []
 SOON = 10
 LAST = 30
+
+
+@contextlib.contextmanager
+def groups_now():
+    with GUARD:
+        yield None if STARTING else {group.pid for group in RUNNING}
 
 
 class Group:
@@ -44,20 +60,19 @@ class Group:
         SYSTEM.fill_memory(handle)
         with GUARD:
             RUNNING.add(self)
+            STARTING.discard(self)
 
     def kill(self):
         with self.guard:
             self.stopped = True
-            names, error = SYSTEM.end_group(self.system, self.pid, LAST)
-        if names or error:
-            die('programs that must end still run: %s: %s' % (
-                ', '.join(names) or 'the system does not say which', error or '%d seconds were not enough' % LAST))
+            names, error = SYSTEM.end_group(self.system, self.pid, LAST, groups_now)
+        checked_end(names, error)
 
     def rest(self):
         end, names = time.monotonic() + SOON, []
         while not self.stopped and self.pid:
             with self.guard:
-                names = SYSTEM.group_programs(self.system, self.pid)
+                names = SYSTEM.group_programs(self.system, self.pid, groups_now)
             if not names or time.monotonic() > end:
                 break
             time.sleep(0.02)
@@ -73,6 +88,7 @@ class Group:
                 self.system, self.pid = None, 0
             with GUARD:
                 RUNNING.discard(self)
+                STARTING.discard(self)
 
 
 class Program(subprocess.Popen):
@@ -82,6 +98,8 @@ class Program(subprocess.Popen):
         self.group = Group(processor)
         given['env'] = SYSTEM.group_environment(self.group.system, given.get('env'))
         try:
+            with GUARD:
+                STARTING.add(self.group)
             with SYSTEM.starting_on(processor):
                 super().__init__(argv, **SYSTEM.start_options(), **given)
             handle = int(getattr(self, '_handle', 0))
@@ -105,13 +123,25 @@ class Program(subprocess.Popen):
         return code
 
 
+def checked_end(names, error):
+    if names or error:
+        die('programs that must end still run: %s: %s' % (
+            ', '.join(names) or 'the system does not say which', error or '%d seconds were not enough' % LAST))
+
+
+def lone_ended(soon=SOON):
+    commands, names, error = SYSTEM.end_lone(soon, LAST, groups_now)
+    checked_end(names, error)
+    return commands
+
+
 def end_all():
     OVER.set()
     with GUARD:
         groups, stayed = list(RUNNING), []
-    for group in groups:
+    for end in [*(group.kill for group in groups), lambda: lone_ended(0)]:
         try:
-            group.kill()
+            end()
         except SystemExit as error:
             stayed.append(str(error))
     return stayed

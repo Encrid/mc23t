@@ -29,6 +29,7 @@ c23_system_append           An append of Windows is a seek and a write. So it
     #define C23_SYSTEM_WINDOWS_H
 
     #include <assert.h>
+    #include <stdatomic.h>
     #include <stddef.h>
     #include <stdint.h>
     #include <stdlib.h>
@@ -92,7 +93,7 @@ void *c23_system_map_view(void *mapping, uint32_t access,
     return (fd);
 }
 
-[[nodiscard]] static inline unsigned char *c23_system_map(const char *path,
+[[nodiscard]] static inline atomic_uchar *c23_system_map(const char *path,
     size_t *size)
 {
     int32_t fd = c23_system_open_results(path);
@@ -110,7 +111,7 @@ void *c23_system_map_view(void *mapping, uint32_t access,
     if (length < 0 || c23_system_close(fd) != 0 || (length > 0 && !all))
         c23_system_stop("map its results: ", path);
     *size = (size_t)length;
-    return ((unsigned char *)all);
+    return ((atomic_uchar *)all);
 }
 
 [[nodiscard]] static inline bool c23_system_append(const char *path,

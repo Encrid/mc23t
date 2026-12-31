@@ -23,6 +23,7 @@ import threading
 import time
 
 from core.process_groups import end_all
+from core.report import said_at_once
 
 START = 60
 AGAIN = 'again'
@@ -40,12 +41,6 @@ class Limit:
     def cancel(self):
         with WATCH.gate:
             WATCH.limits = [one for one in WATCH.limits if one is not self]
-
-
-def said_at_once(text):
-    left = text.encode('ascii', 'replace')
-    while left:
-        left = left[os.write(2, left):]
 
 
 class Watcher:

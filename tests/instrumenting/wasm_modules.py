@@ -74,7 +74,7 @@ int keep_branches(const unsigned char *bytes, size_t start, size_t count)
     return (c23_branches_keep(&file, bytes, start, count) != nullptr);
 }
 
-int keep_counts(char *line, const char *path, const int64_t *counts, size_t slots)
+int keep_counts(char *line, const char *path, const atomic_int_least64_t *counts, size_t slots)
 {
     return (c23_counts_keep(line, path, counts, slots));
 }

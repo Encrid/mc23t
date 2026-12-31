@@ -122,6 +122,8 @@ plants = [
     ["C2", "whole", "void run(void)\n{\n@    if (a ? b ? c : d : e)\n        step();\n}\n"],
     ["C5", "whole", "void run(void)\n{\n    do {\n        step();\n@    } while (true);\n}\n"],
     ["C5", "whole", "void run(void)\n{\n@    while (1)\n        step();\n}\n"],
+    ["C5", "whole", "void run(void)\n{\n@    while (!false)\n        step();\n}\n"],
+    ["C5", "whole", "void run(void)\n{\n@    for (int i = 0; 1 == 1; i++)\n        step();\n}\n"],
     ["F5", "whole", "interface shape_t {\n@    float get_area(float a, float b, float c, float d, float e);\n}\n"],
     ["F5", "whole", "interface shape_t {\n@    float get_area();\n}\n"],
     ["H5", "whole", "#define LOG(...) step(__VA_ARGS__)\n"],

@@ -25,20 +25,21 @@ PLACES = {'take': re.compile(r'result(\.[A-Za-z_]\w*)?|\*?[1-9][0-9]*|\*[1-9][0-
           'give': re.compile(r'result|\*?[1-9][0-9]*')}
 VERBS = {'take': 'take', 'give': 'give back'}
 PREFIX = code_rewriter.COUNTING
-TESTED = '    if (%sc23_held_is(&(%s), sizeof(%s)))\n        __atomic_fetch_%s(&%skept[%d], 1, __ATOMIC_RELAXED);\n'
+COUNTED = '        atomic_fetch_%s_explicit(&%skept[%d], 1, memory_order_relaxed);\n'
+TESTED = '    if (%sc23_held_is(&(%s), sizeof(%s)))\n' + COUNTED
 QUALIFIED = re.compile(r'(\s*\b(?:const|volatile|restrict|__restrict|__restrict__)\b)+$')
-COUNTS = r'''#include <stdint.h>
+COUNTS = r'''#include <stdatomic.h>
 #include "%(runtime)s/held.h"
 #ifdef __wasm__
 [[gnu::section("c23l"), gnu::used]] static struct {
     unsigned slots;
     unsigned length;
-    int64_t kept[%(slots)d];
+    atomic_int_least64_t kept[%(slots)d];
     char path[%(size)d];
 } %(p)schunk = { %(slots)du, %(length)du, {}, "%(name)s" };
-static int64_t *const %(p)skept = %(p)schunk.kept;
+static atomic_int_least64_t *const %(p)skept = %(p)schunk.kept;
 #else
-static int64_t %(p)skept[%(slots)d];
+static atomic_int_least64_t %(p)skept[%(slots)d];
 #endif
 '''
 
@@ -108,10 +109,9 @@ def counter_of(name, effects, kinds, declaration, signed):
     returned, parameters, _, _, _ = declaration
     fitted(name, effects, returned, parameters)
     if effects[0][0] == 'move':
-        body = ('    typeof(%s) r;\n\n    if (!a1)\n        __atomic_fetch_add(&%skept[%d], 1, __ATOMIC_RELAXED);\n'
-                '    r = %s;\n    if (!a0 && r)\n'
-                '        __atomic_fetch_add(&%skept[%d], 1, __ATOMIC_RELAXED);\n    return (r);\n'
-                % (call, PREFIX, len(kinds), call, PREFIX, kinds.index(effects[0][1])))
+        body = ('    typeof(%s) r;\n\n    if (!a1)\n%s    r = %s;\n    if (!a0 && r)\n%s    return (r);\n'
+                % (call, COUNTED % ('add', PREFIX, len(kinds)), call,
+                   COUNTED % ('add', PREFIX, kinds.index(effects[0][1]))))
         return head + body + '}\n'
     before = ''.join(tested(one, kinds) for one in effects if one[0] == 'give' and one[2] != 'result')
     after = ''.join(tested(one, kinds) for one in effects if one[0] == 'take' or one[2].startswith('result'))

@@ -10,6 +10,8 @@ Branch        at is the line of its directive, and lines are what stands in it
 STOPS         A line that only refuses a compile, or gives it a hint. A branch
               with nothing else holds no code.
 branches_in   A bracket of extern "C" is no code either, as Source finds.
+Chain         A whole #if with no #else, which holds code. at is its line, and
+              names are in each of its conditions. An #include is no code.
 taken_lines   The preprocessor writes each line that it keeps, with its file
               and number. It expands no macro, since one that gives nothing
               would leave an empty line.
@@ -38,6 +40,14 @@ class Branch:
     condition: str
     lines: list
     names: frozenset
+
+
+@dataclasses.dataclass
+class Chain:
+    at: int
+    names: set
+    has_code: bool = False
+    has_else: bool = False
 
 
 def directives_in(plain, numbers):
@@ -69,6 +79,25 @@ def branches_in(path, text):
         elif stack and (name not in STOPS if word else line.strip()):
             stack[-1][1].lines.append(number)
     return [one for one in found if one.lines]
+
+
+def chains_in(path, text):
+    source, stack, found = Source(path, text), [], []
+    words = directives_in(source.plain.split('\n'), source.directives)
+    for number, line in enumerate(source.whole.split('\n'), 1):
+        name = words[number].group(1) if words.get(number) else ''
+        if name in OPENS:
+            for one in stack:
+                one.has_code = True
+            stack.append(Chain(number, set()))
+        if name in OPENS + TURNS:
+            stack[-1].names |= set(NAME.findall(words[number].group(2)))
+            stack[-1].has_else |= name == 'else'
+        elif name == 'endif':
+            found.append(stack.pop())
+        elif stack and (name not in (*STOPS, 'include') if name else number not in words and line.strip()):
+            stack[-1].has_code = True
+    return [one for one in found if one.has_code and not one.has_else]
 
 
 def taken_lines(root, stream, wanted):

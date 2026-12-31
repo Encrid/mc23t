@@ -249,8 +249,16 @@ class Uses:
         return where._replace(start=None, top=where.top if kind in CLASSES else None) \
             if kind in OUTSIDE and not where.owner else where
 
-    def walk(self, node, where):
-        kind, name, where = node.get('kind'), node.get('name'), self.entered(node, where)
+    def walk(self, top):
+        waiting = [(top, Where())]
+        while waiting:
+            node, where = waiting.pop()
+            where = self.entered(node, where)
+            self.read(node, where)
+            waiting += [(one, where) for one in reversed(node.get('inner', [])) if isinstance(one, dict) and one]
+
+    def read(self, node, where):
+        kind, name = node.get('kind'), node.get('name')
         if called_by(node, self.declared) in self.names:
             self.called(called_by(node, self.declared), node.get('range', {}).get('begin', {}), where)
         elif kind == 'TypedefDecl':
@@ -259,9 +267,6 @@ class Uses:
             self.declared.setdefault(name, pointed(node))
         elif kind == 'FunctionDecl' and name in self.names and not node.get('isImplicit'):
             self.declares(node, where.space)
-        for one in node.get('inner', []):
-            if isinstance(one, dict) and one:
-                self.walk(one, where)
 
 
 def expanded_at(begin):
@@ -270,7 +275,7 @@ def expanded_at(begin):
 
 def found(root, path, top, names, callbacks=()):
     uses = Uses(root, path, names)
-    uses.walk(top, Where())
+    uses.walk(top)
     named = uses.used - (uses.defined - set(callbacks))
     return path, sorted(named), uses.declared, {name: uses.ends[name] for name in named & uses.defined}, \
         sorted(one for one in uses.places if one[0] in named - uses.defined), sorted(uses.spots)

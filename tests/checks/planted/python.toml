@@ -37,6 +37,21 @@ plants = [
     ["P7", "body", "@    path.write_text(text)\n"],
     ["P7", "body", "@    with open(text) as file:\n        count += len(file.read())\n"],
     ["P7", "body", "@    with open(text, 'w') as file:\n        file.write(text)\n"],
+    ["P8", "end", "@def plant_down(count):\n    return plant_down(count - 1) if count else 0\n"],
+    ["P8", "end", "@def plant_left(count):\n    return plant_right(count - 1) if count else 0\n\n\ndef plant_right(count):\n    return plant_left(count)\n"],
+    ["P8", "end", "class PlantTree:\n    def __init__(self, count):\n        self.count = count\n\n@    def plant_walk(self):\n        self.count -= 1\n        return self.plant_walk() if self.count else 0\n"],
+    ["P8", "end", "class PlantTree:\n@    def plant_walk(self, count):\n        return plant_start(count - 1) if count else 0\n\n\ndef plant_start(count):\n    tree = PlantTree()\n    return tree.plant_walk(count)\n"],
+    ["P8", "end", "class PlantTree:\n    def __init__(self):\n        self.lower = PlantLower()\n\n@    def plant_walk(self, count):\n        return self.lower.plant_step(count)\n\n\nclass PlantLower:\n    def plant_step(self, count):\n        return PlantTree().plant_walk(count - 1) if count else 0\n"],
+    ["P8", "end", "class PlantTree:\n@    def plant_walk(self, count):\n        return self.plant_next(count - 1) if count else 0\n\n\nclass PlantTall(PlantTree):\n    def plant_next(self, count):\n        return super().plant_walk(count)\n\n    def plant_low(self, count):\n        return self.plant_walk(count)\n"],
+    ["P8", "end", "class PlantTree:\n@    def __init__(self, count):\n        self.next = PlantTree(count - 1) if count else None\n"],
+    ["P8", "end", "class PlantTree:\n@    def __call__(self, count):\n        return self(count - 1) if count else 0\n"],
+    ["P8", "end", "@def plant_each(count):\n    yield count\n    if count:\n        yield from plant_each(count - 1)\n"],
+    ["P8", "end", "def plant_outer(count):\n@    def plant_inner(left):\n        return plant_inner(left - 1) if left else 0\n    return plant_inner(count)\n"],
+    ["P8", "end", "@def plant_outer(count):\n    def plant_inner(left):\n        return plant_outer(left - 1)\n    return plant_inner(count) if count else 0\n"],
+    ["P8", "end", "@def plant_sum(parts):\n    return sum(map(plant_sum, parts)) if isinstance(parts, list) else parts\n"],
+    ["P8", "end", "@def plant_ask(name, count):\n    return PLANT_TABLE[name](name, count - 1) if count else 0\n\n\nPLANT_TABLE = {'ask': plant_ask}\n"],
+    ["P8", "end", "@PLANT_SMALL = lambda count: PLANT_SMALL(count - 1) if count else 0\n"],
+    ["P8", "\n\ndef plant_other():\n    return 2\n", "\nimport plant\n\n\n@def plant_other():\n    return plant.plant_more(1, '')\n"],
 ]
 
 [places]
@@ -55,23 +70,28 @@ import os
 import subprocess
 from pathlib import Path
 
+import plant_far
+
 PLANT_LIMIT = 3
 
 
 class Plant:
-    def __init__(self, count):
-        self.count = count
+    def __init__(self, count, file):
+        self.count, self.file = count, file
+
+    def close(self):
+        self.file.close()
 
 
 def plant_more(count, text):
     path = Path(text)
     for at in range(PLANT_LIMIT):
-        count += at
+        count += at + plant_far.plant_other()
     with open(path, 'rb') as file:
         count += len(file.read())
     rows = {}
     rows.update(text=path.read_text(encoding='utf-8'))
-    return os.sep + rows['text'] + str(Plant(count).count)
+    return os.sep + rows['text'] + str(Plant(count, file).count)
 
 
 def plant_run(words):

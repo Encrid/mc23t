@@ -40,7 +40,7 @@ from testing.failing_places import changes_calls, parts_changed, unknown_places
 from testing.other_targets import read_elsewhere
 from testing.test_lanes import TOGETHER, workers_of
 from testing.test_pins import with_pins
-from testing.test_runner import report_possible, test
+from testing.test_runner import lone_told, report_possible, test
 
 
 def made_only(values, needed, run=None):
@@ -94,6 +94,7 @@ def measured(args):
     reports = [lambda: branches_told(args, written, hits)] * args.branches
     reports += [lambda: leaks_told(values, written, groups, args.unmeasured)] * args.leaks
     reports += [left_told, lambda: differed(wrong, False)]
+    reports += [lone_told]
     failures = [failure for failure in map(failure_of, reports) if failure]
     phases.done('the report')
     unread = changed_copies.unread_said(written['unread']) if written['unread'] else ''
@@ -242,4 +243,5 @@ def main():
             seeds_told()
             left_told()
         differed(wrong, args.broken)
+        lone_told()
     swept(values, [])

@@ -20,6 +20,7 @@ WRONG    Tables that do not fit the functions, and the words of the refusal. Eac
          one stands alone in a project of its own.
 """
 import collections
+import json
 import re
 
 from projects.claims import claim
@@ -140,11 +141,7 @@ FAULTS = {
 
 
 def named(value, name):
-    if isinstance(value, dict):
-        return {named(key, name): named(one, name) for key, one in value.items()}
-    if isinstance(value, list):
-        return [named(one, name) for one in value]
-    return value.replace('{name}', name)
+    return json.loads(json.dumps(value).replace('{name}', name))
 
 
 def project_of(name, language, leaks, cases):

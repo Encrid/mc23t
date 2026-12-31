@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-checks = ["style"]
+checks = ["style", "compiler_names"]
 names = ["good", "take"]
 
 plants = [
@@ -19,9 +19,6 @@ plants = [
     ["H1", "body", "@    struct {\n        int32_t b;\n    } kept = {1};\n    take(kept.b);\n"],
     ["H1", "body", "@    take((struct {\n        int32_t b;\n    }){1}.b);\n"],
     ["L5", "body", "    if (a > 0) {\n        take(a);\n@        int32_t b = a;\n        take(b);\n    }\n"],
-    ["C5", "body", "@    for (;;)\n        take(a);\n"],
-    ["C5", "body", "@    while (true)\n        take(a);\n"],
-    ["C5", "body", "    do {\n        take(a);\n@    } while (1);\n"],
     ["F8", "body", "@    assert(a++ > 0);\n"],
     ["L2", "body", "@      take(a);\n"],
     ["L2", "body", "    while (a > 0) {\n        a--;\n@      }\n"],
@@ -53,10 +50,21 @@ plants = [
     ["V1", "body", "@    int32_t manyDays = a;\n\n    take(manyDays);\n"],
     ["A2", "body", "@    long many = a;\n\n    take(many);\n"],
     ["A2", "body", "@    unsigned long many = a;\n\n    take(many);\n"],
-    ["A3", "body", "    atomic_int heldNN = 0;\n\n@    heldNN++;\n"],
     ["A4", "body", "@    take(__builtin_expect(a, 0));\n"],
+    ["A4", "body", "@    __atomic_store_n(&a, 1, __ATOMIC_RELAXED);\n"],
+    ["A4", "body", "@    take(__sync_fetch_and_add(&a, 1));\n"],
+    ["A4", "body", "@    take(__c11_atomic_is_lock_free(4));\n"],
+    ["A4", "h", "@    #define FULL_NN() __sync_synchronize()\n"],
     ["A5", "body", "@    __asm__(\"pause\");\n"],
     ["A5", "body", "@#if defined(__x86_64__)\n    a = 1;\n#endif\n"],
+    ["A5", "body", "@#if defined(__x86_64__)\n    a = 1;\n#elif defined(__aarch64__)\n    a = 2;\n#endif\n"],
+    ["A5", "body", "@#ifdef __x86_64__\n    a = 1;\n#elifdef __aarch64__\n    a = 2;\n#endif\n"],
+    ["A5", "body", "@#if defined(FAST)\n    a = 1;\n#elif defined(__x86_64__)\n    a = 2;\n#endif\n"],
+    ["A5", "body", "@#if defined(FAST) && \\\n    defined(__x86_64__)\n    a = 1;\n#endif\n"],
+    ["A5", "body", "@#ifdef __AVX2__\n    a = 1;\n#endif\n"],
+    ["A5", "body", "@#ifndef __ARM_NEON\n    a = 1;\n#endif\n"],
+    ["A5", "body", "@#if defined(_M_AMD64)\n    a = 1;\n#endif\n"],
+    ["A5", "body", "@#if defined(__wasm__)\n    a = 1;\n#endif\n"],
     ["A3", "body", "@    atomic_store(place, a);\n"],
     ["A3", "body", "@    atomic_load(place, a);\n"],
     ["A3", "body", "@    atomic_exchange(place, a);\n"],
@@ -101,8 +109,6 @@ plants = [
     ["H5", "c", "@#undef READY_NN\n"],
     ["H2", "c", "@#pragma once\n"],
     ["V5", "h", "@typedef enum : uint8_t { ONE_NN, TWO_NN = 2, SIX_NN } someNN_t;\n"],
-    ["V4", "h", "@typedef struct node *nodeNN_t;\n"],
-    ["V4", "body", "@    take(a->b->c->d);\n"],
     ["H6", "c", "static const int32_t EARLY_NN = 1;\n@#include <stdint.h>\n"],
     ["V1", "h", "@typedef int32_t ageNN;\n"],
     ["H1", "c", "@typedef int32_t ageNN_t;\n"],

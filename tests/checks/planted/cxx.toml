@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-checks = ["cxx_style"]
+checks = ["cxx_style", "compiler_names", "included_headers"]
 names = ["good", "point", "storage", "events", "panel", "list", "mask", "frame", "weight", "library"]
 
 plants = [
@@ -20,6 +20,10 @@ plants = [
     ["V2", "    int32_t y;", "    int32_t y = 0;"],
     ["V2", "    int32_t y;", "    int32_t y;\n    point_t(void);"],
     ["V2", "    int32_t y;", "    int32_t y;\n    static int32_t z;"],
+    ["V2", "    int32_t y;", "    int32_t y;\n    static inline int32_t z = 0;"],
+    ["V2", "    int32_t y;", "    int32_t y;\n    static thread_local inline int32_t z = 0;"],
+    ["V2", "    int32_t y;", "    int32_t y;\n    inline static constinit int32_t z = 0;"],
+    ["A4", "    point->x += step;\n", "    use(__atomic_load_n(&point->x, __ATOMIC_RELAXED));\n"],
     ["V2", "    int32_t y;", "private:\n    int32_t y;"],
     ["V2", "    int32_t y;", "    int32_t y;\n    struct in_t {\n        int32_t z;\n    } z;"],
     ["V2 2", "    int32_t y;", "    int32_t y;\n    ~point_t(void) = default;"],
@@ -67,7 +71,7 @@ plants = [
     ["C3", "    point->x += step;\n", "    if consteval {\n        use(step);\n    }\n"],
     ["C3", "    point->x += step;\n", "    co_return step;\n"],
     ["C3", "    point->x += step;\n", "    goto end;\n"],
-    ["A9", "    point->x += step;\n", "    int32_t *__restrict place = &step;\n"],
+    ["A4", "    point->x += step;\n", "    int32_t *__restrict place = &step;\n"],
     ["A2", "    point->x += step;\n", "    use(u8\"a\");\n"],
     ["A2", "    point->x += step;\n", "    char8_t letter = 1;\n"],
     ["A4", "    point->x += step;\n", "    __builtin_assume(step > 0);\n"],
@@ -79,6 +83,13 @@ plants = [
     ["H1", "#include <string.h>", "#include <string>"],
     ["H1", "#include <string.h>", "#include <cstring>"],
     ["H1", "#include <string.h>", "#include <setjmp.h>"],
+    ["H1", "#include <string.h>", "#include <unistd.h>"],
+    ["H1", "#include <string.h>", "#include <windows.h>"],
+    ["H1", "#include <string.h>", "#include <pthread.h>"],
+    ["H1", "#include <string.h>", "#include <intrin.h>"],
+    ["H1", "#include <string.h>", "#include \"windows.h\""],
+    ["H1", "#include <string.h>", "#include STRING_NN"],
+    ["H1", "    #include <stdint.h>\n", "@    #include <new>\n    #include <stdint.h>\n"],
     ["H1", "#include <string.h>", "#include <string.h>\n\nimport storage;"],
     ["H1", "static constexpr float", "struct own_t {\n    int32_t a;\n};\n\nstatic constexpr float"],
     ["A2", "#endif", "    #define SIZE(a) auto a = 1\n#endif"],
@@ -128,7 +139,6 @@ plants = [
     ["L4", "int32_t step)\n{", "int32_t step) {"],
     ["L6", "\n    frames++", "    frames++"],
     ["C1", "    point->x += step;\n", "    if (step)\n        if (step > 1)\n@            if (step > 2)\n                point->x++;\n"],
-    ["C5", "    point->x += step;\n", "    while (true)\n        point->x++;\n"],
     ["N1", "nullptr", "NULL"],
     ["N12", "    point->x += step;\n", "    point->x += step;\n    (void)step;\n"],
     ["A2", "const uint8_t *bytes", "const unsigned long *bytes"],
@@ -323,6 +333,9 @@ good is what the check reads.
 #include "good.hpp"
 
 #include <assert.h>
+#include <emmintrin.h>
+#include <new>
+#include <shelf/row.hpp>
 #include <string.h>
 
 struct events_t final : library::events {
@@ -452,3 +465,15 @@ void point_add(point_t *point, int32_t step)
     point->x += step;
 }
 '''
+
+[project]
+".toolchain/config/artifacts.toml" = """
+[[artifact]]
+name = "plants"
+kind = "archive.cxx"
+sources = ["src/*/*.cpp"]
+include = ["third_party", "third_party/system"]
+"""
+"third_party/shelf/row.hpp" = "struct shelf_row_t;\n"
+"third_party/system/stdio.h" = "int puts(const char *text);\n"
+"third_party/system/windows.h" = "int Beep(int tone, int time);\n"

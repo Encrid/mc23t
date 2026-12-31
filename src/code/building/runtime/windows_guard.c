@@ -15,7 +15,8 @@ Windows fills the guard with a random number when it loads the binary, before
 any code of the binary runs. It does so only if the guard has the value below,
 which is the value of a guard that nobody filled.
 
-__stack_chk_fail    Stops the process at once with the status 0xC0000602. No
+stop_broken_stack   The compiler calls it, under the name that its header has.
+                    It stops the process at once with the status 0xC0000602. No
                     handler of the program runs.
 
 Sources:
@@ -34,7 +35,7 @@ const windows_guard_t WINDOWS_GUARD_TABLE = {
     .guard = &WINDOWS_GUARD,
 };
 
-void __stack_chk_fail(void)
+void stop_broken_stack(void)
 {
     raise_fail_fast(nullptr, nullptr, 0);
 }

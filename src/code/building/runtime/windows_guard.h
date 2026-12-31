@@ -37,7 +37,7 @@ static_assert(offsetof(windows_guard_t, guard) == 88);
 extern const volatile uintptr_t WINDOWS_GUARD __asm__("__stack_chk_guard");
 extern const windows_guard_t WINDOWS_GUARD_TABLE __asm__("_load_config_used");
 
-[[noreturn]] void __stack_chk_fail(void);
+[[noreturn]] void stop_broken_stack(void) __asm__("__stack_chk_fail");
 
 [[noreturn]] void raise_fail_fast(void *record, void *context, uint32_t flags)
     __asm__("RaiseFailFastException");

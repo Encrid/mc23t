@@ -16,28 +16,29 @@ prove_memory  A Linux with another library takes no notice of the variable.
               It looks at new blocks, and at blocks that were free before.
 start_options The program starts a session of its own.
 new_group     The name of a variable that only the programs of the group have.
-              So a child that starts a session of its own is found too. A
-              child with an empty environment and its own session is not.
-group_programs
-              A program that ended counts no more, also if nobody asked for
-              its status. If only its first thread ended, it still runs.
+              So a child that starts a session of its own is found too.
 end_group     A program can start another one before it ends, so this looks
               again until none is left. It gives the names of those that are
               left at its end, and the error if Linux refuses. It ends the
               whole group of each one that it finds, so none can start another
               one in that moment.
-missed        The programs that a look cannot judge. One that ended before its
-              row was read can have started another one. One that starts has no
-              environment for a moment, or Linux refuses it. So a second look
-              must find the same ones before none is left. One that ends has
-              none either, and still holds its files, so it counts as left.
+              A program with no environment can be one that starts, so a second
+              look must find it so too.
+end_lone      The commands of the programs that did not end by themselves
+              soon, so that it ended them. Then the names of those that are
+              left, and the error. No group can start a program between the
+              list of the groups and the end of this look. Else a program that
+              starts would be one with no group. A program with no environment
+              needs a second look here too.
+_ask_status   An orphan stays as an ended program until this tool asks for its
+              status. Python asks for the status of a program that a group
+              has, so nobody else can.
 cores         The processors of each core. Each processor names the ones that
               share its core.
 path_letters  A path with other letters is another path.
 let_delete    Linux lists and empties no folder without its rights.
 plain_archive No target of Linux has an archive in zstd.
-hold_children A signal that ends the tool first ends what it started. The
-              programs have the name of a group in their environment. The tool
+hold_children A signal that ends the tool first ends what it started. The tool
               then ends at once. An exception would wait for its threads, and
               each of them could start 1 more program. Linux cannot do this
               for SIGKILL.
@@ -54,10 +55,12 @@ import sys
 import time
 from pathlib import Path
 
-from core.report import die
+from core.process_tree import EVERY, PREFIX, Programs, adopt_orphans, command_of
+from core.report import die, said_at_once
 
-FLAGS, ENDING, THREADS, NOTHING, ENDS = 6, 4, 17, 'nothing', 'ends'
-PATTERN, FILL, NOBODY = 'glibc.malloc.perturb=165:glibc.malloc.tcache_count=0', '5a' * 40, -1
+PAUSE, LONG, NOBODY = 0.0002, 0.01, 0
+NOT_WHOLE = 'Linux gave no whole list of the programs'
+PATTERN, FILL = 'glibc.malloc.perturb=165:glibc.malloc.tcache_count=0', '5a' * 40
 FIRST = ('import ctypes as c; u = c.CDLL(None); u.malloc.restype = c.c_void_p; '
          'blocks = lambda: [u.malloc(c.c_size_t(40)) for _ in range(5)]; old = blocks(); '
          'said = {c.string_at(one, 40).hex() for one in old}; '
@@ -101,39 +104,23 @@ def start_options():
 
 
 def new_group(processor=None):
-    return 'C23_GROUP_' + secrets.token_hex(8)
+    adopt_orphans()
+    return PREFIX + secrets.token_hex(8)
 
 
 def group_environment(group, environment):
     return {**(os.environ if environment is None else environment), group: '1'}
 
 
-def _environment(place):
-    try:
-        return list(filter(None, (place / 'environ').read_bytes().split(b'\0')))
-    except PermissionError:
-        return []
+def _look(group, pid, known, act):
+    with known() as groups:
+        now = groups
+    return Programs(group, pid, now, act)
 
 
-def _members(group, pid, missed):
-    for place in Path('/proc').glob('[0-9]*'):
-        try:
-            said = (place / 'stat').read_text(encoding='utf-8', errors='replace').rpartition(')')[2].split()
-            state, leader = said[0], int(said[2])
-            if state in 'ZX' and int(said[THREADS]) < 2:
-                missed.add((place.name, NOTHING))
-                continue
-            given = [] if leader == pid else _environment(place)
-            if leader == pid or (group + '=1').encode() in given:
-                yield int(place.name), leader, (place / 'comm').read_text(encoding='utf-8', errors='replace').strip()
-            elif not given:
-                missed.add((place.name, ENDS if state != 'Z' and int(said[FLAGS]) & ENDING else NOTHING))
-        except (FileNotFoundError, ProcessLookupError):
-            missed.add((place.name, ENDS))
-
-
-def group_programs(group, pid):
-    return sorted(name for _, _, name in _members(group, pid, set()))
+def group_programs(group, pid, known):
+    look = _look(group, pid, known, lambda one, leader: None)
+    return sorted(row.name for row in look.found.values()) or ['a program that Linux does not show'] * bool(look.unsure)
 
 
 def processors():
@@ -188,26 +175,51 @@ def _end_program(one, leader):
         else:
             os.kill(one, signal.SIGKILL)
     except ProcessLookupError:
-        return ''
+        return []
     except PermissionError as refused:
-        return str(refused)
-    return ''
+        return [str(refused)]
+    return []
 
 
-def end_group(group, pid, seconds):
-    end, error, before = time.monotonic() + seconds, '', set()
+def _ask_status(ended, known):
+    with known() as groups:
+        for one in ended.difference(groups) if groups is not None else ():
+            with contextlib.suppress(ChildProcessError):
+                os.waitpid(one, os.WNOHANG)
+
+
+def end_group(group, pid, seconds, known):
+    end, refused, before, pause = time.monotonic() + seconds, [], set(), PAUSE
     while pid:
-        names, missed = [], set()
-        for one, leader, name in _members(group, pid, missed):
-            names.append(name)
-            error = _end_program(one, leader) or error
-        if not names and missed <= before:
+        look = _look(group, pid, known, lambda one, leader: refused.extend(_end_program(one, leader)))
+        _ask_status(look.ended, known)
+        if not look.found and not look.unsure and look.blank <= before:
             break
-        if error or time.monotonic() > end:
-            return sorted(names), error or ('' if names else 'no look at the programs of Linux was whole')
-        before = {row for row in missed if row[1] == NOTHING}
-        time.sleep(0.002)
+        if refused or time.monotonic() > end:
+            return sorted(row.name for row in look.found.values()), refused[0] if refused else (
+                '' if look.found else NOT_WHOLE)
+        before = look.blank
+        time.sleep(pause)
+        pause = min(2 * pause, LONG)
     return [], ''
+
+
+def end_lone(soon, seconds, known):
+    patience, end, told, before = time.monotonic() + soon, time.monotonic() + soon + seconds, {}, set()
+    while True:
+        with known() as groups:
+            look, late = Programs('', NOBODY, groups, lambda one, leader: None), time.monotonic() > patience
+            sure = {one: row for one, row in look.lone.items()
+                    if late and groups is not None and (one not in look.blank or one in before)}
+            told.update({one: command_of(one, row) for one, row in sure.items()})
+            refused = [text for one, row in sure.items() for text in _end_program(one, row.leader)]
+        _ask_status(look.ended, known)
+        whole = groups is not None and not look.unsure
+        if whole and not look.lone or refused or time.monotonic() > end:
+            return sorted(told.values()), sorted(row.name for row in look.lone.values()), ''.join(refused[:1]) or (
+                '' if whole else NOT_WHOLE)
+        before = look.blank
+        time.sleep(LONG)
 
 
 def close_group(group):
@@ -215,13 +227,13 @@ def close_group(group):
 
 
 def hold_children(seconds):
-    group = new_group()
-    os.environ[group] = '1'
+    adopt_orphans()
 
     def stopped(number, _):
         try:
-            for one in filter(None, end_group(group, NOBODY, seconds)):
-                os.write(2, ('programs that must end still run: %s\n' % (one,)).encode('ascii', 'replace'))
+            names, error = end_group('', EVERY, seconds, contextlib.nullcontext)
+            if names or error:
+                said_at_once('programs that must end still run: %s %s\n' % (', '.join(names), error))
         finally:
             os._exit(128 + number)
     for number in (signal.SIGTERM, signal.SIGHUP):

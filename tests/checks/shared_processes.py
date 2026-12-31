@@ -52,11 +52,9 @@ FAULTS = {
     'a stop of a command ends only its own process': (
         'commands.py', '    own_group()\n', '', STOPPED)}
 FAULTS |= {} if sys.platform == 'win32' else {
-    'a stop of the command does not name what it started': (
-        'core/systems/posix.py', "    os.environ[group] = '1'\n", '', STOPPED),
-    'a program counts only for the last group that it is in': (
-        'core/systems/posix.py', ".read_bytes().split(b'\\0')",
-        ".read_bytes().replace(b'\\0C23_GROUP_', b'\\0\\0C23_GROUP_').split(b'\\0\\0')[-1].split(b'\\0')", STOPPED)}
+    'a stop of the command does not find what it started': (
+        'core/process_tree.py', 'self.pid in (one, row.leader):\n            return OURS',
+        'self.pid in (one, row.leader):\n            return OTHERS', STOPPED)}
 ENDED = re.compile(r'(.*?)\0ended (\d+)\n', re.S)
 READER = '''
 

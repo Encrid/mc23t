@@ -7,10 +7,9 @@
 /*
 ===============================================================================
 
-probes.h has the code of each probe of test --branches. It stands before the
-first line of a file of the project. So it includes nothing: a header of the
-system can depend on a macro that this file sets later. It needs no type of a
-header either.
+probes.h has the code of each probe of test --branches. The copy declares the
+function before the first line of a file of the project, and includes this
+header behind its last line.
 
 c23_probes_mark      A branch has 2 bytes: one for false, then one for true. A
                      label and the start of a function have only the second.
@@ -21,10 +20,16 @@ c23_probes_mark      A branch has 2 bytes: one for false, then one for true. A
 #ifndef C23_PROBES_H
     #define C23_PROBES_H
 
+    #include <stdatomic.h>
+
+static_assert(sizeof(atomic_uchar) == 1, "a side is 1 byte of the file");
+
 static inline void c23_probes_mark(unsigned char *sides, bool value)
 {
-    if (!__atomic_load_n(&sides[value], __ATOMIC_RELAXED))
-        __atomic_store_n(&sides[value], 1, __ATOMIC_RELAXED);
+    atomic_uchar *side = (atomic_uchar *)(void *)(sides + value);
+
+    if (!atomic_load_explicit(side, memory_order_relaxed))
+        atomic_store_explicit(side, 1, memory_order_relaxed);
 }
 
 #endif

@@ -15,14 +15,15 @@ allocate    The wrapper of a call with 1 result, without the call.
 
 ===============================================================================
 */
+#include <stdatomic.h>
 #include <stdint.h>
 
 #include "refused.h"
 
-int32_t allocate(int32_t size, int64_t *ended)
+int32_t allocate(int32_t size, atomic_int_least64_t *ended)
 {
     c23_refused_t own = { .ended = ended, .turn = -1 };
-    int64_t count = 0;
+    atomic_int_least64_t count = 0;
     int64_t counted = 0;
 
     if (c23_refused_is_turn(&own))

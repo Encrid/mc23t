@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""python_style checks the rules P2 to P7 of the tools in Python. Its faults name
+"""python_style checks the rules P2 to P8 of the tools in Python. Its faults name
 the rule. Python has no page of its own, so the rules stand here.
 
 P2  A line has a most number of columns, and [style.python] gives it.
@@ -15,6 +15,8 @@ P6  A name means 1 thing: it is there, it is defined 1 time, and nothing hides
     it. The files of the systems have the same functions.
 P7  A call starts no shell, a text states its encoding, and an `except` names
     its error.
+P8  No function can reach itself, also not through others, through `yield` or
+    as a value that it gives. A loop with a list of its own does the work.
 
 again_of         The second definition of a name hides the first, and Python
                  says nothing.
@@ -44,6 +46,7 @@ from core.file_classes import CODE, none_of, taken
 from core.languages import LANGUAGES
 from core.report import report
 from core.settings import config_of, tools_table
+from syntax.python.function_calls import Calls, function_circles
 from syntax.python.imports import own_names
 
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
@@ -238,6 +241,12 @@ def lone_of(trees):
             for lone in sorted(set().union(*files.values()) - names)]
 
 
+def circles_told(trees):
+    calls = Calls(trees)
+    return [(circle[0][0], calls.nodes[circle[0]].lineno, 'P8', "'%s' can reach itself: use a loop%s" % (
+        circle[0][1], ''.join(', through %s' % name for _, name in circle[1:]))) for circle in function_circles(calls)]
+
+
 def main():
     args = arguments()
     root = args.root
@@ -251,5 +260,5 @@ def main():
         found += [(path,) + fault for fault in lines_of(text, limits) + sizes_of(tree, limits)
                   + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)
                   + undefined_of(text, tree)]
-    found += unique_of(trees) + lone_of(trees)
+    found += unique_of(trees) + lone_of(trees) + circles_told(trees)
     report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths), absent=none_of(READS[1]))

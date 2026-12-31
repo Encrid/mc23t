@@ -51,6 +51,11 @@ GOOD = 'good code of %s gives no fault'
 FAULTS = {
     'each call with a text is a program': (
         'checks/python/python_style.py', '(owner, name) in starts and ', '', GOOD % 'python'),
+    'Python: only a function that reaches no other one can reach itself': (
+        'syntax/python/function_calls.py', '            left += uses.get(one, ())\n', '', FOUND % ('P8', 'python')),
+    'Python: an object with no class known is of this class': (
+        'syntax/python/function_calls.py', 'else self.kind_of(holder, scope)\n',
+        'else self.kind_of(holder, scope) or scope.owner\n', GOOD % 'python'),
     'C: a line that is 1 column too long is no fault': (
         'checks/c/line_layout.py', "> src.limits['columns']:", "> src.limits['columns'] + 1:", FOUND % ('F3', 'c')),
     'C: each fault is shown 1 line too late': (

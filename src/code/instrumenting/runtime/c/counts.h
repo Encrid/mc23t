@@ -17,10 +17,9 @@ C23_COUNTS_ROOM         The size of the line, for the length of the path and
 c23_counts_put_number   It gives the place after the number.
 c23_counts_put_path     It gives the place after the path.
 c23_counts_put_line     It writes the line into the file, and sets its end.
-c23_counts_keep         The line is the path, then each count after a space. It
-                        gives false, and writes nothing, if C23_LEAKS is not
-                        set.
-c23_counts_write        The same, when a program ends.
+c23_counts_write        The line is the path, then each count after a space. If
+                        C23_LEAKS is not set, it writes nothing.
+c23_counts_keep         The same for a host. It tells if C23_LEAKS is set.
 
 ===============================================================================
 */
@@ -28,6 +27,7 @@ c23_counts_write        The same, when a program ends.
     #define C23_COUNTS_H
 
     #include <assert.h>
+    #include <stdatomic.h>
     #include <stddef.h>
     #include <stdint.h>
     #include <stdlib.h>
@@ -66,43 +66,35 @@ c23_counts_write        The same, when a program ends.
     return (at);
 }
 
-[[nodiscard]] static inline bool c23_counts_put_line(char *line, size_t at)
+static inline void c23_counts_put_line(const char *into, char *line, size_t at)
 {
-    const char *into = getenv("C23_LEAKS");
-
     assert(line != nullptr);
     line[at++] = '\n';
-    if (into && !c23_system_append(into, line, at))
+    if (!c23_system_append(into, line, at))
         c23_system_stop("write its counts: ", into);
-    return (into != nullptr);
-}
-
-[[nodiscard]] static inline bool c23_counts_keep(char *line, const char *path,
-    const int64_t *counts, size_t slots)
-{
-    size_t at = c23_counts_put_path(line, path);
-
-    assert(line != path);
-    for (size_t i = 0; i < slots; i++) {
-        line[at++] = ' ';
-        at = c23_counts_put_number(line, at, counts[i]);
-    }
-    return (c23_counts_put_line(line, at));
 }
 
 static inline void c23_counts_write(char *line, const char *path,
-    int64_t *counts, size_t slots)
+    const atomic_int_least64_t *counts, size_t slots)
 {
+    const char *into = getenv("C23_LEAKS");
     size_t at = c23_counts_put_path(line, path);
 
-    assert(line != path);
+    static_assert(sizeof(*counts) == sizeof(int64_t), "a count has 8 bytes");
     for (size_t i = 0; i < slots; i++) {
         line[at++] = ' ';
-        at = c23_counts_put_number(line, at, __atomic_load_n(&counts[i],
-            __ATOMIC_RELAXED));
+        at = c23_counts_put_number(line, at,
+            atomic_load_explicit(&counts[i], memory_order_relaxed));
     }
-    if (!c23_counts_put_line(line, at))
-        return;
+    if (into)
+        c23_counts_put_line(into, line, at);
+}
+
+[[nodiscard]] static inline bool c23_counts_keep(char *line, const char *path,
+    const atomic_int_least64_t *counts, size_t slots)
+{
+    c23_counts_write(line, path, counts, slots);
+    return (getenv("C23_LEAKS") != nullptr);
 }
 
 #endif

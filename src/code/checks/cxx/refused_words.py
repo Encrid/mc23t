@@ -9,12 +9,9 @@ WORDS       The rule, the form of the text, and what to write. The lines of
 ATTRIBUTES  Each other attribute with no prefix is refused.
 BYTES       reinterpret_cast reads the bytes of a value. An intrinsic can take
             a pointer to the vector of its processor.
-LIBRARY     The headers of the library of C++. A source gets it only beside a
-            library of others, and that one includes what it demands.
-            <new> declares the form of `new` that takes no memory.
+PLACING     This header declares the form of `new` that takes no memory.
 HEAD        A class of an adapter can hold it, since the library demands
             the head of the type and of its functions.
-OF_C        The headers of the library of C that the guide refuses.
 """
 import re
 
@@ -52,7 +49,7 @@ WORDS = (
     ('L5', r'\bfor\s*\([^();{}]*;[^();{}]*(?<!:):(?!:)[^();{}]*\)\s', 'declare the variable at the start'),
     ('C3', r'\bif\s*!?\s*consteval\b', 'write a consteval function and another one for run time'),
     ('C3', r'\bco_(?:await|yield|return)\b', 'keep the state in a structure'),
-    ('A9', r'\b(?:__)?restrict(?:__)?\b|\b_Generic\b|\b_Decimal\d+\b|\b__int128(?:_t)?\b|\b__extension__\b',
+    ('A9', r'\brestrict\b|\b_Generic\b|\b_Decimal\d+\b',
      'write nothing'),
     ('A2', r'\bchar(?:8|16|32)_t\b|\b(?:u8|u|U)["\']', 'a text is UTF-8 in char'),
     ('H5', r'\bextern\s*"', 'only a shared header has it'),
@@ -60,20 +57,10 @@ WORDS = (
 )
 FOUND = [(row[0], re.compile(row[1]), row[2], HEAD in row[3:]) for row in WORDS]
 ATTRIBUTES = ('nodiscard', 'maybe_unused', 'fallthrough', 'noreturn', 'likely', 'unlikely')
+PLACING = re.compile(r'\s*#\s*include\s*[<"]new[>"]')
+NEW = re.compile(r'\bnew\s*(\()')
 BYTES = re.compile(r'\s*(?:const\s+)?(?:(?:unsigned\s+)?char|uint8_t|__m\d+\w*|\w+x\d+(?:x\d+)?_t)'
                    r'(?:\s+const)?\s*\*\s*\Z')
-LIBRARY = set('''algorithm any array atomic barrier bit bitset charconv chrono compare complex concepts
-condition_variable coroutine deque exception execution expected filesystem flat_map flat_set format forward_list fstream
-functional future generator initializer_list iomanip ios iosfwd iostream istream iterator latch limits list locale map
-mdspan memory memory_resource mutex numbers numeric optional ostream print queue random ranges ratio regex
-scoped_allocator semaphore set shared_mutex source_location span spanstream sstream stack stacktrace stdexcept stdfloat
-stop_token streambuf string string_view strstream syncstream system_error thread tuple type_traits typeindex typeinfo
-unordered_map unordered_set utility valarray variant vector version'''.split())
-OF_C = {'setjmp.h', 'threads.h', 'complex.h', 'tgmath.h', 'stdckdint.h', 'stdbit.h', 'uchar.h', 'iso646.h',
-        'stdalign.h', 'stdnoreturn.h'}
-REFUSED = OF_C | LIBRARY | {'c' + name for name in '''assert ctype errno fenv float inttypes limits locale math setjmp
-signal stdarg stddef stdint stdio stdlib string time uchar wchar wctype'''.split()}
-INCLUDED = re.compile(r'\s*#\s*include\s*[<"]([^>"]+)[>"]')
 
 
 def check_attributes(src):
@@ -90,13 +77,6 @@ def check_bytes(src):
                     % ' '.join(m.group(1).split()))
 
 
-def check_headers(src):
-    for n, line in src.directives.items():
-        name = INCLUDED.match(line)
-        if name and name.group(1) in REFUSED:
-            src.say('H1', n, 'the header <%s> is not in the list of the guide' % name.group(1))
-
-
 def check_words(src):
     for rule, form, what, of_head in FOUND:
         for m in form.finditer(src.words):
@@ -106,13 +86,15 @@ def check_words(src):
             src.say(rule, line, '%s: %s' % (' '.join(m.group().split()), what))
     check_attributes(src)
     check_bytes(src)
-    check_headers(src)
-    for m in re.finditer(r'\bnew\s*(\()', src.words):
-        check_new(src, m)
+    placed = [is_placed(src, m) for m in NEW.finditer(src.words)]
+    for m, right in zip(NEW.finditer(src.words), placed):
+        if not right:
+            src.say('A7', src.line_of(m.start()), 'new: only for a class of an adapter, in memory of an allocator')
+    for line, text in src.directives.items():
+        if PLACING.match(text) and not any(placed):
+            src.say('H1', line, 'the header <new> is only for a source that places a class of an adapter')
 
 
-def check_new(src, m):
-    end = closing(src.words, m.start(1))
-    word = re.match(r'\s*(?:\w+\s*::\s*)*(\w+)', src.words[end + 1:])
-    if not word or word.group(1) not in src.bases:
-        src.say('A7', src.line_of(m.start()), 'new: only for a class of an adapter, in memory of an allocator')
+def is_placed(src, m):
+    word = re.match(r'\s*(?:\w+\s*::\s*)*(\w+)', src.words[closing(src.words, m.start(1)) + 1:])
+    return bool(word) and word.group(1) in src.bases

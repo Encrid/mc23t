@@ -175,5 +175,6 @@ def holds(draw, world):
     if world.aimed != NEEDED:
         root = world.folder('project', project)
         again(draw, world, root)
-        changed(world, root, project, one)
-    return repr((one.name, needed(world, project, built, one)))
+        if world.aimed != SECOND:
+            changed(world, root, project, one)
+    return repr((one.name, needed(world, project, built, one) if world.aimed in ('', NEEDED) else []))

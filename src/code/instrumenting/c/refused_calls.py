@@ -34,11 +34,11 @@ LOADERS = ('GetProcAddress', 'dlsym')
 STATE = r'''#pragma clang diagnostic ignored "-Wcast-function-type-mismatch"
 #pragma clang diagnostic ignored "-Wshadow"
 #include "%(runtime)s/refused.h"
-[[gnu::weak, gnu::visibility("hidden")]] int64_t c23b_fh;
+[[gnu::weak, gnu::visibility("hidden")]] atomic_int_least64_t c23b_fh;
 static c23_refused_t c23b_own = { &c23b_fh, -1, false };
 static void c23b_fread(void);
 '''
-COUNT = ('[[gnu::weak, gnu::visibility("hidden")]] int64_t c23b_fc_%(n)s;\n'
+COUNT = ('[[gnu::weak, gnu::visibility("hidden")]] atomic_int_least64_t c23b_fc_%(n)s;\n'
          '[[gnu::weak, gnu::visibility("hidden")]] int64_t c23b_fg_%(n)s;\nstatic int64_t c23b_fs_%(n)s[%(k)d];\n')
 SIDE = '    c23b_fs_%(n)s[%(i)d] = c23_plan_get_number(" %(w)s=");\n'
 SAID = 'the plan of the refused calls names %s, and %s\\n'

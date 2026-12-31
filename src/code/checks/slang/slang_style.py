@@ -23,7 +23,7 @@ import re
 
 from checks.c.declarations import check_enums, check_hidden
 from checks.c.directives import check_directives
-from checks.c.function_bodies import Walk, block_of, check_body
+from checks.c.function_bodies import Walk, block_of, check_body, check_bound
 from checks.c.line_layout import check_lines
 from checks.slang.declared_names import LOOSE_POINTER, check_names
 from core.arguments import arguments
@@ -45,6 +45,9 @@ class ShaderWalk(Walk):
         super().__init__(src, part)
         self.blocks = [block_of(part.level + 1, part.level, 0, False, False)]
         self.tokens = tokens_of(self.code, part.open_at + 1, part.close_at)
+
+    def bound(self, kind, head, n):
+        check_bound(self.say, kind, head, n)
 
     def declaration(self, declares, text, n, end):
         super().declaration(declares, text, n, end)

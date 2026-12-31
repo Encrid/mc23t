@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-checks = ["tree_rules"]
+checks = ["tree_rules", "dropped_results"]
 words = true
 names = ["plant", "other"]
 artifact = """
@@ -37,6 +37,21 @@ plants = [
     ["G4 'item' is static and can change", "static constexpr item_t item", "static constinit item_t item"],
     ["G4 'box' is static and can change", "static constexpr other_box_t<const int32_t> box", "static constinit other_box_t<const int32_t> box"],
     ["G4 'inner' is static and can change", "constexpr int32_t inner", "static constinit int32_t inner"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    *into = given;\n@    if (plant_help(given) == 3)\n        return;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    *into = given;\n@    if (given > 3 && !plant_help(given)) {\n        return;\n    }\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    *into = given;\n    if (given > 3) {\n        *into = 2;\n@        if (plant_help(given) == 3)\n            return;\n    }\n"],
+    ["F7 the result of 'plant_help' changes nothing", "        *into += at;\n", "        *into += at;\n@        if (plant_help(at) == 3)\n            continue;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    *into = given;\n@    if (plant_help(given) == 3) {\n    } else {\n        return;\n    }\n"],
+    ["F7 the result of 'other_help' changes nothing", "    *to = given;\n", "    *to = given;\n@    if (other_help(given) == 3u)\n        return;\n"],
+    ["F7 the result of 'other_help' changes nothing", "        *to += at;\n", "        *to += at;\n@        if (other_help(at) == 3u)\n            continue;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "@    if (plant_help(given) == 3) {\n    }\n    *into = given;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "@    if (plant_help(given) == 3) {\n    } else {\n        ;\n    }\n    *into = given;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    if (given == 4) {\n@    } else if (plant_help(given) == 3) {\n        {\n        }\n    }\n    *into = given;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    *into = given;\n    do {\n        *into += 1;\n@        if (plant_help(given) == 3)\n            continue;\n    } while (*into < given);\n"],
+    ["F7 the result of 'plant_help' changes nothing", "            *into += 2;\n", "            *into += 2;\n@            if (plant_help(given) == 3)\n                break;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "            *into += 2;\n", "            *into += 2;\n@            if (plant_help(given) == 3) {\n            }\n"],
+    ["F7 the result of 'plant_help' changes nothing", "            *into += 4;\n", "            *into += 4;\n@            if (plant_help(given) == 3)\n                break;\n"],
+    ["F7 the result of 'other_help' changes nothing", "    *to = given;\n", "@    if (other_help(given) == 3u) {\n    }\n    *to = given;\n"],
 ]
 
 [files]
@@ -77,9 +92,42 @@ static int32_t plant_more(int32_t given)
     return (run(list[given & 1]) + name[0] + (int32_t)left);
 }
 
+static void plant_note(int32_t given, int32_t *into)
+{
+    if (plant_help(given) > 2)
+        return;
+    for (int32_t at = 0; at < given; at++) {
+        if (plant_help(at) == 2)
+            continue;
+        *into += at;
+    }
+    switch (given) {
+        case 1:
+            if (plant_help(given) == 4)
+                break;
+            *into += 2;
+            break;
+        default:
+            if (plant_help(given) == 5) {
+                *into += 3;
+                break;
+            }
+            *into += 4;
+    }
+    do {
+        if (plant_help(*into) == 6)
+            break;
+        *into += 1;
+    } while (*into < given);
+    *into = given;
+}
+
 int main(int count, char **words)
 {
-    return (plant_more(count) > words[0][0]);
+    int32_t all = 0;
+
+    plant_note(count, &all);
+    return (plant_more(count) + all > words[0][0]);
 }
 """
 "other.cpp" = """
@@ -118,8 +166,21 @@ static uint32_t other_help(int32_t given)
     return frames + static_cast<uint32_t>(read(given));
 }
 
+static void other_note(int32_t given, int32_t *to)
+{
+    if (other_help(given) > 2u)
+        return;
+    for (int32_t at = 0; at < given; at++) {
+        if (other_help(at) == 2u)
+            continue;
+        *to += at;
+    }
+    *to = given;
+}
+
 int main(int count, char **words)
 {
+    other_note(count, &count);
     return other_help(count) > static_cast<uint32_t>(other_one<int32_t>(words[0][0]));
 }
 """
