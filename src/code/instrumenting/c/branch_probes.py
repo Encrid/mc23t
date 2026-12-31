@@ -9,8 +9,14 @@ DECIDED      A condition that the build decides gets no probe, since no case
 UNMEASURED   A constant part never runs, so nothing in it is a branch.
 around       The texts that C++ needs around a part of the code.
 constant     A file with a condition in a part that never runs.
+placed_in    A label gets a block of its own around its probe. That is no
+             statement alone, so the label must stand in a block.
+is_named     The build finds each name of an enumeration that has no label. So
+             such a switch has no way past its labels.
 is_logical   The parts of && and || count, and not the whole.
 """
+import re
+
 from instrumenting.c import fault_switches
 from syntax.c.syntax_tree import is_macro, project_path
 
@@ -44,6 +50,10 @@ def stripped(node):
     return node
 
 
+LABELS = ('CaseStmt', 'DefaultStmt', 'LabelStmt')
+NUMBER = re.compile(r'\b(?:unsigned|int|char|short|long|bool|_Bool|_BitInt|wchar_t|char(?:8|16|32)_t|dependent)\b')
+
+
 def is_reference(kind):
     return kind.get('desugaredQualType', kind['qualType']).endswith('&')
 
@@ -51,6 +61,22 @@ def is_reference(kind):
 def is_logical(node):
     node = stripped(node)
     return node.get('kind') == 'BinaryOperator' and node.get('opcode') in LOGICAL
+
+
+def labels_from(node):
+    while isinstance(node, dict) and node.get('kind') in LABELS:
+        yield node
+        node = node.get('inner', [None])[-1]
+
+
+def own_labels(node):
+    found, waiting = set(), [node]
+    while waiting:
+        one = waiting.pop()
+        found |= {one.get('kind')} & {*LABELS}
+        waiting += [part for part in one.get('inner', [])
+                    if isinstance(part, dict) and part.get('kind') != 'SwitchStmt']
+    return found
 
 
 def child(raw, index):
@@ -89,6 +115,7 @@ class Probing:
         self.constants = set()
         self.decided = {}
         self.written = 0
+        self.placed_in = set()
 
     def spelled(self, node):
         loc = node.get('range', {}).get('begin')
@@ -130,6 +157,12 @@ class Probing:
                 self.condition(operand, depth + 1)
         elif inside and kind in ('CaseStmt', 'DefaultStmt'):
             self.label(node, raw)
+        elif inside and kind == 'SwitchStmt':
+            self.past(node, raw)
+        elif inside and kind == 'AttributedStmt' and any(one.get('kind') == 'FallThroughAttr' for one in raw):
+            self.unsaid(node, depth)
+        elif kind == 'CompoundStmt':
+            self.placed_in |= {one.get('id') for part in raw for one in labels_from(part)}
         for at, one in enumerate(raw):
             if isinstance(one, dict) and one:
                 self.cuts.held = held + arms.get(at, [])
@@ -175,9 +208,36 @@ class Probing:
             at = shown + len('default') if isinstance(shown, int) else shown
         if 'macro' in (at, shown):
             self.skip(node.get('range', {}).get('begin'), 'case')
+        elif node.get('id') not in self.placed_in:
+            self.skip(node.get('range', {}).get('begin'), 'alone')
         elif isinstance(at, int) and isinstance(shown, int) and path:
             self.add(path, ('case', at), ('case', at, shown))
             self.cuts.keep(path, ('case', at))
+
+    def is_named(self, node):
+        kind = node.get('type', {})
+        return NUMBER.search(kind.get('desugaredQualType', kind.get('qualType', ''))) is None
+
+    def past(self, node, raw):
+        body, asked = raw[-1], stripped(raw[-2])
+        at, path = byte_of(body.get('range', {}).get('begin'), False, self.root)
+        shown = byte_of(node.get('range', {}).get('begin'), False, self.root)[0]
+        if body.get('kind') != 'CompoundStmt' or self.is_named(asked) or 'DefaultStmt' in own_labels(body):
+            return
+        if 'macro' in (at, shown):
+            self.skip(node.get('range', {}).get('begin'), 'switch')
+        elif isinstance(at, int) and isinstance(shown, int) and path:
+            self.add(path, ('past', at), ('past', at + 1, shown))
+            self.cuts.keep(path, ('past', at))
+
+    def unsaid(self, node, depth):
+        begin, path = self.edge(node.get('range', {}).get('begin'), False)
+        end, last = self.edge(node.get('range', {}).get('end'), True)
+        if isinstance(begin, int) and isinstance(end, int) and path and path == last:
+            self.add_around(path, 'unsaid', begin, end, depth)
+
+    def add_around(self, path, kind, begin, end, depth):
+        self.around.setdefault(path, {})[kind, begin, end] = (kind, begin, end, depth)
 
     def condition(self, node, depth):
         if not isinstance(node, dict) or not node or is_logical(node):

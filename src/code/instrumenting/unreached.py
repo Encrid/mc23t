@@ -15,7 +15,10 @@ from instrumenting.branch_places import DECIDES, ELSEWHERE, SIDES, UNPROBED, par
 UNREACHED = {'true': 'no case makes this condition true',
             'false': 'no case makes this condition false',
             'function': 'no case calls this function',
-            'case': 'no case reaches this case'}
+            'case': 'no case reaches this case',
+            'past': 'no case gives this switch a value that no label has',
+            'null': 'no case gives null here',
+            'value': 'no case gives a value here'}
 
 
 def measured_some(groups, files, left):
@@ -43,6 +46,7 @@ def bits_of(probes, hits):
             for name, (start, bits) in found.items()}
 
 
+ALONE = 'this label stands in no block, so a probe cannot tell if a case reaches it'
 MACRO = 'is in a macro, and is not measured'
 SAYS = 'this file has a condition and no probe'
 
@@ -85,7 +89,7 @@ def report_branches(probes, gaps, hits, named=()):
         print('branches: branches left out, because the shipped build turns their cut off: %d' % cut)
     total = len(every)
     gapped = [(name, row['line'], row['col'], SAYS if row['kind'] == UNPROBED
-               else 'this %s %s' % (row['kind'], MACRO))
+               else ALONE if row['kind'] == 'alone' else 'this %s %s' % (row['kind'], MACRO))
               for name, rows in gaps.items() for row in rows
               if row['kind'] not in (DECIDES, ELSEWHERE)]
     for fault in sorted(unreached + gapped):

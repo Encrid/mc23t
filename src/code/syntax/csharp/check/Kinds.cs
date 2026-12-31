@@ -108,8 +108,8 @@ public static class Kinds
 		return node switch
 		{
 			AssignmentExpressionSyntax one => one.Left,
-			PrefixUnaryExpressionSyntax one when Assertions.IsChange( one ) => one.Operand,
-			PostfixUnaryExpressionSyntax one when Assertions.IsChange( one ) => one.Operand,
+			PrefixUnaryExpressionSyntax one when Changes.IsChange( one ) => one.Operand,
+			PostfixUnaryExpressionSyntax one when Changes.IsChange( one ) => one.Operand,
 			ArgumentSyntax one when !one.RefKindKeyword.IsKind( SyntaxKind.None ) => one.Expression,
 			RefExpressionSyntax one => one.Expression,
 			_ => null,

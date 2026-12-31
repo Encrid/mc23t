@@ -37,6 +37,9 @@ FAULTS = {
     'if consteval is not refused': (
         'instrumenting/cxx/branch_probes.py', "self.refuse(node, 'consteval')", 'pass',
         UNNAMED + ' "if consteval no run reaches the part for the compiler"'),
+    'a label that stands in no block gets a probe': (
+        'instrumenting/c/branch_probes.py', "self.skip(node.get('range', {}).get('begin'), 'alone')", 'pass',
+        UNNAMED + ' "this label stands in no block, so a probe cannot tell if a case reaches it"'),
     'a source that names no call hides the header that does': (
         'syntax/c/possible_names.py', 'for path in files if path != source)', 'for path in files if False)',
         UNNAMED + ' "malloc"'),

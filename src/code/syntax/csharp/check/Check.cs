@@ -32,6 +32,7 @@ public static class Check
 			ObjectRules.Read( node, report );
 			AdapterRules.Read( node, report );
 			ResultRules.Read( node, report );
+			StateRules.ReadCall( node, report );
 			ReadAdded( node, report );
 			if ( node is TypeDeclarationSyntax type )
 			{

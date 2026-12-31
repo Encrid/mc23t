@@ -50,13 +50,19 @@ public sealed class Graph
 
 	public int Find( ISymbol? symbol )
 	{
-		return symbol is not null && _places.TryGetValue( symbol.OriginalDefinition, out int at ) ? at : None;
+		ISymbol? one = (symbol as IMethodSymbol)?.ReducedFrom ?? symbol;
+
+		return one is not null && _places.TryGetValue( one.OriginalDefinition, out int at ) ? at : None;
 	}
 
 	public void Add( ISymbol? symbol, SyntaxNode node )
 	{
 		if ( symbol is not null && _places.TryAdd( symbol, Routines.Count ) )
 		{
+			if ( symbol is IMethodSymbol { AssociatedExtensionImplementation: IMethodSymbol plain } )
+			{
+				_places[plain] = Routines.Count;
+			}
 			Routines.Add( new Routine( symbol, node ) );
 		}
 	}

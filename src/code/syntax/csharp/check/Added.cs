@@ -14,11 +14,12 @@
 */
 
 using System;
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 
 namespace Syntax;
 
 public static class Added
 {
-	public static readonly Action<SyntaxNode, Report>[] Rules = [];
+	public static ImmutableArray<Action<SyntaxNode, Report>> Rules => [];
 }

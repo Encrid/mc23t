@@ -6,13 +6,15 @@
 parts        The place of each file in the results, in the order of the rows.
              Each language gives its rows in 1 order, so it can write its
              places before the next one starts.
+past         A switch with no default: a value that no label has.
 gets_probes  A file gets probes only if each group that tests it runs. Else the
              report would blame the groups that run.
 """
 from core.settings import part_of
 
 DECIDES, UNPROBED, ELSEWHERE = 'decided', 'unprobed', 'elsewhere'
-SIDES = {'function': ('function',), 'case': ('case',), 'condition': ('false', 'true')}
+SIDES = {'function': ('function',), 'case': ('case',), 'condition': ('false', 'true'),
+         'past': ('past',), 'value': ('null', 'value')}
 
 
 def parts(rows, first=0):

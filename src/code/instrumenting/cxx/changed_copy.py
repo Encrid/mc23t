@@ -67,7 +67,7 @@ constexpr %(p)sitems_t<item_t, size> %(p)sitems_(item_t (&all)[size], unsigned i
 MAP = '#ifndef __wasm__\n' + QUIET + r'''#include "%(runtime)s/branches.h"
 [[gnu::constructor]] static void %(p)smap(void)
 {
-    _Atomic unsigned char *%(p)sall = (_Atomic unsigned char *)c23_branches_keep(
+    _Atomic unsigned char *%(p)sall = (_Atomic unsigned char *)c23_branches_keep_own(
         (const unsigned char *)%(p)shits, %(start)du, %(bits)du);
 
     if (%(p)sall)
@@ -77,7 +77,8 @@ MAP = '#ifndef __wasm__\n' + QUIET + r'''#include "%(runtime)s/branches.h"
 #endif
 '''
 WRAPS = {'condition': ('%(p)s(static_cast<bool>(', '), %(n)d)'), 'items': ('%(p)sitems_(', ', %(n)d)'),
-         'selected': ('(void)(', '); %(t)s'), 'runtime': ('constexpr /*', '*/')}
+         'selected': ('(void)(', '); %(t)s'), 'runtime': ('constexpr /*', '*/'),
+         'unsaid': ('/* ', ' */')}
 CONDITION = re.compile(rb'\b(?:if(?:\s+constexpr)?|while|for|switch)\s*\(|&&|\|\||\?')
 FORMS = Forms('cxx', ('.h', '.hpp'), 'c23b_x%d_', calls_in_cxx.OWN, calls_in_cxx.ASKED, branch_probes.walked,
               calls_in_cxx.calls_found, calls_in_cxx.worded, TOP, MAP, WRAPS, CONDITION)

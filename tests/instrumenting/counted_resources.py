@@ -11,7 +11,10 @@ a few lines knows what each case keeps.
 
 NATIVE   C and C++ have the same text. A door is a pair of functions, and a room
          is a kind that comes through an argument.
-SHARP    C# has objects with Dispose, and functions that an event holds.
+SHARP    C# has objects with Dispose, and functions that an event holds. An
+         object also comes from a function of .NET, and a structure can have
+         Dispose too. A door is a pair of functions here as well. A door that
+         does not open, a task, and an object of `using` count nothing.
 ACTS     For each letter: the kind, what it adds, and what the place holds then.
          An act on a place needs what it holds.
 FORCED   The acts of some cases of each program, so each seed has a kept text, a
@@ -56,10 +59,19 @@ FAULTS = {
         '\t\tSystem.Threading.Thread.Sleep( 3000 );\n' + OPENS + ENDS.replace(
             'file.Position = file.Length', 'file.SetLength( end );\n\t\tfile.Position = end'),
         DIFFER + ' lacks a memory that a case keeps'),
-    'an event of C# keeps nothing': ('syntax/csharp/change/Resources.cs',
+    'an event of C# keeps nothing': ('syntax/csharp/change/Pairs.cs',
                                      'SyntaxKind.AddAssignmentExpression ) ? 1 : -1',
                                      'SyntaxKind.AddAssignmentExpression ) ? 0 : 0',
-                                     DIFFER + ' lacks an event that a case keeps')}
+                                     DIFFER + ' lacks an event that a case keeps'),
+    'a function of .NET gives no new object': (
+        'syntax/csharp/change/Resources.cs', '			InvocationExpressionSyntax => IsNew( node, draft ),\n', '',
+        DIFFER + ' lacks an object that a case keeps'),
+    'a task needs Dispose': (
+        'syntax/csharp/change/Resources.cs', 'return !IsNeedless( type );', 'return true;',
+        DIFFER + ' has also an object that a case keeps'),
+    'the value of a pair of C# does not count': (
+        'syntax/csharp/change/Pairs.cs', 'if ( own.Step > 0 && GetValue', 'if ( own.Step > 1 && GetValue',
+        DIFFER + ' lacks a resource that a case keeps')}
 ACT = '''
 {head}
 {{
@@ -116,10 +128,11 @@ int main(int count, char **words)
 '''
 SHARP = '''using System;
 using System.IO;
+using System.Threading.Tasks;
 
 namespace {title}Space;
 
-public static class {title}{role}
+{room}public static class {title}{role}
 {{
 	private static event Action? Changed;
 
@@ -127,7 +140,7 @@ public static class {title}{role}
 	{{
 	}}
 
-	public static IDisposable? Act( int word, IDisposable? held )
+	public static object? Act( int word, object? held )
 	{{
 		switch ( word | 32 )
 		{{
@@ -135,9 +148,32 @@ public static class {title}{role}
 				return new MemoryStream();
 			case 's':
 				return new StringReader( "a text" );
+			case 'p':
+				return File.OpenHandle( Environment.ProcessPath! );
+			case 't':
+				return new {title}Room();
+			case 'k':
+				_ = Task.FromResult( word );
+				_ = Task.Delay( 0 );
+				return held;
+			case 'w':
+				using ( StringReader one = new( "a text" ) )
+				{{
+					return held;
+				}}
 			case 'f':
-				held?.Dispose();
+				(held as IDisposable)?.Dispose();
 				return null;
+			case 'o':
+				return {title}.Open{title}( true );
+			case 'n':
+				return {title}.Open{title}( false ) ?? held;
+			case 'x':
+				{title}.Close{title}( held );
+				return null;
+			case 'y':
+				{title}.Close{title}( "a door" );
+				return held;
 			case 'e':
 				Changed += Hear;
 				return held;
@@ -151,27 +187,49 @@ public static class {title}{role}
 	}}
 {main}}}
 '''
+SHARP_ROOM = '''public readonly struct {title}Room : IDisposable
+{{
+	public void Dispose()
+	{{
+	}}
+}}
+
+'''
+SHARP_DOORS = '''
+	public static object? Open{title}( bool fits )
+	{{
+		return fits ? "a door" : null;
+	}}
+
+	public static void Close{title}( object? door )
+	{{
+		Console.Write( door is null ? "" : " " );
+	}}
+'''
 SHARP_MAIN = '''
 	public static void Main( string[] words )
 	{{
-		IDisposable?[] held = new IDisposable?[4];
+		object?[] held = new object?[4];
 
 		foreach ( string word in words )
 		{{
 			int at = word[1] - '0';
 			held[at] = word[0] < 'a' ? Act( word[0], held[at] ) : {title}.Act( word[0], held[at] );
 		}}
+		Console.WriteLine();
 		Console.WriteLine( "done" );
 	}}
 '''
 STATIC, EMPTY = 'y', 'z'
 ACTS = {'c': {'m': ('memory', 1, 'memory'), 'c': ('memory', 1, 'memory'), 's': ('memory', 1, 'memory'),
               'o': ('{name}_open', 1, 'door'), 'g': ('{name}_room', 1, 'room'), STATIC: ('{name}_open', -1, None)},
-        'csharp': {'m': ('disposable', 1, 'disposable'), 's': ('disposable', 1, 'disposable'), 'e': ('event', 1, None),
-                   'u': ('event', -1, None)}}
-GIVES = {'c': {'memory': 'f', 'door': 'x', 'room': 'l'}, 'csharp': {'disposable': 'f'}}
+        'csharp': {**dict.fromkeys('mspt', ('disposable', 1, 'disposable')), **dict.fromkeys('kw', ('disposable', 0, None)),
+                   'e': ('event', 1, None), 'u': ('event', -1, None), 'o': ('Open{title}', 1, 'door'),
+                   'n': ('Open{title}', 0, None), STATIC: ('Open{title}', -1, None)}}
+GIVES = {'c': {'memory': 'f', 'door': 'x', 'room': 'l'}, 'csharp': {'disposable': 'f', 'door': 'x'}}
+GIVEN = {'c': {'door': '{name}_open', 'room': '{name}_room'}, 'csharp': {'door': 'Open{title}'}}
 KINDS = {'c': ('c', 'h'), 'cxx': ('cpp', 'hpp'), 'csharp': ('cs', None)}
-CASES, FORCED = 6, {'c': ('s', 'y', 'mf'), 'csharp': ('e', 'u')}
+CASES, FORCED = 6, {'c': ('s', 'y', 'mf'), 'csharp': ('e', 'u', 'o', 'ox', 'y', 'nkw', 'p', 't', 'pftf')}
 LINE = re.compile(r'^leaks: (\w+ (?:keeps|gives back|calls realloc) .+)$', re.M)
 
 
@@ -186,7 +244,7 @@ class Case:
     def give(self, at):
         kind = self.held[at]
         self.act(GIVES[self.kind][kind], at)
-        self.counts[{'door': '{name}_open', 'room': '{name}_room'}.get(kind, kind)] -= 1
+        self.counts[GIVEN[self.kind].get(kind, kind)] -= 1
         self.held[at] = None
 
     def step(self):
@@ -212,7 +270,7 @@ class Case:
 
     def forced(self, letters):
         for letter in letters:
-            self.give(0) if letter == GIVES[self.kind].get(self.held[0]) else self.take(letter)
+            self.give(0) if self.held[0] and letter == GIVES[self.kind][self.held[0]] else self.take(letter)
         return self
 
     def drawn(self):
@@ -227,7 +285,7 @@ class Case:
         return self
 
     def lines(self, name):
-        rows = [(self.name, count, kind.format(name=name)) for kind, count in self.counts.items() if count]
+        rows = [(self.name, count, kind.format(name=name, title=title_of(name))) for kind, count in self.counts.items() if count]
         return ['%s keeps %d %s' % (case, count, kind) if count > 0 else
                 '%s gives back %d %s that it did not take' % (case, -count, kind) for case, count, kind in rows]
 
@@ -238,14 +296,19 @@ def both(draw):
     return case
 
 
+def title_of(name):
+    return ''.join(part.title() for part in name.split('_'))
+
+
 def files_for(name, language):
     ending, header = KINDS[language]
-    title = ''.join(part.title() for part in name.split('_'))
-    words = {'name': name, 'upper': name.upper(), 'title': title, 'header': header}
+    words = {'name': name, 'upper': name.upper(), 'title': title_of(name), 'header': header}
     top, test = 'src/%s/' % name, 'tests/%s/' % name
     if language == 'csharp':
-        return {top + words['title'] + '.cs': SHARP.format(role='', main='', **words),
-                test + words['title'] + 'Main.cs': SHARP.format(role='Main', main=SHARP_MAIN.format(**words), **words)}
+        return {top + words['title'] + '.cs': SHARP.format(
+            role='', room=SHARP_ROOM.format(**words), main=SHARP_DOORS.format(**words), **words),
+                test + words['title'] + 'Main.cs': SHARP.format(
+                    role='Main', room='', main=SHARP_MAIN.format(**words), **words)}
     return {top + '%s.%s' % (name, header): HEADER.format(**words),
             top + '%s_doors.%s' % (name, ending): DOORS.format(**words),
             top + '%s.%s' % (name, ending): USES.format(**words) + ACT.format(
@@ -264,6 +327,7 @@ def project_of(draw, languages):
                           'sources': [path for path in mine if not path.endswith(('.h', '.hpp'))]})
         if language == 'csharp':
             del artifacts[-1]['include']
+            leaks['pairs']['Open' + title_of(name)] = 'Close' + title_of(name)
         else:
             leaks['pairs'][name + '_open'] = name + '_close'
             leaks['kinds'][name + '_room'] = {'takes': {name + '_enter': '*1'}, 'gives': {name + '_leave': '1'}}

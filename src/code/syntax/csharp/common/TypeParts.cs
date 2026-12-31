@@ -12,6 +12,9 @@
 	           for example the items of a list.
 	IsPlain    A structure that holds only numbers, also in the structures in
 	           it.
+	Start      The type is the first one that TryNext gives. The caller adds the
+	           next ones, and TryNext gives each type 1 time.
+	AddFields  The private fields of a structure of others are here too.
 
 ===============================================================================
 */
@@ -19,6 +22,7 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 
 namespace Syntax;
@@ -26,6 +30,7 @@ namespace Syntax;
 public sealed class TypeParts
 {
 	private readonly Stack<ITypeSymbol> _left = [];
+	private readonly HashSet<ITypeSymbol> _seen = [with( SymbolEqualityComparer.Default )];
 
 	public List<INamedTypeSymbol> Found { get; } = [];
 
@@ -59,6 +64,38 @@ public sealed class TypeParts
 		if ( type is not null )
 		{
 			_left.Push( type );
+		}
+	}
+
+	public void Start( ITypeSymbol type )
+	{
+		_left.Clear();
+		_seen.Clear();
+		Push( type );
+	}
+
+	public bool TryNext( [NotNullWhen( true )] out ITypeSymbol? type )
+	{
+		while ( _left.TryPop( out type ) )
+		{
+			if ( _seen.Add( type ) )
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public void AddItems( INamedTypeSymbol type )
+	{
+		PushAll( type.TypeArguments );
+	}
+
+	public void AddFields( ITypeSymbol type )
+	{
+		foreach ( ISymbol member in type.GetMembers() )
+		{
+			Push( member is IFieldSymbol { IsStatic: false } one ? one.Type : null );
 		}
 	}
 

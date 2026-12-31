@@ -18,9 +18,9 @@ plants = [
     ["data", "body", "object boxed = sum;\n\n\t\t_count += boxed.GetHashCode();"],
     ["data", "body", "IComparable other = sum;\n\n\t\t_count += other.CompareTo( 1 );"],
     ["data", "body", "_count += text.ToUpperInvariant().Length;"],
-    ["data", "\tpublic long Second;\n", "\tpublic long Second, A, B, C, D, E, F, G;\n", 25],
-    ["data", "\tpublic bool IsLive;\n", "\tpublic bool IsLive;\n\tpublic bool IsOld;\n", 25],
-    ["data", "\tpublic long Second;\n", "\tpublic int[] Second;\n", 25],
+    ["data", "\tpublic long Second;\n", "\tpublic long Second, A, B, C, D, E, F, G;\n", 27],
+    ["data", "\tpublic bool IsLive;\n", "\tpublic bool IsLive;\n\tpublic bool IsOld;\n", 27],
+    ["data", "\tpublic long Second;\n", "\tpublic int[] Second;\n", 27],
     ["D2", "\tpublic long Second;\n", "\tpublic string Second;\n"],
     ["D2", "\tpublic long Second;\n", "\tpublic long Second => First;\n"],
     ["D2", "\tpublic long Second;\n", "\tprivate long _second;\n"],
@@ -31,12 +31,44 @@ plants = [
     ["S1", "body", "goto End;\n\tEnd:\n\t\t_count++;"],
     ["S1", "body", "lock ( _text )\n\t\t{\n\t\t\t_count++;\n\t\t}"],
     ["S1", "public static class PlantRules", "#pragma warning disable CS0168\npublic static class PlantRules"],
-    ["D8", "\tprivate const int Most = 4;\n", "\tprivate const int Most = 4;\n@\tprivate static int s_held;\n"],
+    ["D8", "rules", "private static int s_held;"],
+    ["D8", "rules", "private static readonly int[] s_held = [1];"],
+    ["D8", "rules", "private static readonly List<int> s_held = [];"],
+    ["D8", "rules", "private static readonly Plant s_held = new();"],
+    ["D8", "rules", "private static readonly System.IO.MemoryStream s_held = new();"],
+    ["D8", "rules", "private static readonly Random s_held = new( 1 );"],
+    ["D8", "rules", "private static readonly System.Diagnostics.Stopwatch s_held = new();"],
+    ["D8", "rules", "private static readonly System.Runtime.CompilerServices.StrongBox<int> s_held = new();"],
+    ["D8", "rules", "private static readonly object s_held = new();"],
+    ["D8", "rules", "private static readonly IReadOnlyList<int> s_held = [1];"],
+    ["D8", "rules", "private static readonly ReadOnlyMemory<int> s_held = new( [1] );"],
+    ["D8", "rules", "private static readonly System.Collections.Immutable.ImmutableArray<int[]> s_held = [];"],
+    ["D8", "rules", "private static readonly (int, List<int>) s_held = (1, []);"],
+    ["D8", "rules", "private readonly record struct Holder( int[] Held );\n\n@\tprivate static readonly Holder s_held = new( [1] );"],
+    ["D8", "body", "AppContext.SetData( \"held\", 1 );"],
+    ["D8", "body", "AppContext.SetSwitch( \"held\", true );"],
+    ["D8", "body", "AppDomain.CurrentDomain.SetData( \"held\", 1 );"],
+    ["D8", "body", "Environment.SetEnvironmentVariable( \"HELD\", \"1\" );"],
+    ["S1", "rules", "private static event Action? Held;"],
+    ["D8", "rules", "private static int[] Held { get; } = [1];"],
+    ["D8", "public static class PlantRules", "internal static class Probe\n{\n@\tpublic static readonly List<Func<int, int>> Asked = [];\n}\n\npublic static class PlantRules"],
+    ["recursion", "rules", "public static int Count( this int one )\n\t{\n\t\treturn one > 0 ? (one - 1).Count() : 0;\n\t}"],
+    ["recursion", "rules", "extension( int one )\n\t{\n@\t\tpublic int Twice()\n\t\t{\n\t\t\treturn one > 0 ? (one - 1).Twice() : 0;\n\t\t}\n\t}"],
+    ["recursion", "rules", "extension( int one )\n\t{\n@\t\tpublic int Least()\n\t\t{\n\t\t\treturn one > 0 ? Least( one - 1 ) : 0;\n\t\t}\n\t}"],
+    ["S1", "rules", "[System.Diagnostics.CodeAnalysis.SuppressMessage( \"Performance\", \"CA1822\" )]\n\tpublic static int Same( int one )\n\t{\n\t\treturn one;\n\t}"],
+    ["S1", "rules", "[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage( \"Performance\", \"CA1822\" )]\n\tpublic static int Same( int one )\n\t{\n\t\treturn one;\n\t}"],
+    ["S1", "rules", "[System.CodeDom.Compiler.GeneratedCode( \"a program\", \"1\" )]\n\tpublic static int Same( int one )\n\t{\n\t\treturn one;\n\t}"],
+    ["D7", "body", "PlantRow row;\n\n@\t\trow = _rows[0];\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "PlantRow row = First;\n\n\t\t_count += (int)row.First;"],
+    ["D7", "rules", "public static long Change( PlantRow row )\n\t{\n@\t\trow.First += 1;\n\t\treturn row.First;\n\t}"],
+    ["D18", "body", "Debug.Assert( _items.Remove( sum ), \"it was there\" );"],
+    ["D18", "body", "int kept = 0;\n\n@\t\tDebug.Assert( int.TryParse( text, out kept ), \"it is a number\" );\n\t\t_count += kept;"],
+    ["D18", "rules", "public static int Print( int one )\n\t{\n\t\tint two = one;\n\n\t\ttwo++;\n\t\ttwo++;\n\t\ttwo++;\n\t\ttwo++;\n\t\ttwo++;\n\t\tDebug.Print( \"done\" );\n\t\treturn two;\n\t}"],
     ["AV2310", "body", "_count++; // why"],
     ["AV2400", "body", "_count  = 1;"],
     ["AV2400", "body", "\t_count = 1;"],
     ["AV2400", "body", "_count = _items.Count + _items.Count + _items.Count + _items.Count + _items.Count + _items.Count + _items.Count + _items.Count + _items.Count;"],
-    ["data 2", "\tPlant  It takes memory.\n", "\tRows   It takes memory.\n", 1],
+    ["data 2", "\tPlant       It takes memory.\n", "\tRows        It takes memory.\n", 1],
 ]
 
 [files]
@@ -50,13 +82,15 @@ plants = [
 
 	Plant is what the check reads.
 
-	Plant  It takes memory.
-	Grow   It takes memory.
+	Plant       It takes memory.
+	Grow        It takes memory.
+	PlantRules  It takes memory.
 
 ===============================================================================
 */
 
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
@@ -81,10 +115,31 @@ public enum PlantKind
 public static class PlantRules
 {
 	private const int Most = 4;
+	private static readonly FrozenSet<int> s_known = FrozenSet.Create( 1, 2 );
+	private static readonly System.Text.RegularExpressions.Regex s_form = new( "a" );
+	private static readonly System.Collections.Immutable.ImmutableArray<int> s_steps = [1, 2];
+	private static readonly KeyValuePair<string, TimeSpan> s_pause = new( "a", TimeSpan.Zero );
+	private static readonly (DateTime?, PlantKind) s_first = (DateTime.MinValue, PlantKind.Some);
+	private static readonly PlantId s_none = new( 0, 0 );
+	private static readonly PlantRow s_zero = new();
+
+	private static ReadOnlySpan<int> Steps => [1, 2];
 
 	public static int Half( int value )
 	{
 		return value / 2;
+	}
+
+	public static int CountDown( int left )
+	{
+		int rounds = 0;
+
+		while ( left > 0 )
+		{
+			left--;
+			rounds++;
+		}
+		return rounds;
 	}
 
 	public static void Step( Span<PlantRow> rows, long by )
@@ -104,6 +159,7 @@ public static class PlantRules
 			total += Half( given[at] );
 		}
 		Debug.Assert( total > -Most, "a total has a floor" );
+		Debug.Assert( s_known.Contains( Steps[0] ), "the first step is known" );
 		return total;
 	}
 }
@@ -118,6 +174,7 @@ public sealed class Plant
 	private int _count;
 
 	public Span<PlantRow> Rows => _rows.AsSpan( 0, _count );
+	public ref PlantRow First => ref _rows[0];
 
 	public int Read( ReadOnlySpan<int> given, string text )
 	{
@@ -154,5 +211,6 @@ sources = ["src/*/*.cs"]
 """
 
 [places]
+rules = ["\tprivate const int Most = 4;\n", "\tprivate const int Most = 4;\n\n@\t{}\n"]
 loop = ["\t\t\t_text.Append( given[at] );\n", "\t\t\t{}\n"]
 body = ["\t\t_count = sum + text.Length;\n", "\t\t{}\n"]

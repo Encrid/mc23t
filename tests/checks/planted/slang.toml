@@ -136,6 +136,8 @@ plants = [
     ["F6", "whole", "void run(void)\n{\n@    /* why */\n    step();\n}\n"],
     ["H6", "whole", "static const float A = 1.0;\n\n@__include base;\n"],
     ["C4", "whole", "struct box_t {\n@    void run(void)\n    {\n        this.run();\n    }\n}\n"],
+    ["C4", "whole", "struct box_t {\n@    float get_sum(box_t other)\n    {\n        return (other.get_sum(other));\n    }\n}\n"],
+    ["C4", "whole", "struct box_t {\n    box_t inner;\n\n@    void run(void)\n    {\n        go(this);\n    }\n}\n\nvoid go(box_t box)\n{\n    box.inner\n        .run();\n}\n"],
 ]
 
 [files]
@@ -270,6 +272,11 @@ extension box_t : IComparable {
 
 extension box_t : IDifferentiable {
     typealias Differential = box_t;
+}
+
+float get_ratio(int first, float second)
+{
+    return (box_t(second).get_ratio(first, stored->get_ratio(first, second)));
 }
 
 void set_total(inout int total, int limit)

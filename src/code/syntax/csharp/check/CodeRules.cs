@@ -5,7 +5,7 @@
 /*
 ===============================================================================
 
-	CodeRules checks S1, D7 and AV1562 in the code of the functions.
+	CodeRules checks S1 and AV1562 in the code of the functions.
 
 	IsListed  The name of the compiler for a construct, with no `Syntax` at its
 	          end.
@@ -28,11 +28,21 @@ public static class CodeRules
 		{
 			report.Add( "S1 the construct {name} is not in the list of the guide", node, node.GetType().Name );
 		}
+		if ( node is AttributeSyntax && IsOff( report.Model.GetSymbolInfo( node ).Symbol?.ContainingType ) )
+		{
+			report.Add( "S1 the attribute turns a rule off: repair the code", node );
+		}
 		if ( node is ParameterSyntax one )
 		{
 			CheckParameter( one, report );
 		}
-		CheckCopy( node, report );
+		RowRules.Read( node, report );
+	}
+
+	private static bool IsOff( INamedTypeSymbol? type )
+	{
+		return type?.Name is "SuppressMessageAttribute" or "UnconditionalSuppressMessageAttribute"
+			or "GeneratedCodeAttribute";
 	}
 
 	private static bool IsListed( string name, Request request )
@@ -54,20 +64,6 @@ public static class CodeRules
 		if ( node.Modifiers.Any( SyntaxKind.OutKeyword ) && !owner.StartsWith( "Try", StringComparison.Ordinal ) )
 		{
 			report.Add( "AV1562 out is only for a function whose name starts with Try", node );
-		}
-	}
-
-	private static void CheckCopy( SyntaxNode node, Report report )
-	{
-		if ( node is ForEachStatementSyntax { Type: not RefTypeSyntax } loop
-			&& DataRules.IsRow( report.Model.GetForEachStatementInfo( loop ).ElementType ) )
-		{
-			report.Add( "D7 the loop copies each row: write 'ref' or 'ref readonly'", node );
-		}
-		if ( node is VariableDeclaratorSyntax { Initializer.Value: ElementAccessExpressionSyntax value }
-			&& DataRules.IsRow( report.Model.GetTypeInfo( value ).Type ) )
-		{
-			report.Add( "D7 the variable is a copy of the row: write 'ref'", node );
 		}
 	}
 }

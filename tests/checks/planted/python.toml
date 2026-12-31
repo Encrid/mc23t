@@ -19,6 +19,8 @@ plants = [
     ["P5", "end", "@class plant_kind:\n    pass\n"],
     ["P5", "end", "@def plant_less(Count):\n    return Count\n"],
     ["P5", "end", "@plant_level = 3\n"],
+    ["P5", "end", "@plant_level: int = 3\n"],
+    ["P5", "end", "@plant_level: int\n"],
     ["P6", "body", "@    count += plant_unknown\n"],
     ["P6", "body", "@    subprocess = 1\n    count += subprocess\n"],
     ["P6", "end", "@def plant_run(words):\n    return words\n"],

@@ -12,6 +12,10 @@ CHECKED   The names of the rules that are on without a list.
 FILLED    A library sets each property that it fills from a file. So such a
           list has a setter, and the class shows it with the attribute of the
           library.
+OPTIONS   A name or a comment can say that a program made the file. The
+          analyzers then read nothing in it, so `generated_code` tells them to
+          read it.
+analyzed  A result that an attribute turned off is a fault too.
 found_at  An analyzer names a file in 3 ways.
 """
 import json
@@ -38,7 +42,7 @@ ANALYZERS = ('{analyzers}/analyzers/Microsoft.CodeAnalysis.NetAnalyzers.dll',
              '{analyzers}/codestyle/cs/Microsoft.CodeAnalysis.CSharp.CodeStyle.dll',
              '{guidelines}/analyzers/dotnet/cs/CSharpGuidelinesAnalyzer.dll')
 CHECKED = re.compile(r'(?:CA|CS|SYSLIB|AV)\d+')
-OPTIONS = ('is_global = true', 'global_level = 200')
+OPTIONS = ('is_global = true', 'global_level = 200', 'generated_code = false')
 FILLED = 'CA2227'
 NEWER = {
     'N1': (('IDE0041',), 'is null'),
@@ -88,7 +92,7 @@ def analyzed(config, values, group):
             die('the code does not compile, so no analyzer reads it:\n%s' % '\n'.join(
                 line for line in done.stdout.decode('utf-8', 'replace').splitlines() if ': warning ' not in line))
         said = json.loads((Path(name) / 'said.json').read_text(encoding='utf-8-sig'))
-    return [found_at(one, root) for one in said['runs'][0]['results'] if not one.get('suppressions')]
+    return [found_at(one, root) for one in said['runs'][0]['results']]
 
 
 def found_at(one, root):

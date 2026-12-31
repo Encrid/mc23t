@@ -7,6 +7,9 @@ The first line of the code keeps its number, so a message of the compiler names
 the correct line.
 
 WRAPS    The probe of a condition stands around it.
+HITS     A run can come to a label from the code before it. So the probe of a
+         label stands in a block that only a jump to the label enters. Then
+         `[[fallthrough]]` has no label behind it, and unsaid hides it.
 around   Texts that stand around a part of the code and measure nothing.
 inward   A macro can write a whole function. Each call of it is a function of
          its own, and __COUNTER__ tells them apart.
@@ -46,14 +49,16 @@ MAP = r'''#if !defined(__wasm__) && !defined(__cplusplus)
 #include "%(runtime)s/branches.h"
 [[gnu::constructor]] static void %(p)smap(void)
 {
-    _Atomic unsigned char *%(p)sall = c23_branches_keep((const unsigned char *)%(p)shits, %(start)du, %(bits)du);
+    _Atomic unsigned char *%(p)sall = c23_branches_keep_own(
+        (const unsigned char *)%(p)shits, %(start)du, %(bits)du);
 
     if (%(p)sall)
         %(p)sat = %(p)sall;
 }
 #endif
 '''
-WRAPS = {'condition': ('%(p)s((', '), %(n)d)')}
+WRAPS = {'condition': ('%(p)s((', '), %(n)d)'), 'unsaid': ('/* ', ' */')}
+HITS = {'case': ' %shit_(%d); }', 'past': ' if (0) { default: %shit_(%d); break; }'}
 COUNTER = '_Pragma("clang diagnostic ignored \\"-Wc2y-extensions\\"")'
 
 
@@ -85,9 +90,11 @@ def probed_text(text, path, edits, prefix, part, forms, around=(), layer=NO_LAYE
             pieces += wrapped(text, edit, prefix, number, forms)
             continue
         kind, at, shown = edit
-        at = text.index(b':', at) + 1 if kind == 'case' else at
         rows.append((kind, shown))
-        pieces.append(((at, 2, 0), ' %shit_(%d);' % (prefix, number)))
+        if kind == 'case':
+            at = text.index(b':', at) + 1
+            pieces.append(((shown, 3, 0), 'if (0) { '))
+        pieces.append(((at, 2, 0), HITS.get(kind, ' %shit_(%d);') % (prefix, number)))
     inward(text, rows, pieces, edits, prefix)
     pieces += [piece for edit in around for piece in wrapped(text, edit, prefix, 0, forms)]
     out, last = bytearray(), 0

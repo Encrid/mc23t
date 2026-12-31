@@ -9,9 +9,9 @@
 
 	Open        They write one after the other. It takes memory.
 	OpenShared  They write at the same time, each one its own bytes. A file that
-	            another program holds is tried again for 2 seconds. Then it tells
-	            the text that system.h tells for C, and the program ends with the
-	            error.
+	            another program holds is tried again for 2 seconds. Then the
+	            program ends with the error.
+	TellStop    The first words are those of system.h, so test knows the text.
 
 ===============================================================================
 */
@@ -60,20 +60,21 @@ public static class LockedFile
 			}
 			catch ( IOException )
 			{
-				TellStop( path );
+				TellStop( "open its results: ", path );
 				throw;
 			}
 			catch ( UnauthorizedAccessException )
 			{
-				TellStop( path );
+				TellStop( "open its results: ", path );
 				throw;
 			}
 		}
 	}
 
-	private static void TellStop( string path )
+	public static void TellStop( string text, string path )
 	{
-		Console.Error.Write( "c23 stopped this program, since it cannot open its results: " );
+		Console.Error.Write( "c23 stopped this program, since it cannot " );
+		Console.Error.Write( text );
 		Console.Error.WriteLine( path );
 	}
 }

@@ -29,7 +29,7 @@ from testing.failing_places import changes_calls, fail_checked, hold_checked, tr
 NEEDS = ('llvm', 'sanitize')
 PROCESS = ('status', 'signal', 'helper', 'command', 'state', 'script')
 TOP = 1 << 63
-EACH, BUILT = 'each target', ('{out}', '{case}')
+EACH, BUILT, REFUSE = 'each target', ('{out}', '{case}'), '+refuse'
 
 
 def claims_of(use):
@@ -143,11 +143,17 @@ def case_checked(case, path, config):
                 % (path, case['name']))
 
 
+def refuses(row):
+    return row.get('in', '').split()[:1] == [REFUSE]
+
+
 def case_needs_checked(case, path, calls, values, systems):
     where, root = '%s: the case %s' % (path, case['name']), Path(values['root'])
     for call in case.get('sweep', []):
         if calls.get(call.split(':')[0], '') == '':
             die('%s sweeps %s, and [fail.calls] gives no result for it' % (where, call))
+    if 'sweep' not in case and any(refuses(row) or refuses(row['false']) for row in case.get('rows', [])):
+        die('%s has a row with %s, and it states no sweep, so no call can fail' % (where, REFUSE))
     for use in (case, made_false(case)):
         fail_checked(use, where, calls, root)
         hold_checked(use, where, calls, root)

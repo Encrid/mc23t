@@ -40,7 +40,7 @@ SOURCES = SOURCE / 'syntax' / 'csharp'
 LIBRARIES = ('Microsoft.CodeAnalysis.dll', 'Microsoft.CodeAnalysis.CSharp.dll')
 KEPT = 32
 OURS = re.compile(r'Add\(\s*"((?:D|S|N|AV)\d+|recursion|data|results|adapter) ')
-NONE = 'Rules = []'
+NONE = 'Rules => []'
 
 
 def rules_added(config, values):
@@ -50,7 +50,7 @@ def rules_added(config, values):
         if OURS.search(path.read_text(encoding='utf-8')):
             die('%s: the name of a rule of the project is not D, S, N or AV with a number' % path.as_posix())
     text = (SOURCES / 'check' / 'Added.cs').read_text(encoding='utf-8')
-    return paths, text.replace(NONE, 'Rules = [%s]' % ', '.join(path.stem + '.Read' for path in paths))
+    return paths, text.replace(NONE, 'Rules => [%s]' % ', '.join(path.stem + '.Read' for path in paths))
 
 
 def program(config, values):

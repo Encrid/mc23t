@@ -13,6 +13,7 @@ FORMS   1 row for each kind of program. mixed is a program of C++ that calls
 Page    1 file. It keeps the line of each branch while it writes.
 Model   Runs a program for 1 number. Its spots are the sides that it reached.
 STEPS   What can stand in a function. A loop ends, since its limit is small.
+lines   A step that only 1 language has: its lines, and what they do.
 fixed   A condition that the build decides. The report names it, and does not
         count it.
 TOGETHER Runs a program of C#, and while that one ends, a program of C with 1
@@ -22,13 +23,17 @@ Program Its files, its artifacts and cases, and each side of each branch: the
 """
 import dataclasses
 
+from instrumenting import drawn_sharp
+
 NEAR, FAR = 'source', 'part'
 LIMIT = 4
 SAYS = {'function': {'true': 'no case calls this function'}, 'case': {'true': 'no case reaches this case'},
-        'condition': {'false': 'no case makes this condition false', 'true': 'no case makes this condition true'}}
+        'condition': {'false': 'no case makes this condition false', 'true': 'no case makes this condition true'},
+        'past': {'true': 'no case gives this switch a value that no label has'},
+        'value': {'null': 'no case gives null here', 'value': 'no case gives a value here'}}
 C_TOP = '#include "{name}_part.{header}"\n\n#include <stdio.h>\n#include <stdlib.h>\n'
 C_PART = ('#ifndef {upper}_PART\n#define {upper}_PART\n\n#include <stdint.h>\n\nconstexpr int32_t {upper}_LIMIT = %d;\n'
-          % LIMIT)
+          'enum {lower}_one_kind {{ {upper}_ONE, {upper}_TWO }};\n' % LIMIT)
 C_MAIN = '''
 int main([[maybe_unused]] int count, char **words)
 {{
@@ -67,7 +72,7 @@ int32_t {call}(int32_t a);
 
 #endif
 '''
-HALF_TOP = '#include "{name}_half.h"\n\nenum {{ {upper}_LIMIT = %d }};\n' % LIMIT
+HALF_TOP = '#include "{name}_half.h"\n\nenum {{ {upper}_LIMIT = %d }};\nenum {lower}_one_kind {{ {upper}_ONE, {upper}_TWO }};\n' % LIMIT
 HALF_MAIN = '#include "{name}_half.h"\n\n#include <stdio.h>\n#include <stdlib.h>\n' + C_MAIN + '\n'
 ARTIFACT = '''[[artifact]]
 name = "{name}"
@@ -126,14 +131,17 @@ FORMS = {
                   line='values {value}'),
     'mixed': Form({NEAR: '{name}_half.c'}, {NEAR: HALF_TOP}, {NEAR: 'int32_t {call}(int32_t a)'}, HALF_MAIN,
                   '"{{out}}/{name}{{exe}}", "{given}"', NATIVE['ends'])}
-DECIDES = ('c', 'cxx', 'mixed')
-STEPS = ('add', 'choose', 'if', 'if', 'if', 'loop', 'switch', 'fixed')
+DECIDES = FALLS = ('c', 'cxx', 'mixed')
+TURNS = 2
+STEPS = ('add', 'choose', 'if', 'if', 'if', 'loop', 'switch', 'fixed', 'entered', 'named')
 
 
 class Drawing:
     def __init__(self, draw, language):
-        self.draw, self.spots = draw, 0
-        self.steps = [one for one in STEPS if one != 'fixed' or language in DECIDES]
+        self.draw, self.spots, self.falls = draw, 0, language in FALLS
+        self.steps = [one for one in STEPS if one not in ('fixed', 'entered', 'named') or language in DECIDES]
+        self.own, self.outside = drawn_sharp.KINDS if language == 'csharp' else (), []
+        self.steps += ['lines'] if self.own else []
         count = 2 + draw.below(3)
         self.functions = [self.body(2) for _ in range(count)]
         self.functions[0] += self.forced(language)
@@ -143,7 +151,32 @@ class Drawing:
     def forced(self, language):
         always = [('choose', (self.spot(), 'a', 2, 2), 5, 1) for _ in range(4)]
         fixed = [('fixed', self.spot(), 1)] if language in DECIDES else []
-        return [*always, *fixed, ('switch', [(self.spot(), [('add', at)]) for at in range(1, 6)])]
+        own = [self.lines(one) for one in self.own]
+        if own:
+            self.outside, made = drawn_sharp.types(self.spot, self.leaf, test_of)
+            own.append(made)
+        if not self.falls:
+            return [*always, *own, ('switch', [self.labeled([at], 1, False) for at in (0, 1, 2, 3, None)], None)]
+        return [*always, *fixed, self.step('entered', 0), self.step('named', 0),
+                ('switch', [self.labeled([0, 1, 2], 1, True), self.labeled([None, 3], 2, True),
+                            self.labeled([4], 3, False)], None),
+                ('switch', [self.labeled([self.draw.below(5)], 4, False)], self.spot())]
+
+    def labeled(self, values, more, falls):
+        return [(self.spot(), value) for value in values], [('add', more)], falls
+
+    def groups(self):
+        values, found = self.draw.order(range(5))[:2 + self.draw.below(4)], []
+        if self.draw.below(4):
+            values.insert(self.draw.below(len(values) + 1), None)
+        while values:
+            count = 1 + self.draw.below(3)
+            found.append(([(self.spot(), one) for one in values[:count]], self.body(0), self.draw.happens()))
+            values = values[count:]
+        return 'switch', found, None if any(one is None for labels, *_ in found for _, one in labels) else self.spot()
+
+    def lines(self, make):
+        return 'lines', *make(self.spot, self.leaf, test_of)
 
     def spot(self):
         self.spots += 1
@@ -167,8 +200,16 @@ class Drawing:
             return 'loop', self.spot(), 2 + draw.below(3)
         if kind == 'fixed':
             return 'fixed', self.spot(), draw.below(2 * LIMIT)
+        if kind == 'lines':
+            return self.lines(draw.pick(self.own))
+        if kind in ('entered', 'named'):
+            return (kind, *[self.spot() for _ in range(4 if kind == 'entered' else 3)])
+        if kind == 'switch' and self.falls:
+            return self.groups()
         if kind == 'switch':
-            return 'switch', [(self.spot(), self.body(0)) for _ in range(2 + draw.below(3))]
+            count = 1 + draw.below(3)
+            return 'switch', [([(self.spot(), at if at < count else None)], self.body(0), False)
+                              for at in range(count + 1)], None
         leaves = [self.leaf() for _ in range(1 + draw.below(3))]
         other = self.body(depth - 1) if draw.happens() else []
         return 'if', draw.pick(('&&', '||')), leaves, self.body(depth - 1), other
@@ -203,15 +244,39 @@ class Model:
                 self.tested(given[0], False)
             elif kind == 'fixed':
                 total += LIMIT > given[1]
+            elif kind == 'lines':
+                total = given[1](self, a, total)
             elif kind == 'switch':
-                spot, steps_there = given[0][min(total % 5, len(given[0]) - 1)]
-                self.tested(spot, True)
-                total = self.ran(steps_there, a, total)
+                total = self.switched(*given, a, total)
+            elif kind == 'entered':
+                total += self.entered(given, a % 3)
+            elif kind == 'named':
+                self.tested(given[0], a % 2)
+                self.tested(given[1 + a % 2], True)
+                total += 1 + a % 2
             else:
                 join, leaves, first, second = given
                 every = (all if join == '&&' else any)(self.leaf(one, a, total) for one in leaves)
                 total = self.ran(first if every else second, a, total)
         return total
+
+
+    def switched(self, groups, past, a, total):
+        value, places = total % 5, {one: (at, spot) for at, (labels, *_) in enumerate(groups) for spot, one in labels}
+        at, spot = places.get(value, places.get(None, (len(groups), past)))
+        self.tested(spot, True)
+        for _, steps, falls in groups[at:]:
+            total = self.ran(steps, a, total)
+            if not falls:
+                break
+        return total
+
+    def entered(self, given, value):
+        loop, first, second, past = given
+        self.tested((first, second, past)[value], True)
+        for turn in range(TURNS if value < 2 else 0):
+            self.tested(loop, turn < TURNS - 1)
+        return (3 * TURNS, 3 * TURNS - 1, 0)[value]
 
 
 class Page:
@@ -237,17 +302,51 @@ class Page:
                 self.say(level, 'if (%s > %d)' % (limit, given[1]))
                 self.decided.append(len(self.lines))
                 self.say(level + 1, 'total += 1;')
+            elif kind == 'lines':
+                self.rows(level, given[0])
             elif kind == 'switch':
-                self.switch(level, given[0], call, limit)
+                self.switch(level, given, call, limit)
+            elif kind == 'entered':
+                self.entered(level, *given)
+            elif kind == 'named':
+                self.named(level, *given, limit.replace('LIMIT', 'ONE'), limit.replace('LIMIT', 'TWO'))
             else:
                 self.condition(level, given, call, limit)
 
-    def switch(self, level, cases, call, limit):
-        self.say(level, 'switch (total % 5) {')
-        for at, (spot, steps) in enumerate(cases):
-            last = at == len(cases) - 1
-            self.say(level + 1, 'default:' if last else 'case %d:' % at, ('case', spot))
+    def rows(self, level, rows):
+        for text, *spots in rows:
+            self.say(level, text, *spots)
+
+    def switch(self, level, given, call, limit):
+        self.say(level, 'switch (total % 5) {', *([('past', given[1])] if given[1] else []))
+        for at, (labels, steps, falls) in enumerate(given[0], 1):
+            for spot, value in labels:
+                self.say(level + 1, 'default:' if value is None else 'case %d:' % value, ('case', spot))
             self.steps(level + 2, steps, call, limit)
+            self.say(level + 2, '[[fallthrough]];' if falls and at < len(given[0]) else 'break;')
+        self.say(level, '}')
+
+    def entered(self, level, loop, first, second, past):
+        self.say(level, 'int left%d = %d;' % (loop, TURNS))
+        self.say(level, 'switch (a % 3) {', ('past', past))
+        self.say(level + 1, 'case 0:', ('case', first))
+        self.say(level + 2, 'do {')
+        self.say(level + 3, 'total += 1;')
+        self.say(level + 3, '[[fallthrough]];')
+        self.say(level + 2, 'case 1:', ('case', second))
+        self.say(level + 3, 'total += 2;')
+        self.say(level + 3, 'left%d--;' % loop)
+        self.say(level + 2, '} while (left%d > 0);' % loop, ('condition', loop))
+        self.say(level, '}')
+
+    def named(self, level, asked, first, second, one, two):
+        self.say(level, 'enum %s_kind kind%d = %s;' % (one.lower(), asked, one))
+        self.say(level, 'if (a % 2)', ('condition', asked))
+        self.say(level + 1, 'kind%d = %s;' % (asked, two))
+        self.say(level, 'switch (kind%d) {' % asked)
+        for spot, name, more in ((first, one, 1), (second, two, 2)):
+            self.say(level + 1, 'case %s:' % name, ('case', spot))
+            self.say(level + 2, 'total += %d;' % more)
             self.say(level + 2, 'break;')
         self.say(level, '}')
 
@@ -283,6 +382,7 @@ def pages_of(drawing, form, words, folder):
     pages = {}
     for side, ending in form.files.items():
         page = pages[side] = Page(folder + ending.format(**words), form.top[side].format(call=call(0), **words))
+        page.rows(0, drawing.outside if side == NEAR else [])
         for number in reversed(range(len(drawing.functions))):
             if (side == NEAR) == (number < drawing.split):
                 page.say(0, '\n' + form.head[side].format(call=call(number), number=number, **words))
@@ -326,7 +426,7 @@ def artifacts_of(language, folder, words, pages):
 
 def drawn_program(draw, language):
     form, name, drawing = FORMS[language], draw.word(), Drawing(draw, language)
-    words = {'name': name, 'title': ''.join(part.title() for part in name.split('_')), 'upper': name.upper(),
+    words = {'name': name, 'title': ''.join(part.title() for part in name.split('_')), 'upper': name.upper(), 'lower': name.lower(),
              'header': form.files.get(FAR, '').rpartition('.')[2], 'end': draw.pick(form.ends)}
     folder = 'src/%s/' % name
     pages, words['call'] = pages_of(drawing, form, words, folder)

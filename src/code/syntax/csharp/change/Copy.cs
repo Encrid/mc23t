@@ -7,9 +7,11 @@
 
 	Copy writes the changed copy of a file, and the rows of what it changed.
 
-	GetKind     What a test counts at a place. A constant has no branch, since the
-	            compiler takes 1 way.
-	IsMeasured  The place is in the body of a function.
+	GetKind     What a test counts at a place.
+	IsValue     The code asks if the value is null. For `??=` the value on the
+	            right stands for the question, since the one on the left has to
+	            stay a place.
+	IsConstant  The compiler takes 1 way there, so the place has no branch.
 
 ===============================================================================
 */
@@ -51,7 +53,7 @@ public static class Copy
 
 			if ( kind.Length > 0 )
 			{
-				LinePosition at = root.SyntaxTree.GetLineSpan( one.Span ).StartLinePosition;
+				LinePosition at = root.SyntaxTree.GetLineSpan( Values.GetAsked( one ).Span ).StartLinePosition;
 
 				draft.Numbers[one] = 2 * draft.Numbers.Count;
 				report.Answer.Rows.Add( new Row( report.Path, kind, at.Line + 1 ) { Col = at.Character + 1 } );
@@ -62,11 +64,15 @@ public static class Copy
 
 	private static string GetKind( SyntaxNode node )
 	{
-		if ( Places.GetBody( node ) is not null )
+		if ( Places.GetBody( node ) is not null || node is AnonymousFunctionExpressionSyntax )
 		{
 			return "function";
 		}
-		if ( !(Places.IsCondition( node ) || IsCase( node ) || IsValue( node )) || !IsMeasured( node ) )
+		if ( node is SwitchStatementSyntax ways && !Switches.IsWhole( ways ) )
+		{
+			return "past";
+		}
+		if ( !(Places.IsCondition( node ) || IsCase( node ) || IsValue( node )) || IsConstant( node ) )
 		{
 			return "";
 		}
@@ -83,23 +89,24 @@ public static class Copy
 		return node.Parent switch
 		{
 			BinaryExpressionSyntax one => one.IsKind( SyntaxKind.CoalesceExpression ) && one.Left == node,
-			ConditionalAccessExpressionSyntax one => one.Expression == node && !Calls.IsBound( one.Expression ),
+			ConditionalAccessExpressionSyntax one => one.Expression == node,
+			AssignmentExpressionSyntax one => one.IsKind( SyntaxKind.CoalesceAssignmentExpression )
+				&& one.Right == node,
 			_ => false,
 		};
 	}
 
-	private static bool IsMeasured( SyntaxNode node )
+	private static bool IsConstant( SyntaxNode node )
 	{
-		bool isInside = false;
-
-		for ( SyntaxNode? one = node; one is not null; one = one.Parent )
+		for ( SyntaxNode? one = IsCase( node ) ? node.Parent : node; one is not null; one = one.Parent )
 		{
-			if ( one is LocalDeclarationStatementSyntax { IsConst: true } )
+			if ( one is AttributeSyntax or ParameterSyntax or EnumMemberDeclarationSyntax or CaseSwitchLabelSyntax
+				or PatternSyntax or LocalDeclarationStatementSyntax { IsConst: true }
+				|| (one is FieldDeclarationSyntax field && field.Modifiers.Any( SyntaxKind.ConstKeyword )) )
 			{
-				return false;
+				return true;
 			}
-			isInside |= Places.IsFunction( one ) && Places.GetBody( one )?.Span.Contains( node.Span ) == true;
 		}
-		return isInside;
+		return false;
 	}
 }

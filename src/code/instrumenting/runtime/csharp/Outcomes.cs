@@ -11,8 +11,7 @@
 
 	Outcomes  It takes memory.
 	KeepHits  A file that is open for 1 program alone would stop the others.
-	Join      The file can be longer than the bytes of 1 library, and it can be
-	          shorter.
+	          A file with no place for each branch ends the program.
 
 ===============================================================================
 */
@@ -51,7 +50,12 @@ public sealed class Outcomes
 
 		while ( _watched.TryTake( out byte[]? hits ) )
 		{
-			Join( file, hits.AsSpan( 0, (int)long.Min( size, hits.Length ) ) );
+			if ( hits.Length > size )
+			{
+				LockedFile.TellStop( "find the places of its branches in: ", _path );
+				throw new InvalidDataException( _path );
+			}
+			Join( file, hits );
 		}
 	}
 

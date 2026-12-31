@@ -227,7 +227,7 @@ rows = [
 
 - Before an answer, the program writes `row <n>:`, with the number of the line from 1. After it, `row <n> done`. Then it flushes its output.
 - `src/code/testing/runtime/c/rows.h` does that for a program in C that takes arguments.
-- In C#, an object `Rows` of the namespace `Toolchain` does the same. The program has the loop: `while ( rows.Read() )`. `rows[0]` is the first word as a range of letters, and `rows.Status` is the answer.
+- In C#, an object `Rows` of the namespace `Toolchain` does the same. The program makes it with `using Rows rows = new();` and has the loop: `while ( rows.Read() )`. `rows[0]` is the first word as a range of letters, and `rows.Status` is the answer.
 - The program ends when its input ends. An answer with no end line is no answer, so a crash cannot look like a good row.
 - `false` of a row has the wrong input and the claim that it breaks. It can be a list of them, and each one must fail.
 - A claim with an empty list claims nothing, so `check` refuses it.
@@ -412,6 +412,10 @@ The waiting call cannot hold a lock that the other thread needs. Else both wait 
 `test --branches` and `test --leaks` run each case 1 time on a changed copy of the code. Both judge the claims, and fail if one is false.
 
 For a branch that no case reaches, find the input that reaches it, and make a generator draw it. If no input can, remove the branch.
+
+A label of a `switch` counts only if its value leads to it, and not if the code before it goes on into it.
+In C and C++, a `switch` with no `default` has 1 more branch: a value that no label has. For an enumeration the compiler asks for each name instead.
+
 A condition inside of a macro cannot be measured, so write it outside of the macro. A header needs a source or a test that includes it.
 In C++, a run stops at a part that it cannot measure, and names its line. Examples are `if consteval` and a loop over a class.
 

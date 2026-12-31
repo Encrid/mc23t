@@ -5,19 +5,22 @@
 /*
 ===============================================================================
 
-	Resources puts a count beside each thing that must be given back.
+	Resources puts a count beside each object that needs `Dispose`.
 
-	IsTaking   An object that needs `Dispose`: the code makes it, or a function of
-	           [leaks] gives it.
-	IsGiving   The object is about to be disposed.
-	SayHead    An object that is made with `new()` has no type for the compiler to
-	           find, so the copy names it.
-	GetStep    The functions of [leaks] pairs, and the functions of an event.
+	IsTaking    The code makes the object, or a function gives a new one. That is a
+	            function of .NET, or one of [leaks] disposables. A function that
+	            gives a type parameter gives what it got, so it makes nothing.
+	IsGiving    The object is about to be disposed.
+	IsNeedless  A task has `Dispose`, and .NET says that nobody has to call it.
+	SayCall     The name says how the probe knows the object again.
+	IsPlace     `Dispose` can change a structure. So it needs the variable itself,
+	            and a call around it would give a copy. The line counts it then.
+	SayHead     An object that is made with `new()` has no type for the compiler to
+	            find, so the copy names it.
 
 ===============================================================================
 */
 
-using System.Collections.Generic;
 using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -27,20 +30,45 @@ namespace Syntax;
 
 public static class Resources
 {
-	private const string Probe = "global::Toolchain.Probe.";
+	private const string Kind = "disposable";
 
 	private static ITypeSymbol? GetType( ExpressionSyntax node, Draft draft )
 	{
-		return draft.Request.Kinds.Count == 0 || Calls.IsBound( node )
-			? null : draft.Model.GetTypeInfo( node ).Type;
+		return draft.Request.Kinds.Count == 0 ? null : draft.Model.GetTypeInfo( node ).Type;
+	}
+
+	private static bool IsSystem( INamespaceSymbol? space )
+	{
+		return space is { Name: "System", ContainingNamespace.IsGlobalNamespace: true };
+	}
+
+	private static bool IsTasks( INamespaceSymbol space )
+	{
+		return space is { Name: "Tasks", ContainingNamespace: { Name: "Threading" } outer }
+			&& IsSystem( outer.ContainingNamespace );
 	}
 
 	private static bool IsDisposable( ITypeSymbol type )
 	{
+		if ( type is INamedTypeSymbol { ConstructedFrom.SpecialType: SpecialType.System_Nullable_T } held )
+		{
+			type = held.TypeArguments[0];
+		}
 		foreach ( INamedTypeSymbol one in type.AllInterfaces )
 		{
-			if ( one.Name is "IDisposable" or "IAsyncDisposable" && one.ContainingNamespace.Name == "System"
-				&& one.ContainingNamespace.ContainingNamespace.IsGlobalNamespace )
+			if ( IsDisposing( one ) )
+			{
+				return !IsNeedless( type );
+			}
+		}
+		return (type is INamedTypeSymbol self && IsDisposing( self )) || (type.IsRefLikeType && HasDispose( type ));
+	}
+
+	private static bool HasDispose( ITypeSymbol type )
+	{
+		foreach ( ISymbol one in type.GetMembers( "Dispose" ) )
+		{
+			if ( one is IMethodSymbol { Parameters.IsEmpty: true } )
 			{
 				return true;
 			}
@@ -48,53 +76,167 @@ public static class Resources
 		return false;
 	}
 
+	private static bool IsDisposing( INamedTypeSymbol type )
+	{
+		return type.Name is "IDisposable" or "IAsyncDisposable" && IsSystem( type.ContainingNamespace )
+			&& !Places.IsOurs( type );
+	}
+
+	private static bool IsNeedless( ITypeSymbol type )
+	{
+		return type is INamedTypeSymbol { Name: "Task" } && IsTasks( type.ContainingNamespace )
+			&& !Places.IsOurs( type );
+	}
+
 	private static bool IsTaking( ExpressionSyntax node, Draft draft )
+	{
+		return IsMaking( node, draft ) && GetType( node, draft ) is ITypeSymbol type && IsDisposable( type );
+	}
+
+	private static bool IsMaking( ExpressionSyntax node, Draft draft )
 	{
 		return node switch
 		{
-			BaseObjectCreationExpressionSyntax => GetType( node, draft ) is { IsReferenceType: true } type
-				&& IsDisposable( type ),
-			InvocationExpressionSyntax => draft.Request.Disposables.Contains( Calls.GetName( node ) )
-				&& GetType( node, draft ) is not null,
+			BaseObjectCreationExpressionSyntax => true,
+			AwaitExpressionSyntax { Expression: InvocationExpressionSyntax call } => IsNew( call, draft ),
+			AwaitExpressionSyntax => true,
+			InvocationExpressionSyntax => IsNew( node, draft ),
 			_ => false,
 		};
 	}
 
-	private static bool IsGiving( ExpressionSyntax node, Draft draft )
+	private static bool IsNew( ExpressionSyntax node, Draft draft )
 	{
-		return IsGiven( node ) && GetType( node, draft ) is { IsReferenceType: true };
+		if ( draft.Request.Kinds.Count == 0 || draft.Model.GetSymbolInfo( node ).Symbol is not IMethodSymbol made )
+		{
+			return false;
+		}
+		return draft.Request.Disposables.Contains( made.Name )
+			|| (!Places.IsOurs( made ) && !Outside.Has( made, draft.Request )
+				&& !IsOpen( made.OriginalDefinition.ReturnType ));
 	}
 
-	private static void SayHead( ExpressionSyntax node, string call, Draft draft )
+	private static bool IsOpen( ITypeSymbol type )
 	{
-		Debug.Assert( call is "Take" or "Give", call );
-		draft.SayAt( node.SpanStart, Probe );
-		draft.Say( call );
-		if ( call == "Take" && node is ImplicitObjectCreationExpressionSyntax )
+		return type is ITypeParameterSymbol
+			|| (type is INamedTypeSymbol { Name: "Task" or "ValueTask", TypeArguments: [ITypeParameterSymbol] } one
+				&& IsTasks( one.ContainingNamespace ));
+	}
+
+	private static bool IsGiving( ExpressionSyntax node, Draft draft )
+	{
+		return IsGiven( node ) && GetType( node, draft ) is ITypeSymbol type
+			&& (type is ITypeParameterSymbol || IsDisposable( type ))
+			&& draft.Model.GetSymbolInfo( node ).Symbol is not ITypeSymbol;
+	}
+
+	private static void SayCall( ExpressionSyntax node, string wanted, Draft draft )
+	{
+		draft.Say( wanted );
+		if ( wanted == "Take" && node is BaseObjectCreationExpressionSyntax )
+		{
+			draft.Say( "New" );
+		}
+		if ( GetType( node, draft )!.IsRefLikeType )
+		{
+			draft.Say( "Scope" );
+		}
+	}
+
+	private static bool IsPlace( ExpressionSyntax node, Draft draft )
+	{
+		return IsReceiver( node ) && !Calls.IsBound( node )
+			&& GetType( node, draft ) is { IsReferenceType: false } && Variables.Has( node, draft );
+	}
+
+	private static void SayArguments( Draft draft )
+	{
+		Debug.Assert( draft.Request.Kinds.Contains( Kind ), Kind );
+		draft.Say( "( \"" );
+		draft.Say( draft.Path );
+		draft.Say( "\", " );
+		draft.Say( draft.Request.Kinds.IndexOf( Kind ) );
+	}
+
+	private static void SayHead( ExpressionSyntax node, string wanted, Draft draft )
+	{
+		if ( Calls.IsBound( node ) )
+		{
+			return;
+		}
+		Debug.Assert( wanted is "Take" or "Give", wanted );
+		draft.SayAt( node.SpanStart, Hits.Probe );
+		SayCall( node, wanted, draft );
+		if ( wanted == "Take" && node is ImplicitObjectCreationExpressionSyntax )
 		{
 			draft.Say( "<" );
 			TypeNames.Say( GetType( node, draft )!, draft );
 			draft.Say( ">" );
 		}
-		draft.Say( "( " );
-		SayPlace( "disposable", draft );
+		SayArguments( draft );
 		draft.Say( ", " );
 	}
 
-	private static void SayPlace( string kind, Draft draft )
+	private static void SayEnd( ExpressionSyntax node, string wanted, Draft draft )
 	{
-		Debug.Assert( draft.Request.Kinds.Contains( kind ), kind );
-		draft.Say( "\"" );
-		draft.Say( draft.Path );
-		draft.Say( "\", " );
-		draft.Say( draft.Request.Kinds.IndexOf( kind ) );
+		draft.CopyTo( node.Span.End );
+		if ( Calls.IsBound( node ) )
+		{
+			draft.Say( "." );
+			SayCall( node, wanted, draft );
+			draft.Say( "InChain" );
+			SayArguments( draft );
+		}
+		draft.Say( " )" );
+	}
+
+	private static ExpressionSyntax? FindPlace( ExpressionStatementSyntax node, Draft draft )
+	{
+		ExpressionSyntax call = node.Expression is AwaitExpressionSyntax one ? one.Expression : node.Expression;
+
+		return call is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Expression: var place } }
+			&& IsPlace( place, draft ) && IsGiving( place, draft ) ? place : null;
+	}
+
+	public static void OpenLine( ExpressionStatementSyntax node, Draft draft )
+	{
+		if ( FindPlace( node, draft ) is ExpressionSyntax place )
+		{
+			draft.SayAt( node.SpanStart, "{ " + Hits.Probe + "Give" );
+			SayArguments( draft );
+			draft.Say( ", typeof( " );
+			TypeNames.Say( GetType( place, draft )!, draft );
+			draft.Say( " ) ); " );
+		}
+	}
+
+	public static void CloseLine( ExpressionStatementSyntax node, Draft draft )
+	{
+		if ( FindPlace( node, draft ) is not null )
+		{
+			draft.SayAt( node.Span.End, " }" );
+		}
+	}
+
+	private static void OpenGiving( ExpressionSyntax node, Draft draft )
+	{
+		if ( !IsPlace( node, draft ) )
+		{
+			SayHead( node, "Give", draft );
+		}
+		else if ( node.FirstAncestorOrSelf<ExpressionStatementSyntax>() is not ExpressionStatementSyntax line
+			|| FindPlace( line, draft ) != node )
+		{
+			draft.CopyTo( node.SpanStart );
+			draft.Refuse( "copy the call of '{name}' on a structure is no line of its own", "Dispose" );
+		}
 	}
 
 	public static void Open( ExpressionSyntax node, Draft draft )
 	{
 		if ( IsGiving( node, draft ) )
 		{
-			SayHead( node, "Give", draft );
+			OpenGiving( node, draft );
 		}
 		if ( IsTaking( node, draft ) )
 		{
@@ -106,71 +248,25 @@ public static class Resources
 	{
 		if ( IsTaking( node, draft ) )
 		{
-			draft.SayAt( node.Span.End, " )" );
+			SayEnd( node, "Take", draft );
 		}
-		if ( IsGiving( node, draft ) )
+		if ( IsGiving( node, draft ) && !IsPlace( node, draft ) )
 		{
-			draft.SayAt( node.Span.End, " )" );
+			SayEnd( node, "Give", draft );
 		}
 	}
 
-	private static (string Kind, int Step) GetStep( ExpressionStatementSyntax node, Draft draft )
+	private static bool IsReceiver( ExpressionSyntax node )
 	{
-		if ( draft.Request.Kinds.Count == 0 )
-		{
-			return ("", 0);
-		}
-		if ( node.Expression is AssignmentExpressionSyntax one
-			&& draft.Model.GetSymbolInfo( one.Left ).Symbol is IEventSymbol )
-		{
-			return ("event", one.IsKind( SyntaxKind.AddAssignmentExpression ) ? 1 : -1);
-		}
-		return GetPair( Calls.GetName( node.Expression ), draft );
-	}
-
-	private static (string Kind, int Step) GetPair( string name, Draft draft )
-	{
-		foreach ( KeyValuePair<string, string> pair in draft.Request.Pairs )
-		{
-			if ( pair.Key == name || pair.Value == name )
-			{
-				return (pair.Key, pair.Key == name ? 1 : -1);
-			}
-		}
-		return ("", 0);
-	}
-
-	public static void OpenLine( ExpressionStatementSyntax node, Draft draft )
-	{
-		if ( GetStep( node, draft ).Step != 0 )
-		{
-			draft.SayAt( node.SpanStart, "{ " );
-		}
-	}
-
-	public static void CloseLine( ExpressionStatementSyntax node, Draft draft )
-	{
-		(string kind, int step) = GetStep( node, draft );
-
-		if ( step == 0 )
-		{
-			return;
-		}
-		Debug.Assert( step is 1 or -1, kind );
-		draft.SayAt( node.Span.End, " " + Probe + "Count( " );
-		SayPlace( kind, draft );
-		draft.Say( ", " );
-		draft.Say( step );
-		draft.Say( " ); }" );
+		return node.Parent is MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax } one
+			&& one.Expression == node && IsDispose( one.Name )
+			&& node is not (BaseExpressionSyntax or ThisExpressionSyntax);
 	}
 
 	private static bool IsGiven( ExpressionSyntax node )
 	{
-		return node.Parent switch
+		return IsReceiver( node ) || node.Parent switch
 		{
-			MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax } one => one.Expression == node
-				&& IsDispose( one.Name )
-				&& node is not (BaseExpressionSyntax or ThisExpressionSyntax),
 			ConditionalAccessExpressionSyntax { WhenNotNull: InvocationExpressionSyntax call } one
 				=> one.Expression == node && call.Expression is MemberBindingExpressionSyntax inner
 				&& IsDispose( inner.Name ),

@@ -31,8 +31,9 @@ ENDS    A check that stops says nothing of the rows that it did not reach, and
         the other checks of its table hide that. So each one must end first.
 rows_of A fault of a tool breaks 1 claim. So a run with that fault needs only the
         rows of this claim and the good copy.
-MARK    Starts the line where the check must show the fault. With no mark, it is
-        the first line that differs. A row about a whole file states its line.
+MARK    Starts the line where the check must show the fault. The last one counts,
+        since a place can have one too. With no mark, it is the first line that
+        differs. A row about a whole file states its line.
 """
 import dataclasses
 import re
@@ -164,7 +165,7 @@ def planted(table, row):
     marks = [new.count('\n', 0, mark.start()) + 1 for mark in MARK.finditer(new)]
     new = MARK.sub('', new)
     same = next((at for at, pair in enumerate(zip(good.splitlines(), new.splitlines()), 1) if pair[0] != pair[1]), 0)
-    return name, new, (line or marks or [same])[0]
+    return name, new, (line or marks[-1:] or [same])[0]
 
 
 def changed(table, row):

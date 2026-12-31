@@ -7,10 +7,15 @@
 
 	Assertions checks D18: a long function checks what it gets.
 
+	Assertions      It takes memory, 1 time.
+	Changing        The first words of a function that changes its object.
+	IsChangingCall  An argument with `ref` or `out` changes too.
+
 ===============================================================================
 */
 
 using System;
+using System.Collections.Frozen;
 using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -20,6 +25,9 @@ namespace Syntax;
 
 public static class Assertions
 {
+	private static readonly FrozenSet<string> Changing = FrozenSet.Create( "Add", "Append", "Clear", "Dequeue",
+		"Enqueue", "Insert", "Move", "Pop", "Push", "Remove", "Replace", "Reset", "Set", "Sort", "Write" );
+
 	public static void Read( SyntaxNode function, SyntaxNode body, Report report )
 	{
 		Walk parts = report.Job.Parts;
@@ -31,7 +39,7 @@ public static class Assertions
 		{
 			statements += one is StatementSyntax and not BlockSyntax ? 1 : 0;
 			assertions += IsAssertion( one ) ? 1 : 0;
-			if ( IsChange( one ) && IsAsserted( one, body ) )
+			if ( (Changes.IsChange( one ) || IsChangingCall( one, report )) && IsAsserted( one, body ) )
 			{
 				report.Add( "D18 an assertion that changes a value", one );
 			}
@@ -45,9 +53,36 @@ public static class Assertions
 
 	private static bool IsAssertion( SyntaxNode node )
 	{
-		return node is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax call }
-			&& Calls.GetName( call.Expression ) is "Assert" or "Debug"
-			&& !call.Name.Identifier.Text.StartsWith( "Write", StringComparison.Ordinal );
+		return node is InvocationExpressionSyntax call
+			&& (Calls.GetName( call ).StartsWith( "Assert", StringComparison.Ordinal )
+				|| (call.Expression is MemberAccessExpressionSyntax one
+					&& Calls.GetName( one.Expression ) == "Assert"));
+	}
+
+	private static bool IsChangingCall( SyntaxNode node, Report report )
+	{
+		if ( node is ArgumentSyntax { RefKindKeyword.RawKind: not 0 } given )
+		{
+			return !given.RefKindKeyword.IsKind( SyntaxKind.InKeyword )
+				&& given.Expression is not DeclarationExpressionSyntax
+				&& given.Expression is not IdentifierNameSyntax { Identifier.Text: "_" };
+		}
+		return node is InvocationExpressionSyntax call
+			&& Changing.GetAlternateLookup<ReadOnlySpan<char>>().Contains( GetVerb( Calls.GetName( call ) ) )
+			&& report.Model.GetSymbolInfo( call ).Symbol is IMethodSymbol { IsStatic: false } one
+			&& Changes.CanClear( one.ContainingType );
+	}
+
+	private static ReadOnlySpan<char> GetVerb( string name )
+	{
+		int start = name.StartsWith( "Try", StringComparison.Ordinal ) ? "Try".Length : 0;
+		int end = start + 1;
+
+		while ( end < name.Length && char.IsLower( name[end] ) )
+		{
+			end++;
+		}
+		return name.Length > start ? name.AsSpan( start, end - start ) : [];
 	}
 
 	private static bool IsAsserted( SyntaxNode node, SyntaxNode body )
@@ -60,12 +95,5 @@ public static class Assertions
 			}
 		}
 		return false;
-	}
-
-	public static bool IsChange( SyntaxNode node )
-	{
-		return node is AssignmentExpressionSyntax || node.IsKind( SyntaxKind.PreIncrementExpression )
-			|| node.IsKind( SyntaxKind.PostIncrementExpression ) || node.IsKind( SyntaxKind.PreDecrementExpression )
-			|| node.IsKind( SyntaxKind.PostDecrementExpression );
 	}
 }

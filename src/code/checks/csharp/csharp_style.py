@@ -7,6 +7,7 @@ our own program finds. csharp_analyzers finds the others.
 AT          A fault of dotnet format.
 owners      SAID stands beside each function that takes memory, and beside no
             other. The name of a class is its constructor and its start values.
+own_faults  The counting code of the tools has static counts: D8 states it.
 form_faults dotnet format reads its settings only from a file above the code.
             So it reads a copy of the code, beside such a file.
 """
@@ -24,12 +25,13 @@ from core.headers import rows_with
 from core.own_writes import copied_file, text_written
 from core.report import die, report
 from fetching.csharp.tool_values import dotnet_env
+from instrumenting.counting_code import is_counting
 from syntax.csharp.csharp_program import ask_csharp, fault_row
 
 READS = ((CODE, TEST), ('csharp',))
 FORM = SOURCE / 'syntax' / 'csharp' / 'form.globalconfig'
 AT = re.compile(r'^(?P<path>.+?)\((?P<line>\d+),\d+\): error \w+: (?P<what>.+?)(?: \[.*\])?$')
-SAID = 'It takes memory'
+SAID, STATE = 'It takes memory', 'D8'
 ADDRESS = re.compile(r'\s*https?://\S+')
 
 
@@ -45,8 +47,10 @@ def owners(root, answers, paths):
 
 
 def own_faults(root, answers, paths):
-    return sorted({fault_row(fault) for answer in answers for fault in answer['faults']
-                   if not fault['path'].startswith('tests/')}) + owners(root, answers, paths)
+    rows = {fault_row(fault) for answer in answers for fault in answer['faults']
+            if not fault['path'].startswith('tests/')}
+    rows = [row for row in rows if row[2] != STATE or not is_counting(root, row[0])]
+    return sorted(rows) + owners(root, answers, paths)
 
 
 def form_text():

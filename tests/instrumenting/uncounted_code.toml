@@ -218,3 +218,43 @@ int odd(int a)
     return (a > 1 ? 1 : 2);
 }
 '''
+
+[[odd]]
+language = "c"
+command = "--branches"
+file = "odd.c"
+says = "this label stands in no block, so a probe cannot tell if a case reaches it"
+text = """
+int odd(int a);
+int odd(int a)
+{
+    switch (a) {
+        default:
+            if (a == 1)
+!                case 3: a++;
+    }
+    return (a);
+}
+"""
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+file = "odd.cpp"
+says = "no case gives this switch a value that no label has"
+text = """
+int odd(int a);
+template <typename number_t>
+static int count_of(number_t a)
+{
+!    switch (a) {
+        case 1: return 4;
+        case 3: return 5;
+    }
+    return 0;
+}
+int odd(int a)
+{
+    return count_of(a);
+}
+"""

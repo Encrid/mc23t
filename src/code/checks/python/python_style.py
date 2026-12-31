@@ -2,11 +2,24 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 """python_style checks the rules P2 to P7 of the tools in Python. Its faults name
-the rule.
+the rule. Python has no page of its own, so the rules stand here.
+
+P2  A line has a most number of columns, and [style.python] gives it.
+P3  A function has a most number of lines, from the same table.
+P4  The imports stand at the top of the file and in their order: first those of
+    Python, then ours, and `import` before `from`. Each one is used, and none
+    takes all names.
+P5  A function and an argument have a name in lowercase words, and a class one
+    in capitalized words. A name of the module has uppercase words.
+P6  A name means 1 thing: it is there, it is defined 1 time, and nothing hides
+    it. The files of the systems have the same functions.
+P7  A call starts no shell, a text states its encoding, and an `except` names
+    its error.
 
 again_of         The second definition of a name hides the first, and Python
                  says nothing.
-undefined_of     Python looks for a name only when it runs the line.
+undefined_of     Python looks for a name only when it runs the line. The
+                 compiler adds names of its own, and no line has them.
 unique_of        A name that 2 tools have means 2 things to a reader. The
                  module of each language or system has the same names.
 lone_of          The files of the systems, as windows.py and posix.py, have the
@@ -99,7 +112,8 @@ def names_of(tree):
         if isinstance(node, ast.arg) and not LOWER.match(node.arg):
             found.append((node.lineno, 'P5', "the argument '%s' is not in lowercase words" % node.arg))
     for node in tree.body:
-        for target in node.targets if isinstance(node, ast.Assign) else []:
+        given = node.targets if isinstance(node, ast.Assign) else []
+        for target in [node.target] if isinstance(node, ast.AnnAssign) else given:
             found += [(node.lineno, 'P5', "the name '%s' of the module is not in uppercase words" % name.id)
                       for name in ast.walk(target) if isinstance(name, ast.Name) and not UPPER.match(name.id)]
     return found
@@ -124,7 +138,7 @@ def used_names(text, tree):
 def undefined_of(text, tree):
     used, defined, lines = used_names(text, tree)
     known = defined | set(dir(builtins)) | {'__file__', '__name__', '__doc__'}
-    found = [(lines.get(name, 1), 'P6', "the name '%s' is not defined" % name) for name in used - known]
+    found = [(lines[name], 'P6', "the name '%s' is not defined" % name) for name in used - known if name in lines]
     for node in ast.walk(tree):
         for alias in node.names if isinstance(node, (ast.Import, ast.ImportFrom)) else []:
             name = (alias.asname or alias.name).split('.')[0]

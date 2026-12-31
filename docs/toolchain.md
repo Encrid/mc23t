@@ -145,6 +145,12 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `compiler_flags` | That no flag hides a fault. |
 | `commit_messages`, `contributor_agreement` | The commits and the pull request. |
 
+The rules P2 to P7 of `python_style` stand in its header, since Python has no page.
+2 names are of no rule of a style. They tell that a check did not see the whole code:
+
+- X1, from `cxx_constructs`: the C++ code uses a construct that is not in the list of the guide.
+- X2, from `code_in_trees` and `shader_branches`: no compile shows a file, a branch of `#if` or a part of the code.
+
 `clang_tidy` runs only in CI or by its name, since its archive has 2 GB. It names each source that it does not read, with the reason: a build of others compiles it, or no artifact does.
 
 No rule has an exception. If a rule is wrong for good code, the rule changes for all projects.

@@ -10,6 +10,10 @@
 	Keep    It takes memory.
 	Counts  It takes memory.
 	Take    An object counts 1 time, also if 2 calls give it back.
+	_types  A structure has no identity, so its type stands for it, with the
+	        number of those that live. One that is disposed a second time, or
+	        that nobody took, counts nothing.
+	_taken  Where each of them was taken. The last one goes first.
 
 ===============================================================================
 */
@@ -18,6 +22,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
 
 namespace Toolchain;
 
@@ -26,6 +31,9 @@ public sealed class Counts
 	private readonly ConcurrentDictionary<(string Path, int Kind), long> _kept = new();
 	private readonly ConcurrentDictionary<object, (string Path, int Kind)> _held =
 		new( ReferenceEqualityComparer.Instance );
+	private readonly Lock _lock = new();
+	private readonly Dictionary<Type, int> _types = [];
+	private readonly Dictionary<(Type Type, int Place), (string Path, int Kind)> _taken = [];
 	private readonly string _path = Environment.GetEnvironmentVariable( "C23_LEAKS" ) ?? "";
 	private int _slots;
 
@@ -44,6 +52,11 @@ public sealed class Counts
 
 	public void Take( string path, int kind, object? value )
 	{
+		if ( value is Type type )
+		{
+			TakeType( type, path, kind );
+			return;
+		}
 		if ( value is not null )
 		{
 			Give( value );
@@ -53,9 +66,36 @@ public sealed class Counts
 
 	public void Give( object? value )
 	{
+		if ( value is Type type )
+		{
+			GiveType( type );
+			return;
+		}
 		if ( value is not null && _held.TryRemove( value, out (string Path, int Kind) one ) )
 		{
 			Add( one.Path, one.Kind, -1 );
+		}
+	}
+
+	private void TakeType( Type type, string path, int kind )
+	{
+		using Lock.Scope held = _lock.EnterScope();
+		int count = _types.GetValueOrDefault( type );
+
+		_taken[(type, count)] = (path, kind);
+		_types[type] = count + 1;
+		Add( path, kind, 1 );
+	}
+
+	private void GiveType( Type type )
+	{
+		using Lock.Scope held = _lock.EnterScope();
+		int count = _types.GetValueOrDefault( type );
+
+		if ( _taken.Remove( (type, count - 1), out (string Path, int Kind) last ) )
+		{
+			_types[type] = count - 1;
+			Add( last.Path, last.Kind, -1 );
 		}
 	}
 

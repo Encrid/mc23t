@@ -172,9 +172,6 @@ class Probing(branch_probes.Probing):
             return self.skip(node.get('loc'), 'function')
         self.add_around(path, 'runtime', at, at + len(CONSTEVAL), 0)
 
-    def add_around(self, path, kind, begin, end, depth):
-        self.around.setdefault(path, {})[kind, begin, end] = (kind, begin, end, depth)
-
     def loop(self, node, depth):
         raw = node.get('inner', [])
         held = inner_of(child(raw, 1) or {})
@@ -216,6 +213,9 @@ class Probing(branch_probes.Probing):
         if not isinstance(node, dict) or not node or is_vector(node):
             return
         super().condition(node, depth)
+
+    def is_named(self, node):
+        return super().is_named(node) and not set().union(*self.templates) & set(WORD.findall(type_of(node)))
 
     def fixed(self, node):
         if node.get('kind') == 'UnaryExprOrTypeTraitExpr':

@@ -14,6 +14,8 @@ check_places   A piece of code that the reader does not know is a fault.
 check_calls    slangc finds a recursion that an entry point reaches. This finds
                the others. It leaves the functions that share a name to slangc,
                since only their types tell them apart.
+CALLS          A name behind a dot is a function of a type. So it cannot call a
+               function that stands in no type.
 check_opening  slangc reads a pragma that turns a warning off, and then a
                compile with -warnings-as-errors ends with 0.
 """
@@ -33,7 +35,7 @@ from syntax.c.c_source import tokens_of
 from syntax.slang.slang_source import RUNS, SlangSource, parted
 
 READS = ((CODE,), ('slang',))
-CALLS = re.compile(r'(?<![\w.])(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*(?:<[\w\s,.:<>]*>\s*)?\(')
+CALLS = re.compile(r'(?:(\.|->)\s*|(?<!\w))([A-Za-z_]\w*)\s*(?:<[\w\s,.:<>]*>\s*)?\(')
 OPENS = re.compile(r'\s*(?:__exported\s+)?(?:module|import|implementing|__include|using)\b')
 SILENT = re.compile(r'\s*#\s*pragma\s+warning\b')
 
@@ -102,8 +104,9 @@ def called_through(calls, name):
 
 def check_calls(src, functions):
     names = [part.name for part in functions]
-    calls = {part.name: {name for name in CALLS.findall(src.names, part.open_at, part.end)} for part in functions
-             if names.count(part.name) == 1}
+    inner = {part.name for part in functions if part.level}
+    calls = {part.name: {name for dot, name in CALLS.findall(src.names, part.open_at, part.end)
+                         if not dot or name in inner} for part in functions if names.count(part.name) == 1}
     for part in functions:
         if part.name in called_through(calls, part.name):
             src.say('C4', src.line_of(part.begun), "'%s' calls itself, directly or through others" % part.name)

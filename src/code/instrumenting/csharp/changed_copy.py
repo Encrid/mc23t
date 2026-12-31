@@ -12,6 +12,8 @@ changed_copy   A file that 2 programs share is written 1 time. The tests are
                copied only for the leaks, since a test can free what the code
                took. The places of the branches go in last, when the count of
                the branches is known.
+probe_written  A file of the project has another namespace, so the copy opens
+               the functions of ChainExtensions to all of them.
 """
 import re
 from pathlib import Path
@@ -38,12 +40,15 @@ ASKED = re.compile(r'Toolchain\.Probe\.Refuse\( "([^"]+)", "([^"]+)" \)')
 
 def probe_written(where, calls, kinds, size):
     source = SOURCE / 'instrumenting' / 'runtime' / 'csharp' / 'Probe.cs'
+    chain = source.with_name('ChainExtensions.cs')
     text = source.read_text(encoding='utf-8')
     keys = ', '.join('"%s"' % key for results in calls.values() for key, _ in results)
     for old, new in (('new byte[1]', 'new byte[%d]' % max(1, size)), ('Slots = 1;', 'Slots = %d;' % (
             len(kinds) + 1 if kinds else 0)), ('Keys = [];', 'Keys = [%s];' % keys)):
         text = text.replace(old, new) if old in text else die('Probe.cs has no text %s' % old)
     text_written(where / source.name, text)
+    text_written(where / chain.name, 'global using static Toolchain.%s;\n%s' % (
+        chain.stem, chain.read_text(encoding='utf-8')))
 
 
 def copies(answer):
@@ -76,7 +81,8 @@ def changed_copy(config, values, change):
         paths += fresh
         more = [path for path in runtime if path not in group['files']]
         whole = dict(group, others=list(dict.fromkeys(group['others'] + more)))
-        asked += [request_of(whole, written=fresh, **given)] if fresh else []
+        libraries = [Path(path).stem for path in group['references'] if path not in values['system_libraries']]
+        asked += [request_of(whole, written=fresh, libraries=libraries, **given)] if fresh else []
     answers = ask_csharp_all(config, values, asked)
     stop_at_faults(answers)
     rows = {path: [] for path in measured}

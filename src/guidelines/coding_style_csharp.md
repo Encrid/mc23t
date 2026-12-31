@@ -161,6 +161,25 @@ row.Life -= seconds;
 ### D8 - The state
 
 State is only in an object, for example a table. No `static` field and no `static` property can change.
+With `readonly`, the field stays the same, but an array, a list or an object in it can still change. So this is state too.
+
+A static value holds only what never changes: a text, a number, an `enum`, a frozen or an immutable collection, and a structure of these.
+Of the other types of .NET, these never change: `Regex`, `SearchValues`, `CompositeFormat`, `StringComparer`, `Type`, `Uri`, `Version` and `BigInteger`.
+
+`AppContext.SetData`, `AppContext.SetSwitch`, `AppDomain.SetData`, `Thread.SetData` and `Environment.SetEnvironmentVariable` are state too.
+They keep a value of the caller in a place of .NET that all other code can read later.
+
+A table of constants is a property with `=>` that gives a `ReadOnlySpan<T>`, or a frozen or an immutable collection:
+
+```csharp
+private static readonly FrozenSet<string> Known = FrozenSet.Create( "first", "second" );
+
+private static ReadOnlySpan<int> Steps => [1, 2, 4];
+```
+
+The counting code that the tools add to a copy for `test --branches` and `test --leaks` can get no object.
+Its calls stand in the code of others. So its counts are static. No other code has this.
+
 Rules get each value as a parameter, also the time: they never read a clock, a file or an input.
 
 Reason: the result of a function depends only on what the reader sees in the call. Thus a test needs no other state.
@@ -268,6 +287,7 @@ These are not in the list:
 | A finalizer | Nothing tells when it runs. |
 | A conversion operator | It changes a type with no sign in the code. |
 | An anonymous type | A row has a name. |
+| The attributes `SuppressMessage`, `UnconditionalSuppressMessage` and `GeneratedCode` | They turn a rule off in 1 place. Repair the code. |
 | `#if`, `#region`, `#pragma` and each other directive | The code that the reader sees is the code that runs. |
 | A statement outside a type | Each piece of code has an owner: D1. |
 

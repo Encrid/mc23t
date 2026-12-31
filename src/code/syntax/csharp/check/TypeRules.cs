@@ -5,7 +5,7 @@
 /*
 ===============================================================================
 
-	TypeRules checks D1, D8, D16 and AV1702 on each type.
+	TypeRules checks D1, D16 and AV1702 on each type.
 
 ===============================================================================
 */
@@ -29,7 +29,7 @@ public static class TypeRules
 			DataRules.Read( node, type, report );
 			return;
 		}
-		if ( Kinds.Find( type, report ) == Kind.None )
+		if ( !type.IsExtension && Kinds.Find( type, report ) == Kind.None )
 		{
 			report.Add( "D1 '{name}' is none of the kinds of type of rule D1", node, type.Name );
 		}
@@ -62,16 +62,6 @@ public static class TypeRules
 		return name.Length > 1;
 	}
 
-	private static bool CanChange( MemberDeclarationSyntax member )
-	{
-		if ( member is PropertyDeclarationSyntax { AccessorList: AccessorListSyntax list } )
-		{
-			return list.Accessors.Any( SyntaxKind.SetAccessorDeclaration );
-		}
-		return member is FieldDeclarationSyntax && !member.Modifiers.Any( SyntaxKind.ReadOnlyKeyword )
-			&& !member.Modifiers.Any( SyntaxKind.ConstKeyword );
-	}
-
 	private static void ReadMember( MemberDeclarationSyntax member, Report report )
 	{
 		Debug.Assert( member.Parent is TypeDeclarationSyntax, "a member is in a type" );
@@ -85,10 +75,7 @@ public static class TypeRules
 				}
 			}
 		}
-		if ( member.Modifiers.Any( SyntaxKind.StaticKeyword ) && CanChange( member ) )
-		{
-			report.Add( "D8 a static value that can change", member );
-		}
+		StateRules.Read( member, report );
 		if ( member.Modifiers.Any( SyntaxKind.VirtualKeyword ) || member.Modifiers.Any( SyntaxKind.AbstractKeyword ) )
 		{
 			report.Add( "D16 a virtual or an abstract member", member );

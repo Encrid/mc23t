@@ -1,0 +1,81 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""counting_code: only the counting code of the tools has static state, and only
+the rule about static state leaves it out.
+
+The rule checks a copy of the tools as a project. A drawn file of the tools gets
+static state, and so does a file that stands beside the counting code. The
+counting code gets a fault of another rule. The check must name all 3, and no
+static state beside. Then a project gets a file with the text,
+the name and the path of the counting code. There each static value is a fault.
+
+ROWS     1 row for each language: its check, its rule about static state, the
+         counting code, the file beside it, and where the other code of the
+         tools is.
+PLANT    The static state, after the first line that opens a type.
+OTHER    A fault of another rule, for the counting code.
+OPENS    The place for both.
+"""
+import re
+
+from core.folders import SOURCE
+from projects.claims import claim
+from projects.small_projects import draw_project, files_of
+
+COUNTS, ELSEWHERE = 'the counts of the tools are static', 'static state in other code of the tools is a fault'
+RULES, PROJECT = 'each other rule reads the counting code', 'the counting code of a project is code as each other'
+CLAIMS = COUNTS, ELSEWHERE, RULES, PROJECT
+ASKS = 'instrumenting/counting_code.py'
+STANDS = 'return whole.parent.parent == RUNTIME and whole.name in added_names()'
+FAULTS = {
+    'no file is counting code': (ASKS, STANDS, 'return False', COUNTS),
+    'each file of the tools is counting code': (ASKS, STANDS, 'return SOURCE in whole.parents', ELSEWHERE),
+    'each file of the runtime is counting code': (ASKS, STANDS, 'return whole.parent.parent == RUNTIME', ELSEWHERE),
+    'the path is enough': (ASKS, STANDS, 'return str(path).endswith(tuple(added_names()))', PROJECT),
+    'the check of C# reads no rule there': (
+        'checks/csharp/csharp_style.py', 'row[2] != STATE or not is_counting(root, row[0])',
+        'not is_counting(root, row[0])', RULES)}
+ROWS = {'csharp': ('csharp_style', 'D8', 'instrumenting/runtime/csharp/Probe.cs', 'instrumenting/runtime/csharp/Host.cs',
+                    'syntax/csharp/*/*.cs')}
+PLANT = {'csharp': '\tprivate static readonly System.Collections.Generic.List<int> s_held = [];\n\n'}
+OTHER = {'csharp': ('S1', '\tprivate delegate int Held( int one );\n\n')}
+OPENS = {'csharp': re.compile(r'^(?:public|internal) static class \w+\n\{\n', re.M)}
+TOOLS, ARTIFACTS = 'src/code/', '.toolchain/config/artifacts.toml'
+LIBRARY = '\n[[artifact]]\nname = "counting"\nkind = "library"\nsources = ["%s"]\n'
+
+
+def planted(root, path, language, text):
+    whole = (root / path).read_text(encoding='utf-8')
+    at = OPENS[language].search(whole).end()
+    (root / path).write_text(whole[:at] + text + whole[at:], encoding='utf-8', newline='\n')
+    return whole.count('\n', 0, at) + 1
+
+
+def faults_of(said, rule):
+    return {(path, int(line)) for path, line in re.findall(r'^(src/\S+?):(\d+): %s ' % rule, said.text, re.M)}
+
+
+def holds(draw, world):
+    names = []
+    for language, (check, state, counting, beside, others) in ROWS.items():
+        home = world.own_tools().home
+        files = sorted(path.relative_to(home).as_posix() for path in (home / TOOLS).glob(others)
+                       if OPENS[language].search(path.read_text(encoding='utf-8')))
+        other, (rule, fault) = draw.pick(files), OTHER[language]
+        wanted = {(path, planted(home, path, language, PLANT[language])) for path in (other, TOOLS + beside)}
+        named = TOOLS + counting, planted(home, TOOLS + counting, language, fault)
+        said = world.checked(home, 'check', '--only', check)
+        found = faults_of(said, state)
+        claim(not found - wanted, '%s: %s: %s' % (COUNTS, sorted(found - wanted), said.text[-2000:]))
+        claim(wanted <= found, '%s: %s: %s' % (ELSEWHERE, sorted(wanted - found), said.text[-2000:]))
+        claim(named in faults_of(said, rule), '%s: %s: %s' % (RULES, named, said.text[-2000:]))
+        project = draw_project(draw, languages=(language,))
+        project = project.changed(more=(
+            (TOOLS + counting, (SOURCE / counting).read_text(encoding='utf-8')),
+            (ARTIFACTS, files_of(project)[ARTIFACTS] + LIBRARY % (TOOLS + counting))))
+        said = world.checked(world.folder('project_' + language, project), 'check', '--only', check)
+        found = {path for path, _ in faults_of(said, state)}
+        claim(found == {TOOLS + counting}, '%s: %s: %s' % (PROJECT, found, said.text[-2000:]))
+        names.append(other)
+    return repr(names)

@@ -18,6 +18,10 @@ c23_branches_keep             It sets a byte of the file, from start on, for
                               each byte that is not 0. If the range passes the
                               end of the file, it gives nullptr. So a host can
                               give it the bytes of a module it does not trust.
+c23_branches_keep_own         The same for the probes of a program. The file is
+                              made for them, so a range that passes its end
+                              stops the program. It gives nullptr only if the
+                              run counts nothing.
 
 What a host of wasm modules does:
 
@@ -99,6 +103,18 @@ static inline const c23_branches_file_t *c23_branches_get_file(void)
             atomic_store_explicit(&file->all[start + i], 1,
                 memory_order_relaxed);
     return (file->all + start);
+}
+
+[[nodiscard]] static inline atomic_uchar *c23_branches_keep_own(
+    const unsigned char *bytes, size_t start, size_t count)
+{
+    atomic_uchar *all = c23_branches_keep(bytes, start, count);
+    const char *path = getenv("C23_BRANCHES");
+
+    assert(count > 0);
+    if (!all && path)
+        c23_system_stop("find the places of its branches in: ", path);
+    return (all);
 }
 
 #endif

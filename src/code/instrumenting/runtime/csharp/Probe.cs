@@ -15,6 +15,14 @@
 	Refuse             Counts the call. RefuseSame asks for the same call
 	                   again.
 	Ran                The call at the place has ended. Pass gives its result.
+	Enter              A lambda ran that the code reads as a tree.
+	Keep               `a ??= b` ended. A variable of the copy has the place that
+	                   counts, and b changes it.
+	Take, Give         Counts knows an object again. A structure is a copy each
+	                   time, so its type stands for it.
+	GetName            It takes memory.
+	IsNothing          A call that gives null or only zeros took nothing.
+	TakeScope          A structure that lives only on the stack.
 
 ===============================================================================
 */
@@ -44,6 +52,18 @@ internal static class Probe
 	public static T See<T>( int at, T value )
 	{
 		Hits[value is null ? at : at + 1] = 1;
+		return value;
+	}
+
+	public static T Enter<T>( int at, T value )
+	{
+		Hits[at + 1] = 1;
+		return value;
+	}
+
+	public static T Keep<T>( bool _, T value, int at )
+	{
+		Hits[at] = 1;
 		return value;
 	}
 
@@ -83,22 +103,76 @@ internal static class Probe
 		return value;
 	}
 
-	public static T Take<T>( string path, int kind, T value ) where T : class?
+	private static bool IsNothing<T>( T value )
 	{
-		foreach ( Action<string, int, object?> one in Taken )
-		{
-			one( path, kind, value );
-		}
+		return EqualityComparer<T>.Default.Equals( value, default );
+	}
+
+	public static T Take<T>( string path, int kind, T value )
+	{
+		return IsNothing( value ) ? value : TakeNew( path, kind, value );
+	}
+
+	public static T TakeNew<T>( string path, int kind, T value )
+	{
+		AddTaken( path, kind, GetName( value ) );
 		return value;
 	}
 
-	public static T Give<T>( string path, int kind, T value ) where T : class?
+	public static T TakeScope<T>( string path, int kind, T value ) where T : allows ref struct
+	{
+		AddTaken( path, kind, typeof( T ) );
+		return value;
+	}
+
+	public static T TakeNewScope<T>( string path, int kind, T value ) where T : allows ref struct
+	{
+		return TakeScope( path, kind, value );
+	}
+
+	public static T Give<T>( string path, int kind, T value )
+	{
+		AddGiven( path, kind, GetName( value ) );
+		return value;
+	}
+
+	public static T GiveScope<T>( string path, int kind, T value ) where T : allows ref struct
+	{
+		AddGiven( path, kind, typeof( T ) );
+		return value;
+	}
+
+	private static object? GetName<T>( T value )
+	{
+		return value is ValueType ? value.GetType() : value;
+	}
+
+	private static void AddTaken( string path, int kind, object? name )
+	{
+		foreach ( Action<string, int, object?> one in Taken )
+		{
+			one( path, kind, name );
+		}
+	}
+
+	private static void AddGiven( string path, int kind, object? name )
 	{
 		Count( path, kind, 0 );
 		foreach ( Action<object?> one in Given )
 		{
-			one( value );
+			one( name );
 		}
+	}
+
+	public static T Gain<T>( string path, int kind, T value )
+	{
+		Count( path, kind, IsNothing( value ) ? 0 : 1 );
+		return value;
+	}
+
+	public static T Lose<T>( string path, int kind, T value )
+	{
+		Count( path, kind, IsNothing( value ) ? 0 : -1 );
 		return value;
 	}
 
