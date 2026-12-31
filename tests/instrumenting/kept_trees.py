@@ -28,6 +28,10 @@ KEPT     A run with no change makes no tree again, but 1. The header that other
          compile.
 OLD      A tree that no run read for more days than this goes. A younger one
          stays.
+EDITS    A person changes the code of the tools while they run. The processes that
+         read the trees start later, so they have the new code.
+HEARD    Writes each question that a check asks zig. In a new cache, a question that
+         links builds the C library too, and its lines cut the answer.
 NAMES    The names in the headers of a compiler stay in a file beside them. A
          compiler that a person installed gets no file.
 """
@@ -88,6 +92,36 @@ from syntax.c.included_files import names_kept
 for one in sys.argv[1].split('|'):
     print('read' if names_kept(Path(one, 'lib')) == names_kept(Path(one, 'lib')) else 'lost', len(os.listdir(one)))
 """
+EDITS = """import os
+import runpy
+import sys
+
+sys.argv = sys.argv[1:]
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
+from syntax.c import tree_facts
+
+with open(os.path.join(os.path.dirname(tree_facts.__file__), 'dropped_calls.py'), 'a', encoding='utf-8') as file:
+    file.write('\\n')
+runpy.run_path(sys.argv[0], run_name='__main__')
+"""
+HEARD = """import os
+import runpy
+import sys
+
+RECORD = open(sys.argv[1], 'w', encoding='utf-8')
+
+
+def heard(event, given):
+    if event == 'subprocess.Popen' and '-###' in given[1]:
+        RECORD.write((given[1] if isinstance(given[1], str) else ' '.join(given[1])).replace(' ', '|') + '\\n')
+        RECORD.flush()
+
+
+sys.addaudithook(heard)
+sys.argv = sys.argv[2:]
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
+runpy.run_path(sys.argv[0], run_name='__main__')
+"""
 SAID = 8
 TOLD = 6
 ENDINGS = {'c': ('c', 'h'), 'cxx': ('cpp', 'hpp'), 'slang': ('slang', 'h')}
@@ -97,8 +131,12 @@ OLD = 14
 CODE, KEPT, GONE = 'the answer is the one of the code', 'a tree stays while its code does', 'only an old tree goes'
 ANSWER, STAYS = 'the answer of slangc is the one of the code', 'an answer of slangc stays while its files do'
 BESIDE = 'only a compiler of the store gets a file with the names'
-CLAIMS = CODE, KEPT, GONE, ANSWER, STAYS, BESIDE
+EDITED = 'a run stops if the code of the tools changes under it'
+ASKED = 'a question about a command links nothing'
+CLAIMS = CODE, KEPT, GONE, ANSWER, STAYS, BESIDE, EDITED, ASKED
 FAULTS = {
+    'the question asks for a program': ('syntax/c/front_commands.py', "ASKS = '-###', '-c'", "ASKS = '-###',", ASKED),
+    'a process with other code makes facts': ('syntax/c/tree_facts.py', 'if self.mark != MARK:', 'if False:', EDITED),
     'a compiler of a person gets a file': ('syntax/c/included_files.py', 'if not is_own(kept):', 'if False:', BESIDE),
     'no compiler gets a file': ('syntax/c/included_files.py', 'if not is_own(kept):', 'if True:', BESIDE),
     'a header is no part of the key': (
@@ -219,7 +257,32 @@ def named_beside(draw, world):
     claim(said.text.split() == ['read', '1', 'read', '2'], '%s: %s' % (BESIDE, said.text[-1500:]))
 
 
+def edited(draw, world):
+    root = world.folder('edited', draw_project(draw.inner('edited'), languages=('c',)))
+    script, tools = world.place / 'edits.py', world.tools.copied(world.place / 'tools')
+    script.write_text(EDITS, encoding='utf-8', newline='\n')
+    said = tools.end(tools.start(root, 'dropped_results', hook=(str(script),)))
+    kept = [path.name for path in (root / 'build' / 'trees').glob('*.facts')]
+    claim(said.status and 'the code of the tools changed' in said.text and not kept, '%s: %s, and it keeps %s: %s' % (
+        EDITED, said.status, kept, said.text[-1500:]))
+
+
+def asks_only(draw, world):
+    root = world.folder('asks', draw_project(draw.inner('asks'), languages=('c',)))
+    script, record = world.place / 'heard.py', world.place / 'heard.txt'
+    script.write_text(HEARD, encoding='utf-8', newline='\n')
+    said = world.run(root, 'dropped_results', hook=(str(script), str(record)))
+    asked = [line.split('|') for line in record.read_text(encoding='utf-8').splitlines()]
+    linked = [words for words in asked if '-c' not in words]
+    claim(said.status == 0 and asked and not linked, '%s: %s, %d questions, and these link: %s: %s' % (
+        ASKED, said.status, len(asked), linked, said.text[-1500:]))
+
+
 def holds(draw, world):
+    if world.aimed in ('', ASKED):
+        asks_only(draw, world)
+    if world.aimed in ('', EDITED):
+        edited(draw, world)
     if world.aimed in ('', BESIDE):
         named_beside(draw, world)
     every, wrong, texts = [Ways(language, draw.word(), draw.word()) for language in draw.order(ENDINGS)], [], []

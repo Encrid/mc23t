@@ -34,6 +34,8 @@ rows_of A fault of a tool breaks 1 claim. So a run with that fault needs only th
 MARK    Starts the line where the check must show the fault. The last one counts,
         since a place can have one too. With no mark, it is the first line that
         differs. A row about a whole file states its line.
+NAMED   A short name of a rule. A person looks for it in a page, and the rules
+        of Python stand in the header of their check.
 """
 import dataclasses
 import re
@@ -46,9 +48,12 @@ from projects.small_projects import Project
 
 FOUND, OFTEN = '%s of %s is found', '%s of %s is found as often as it is there'
 ENDS = 'each check of %s ends by itself'
+STATED = 'a page states each rule that a fault names'
 ROW = 'the row %s of %s gives its faults'
 GOOD = 'good code of %s gives no fault'
 FAULTS = {
+    'no page states the last rule of Python': (
+        'checks/python/python_style.py', '\nP8  No function', '\nNo function', STATED),
     'each call with a text is a program': (
         'checks/python/python_style.py', '(owner, name) in starts and ', '', GOOD % 'python'),
     'Python: only a function that reaches no other one can reach itself': (
@@ -116,6 +121,9 @@ FAULTS = {
     'calls: nobody names a call that the graph cannot follow': (
         'checks/c/call_graph.py', '    for path, line, name in sorted((', '    for path, line, name in () and sorted((',
         FOUND % ("'plant_run' calls a function that no code of the project gives", 'calls')),
+    'calls: a construct of C++ that the guide does not list is no fault': (
+        'syntax/cxx/constructs.py', 'kind not in ALLOWED and', 'False and',
+        FOUND % ('X1 the construct CXXNewExpr is not in the list of the guide', 'calls')),
     'bits: a list that is shorter than its array has no values': (
         'syntax/c/syntax_tree.py', "if 'array_filler' in item:", "if False:",
         FOUND % ("a number with a sign stands before '<<'", 'bit_operators')),
@@ -158,6 +166,8 @@ FAULT = re.compile(r'((?:src|tests)/\S+?):(\d+): (\w+) ', re.M)
 ARTIFACTS = '.toolchain/config/artifacts.toml'
 SAID = re.compile(r'((?:src|tests|docs)/\S+?):(\d+): (.+)')
 TIMES = re.compile(r'(\w+) (\d+)')
+NAMED, PAGED = re.compile(r'[A-Z]\d{1,2}\b'), re.compile(r'^(?:### |- |\| )?([A-Z]\d{1,2})(?: - |  |, from| \|)', re.M)
+PAGES = 'src/guidelines/*.md', 'docs/toolchain.md', 'src/code/checks/python/python_style.py'
 LETTERS = 'bdfgklmnprstvz', 'aeiou'
 
 
@@ -229,7 +239,7 @@ def rows_of(name, table, aimed):
 
 
 CLAIMS = (*(one for name, table in TABLES.items() for one in claims_of(name, table)),
-          'each language has its table', 'a good file has the text of each row', 'each change of a row fits')
+          'each language has its table', 'a good file has the text of each row', 'each change of a row fits', STATED)
 
 
 def texts_of(table, row):
@@ -287,8 +297,16 @@ def wrong(name, copy, found):
         copy.row, copy.faults[0], [one[1:] for one in mine if one[0] == copy.faults[0][0]]))]
 
 
+def unstated(home):
+    named = {rule for table in TABLES.values() for row in table['plants'] for rule, *_ in (
+        row['faults'] if isinstance(row, dict) else [row]) if NAMED.match(rule)}
+    stated = {name for page in PAGES for path in home.glob(page) for name in PAGED.findall(path.read_text(encoding='utf-8'))}
+    return sorted({NAMED.match(rule).group() for rule in named} - stated)
+
+
 def holds(draw, world):
     answers = ['each language has its table: not %s' % language for language in sorted({*LANGUAGES} - {*TABLES})]
+    answers += ['%s: not %s' % (STATED, rule) for rule in unstated(world.tools.home)]
     every = []
     for name, table in TABLES.items():
         if world.aimed and world.aimed not in claims_of(name, table):

@@ -148,7 +148,7 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `compiler_flags` | That no flag hides a fault. |
 | `commit_messages`, `contributor_agreement` | The commits and the pull request. |
 
-The rules P2 to P7 of `python_style` stand in its header, since Python has no page.
+The rules of `python_style` stand in its header, since Python has no page.
 3 names are of no rule of a style. They tell that a check did not see the whole code:
 
 - X1, from `cxx_constructs`: the C++ code uses a construct that is not in the list of the guide.

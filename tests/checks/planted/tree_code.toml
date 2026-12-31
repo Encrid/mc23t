@@ -71,18 +71,45 @@ sources = ["src/{folder}/other.cpp"]
     ["A3 an operator on an atomic value", "    return atomic_load", "@    *place = 1;\n    return atomic_load"],
     ["A3 an operator on an atomic value", "    return atomic_load", "@    *place += 2;\n    return atomic_load"],
     ["A3 an operator on an atomic value", "return atomic_load_explicit(place, memory_order_relaxed);", "return *place;"],
+    {name = "a static_assert between the fields of a structure of C", changes = [["plant.h", "    int32_t width;\n", "    int32_t width;\n    static_assert(sizeof(int32_t) == 4, \"4 bytes\");\n"]], faults = []},
+    ["X3 no check of the text finds 'plant_shape'", "    int32_t width;\n", "    int32_t width;\n#ifdef __cplusplus\n    int32_t turn() const;\n#endif\n", 11],
+    ["X3 no check of the text finds 'plant_shape'", "struct plant_shape {\n", "#ifdef __cplusplus\nstruct plant_base {\n    int32_t a;\n};\n\n@struct plant_shape : plant_base {\n#else\nstruct plant_shape {\n#endif\n"],
     ["X3 no check of the text finds 'plant_odd'", "int main(int count", "#define PLANT_HEAD int32_t plant_odd(int32_t given)\n\nPLANT_HEAD;\n\nPLANT_HEAD\n@{\n    return (given + 1);\n}\n\nint main(int count"],
     ["X3 no check of the text finds 'other_odd'", "static int32_t other_deep(", "extern auto other_odd(int32_t given) -> int32_t;\n\nauto other_odd(int32_t given) -> int32_t\n@{\n    return given + 1;\n}\n\nstatic int32_t other_deep("],
     ["X3 no check of the text finds 'deep_t'", "template <typename item_t>\nstruct other_box_t", "namespace other {\n\nstruct deep_t;\n\n}\n\n@struct other::deep_t {\n    int32_t a;\n};\n\ntemplate <typename item_t>\nstruct other_box_t"],
 ]
 
 [files]
+"plant.h" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#pragma once
+
+#include <stdint.h>
+
+struct plant_shape {
+    int32_t width;
+    union {
+        int32_t height;
+        struct plant_shape *next;
+    };
+    struct plant_edge {
+        int32_t bits : 3;
+    } edge;
+};
+"""
 "plant.c" = """
 /*
 ** SPDX-FileCopyrightText: 2026 A Holder
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
+
+#include "plant.h"
 
 #include <stdatomic.h>
 #include <stdint.h>
@@ -170,6 +197,8 @@ int main(int count, char **words)
 **
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
+
+#include "plant.h"
 
 #include <stdatomic.h>
 #include <stdint.h>

@@ -19,6 +19,10 @@ MEMBERS     A class of an adapter has these. cxx_style checks them. The tree
 declared    The name of a function with its namespaces. The trees of C give the
             other functions, so a cycle through both languages shows.
             A body outside of its class has the name of its first declaration.
+named       A structure in a function has functions too, and so has a friend.
+            They are read only in our own code. 2 functions can hold
+            2 structures of the same name, so such a name counts only in its
+            file. A friend is no member of the structure.
 """
 from core.settings import tools_table
 from syntax.c.called_names import FUNCTIONS, Reader as Calls, below, has_body, is_static, key_of, every_part
@@ -55,31 +59,39 @@ class Reader:
         self.faults, self.names, self.calls, self.called = [], {}, [], None
 
     def declared(self, top):
-        left = [(top, [], '')]
+        left = [(top, ((), (), False), '', False)]
         while left:
-            node, spaces, owner = left.pop()
+            node, around, owner, ours = left.pop()
             if node is None:
-                self.templated(*spaces)
+                self.templated(around, owner)
                 continue
-            spaces, owner = self.named(node, spaces, owner)
+            around, owner = self.named(node, around, owner)
             if node['kind'] == 'FunctionTemplateDecl':
-                left.append((None, (node, owner), ''))
-            left += [(one, spaces, owner) for one in reversed(children(node)) if one['kind'] in NAMED]
+                left.append((None, node, owner, ours))
+            ours = ours or node['kind'] not in HOLDERS and bool(project_path(node.get('loc', {}), self.root))
+            left += [(one, around, owner, ours) for one in reversed(children(node))
+                     if one['kind'] in NAMED or ours and not one.get('isImplicit')]
 
     def templated(self, node, owner):
         name = node.get('name', '')
         self.names[node['id']] = next((self.names[one['id']] for one in children(node) if one.get('id') in self.names),
                                       (name, name, owner))
 
-    def named(self, node, spaces, owner):
+    def named(self, node, around, owner):
         kind, name = node['kind'], node.get('name', '')
+        spaces, outer, inside = around
         if kind in FUNCTIONS:
-            static, name = kind == 'FunctionDecl' and is_static(node), '::'.join([*spaces, name])
-            key = key_of(project_path(node.get('loc', {}), self.root), name, static)
-            self.names[node.get('id')] = self.names.get(node.get('previousDecl'), (key, name, owner))
-        elif name and kind in ('NamespaceDecl', *RECORDS):
-            spaces, owner = [*spaces, name], owner_of(node, name)
-        return spaces, owner
+            static, whole = inside or kind == 'FunctionDecl' and is_static(node), '::'.join([*spaces, name])
+            key = key_of(project_path(node.get('loc', {}), self.root), whole, static)
+            self.names[node.get('id')] = self.names.get(node.get('previousDecl'), (key, whole, owner))
+            around = ((*spaces, name), (*spaces, name), True)
+        elif kind == 'FriendDecl':
+            around, owner = (outer, outer, inside), ''
+        elif name and kind == 'NamespaceDecl':
+            around, owner = ((*spaces, name), (*spaces, name), inside), owner_of(node, name)
+        elif name and kind in RECORDS:
+            around, owner = ((*spaces, name), outer, inside), owner_of(node, name)
+        return around, owner
 
     def read(self, top):
         left = [(top, '')]

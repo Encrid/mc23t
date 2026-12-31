@@ -40,7 +40,7 @@ from core.c.includes import INCLUDE
 from core.languages import HEADERS
 from core.tool_commands import compiler_env
 from core.variables import expand
-from syntax.c.front_commands import FRONT, shown_words
+from syntax.c.front_commands import ASKS, FRONT, shown_words
 from syntax.c.syntax_tree import read_tree, stored_at
 
 VALUED = ('-main-file-name', '-o', '-dependency-file', '-MT', '-MQ', '-dumpdir', '-ferror-limit',
@@ -85,12 +85,12 @@ def driver(zig, words):
         path = Path(words[0].replace('\\', '/'))
     name = path.name.lower().removesuffix('.exe')
     if name == 'zig':
-        return [zig, *words[1:]]
+        return [zig, words[1], *ASKS, *words[2:]]
     if name in ('cl', 'clang-cl'):
         machine = MACHINES.get(path.parent.name.lower())
-        return [zig, 'clang', '--driver-mode=cl', *(['--target=%s-pc-windows-msvc' % machine] if machine else []),
-                *words[1:]]
-    return [zig, 'clang', '--driver-mode=' + ('g++' if '++' in name else 'gcc'), *words[1:]]
+        return [zig, 'clang', '--driver-mode=cl', ASKS[0],
+                *(['--target=%s-pc-windows-msvc' % machine] if machine else []), *words[1:]]
+    return [zig, 'clang', '--driver-mode=' + ('g++' if '++' in name else 'gcc'), ASKS[0], *words[1:]]
 
 
 def full_path(folder, path):
@@ -125,7 +125,7 @@ def shown_command(zig, words, folder, store):
     stored = path.is_file() and read_tree(path, digest)
     if stored:
         return stored
-    done = subprocess.run([*driver(zig, words), '-###'], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    done = subprocess.run(driver(zig, words), cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           env=compiler_env())
     said = done.stderr.decode('utf-8', 'replace')
     found = shown_words(said)

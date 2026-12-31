@@ -18,7 +18,10 @@ Job           every has the files of the project for the source of a build of
               most headers, so such a header only compiles alone, with no tree.
 Maker         Makes the facts of 1 job. text has 1 line for the files, and 1
               for each fact. floor is the memory that stays free: a new tree
-              waits for it, as a case of the tests does.
+              waits for it, as a case of the tests does. A process starts
+              after the run, so it reads the code of the tools again. If a
+              person changed that code between, it stops: its facts would be
+              lost, or would count as those of the other code.
 facts_of      Each check asks for 1 of the facts. The first check that runs
               makes all of them, and the others wait for it. A source in failed
               can fail: its reason goes there, and it has no facts.
@@ -55,6 +58,7 @@ FACTS = {'c': {'calls': calls_in, 'dropped': dropped_in, 'bits': signed_bits_in,
                  'rules': broken_in}}
 MARK = hashlib.sha256(json.dumps(tools_table()['style']['cxx']['constructs']).encode() + b''.join(
     path.read_bytes() for part in FACTS for path in sorted((SOURCE / 'syntax' / part).glob('*.py')))).hexdigest()[:16]
+CHANGED = 'the code of the tools changed while this run made its trees: run it again'
 
 
 @dataclasses.dataclass
@@ -105,6 +109,7 @@ class Maker:
     language: str
     width: int
     floor: int
+    mark: str = MARK
 
     def text(self, job, tree):
         if job.every is not None:
@@ -113,6 +118,8 @@ class Maker:
         return '\n'.join(map(json.dumps, [sorted(files_shown(self.root, tree.get('inner', []))), *facts]))
 
     def make_fact(self, job):
+        if self.mark != MARK:
+            die(CHANGED)
         try:
             with locks.one_of('dumps', self.width, 'the trees'):
                 text = '' if job.alone else self.text(job, read_tree(

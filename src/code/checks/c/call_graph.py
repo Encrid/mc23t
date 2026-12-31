@@ -122,7 +122,7 @@ def faults(root, nodes, edges):
     for group in cycles(nodes, edges):
         for key in group:
             path, name, at, _ = nodes[key]
-            others = [nodes[one][1] for one in group if one != key]
+            others = sorted(nodes[one][1] for one in group if one != key)
             what = "'%s' calls itself" % name if not others else "'%s' calls itself through %s" % (name,
                                                                                                    ', '.join(others))
             found.append((path, line_of(root, path, at, texts), 'C4', what, name))

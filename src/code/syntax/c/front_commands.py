@@ -7,6 +7,10 @@ zig cc starts a second program, and then moves an output that a syntax tree
 does not have. So half of the time of a small tree goes there, and its status
 says nothing. The command of clang itself has neither fault.
 
+ASKS          A command that also links makes zig build the C library of the
+              target first. Its lines come from other threads, so they can cut
+              the line of clang into 2 parts. So the question asks only for the
+              object, and the words of clang stay the same.
 SHOWN         The words of a command, as clang writes them with -###.
 shown_words   The last command of clang in such a text, or None.
 shape_of      The flags with no name of a source or of an output.
@@ -29,6 +33,7 @@ from core.report import die
 from core.tool_commands import compiler_env
 
 FRONT = '-cc1'
+ASKS = '-###', '-c'
 OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
 SHOWN = re.compile(r'"((?:\\.|[^"\\])*)"')
 MOST = 30000
@@ -50,7 +55,7 @@ class Fronts:
         self.root, self.width, self.known, self.gate = root, width, {}, threading.Lock()
 
     def asked(self, command):
-        said = subprocess.run([*command[:2], '-###', *command[2:]], cwd=self.root, stdout=subprocess.DEVNULL,
+        said = subprocess.run([*command[:2], *ASKS, *command[2:]], cwd=self.root, stdout=subprocess.DEVNULL,
                               stderr=subprocess.PIPE, env=compiler_env()).stderr.decode('utf-8', 'replace')
         words = shown_words(said)
         if words is None or words[-1] != command[-1]:

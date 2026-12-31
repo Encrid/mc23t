@@ -11,6 +11,9 @@ structure that only the tree has is a fault.
 bodies_in     The places of the opening brackets in the tree. A function that a
               macro writes has none in our text. The names in a structure
               belong to it.
+is_of_c       C++ reads a header of C too. The checks of C read a structure
+              there, and no list of the text has its name. A part that only C++
+              has makes it a structure of C++, and that is a fault there.
 read_bodies   The same places in the text. A place of clang counts bytes. The
               name of the file tells which checks read it.
 """
@@ -25,8 +28,22 @@ from syntax.cxx.cxx_source import CxxSource, functions_of
 INSIDE = ('NamespaceDecl', 'LinkageSpecDecl', 'FunctionTemplateDecl', 'ClassTemplateDecl')
 FUNCTIONS = ('FunctionDecl', 'CXXMethodDecl', 'CXXConstructorDecl', 'CXXDestructorDecl', 'CXXConversionDecl')
 RECORDS = ('CXXRecordDecl', 'ClassTemplatePartialSpecializationDecl', 'ClassTemplateSpecializationDecl')
+OF_C = ('FieldDecl', 'IndirectFieldDecl', 'EnumDecl', 'CXXRecordDecl', 'StaticAssertDecl')
 UNREAD = "X3 no check of the text finds '%s': write %s"
 HEAD, NAMED = 'its head as 1 type, 1 name and its parameters', 'it as struct, its name and its fields'
+
+
+def is_of_c(node):
+    waiting = [node]
+    for one in waiting:
+        if one.get('bases') or one.get('tagUsed') == 'class' or one.get('hasInClassInitializer'):
+            return False
+        parts = [part for part in children(one) if not part.get('isImplicit')
+                 and not part['kind'].endswith(('Attr', 'Comment'))] if one['kind'] == 'CXXRecordDecl' else []
+        if any(part['kind'] not in OF_C for part in parts):
+            return False
+        waiting += parts
+    return node['kind'] == 'CXXRecordDecl'
 
 
 def begin_in(node, root):
@@ -45,7 +62,8 @@ def bodies_in(root, tree):
                       if one['kind'] in ('CompoundStmt', 'CXXTryStmt')]
         elif node['kind'] in RECORDS and node.get('completeDefinition') and not is_macro(node.get('loc', {})):
             path, _ = begin_in(node, root)
-            found += [(path, node['loc'].get('offset', 0), node.get('name', ''), NAMED)] if node.get('name') else []
+            if node.get('name') and path and not (language_named(path) == 'c' and is_of_c(node)):
+                found.append((path, node['loc'].get('offset', 0), node['name'], NAMED))
     return {one for one in found if one[0]}
 
 

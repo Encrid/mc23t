@@ -139,6 +139,10 @@ int main(int count, char **words)
 
 #include <stdint.h>
 
+struct other_wide_t {
+    int32_t many[9];
+};
+
 template <typename item_t>
 struct other_box_t {
     item_t *held;
@@ -180,6 +184,11 @@ static void other_note(int32_t given, int32_t *to)
 
 int main(int count, char **words)
 {
+    other_wide_t wide = {.many = {count}};
+    other_wide_t next = {};
+
+    next = wide;
+    count = next.many[0];
     other_note(count, &count);
     return other_help(count) > static_cast<uint32_t>(other_one<int32_t>(words[0][0]));
 }

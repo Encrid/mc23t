@@ -22,6 +22,9 @@ idle_ifs    An `if` drops the results of its condition too, if all its sides
             same as the end of a function, `continue;` as the end of a loop,
             and `break;` as the end of a switch. Each of them also does the
             same as an equal statement after the `if`.
+dropped_in  The compiler writes the function that copies a structure of C++,
+            and gives it the place of the structure. No person can change what
+            it drops.
 last_of     The statements that only such an end or such a statement follows.
 """
 import itertools
@@ -181,6 +184,8 @@ def dropped_in(root, _, tree):
     left, found = [(node, False) for node in children(tree)], set()
     while left:
         node, value = left.pop()
+        if node['kind'] in LEAVES and node.get('isImplicit'):
+            continue
         found.update(drops_of(node, root, value))
         left += [(one, node['kind'] == 'StmtExpr') for one in children(node)]
     return sorted(found)
