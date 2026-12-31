@@ -27,12 +27,13 @@ refused   A pack that cannot hold what it must stops, and names it. A rule has
           all such faults in 1 pack, since that must tell each one.
 """
 import dataclasses
+import json
 import platform
 import tomllib
 
 from projects.claims import claim
 from projects.small_projects import SETTINGS, Project
-from projects.toml_text import toml_text
+from projects.toml_text import toml_text, written
 
 UNNAMED = 'its third_party in [parts] does not name '
 IN = (['{%s}/NOTICE', '{%s}/inner/COPYING'], ['third_party/%s/license'], *[['{%s}/NOTICE']] * 5)
@@ -149,7 +150,7 @@ def rows_of(kit, faulty):
 
 
 def table_text(name, table):
-    return '\n[%s]\n%s' % (name, toml_text(table))
+    return '\n[%s]\n%s' % (name, ''.join('%s = %s\n' % (json.dumps(key), written(one)) for key, one in table.items()))
 
 
 def settings_of(kit, parts, faulty):
@@ -170,15 +171,15 @@ def settings_of(kit, parts, faulty):
         'tools', {'writer': '{%s}/%s' % (ran, ran)}) + table_text('kinds.copied', {'output': '{name}'})
     text += table_text('[kinds.copied.steps]', {'run': ['{python}', '-c', WRITES, '{output}', '{writer}', '{held}',
                                                         '{%s}/%s.h' % (cited, cited)]})
+    said = '%s %d' % (kit.name, kit.sum + sum(list(kit.others.values())[1:3]))
+    starts = {'run': [{'run': ['{package}/%s{exe}' % kit.tool], 'claims': {'status': 0, 'line': [said]}}]}
     if not parts:
-        return text + table_text('package', proof)
+        return text + table_text('package', {**proof, **starts})
     if faulty:
         text += table_text('compose.lost', {'headers': ['include/*/%s_lost.h' % kit.tool], 'part': kit.tool})
     for part, uses in ((kit.name, []), (kit.tool, [kit.name])):
         text += table_text('parts.' + part, {'name': part + '_kit', 'folder': part, 'uses': uses,
                                              'third_party': listed[part]})
-    said = '%s %d' % (kit.name, kit.sum + sum(list(kit.others.values())[1:3]))
-    starts = {'run': [{'run': ['{package}/%s{exe}' % kit.tool], 'claims': {'status': 0, 'line': [said]}}]}
     return text + table_text('parts.%s.package' % kit.name, proof) + table_text(
         'parts.%s.package' % kit.tool, {**starts, **(proof if faulty else {})})
 

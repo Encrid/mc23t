@@ -4,7 +4,9 @@
 """github_workflows checks the workflows of my_toolchain, which each project
 calls. given_files checks that a project calls them.
 
-target_faults The own tests run on each target that a project can name.
+target_faults The own tests run on each target that a project can name. A row
+              of the matrix repeats what the settings of the tools state, so
+              each value must be the same.
 hashed_faults A key with a path of no file never changes, so CI keeps an old
               cache.
 moving_faults
@@ -38,6 +40,8 @@ from core.settings import tools_table
 WORKFLOW = re.compile(r'\.github/workflows/[^/]+\.yml')
 READ = re.compile(r'\.github/(?:[^/]+/)*[^/]+\.ya?ml')
 TOOLCHAIN = '.github/workflows/toolchain.yml'
+ROW = re.compile(r'- target: (\S+)\n +runner: (\S+)\n +architecture: (\S+)\n(?: +llvm: (\S+)\n)?')
+STATED = 'runner', 'architecture', 'digest of LLVM'
 TARGET = re.compile(r'^\s*- target: (\S+)\s*$', re.M)
 KEY = re.compile(r'^(?P<before> *(?:- +)*)(?P<quote>["\']?)(?P<key>[\w.-]+)(?P=quote) *:(?: +(?P<value>.*))?$')
 KEYS = {
@@ -57,7 +61,16 @@ HASHED = re.compile(r'hashFiles\(([^)]*)\)')
 def target_faults(path, text):
     named, every = TARGET.findall(text), tools_table()['targets']
     return ['%s: the matrix does not test %s' % (path, target) for target in every if target not in named] + [
-        '%s: %s is not a target of the tools' % (path, target) for target in named if target not in every]
+        '%s: %s is not a target of the tools' % (path, target) for target in named if target not in every] + [
+        '%s: %s has the %s %s, and the tools state %s' % (path, target, key, value, wanted)
+        for target, *values in ROW.findall(text) if target in every
+        for key, value, wanted in zip(STATED, values, machine_of(target)) if value != wanted]
+
+
+def machine_of(target):
+    row = tools_table()['targets'][target]
+    pack = tools_table()['pins']['llvm']['archives'][target]
+    return row['runner'], row['architecture'], pack['digest'] if row.get('sanitize') else ''
 
 
 def hashed_faults(root, path, text):

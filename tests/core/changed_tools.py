@@ -37,7 +37,7 @@ SIZE, ROUNDS = 5, 40
 
 def changed(world, tools, old, new):
     done = subprocess.run([sys.executable, '-c', CHANGE, str(world.tools.home / 'tests'), str(tools.store),
-                           str(tools.home), TOOL, old, new], capture_output=True, text=True)
+                           str(tools.home), TOOL, old, new], capture_output=True, encoding='utf-8')
     if done.returncode:
         raise RuntimeError(done.stderr)
     return int(time.time())

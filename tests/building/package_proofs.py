@@ -16,7 +16,8 @@ proofs   The proof writes the files that it finds. A file of an earlier proof is
          remove it, and the package has no proof then.
 red      A proof that ends with another number than 0 leaves no zip, also not
          the one of an earlier run.
-claimed  A command states its end and its lines, as a case does.
+claimed  A command states its end, its lines and its files, as a case does.
+         A file that only the project has is not there for it.
 programs_of
          2 programs, and commands for both or for 1. For a target that does not
          run here, `pack` names the machine that starts them.
@@ -56,14 +57,18 @@ FAULTS = {
         '        put_whole(part, zipped)\n        prove(config, values, zipped)\n', RED),
     'the zip of an earlier run stays': (PACK, '    cleared(zipped)\n', '', RED),
     'a package needs no proof': (
-        PACK, "    if not package.get('proof') and (linked or not package.get('run')):", '    if False:', LACKING),
+        PACK, '    if not artifacts(config) and', '    if True or', LACKING),
     'only the status of a program counts': (
         PACK, "        wrong = untrue(one['claims'], code, said, mine)\n",
         "        wrong = untrue({'status': one['claims']['status']}, code, said, mine)\n", FALSE),
+    'a claim reads the files of the project': (
+        PACK, "'package', 'root', 'build', 'out', 'dist'", "('package',)", FALSE),
+    'only pack names a lost proof': (
+        'checks/project/stated_names.py', 'in unproved_package(view) or', 'in', LACKING),
     '1 good program is the proof for all': (PACK, '    if lost:\n', '    if False:\n', LEFT),
     'a program that did not start here is told as good': (
         PACK, "'ran' if here else NOT_HERE % values['target']", "'ran'", AWAY),
-    'a header needs no program': (PACK, '(linked or not', '(not', HEADER)}
+    'a header needs no program': (PACK, " and not linked:\n", ':\n', HEADER)}
 FAULTS |= {'small letters are another path': (
     'core/systems/windows.py', 'return data.lower()', 'return data', PATHS % 'small letters')} if WINDOWS else {}
 LISTS = "import os; print('it has', *sorted(os.listdir()))"
@@ -133,13 +138,17 @@ def lacking(draw, world, name):
         said = world.run(root, 'pack')
         claim(said.status == 1 and name + ' has no proof: ' in said.text and not zips(root), '%s: %d: %s: %s' % (
             what, said.status, zips(root), said.text[-900:]))
+        said = world.run(root, 'check', '--only', 'stated_names')
+        claim(name + ' has no proof: ' in said.text, '%s: check: %s' % (what, said.text[-900:]))
 
 
 def claimed(draw, world, name):
-    word = draw.word()
+    word, source = draw.word(), 'data/%s.bin' % name
     for claims, right in (({'line': [word]}, True), ({'line': [word + ' of it']}, False), ({'lacks': [word]}, False),
-                          ({'line': []}, False)):
-        root = world.folder('project', project_of(name, word.encode(), package_of("print('%s')" % word, **claims)))
+                          ({'line': []}, False), ({'files': {name + '.bin': word}}, True), ({'files': {source: word}}, False),
+                          ({'files': {'{root}/' + source: word}}, False), ({'output': 'said.txt'}, False)):
+        root = world.folder('project', project_of(name, word.encode(), package_of("print('%s')" % word, **claims),
+                                                 (('said.txt', word + '\n'),)))
         said = world.run(root, 'pack')
         claim((said.status == 0) == right == bool(zips(root)) and 'Traceback' not in said.text, '%s: %s: %d: %s' % (
             FALSE, claims, said.status, said.text[-900:]))

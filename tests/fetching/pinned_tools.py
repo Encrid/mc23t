@@ -35,13 +35,14 @@ import time
 from pathlib import Path
 
 from projects.claims import claim
+from projects.drawn_repository import committed, configured, pointed, repository
 from projects.tools import fresh_variables
 
 OWN, WHOLE = 'a project runs the tools of its commit', 'only a whole commit is a commit'
 LOCAL = 'the settings of 1 machine hold whole paths'
 KEPT = 'Python keeps the compiled form of each commit in the store'
 STORE = 'the tools get the store of their project'
-CLAIMS = STORE, OWN, WHOLE, LOCAL, KEPT, 'git works', 'a run with a commit ends well'
+CLAIMS = STORE, OWN, WHOLE, LOCAL, KEPT, 'a run with a commit ends well'
 FAULTS = {
     'the tools of 1 commit serve each other one': (
         '../../project.py', "place = store / 'commits' / commit", "place = store / 'commits' / 'now'",
@@ -110,34 +111,20 @@ def served(folder):
             server.shutdown()
 
 
-def git(root, *words):
-    done = subprocess.run(['git', '-C', str(root), '-c', 'user.name=a', '-c', 'user.email=a@example.org',
-                           '-c', 'core.hooksPath=none', *words], capture_output=True)
-    claim(done.returncode == 0, 'git works: not %s: %s' % (words[0], done.stderr.decode('utf-8', 'replace')))
-    return done.stdout
-
-
 def commits_of(draw, world, origin):
     origin.mkdir(parents=True)
-    git(origin, 'init', '-q', '-b', 'main')
-    git(origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true')
-    for name in ('project.py', 'license', '.gitattributes', '.gitignore'):
-        (origin / name).write_bytes((world.tools.home / name).read_bytes())
-    found = {}
+    repository(origin)
+    configured(origin, uploadpack={'allowanysha1inwant': 'true'})
+    others = {name: (world.tools.home / name).read_bytes() for name in ('project.py', 'license', '.gitattributes', '.gitignore')}
+    code, found, last = {'toolchain.toml': b'[none]\n'}, {}, []
     for _ in range(COMMITS):
-        code = origin / 'src' / 'code'
-        code.mkdir(parents=True, exist_ok=True)
-        (code / 'commands.py').write_bytes(TOOL.encode() + b'# %s\n' % draw.word().encode())
-        (code / 'toolchain.toml').write_bytes(b'[none]\n')
-        end = draw.pick((b'\n', b'\r\n', b''))
-        (code / ('%s.py' % draw.word())).write_bytes(b'NAME = 1' + end)
-        (code / ('%s.bin' % draw.word())).write_bytes(bytes(draw.below(256) for _ in range(40)))
-        git(origin, 'add', '-A')
-        git(origin, 'commit', '-q', '-m', draw.word())
-        commit = git(origin, 'rev-parse', 'HEAD').decode().strip()
-        names = git(origin, 'ls-tree', '-r', '--name-only', commit, 'src/code').decode().split()
-        found[commit] = {name.removeprefix('src/code/'): hashlib.sha256(
-            git(origin, 'show', '%s:%s' % (commit, name))).hexdigest() for name in names}
+        code['commands.py'] = TOOL.encode() + b'# %s\n' % draw.word().encode()
+        code['%s.py' % draw.word()] = b'NAME = 1' + draw.pick((b'\n', b'\r\n', b''))
+        code['%s.bin' % draw.word()] = bytes(draw.below(256) for _ in range(40))
+        texts = {**others, **{'src/code/' + name: data for name, data in code.items()}}
+        last = [committed(origin, draw.word(), *last, texts=texts.items())]
+        found[last[0]] = {name: hashlib.sha256(data).hexdigest() for name, data in code.items()}
+    pointed(origin, 'main', {'heads/main': last[0]})
     return found
 
 

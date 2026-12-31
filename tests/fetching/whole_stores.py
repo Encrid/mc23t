@@ -18,6 +18,11 @@ stamped   The time and the size of each file. A file that fetch writes again has
           a new time.
 BLOCK     The pin of the analyzers of C#, which the rule replaces. Each project
           with C# fetches it.
+gone_back The source gets another archive, and fetch stops at each file that it
+          removes. Each time, the settings name the first one again.
+machines  The tool has an archive for each target. The folder gets the tool and
+          the stamp of another one, as in a store that 2 machines share.
+          Then the folder is away for PAUSE seconds, with its lock held.
 stopped   fetch starts in empty folders and stops in the middle of a write, for
           each kind of file that it writes. The next fetch must give all files.
 """
@@ -26,15 +31,23 @@ import io
 import re
 import shutil
 import tarfile
+import time
+import tomllib
 import zipfile
 
+from core.settings import tools_table
+from core.variables import this_target
+from fetching.unpack import one_run
 from projects.claims import claim
 from projects.small_projects import HERE, draw_project
 
 LACKS, SURPLUS = 'the folder has each file that keep names', 'a file that keep no longer names is gone'
 PATCHED, AGAIN = 'the patch is in the folder that top names', 'a fetch with no change writes no file'
 STOPPED = 'a fetch after a stopped one gives all files'
-CLAIMS = LACKS, SURPLUS, PATCHED, AGAIN, STOPPED
+BACK = 'a stopped change of a source leaves the old one or the new one whole'
+MACHINE = 'a tool of another machine is no tool of this one'
+MOMENT = 'a command waits for a tool that gets a new folder'
+CLAIMS = LACKS, SURPLUS, PATCHED, AGAIN, STOPPED, BACK, MACHINE, MOMENT
 STOPPER = (HERE / 'tests' / 'projects' / 'stopper.py').as_posix()
 FAULTS = {
     'the stamp does not state what keep names': (
@@ -46,17 +59,34 @@ FAULTS = {
         'fetching/fetch.py', "if 'top' in source else []", "if '{' in source.get('top', '') else []", PATCHED),
     'a source that is there is fetched again': (
         'fetching/fetch.py', "return (into / STAMP).is_file() and", 'return False and', AGAIN),
-    'a source has its stamp before its patch': (
-        'fetching/fetch.py', '''\
-        for patch in patches:
-            patched(tree, patch)
-        licenses_there(source, values)
-        write_whole(into / STAMP, stamp)
+    'a source gets its name before its patch and its stamp': (
+        'fetching/unpack.py', '''\
+    finish(fresh)
+    put_in_place(folder, fresh)
 ''', '''\
-        write_whole(into / STAMP, stamp)
-        for patch in patches:
-            patched(tree, patch)
-''', STOPPED),
+    put_in_place(folder, fresh)
+    finish(folder)
+''', BACK),
+    'a source is removed before the new one is whole': (
+        'fetching/unpack.py', '''\
+    fresh = emptied(folder)
+    fresh.mkdir(parents=True)
+    unpacked(archive, fresh, None)
+    finish(fresh)
+    put_in_place(folder, fresh)
+''', '''\
+    cleared(folder)
+    folder.mkdir(parents=True)
+    unpacked(archive, folder, None)
+    finish(folder)
+''', BACK),
+    'the stamp of each machine is right': (
+        'fetching/pins.py', '!= folder_stamp(packs_of(config, name, home)):',
+        "not in [folder_stamp(packs_of(config, name, one)) for one in pin.get('archives', {home: pin})]:", MACHINE),
+    'all machines of a store have 1 folder': (
+        'core/settings.py', "target=this_target(",
+        "target='any' if pin['title'] == 'a drawn archive' else this_target(", MACHINE),
+    'nobody waits for the new folder': ('fetching/pins.py', 'found_later(config, name) or ', '', MOMENT),
     'a tool is unpacked in its place': (
         'fetching/unpack.py', '''\
     fresh.mkdir()
@@ -71,6 +101,7 @@ FAULTS = {
         unpacked(archive, fresh, keep)
     return
 ''', STOPPED)}
+TARGETS = [name for name in tools_table()['targets']]
 STORES = {'archives': ('archives',)}
 BLOCK = re.compile(r'\[pins\.csharp_guidelines\]\n(?:.+\n)+')
 PIN = '''[pins.csharp_guidelines]
@@ -99,6 +130,11 @@ PATCH = '''diff --git a/text.txt b/text.txt
 -second
 +changed
 '''
+ARCHIVES = '''
+[pins.csharp_guidelines.archives]
+%s
+'''
+PAUSE = 6
 KEEPS = ('ab', 'abc', 'ac', 'ad', None)
 
 
@@ -153,6 +189,60 @@ def stopped(draw, tools, root, *folders):
             STOPPED, kind, said.status, differ, said.text[-900:]))
 
 
+def gone_back(draw, tools, root, into, texts):
+    whole, record = files_in(into), root.with_name('writes.txt')
+    settings = root / '.toolchain' / 'config' / 'sources.toml'
+    old, digest = settings.read_text(encoding='utf-8'), hashlib.sha256(texts).hexdigest()
+    top = into / tomllib.loads(old)['source'][0]['top']
+    fresh = packed({'%s/%s' % (top.name, name): data for name, data in (
+        ('text.txt', b'first\nsecond\n'), (draw.word() + '.txt', b'new'))})
+    new = old.replace(digest, hashlib.sha256(fresh).hexdigest()).replace('drawn.zip', 'fresh.zip')
+    (root / 'third_party' / 'fresh.zip').write_bytes(fresh)
+
+    def run(kind):
+        settings.write_text(new, encoding='utf-8')
+        tools.run(root, 'fetch', hook=(STOPPER, record, kind))
+        left = files_in(into)
+        settings.write_text(old, encoding='utf-8')
+        tools.run(root, 'fetch')
+        return left
+    good = whole, run('removes')
+    for kind in dict.fromkeys(record.read_text(encoding='utf-8').splitlines()):
+        left = run(kind)
+        claim(left in good, '%s: after a stop at %s, there is only %s' % (BACK, kind, sorted(left)))
+
+
+def machines(draw, world, tools, root, settings, pin):
+    (table, text), here = settings, this_target(tools_table()['targets'])
+    other, rows, found = draw.pick([one for one in TARGETS if one != here]), [], {}
+    for target in TARGETS:
+        found[target] = packed({'in/tool.bin': target.encode()})
+        path = world.place / ('%s.zip' % target)
+        path.write_bytes(found[target])
+        rows.append('%s = { host = "%s", digest = "%s" }' % (target, target, hashlib.sha256(found[target]).hexdigest()))
+    table.write_text(BLOCK.sub(lambda _: PIN.format(
+        name=pin, first='tool.bin', url=world.place.as_uri() + '/{host}.zip', digest='', keep='').replace(
+            'digest = ""\n', '').replace('{version}', '{version}-{target}') + ARCHIVES % '\n'.join(rows), text),
+        encoding='utf-8', newline='\n')
+    folder = tools.store / pin / ('1-' + here)
+    tools.run(root, 'fetch')
+    tool, stamp = folder / 'in' / 'tool.bin', folder / 'fetched.txt'
+    claim(tool.is_file() and tool.read_bytes() == here.encode(), '%s: %s has no tool of %s' % (MACHINE, folder, here))
+    tool.write_bytes(other.encode())
+    stamp.write_text(hashlib.sha256(found[other]).hexdigest(), encoding='utf-8')
+    said = tools.run(root, 'fetch')
+    claim(tool.read_bytes() == here.encode(), '%s: it is that of %s: %s' % (MACHINE, other, said.text[-900:]))
+    if world.aimed in ('', MOMENT):
+        away = folder.with_name('away')
+        with one_run(folder):
+            folder.rename(away)
+            running = tools.start(root, 'build')
+            time.sleep(PAUSE)
+            away.rename(folder)
+        said = tools.end(running)
+        claim('is not fetched' not in said.text, '%s: %s' % (MOMENT, said.text[-900:]))
+
+
 def holds(draw, world):
     form = ('zip', 'tar')[int(draw.seed) % 2]
     names = {letter: '%s_%s.bin' % (letter, draw.word()) for letter in 'abcd'}
@@ -184,5 +274,10 @@ def holds(draw, world):
         claim(there <= kept, '%s: with keep %s, there: %s' % (SURPLUS, keep, sorted(there - kept)))
         changed = [one for one in tops if b'changed' in (into / one / 'text.txt').read_bytes()]
         claim(changed == [top], '%s: top is %s, and these have the patch: %s' % (PATCHED, top, changed))
-    stopped(draw, tools, root, folder, into)
+    if world.aimed in ('', STOPPED):
+        stopped(draw, tools, root, folder, into)
+    if world.aimed in ('', BACK):
+        gone_back(draw, tools, root, into, texts)
+    if world.aimed in ('', MACHINE, MOMENT):
+        machines(draw, world, tools, root, (table, text), pin)
     return repr((digest, tops))

@@ -27,6 +27,8 @@ mirrored A pin with 3 mirrors and its maker. Each of them can fail, but for 1. I
          of a mirror must start with https, so AWAY brings it to this machine,
          and also keeps the order of the list. The seeds share a store, so each
          one has its own name of the list.
+TAKES    Opens each file of a download, and gives a full disk: at once, or at
+         the first byte.
 OUTSIDE  An archive with a file that would land beside the folder of its source:
          by its name, by a whole path, or through a link. Nothing may be there.
 """
@@ -47,12 +49,15 @@ BYTES, REST = 'a source has its right bytes', 'fetch takes the rest of a stopped
 END, SECOND = 'a patch with no end is refused', 'fetch asks each address until 1 is good'
 OUT = 'an archive writes only into its folder'
 USELESS, LETTERS = 'a patch that changes nothing stops fetch', 'a patch keeps the bytes of a file in any encoding'
-CLAIMS = (BYTES, REST, END, SECOND, OUT, USELESS, LETTERS, 'a patch of another file is refused', 'a source from a good server is there',
+FULL = 'fetch names a disk that takes no more bytes'
+CLAIMS = (BYTES, REST, END, SECOND, OUT, USELESS, LETTERS, FULL, 'a patch of another file is refused', 'a source from a good server is there',
           'fetch has no error of its own', 'fetch ends with 1 for a refused patch')
 FAULTS = {
     'no digest is compared': (
         'fetching/download.py', "            if found != digest:\n                cleared(part)",
         "            if False:\n                cleared(part)", BYTES),
+    'a full disk is a fault of the network': (
+        'fetching/download.py', '    except OSError as error:\n        die(', '    except ZeroDivisionError as error:\n        die(', FULL),
     'a stopped download ends fetch': (
         'fetching/download.py', 'if now == had:', 'if True:', REST),
     'a patch that ends inside a hunk is whole': (
@@ -103,6 +108,29 @@ def opened(asked, **how):
 
 
 urllib.request.urlopen = opened
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
+runpy.run_path(sys.argv[0], run_name='__main__')
+'''
+TAKES = '''import builtins, errno, io, os, runpy, sys
+real, most, sys.argv = open, int(sys.argv[1]), sys.argv[2:]
+
+
+class Small(io.FileIO):
+    def write(self, data):
+        if self.tell() + len(data) > most:
+            raise OSError(errno.ENOSPC, 'the disk is full')
+        return super().write(data)
+
+
+def opened(path, mode='r', *more, **how):
+    if not str(path).endswith('.part') or 'r' in mode:
+        return real(path, mode, *more, **how)
+    if most < 0:
+        raise OSError(errno.ENOSPC, 'the disk is full')
+    return Small(path, mode.replace('b', ''))
+
+
+builtins.open = opened
 sys.path.insert(0, os.path.dirname(sys.argv[0]))
 runpy.run_path(sys.argv[0], run_name='__main__')
 '''
@@ -298,6 +326,19 @@ def useless(draw, world, tools):
               and not (place / 'fetched.txt').exists(), '%s: %s: %d: %s' % (USELESS, form, said.status, said.text[-900:]))
 
 
+def full_disk(draw, world, tools):
+    name = draw.word()
+    data = packed('tar', {'license': bytes(draw.below(256) for _ in range(900))})
+    root = world.folder('full', draw_project(draw, languages=('c',)).changed(more=(
+        ('.toolchain/config/sources.toml', LOCAL % (name, 'tar', hashlib.sha256(data).hexdigest(), name)),
+        ('third_party/drawn.tar', data))))
+    for most in (-1, 0):
+        shutil.rmtree(tools.store / 'archives' / hashlib.sha256(data).hexdigest(), ignore_errors=True)
+        said = tools.run(root, 'fetch', hook=('-c', TAKES, str(most)))
+        claim(said.status == 1 and 'the disk is full' in said.text and 'network' not in said.text
+              and 'Traceback' not in said.text, '%s: it takes %d: %s' % (FULL, most, said.text[-900:]))
+
+
 def outside(draw, world, tools):
     start = draw_project(draw.inner('outside'), languages=('c',))
     for at, (form, word, members) in enumerate(outside_of(draw, world.place)):
@@ -333,6 +374,7 @@ def holds(draw, world):
         mirrored(draw, world, server)
         outside(draw, world, tools)
         useless(draw, world, tools)
+        full_disk(draw.inner('full'), world, tools)
     finally:
         server.shutdown()
         server.server_close()

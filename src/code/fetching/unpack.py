@@ -10,6 +10,8 @@ STAMP       The file that states all that decides what is in the folder: the
             digest of each archive, and which of its files the folder gets. So
             a new `keep` unpacks the archive again.
 Pack        An archive, and which of its files the folder gets.
+fetched     A source gets its patches and its stamp before its name. So a
+            stopped run leaves the old folder whole, or no folder.
 RENAMING    The seconds to wait for a program that uses a file of the folder.
 is_whole    Reads names and sizes only. A file of the right size with other
             bytes stays if the program still answers. A file that `keep` does
@@ -51,17 +53,23 @@ def folder_stamp(packs):
                     for pack in packs)
 
 
-def fetched(url, digest, folder, fetch, keep=None, mirrors=None):
-    archive = shared_archive(url, digest, archive_folder(fetch) / digest[:64], fetch, mirrors)
-    cleared(folder)
-    folder.mkdir(parents=True)
-    unpacked(archive, folder, keep)
+def fetched(url, digest, folder, fetch, finish):
+    archive = shared_archive(url, digest, archive_folder(fetch) / digest[:64], fetch)
+    fresh = emptied(folder)
+    fresh.mkdir(parents=True)
+    unpacked(archive, fresh, None)
+    finish(fresh)
+    put_in_place(folder, fresh)
+
+
+def lock_of(folder):
+    return folder.with_name(folder.name + '.lock')
 
 
 @contextlib.contextmanager
 def one_run(folder):
     folder.parent.mkdir(parents=True, exist_ok=True)
-    with opened_own(folder.with_name(folder.name + '.lock'), 'a+b') as lock:
+    with opened_own(lock_of(folder), 'a+b') as lock:
         lock_file(lock)
         yield
 
@@ -69,9 +77,7 @@ def one_run(folder):
 def made_whole(packs, folder, fetch, found):
     archives = [(readable(shared_archive(pack.url, pack.digest, archive_folder(fetch) / pack.digest[:64], fetch,
                                          pack.mirrors)), pack.keep) for pack in packs]
-    fresh, old = (folder.with_name(folder.name + end) for end in ('.new', '.old'))
-    for left in (fresh, old):
-        cleared(left)
+    fresh = emptied(folder)
     if is_whole(archives, folder):
         part = folder / (STAMP + '.part')
         text_written(part, folder_stamp(packs))
@@ -82,6 +88,17 @@ def made_whole(packs, folder, fetch, found):
     for archive, keep in archives:
         unpacked(archive, fresh, keep)
     text_written(fresh / STAMP, folder_stamp(packs))
+    put_in_place(folder, fresh)
+
+
+def emptied(folder):
+    for end in ('.new', '.old'):
+        cleared(folder.with_name(folder.name + end))
+    return folder.with_name(folder.name + '.new')
+
+
+def put_in_place(folder, fresh):
+    old = folder.with_name(folder.name + '.old')
     if folder.exists():
         given_name(folder, old)
     given_name(fresh, folder)

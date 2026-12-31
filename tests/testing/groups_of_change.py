@@ -33,6 +33,8 @@ expected Into the branch of the releases, the groups of the whole project always
 import subprocess
 
 from projects.claims import claim
+from projects.drawn_repository import committed, pointed
+from projects.drawn_repository import repository as made_repository
 from projects.small_projects import SETTINGS as STATED
 from projects.small_projects import Project, files_of
 from projects.toml_text import toml_text
@@ -210,9 +212,11 @@ def judged(draw, world, repository, coded):
     answers, start = [], Project(repository.name, (), tuple(repository.texts.items()))
     place = 'project%d' % coded
     root = world.folder(place, start)
-    for words in (('init', '-q', '-b', 'dev'), ('add', '-A'), ('commit', '-q', '-m', 'start'), ('branch', 'main')):
-        git(root, *words)
+    made_repository(root, 'dev')
+    commit = committed(root, 'start', texts=files_of(start).items())
+    pointed(root, 'dev', {'heads/dev': commit, 'heads/main': commit})
     if not coded and world.aimed in ('', *ASKED):
+        git(root, 'read-tree', 'HEAD')
         asked_git(draw.inner('git'), world, repository, root)
     listed = world.place / ('changed%d.txt' % coded)
     for kind in draw.order(CHANGES):

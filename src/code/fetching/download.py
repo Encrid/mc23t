@@ -6,6 +6,8 @@ it only after a check of its digest. The length of a digest tells if it is a
 sha256 or a sha512.
 
 GONE            The server knows no such file. A maker removes old versions.
+ROUNDS          The old bytes can be the fault, so a mirror that goes on from
+                some gets 1 more try, from byte 0.
 shared_archive  A download that stopped goes on from its bytes. If the digest
                 is then wrong, it starts again from byte 0, 1 time, since the
                 old bytes can be the fault.
@@ -32,7 +34,7 @@ from core.own_writes import cleared, opened_own, put_whole
 from core.report import die
 
 MIRRORS = 'zig-mirrors.txt'
-GONE = (404, 410)
+GONE, ROUNDS = (404, 410), 2
 REMOVED = '. It has probably removed this version, so state a newer one and its digest'
 
 
@@ -114,17 +116,18 @@ def mirror_lines(path):
 
 def mirrored(url, path, digest, fetch):
     part = path.with_name(path.name + '.part')
-    had = size_of(part)
-    print('downloading %s from byte %d' % (url, had), file=sys.stderr, flush=True)
-    if not mirror_gives(url, part, had, fetch):
-        print('the mirror does not give %s' % path.name, file=sys.stderr, flush=True)
-        return False
-    if digest_of(part, digest) == digest:
-        put_whole(part, path)
-        return True
-    cleared(part)
-    print('the mirror gives %s with a different sha256' % path.name, file=sys.stderr, flush=True)
-    return had > 0 and mirrored(url, path, digest, fetch)
+    for _ in range(ROUNDS if size_of(part) else 1):
+        had = size_of(part)
+        print('downloading %s from byte %d' % (url, had), file=sys.stderr, flush=True)
+        if not mirror_gives(url, part, had, fetch):
+            print('the mirror does not give %s' % path.name, file=sys.stderr, flush=True)
+            return False
+        if digest_of(part, digest) == digest:
+            put_whole(part, path)
+            return True
+        cleared(part)
+        print('the mirror gives %s with a different sha256' % path.name, file=sys.stderr, flush=True)
+    return False
 
 
 def mirror_gives(url, part, had, fetch):
@@ -142,9 +145,9 @@ def digest_of(path, like):
 def downloaded(url, part, had, timeout, rate=0, most=0):
     asked = urllib.request.Request(url, headers={'Range': 'bytes=%d-' % had} if had else {})
     try:
-        with urllib.request.urlopen(asked, timeout=timeout) as got, opened_own(
-                part, 'ab' if got.getcode() == 206 else 'wb') as f:
-            return copied(got, f, timeout, rate, most)
+        with urllib.request.urlopen(asked, timeout=timeout) as got, disk_done(
+                part, lambda: opened_own(part, 'ab' if got.getcode() == 206 else 'wb', buffering=0)) as f:
+            return copied(got, lambda block: disk_done(part, lambda: written_whole(f, block)), timeout, rate, most)
     except urllib.error.HTTPError as error:
         if error.code != 416 or not had:
             raise
@@ -153,10 +156,23 @@ def downloaded(url, part, had, timeout, rate=0, most=0):
         return False
 
 
-def copied(got, out, grace, rate, most):
+def disk_done(path, act):
+    try:
+        return act()
+    except OSError as error:
+        die('%s cannot be written: %s' % (path.as_posix(), error))
+
+
+def written_whole(f, block):
+    rest = memoryview(block)
+    while rest:
+        rest = rest[f.write(rest):]
+
+
+def copied(got, keep, grace, rate, most):
     start, size = time.monotonic(), 0
     while block := got.read1(1 << 16):
-        out.write(block)
+        keep(block)
         size, spent = size + len(block), time.monotonic() - start
         if getattr(got, 'length', None) == 0:
             return True

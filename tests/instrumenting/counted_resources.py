@@ -22,6 +22,7 @@ FORCED   The acts of some cases of each program, so each seed has a kept text, a
 both     A program of C# and one of C write into the file of 1 case at the same
          time.
 NONE     Its case is a program of Python, so no code that counts runs.
+RAN      Each language has a case that takes nothing.
 STATIC   Gives back a door that nobody opened.
 EMPTY    realloc with 0 bytes. Its case has a line of its own.
 """
@@ -36,15 +37,18 @@ from projects.toml_text import toml_text
 DIFFER = 'the report of the leaks'
 LOST, STATUS = 'the report of the leaks is there', 'the run is red if a case is wrong'
 NONE = 'a run whose cases reach no counted file is red'
+RAN = 'a program that takes nothing has its counted files in the counts'
 THINGS = 'a memory', 'an event', 'an object', 'a resource'
 VERBS = {'keeps': 'keeps', 'gives': 'gives back', 'calls': 'takes with 0 bytes'}
 CLAIMS = (*('%s %s %s that a case %s' % (DIFFER, how, thing, verb) for how in ('lacks', 'has also')
-            for thing in THINGS for verb in VERBS.values()), LOST, STATUS, NONE)
+            for thing in THINGS for verb in VERBS.values()), LOST, STATUS, NONE, RAN)
 OPENS = '\t\tusing FileStream file = LockedFile.Open( path );\n'
 ENDS = '\t\tusing StreamWriter lines = new( file );\n\t\tint row = 0;\n\n\t\tfile.Position = file.Length;\n'
 FAULTS = {
     'a run that counts nothing is green': (
         'instrumenting/resource_leaks.py', 'if empty == len(cases) and files and not unmeasured:', 'if False:', NONE),
+    'a file of C# that takes nothing counts as not run': (
+        'instrumenting/csharp/changed_copy.py', "text + (COUNTS % path if path in counting else '')", 'text', RAN),
     'a block that comes back does not count': (
         'instrumenting/c/counted_calls.py', "'++' if act == 'take' else '--'", "'++' if act == 'take' else '+= 0'",
         DIFFER + ' has also a memory that a case keeps'),
@@ -229,7 +233,7 @@ ACTS = {'c': {'m': ('memory', 1, 'memory'), 'c': ('memory', 1, 'memory'), 's': (
 GIVES = {'c': {'memory': 'f', 'door': 'x', 'room': 'l'}, 'csharp': {'disposable': 'f', 'door': 'x'}}
 GIVEN = {'c': {'door': '{name}_open', 'room': '{name}_room'}, 'csharp': {'door': 'Open{title}'}}
 KINDS = {'c': ('c', 'h'), 'cxx': ('cpp', 'hpp'), 'csharp': ('cs', None)}
-CASES, FORCED = 6, {'c': ('s', 'y', 'mf'), 'csharp': ('e', 'u', 'o', 'ox', 'y', 'nkw', 'p', 't', 'pftf')}
+CASES, FORCED = 6, {'c': ('', 's', 'y', 'mf'), 'csharp': ('', 'e', 'u', 'o', 'ox', 'y', 'nkw', 'p', 't', 'pftf')}
 LINE = re.compile(r'^leaks: (\w+ (?:keeps|gives back|calls realloc) .+)$', re.M)
 
 
@@ -357,7 +361,8 @@ def thing_of(line):
 def reaches_none(draw, world, project):
     name = draw.word()
     case = {'name': name, 'run': ['{python}', '-c', "print('done')"], 'process': 'command', 'kind': 'whole',
-            'claims': {'status': 0, 'line': ['done']}, 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
+            'claims': {'status': 0, 'line': ['done']},
+            'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
     root = world.folder('project', project.changed(more=(*project.more, (
         'tests/cases/main.toml', 'code = ["src/*/*"]\n' + toml_text({'case': [case]})))))
     said = world.run(root, 'test', '--leaks')
@@ -372,6 +377,7 @@ def holds(draw, world):
         reaches_none(draw.inner('none'), world, project)
     said = world.run(world.folder('project', project), 'test', '--leaks')
     claim('leaks: %d cases, ' % len(cases) in said.text, '%s: %s' % (LOST, said.text[-3000:]))
+    claim('ran no counted file' not in said.text, '%s: %s' % (RAN, said.text[-900:]))
     empty = {case.name for *_, case in cases if case.empty}
     wanted = {line for name, _, case in cases for line in case.lines(name) if case.name not in empty}
     wanted |= {'%s calls realloc with 0 bytes' % name for name in empty}

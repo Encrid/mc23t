@@ -34,6 +34,8 @@ alone   A case empties its folder before it runs. The cases of the tools need
 LINES   So many that half of them is more than Python keeps in its memory for
         a file. Windows gives the size of an open file too late, so the rule
         reads the bytes.
+stuck   A disk gives a file no fixed number, or a program holds each file
+        for ever. The command must end, with the path and the reason.
 memory  A setting asks for more free memory than a machine has. Then 1 case runs
         at a time, and all of them still end.
 """
@@ -61,14 +63,19 @@ BESIDE = 'a run waits for no other build folder'
 ALONE = 'a run of the cases waits for a run that holds the folder'
 HELD, ENDS = 'fetch waits for a run that holds the folder', 'a command beside others ends well'
 FREE = 'a run waits for a file that another program holds'
+STUCK = 'a try that never works ends with the path and the reason'
 TWICE, WHOLE = '2 runs of a case that share a file are red', 'a case with all slots runs alone and 1 time'
 CLAIMS = (SLOT, TURN, MEMORY, TWICE, WHOLE, PARTS_OF, GONE, HELD, ENDS, 'runs at the same time give the same outputs', BESIDE,
-          ALONE, 'a run with a shared thing ends well', 'each case runs', FREE)
+          ALONE, 'a run with a shared thing ends well', 'each case runs', FREE,
+          STUCK)
 WINDOWS = sys.platform == 'win32'
 FAULTS = {
     'all projects of a folder have 1 lock': (
-        'core/locks.py', "handle = opened('folder', Path(place))\n        if not",
-        "handle = opened('folder', Path(place).parents[1])\n        if not", BESIDE),
+        'core/locks.py', 'def named_lock(place):\n', 'def named_lock(place):\n    place = lock_folder()\n', BESIDE),
+    'a lock is tried again with no end': (
+        'core/locks.py', 'for _ in range(TRIES):', 'while True:', STUCK),
+    'a refused file is tried again with no end': (
+        'core/own_writes.py', '            if time.monotonic() > end:', '            if not end:', STUCK),
     'nobody waits for the use of a thing': (
         'testing/test_lanes.py', '    count = runs_at_once(names, slots, case, copies)\n',
         '    count, names = runs_at_once(names, slots, case, copies), []\n', SLOT),
@@ -142,6 +149,22 @@ Path(sys.argv[4]).touch()
 write_whole(Path(sys.argv[2]), sys.argv[3])
 '''
 SHARES, MOMENT = (0, 3), 0.5
+PATCHED = '''import os
+import runpy
+import sys
+
+
+def refused(source, target, **_):
+    raise PermissionError(13, 'no', str(source), None, str(target))
+
+
+%s
+sys.argv = sys.argv[1:]
+sys.path[0] = os.path.dirname(sys.argv[0])
+runpy.run_path(sys.argv[0], run_name='__main__')
+'''
+NEVER = {'os.path.samestat = lambda *_: False': ('folder.lock', 'gives a file no fixed number'),
+         'os.replace = refused': ('.part', 'refused for 5 seconds')}
 ALL_MEMORY, SHORT, FORMS = 1 << 60, 2, ('plain', 'rows', 'seeds')
 
 
@@ -382,7 +405,7 @@ def fetched(draw, world, project):
     tools, waits = world.tools.with_store(STORE), world.place / 'fetch_waits.txt'
     root = world.folder('fetched', with_libraries(draw, project))
     beside = world.folder('beside', with_libraries(draw, project))
-    with file_locked('folder', root / 'build'), file_locked('folder', world.place):
+    with file_locked('folder', root / 'build'), file_locked('folder', tools.store):
         run = tools.start(root, 'fetch', more={'C23_WAITS': str(waits)})
         until(waits.is_file, run)
         other, late = tools.start(beside, 'fetch'), False
@@ -392,11 +415,19 @@ def fetched(draw, world, project):
             late = True
             other.kill()
         early = [path.as_posix() for path in (root / 'build').rglob('fetched.txt')]
-    text, end = tools.end(other).text, tools.end(run)
-    claim(not late, '%s: %s' % (BESIDE, text))
+    claim(not late, '%s: %s' % (BESIDE, tools.end(other).text))
+    end = tools.end(run)
     claim(waits.is_file() and not early, '%s: it got %s: %s' % (HELD, early, end.text[-600:]))
     claim(end.status == 0 and any((root / 'build').rglob('fetched.txt')),
           '%s: not fetch: %s' % (ENDS, end.text[-900:]))
+
+
+def stuck(draw, world, project):
+    root = world.folder('stuck', project)
+    for change, wanted in NEVER.items():
+        said = world.tools.end(world.tools.start(root, 'build', hook=('-c', PATCHED % change)), PATIENCE // 3)
+        claim(said.status == 1 and 'Traceback' not in said.text and all(one in said.text for one in wanted),
+              '%s: %s: %s: %s' % (STUCK, change, said.status, said.text[-1200:]))
 
 
 def alone(draw, world, project):
@@ -424,4 +455,5 @@ def holds(draw, world):
 
 
 PARTS = ((together, CLAIMS[8:10]), (turns, (SLOT, TURN)), (memory, (MEMORY,)), (twice, (TWICE,)), (whole, (WHOLE,)), (parts, (PARTS_OF, GONE)),
-         (texts, (PARTS_OF,)), (held, (FREE,)), (fetched, (HELD, BESIDE)), (alone, (ALONE,)))
+         (texts, (PARTS_OF,)), (held, (FREE,)), (fetched, (HELD, BESIDE)), (alone, (ALONE,)),
+         (stuck, (STUCK,)))

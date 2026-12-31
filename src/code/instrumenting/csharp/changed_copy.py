@@ -8,6 +8,8 @@ A change adds no line, so each message names the right line.
 BUILT          The calls of .NET that always can fail. [fail.calls] adds more.
 DROPPED        An object that nobody frees, and an event that nobody leaves.
 HOLD           As in C.
+COUNTS         The end of a file that counts. As in C, the file has a line in
+               the counts of each program that has it, also if it took nothing.
 changed_copy   A file that 2 programs share is written 1 time. The tests are
                copied only for the leaks, since a test can free what the code
                took. The places of the branches go in last, when the count of
@@ -35,6 +37,17 @@ BUILT = {'ReadAllText': MISSING, 'ReadAllBytes': MISSING, 'ReadAllLines': MISSIN
 DROPPED = ('disposable', 'event')
 HOLD = True
 START = 'C23_START'
+COUNTED = re.compile(r'Toolchain\.Probe\.(?:Take|Give|Count)[<(]')
+COUNTS = '''
+file static class C23Counts
+{
+\t[System.Runtime.CompilerServices.ModuleInitializer]
+\tinternal static void Open()
+\t{
+\t\tglobal::Toolchain.Probe.Count( "%s", 0, 0 );
+\t}
+}
+'''
 ASKED = re.compile(r'Toolchain\.Probe\.Refuse\( "([^"]+)", "([^"]+)" \)')
 
 
@@ -66,7 +79,8 @@ def stop_at_faults(answers):
 
 
 def changed_copy(config, values, change):
-    where, asked, paths, table = new_tree(values, change.run), [], [], config.get('leaks', {})
+    where, table = new_tree(values, change.run), config.get('leaks', {})
+    asked, paths, counting = [], [], []
     calls = {name: named_results(name, value) for name, value in change.calls.items()}
     measured = [path for path in copied_ones(Path(values['root']), 'csharp')
                 if change.measures and change.claimed(path)]
@@ -90,7 +104,8 @@ def changed_copy(config, values, change):
         change.places.update(place + end for place, key in ASKED.findall(text) for end in ('', *(
             one[len(key.partition(':')[0]):] for one, _ in calls[key.partition(':')[0]])))
         (where / path).parent.mkdir(parents=True, exist_ok=True)
-        text_written(where / path, text, '')
+        counting += [path] if COUNTED.search(text) else []
+        text_written(where / path, text + (COUNTS % path if path in counting else ''), '')
     for row in (row for answer in answers for row in answer['rows']):
         rows[row['path']].append({key: row[key] for key in ('kind', 'line', 'col')})
     places, size = parts(rows, change.first)
@@ -98,4 +113,4 @@ def changed_copy(config, values, change):
         text = (where / path).read_text(encoding='utf-8')
         text_written(where / path, text.replace(START, str(start)), '')
     probe_written(where, calls, change.kinds, size if change.measures else 0)
-    return rows, {}, paths if change.kinds else []
+    return rows, {}, counting

@@ -29,7 +29,7 @@ def alone(root, build, target, part):
     linked_folder(build / 'third_party', out / 'third_party')
     done = subprocess.run(tool_command('build') + ['--pack', '--root', str(root), '--target', target, '--part', part,
                                               '--out', str(out)],
-                          capture_output=True, text=True, encoding='utf-8', errors='replace')
+                          capture_output=True, encoding='utf-8', errors='replace')
     cleared(out, sure=False)
     lines = (done.stdout + done.stderr).strip().splitlines() or ['no output']
     return [] if done.returncode == 0 else ['%s: the pack of the part alone for %s fails: %s' % (

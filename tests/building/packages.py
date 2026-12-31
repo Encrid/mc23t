@@ -46,6 +46,7 @@ from projects.small_projects import Project
 from projects.toml_text import toml_text
 
 LESS, FAILED = 'the proof needs each header of the package', 'the proof runs its program'
+STARTS = 'the program of the proof finds no file of the project'
 LACKS, EXTRA = 'the package has each file', 'the package has no file that the project does not name'
 MODE, BYTES, AGAIN = 'each file has its mode', 'each file has its bytes', 'the same files give the same zip'
 BARE, TWICE = 'pack names a header that no file has', 'pack names 2 files with 1 name'
@@ -58,10 +59,14 @@ GIVEN = 'the proof gets the headers and the archives that the project names for 
 JOINED, JOINED_MODE = 'the zip of all targets has each file', 'the zip of all targets has the modes'
 LICENSED = 'the package has the license of each code of others'
 SHAPED = 'the project of the rule has each shape of a package'
-CLAIMS = (LESS, FAILED, LACKS, EXTRA, MODE, BYTES, AGAIN, BARE, TWICE, RESERVED, ALONE, OURS, APART, NOTED, MINE, GIVEN,
-          JOINED, JOINED_MODE, LICENSED, SHAPED)
-LATER = LESS, APART, BARE, TWICE, MINE
+OTHERS = 'a build of 1 part leaves the files of the others'
+CLAIMS = (LESS, FAILED, STARTS, LACKS, EXTRA, MODE, BYTES, AGAIN, BARE, TWICE, RESERVED, ALONE, OURS, APART, NOTED, MINE,
+          GIVEN, JOINED, JOINED_MODE, LICENSED, SHAPED, OTHERS)
+OPENS = 'return (!fopen("%s", "r") || '
+LATER = LESS, APART, BARE, TWICE, MINE, OTHERS
 FAULTS = {
+    '22: a build of 1 part knows only its own files': (
+        'building/build.py', 'output_names(config_of(args.root), values)', 'output_names(config, values)', OTHERS),
     '42: a part builds with each part of the project': (
         'building/project_parts.py', 'found, waiting = set(), list(parts)',
         "found, waiting = set(), list(config.get('parts', {}))", APART),
@@ -69,14 +74,16 @@ FAULTS = {
         'building/pack.py', 'includes = [included.as_posix()]',
         "includes = [included.as_posix(), *map(str, (Path(values['root']) / 'include').iterdir())]", LESS),
     '42: the proof is built and does not run': (
-        'building/pack.py', "        run([built[0].as_posix()], values['root'])\n", '        pass\n', FAILED),
+        'building/pack.py', "        run([built[0].as_posix()], clean.as_posix())\n", '        pass\n', FAILED),
+    '42: the proof starts in the folder of the project': (
+        'building/pack.py', 'run([built[0].as_posix()], clean.as_posix())', "run([built[0].as_posix()], values['root'])", STARTS),
     '42: the proof gets no header of its own': (
         'building/pack.py', "includes += expanded(config['package'].get('include', []), values)", 'pass', GIVEN),
     '42: the proof gets no archive of its own': (
         'building/pack.py', "+ expanded(config['package'].get('link', []), values)}", '}', GIVEN),
-    '43: the zip has no modes': (
-        'building/pack.py', 'member.external_attr = (dist / name).stat().st_mode << 16', 'member.external_attr = 0',
-        MODE),
+    '43: the zip has 1 mode for all files': (
+        'building/pack.py', 'member.external_attr = (dist / name).stat().st_mode << 16',
+        'member.external_attr = 0o100777 << 16', MODE),
     '43: the zip has the times of its files': (
         'building/pack.py', 'member = zipfile.ZipInfo(name, NO_DATE)',
         'member = zipfile.ZipInfo.from_file(dist / name, name)', AGAIN),
@@ -180,7 +187,7 @@ def started(world, kit, root, target):
     with zipfile.ZipFile(root / kit.zipped(kit.tool, target)) as packed:
         packed.extract(name, folder)
     (folder / name).chmod(0o755)
-    done = subprocess.run([str(folder / name)], cwd=folder, capture_output=True, text=True, timeout=60)
+    done = subprocess.run([str(folder / name)], cwd=folder, capture_output=True, encoding='utf-8', timeout=60)
     _, far, over, *_ = kit.others.values()
     said = '%s %d' % (kit.name, kit.sum + far + over)
     claim(done.stdout.strip() == said, '%s: it says %r, and not %r' % (
@@ -195,6 +202,11 @@ def enough(world, kit, root, pack):
     right = proof.read_text(encoding='utf-8')
     proof.write_text(right.replace('!= %d' % kit.sum, '!= %d' % (kit.sum + 1)), encoding='utf-8')
     refused(world, root, pack, FAILED)
+    for path in 'include/%s/%s' % (kit.name, header), 'tests/%s/proof.c' % kit.name:
+        proof.write_text('#include <stdio.h>\n\n' + right.replace('return (', OPENS % path), encoding='utf-8')
+        said = world.run(root, *pack)
+        claim((said.status == 0) == path.startswith('include'), '%s: %s: %d: %s' % (
+            STARTS, path, said.status, said.text[-2000:]))
     proof.write_text(right, encoding='utf-8')
 
 
@@ -212,6 +224,14 @@ def lacking(world, kit):
     for why, file in ((BARE, kit.tool + '_lost.h'), (TWICE, 'start.sh')):
         claim(file in said, '%s: not %s: %s' % (why, file, said[-2000:]))
     claim('has the name of a file that pack writes' in said, '%s: %s' % (MINE, said[-2000:]))
+
+
+def beside(world, kit, root):
+    world.good(root, 'build')
+    every = set(world.outputs(root))
+    said = world.good(root, 'build', '--part', kit.name)
+    lost = sorted(every - set(world.outputs(root)))
+    claim(not lost, '%s: %s: %s' % (OTHERS, ' '.join(lost), said.text[-900:]))
 
 
 def apart(world, kit, root):
@@ -285,7 +305,8 @@ def with_parts(world, kit):
             ((JOINED, JOINED_MODE), lambda: joined(world, kit, root)),
             ((ALONE,), lambda: started(world, kit, root, here)),
             ((AGAIN,), lambda: packed_again(world, kit, root, here, pack)),
-            ((LESS, FAILED), lambda: enough(world, kit, root, pack)),
+            ((LESS, FAILED, STARTS), lambda: enough(world, kit, root, pack)),
+            ((OTHERS,), lambda: beside(world, kit, root)),
             ((APART,), lambda: apart(world, kit, root)),
             ((BARE, TWICE, MINE), lambda: lacking(world, kit))):
         if judges(world, *claims):

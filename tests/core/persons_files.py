@@ -222,7 +222,7 @@ def package_way(spot):
 
 
 def compose_way(spot):
-    return [('pack',)], [(SETTINGS, toml_text({'compose': {spot.word: {
+    return [('build',)], [(SETTINGS, toml_text({'compose': {spot.word: {
         'from': 'data', 'headers': [spot.name], 'into': spot.seen_from('build/' + spot.target)}}})),
         ('data/' + spot.name, 'of the project\n')]
 

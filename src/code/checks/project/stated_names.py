@@ -10,7 +10,10 @@ files_named  Each path and each pattern that must name a file of the project.
 headers_of_package  A pattern for a header of the package that finds none. In a
              folder that the build makes, only pack knows it, and stops.
 programs_of_package
-             A program that no command of [package] run starts.
+             A package with no proof, or a program that no command of
+             [package] run starts. The gate `test` runs pack for each project,
+             so its day of the release is too late to say it. The tools have no
+             package, since a project takes their commit.
 own_paths    A user of the package gets no file of our folders, so a proof that
              reads one there proves nothing.
 unused_of    An output that nothing starts or loads can break, and no run tells
@@ -26,12 +29,13 @@ import re
 from pathlib import Path
 
 from building.build_setup import ready
-from building.pack import bare_headers, programs_left
-from building.project_parts import artifacts
+from building.pack import bare_headers, programs_left, unproved_package
+from building.project_parts import artifacts, views
 from building.step_inputs import output_of
 from core.arguments import arguments
 from core.file_classes import CODE, TEST, taken
 from core.files import files
+from core.folders import holds_tools
 from core.languages import LANGUAGES, language_module
 from core.other_builds import globbed
 from core.report import report
@@ -69,7 +73,8 @@ def links_named(config, values):
 
 
 def programs_of_package(config, values):
-    return programs_left(config, values) if config.get('package') else []
+    return [fault for view in views(config, None) if not holds_tools(values['root'])
+            for fault in unproved_package(view) or programs_left(view, values)]
 
 
 def headers_of_package(config, values):

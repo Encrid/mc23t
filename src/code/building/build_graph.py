@@ -56,7 +56,7 @@ from syntax.python.imports import reached_modules
 
 FEW = 100
 STAGE, COMMANDS = 'stage', SOURCE / 'commands.py'
-TAKEN = ('obj', STAGE, 'cases', 'failed', 'times.json', 'times_broken.json', 'passed.json')
+TAKEN = ('obj', STAGE, 'proof', 'cases', 'failed', 'times.json', 'times_broken.json', 'passed.json')
 PACKED = ('scratch', 'license', 'readme.md', 'third_party', 'package.txt')
 
 

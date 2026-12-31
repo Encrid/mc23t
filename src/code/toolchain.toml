@@ -2,7 +2,7 @@
 title = "zig"
 file = "*/zig{exe}"
 version = "0.17.1"
-folder = "zig/{version}"
+folder = "zig/{version}-{target}"
 url = "https://ziglang.org/download/{version}/zig-{host}-{version}.{format}"
 mirrors = "https://ziglang.org/download/community-mirrors.txt"
 source = "zig-fetch"
@@ -18,7 +18,7 @@ option = "llvm"
 title = "LLVM"
 file = "*/bin/clang{exe}"
 version = "23.1.7"
-folder = "llvm/{version}"
+folder = "llvm/{version}-{target}"
 url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/{archive}"
 keep = ["bin/clang", "bin/clang++", "bin/clang-[0-9]*", "bin/clang.exe", "bin/clang-tidy", "bin/clang-tidy.exe", "bin/llvm-symbolizer", "lib/clang/**", "lib/libLLVM*", "lib/libclang-cpp*"]
 
@@ -32,7 +32,7 @@ aarch64-windows-gnu = { archive = "clang+llvm-23.1.7-aarch64-pc-windows-msvc.tar
 title = "the SDK of .NET"
 file = "dotnet{exe}"
 version = "11.0.101"
-folder = "dotnet/{version}"
+folder = "dotnet/{version}-{target}"
 system_libraries = ["libstdc++.so.6", "libgcc_s.so.1"]
 url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-{host}.{format}"
 
@@ -54,7 +54,7 @@ digest = "dd59c2cf68be37dc50851f9bfd94aec46dccb6d3e2592ff18341a8c3e297c53f"
 title = "the compiler of Slang"
 file = "bin/slangc{exe}"
 version = "2026.24.2"
-folder = "slangc/{version}"
+folder = "slangc/{version}-{target}"
 system_libraries = ["libstdc++.so.6", "libgcc_s.so.1"]
 url = "https://github.com/shader-slang/slang/releases/download/v{version}/slang-{version}-{host}.{format}"
 
@@ -68,7 +68,7 @@ aarch64-windows-gnu = { host = "windows-aarch64", format = "zip", digest = "0f4e
 title = "the Vulkan driver of Mesa that runs a shader on the processor"
 file = "**/*vulkan_lvp.*"
 version = "26.2"
-folder = "lavapipe/{version}"
+folder = "lavapipe/{version}-{target}"
 
 [pins.lavapipe.archives]
 x86_64-windows-gnu = [
@@ -112,7 +112,7 @@ option = "toolchain"
 title = "the engine that runs the modules of WebAssembly in our tests"
 file = "*/lib/*wasmtime.*"
 version = "48.0.5"
-folder = "wasmtime/{version}"
+folder = "wasmtime/{version}-{target}"
 url = "https://github.com/bytecodealliance/wasmtime/releases/download/v{version}/wasmtime-v{version}-{host}-c-api.{format}"
 keep = ["lib/wasmtime.dll", "lib/libwasmtime.so", "LICENSE"]
 

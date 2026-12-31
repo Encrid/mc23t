@@ -94,7 +94,7 @@ def read(draw, world, root, names):
 
 def dead(world, root):
     done = subprocess.run([sys.executable, '-c', DEAD, str(world.tools.home / 'src' / 'code'), str(root)],
-                          capture_output=True, text=True, env=world.tools.env(root), timeout=PATIENCE)
+                          capture_output=True, encoding='utf-8', env=world.tools.env(root), timeout=PATIENCE)
     claim(re.search(r'^1 the process of the check ended with .+\n 1 \[\]$', done.stdout), '%s: %s%s' % (
         LOST, done.stdout[-900:], done.stderr[-900:]))
 

@@ -268,7 +268,7 @@ def floats(draw, world):
     world.good(root, 'build')
     end = '.exe' if os.name == 'nt' else ''
     found = [float.fromhex(subprocess.run([str(next((root / 'build').glob('*-*/scratch/' + name + end))), *map(float.hex, (a, b, c))],
-                                          capture_output=True, text=True).stdout) for name in names]
+                                          capture_output=True, encoding='utf-8').stdout) for name in names]
     claim(found == wanted and wanted[0] != wanted[1], '%s: %s, and not %s' % (JOINED, found, wanted))
 
 

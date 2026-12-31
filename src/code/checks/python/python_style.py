@@ -28,7 +28,7 @@ lone_of          The files of the systems, as windows.py and posix.py, have the
 shadows_of       A variable with the name of a function or an import hides
                  it, also outside of each function.
 calls_of         A file that is opened with no encoding has another text on
-                 another system.
+                 another system. So has the output of a program.
 is_system_test   An import can stand in an if that asks for the system.
 """
 import ast
@@ -177,6 +177,8 @@ def calls_of(tree):
         binary = bool(texts) and all('b' in str(one) for one in texts)
         if name in TEXT and builtin and 'encoding' not in words and not binary:
             found.append((node.lineno, 'P7', "a call of %s that states no encoding" % name))
+        if {'text', 'universal_newlines'} & set(words) and 'encoding' not in words:
+            found.append((node.lineno, 'P7', 'a program whose text has no stated encoding'))
     return found
 
 

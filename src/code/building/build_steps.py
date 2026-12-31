@@ -7,8 +7,12 @@ LONGEST         Windows starts no command of more than 32,767 characters.
 object_paths    The paths of the objects, from the file that graph.zig wrote.
                 It stops if it reads a different count than it was given.
 UNQUOTED        An argument that the file for zig cannot hold as it is.
-shortened       Moves the longest row of arguments of a long command of zig
-                into a file.
+reads_file      The place of the last word that stays, for zig and for the
+                compiler of C#. Both read more words from a file. The place of
+                the store is a part of each reference of C#, so a long path
+                alone can make its command too long.
+shortened       Moves the longest row of arguments of a long command into a
+                file.
 do              The actions of a step, always in the order run, section,
                 contains, copy, rename.
 build_one       A step must write {output}, or the build stops.
@@ -39,10 +43,16 @@ def object_paths(path, count):
     return found if len(found) == count else die('%s names %d objects, and not %d' % (path, len(found), count))
 
 
+def reads_file(argv, values):
+    compiler = '%s/csc.dll' % values.get('csc')
+    return 1 if argv[0] == values['zig'] else argv.index(compiler) if compiler in argv else None
+
+
 def shortened(argv, values):
-    if argv[0] != values['zig'] or len(subprocess.list2cmdline(argv)) < LONGEST:
+    first = reads_file(argv, values)
+    if first is None or len(subprocess.list2cmdline(argv)) < LONGEST:
         return argv
-    ends = [1] + [n for n, one in enumerate(argv) if n > 1 and UNQUOTED.search(one)] + [len(argv)]
+    ends = [first] + [n for n, one in enumerate(argv) if n > first and UNQUOTED.search(one)] + [len(argv)]
     size, start = max((end - start, start + 1) for start, end in zip(ends, ends[1:]))
     file = Path(values['work'] + '.rsp')
     text_written(file, ''.join('"%s"\n' % one for one in argv[start:start + size - 1]))

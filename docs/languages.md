@@ -35,6 +35,8 @@ The rules of C read a header `.h` that a source of C reaches. C++ can include it
 | `x86_64-linux-gnu` | Linux 5.10 or later, glibc 2.31 or later | x86-64 |
 | `aarch64-linux-gnu` | Linux 5.10 or later, glibc 2.31 or later | ARM64 |
 
+A machine of `aarch64-windows-gnu` that tests a shader needs Windows 11 with the update of October 2023 or a later one. Its driver comes in archives of zstd, and no older `tar.exe` reads them.
+
 The 4 targets are equal. Each tool runs on each of them, and each of them can build for the others.
 A project names its targets in `[project] targets`, and CI runs each gate on a machine of that target.
 

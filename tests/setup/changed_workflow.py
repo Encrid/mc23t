@@ -27,7 +27,7 @@ from projects.small_projects import draw_project, files_of, write
 GIVEN, OWN = 'checks/project/given_files.py', 'checks/project/github_workflows.py'
 FOUND = 'the check finds %s'
 CHANGE, LOST, MORE = (FOUND % one for one in ('a changed file', 'a lost file', 'a file that the tools do not give'))
-BACK = 'pin gives the bytes back'
+BACK, KEEPS = 'pin gives the bytes back', 'a commit that no repository gives leaves the settings'
 KINDS = (
     ('a tab before the text', r'(?m)^( +)(runs-on: )', '\t\\1\\2', 'a tab stands before the text'),
     ('an expression with no end', r'(\$\{\{ matrix\.runner) \}\}', r'\1', 'an expression has no end'),
@@ -37,6 +37,10 @@ KINDS = (
     ('a machine that changes on its own', r'(runs-on: ubuntu)-[\d.]+', r'\1-latest', 'changes on its own'),
     ('a lost target', r'(?m)^ +- target: \S+\n +runner: \S+\n +architecture: \S+\n', '', 'the matrix does not test'),
     ('a target of nobody', r'(?m)^( +- target: )\S+$', r'\1other-target', 'is not a target of the tools'),
+    ('another runner', r'(?m)^( +runner: windows-)\d+', r'\g<1>2019', 'and the tools state'),
+    ('another processor', r'(?m)^( +architecture: )(?:x64|arm64)$', r'\1x86', 'and the tools state'),
+    ('another LLVM', r'(?m)^( +llvm: \w{60})\w+', r'\g<1>0000', 'has the digest of LLVM'),
+    ('a machine with no LLVM', r'(?m)^ +llvm: \w+\n', '', 'has the digest of LLVM'),
     ('a key of a cache with no file', r"(hashFiles\(')", r'\1gone/', 'which is no file'),
     ('a job of a pull request that an edit skips', r'(?m)^(name: ci\n[\s\S]*?\n)( +runs-on: )',
      r"\1    if: github.event.action != 'edited'\n\2", 'can skip the job'),
@@ -67,7 +71,7 @@ jobs:
     steps:
       - run: true
 '''
-CLAIMS = (*(SKIPS % one for one in FORMS), *(REFUSES % one for one in UNREAD), GOOD, CHANGE, LOST, MORE, BACK,
+CLAIMS = (*(SKIPS % one for one in FORMS), *(REFUSES % one for one in UNREAD), GOOD, CHANGE, LOST, MORE, BACK, KEEPS,
           *(FOUND % what for what, *_ in KINDS), 'pin writes the workflows of a project',
           'the files that pin writes are no fault', 'the workflows of the tools are no fault',
           'each kind of change has a place')
@@ -80,6 +84,8 @@ FAULTS = {
         '            continue\n', LOST),
     'a file more is no fault': (GIVEN, 'for path in mine if path not in texts]', 'for path in ()]',
                                 MORE),
+    'pin writes a commit before it has it': (
+        'setup/pin.py', '    if not (HERE.parent / commit).is_dir():\n', '    if False:\n', KEEPS),
     'pin leaves a changed file': (
         'setup/pin.py', "        text_given(path, text, path.read_text(encoding='utf-8', errors='replace') if path.is_file() else None)\n",
         "        if not path.is_file():\n            text_given(path, text)\n",
@@ -90,6 +96,8 @@ FAULTS = {
         OWN, "* (line.count('${{') > line.count('}}'))", '* 0', FOUND % 'an expression with no end'),
     'a value with a colon is no fault': (
         OWN, "and (': ' in value or value.endswith(':'))]", 'and False]', FOUND % 'a value with a colon'),
+    'a row can state another machine': (
+        OWN, 'if value != wanted]', 'if False]', FOUND % 'another runner'),
     'a key with a wrong name is no fault': (
         OWN, 'if keys[-1] not in known_keys(keys)]', 'if False]', FOUND % 'a key with a wrong name'),
     'a job that needs a lost job is no fault': (
@@ -172,6 +180,12 @@ def given_faults(draw, world, kit):
     kit.run(root, 'pin')
     if {path: (root / path).read_text(encoding='utf-8') for path in right} != right:
         yield BACK + ': they differ'
+    path = root / '.toolchain' / 'project.toml'
+    stated = path.read_text(encoding='utf-8').replace('https://github.com/someone/tools', (root / 'none').as_posix())
+    path.write_text(stated, encoding='utf-8', newline='\n')
+    said = kit.run(root, 'pin', '%040x' % draw.number())
+    if said.status != 1 or path.read_text(encoding='utf-8') != stated:
+        yield '%s: %d: %s' % (KEEPS, said.status, said.text)
 
 
 def write_all(root, texts):
@@ -221,7 +235,7 @@ def holds(draw, world):
         (kit.home / path).parent.mkdir(parents=True, exist_ok=True)
         (kit.home / path).write_text('' if 'config' in path else OWN_SETTINGS, encoding='utf-8')
     repository(kit.home)
-    given, wrong = (CHANGE, LOST, MORE, BACK), []
+    given, wrong = (CHANGE, LOST, MORE, BACK, KEEPS), []
     if world.aimed in ('', *given):
         wrong += given_faults(draw.inner('given'), world, kit)
     if world.aimed not in given:

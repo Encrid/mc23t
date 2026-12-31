@@ -178,13 +178,15 @@ The store is 1 folder that all projects of the machine share. It is `.my_toolcha
 | --- | --- |
 | `commits/<commit>` | The tools of 1 commit. The hash of the commit proves each file, and no run changes one. |
 | `archives` | What `fetch` downloads. |
-| `zig`, `dotnet`, `slangc`, `llvm` | The compilers, 1 folder for each version. |
+| `zig`, `dotnet`, `slangc`, `llvm` | The compilers, 1 folder for each version and machine. |
 | `lavapipe` | The driver that runs a shader, with its licenses. |
 | `zig-cache` | What zig builds for all projects. |
 | `python` | The compiled form of the tools. |
 | `csharp_program` | The program of the tools that reads C#. |
 
 It only grows, and no command removes it. Remove the folder when no tool runs, and the next run fills it again.
+
+Make no link in the store to a folder outside of it. The tools write only into their own folders, so they stop at such a link.
 
 ## CI
 

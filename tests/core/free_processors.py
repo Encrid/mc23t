@@ -74,7 +74,7 @@ def begun(world, cores, count):
     run = subprocess.Popen(
         [sys.executable, '-c', RUN, str(world.tools.home / 'src' / 'code'), json.dumps(cores), str(count)],
         env={**os.environ, 'MC23T_MACHINE': str(world.place)}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, text=True)
+        stderr=subprocess.STDOUT, encoding='utf-8')
     line = run.stdout.readline()
     if not line.startswith('['):
         raise RuntimeError(line + run.stdout.read())
@@ -123,8 +123,8 @@ def ended(one):
 
 def real(world):
     run = [sys.executable, '-c', REAL, str(world.tools.home / 'src' / 'code')]
-    known = json.loads(subprocess.run(run, capture_output=True, text=True, check=True).stdout)
-    said = subprocess.run(ASKS, capture_output=True, text=True, check=True).stdout.split()
+    known = json.loads(subprocess.run(run, capture_output=True, encoding='utf-8', check=True).stdout)
+    said = subprocess.run(ASKS, capture_output=True, encoding='utf-8', check=True).stdout.split()
     count = int(said[0]) if WINDOWS else len({line for line in said if line[:1].isdigit()})
     claim(len(known) == count, '%s: %s, and the system has %d' % (KNOWN, known, count))
     numbers = sum(known, [])

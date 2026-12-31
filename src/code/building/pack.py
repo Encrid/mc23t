@@ -18,7 +18,9 @@ proof_named         A package with no proof could lack a file, and nobody would
 programs_left       Each program of the package has a command in `run`, so 1
                     good program is no proof for the others.
 programs_started    A command starts its program from the package, and claims
-                    how it ends, as a case does.
+                    how it ends, as a case does. Each of PLACES is the folder
+                    of the package there, so no file of the project can stand
+                    for one that the package lacks.
 shipped_archives    The archives that the proof links.
 prove               The zip goes into a folder that is empty before. The
                     commands run there, if this machine can run the target.
@@ -47,7 +49,7 @@ from building.step_inputs import copy_file, planned
 from core.files import LICENSE, files, own_name
 from core.folders import store_folder
 from core.machine import SYSTEM
-from core.own_writes import all_extracted, cleared, own_path, put_whole, zip_opened
+from core.own_writes import cleared, own_path, put_whole, zip_extracted, zip_opened
 from core.report import die
 from core.settings import config_of, project_name
 from core.stated_claims import claims_checked, untrue
@@ -55,6 +57,7 @@ from core.tool_commands import ended_with, run, status
 from core.variables import expand, expanded, located, target_of, this_target, variables
 
 UNPACKED, NOT_HERE = '<package>', 'did not start here, and a machine of %s has to start it'
+PLACES = 'package', 'root', 'build', 'out', 'dist'
 NOTE, NO_DATE = 'package.txt', (1980, 1, 1, 0, 0, 0)
 
 
@@ -116,15 +119,23 @@ def shipped_archives(config, values):
     return found
 
 
-def proof_named(config):
+def unproved_package(config):
     package, name = config.get('package', {}), project_name(config)
+    if not artifacts(config) and not config.get('compose'):
+        return []
     for one in starts_of(config):
         claims_checked(one['claims'], '[package] run')
     linked = any(table.get('headers') for table in config.get('compose', {}).values()) or any(
         is_kind(one, 'archive') and not one.get('test') for one in artifacts(config))
-    if not package.get('proof') and (linked or not package.get('run')):
-        die('%s has no proof: %s' % (name, 'it ships a header or an archive, so [package] proof names a program that '
-                                     'uses only the package' if linked else '[package] run starts what it ships'))
+    if package.get('proof') or package.get('run') and not linked:
+        return []
+    return ['%s has no proof: %s' % (name, 'it ships a header or an archive, so [package] proof names a program that '
+                                     'uses only the package' if linked else '[package] run starts what it ships')]
+
+
+def proof_named(config):
+    for lost in unproved_package(config):
+        die(lost)
 
 
 def starts_of(config):
@@ -140,7 +151,7 @@ def programs_left(config, values):
 
 
 def programs_started(config, values, clean):
-    mine = dict(values, package=clean.as_posix())
+    mine = {**values, **dict.fromkeys(PLACES, clean.as_posix())}
     for one in starts_of(config):
         words = expanded(one['run'], mine)
         code, said = ended_with(words, clean, most=config['test'].get('timeout'))
@@ -154,9 +165,9 @@ def prove(config, values, part):
     clean = Path(values['out']) / 'proof'
     cleared(clean)
     with zipfile.ZipFile(part) as packing:
-        all_extracted(packing, clean)
+        zip_extracted(packing, packing.infolist(), clean)
     here = values['target'] == this_target(config['targets'])
-    if config['package'].get('proof'):
+    if config.get('package', {}).get('proof'):
         linked_proof(config, values, clean, here)
     if here:
         programs_started(config, values, clean)
@@ -175,7 +186,7 @@ def linked_proof(config, values, clean, here):
     whole = dict(artifact, kind=formed(config['kinds'], artifact))
     [(_, built)] = graphed(config, dict(values, out=(clean / 'host').as_posix()), [whole])
     if here:
-        run([built[0].as_posix()], values['root'])
+        run([built[0].as_posix()], clean.as_posix())
 
 
 def bare_headers(config, values):

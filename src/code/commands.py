@@ -7,13 +7,15 @@ and a tool starts it for its children.
 main      fetch also writes the hooks of git. check also reads the case files,
           as test does. Then it names the groups of cases that test the change.
           A person runs only those. clean gets no temporary folder, since it
-          removes the folder that holds it.
+          removes the folder that holds it. A wrong --root stops before the
+          first folder.
 """
 import argparse
 import sys
 from pathlib import Path
 
 from core.folders import keep_inside, start_root
+from core.settings import project_file
 from core.tool_commands import COMMANDS
 from core.tool_runs import output_read, run_tool
 
@@ -22,8 +24,11 @@ def main(root):
     command, given = sys.argv[1] if len(sys.argv) > 1 else '', sys.argv[2:]
     tool, *first = COMMANDS.get(command, [command])
     rooted = argparse.ArgumentParser(allow_abbrev=False, add_help=False)
-    rooted.add_argument('--root', type=Path, default=root)
-    keep_inside(rooted.parse_known_args(given)[0].root.resolve(), tool != 'clean')
+    rooted.add_argument('--root', type=Path)
+    stated = rooted.parse_known_args(given)[0].root
+    if stated:
+        project_file(stated.resolve())
+    keep_inside((stated or root).resolve(), tool != 'clean')
     status = run_tool(tool, first + given)
     more = ('git_hooks',) if command == 'fetch' and not status else ()
     if command == 'check' and '--only' not in given:

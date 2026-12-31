@@ -17,7 +17,3 @@ def named_results(name, value):
                             for label, text in value.items()):
         die('[fail.calls] %s: each result has a name in lower case and a text' % name)
     return [('%s:%s' % (name, label), text) for label, text in value.items()]
-
-
-def results_of_calls(calls):
-    return {name: named_results(name, value) for name, value in calls.items()}

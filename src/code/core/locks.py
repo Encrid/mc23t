@@ -22,7 +22,11 @@ at_gate     Only 1 run at a time waits for a thing, and the others wait at its
 paused      The wait of a run that a case started does not count for the time
             limit of the case. The file C23_WAITS shows that it waits.
 holds_name  distclean removes the file of a lock. A run that waited for it then
-            has a lock on a file with no name, and asks again.
+            has a lock on a file with no name, and asks again. Each try means
+            that a run removed the file just then, so TRIES is far too many. A
+            disk that gives a file no fixed number would never end it.
+waited_for  Another run holds the lock. It has no limit, since the system gives
+            the lock back when that run ends, also after a crash.
 lock_removed
             Windows removes no file that a program holds open. So a run that
             waits keeps the file there, and the folder stays for it.
@@ -42,8 +46,10 @@ from pathlib import Path
 from core.folders import lock_folder, machine_folder
 from core.machine import SYSTEM
 from core.own_writes import cleared, empty_removed, lock_opened, rights_given
+from core.report import die
 
 WAIT, LOCK = 0.2, 'folder.lock'
+TRIES, SHORT = 200, 0.01
 
 
 def gave(handle):
@@ -139,7 +145,7 @@ def lock_removed(handle, place):
 
 
 def named_lock(place):
-    while True:
+    for _ in range(TRIES):
         handle = opened('folder', Path(place))
         if not SYSTEM.take_lock(handle):
             print('waits for another run in %s' % place, flush=True)
@@ -147,6 +153,9 @@ def named_lock(place):
         if holds_name(handle, place):
             return handle
         os.close(handle)
+        time.sleep(SHORT)
+    die('%s: %d times, the file with the lock was not the file with this name: another program replaces it again and '
+        'again, or the disk gives a file no fixed number' % ((Path(place) / LOCK).as_posix(), TRIES))
 
 
 def folder_held(place):

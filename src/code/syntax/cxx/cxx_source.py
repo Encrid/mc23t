@@ -27,7 +27,6 @@ CONCEPT = re.compile(r'\bconcept\s+(\w+)\s*=')
 LINKED = re.compile(r'\bstatic\s+(?:constexpr|consteval)\b(?=[^=;{}()]*\()')
 RECORD = re.compile(r'(?<!enum )\b(struct|union|class)\s+((?:[A-Z][A-Z0-9_]*\s+)?)(\w+)\s*'
                     r'(final\b)?\s*(?::(?!:)([^{};]*))?\{')
-MEMBER = re.compile(r'[A-Za-z_]\w*')
 
 
 def replaced(text, start, end, word=''):

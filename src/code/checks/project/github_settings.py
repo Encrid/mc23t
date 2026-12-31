@@ -39,7 +39,7 @@ PROTECTS = ('deletion', 'non_fast_forward')
 def ask(root, path, answers):
     if answers is not None:
         return answers.get(path)
-    done = subprocess.run(['gh', 'api', path], cwd=root, capture_output=True, text=True)
+    done = subprocess.run(['gh', 'api', path], cwd=root, capture_output=True, encoding='utf-8')
     return json.loads(done.stdout) if done.returncode == 0 else None
 
 

@@ -174,7 +174,8 @@ def pushed(root, far):
 
 def settled(world, root):
     hooks, far, inner = root / '.git' / 'hooks', world.place / 'hooks_of_all', root / 'inner'
-    inner.mkdir()
+    (inner / '.toolchain').mkdir(parents=True)
+    shutil.copy2(root / '.toolchain' / 'project.toml', inner / '.toolchain' / 'project.toml')
     hooks.mkdir(exist_ok=True)
     far.mkdir()
     configured(root, core={'hooksPath': far.as_posix()})

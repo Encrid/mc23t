@@ -6,7 +6,7 @@ targets = ["x86_64-windows-gnu", "x86_64-linux-gnu", "aarch64-linux-gnu", "aarch
 
 [check]
 layers = [["src/code/core"], ["src/code/syntax"], ["src/code/fetching"], ["src/code/building"], ["src/code/instrumenting"], ["src/code/checks", "src/code/testing"], ["src/code/setup"], ["src/code/commands.py"]]
-more = ["tools/lone_writes.py", "tools/planted_texts.py"]
+more = ["tools/lone_writes.py", "tools/planted_texts.py", "tools/unused_code.py"]
 
 [test]
 timeout = 600

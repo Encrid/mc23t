@@ -24,6 +24,7 @@ import tomllib
 from pathlib import Path
 
 from projects.claims import claim
+from projects.drawn_repository import repository
 from projects.small_projects import draw_project, files_of, write
 
 LISTED = 'in git, a new file is read and an ignored one is not'
@@ -98,7 +99,7 @@ def listed(draw, world, project):
     text = '"""It has no notice.\n"""\n'
     root = world.folder('listed')
     write(root, texts)
-    subprocess.run(['git', 'init', '-q', str(root)], check=True)
+    repository(root)
     for done in (False, True):
         if done:
             subprocess.run(['git', '-C', str(root), 'add', '-A'], check=True, capture_output=True)
@@ -110,7 +111,7 @@ def listed(draw, world, project):
 
 def unread(world, project):
     root = world.folder('unread', project)
-    subprocess.run(['git', 'init', '-q', str(root)], check=True)
+    repository(root)
     subprocess.run(['git', '-C', str(root), 'add', '-A'], check=True, capture_output=True)
     (root / '.git' / 'index').write_bytes(b'no index')
     said = world.run(root, 'license')

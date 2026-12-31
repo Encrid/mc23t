@@ -32,11 +32,6 @@ LONE_GENERIC = re.compile(r'\b(?:extension|__generic)\s*<([^{};<>]*(?:<[^<>]*>[^
 BASES = re.compile(r':\s*([\w\s,.&]+)')
 
 
-def last_word(text):
-    words = re.findall(r'[A-Za-z_]\w*', re.sub(r'\[[^\[\]]*\]', '', text))
-    return words[-1] if len(words) > 1 or re.search(r':\s*\w', text) else None
-
-
 def name_and_head(piece):
     head = piece[:ASSIGNS.search(piece).start()] if ASSIGNS.search(piece) else piece
     before, colon, _ = head.partition(':')

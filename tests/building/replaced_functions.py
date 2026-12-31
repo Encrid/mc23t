@@ -157,7 +157,7 @@ def holds(draw, world):
     world.good(root, 'build', *(['--debug'] if draw.happens() else []))
     built = next(path for path in (root / 'build').glob('*/scratch/%s.*' % name) if path.suffix in ('.dll', '.so'))
     try:
-        done = subprocess.run([sys.executable, __file__, str(built), str(draw.seed)], capture_output=True, text=True,
+        done = subprocess.run([sys.executable, __file__, str(built), str(draw.seed)], capture_output=True, encoding='utf-8',
                               timeout=60)
     except subprocess.TimeoutExpired:
         done = None

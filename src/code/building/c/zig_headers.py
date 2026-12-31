@@ -22,7 +22,7 @@ def system_of(zig, driver, triple):
         empty = Path(folder) / ('empty.cpp' if driver == 'c++' else 'empty.c')
         text_written(empty, '')
         asked = [zig, driver, '-target', triple, '-###', '-c', str(empty), '-o', str(empty.with_suffix('.o'))]
-        said = subprocess.run(asked, capture_output=True, text=True)
+        said = subprocess.run(asked, capture_output=True, encoding='utf-8', errors='replace')
     line = next((one for one in said.stderr.splitlines() if '"-cc1"' in one), None) or \
         die('zig %s gives no command for %s:\n%s' % (driver, triple, said.stderr))
     words = [word.replace('\\\\', '\\') for word in re.findall(r'"((?:[^"\\]|\\.)*)"', line)]

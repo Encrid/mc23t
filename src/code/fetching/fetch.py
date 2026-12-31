@@ -87,13 +87,17 @@ def sources(config, values, fetching):
         if not fetching:
             die('%s is not fetched as project.toml states: run fetch' % source['name'])
         url = expand(source['url'], values)
-        fetched(url if '://' in url else located(url, values).as_uri(), stamp.split(' ')[0], into, config['fetch'])
-        if 'top' in source and not tree.is_dir():
-            die('%s: the archive has no folder %s' % (source['name'], expand(source['top'], values)))
-        for patch in patches:
-            patched(tree, patch)
+        fetched(url if '://' in url else located(url, values).as_uri(), stamp.split(' ')[0], into, config['fetch'],
+                lambda fresh: finished(source, fresh, fresh / tree.relative_to(into), patches, stamp))
         licenses_there(source, values)
-        write_whole(into / STAMP, stamp)
+
+
+def finished(source, fresh, tree, patches, stamp):
+    if not tree.is_dir():
+        die('%s: the archive has no folder %s' % (source['name'], tree.relative_to(fresh).as_posix()))
+    for patch in patches:
+        patched(tree, patch)
+    write_whole(fresh / STAMP, stamp)
 
 
 def pins_needed(config, args):

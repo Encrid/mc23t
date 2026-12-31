@@ -30,7 +30,8 @@ from projects.toml_text import toml_text
 
 TAKEN, OWN = 'a name of the tools keeps its value', 'the debug build changes a variable of the project'
 KEY, FILE, NAME = 'an unknown key is refused', 'a source that is not there is refused', 'an unknown name is refused'
-CLAIMS = KEY, FILE, NAME, TAKEN, OWN, 'a project with an unknown key has no outputs'
+PLACE = 'a wrong root stops a command before it makes a folder'
+CLAIMS = PLACE, KEY, FILE, NAME, TAKEN, OWN, 'a project with an unknown key has no outputs'
 FAULTS = {
     'an unknown key is taken': (
         'core/forms.py', "    if unknown:\n        return", "    if False:\n        return", KEY),
@@ -38,6 +39,7 @@ FAULTS = {
         'building/step_inputs.py', "die('%s: no file matches its sources %s'",
         "print('%s: no file matches its sources %s'",
         FILE),
+    'a wrong root gets a folder': ('commands.py', '        project_file(stated.resolve())\n', '        pass\n', PLACE),
     'the debug build changes each variable': (
         'core/settings.py', "if name not in tools['debug'] and (", 'if False and (', TAKEN),
     'a source or a program gets each name': (
@@ -111,14 +113,23 @@ def kept_names(world, project):
     return wrong + (['%s: %d: %s' % (OWN, said.status, said.text[-700:])] if said.status else [])
 
 
+def wrong_root(draw, world):
+    none = world.place / draw.word()
+    world.place.mkdir(parents=True, exist_ok=True)
+    said = world.run(world.place, draw.pick(('build', 'check', 'clean', 'fetch', 'test')), '--root', str(none))
+    return [] if said.status == 1 and 'is no project' in said.text and not none.exists() else [
+        '%s: %s, %d: %s' % (PLACE, none.exists(), said.status, said.text[-700:])]
+
+
 def holds(draw, world):
     language, wrong = draw.pick(BUILT), []
+    wrong += wrong_root(draw.inner('root'), world) if world.aimed in ('', PLACE) else []
     end = LANGUAGES[language].source[0].rpartition('.')[2]
     project = draw_project(draw, 2, (language, 'python'))
     texts = files_of(project)
     checks = [word for one in READERS for word in ('--only', one)]
     wrong += kept_names(world, project) if world.aimed in ('', TAKEN, OWN) else []
-    for turn, (commands, file, way, value) in enumerate([] if world.aimed == TAKEN else [*FORCED, *draw.order(NAMES)[:TURNS]]):
+    for turn, (commands, file, way, value) in enumerate([] if world.aimed in (TAKEN, PLACE) else [*FORCED, *draw.order(NAMES)[:TURNS]]):
         value = value.replace('{end}', end) if isinstance(value, str) else value
         table = tomllib.loads(texts[file])
         put(draw, table, way, value)

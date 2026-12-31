@@ -33,7 +33,7 @@ from pathlib import Path
 
 from projects.claims import claim
 from projects.drawn_repository import committed, configured, pointed, repository, tagged
-from projects.small_projects import draw_project
+from projects.small_projects import draw_project, proof_of
 from projects.toml_text import toml_text
 from setup.workflow_files import LINUX, READABLE, SAID, Job, workflow_read
 
@@ -96,7 +96,7 @@ FAULTS = {
         "joining.writestr(copy, b'', zipfile.ZIP_DEFLATED)", BYTES),
     **(SHELL if LINUX else {})}
 GH = '#!/bin/sh\nfor one in "$@"; do printf "%s\\n" "$one"; done > sent.txt\n'
-PART = '\n[parts.%s]\nname = "%s_kit"\nfolder = "%s"\nuses = []\nthird_party = []\n'
+PART = '\n[parts.%s]\nname = "%s_kit"\nfolder = "%s"\nuses = []\nthird_party = []\n\n[parts.%s.package]\nrun = [\n%s]\n'
 LOCAL = '[toolchain]\nfolder = "%s"\nstore = "%s"\n'
 
 
@@ -126,8 +126,8 @@ def project_of(draw, world, name, parts, targets):
         table = tomllib.loads((config / 'artifacts.toml').read_text(encoding='utf-8'))
         for row, program in zip(table['artifact'], project.programs):
             row['part'] = program.name
-        text = toml_text(table) + ''.join(PART % (one.name, one.name, one.folder.rpartition('/')[2])
-                                          for one in project.programs)
+        text = toml_text(table) + ''.join(PART % (one.name, one.name, one.folder.rpartition('/')[2],
+                                                  one.name, proof_of(one)) for one in project.programs)
         (config / 'artifacts.toml').write_text(text, encoding='utf-8')
     for one in project.programs:
         page = root / 'docs' / 'usage' / (one.name + '.md')

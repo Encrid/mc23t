@@ -22,7 +22,8 @@ with_store
 told     The whole text of each command that ended, with its status and its
          time. A claim shows only a part of a text.
 end      Reads a command to its end. After `most` seconds it stops the command, and
-         the status is then None.
+         the status is then None. A fault can make a loop with no end. LIMIT
+         shows it long before the time of the case is over.
 start    Starts a command and gives the process. The rule can stop it, start it
          in another place, or give it more variables of the environment.
 fresh_variables
@@ -46,6 +47,7 @@ CODE = Path('src') / 'code'
 OWN = 'tests/projects/tools.py'
 REMOVED = ('GIT_EDITOR', 'C23_')
 SINCE, SPAN = 10 ** 9, 6 * 10 ** 8
+LIMIT = 300
 SHARED = ('archives', 'csharp_guidelines', 'dotnet', 'lavapipe', 'llvm', 'slangc', 'wasmtime', 'zig')
 COUNTED = re.compile(r'^faults: [1-9][0-9]*$', re.M)
 
@@ -122,7 +124,7 @@ class Tools:
         running.since = time.time(), root
         return running
 
-    def end(self, running, most=None):
+    def end(self, running, most=LIMIT):
         try:
             said = running.communicate(timeout=most)[0]
         except subprocess.TimeoutExpired:

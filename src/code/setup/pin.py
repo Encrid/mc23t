@@ -9,6 +9,7 @@ It writes the commit into .toolchain/project.toml. Then the tools of that
 commit write the files that the project gets from them. With no commit, the
 command does only this second step.
 
+there    The commit goes into the settings only after its repository gave it.
 repinned
          A folder of the machine that stands in for the commit would write the
          files of a different one.
@@ -19,18 +20,28 @@ import subprocess
 import sys
 
 from checks.project.given_files import given_texts
-from core.folders import HERE, holds_tools, start_root
-from core.own_writes import text_given
+from core.folders import HERE, build_folder, holds_tools, start_root
+from core.git import answer
+from core.own_writes import cleared, text_given
 from core.report import die
-from core.settings import config_of
+from core.settings import STATED, config_of
 
-STATED = '.toolchain/project.toml'
+
+def there(place, repository, commit):
+    cleared(place)
+    place.mkdir(parents=True)
+    answer(place, 'init', '--quiet', '--bare')
+    answer(place, 'fetch', '--quiet', '--depth', '1', repository, commit)
+    cleared(place)
 
 
 def repinned(root, commit):
     if not re.fullmatch('[0-9a-f]{40}', commit):
         die('%s is no commit: write its 40 characters' % commit)
-    path, old = root / STATED, config_of(root)['toolchain']['commit']
+    path, stated = root / STATED, config_of(root)['toolchain']
+    old = stated['commit']
+    if not (HERE.parent / commit).is_dir():
+        there(build_folder(root) / 'tmp' / 'pin', stated['repository'], commit)
     text = path.read_text(encoding='utf-8')
     text_given(path, text.replace(old, commit), text)
     sys.exit(subprocess.run([sys.executable, str(root / 'project.py'), 'pin']).returncode)

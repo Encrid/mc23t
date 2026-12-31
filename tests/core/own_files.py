@@ -20,6 +20,7 @@ HOOK      A hook of the person. fetch writes only the ones that are not there.
 import subprocess
 
 from projects.claims import claim
+from projects.drawn_repository import repository
 from projects.languages import LANGUAGES
 from projects.small_projects import draw_project, files_of
 
@@ -63,9 +64,9 @@ def holds(draw, world):
     root = world.folder('project', project.changed(more=((name, texts[name] + NOTE), (LOCAL, '[check.retired]\n%s = "%s"\n' % (
         draw.word(), draw.word())))))
     home.mkdir()
-    subprocess.run(['git', 'init', '-q', str(root)], check=True)
+    repository(root)
     hook = root / '.git' / 'hooks' / draw.pick(('commit-msg', 'pre-push'))
-    hook.parent.mkdir(exist_ok=True)
+    hook.parent.mkdir()
     hook.write_text(HOOK, encoding='utf-8', newline='\n')
     before = files_in(root)
     listed = subprocess.run(['git', '-C', str(root), 'ls-files', '-co', '--exclude-standard'], check=True,

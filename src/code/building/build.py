@@ -28,7 +28,7 @@ def build(args, here=False, tests=True):
     config, values = ready(args, here)
     folder_held(Path(values['build']).resolve())
     project = project_name(config)
-    forget_old(values, 'out', {project: output_names(config, values)}, [project])
+    forget_old(values, 'out', {project: output_names(config_of(args.root), values)}, [project])
     return config, values, made(config, values, tests=tests)
 
 
@@ -50,4 +50,4 @@ def main():
         kit = kits[project_name(view)] = composed(config, view, values, args.leave)
         if args.pack:
             packed(view, values, kit, args.tag)
-    forget_old(values, 'dist', kits, [project_name(view) for view in views(config, None)])
+    forget_old(values, 'dist', kits, [project_name(view) for view in views(config_of(args.root), None)])

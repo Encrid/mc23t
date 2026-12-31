@@ -22,6 +22,10 @@ packed_sources
          The source of each target has an archive of its own, and the text in it
          names the target. The archives are files, so nothing asks the network. The
          store of the rule has a folder of its own for them.
+long_words
+         More words than a command of Windows can have. The compiler of C# gets
+         such a command, and so does zig, in a kind of the project. A build
+         also has one if its store has a long path or if it has many sources.
 head_of  An archive has a head for each member. The first one with code counts.
 """
 import dataclasses
@@ -39,8 +43,10 @@ HEAD, OWN = 'each output is for its target', 'an artifact with a target of its o
 NAMED = 'each %s has the name that its target needs'
 FORM, JUDGED = 'each output for all targets has its form', 'the rule judges each kind of output'
 FETCHED = 'fetch gets the source of the target that it names'
+LONG = 'a command with more words than Windows takes builds its output'
 STORES = {'archives': ('archives',)}
-CLAIMS = FETCHED, HEAD, OWN, *(NAMED % one for one in ('program', 'library', 'archive')), FORM, JUDGED
+CLAIMS = FETCHED, HEAD, OWN, *(NAMED % one for one in ('program', 'library', 'archive')), FORM, JUDGED, LONG
+WINDOWS = platform.system() == 'Windows'
 FAULTS = {
     'fetch gets the sources of this machine': (
         'fetching/fetch.py', 'values = variables(config, args, target, zig)',
@@ -60,6 +66,11 @@ FAULTS = {
     'an artifact with a target of its own gets the flags of the build': (
         'building/step_inputs.py', "mine.update(config['targets'][artifact['target']], target=artifact['target'])",
         "mine.update(target=artifact['target'])", OWN)}
+FAULTS |= {
+    'only zig reads its words from a file': (
+        'building/build_steps.py', 'argv.index(compiler) if compiler in argv else None', 'None', LONG),
+    'zig gets each word in its command': (
+        'building/build_steps.py', "1 if argv[0] == values['zig'] else", '', LONG)} if WINDOWS else {}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -80,6 +91,12 @@ SHARP = '''public static class {name}
 {{
 	public const int Number = {number};
 }}
+'''
+MOST = 32767
+OWN_KIND = '''
+[kinds.long]
+output = "{name}.o"
+steps = [{ run = ["{zig}", "cc", "-c", "-target", "{triple}", "{flags}", "{sources}", "-o", "{output}"] }]
 '''
 WORDS = 'The words of {name}, {number} times.\n'
 SOURCED = '''[[source]]
@@ -127,9 +144,17 @@ def output_rows(draw):
         path = 'src/%s/%s.%s' % (name, name, ending)
         files[path] = text.format(name=name, number=draw.below(1000))
         rows += [{'name': '%s_%s' % (name, kind), 'kind': kind, 'sources': [path]} for kind in kinds]
+        if ending == 'cs':
+            rows[-1]['flags'] = long_words(draw, '-define:%s_%d')
+    long = {'name': draw.word(), 'kind': 'long', 'sources': [path], 'flags': long_words(draw, '-D%s_%d')}
     rows.append({'name': draw.word(), 'kind': 'library', 'sources': [path], 'target': draw.pick(TARGETS)})
-    files['.toolchain/config/outputs.toml'] = toml_text({'artifact': rows})
-    return files, rows
+    files['.toolchain/config/outputs.toml'] = toml_text({'artifact': [*rows, long]}) + OWN_KIND
+    return files, rows, long['name'] + '.o'
+
+
+def long_words(draw, form):
+    word = '_'.join(draw.word() for _ in range(9))
+    return [form % (word, at) for at in range(1 + MOST // len(word))]
 
 
 def packed_sources(draw, root):
@@ -188,7 +213,7 @@ def wrong_of(files, texts, rows, target):
 
 
 def holds(draw, world):
-    texts, rows = output_rows(draw.inner('outputs'))
+    texts, rows, long = output_rows(draw.inner('outputs'))
     world.tools = world.tools.with_store('archives')
     project = draw_project(draw, least=len(LANGUAGES)).changed(more=tuple(texts.items()))
     rows += [{'name': one.name, 'kind': 'program', 'sources': [LANGUAGES[one.language].source[0]]}
@@ -198,9 +223,12 @@ def holds(draw, world):
     for target in draw.order(TARGETS):
         answers += wrong_fetched(world, root, place, target)
         claim(not answers, *answers)
-        world.good(root, 'build', '--target', target)
+        said = world.run(root, 'build', '--target', target)
+        claim('characters of arguments' not in said.text, '%s: %s' % (LONG, said.text[:900]))
+        claim(said.status == 0, 'a good project gives no error: build for %s: %s' % (target, said.text[-2000:]))
         out = 'build/%s/scratch/' % target
         files = {path.removeprefix(out): data for path, data in world.outputs(root).items() if path.startswith(out)}
+        claim(long in files, '%s: no %s' % (LONG, long))
         for kind, wrong in wrong_of(files, texts, rows, target):
             judged.add(kind)
             answers += ['%s, in the build for %s' % (one, target) for one in wrong]

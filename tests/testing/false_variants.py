@@ -102,8 +102,8 @@ def drawn(draw, way):
 
 def placed(draw, world, project, speaker):
     name, word, path = draw.word(), draw.word(), 'data/%s.txt' % draw.word()
-    case = {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'show={case}/a.txt', 'end=0'],
-            'files': {'{case}/a.txt': path}, 'process': 'status', 'claims': {'status': 0, 'line': ['shown ' + word]},
+    case = {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'show={case}/held/%s' % path.rpartition('/')[2], 'end=0'],
+            'folders': {'{case}/held': [path]}, 'process': 'status', 'claims': {'status': 0, 'line': ['shown ' + word]},
             'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
     for text in (word, draw.word() + ' of it'):
         root = world.folder('placed', project.changed(more=(
@@ -115,7 +115,8 @@ def placed(draw, world, project, speaker):
 def holds(draw, world):
     project = draw_project(draw.inner('project'), languages=draw.some(LANGUAGES, 1)[:1])
     speaker = (HERE / 'tests' / 'projects' / 'speaker.py').read_text(encoding='utf-8')
-    placed(draw.inner('placed'), world, project, speaker)
+    if world.aimed in ('', PLACED):
+        placed(draw.inner('placed'), world, project, speaker)
     cases = [(way, *drawn(draw, way)) for way in draw.order([*WAYS] * CASES)]
     root = world.folder('project', project.changed(more=(
         ('tests/cases/drawn.toml', toml_text({'case': [case for _, case, _ in cases]})), (WORDS, 'the words'),

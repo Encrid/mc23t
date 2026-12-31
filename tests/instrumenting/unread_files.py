@@ -18,10 +18,10 @@ places   Where a file can stand. dead and lone are a source that nothing
          does not have.
 """
 import re
-import subprocess
 import sys
 
 from projects.claims import claim
+from projects.drawn_repository import repository
 from projects.small_projects import Project
 from projects.toml_text import toml_text
 
@@ -119,7 +119,7 @@ def holds(draw, world):
     texts['tests/cases/main.toml'] = 'code = ["src/*/*"]\n' + toml_text({'case': [case_of(one) for one in artifacts]})
     texts['.gitignore'] = 'build/\nignored.*\n'
     root = world.folder('project', Project(draw.word(), (), tuple(texts.items())))
-    subprocess.run(['git', '-C', str(root), 'init', '-q'], check=True)
+    repository(root)
     said = world.run(root, 'test', '--branches')
     told, tail = set(FAULT.findall(said.text)), said.text[-1500:]
     wanted = {path: is_condition for one in every for path, is_condition in one[1].items()}

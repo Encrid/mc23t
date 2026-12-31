@@ -6,7 +6,11 @@
 A tool on the path of the machine never counts. The digest of the archive
 proves what is in the folder.
 
-pin_found  The folder counts only if its stamp and its file are right.
+pin_found  The folder counts only if its stamp and its file are right, for the
+           machine that the tool runs on.
+found_later
+           A run that puts a new folder in the place of an old one has a moment
+           with none. Its lock says when it is done.
 pinned     Stops if the tool is not there. `system_libraries` of a pin are
            those that the tool needs of a Linux.
 missing    A maker can have no archive for a machine. So what needs the tool
@@ -21,7 +25,7 @@ from core.report import die
 from core.settings import pinned_folder, tools_table
 from core.variables import this_target
 from fetching.download import mirrors_of
-from fetching.unpack import STAMP, Pack, folder_stamp, made_whole, one_run
+from fetching.unpack import STAMP, Pack, folder_stamp, lock_of, made_whole, one_run
 
 FILLS, SYSTEM = ('host', 'format', 'archive'), machine_file('fetching')
 
@@ -47,9 +51,10 @@ def packs_of(config, name, home):
 def pin_found(config, name):
     pin, targets = config['pins'][name], tools_table()['targets']
     folder, home = pinned_folder(pin), this_target(targets)
-    stamps = [folder_stamp(packs_of(config, name, one)) for one in pin.get('archives', {'': pin})]
     stamp = folder / STAMP
-    if not stamp.is_file() or read_whole(stamp).decode() not in stamps:
+    if home not in pin.get('archives', {home: None}) or not stamp.is_file():
+        return None
+    if read_whole(stamp).decode() != folder_stamp(packs_of(config, name, home)):
         return None
     file = pin['file'].format(exe=targets[home]['exe'] if home else '')
     return next((path for path in sorted(folder.glob(file)) if path.is_file()), None)
@@ -61,10 +66,18 @@ def pinned(config, name):
     if lacks:
         die('%s needs %s of the system, and it is not there: install the package that has it' % (
             pin['title'], ' and '.join(lacks)))
-    return pin_found(config, name) or die(missing(config, name, this_target(tools_table()['targets']))
-                                          or '%s %s is not fetched: run fetch%s'
-                                          % (pin['title'], pin['version'],
-                                             ' --' + pin['option'] if 'option' in pin else ''))
+    home = this_target(tools_table()['targets'])
+    return pin_found(config, name) or found_later(config, name) or die(
+        missing(config, name, home) or '%s %s is not fetched: run fetch%s' % (
+            pin['title'], pin['version'], ' --' + pin['option'] if 'option' in pin else ''))
+
+
+def found_later(config, name):
+    folder = pinned_folder(config['pins'][name])
+    if not lock_of(folder).is_file():
+        return None
+    with one_run(folder):
+        return pin_found(config, name)
 
 
 def fetch_pin(config, name, home):

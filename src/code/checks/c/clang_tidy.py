@@ -70,7 +70,7 @@ def tidy_jobs(config, values, zig):
 
 def faults_of(tidy, root, source, flags):
     asked = [tidy, source, '--quiet', '--checks=' + CHECKS, '--header-filter=^(src|include)[/\\\\]', '--'] + flags
-    said = subprocess.run(asked, cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    said = subprocess.run(asked, cwd=root, capture_output=True, encoding='utf-8', errors='replace')
     found = []
     for line in said.stdout.splitlines():
         m = SAID.match(line.strip())

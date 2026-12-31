@@ -38,8 +38,9 @@ from core.files import files, own_places, toml_of
 from core.folders import DEFAULTS, store_folder
 from core.forms import SETTINGS, TEXTS, WHOLE, fault, known
 from core.report import die
-from core.variables import located
+from core.variables import located, this_target
 
+STATED = '.toolchain/project.toml'
 LOCAL = '.local.toml'
 WORDS = 'words.local.toml'
 OWN = 'own'
@@ -69,11 +70,14 @@ def tools_table():
     return tomllib.loads(DEFAULTS.read_text(encoding='utf-8'))
 
 
+def project_file(root):
+    own = root / STATED
+    return own if own.is_file() else die('%s is no project: it has no file %s' % (root.as_posix(), STATED))
+
+
 def config_of(root, every=False):
     whole, whence = {}, {}
-    own = root / '.toolchain' / 'project.toml'
-    if not own.is_file() and not every:
-        die('%s is no project: it has no file .toolchain/project.toml' % root.as_posix())
+    own = project_file(root) if not every else root / STATED
     matched = [('toolchain.toml', DEFAULTS)] + [('project.toml', own)] * own.is_file()
     where = root / '.toolchain' / 'config'
     matched += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))
@@ -188,7 +192,7 @@ def tables(config, values, name):
 
 
 def pinned_folder(pin):
-    return store_folder() / pin['folder'].format(version=pin['version'])
+    return store_folder() / pin['folder'].format(version=pin['version'], target=this_target(tools_table()['targets']))
 
 
 def project_name(config):

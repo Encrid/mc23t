@@ -241,7 +241,7 @@ If such a program copies text of a source into the output, the step names that f
 
 | Key | Value |
 | --- | --- |
-| `proof` | The source of the program. A package with a header or an archive must have it. |
+| `proof` | The source of the program. It starts in the folder of the unpacked package. A package with a header or an archive must have it. |
 | `run` | The commands that start the programs of the package. `{package}` is the folder of the unpacked zip. |
 | `link` | Optional. The files of other projects that a user of the package must link too. |
 | `include` | Optional. The folders with headers of other projects that a user of the package needs too. |

@@ -43,7 +43,6 @@ NODE = {'opcode': 'op', 'castKind': 'cast', 'isArrow': 'arrow', 'value': 'value'
 CARRIED = ('VarDecl', 'ParmVarDecl')
 ID = re.compile(r'"0x[0-9a-f]+"')
 WORDS = re.compile(r'\b(?:const|volatile|restrict|struct|union|enum|_Nonnull|_Nullable)\b')
-UNNAMED = re.compile(r'\((?:unnamed|anonymous)[^()]* at ([^()]+)\)')
 NAME = r'\b[A-Za-z_][\w:]*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?'
 OWNER = re.compile(r'<in [^<>]*>')
 TYPED = re.compile(r'("(?:type|whole|of)": ")([^"]+)')

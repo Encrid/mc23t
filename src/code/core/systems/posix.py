@@ -54,10 +54,6 @@ FIRST = ('import ctypes as c; u = c.CDLL(None); u.malloc.restype = c.c_void_p; '
 BUSY = (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK)
 
 
-def folds_case():
-    return False
-
-
 def temp_folder():
     return '/tmp'
 
@@ -152,7 +148,7 @@ def memory_environment(environment):
 
 def prove_memory():
     said = subprocess.run([sys.executable, '-c', FIRST], env={**os.environ, **memory_environment(os.environ)},
-                          capture_output=True, text=True).stdout.strip()
+                          capture_output=True, encoding='utf-8').stdout.strip()
     if said != FILL:
         die('this Linux does not fill new memory with a pattern: a new block holds %s' % (said or 'nothing'))
 

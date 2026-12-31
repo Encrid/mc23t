@@ -34,8 +34,9 @@ real_path     Python asks Windows more than 1 time. If the folder comes or goes
               between 2 questions, the answer has a prefix, or names the place
               of deleted files.
 let_delete    Windows deletes no file that is read only.
-plain_archive The tar of Windows 11 reads zstd. It writes the same files into a
-              tar with no compression, since no Python before 3.14 can read it.
+plain_archive The tar of Windows 11 reads zstd since October 2023. It writes
+              the same files into a tar with no compression, since no Python
+              before 3.14 can read it.
 rename_file   Changes a file in 1 step, also while a program holds it open.
 """
 import _winapi
@@ -84,10 +85,6 @@ class Status(ctypes.Structure):
     _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong)] + [
         (name, ctypes.c_ulonglong) for name in ('phys', 'free_phys', 'commit', 'free_commit', 'virtual',
                                                 'free_virtual', 'free_extended')]
-
-
-def folds_case():
-    return True
 
 
 def temp_folder():
@@ -277,9 +274,11 @@ def real_path(path):
 
 def plain_archive(archive, plain):
     tar = os.path.join(os.environ.get('SYSTEMROOT', ''), 'System32', 'tar.exe')
-    done = subprocess.run([tar, '-cf', str(plain), '@' + str(archive)], capture_output=True, text=True)
+    done = subprocess.run([tar, '-cf', str(plain), '@' + str(archive)], capture_output=True, encoding='utf-8',
+                          errors='replace')
     if done.returncode:
-        die('%s does not read %s: %s' % (tar, archive.name, done.stderr.strip()))
+        die('%s does not read %s. Its archive is in zstd, and the tar of Windows 11 reads that since the update of '
+            'October 2023: %s' % (tar, archive.name, done.stderr.strip()))
 
 
 def let_delete(path):

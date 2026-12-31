@@ -20,7 +20,8 @@ cleared     Removes a file, a link or a whole folder. A link goes, and what it
             gets its right first.
 when_free   Windows refuses a file for a moment while another run gives it its
             name, and a new text for a file that somebody reads. So it tries
-            again. `enough` tells that the other run did the same work.
+            again, for `most` seconds. `enough` tells that the other run did
+            the same work.
 put_whole   Gives a finished file or folder its name.
 lock_opened Asks to make the file only if it is not there. Linux can refuse
             that flag in /tmp for a file of a different user.
@@ -47,6 +48,7 @@ from core.machine import SYSTEM
 from core.report import die
 
 HELD = 5
+REFUSED = 'refused for %g seconds, since another program holds it or this user has no right'
 OUT = 'C23_OUT'
 NAMES = (OUT, 'C23_ROOT', 'C23_STORE', 'MC23T_LOCKS', 'MC23T_MACHINE')
 COPIES = {'text': shutil.copyfile, 'rights': shutil.copy, 'times': shutil.copy2}
@@ -141,11 +143,11 @@ def when_free(act, enough=lambda: False, most=HELD):
     while True:
         try:
             return act()
-        except PermissionError:
+        except PermissionError as error:
             if enough():
                 return None
             if time.monotonic() > end:
-                raise
+                raise PermissionError(error.errno, REFUSED % most, error.filename, None, error.filename2) from None
         time.sleep(0.01)
 
 
