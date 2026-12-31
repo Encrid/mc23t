@@ -9,18 +9,30 @@ tells which addresses each place gets, and the check joins the trees.
 
 key_of      2 files can each have a static function with 1 name, so the file
             that declares it is a part of its key.
+whole_name  The language gives an operator its name, so 2 types can have the
+            same one. Its types are a part of the name.
 Reader      functions has the path, the name, if it is static, the place, its
             direct calls and its calls through a value. Keys are the keys of
             the functions by the id of clang. The calls in the value of a
             variable run before main, so no function has them.
-            An address that a function names counts as a call of it.
+            An address that a function names counts as a call of it, since
+            the function that gets it can call it at once. If it names its own
+            one, the call is OWN. A comparison gives it to nobody,
+            but a call in the comparison is a call.
 flows       A place and the values that come into it. A value is the key of a
             function after `f:`, a place, the result of a call after `r`, or
             UNKNOWN.
 passes      A call that gives an address as an argument: the called values, the
             number of the argument, its values, the caller and the place.
 slot_of     A field has 1 place for all objects of its type, by the type and by
-            its number. An array has 1 place for all its elements.
+            its number. An array has 1 place for all its elements. The id of
+            the field leads to its type, since the text of a pointer can hold
+            only a second name of it. 2 files can each have a type with 1
+            name. So the file of the type stands before it, as `file|type`.
+field_owners
+            The type and the number of each field, also of the system. files
+            gets the file of each type of the project.
+short_type  A list of values shows its type with no second name.
 addresses   The names of types that are functions or pointers to them. The type
             of a pointer to such a type shows only its name.
 is_address  Only a pointer to a function, or a pointer to such pointers.
@@ -32,12 +44,13 @@ THROUGH     An expression that has the value of its first part, or its address.
 """
 import re
 
-from syntax.c.code_model import offset_of
+from syntax.c.code_model import offset_of, owned_name
 from syntax.c.syntax_tree import children, project_path
 
 UNKNOWN = '?'
 FUNCTIONS = ('FunctionDecl', 'CXXMethodDecl', 'CXXConstructorDecl', 'CXXDestructorDecl', 'CXXConversionDecl')
-CALLS = ('CallExpr', 'CXXMemberCallExpr')
+OPERATOR = 'CXXOperatorCallExpr'
+CALLS = ('CallExpr', 'CXXMemberCallExpr', OPERATOR)
 THROUGH = ('ParenExpr', 'ConstantExpr', 'ExprWithCleanups', 'MaterializeTemporaryExpr', 'CompoundLiteralExpr',
            'ArraySubscriptExpr', 'UnaryOperator', 'SubstNonTypeTemplateParmExpr')
 CASTS = ('ImplicitCastExpr', 'CStyleCastExpr', 'CXXStaticCastExpr', 'CXXReinterpretCastExpr')
@@ -45,14 +58,23 @@ SAME = ('FunctionToPointerDecay', 'LValueToRValue', 'NoOp', 'ArrayToPointerDecay
 METHOD = '<bound member function type>'
 RECORDS = ('RecordDecl', 'CXXRecordDecl', 'ClassTemplateSpecializationDecl')
 TYPES = ('TypedefDecl', 'TypeAliasDecl')
-NAMING = (*TYPES, *RECORDS)
+NAMING = (*TYPES, *RECORDS, 'ClassTemplateDecl')
+OWN = ''
+NAMES = ('DeclRefExpr', 'MemberExpr', 'UnresolvedLookupExpr')
+COMPARES = ('==', '!=', '<', '>', '<=', '>=')
 IS_FUNCTION = re.compile(r'\(\*|\)$')
 NAME = re.compile(r'\w+')
+IS_OPERATOR = re.compile(r'operator\b')
 WORDS = re.compile(r'\b(?:const|volatile|restrict|__restrict|struct|union|class)\b|<.*>|[*&]\s*(?=[*&]|$)')
 
 
 def key_of(path, name, static):
     return '%s:%s' % (path, name) if static else name
+
+
+def whole_name(node):
+    name = node.get('name', '')
+    return name + ''.join(type_of(node).partition('(')[1:]) if IS_OPERATOR.match(name) else name
 
 
 def has_body(node):
@@ -64,8 +86,14 @@ def type_of(node):
     return kind.get('desugaredQualType', kind.get('qualType', ''))
 
 
-def owner_type(node):
-    return ' '.join(WORDS.sub(' ', type_of(node)).split())
+def short_type(node):
+    return ' '.join(WORDS.sub(' ', type_of(node)).split()).rpartition('::')[2]
+
+
+def named_alone(node):
+    while children(node) and node['kind'] in ('ParenExpr', 'UnaryOperator', *CASTS):
+        node = children(node)[0]
+    return id(node)
 
 
 def every_part(node):
@@ -87,6 +115,21 @@ def below(nodes, holders):
     return found
 
 
+def field_owners(tops, root, files):
+    fields, names, places = {}, {}, {}
+    for node in (part for top in tops for part in every_part(top)):
+        if node['kind'] in TYPES:
+            names[owned_name(node)] = node.get('name', '')
+        elif node['kind'] in RECORDS:
+            own = [one for one in children(node) if one['kind'] == 'FieldDecl'
+                   and (one.get('name') or not one.get('isBitfield'))]
+            fields.update({one['id']: (node['id'], node.get('name', ''), at) for at, one in enumerate(own)})
+            places[node['id']] = project_path(node.get('loc', {}), root, None) if own else ''
+    owners = {field: (name or names.get(record, ''), at) for field, (record, name, at) in fields.items()}
+    files.update({owners[field][0]: places[record] for field, (record, _, _) in fields.items()})
+    return owners
+
+
 def named_addresses(tops):
     names = set()
     for node in (part for top in tops if top['kind'] in NAMING for part in every_part(top)):
@@ -98,20 +141,18 @@ def named_addresses(tops):
 class Reader:
     def __init__(self, root, keys, tops):
         self.root, self.keys, self.addresses = root, keys, named_addresses(tops)
-        self.functions, self.flows, self.passes, self.places, self.fields = [], [], [], {}, {}
+        self.functions, self.flows, self.passes, self.places, self.files = [], [], [], {}, {}
+        self.fields = field_owners([top for top in tops if top['kind'] in NAMING], root, self.files)
 
     def is_address(self, node):
         text = type_of(node)
         return '(*' in text or not self.addresses.isdisjoint(NAME.findall(text))
 
     def declared(self, top):
+        self.fields.update({} if top['kind'] in NAMING else field_owners([top], self.root, self.files))
         for node in every_part(top):
             kind = node['kind']
-            if kind in RECORDS:
-                fields = [one for one in children(node) if one['kind'] == 'FieldDecl'
-                          and (one.get('name') or not one.get('isBitfield'))]
-                self.fields.update({one['id']: at for at, one in enumerate(fields)})
-            elif kind == 'VarDecl':
+            if kind == 'VarDecl':
                 path = project_path(node.get('loc', {}), self.root, None)
                 name, shared = node.get('name', ''), node is top and not is_static(node)
                 self.places[node['id']] = 'v:' + (name if shared else '%s:%d:%s' % (path, offset_of(node), name))
@@ -121,8 +162,11 @@ class Reader:
 
     def slot_of(self, node):
         base = children(node)
-        at = self.fields.get(node.get('referencedMemberDecl'), node.get('name', ''))
-        return 's:%s.%s' % (owner_type(base[0]) if base else '', at)
+        owner, at = self.fields.get(node.get('referencedMemberDecl'), ('', node.get('name', '')))
+        return self.slot(owner or (short_type(base[0]) if base else ''), at)
+
+    def slot(self, owner, at):
+        return 's:%s|%s.%s' % (self.files.get(owner, ''), owner, at)
 
     def values_of(self, node):
         whole = []
@@ -162,7 +206,7 @@ class Reader:
         return whole
 
     def key(self, to):
-        return self.keys.get(to.get('id'), (to.get('name', ''), to.get('name', '')))[:2]
+        return self.keys.get(to.get('id'), (whole_name(to), whole_name(to)))[:2]
 
     def put(self, place, node):
         waiting = [node]
@@ -178,10 +222,16 @@ class Reader:
 
     def read(self, top, caller=''):
         self.calls, self.through = [], []
+        compared, direct = set(), set()
         for node in every_part(top):
             kind, parts, to = node['kind'], children(node), node.get('referencedDecl', {})
-            if kind == 'DeclRefExpr' and to.get('kind') in FUNCTIONS:
-                self.calls.append([*self.key(to), offset_of(node)])
+            if kind in NAMES and id(node) in compared:
+                continue
+            if kind == 'BinaryOperator' and node.get('opcode') in COMPARES:
+                compared |= {named_alone(one) for one in parts}
+            elif kind == 'DeclRefExpr' and to.get('kind') in FUNCTIONS:
+                key, name = self.key(to)
+                self.calls.append([key, OWN if key == caller and id(node) not in direct else name, offset_of(node)])
             elif kind == 'MemberExpr' and node.get('referencedMemberDecl') in self.keys:
                 self.calls.append([*self.keys[node['referencedMemberDecl']][:2], offset_of(node)])
             elif kind == 'UnresolvedLookupExpr':
@@ -191,20 +241,23 @@ class Reader:
                     self.put(self.places[node['id']], one)
             elif kind == 'InitListExpr' and not type_of(node).endswith(']'):
                 for at, one in enumerate(parts):
-                    self.put('s:%s.%s' % (owner_type(node), self.fields.get(node.get('field', {}).get('id'), at)), one)
+                    owner, at = self.fields.get(node.get('field', {}).get('id'), ('', at))
+                    self.put(self.slot(owner or short_type(node), at), one)
             elif kind == 'BinaryOperator' and node.get('opcode') == '=':
                 for place in self.values_of(parts[0]) if self.is_address(parts[0]) else ():
                     self.put(place, parts[1])
             elif kind == 'ReturnStmt' and parts:
                 self.put('r:' + caller, parts[0])
             elif kind in CALLS and parts:
+                direct.add(named_alone(parts[0]))
                 self.called(node, parts, caller)
 
     def called(self, node, parts, caller):
         values = self.values_of(parts[0])
         if any(one[:2] != 'f:' for one in values) or not values:
             self.through.append([offset_of(node), values])
-        for at, one in enumerate(parts[1:]):
+        first = 2 if node['kind'] == OPERATOR and is_member(parts[0]) else 1
+        for at, one in enumerate(parts[first:]):
             given = self.values_of(one) if self.is_address(one) else []
             if given:
                 self.passes.append([values, at, given, caller, offset_of(node)])
@@ -216,6 +269,10 @@ class Reader:
 
     def facts(self):
         return {'functions': self.functions, 'flows': self.flows, 'passes': self.passes}
+
+
+def is_member(node):
+    return any(one.get('referencedDecl', {}).get('kind') == 'CXXMethodDecl' for one in every_part(node))
 
 
 def is_static(node):

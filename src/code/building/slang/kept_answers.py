@@ -13,20 +13,22 @@ OWN       The sha256 of the code that makes an answer. A change of it makes
           each kept answer old.
 IMPORTS   A macro that writes an import hides its name from included_files.
 key       None if the text does not name all files. Then slangc runs again.
+text_of   The copy that slangc reads comes from the text that is in the key.
 answers   ask gets the files that have no answer yet. A second check waits for
-          the first, and takes its answers.
+          the first, and takes its answers. If a file changed before slangc
+          ended, no answer stays.
 """
-import contextlib
 import hashlib
 import json
 import re
 from pathlib import Path
 
 from core import locks
+from core.file_states import Looks
 from core.folders import SOURCE
 from core.settings import tools_table
 from syntax.c import branches, included_files
-from syntax.c.syntax_tree import pruned, read_tree, stored_at
+from syntax.c.syntax_tree import pruned, read_tree
 from syntax.slang import text_rules
 
 OWN = hashlib.sha256(b''.join(path.read_bytes() for path in sorted([
@@ -53,29 +55,35 @@ class Kept:
         self.asked = self.found = 0
         pruned(self.folder, ())
 
+    def text_of(self, path):
+        text = included_files.facts(included_files.full(self.root / path), self.memo)[0]
+        return text.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+
     def key(self, kind, words, path):
         start, memo = included_files.full(self.root / path), self.memo
         dirs = [included_files.full(self.root / word[2:]) for word in words if word.startswith('-I')]
         files = included_files.reached(start, dirs, memo)
         if files is None or included_files.unscannable((start,), dirs, words, memo) or by_macro(files, words, memo):
-            return None
+            return None, included_files.files_held((start,), (), dirs, memo)
         looked = sorted([name, [one.as_posix() for one in places]]
                         for name, places in memo['looked', start, tuple(dirs), ()])
         texts = sorted([one.as_posix(), included_files.digest(one, memo).hex()] for one in files)
-        return hashlib.sha256(json.dumps([OWN, kind, words, path, looked, texts]).encode()).hexdigest()
+        return hashlib.sha256(json.dumps([OWN, kind, words, path, looked, texts]).encode()).hexdigest(), \
+            included_files.files_held(files, (start,), dirs, memo)
 
     def answers(self, kind, words, paths, ask):
-        keys = {path: self.key(kind, words, path) for path in sorted(paths)}
+        rows = {path: self.key(kind, words, path) for path in sorted(paths)}
+        keys = {path: key for path, (key, _) in rows.items()}
         with locks.uses_locked(['slangc'], 'the answers of slangc', self.folder / 'locks'):
             stored = {path: read_tree(self.folder / (key + '.json'), key) for path, key in keys.items() if key}
             known = {path: value for path, value in stored.items() if value is not None}
             left = [path for path in keys if path not in known]
             self.asked, self.found = self.asked + len(keys), self.found + len(known)
             made = ask(left) if left else {}
-            for path, value in made.items():
-                if keys[path]:
-                    with contextlib.suppress(OSError):
-                        stored_at(self.folder / (keys[path] + '.json'), value)
+            places = {path: self.folder / (keys[path] + '.json') for path in made if keys[path]}
+            with Looks() as looks:
+                for path in left:
+                    looks.keep_sure(rows[path][1], places.get(path), json.dumps(made.get(path)))
         return known | made
 
     def count_told(self):

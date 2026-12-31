@@ -98,7 +98,8 @@ class Given:
                     str(why) in one for one in self.faults))
         with concurrent.futures.ThreadPoolExecutor(self.values['jobs']) as pool:
             keys = list(pool.map(self.key_of, [command for _, command, _ in jobs]))
-        return [Compile(source, command, key, files, self.every) for (source, command, files), key in zip(jobs, keys)]
+        return [Compile(source, command, key, files, held, self.every)
+                for (source, command, files), (key, held) in zip(jobs, keys)]
 
     def unusable(self, failed, headers):
         return ['X2 clang cannot read %s as the build does: %s' % (source, error_in(said))

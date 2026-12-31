@@ -18,8 +18,11 @@ Fronts        Sources whose flags do not differ share 1 question. The answer
               names the source in 2 places, and each other word stays.
 launched      Windows starts no command of 32,768 characters, so the words of a
               long one go into a file.
+Names         clang writes the name of each file that it read into 1 more file,
+              also those in a precompiled header.
 """
 import contextlib
+import dataclasses
 import hashlib
 import os
 import re
@@ -37,6 +40,8 @@ ASKS = '-###', '-c'
 OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
 SHOWN = re.compile(r'"((?:\\.|[^"\\])*)"')
 MOST = 30000
+WORDS = re.compile(r'(?:\\[ #]|\$\$|[^\s\\]|\\(?!\r?\n))+')
+SHIFTED = re.compile(r'\\([ #])|\$(\$)')
 
 
 def shown_words(said):
@@ -85,3 +90,19 @@ def launched(command, folder):
         yield [*command[:at], '@' + Path(path).as_posix()]
     finally:
         cleared(path)
+
+
+@dataclasses.dataclass
+class Names:
+    path: Path
+
+    def told_in(self, command):
+        at = command.index(FRONT) + 1
+        return [*command[:at], '-dependency-file', self.path.as_posix(), '-MT', 'x', '-sys-header-deps', *command[at:]]
+
+    def names_read(self):
+        if not self.path.is_file():
+            return []
+        text = self.path.read_text(encoding='utf-8', errors='surrogateescape').partition(':')[2]
+        cleared(self.path)
+        return sorted({SHIFTED.sub(r'\1\2', one).replace('\\', '/') for one in WORDS.findall(text)})

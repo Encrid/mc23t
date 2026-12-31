@@ -13,16 +13,31 @@ OTHERS       Code of ours can be compiled for these too: a build of others with
              the headers of the system, and a wasm module.
 NO_LIBRARY   zig cc demands the library of such a system, and clang does not.
 features_of  zig tells the features of each architecture.
-macros_given The answers stay beside the trees, with the commands as the key.
+macros_given The answers depend on the compiler, its flags and the environment,
+             and on no file of the project. So those of a compiler of the store
+             stay in the store, and all projects share them. A compiler of a
+             person gives no file there: its answers stay beside the trees. It
+             can change at its place, so its time and its size are in the key.
+             If this run cannot write the store, it uses the answers and keeps
+             none.
+WORDS        zig and clang read words of the environment with such a start, and
+             1 of them can give a macro.
+FREE_WORDS   The places of the caches and the number of a pipe give none, and
+             they change with each run.
+KEPT         So many of the newest answers stay.
 """
 import concurrent.futures
+import contextlib
 import dataclasses
 import hashlib
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
 
+from core.files import only_newest
+from core.folders import store_folder
 from core.own_writes import text_written
 from core.tool_commands import compiler_env
 from syntax.c.syntax_tree import read_tree, stored_at
@@ -34,6 +49,8 @@ NO_LIBRARY = '-msvc'
 DEFINED = re.compile(r'^#define (\w+)', re.M)
 FEATURES = re.compile(r'\n {4}\.cpu_features = \.\{\n(.*?)\n {4}\}', re.S)
 OF_ONE, WORD = re.compile(r'^ {8}\.(\w+) = \.\{\n(.*?)\n {8}\}', re.S | re.M), re.compile(r'"([^"]+)"')
+KEPT, WORDS = 64, ('ZIG_', 'CCC_', 'CLANG_')
+FREE_WORDS = 'ZIG_GLOBAL_CACHE_DIR', 'ZIG_LOCAL_CACHE_DIR', 'ZIG_PROGRESS'
 OWN = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
@@ -48,24 +65,32 @@ class Macros:
 
 
 def macros_given(values, rows):
-    folder, commands = Path(values['build']) / 'trees', []
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, words in rows:
-        for front, end in FRONTS:
-            empty = folder / ('empty' + end)
-            text_written(empty, '')
-            words_of = [values['zig'], 'clang' if name.endswith(NO_LIBRARY) else front, '-target', name, *words]
-            commands.append((name, [*words_of, '-E', '-dM', empty.as_posix()]))
-    key = hashlib.sha256(json.dumps([commands, OWN]).encode()).hexdigest()
+    trees, zig = Path(values['build']) / 'trees', Path(values['zig'])
+    folder, compiler = store_folder() / 'macros' if zig.is_relative_to(store_folder()) else trees, zig.stat()
+    words = sorted(one for one in os.environ.items() if one[0].startswith(WORDS) and one[0] not in FREE_WORDS)
+    asked = [(name, end, [values['zig'], 'clang' if name.endswith(NO_LIBRARY) else front, '-target', name, *words])
+             for name, words in rows for front, end in FRONTS]
+    key = hashlib.sha256(json.dumps([asked, words, compiler.st_mtime_ns, compiler.st_size, OWN]).encode()).hexdigest()
     stored = read_tree(folder / (key + '.json'), key)
     if stored is None:
-        with concurrent.futures.ThreadPoolExecutor(values['jobs']) as pool:
-            texts = list(pool.map(lambda one: said_by(one[1]), commands))
-        stored = {}
-        for (name, _), text in zip(commands, texts):
-            stored[name] = sorted({*stored.get(name, ()), *DEFINED.findall(text)})
-        stored_at(folder / (key + '.json'), stored)
+        stored = macros_told(trees, asked, values['jobs'])
+        with contextlib.suppress(OSError):
+            stored_at(folder / (key + '.json'), stored)
+            if folder != trees:
+                only_newest(folder.glob('*.json'), KEPT)
     return {name: set(names) for name, names in stored.items()}
+
+
+def macros_told(folder, asked, jobs):
+    folder.mkdir(parents=True, exist_ok=True)
+    for _, end in FRONTS:
+        text_written(folder / ('empty' + end), '')
+    commands = [[*words, '-E', '-dM', (folder / ('empty' + end)).as_posix()] for _, end, words in asked]
+    found = {}
+    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        for (name, _, _), text in zip(asked, pool.map(said_by, commands)):
+            found[name] = sorted({*found.get(name, ()), *DEFINED.findall(text)})
+    return found
 
 
 def said_by(command):

@@ -29,7 +29,7 @@ LENT = 'lent '
 
 def counted_kinds(config, values):
     dropped = []
-    for language in sorted(languages_in(Path(values['root']))):
+    for language in languages_in(Path(values['root'])):
         module = language_module(language, 'changed_copy')
         dropped += module.DROPPED if module else ()
     return list(dict.fromkeys(['memory', *dropped] + [

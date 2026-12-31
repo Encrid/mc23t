@@ -17,6 +17,8 @@ given_value     The compiler counts a constant and writes it. In a template it
                 value.
 triple          The processor and the system of a tree, since they decide the
                 size of some types.
+files_forced    The headers that a precompiled header holds, with their states
+                at the time of its key. A file beside it has them.
 hidden_enums    A tree does not show what a precompiled header holds. So 1 more
                 tree for each such header gives its enumerations.
 enums_of        The tree of such a header can have 10 GB. So this reads it as a
@@ -47,7 +49,8 @@ dumped          Reads the tree while clang writes it, so no file holds the
                 whole text. An error of clang stops the run, and so does each
                 other status than 0.
 tree_key        The sha256 of the source, of each file and of each flag that
-                can change the tree.
+                can change the tree. With it come the files that it holds: a
+                tree stays only if none of them changed before clang ended.
 kept_tree       2 runs that need the same tree make it 1 time.
 stored_at       json.dump writes with Python, and takes 8 times as long as
                 json.dumps.
@@ -70,8 +73,9 @@ import time
 from pathlib import Path
 
 from core import locks, time_limits
-from core.files import read_whole
-from core.own_writes import cleared, need_at, put_data, put_whole
+from core.file_states import Held
+from core.files import read_whole, stored_text
+from core.own_writes import cleared, need_at
 from core.report import die
 from core.tool_commands import compiler_env, status
 from syntax.c import front_commands, included_files
@@ -292,8 +296,9 @@ def check_ended(command, said, ended):
             'the compiler ended with %s and said nothing' % status(ended)])))
 
 
-def run_alone(command, root, folder):
-    with launched([word for word in command if word not in TREE[1:]], folder) as words:
+def run_alone(command, root, folder, names=None):
+    alone = [word for word in command if word not in TREE[1:]]
+    with launched(names.told_in(alone) if names else alone, folder) as words:
         ran = subprocess.run(words, cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=compiler_env())
     check_ended(command, ran.stderr.decode('utf-8', 'replace').splitlines(), ran.returncode)
 
@@ -316,6 +321,11 @@ def read_through(read, command, root, folder):
         why, status(ran.returncode), '\n'.join(said[-5:])))
 
 
+def files_forced(made):
+    states = {path: state and tuple(state) for path, state in json.loads(read_whole(made.with_suffix('.files')))}
+    return Held(tuple(states), states)
+
+
 def hidden_enums(command, root, folder):
     at = command.index('-include-pch')
     made, words = Path(command[at + 1]), [word for word in command[:at] + command[at + 2:] if word != TREE[1]]
@@ -329,12 +339,13 @@ def hidden_enums(command, root, folder):
         stored = read_tree(path, path.name)
         if stored is None:
             stored = read_through(enums_of, words, root, folder)
+            files_forced(made).sure()
             stored_at(path, stored)
     return stored
 
 
-def dumped(command, root, folder):
-    whole = read_through(parsed, command, root, folder)
+def dumped(command, root, folder, names=None):
+    whole = read_through(parsed, names.told_in(command) if names else command, root, folder)
     whole['triple'] = command[command.index('-triple') + 1]
     if '-include-pch' in command:
         whole['inner'] = hidden_enums(command, root, folder) + whole['inner']
@@ -362,7 +373,8 @@ def tree_key(root, command, memo):
     hits = [included_files.reached(one, dirs, memo, embeds) for one in starts]
     if None in hits or included_files.unscannable(starts, dirs, flags, memo, embeds):
         text = included_files.facts(starts[0], memo)[1]
-        return UNSCANNED + hashlib.sha256(OWN + '\0'.join(command[:at] + command[at + 2:]).encode() + text).hexdigest()
+        whole = hashlib.sha256(OWN + '\0'.join(command[:at] + command[at + 2:]).encode() + text)
+        return UNSCANNED + whole.hexdigest(), included_files.files_held(starts[:1], (), dirs, memo)
     files = tuple(sorted({path for one in hits for path in one}))
     read = included_files.read_files(starts, dirs, memo, embeds)
     named = [one for one in flags if key_counted(one, read, memo, command[0])]
@@ -373,7 +385,7 @@ def tree_key(root, command, memo):
                                for pair in memo.get(('looked', one, tuple(dirs), tuple(embeds)), ())}):
         whole.update(b'\1' + '\0'.join([name] + [path.as_posix() for path in paths]).encode())
     whole.update(b'\2' + '\0'.join(path.as_posix() for path in forced).encode())
-    return whole.hexdigest()
+    return whole.hexdigest(), included_files.files_held(files, starts, dirs, memo, embeds)
 
 
 class Told:
@@ -436,19 +448,6 @@ def kept_tree(folder, key, make):
     return hits
 
 
-def stored_text(path, text):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    out = tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent, suffix='.part', delete=False)
-    try:
-        with out:
-            put_data(out, text)
-        put_whole(out.name, path)
-    except OSError as error:
-        cleared(out.name)
-        if not isinstance(error, PermissionError):
-            raise
-
-
 def stored_at(path, value):
     stored_text(path, json.dumps(value))
 
@@ -489,7 +488,8 @@ def nameless(root, folder, job, mark, names, memo):
 
 def dumps(root, jobs, width, folder, use, mark=None, names=None):
     memo, front = {}, Fronts(root, width)
-    keys = [tree_key(root, command, memo) for _, command in jobs]
+    rows = [tree_key(root, command, memo) for _, command in jobs]
+    keys, files = [key for key, _ in rows], dict(rows)
     first = dict(reversed(list(zip(keys, jobs))))
     bare = {key for key in first if nameless(root, folder, (key, first[key]), mark, names, memo)}
     told = Told(len(first) - len(bare))
@@ -498,7 +498,12 @@ def dumps(root, jobs, width, folder, use, mark=None, names=None):
         if key in bare:
             return key, use(root, first[key][0], {})
         source, command = first[key]
-        hits = kept_use(root, folder, key, source, lambda: dumped(front.of(command), root, folder), use, mark)
+
+        def sure(answer):
+            files[key].sure()
+            return answer
+        hits = kept_use(root, folder, key, source, lambda: sure(dumped(front.of(command), root, folder)),
+                        lambda *given: sure(use(*given)), mark)
         told.one()
         return key, hits
     if bare:

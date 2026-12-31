@@ -9,11 +9,14 @@ is read by nobody, although its file is read.
 Compile       1 command that gives a tree. files are our files that it starts
               from. every tells that another build system compiles it.
 question      The same command, but it writes the lines that it takes.
-kept_lines    They stay beside the tree, with the same key.
+kept_lines    They stay beside the tree, with the same key, if no file of held
+              changed. The facts of the command come first, and they look if
+              the list of these files is whole.
 Branches      left has the branches that no command took until now.
 take_away     Asks more and more commands at a time, and only for a file with
               a branch that is still open. Most files need 1 command. It gives
-              the commands that took one.
+              the commands that took one. Checks that run at the same time ask
+              the same commands, so the second one waits for the answers.
 fixed         The macros of the flags, and those of the compilers of all
               targets. No file of the project changes them. A branch that
               asks only them needs 1 command for each set of flags.
@@ -24,16 +27,19 @@ import concurrent.futures
 import dataclasses
 import hashlib
 import itertools
+import json
 import re
 import subprocess
 from pathlib import Path
 
 from building.c.given_commands import tracked_files
 from building.c.predefined_macros import predefined
+from core import locks
+from core.file_states import Held, Looks
 from core.tool_commands import compiler_env
 from syntax.c import branches
 from syntax.c.front_commands import FRONT, launched, shape_of
-from syntax.c.syntax_tree import TREE, UNSCANNED, read_tree, stored_at
+from syntax.c.syntax_tree import TREE, UNSCANNED, read_tree
 
 ASKED = ['-E', '-fdirectives-only', '-dI']
 CHANGED = re.compile(r'^[ \t]*#[ \t]*(?:define|undef)[ \t]+(\w+)', re.M)
@@ -47,6 +53,7 @@ class Compile:
     command: list
     key: str
     files: set
+    held: Held
     every: frozenset = None
 
 
@@ -58,7 +65,7 @@ def question(command):
     return [*command[:at], *ASKED, *words]
 
 
-def kept_lines(target, one, wanted):
+def kept_lines(target, one, wanted, looks):
     folder = Path(target.values['build']) / 'trees'
     path = folder / ('%s.%s.json' % (one.key, OWN))
     stored = read_tree(path, one.key)
@@ -69,8 +76,8 @@ def kept_lines(target, one, wanted):
             words, cwd=target.root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=compiler_env()) as ran:
         found = branches.taken_lines(target.root, ran.stdout, wanted)
     stored = {path: sorted(lines) for path, lines in found.items()}
-    if not one.key.startswith(UNSCANNED) and not ran.returncode:
-        stored_at(path, stored)
+    whole = not one.key.startswith(UNSCANNED) and not ran.returncode
+    looks.keep_sure(one.held, path if whole else None, json.dumps(stored))
     return stored
 
 
@@ -110,8 +117,10 @@ class Branches:
             if not batch:
                 return
             self.ran.update(batch)
-            with concurrent.futures.ThreadPoolExecutor(target.values['jobs']) as pool:
-                for one, found in zip(batch, pool.map(lambda one: kept_lines(target, one, self.wanted), batch)):
+            place = Path(target.values['build']) / 'trees' / 'locks'
+            with locks.lone_use('lines', 'the lines that a command takes', place), Looks() as looks, \
+                    concurrent.futures.ThreadPoolExecutor(target.values['jobs']) as pool:
+                for one, found in zip(batch, pool.map(lambda one: kept_lines(target, one, self.wanted, looks), batch)):
                     self.takers += [one] * any(self.takes(path, set(lines)) for path, lines in found.items())
                     for path, lines in found.items():
                         self.took(path, set(lines), shape_of(one.command))

@@ -10,27 +10,26 @@ check_template_arguments  A template with no arguments at its use lets the
 check_values      The values of a structure have the names of its fields. An
                   array takes its values by position.
 check_casts       A type before a bracket is a functional cast, or a list of
-                  values with no `=`.
-check_constants   A variable that stays has `constexpr` or `constinit`, so no
-                  code runs before main.
+                  values with no `=`. At the start of a declaration, the name
+                  of the variable can stand in brackets.
 check_given       The value of a parameter shows in each call, and a structure
                   goes through a pointer.
 """
 import re
 
 from core.text_splitting import split_top
-from syntax.c.c_source import ASSIGNS, closing, statement_before
+from syntax.c.c_source import ASSIGNS, QUALIFIER, closing, statement_before
 
 NUMBERS = r'float|double|bool|char|int|short|long|unsigned|signed|\w+_t'
 CAST = re.compile(r'(?<![\w.:>])(%s)\s*([({])' % NUMBERS)
-OF_TYPE = re.compile(r'\s*(?:\w+::)*\*|\s*\)\s*\(')
+OF_TYPE = re.compile(r'\s*(?:\w+::)*\*|\s*\)\s*\(|\s*&\s*\w+\s*\)\s*[\[(]')
+QUALIFIED = re.compile(r'\s*(?:(?:\[\[[^\]]*\]\]|%s|constinit)\s*)*\Z' % QUALIFIER)
+NAMED_THERE = re.compile(r'\s*\w+\s*\)\s*[;=,\[]')
 WHOLE = re.compile(r'(?<![\w.])(?<!->)(\w+)\b(?!\s*<)')
 LIKE_CALL = re.compile(r'(?<![\w.])(\w+)\s+(\w+)\s*\(')
 ENDED = re.compile(r'[^()]*(?:\([^()]*\)[^()]*)*\)\s*;')
 LISTED = re.compile(r'(?<![\w.])((?:\w+::)*\w+)(?:<[^<>;{}()]*>)?\s+[*\s]*(\w+)\s*(?:\[[^\]]*\]\s*)*\{')
 VALUED = re.compile(r'(?<![\w.])(\w+)(?:<[^<>;{}()]*>)?\s+(\w+)\s*((?:\[[^\]]*\]\s*)*)=\s*(\{)')
-STAYS = re.compile(r'(?m)(?:^|(?<=[;{}]))[ \t]*(?:\[\[[^\]]*\]\]\s*)*'
-                   r'(?=[^;{}()=]*\b(?:static|thread_local)\b)([^;{}()=]*?\b\w+\s*(?:\[[^\]]*\]\s*)*)(?=[;={])')
 
 
 def check_qualifiers(src, facts):
@@ -79,7 +78,9 @@ def check_casts(src, facts):
     for m in CAST.finditer(src.names):
         before = statement_before(src.names, m.start())
         if re.search(r'\b(?:struct|union|class|enum|concept|sizeof|alignof)\s+\Z|[:<]\s*\Z|\)\s*->\s*\Z', before) \
-                or m.group(2) == '(' and OF_TYPE.match(src.names, m.end()) or m.start() in named:
+                or m.group(2) == '(' and (OF_TYPE.match(src.names, m.end())
+                                          or QUALIFIED.match(before) and NAMED_THERE.match(src.names, m.end())) \
+                or m.start() in named:
             continue
         if m.group(1) not in facts.demanded:
             src.say('A6', src.line_of(m.start()), "'%s%s': write static_cast, or = {.field = value}" % m.groups())
@@ -90,14 +91,6 @@ def check_casts(src, facts):
         if m.group(1) in facts.structs and ENDED.match(src.names, m.end()) \
                 and any(f.open_at < m.start() < f.close_at for f in src.functions):
             src.say('V2', src.line_of(m.start()), "'%s' looks like a call: write = {}" % m.group(2))
-
-
-def check_constants(src):
-    for m in STAYS.finditer(src.names):
-        if re.search(r'\b(?:const|thread_local)\b', m.group(1)) and not re.search(
-                r'\b(?:constexpr|constinit|extern|operator|typedef)\b', m.group(1)):
-            line = src.line_of(m.start(1) + len(m.group(1)) - len(m.group(1).lstrip()))
-            src.say('G4', line, 'a variable that stays has no constexpr and no constinit')
 
 
 def check_given(src, facts):
@@ -117,5 +110,4 @@ def check_uses(src, facts):
     check_template_arguments(src, facts)
     check_values(src, facts)
     check_casts(src, facts)
-    check_constants(src)
     check_given(src, facts)

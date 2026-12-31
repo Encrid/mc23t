@@ -30,17 +30,29 @@ OLD      A tree that no run read for more days than this goes. A younger one
          stays.
 EDITS    A person changes the code of the tools while they run. The processes that
          read the trees start later, so they have the new code.
+MACROS   The macros of 2 compilers, 1 of them in the store. It asks for them again
+         with a new project, with a new word of the environment, and with new
+         bytes of the compiler. At last the store is a folder of the repository,
+         since the guard of the rule refuses each write there.
 HEARD    Writes each question that a check asks zig. In a new cache, a question that
          links builds the C library too, and its lines cut the answer.
+SPENT    Tells each plan of an artifact and each start of the processes that read
+         the trees. Both took a third of the time of a check of many artifacts.
+         It also tells each question for the lines that the shaders take, and
+         for the macros of a compiler.
+ONLY_SHADERS
+         A header whose code no tree of C shows.
 NAMES    The names and the macros in the headers of a compiler stay in files beside
          them. A compiler that a person installed gets no file.
 bodies   The macros of 1 header: 2 bodies of 1 name, a body of 2 lines, and a name
          that begins with the first one.
 """
+import collections
 import dataclasses
 import os
 import re
 import time
+from pathlib import Path
 
 from projects.claims import claim
 from projects.put_files import put_data, put_text
@@ -130,6 +142,80 @@ sys.argv = sys.argv[2:]
 sys.path.insert(0, os.path.dirname(sys.argv[0]))
 runpy.run_path(sys.argv[0], run_name='__main__')
 """
+MACROS = """import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(sys.argv[2]))
+from building.c import predefined_macros as macros
+
+asked, (*places, locked) = [], [Path(one) for one in sys.argv[1].split('|')]
+macros.said_by = lambda command: asked.append(command) or '#define ONE 1\\n'
+macros.store_folder = lambda: places[0]
+
+
+def told(place, build, name='zig.exe'):
+    before = len(asked)
+    values = {'zig': str(place / name), 'build': str(places[1] / build), 'jobs': 1}
+    macros.macros_given(values, [('a-b-c', [])])
+    print('new' if len(asked) > before else 'kept', end=' ')
+
+
+for place in places:
+    told(place, 'one')
+    told(place, 'one')
+    told(place, 'two')
+    for word in ('CCC_OVERRIDE_OPTIONS', 'ZIG_LIB_DIR', 'ZIG_PROGRESS'):
+        os.environ[word] = place.name
+        told(place, 'two')
+    (place / 'zig.exe').write_bytes(b'another')
+    told(place, 'two')
+    print('beside' if (place / 'macros').is_dir() else 'alone')
+macros.store_folder = lambda: locked
+told(locked, 'three', 'commands.py')
+told(locked, 'three', 'commands.py')
+print('beside' if (locked / 'macros').is_dir() else 'alone')
+"""
+SPENT = """import concurrent.futures.process as processes
+import os
+import runpy
+import sys
+
+sys.argv = sys.argv[1:]
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
+from building.c import predefined_macros as macros
+from building.c import syntax_tree_steps as steps
+from building.slang import taken_headers
+
+planned, started, taken = steps.planned, processes.ProcessPoolExecutor.__init__, taken_headers.lines_taken
+said_by = macros.said_by
+
+
+def plan_told(config, values, artifact, *more):
+    print('PLAN %s %s' % (artifact['name'], values['target']))
+    return planned(config, values, artifact, *more)
+
+
+def start_told(*given, **named):
+    print('READERS start')
+    started(*given, **named)
+
+
+def taken_told(args, config):
+    print('HEADERS taken')
+    return taken(args, config)
+
+
+def macros_told(command):
+    print('MACROS asked')
+    return said_by(command)
+
+
+steps.planned, processes.ProcessPoolExecutor.__init__, taken_headers.lines_taken = plan_told, start_told, taken_told
+macros.said_by = macros_told
+runpy.run_path(sys.argv[0], run_name='__main__')
+"""
+ONLY_SHADERS = '#pragma once\n\n#ifdef __SLANG__\nstatic const int %s = 1;\n#endif\n'
 SAID = 8
 TOLD = 6
 ENDINGS = {'c': ('c', 'h'), 'cxx': ('cpp', 'hpp'), 'slang': ('slang', 'h')}
@@ -143,8 +229,31 @@ BODIES = 'the kept macros are those of the headers'
 FETCHED = 'fetch reads the headers, so no later run has to'
 EDITED = 'a run stops if the code of the tools changes under it'
 ASKED = 'a question about a command links nothing'
-CLAIMS = CODE, KEPT, GONE, ANSWER, STAYS, BESIDE, EDITED, ASKED, BODIES, FETCHED
+SPARED = 'a check plans each artifact 1 time for a language, and starts the readers of the trees 1 time'
+RENEWED = 'another environment or another compiler gives new macros'
+LOCKED = 'a store that this run cannot write gives its answers and keeps none'
+LOCKED_PLACE = Path(__file__).resolve().parents[2] / 'src' / 'code'
+SHARED = 'the projects of a store ask a compiler 1 time for its macros'
+ASIDE = 'a check asks 1 time what the shaders take of all headers'
+CLAIMS = (CODE, KEPT, GONE, ANSWER, STAYS, BESIDE, EDITED, ASKED, BODIES, FETCHED, SPARED, ASIDE, SHARED,
+          RENEWED, LOCKED)
 FAULTS = {
+    'each group of trees starts its own readers': (
+        'syntax/c/tree_facts.py', '        if not self.pool:', '        if True:', SPARED),
+    'each project asks for the macros again': (
+        'building/c/predefined_macros.py', "store_folder() / 'macros' if", "trees.parent / 'macros' if", SHARED),
+    'a compiler of a person gives a file of the store': (
+        'building/c/predefined_macros.py', 'if zig.is_relative_to(store_folder())', 'if zig', BESIDE),
+    'a store that nobody can write stops the check': (
+        'building/c/predefined_macros.py', 'with contextlib.suppress(OSError):', 'if True:', LOCKED),
+    'an old environment gives the macros': (
+        'building/c/predefined_macros.py', '[asked, words, ', '[asked, ', RENEWED),
+    'an old compiler gives the macros': (
+        'building/c/predefined_macros.py', 'compiler.st_mtime_ns, compiler.st_size, ', '', RENEWED),
+    'the shaders are asked for each header': (
+        'building/c/code_trees.py', 'if taken_there is None and path', 'if path', ASIDE),
+    'the jobs of the trees plan all artifacts again': (
+        'building/c/syntax_tree_steps.py', '    if not needing:\n        return\n', '', SPARED),
     'the question asks for a program': ('syntax/c/front_commands.py', "ASKS = '-###', '-c'", "ASKS = '-###',", ASKED),
     'a process with other code makes facts': ('syntax/c/tree_facts.py', 'if self.mark != MARK:', 'if False:', EDITED),
     'a compiler of a person gets a file': ('syntax/c/included_files.py', 'if not is_own(kept):', 'if False:', BESIDE),
@@ -280,8 +389,24 @@ def named_beside(draw, world):
     claim(ends == ['read 1', 'read 3'], '%s: %s' % (BESIDE, said.text[-1500:]))
     claim(values == [' '.join('+'.join(sorted(every)) for every in bodies.values())] * 2, '%s: %s, not %s' % (
         BODIES, said.text[-1500:], bodies))
+    macros_beside(world, root)
     said = world.run(root, 'fetch')
     claim(said.status == 0 and 'the headers of zig are read' in said.text, '%s: %s' % (FETCHED, said.text[-1500:]))
+
+
+def macros_beside(world, root):
+    script, places = world.place / 'macros.py', [root / 'build' / 'own', root / 'build' / 'other']
+    put_text(script, MACROS)
+    for place in places:
+        place.mkdir()
+        put_text(place / 'zig.exe', 'a compiler')
+    said = world.run(root, 'clean', hook=(str(script), '|'.join(map(str, (*places, LOCKED_PLACE)))))
+    *rows, locked = [line.split() for line in said.text.splitlines()]
+    claim(locked == ['new', 'new', 'alone'], '%s: %s' % (LOCKED, said.text[-1500:]))
+    claim([(row[2], row[-1]) for row in rows] == [('kept', 'beside'), ('new', 'alone')], '%s: %s' % (
+        BESIDE, said.text[-1500:]))
+    claim([[*row[:2], *row[3:7]] for row in rows] == [['new', 'kept', 'new', 'new', 'kept', 'new']] * 2, '%s: %s' % (
+        RENEWED, said.text[-1500:]))
 
 
 def edited(draw, world):
@@ -305,12 +430,34 @@ def asks_only(draw, world):
         ASKED, said.status, len(asked), linked, said.text[-1500:]))
 
 
+def spends(draw, world):
+    languages, words = ('c', 'cxx'), [draw.word(), draw.word()]
+    project = draw_project(draw.inner('spends'), least=3, languages=(*languages, 'slang'))
+    headers = {'src/%s/%s_aside.h' % (project.name, word): ONLY_SHADERS % word.upper() for word in words}
+    shader = '%s\nvoid aside(void)\n{\n}\n' % ''.join('#include "%s_aside.h"\n' % word for word in words)
+    root = world.folder('spends', project.changed(more=(
+        *headers.items(), ('src/%s/aside.slang' % project.name, shader))))
+    script = world.place / 'spent.py'
+    put_text(script, SPENT)
+    lines = world.run(root, 'dropped_results', hook=(str(script),)).text.splitlines()
+    plans, starts = collections.Counter(one for one in lines if one.startswith('PLAN ')), lines.count('READERS start')
+    claim(plans and max(plans.values()) <= len(languages) and starts == 1, '%s: %d starts, and %s: %s' % (
+        SPARED, starts, plans, lines[-9:]))
+    claim(lines.count('HEADERS taken') == 1, '%s: %d times for %s: %s' % (
+        ASIDE, lines.count('HEADERS taken'), sorted(headers), lines[-9:]))
+    again = world.folder('again', draw_project(draw.inner('again'), languages=('c',)))
+    asked = world.run(again, 'dropped_results', hook=(str(script),)).text.splitlines().count('MACROS asked')
+    claim(not asked, '%s: %d questions of the second project' % (SHARED, asked))
+
+
 def holds(draw, world):
+    if world.aimed in ('', SPARED, ASIDE, SHARED):
+        spends(draw, world)
     if world.aimed in ('', ASKED):
         asks_only(draw, world)
     if world.aimed in ('', EDITED):
         edited(draw, world)
-    if world.aimed in ('', BESIDE, BODIES, FETCHED):
+    if world.aimed in ('', BESIDE, BODIES, FETCHED, RENEWED, LOCKED):
         named_beside(draw, world)
     every, wrong, texts = [Ways(language, draw.word(), draw.word()) for language in draw.order(ENDINGS)], [], []
     checks = [check for check, claims in CLAIMED.items() if world.aimed in ('', *claims)]

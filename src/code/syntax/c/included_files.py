@@ -20,6 +20,8 @@ reached         For each name it takes the file in each folder. So the order
                 of the folders cannot give a file that the key does not hold.
 imported_in     A language whose row states imports reads them from its text.
 macro_files     #include NAME reads the values of NAME in the same file.
+files_held      The files behind a key, with each place where a new file would
+                come first.
 unscannable     The compile can read a file that the scan did not find.
 read_files      The scanned files, without those that are only embedded.
 system_names    Each name in the headers of zig. A -D of such a name stays in
@@ -40,6 +42,7 @@ import re
 import threading
 from pathlib import Path
 
+from core.file_states import Held, look_at
 from core.files import only_newest, read_whole, write_whole
 from core.languages import LANGUAGES, language_module, language_named
 from core.own_writes import is_own
@@ -63,6 +66,7 @@ SYSTEM_READ = ('NDEBUG',)
 VERSIONS = 4
 OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
 NAMES = {}
+STATES = 'states'
 NAMED = threading.Lock()
 
 
@@ -120,8 +124,13 @@ def pastes(text):
     return starts, ends
 
 
+def states_in(memo):
+    return memo.setdefault(STATES, {})
+
+
 def facts(path, memo):
     if path not in memo:
+        look_at(path, states_in(memo))
         text = path.read_bytes()
         memo[path] = text, hashlib.sha256(text).digest(), set(WORD.findall(text)), pastes(text)
     return memo[path]
@@ -145,7 +154,7 @@ def asks_of(path, memo):
 
 
 def scanned(source, dirs, memo, embeds=()):
-    seen, todo, looked, embedded, macros = set(), [source], set(), set(), {}
+    seen, todo, looked, embedded, macros, absent = set(), [source], set(), set(), {}, set()
     dirs_key = (source, tuple(dirs), tuple(embeds))
     while todo:
         one = todo.pop()
@@ -163,6 +172,7 @@ def scanned(source, dirs, memo, embeds=()):
                 places = ([one.parent] if mark == b'"' else []) + (list(embeds) if embed else []) + dirs
                 files = located_in(name, places, memo)
                 looked.add((name, tuple(files)))
+                absent.update(absent_in(name, places, memo))
                 if how == 'read':
                     todo += files
                 elif embed:
@@ -170,9 +180,11 @@ def scanned(source, dirs, memo, embeds=()):
         for name in imported:
             files = located_in(name, [one.parent] + dirs, memo)
             looked.add((name, tuple(files)))
+            absent.update(absent_in(name, [one.parent] + dirs, memo))
             todo += files
     memo[('looked',) + dirs_key] = looked
     memo[('macros',) + dirs_key] = macros
+    memo[('absent',) + dirs_key] = absent
     memo[('read',) + dirs_key] = seen
     return seen | embedded
 
@@ -240,8 +252,16 @@ def digest(path, memo):
         return memo[path][1]
     known = ('digest', path)
     if known not in memo:
+        look_at(path, states_in(memo))
         memo[known] = hashlib.sha256(path.read_bytes()).digest()
     return memo[known]
+
+
+def files_held(files, starts, dirs, memo, embeds=()):
+    states = states_in(memo)
+    absent = {path for one in starts for path in memo.get(('absent', one, tuple(dirs), tuple(embeds)), ())}
+    states.update({path: None for path in absent if path not in states})
+    return Held((*files, *absent), states)
 
 
 def located_in(name, places, memo):
@@ -249,10 +269,15 @@ def located_in(name, places, memo):
     for place in places:
         known = ('file', place, name)
         if known not in memo:
-            memo[known] = full(place / name) if (place / name).is_file() else None
-        if memo[known]:
-            hits.append(memo[known])
+            there = (place / name).is_file()
+            memo[known] = there, full(place / name) if there else place / name
+        if memo[known][0]:
+            hits.append(memo[known][1])
     return hits
+
+
+def absent_in(name, places, memo):
+    return [path for there, path in (memo['file', place, name] for place in places) if not there]
 
 
 def macro_used(flag, files, memo):

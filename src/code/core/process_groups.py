@@ -66,7 +66,7 @@ class Mark:
         return self.stands
 
 
-RUNNING, STARTING, GUARD, OVER, OWN = set(), set(), threading.Lock(), Mark(), []
+RUNNING, STARTING, GUARD, OVER, OWN = {}, set(), threading.Lock(), Mark(), []
 
 
 @contextlib.contextmanager
@@ -90,7 +90,7 @@ class Group:
         SYSTEM.join_group(self.system, handle)
         SYSTEM.fill_memory(handle)
         with GUARD:
-            RUNNING.add(self)
+            RUNNING[self] = self.pid
             STARTING.discard(self)
         self.stopped = OVER.is_set()
         need_running()
@@ -120,7 +120,8 @@ class Group:
                 SYSTEM.close_group(self.system)
                 self.system, self.pid = None, 0
             with GUARD:
-                RUNNING.discard(self)
+                if self in RUNNING:
+                    del RUNNING[self]
                 STARTING.discard(self)
 
 

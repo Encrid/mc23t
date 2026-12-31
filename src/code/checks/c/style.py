@@ -10,8 +10,6 @@ the types is left to a person, and the guide names each one.
 
 file_faults  Gives the faults of 1 text. It needs no file, so a test calls it
              with a text that it makes.
-OUTSIDE      A name that a header declares with extern. A source can define it
-             with no static.
 prototypes   Reads all headers first. G5 needs each name that a header
              declares, V4 the types of the callbacks and the public functions.
 """
@@ -30,11 +28,9 @@ from core.headers import header_of
 from core.languages import HEADERS
 from core.report import report
 from core.settings import config_of
-from instrumenting.counting_code import is_counting
 from syntax.c.c_source import Source, TYPED_POINTER, file_scope
 
 READS = ((CODE,), ('c',))
-OUTSIDE = re.compile(r'\bextern\b[^;(]*?\b([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?:__asm__\s*\([^)]*\)\s*)?;')
 PROTOTYPE = re.compile(r'\A\s*(?!typedef\b|static_assert\b)[^(={]*?\b([A-Za-z_]\w*)\s*\(')
 
 
@@ -71,7 +67,7 @@ def file_faults(path, text, declared, limits, types, public):
     check_lines(src)
     check_file(src, functions)
     check_outside(src, statements, functions, declared)
-    check_tags(src, statements)
+    check_tags(src)
     atomics_and_extensions.advanced_faults(src, functions, statements)
     check_older(src)
     check_macros(src)
@@ -94,7 +90,6 @@ def prototypes(root, paths):
             src = Source(path, (root / path).read_text(encoding='utf-8'))
             names.update(re.findall(r'\b([A-Za-z_]\w*)\s*\(', src.code))
             types.update(TYPED_POINTER.findall(src.code))
-            names.update(OUTSIDE.findall(src.code))
             if path.startswith('include/'):
                 public.update(prototyped(src))
     return names, types, public
@@ -109,6 +104,5 @@ def main():
     for path in paths:
         found += file_faults(path, (root / path).read_text(encoding='utf-8'), declared, config['style']['c'], types,
                              public)
-    found = sorted((fault for fault in found if fault[2] != 'G4' or not is_counting(root, fault[0])),
-                   key=lambda fault: fault[:4])
-    report(['%s:%d: %s %s' % fault[:4] for fault in found], len(paths), absent=none_of(READS[1]))
+    report(['%s:%d: %s %s' % fault[:4] for fault in sorted(found, key=lambda fault: fault[:4])],
+           len(paths), absent=none_of(READS[1]))

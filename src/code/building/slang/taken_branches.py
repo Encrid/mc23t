@@ -75,7 +75,7 @@ class Reads:
         self.branches, self.files, self.taken, self.headers = [], set(), set(), {}
         self.copied, self.kept = '-I' + copy.as_posix(), Kept(root)
         for number, path in enumerate(self.paths):
-            text = (root / path).read_text(encoding='utf-8')
+            text = self.kept.text_of(path)
             (copy / path).parent.mkdir(parents=True, exist_ok=True)
             text_written(copy / path, self.marked(number, path, text), '\n')
         self.numbers = {(one.path, one.lines[0]): number for number, one in enumerate(self.branches)}
@@ -105,7 +105,7 @@ class Reads:
         while waiting:
             path = waiting.pop()
             found.add(path)
-            text = (self.root / path).read_text(encoding='utf-8')
+            text = self.kept.text_of(path)
             waiting |= self.copied_files([(self.copy / path).parent, *folders], names_in(text)) - found
         return found
 

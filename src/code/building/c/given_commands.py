@@ -16,7 +16,8 @@ ALONE         The same with no value. With a delayed template, clang leaves
 FOLDERS       The flags with a path, which the command can state from its own
               folder.
 Command       1 command. files has our sources that it compiles: a source of
-              the build can include them, to compile them together.
+              the build can include them, to compile them together. folder is
+              where the command runs.
 plain_flags   clang turns a precompiled header into the header that it was
               made from. A forced header that is not in the folder of the
               command is one that clang looks for.
@@ -37,6 +38,7 @@ import subprocess
 from pathlib import Path
 
 from core.c.includes import INCLUDE
+from core.file_states import held_now
 from core.languages import HEADERS
 from core.tool_commands import compiler_env
 from core.variables import expand
@@ -62,8 +64,9 @@ class NotGiven(Exception):
 
 
 class Command:
-    def __init__(self, source, flags, forced, language, files):
-        self.source, self.flags, self.forced, self.language, self.files = source, flags, forced, language, files
+    def __init__(self, source, flags, forced, language, files, folder):
+        self.source, self.flags, self.forced, self.language = source, flags, forced, language
+        self.files, self.folder = files, folder
 
 
 def windows_word(text):
@@ -118,9 +121,9 @@ def plain_flags(words, folder):
 
 
 def shown_command(zig, words, folder, store):
-    held = [Path(folder, word[1:]) for word in words if word.startswith('@')]
+    held = held_now([Path(folder, word[1:]) for word in words if word.startswith('@')])
     digest = hashlib.sha256(json.dumps([OWN, zig, folder, words, [one.is_file() and hashlib.sha256(
-        one.read_bytes()).hexdigest() for one in held]]).encode()).hexdigest()
+        one.read_bytes()).hexdigest() for one in held.files]]).encode()).hexdigest()
     path = store / 'commands' / (digest + '.json')
     stored = path.is_file() and read_tree(path, digest)
     if stored:
@@ -132,6 +135,7 @@ def shown_command(zig, words, folder, store):
     if not found:
         raise NotGiven('clang cannot read this command: %s' % next(
             (line for line in said.splitlines() if 'error:' in line), said[-200:] or ' '.join(words)[:200]))
+    held.sure()
     stored_at(path, found)
     return found
 
@@ -170,7 +174,7 @@ def commands_given(artifact, mine, values, ours):
         if files & sources:
             shown = shown_command(values['zig'], words, folder, Path(values['build']) / 'trees')
             flags, forced, language = plain_flags(shown[shown.index(FRONT) + 1:-1], folder)
-            found.append(Command(source, flags, forced, language, files))
+            found.append(Command(source, flags, forced, language, files, folder))
     return path, found
 
 
@@ -195,7 +199,7 @@ def old_header(root, header, path, digests, folders, ours):
         return None
     text = (root / header).read_text(encoding='utf-8', errors='replace')
     top = os.path.normcase(os.path.normpath(root)) + os.sep
-    for name in {quoted or angled for quoted, angled in INCLUDE.findall(text)}:
+    for name in dict.fromkeys(quoted or angled for quoted, angled in INCLUDE.findall(text)):
         path = next((one for one in (full_path(folder, name) for folder in folders) if Path(one).is_file()), '')
         if os.path.normcase(os.path.normpath(path)).startswith(top) and os.path.normcase(
                 os.path.normpath(path)) not in ours:

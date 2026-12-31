@@ -101,7 +101,7 @@ def taken(root, wanted, languages=None):
 
 
 def languages_in(root):
-    return {language for one, language in classes(root).values() if language and one in (CODE, TEST)}
+    return sorted({language for one, language in classes(root).values() if language and one in (CODE, TEST)})
 
 
 def none_of(languages):

@@ -31,7 +31,7 @@ from core.file_classes import CODE, none_of, taken
 from core.headers import header_of
 from core.report import report
 from core.settings import config_of
-from syntax.c.c_source import tokens_of
+from syntax.c.c_source import SNAKE, UPPER, tokens_of
 from syntax.slang.slang_source import RUNS, SlangSource, parted
 
 READS = ((CODE,), ('slang',))
@@ -52,6 +52,9 @@ class ShaderWalk(Walk):
 
     def declaration(self, declares, text, n, end):
         super().declaration(declares, text, n, end)
+        name, constant = declares.group('name'), re.search(r'\bconst\b', text[:declares.start('name')])
+        if not SNAKE.match(name) and not (constant and UPPER.match(name)):
+            self.say_at('V1', n, "'%s' is not in snake_case" % name)
         if LOOSE_POINTER.search(text.split('=')[0]):
             self.say_at('V3', n, 'the pointer symbol belongs on the name')
 

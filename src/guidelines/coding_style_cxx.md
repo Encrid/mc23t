@@ -41,7 +41,7 @@ Mark a constant `constexpr`. A `static thread_local` pointer or count of G4 can 
 ```cpp
 constexpr double GOLDEN_RATIO = 1.61803398875;
 
-static thread_local constinit struct call_t *latest = nullptr;
+static thread_local constinit call_t *latest = nullptr;
 
 void start_call(call_t *call)
 {

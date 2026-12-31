@@ -20,7 +20,8 @@ compile_program A command of Windows ends at 32767 letters. A store with a long
 fault_row       The program gives the parts of a fault, and not its text.
 kept_answer     3 checks ask the same, so the first answer stays for the
                 others. Only the newest answers stay, so another run can
-                remove a file that is there.
+                remove a file that is there. An answer stays only if no file
+                changed while the program read it.
 """
 import concurrent.futures
 import contextlib
@@ -30,6 +31,7 @@ import subprocess
 from pathlib import Path
 
 from core import locks
+from core.file_states import held_now
 from core.files import files, only_newest, own_name, read_whole, sha256, write_whole
 from core.folders import SOURCE, store_folder
 from core.own_writes import cleared, copied_file, put_whole, text_written
@@ -59,7 +61,8 @@ def program(config, values):
     argv = expanded(['{csharp_run}', '{csc}/csc.dll', '-target:exe', '{csharp}', '-optimize+', '-define:DEBUG'],
                     values)
     own = [Path(one) for one in argv if one.startswith(values['toolchain'])]
-    texts = [sha256(path.read_bytes()) for path in [*own, *sources]]
+    held = held_now([*own, *sources])
+    texts = [sha256(path.read_bytes()) for path in held.files]
     state = sha256(json.dumps([[one.replace(values['toolchain'], '') for one in argv], text, texts]).encode())
     folder = store_folder() / 'csharp_program' / state[:16]
     if not (folder / 'csharp_program.dll').is_file():
@@ -67,6 +70,7 @@ def program(config, values):
         fresh = own_name(folder)
         try:
             compile_program(argv, sources, text, fresh, values)
+            held.sure()
             put_whole(fresh, folder, folder.is_dir)
         except OSError:
             if not (folder / 'csharp_program.dll').is_file():
@@ -110,7 +114,7 @@ def asked_program(values, request, reader):
     return json.loads(done.stdout)
 
 
-def state_of(values, request, reader):
+def answer_key(values, request, reader):
     root = Path(values['root'])
     texts = [sha256((root / path).read_bytes()) for path in request['files']]
     others = [(path, (root / path).stat().st_size, (root / path).stat().st_mtime_ns) for path in request['references']]
@@ -119,11 +123,13 @@ def state_of(values, request, reader):
 
 def kept_answer(values, request, jobs, reader):
     folder = Path(values['build']) / 'csharp_program' / 'answers'
-    path = folder / (state_of(values, request, reader) + '.json')
+    held = held_now([Path(values['root'], path) for path in [*request['files'], *request['references']]])
+    path = folder / (answer_key(values, request, reader) + '.json')
     with locks.uses_locked(['csharp.' + path.stem[-2:]], 'the code of C#', folder / 'locks'):
         with contextlib.suppress(FileNotFoundError):
             return json.loads(read_whole(path))
         answer = json.dumps(asked_program(values, dict(request, jobs=jobs), reader))
+        held.sure()
         write_whole(path, answer)
         only_newest(folder.glob('*.json'), KEPT)
         return json.loads(answer)

@@ -10,8 +10,14 @@ Branch        at is the line of its directive, and lines are what stands in it
 STOPS         A line that only refuses a compile, or gives it a hint. A branch
               with nothing else holds no code.
 branches_in   A bracket of extern "C" is no code either, as Source finds.
-Chain         A whole #if with no #else, which holds code. at is its line, and
-              names are in each of its conditions. An #include is no code.
+Chain         A whole #if with no portable code, which holds code. at is its
+              line, and names are in each of its conditions. An #include is no
+              code. portable tells if the #else holds a line: one that only
+              stops the compile, or gives it a hint, is none.
+condition_names
+              Each name that a condition has, with its line.
+macros_in     The names behind each macro of a file: those in its text, and
+              those in the conditions around it.
 taken_lines   The preprocessor writes each line that it keeps, with its file
               and number. It expands no macro, since one that gives nothing
               would leave an empty line.
@@ -48,6 +54,7 @@ class Chain:
     names: set
     has_code: bool = False
     has_else: bool = False
+    portable: bool = False
 
 
 def directives_in(plain, numbers):
@@ -87,17 +94,41 @@ def chains_in(path, text):
     for number, line in enumerate(source.whole.split('\n'), 1):
         name = words[number].group(1) if words.get(number) else ''
         if name in OPENS:
-            for one in stack:
-                one.has_code = True
             stack.append(Chain(number, set()))
         if name in OPENS + TURNS:
             stack[-1].names |= set(NAME.findall(words[number].group(2)))
             stack[-1].has_else |= name == 'else'
         elif name == 'endif':
             found.append(stack.pop())
-        elif stack and (name not in (*STOPS, 'include') if name else number not in words and line.strip()):
-            stack[-1].has_code = True
-    return [one for one in found if one.has_code and not one.has_else]
+        elif stack and (name not in STOPS if name else number not in words and line.strip()):
+            for one in stack:
+                one.has_code |= name != 'include'
+                one.portable |= one.has_else
+    return [one for one in found if one.has_code and not one.portable]
+
+
+def condition_names(path, text):
+    source = Source(path, text)
+    for number, word in directives_in(source.plain.split('\n'), source.directives).items():
+        if word and word.group(1) in OPENS + TURNS:
+            yield from ((number, name) for name in sorted(set(NAME.findall(word.group(2)))))
+
+
+def macros_in(path, text):
+    source, stack, found = Source(path, text), [], {}
+    words = directives_in(source.plain.split('\n'), source.directives)
+    for number in sorted(words):
+        name, rest = words[number].groups() if words[number] else ('', '')
+        if name in OPENS:
+            stack.append(set())
+        if name in OPENS + TURNS:
+            stack[-1] |= set(NAME.findall(rest))
+        elif name == 'endif':
+            del stack[-1]
+        elif name == 'define':
+            made, *behind = NAME.findall(rest)
+            found.setdefault(made, set()).update(behind, *stack)
+    return found
 
 
 def taken_lines(root, stream, wanted):

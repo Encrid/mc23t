@@ -10,6 +10,8 @@ system_query The compiler tells if it knows a name itself. The questions stand
              before the headers, since a header can make a macro of the name.
              _GNU_SOURCE opens the names that Linux gives only on demand.
 shown_by     A header that stops the compiler still shows what comes before it.
+macros_inside
+             All macros that such a header gives.
 names_inside The other names that a header of a target holds. The headers are
              those that the code includes with `<`. A target can lack one.
 """
@@ -18,6 +20,7 @@ import re
 import subprocess
 from pathlib import Path
 
+from building.c.predefined_macros import DEFINED
 from core.own_writes import text_written
 from core.tool_commands import compiler_env
 
@@ -37,20 +40,25 @@ def shown_by(command):
     return done.stdout.decode('utf-8', 'replace')
 
 
-def names_inside(config, values, names, headers):
-    names, headers, commands = sorted(names), sorted(headers), []
-    if not names or not headers:
-        return set()
-    folder = Path(values['build']) / 'trees'
+def texts_shown(config, values, names, headers):
+    folder, commands = Path(values['build']) / 'trees', []
     folder.mkdir(parents=True, exist_ok=True)
     for front, end in FRONTS:
         source = folder / ('system_names' + end)
         text_written(source, system_query(names, headers))
         commands += [[values['zig'], front, '-target', one['triple'], '-mcpu=' + one['cpu'], *SHOWS, source.as_posix()]
                      for one in config['targets'].values()]
-    found = set()
     with concurrent.futures.ThreadPoolExecutor(values['jobs']) as pool:
-        for text in pool.map(shown_by, commands):
-            words = set(WORD.findall(text))
-            found.update(name for at, name in enumerate(names) if name in words and FREE % at + '\n' in text)
+        return list(pool.map(shown_by, commands))
+
+
+def macros_inside(config, values, headers):
+    return {name for text in texts_shown(config, values, [], sorted(headers)) for name in DEFINED.findall(text)}
+
+
+def names_inside(config, values, names, headers):
+    names, found = sorted(names), set()
+    for text in texts_shown(config, values, names, sorted(headers)) if names and headers else ():
+        words = set(WORD.findall(text))
+        found.update(name for at, name in enumerate(names) if name in words and FREE % at + '\n' in text)
     return found

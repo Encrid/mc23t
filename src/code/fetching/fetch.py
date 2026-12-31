@@ -41,7 +41,7 @@ from syntax.c.possible_names import headers_read
 
 def language_values(config, values):
     found = {}
-    for language in sorted(languages_in(Path(values['root']))):
+    for language in languages_in(Path(values['root'])):
         module = language_module(language, 'tool_values')
         found.update(module.tool_values(config, values) if module else {})
     return found

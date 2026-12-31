@@ -32,18 +32,20 @@ shown       The facts of the sources, then those of each header that no source
 proven_for  The proof is a tree for the other target, and not a name. A source
             that this target does not compile needs none. The run for its own
             target must show it, and cannot point back.
+Common      What all targets and languages of a run use: the hashes of the
+            files, and the processes that read the trees.
 said        What a check prints, and its fault. code_in_trees names each file.
 """
 import copy
+import dataclasses
 from pathlib import Path
 
 from building.build_setup import ready
 from building.c.given_commands import LANGUAGE
 from building.c.given_trees import Given
-from building.c.syntax_tree_steps import EVERY, dump_jobs, dumped_rows
+from building.c.syntax_tree_steps import EVERY, dump_jobs, dumped_rows, plans_of
 from building.c.taken_branches import Branches, Compile
 from building.header_readers import lines_of_others
-from building.project_parts import artifacts
 from building.step_inputs import planned
 from core.c.includes import includers
 from core.file_classes import CODE, TEST, taken
@@ -54,7 +56,7 @@ from core.report import die
 from syntax.c.c_source import Source
 from syntax.c.front_commands import Fronts
 from syntax.c.syntax_tree import tree_key
-from syntax.c.tree_facts import Job, Maker, facts_of
+from syntax.c.tree_facts import Job, Maker, Readers, facts_of
 
 WHOLE = '\nstatic_assert(true);\n'
 NAMED = 'code_in_trees names each one'
@@ -68,17 +70,23 @@ def written_alone(values, header, language):
     return path
 
 
+@dataclasses.dataclass
+class Common:
+    readers: Readers
+    memo: dict = dataclasses.field(default_factory=dict)
+
+
 class Target:
-    def __init__(self, config, values, language, every, memo):
-        self.config, self.values, self.language, self.memo = config, values, language, memo
-        self.root, self.rows = Path(values['root']), dumped_rows(config, values, False, language)
+    def __init__(self, config, values, language, every, shared):
+        self.config, self.values, self.language, self.shared = config, values, language, shared
+        self.root, self.plans = Path(values['root']), plans_of(config, values)
+        self.rows = dumped_rows(self.plans, False, language)
         self.compiled = {path for *_, sources in self.rows for path in sources}
-        found = [(artifact, *planned(config, values, artifact)) for artifact in artifacts(config)]
-        self.steps = [(one, mine) for one, kind, mine in found if 'each' in kind]
+        self.steps = [(one, mine) for one, kind, mine in self.plans if 'each' in kind]
         both = next((one['name'] for one, _ in self.steps if 'commands' in one), None)
         if both:
             die('%s states commands, and its kind compiles each source: remove commands' % both)
-        self.given = Given(values, [(one, mine) for one, kind, mine in found if 'each' not in kind], every)
+        self.given = Given(values, [(one, mine) for one, kind, mine in self.plans if 'each' not in kind], every)
         self.asked, self.front = [], Fronts(self.root, values['jobs'])
         self.maker = Maker(self.root, Path(values['build']) / 'trees', language, values['jobs'], floor_of(config))
 
@@ -122,20 +130,21 @@ class Target:
 
     def compiles(self, rows, headers=()):
         jobs = dump_jobs(self.config, self.values, EVERY, None, self.language, rows)
-        return [Compile(source, command, tree_key(self.root, command, self.memo), {dict(headers).get(source, source)})
-                for (source, _), (command, _) in jobs.items()]
+        return [Compile(source, command, key, {dict(headers).get(source, source)}, held)
+                for (source, _), (command, _) in jobs.items()
+                for key, held in [tree_key(self.root, command, self.shared.memo)]]
 
     def code(self, headers, reached):
         rows, alone = self.header_rows(headers, reached)
         return self.compiles(self.rows + rows, alone) + self.given.compiles(self.language, self.asked), alone
 
     def tests(self, known):
-        rows, found = dumped_rows(self.config, self.values, EVERY, self.language), {one.key for one in known}
+        rows, found = dumped_rows(self.plans, EVERY, self.language), {one.key for one in known}
         return [one for one in self.compiles(rows) if one.key not in found]
 
     def facts_told(self, compiles, name, failed, alone=False):
-        jobs = [Job(one.source, one.command, one.key, one.every, alone) for one in compiles]
-        found = facts_of(self.maker, jobs, self.front, name, failed) if jobs else []
+        jobs = [Job(one.source, one.command, one.key, one.held, one.every, alone) for one in compiles]
+        found = facts_of(self.maker, jobs, self.front, name, failed, self.shared.readers) if jobs else []
         return [one for one in found if one]
 
     def shown(self, compiles, name, failed, alone):
@@ -174,7 +183,7 @@ def other_targets(args, here):
             asked = copy.copy(args)
             asked.target = name
             try:
-                yield name, Target(*ready(asked), here.language, here.given.every, here.memo), None
+                yield name, Target(*ready(asked), here.language, here.given.every, here.shared), None
             except SystemExit as stop:
                 yield name, None, str(stop)
 
@@ -201,8 +210,8 @@ def proven_for(others, path, here, reached):
 
 
 def sorted_out(args, here, paths, code, failed, reached):
-    others = []
-    for path in sorted(paths - (code.seen - set(failed))):
+    others, waiting, taken_there = [], sorted(paths - (code.seen - set(failed))), None
+    for path in waiting:
         text = (here.root / path).read_text(encoding='utf-8')
         if path not in failed and not Source(path, text).whole.strip():
             code.directives.append(path)
@@ -215,7 +224,9 @@ def sorted_out(args, here, paths, code, failed, reached):
                 code.faults.append('%s:1: X2 no command of the artifact %s compiles the code of this file'
                                    % (path, here.given.files[path]))
             continue
-        if path not in failed and lines_of_others(args, here.config, [path]).get(path):
+        if taken_there is None and path not in failed:
+            taken_there = lines_of_others(args, here.config, waiting)
+        if path not in failed and taken_there.get(path):
             code.shared.add(path)
             code.others.append('%s: its code is for a different language, whose compile reads it' % path)
             continue
@@ -233,14 +244,19 @@ def sorted_out(args, here, paths, code, failed, reached):
 
 
 def code_of(args, config, values, name, languages=('c', 'cxx')):
-    code, root, memo = Code(), Path(values['root']), {}
+    with Readers() as readers:
+        return code_read(args, config, values, name, languages, Common(readers))
+
+
+def code_read(args, config, values, name, languages, shared):
+    code, root = Code(), Path(values['root'])
     every = taken(root, (CODE, TEST), ('c', 'cxx'))
     reached = code.reached = includers(root, every, HEADERS)
     code_files = taken(root, (CODE,), ('c', 'cxx'))
     headers, plans = [path for path in code_files if path.endswith(HEADERS)], []
     code.branches = Branches(root, code_files, every, reached)
     for language in languages:
-        here = code.targets[language] = Target(config, values, language, every, memo)
+        here = code.targets[language] = Target(config, values, language, every, shared)
         compiles, alone = here.code(headers, reached)
         code.branches.take_away(here, compiles)
         plans.append((here, compiles, alone))

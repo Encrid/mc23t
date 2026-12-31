@@ -181,6 +181,7 @@ A step writes only into `{out}`. A script that a step runs must be an argument o
 ### Flags
 
 A flag cannot hide a fault of our own code. `check` refuses `-w`, each `-Wno-` and what turns off a sanitizer or the guard of the stack.
+It refuses `-DNDEBUG` too, also in `defines`: each `assert` goes then. Only the release build of the tools gives it.
 It also refuses `-isystem` for a folder of the project, and a kind that leaves out the flags of its language, as `{c}`.
 The files of `third_party` and of a source are free, since we do not repair them.
 

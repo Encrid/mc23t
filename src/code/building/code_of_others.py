@@ -46,12 +46,12 @@ def member_of(maker, number=1):
 
 
 def kept_folders(paths):
-    return {path.split('/')[1] for path in paths if path.startswith('third_party/') and path.count('/') > 1}
+    return sorted({path.split('/')[1] for path in paths if path.startswith('third_party/') and path.count('/') > 1})
 
 
 def license_files(config, values, paths):
     root, named = Path(values['root']), {one['name']: license_paths(one, values) for one in config.get('source', [])}
-    found = {maker: [root / member_of(maker)] for maker in kept_folders(paths) - {*named}}
+    found = {maker: [root / member_of(maker)] for maker in kept_folders(paths) if maker not in named}
     return {**found, **named}
 
 

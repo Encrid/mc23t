@@ -45,7 +45,7 @@ snprintf(text, sizeof(text), "%s", name);
 
 A function of more than 10 lines holds at least one assertion: `assert`, `static_assert` or the `require` of F9.
 `code.md`, *Assertions*, tells what it examines. It holds no assignment, and no `++` or `--`.
-The release build gives `-DNDEBUG`, so `assert` runs in a build of `--debug` only.
+The release build gives `-DNDEBUG`, so `assert` runs in a build of `--debug` only. No setting and no file of a project defines `NDEBUG`.
 
 This code obeys the rule:
 
@@ -188,6 +188,7 @@ Check: `signed_bits` for C and C++.
 ### C4 - Recursion and the long jumps
 
 `code.md`, *Recursion and loops*, refuses recursion.
+A function that gives its own address to a call also breaks this rule, since that call can call it at once. An example is a handler that sets itself again.
 Do not call `setjmp` or `longjmp`. They jump past the end of a function, and hide the control flow.
 
 This code breaks the rule:
@@ -206,6 +207,7 @@ int count_nodes(const struct node *node)
 `code.md`, *Recursion and loops*, asks for an end of each loop. In C, it is the condition of the loop.
 Do not write a loop with no condition: `for (;;)`, `while (1)` or `while (true)`.
 A loop that waits for events has a condition too: the call that waits tells when the end comes, for example `while (wait_event(queue, &event))`.
+A value that is `volatile` can change, also if the code marks it `const`.
 
 This code obeys the rule:
 
@@ -264,7 +266,11 @@ This code breaks the rule:
 
 The intrinsics of a family of processors are allowed, for example `<immintrin.h>` or `<arm_neon.h>`.
 Put each use behind `#if` on a macro of the processor, for example `__x86_64__` or `__aarch64__`.
-Each such `#if` has an `#else` with the portable code, so that each target builds. A `#if` that only includes the header of the intrinsics needs no `#else`.
+
+Each such `#if` has an `#else` with the portable code, so that each target builds. An `#else` that is empty or that only stops the compile is none.
+This also applies to a macro of the project that asks for the processor. A `#if` that only includes the header of the intrinsics needs no `#else`.
+
+A `#if` asks only for a macro that a compiler of a target, a header or a setting gives. Else no compile reads its code.
 Do not write `asm`. The compiler does not examine its instructions.
 
 This code obeys the rule:
@@ -304,7 +310,8 @@ asm("pause");
 | 1 call for all rows | A parameter with the name `count`, or with an end such as `row_count`. |
 | The memory | `rows = calloc(count, sizeof(*rows));` before the loop, and `realloc` for a full table. |
 
-The functions that give a block are `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup` and `strndup`.
+The functions that give a block are `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup` and `wcsdup`. `realpath` gives one if the call lends it none.
+The forms of Windows with a `_` at the start count too: `_strdup`, `_wcsdup` and `_recalloc`.
 
 This code breaks 2 rules. It asks each place if it is in use, and it calls `close` for each row:
 
@@ -420,7 +427,7 @@ A program checks each rule or part of a rule that it can decide. A person checks
 | O3 | The number of the functions. | One logical entity in a file. | An entity is a choice of design. |
 | O4 | The snake case. | The English. | The check has no dictionary. |
 | G1 | The notice of C, Python and Zig. | The notice of each other file. | Other files can have no comment. |
-| G4 | That a variable is constant, or a `static thread_local` pointer or count. `tree_rules` reads those in a function. | The start and the end of the call. | The check does not follow the calls. |
+| G4 | That a variable is constant, or a `static thread_local` pointer or count. | The start and the end of the call. | The check does not follow the calls. |
 | G5 | A name that no header declares. | A name before `(` that is no declaration. | The check reads the text, and not the types. |
 | F1, V2 | Nothing. | Each rule. | Each one is a choice of design. |
 | F2 | The snake case. | The verb, `is_`, `has_` and `get_`. | A name can hold its verb at any place. |
@@ -435,8 +442,8 @@ A program checks each rule or part of a rule that it can decide. A person checks
 | V4 | The parameters, the variables and the constants. | A pointer to a function in a field of a local structure. | The check reads no type of a field. |
 | C2 | Where a `?` can be. | That it is simple. | Simple is a judgement. |
 | A1 | A parameter that points to a number. | The other pointers. | The check of the variables of `clang-tidy` is only for C++. |
-| A3 | The atomics of the file. | An atomic field of a type of another file. | The check reads one file. |
-| A4 | `__builtin_`, attributes, `__attribute__`, `__declspec` and each pragma, also in a macro. | Other extensions. | `-pedantic-errors` refuses most of them. |
+| A3 | Each operator on an atomic value, and each call with no order. | That the order is right. | It needs the meaning of the code. |
+| A4 | Attributes, each pragma and each name with 2 underscores, also in a macro. `-pedantic-errors` refuses the forms that are not in C23. | A name of the compiler with 1 underscore, for example `_Float16`. | `-pedantic-errors` says nothing of some of them. |
 | A6 | The rules of `code.md` on the types, the loops and the blocks. | A number that is a flag, and a call that an own function makes for each row. | They need the meaning of the code. |
 | A6 | A table that grows to its count and a number. | A new size that comes as a parameter. | The check does not know what the caller gives. |
 | A6 | A block that a function frees or keeps in an object. | A block that the check loses, for example since a library frees it. | `test --leaks` finds a block that nobody frees. |

@@ -41,6 +41,7 @@ FAULTS = {
         fresh = own_name(folder)
         try:
             compile_program(argv, sources, text, fresh, values)
+            held.sure()
             put_whole(fresh, folder, folder.is_dir)
 ''', '''\
         fresh = folder / 'none'

@@ -8,6 +8,7 @@ The type of a number is not in the text of its use. So this check reads the
 syntax trees.
 
 reported  Each fact of the trees that is a list of faults is told in this way.
+          left_out names the faults that the rule itself does not count.
 """
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from core.report import report
 READS = ((CODE,), ('c', 'cxx'))
 
 
-def reported(fact, form):
+def reported(fact, form, left_out=lambda root, path, what: False):
     args = arguments()
     paths = taken(args.root, *READS)
     if not paths:
@@ -30,7 +31,7 @@ def reported(fact, form):
     root, texts = Path(values['root']), {}
     code = code_of(args, config, values, fact)
     found = {(path, line_of(root, path, at, texts), what) for trees in code.found.values() for faults in trees
-             for path, at, what in faults if path in paths}
+             for path, at, what in faults if path in paths and not left_out(args.root, path, what)}
     return report([form % fault for fault in sorted(found)] + code.said(), len(code.seen))
 
 

@@ -15,6 +15,8 @@ write_whole A file that a later run reads. A run that stops in the middle
             leaves the old file or the new one, and never a part. A file with
             the same text stays, so nobody takes it for a new one. 2 runs can
             write the same file at the same time, also with no lock.
+stored_text A kept answer. Its name is its key, so another run that writes it
+            just then writes the same text.
 read_whole  Reads a file that another run can replace at that moment.
 only_newest Other runs can remove the same files.
 own_name    A name beside a path for the work of 1 run, until the path gets it.
@@ -27,11 +29,12 @@ import functools
 import hashlib
 import re
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
 from core.folders import HERE
-from core.own_writes import cleared, old_parts, part_beside, put_whole, text_written, when_free
+from core.own_writes import cleared, old_parts, part_beside, put_data, put_whole, text_written, when_free
 from core.report import die
 
 LICENSE = 'license'
@@ -81,6 +84,19 @@ def write_whole(path, text):
         put_whole(part, path, lambda: has_text(path, text))
     finally:
         cleared(part)
+
+
+def stored_text(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out = tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent, suffix='.part', delete=False)
+    try:
+        with out:
+            put_data(out, text)
+        put_whole(out.name, path)
+    except OSError as error:
+        cleared(out.name)
+        if not isinstance(error, PermissionError):
+            raise
 
 
 def own_name(path):

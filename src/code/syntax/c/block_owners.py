@@ -33,23 +33,24 @@ ask       Each question to one of ASKED is a row: the function that answers it,
           that wait for it. A new row has the answer OPEN, so a question that
           comes back to itself adds no end.
 answered  Takes rows until no answer changes. The rows that wait keep the order
-          of their questions, so each run takes them in the same order. A row
-          that is still OPEN then depends only on itself. It is closed: OPEN
-          counts as no end there, and the row gets 1 more turn.
-TURNS     An answer can lose an end, so 2 rows could change each other with no
-          end. No row gets more turns than this for each row that is there.
+          of their questions, so each run takes them in the same order. An
+          answer gets ends and loses none, and OPEN does not come back to it.
+          The code has a finite number of ends, so this comes to an end by
+          itself.
+closes    The rows that are still OPEN then wait for each other. OPEN counts as
+          no end for the last one, and the others go on with its answer. A row
+          that got its answer from it later gives it more ends. A circle with
+          site goes through returned, so a function in it calls itself. C4
+          refuses that. So no sample of C shows it, and a rule draws it.
 """
-import collections
 import typing
 
-from core.report import die
 from syntax.c.expressions import place, uncast, values, walk
 from syntax.c.memory_paths import GROWS, TAKES
 
 MADE, GROWN, BRIEF, LATE, LOST = 'made', 'grown', 'brief', 'late', 'lost'
 LISTS = ('InitListExpr', 'DesignatedInitExpr')
 COPIES = ('memcpy', 'memmove')
-TURNS = 2
 
 
 class End(typing.NamedTuple):
@@ -89,13 +90,15 @@ class Owners:
     def __init__(self, memory):
         self.memory, self.locals = memory, memory.locals
         self.copying = memory.reaching(COPIES)
-        self.rows, self.answers, self.waits, self.closed, self.left, self.row = {}, {}, {}, set(), [], None
+        self.rows, self.answers, self.waits, self.opened, self.left, self.row = {}, {}, {}, [], [], None
+        self.closing = None
 
     def put_question(self, row):
         key = tuple(id(one) if isinstance(one, dict) else tuple(one) if isinstance(one, list) else one for one in row)
         if key not in self.rows:
             self.rows[key], self.answers[key], self.waits[key] = row, {OPEN}, {}
             self.left.append(key)
+            self.opened.append(key)
         return key
 
     def ask(self, *row):
@@ -105,23 +108,24 @@ class Owners:
         return self.answers[key]
 
     def closes(self):
-        found = [key for key, ends in self.answers.items() if OPEN in ends]
-        self.closed.update(found)
-        for key in found:
-            self.answers[key] = self.answers[key] - {OPEN}
-        self.left += found
-        return found
+        while self.opened and OPEN not in self.answers[self.opened[-1]]:
+            del self.opened[-1]
+        self.closing = self.opened[-1] if self.opened else None
+        self.left += self.opened[-1:]
+        return self.opened
+
+    def no_end(self):
+        return {OPEN} if self.row == self.closing else set()
 
     def answered(self, *row):
-        turns, first = collections.Counter(), self.put_question(row)
+        first = self.put_question(row)
         while self.left or self.closes():
             self.row = self.left.pop()
+            before = self.answers[self.row]
             kind, *asked = self.rows[self.row]
-            turns[self.row] += 1
-            if turns[self.row] > TURNS * len(self.rows):
-                die("no end of a block in '%s' stays: the answers about it change each other" % asked[0].said)
-            answer = ASKED[kind](self, *asked) - ({OPEN} if self.row in self.closed else set())
-            if answer != self.answers[self.row]:
+            found = ASKED[kind](self, *asked) - self.no_end()
+            answer = found | before if OPEN in found & before else (found | before) - {OPEN}
+            if answer != before:
                 self.answers[self.row] = answer
                 self.left += self.waits[self.row]
         self.row = None
@@ -194,7 +198,7 @@ class Owners:
             found = {end._replace(kind=MADE) if end.kind == BRIEF and end.function is not one else end
                      for end in self.kept_open(found)}
         found = {end if (end.function, end.name) != (one, name) else OPEN for end in found}
-        found -= {OPEN} if self.row in self.closed else set()
+        found -= self.no_end()
         if found or one.name == 'main':
             return found or {End(MADE, one, at, name)}
         if not self.is_address(one, name) and any((other, n) in self.memory.closers for what, _, n in passed

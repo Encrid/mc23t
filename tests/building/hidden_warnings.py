@@ -19,6 +19,7 @@ hidden  The ways: a flag of the artifact, of its kind, of a list of the project,
 STYLES  The check that reads the source of a language.
 LOOSE   Flags that change the language, or take a guard away. The compiler can
         be silent about them. So each seed also has a flag that nobody knows.
+DEFINED For C and C++, a flag that stands in the table defines.
 RIGHT   Flags that hide nothing. The check must not name them.
 loose   1 artifact for each language, with all flags of LOOSE and of RIGHT. A
         command that compiles nothing reads 1 more source. No check can judge
@@ -66,10 +67,12 @@ FLAGS = {'c': ('-w', '-Wno-everything', '-Wno-error', '-Wno-conversion', '-Wno-u
 FLAGS['cxx'] = FLAGS['c']
 LOOSE = {'c': ('-fsanitize-ignorelist=x.txt', '--system-header-prefix=src/', '@flags.txt', '-std=gnu23', '-fexceptions',
                '-ffast-math', '-ffp-contract=fast', '-fms-extensions', '-Wp,-w', '-fwrapv', '-D_FORTIFY_SOURCE=0',
-               '-U_FORTIFY_SOURCE', '-fno-stack-protector', '-Xclang', '-fno-sanitize=all', '-Dconst=', '-std=c23'),
+               '-U_FORTIFY_SOURCE', '-fno-stack-protector', '-Xclang', '-fno-sanitize=all', '-Dconst=', '-DNDEBUG',
+               '-DNDEBUG=1', '-std=c23'),
          'csharp': ('@flags.rsp', '-ruleset:x.ruleset', '-analyzerconfig:x', '-langversion:7', '-unsafe', '/nullable-',
                     '-nowarn:CS1701,CS1702'),
          'slang': ('@flags.txt', '-std', '-fp-mode', '-ignore-capabilities', '-incomplete-library')}
+DEFINED = '-DNDEBUG=2'
 LOOSE['cxx'] = (*LOOSE['c'][:-1], '-std=c++23')
 RIGHT = {'c': ('-DPART=1', '-O2', '-Wundef', '-msse4.2', '-Isrc', '-Wl,--gc-sections', '-lm', '-g'),
          'csharp': ('-define:PART', '/define:PART', '-optimize+', '-debug:embedded', '-warn:9999'),
@@ -113,7 +116,8 @@ FAULTS = {
     'a program of C++ gets no flags of C': (
         'checks/project/compiler_flags.py', 'both = SHARING if language in SHARING else (language,)',
         'both = (language,)', SAFE),
-    'no flag for a macro is permitted': ('toolchain.toml', "'-D(?!_FORTIFY", "'-Q(?!_FORTIFY", SAFE),
+    'no flag for a macro is permitted': ('toolchain.toml', "'-D(?!NDEBUG", "'-Q(?!NDEBUG", SAFE),
+    'a project can turn each assert off': ('toolchain.toml', r'(?!NDEBUG\b|', '(?!', LOST + ' of cxx'),
     'each program judges a source': (
         'checks/project/compiler_flags.py', 'if compiler_of(command) else compiled', 'if True else compiled', UNREAD),
     'a kind with no flags is permitted': (
@@ -204,9 +208,11 @@ def loose(draw, world):
     project = project.changed(programs=(*judged, unread))
     unknown, texts, flags = '-' + draw.word(), [], {}
     for program in judged:
-        flags[program] = (*LOOSE[program.language], unknown), RIGHT[program.language]
-        row = draw.order([*flags[program][0], *RIGHT[program.language]])
-        texts.append(artifact_of(program) + 'flags = [%s]\n' % ', '.join('"%s"' % one for one in row))
+        native = program.language in ('c', 'cxx')
+        flags[program] = (*LOOSE[program.language], unknown, *[DEFINED] * native), RIGHT[program.language]
+        row = draw.order([*LOOSE[program.language], unknown, *RIGHT[program.language]])
+        texts.append(artifact_of(program) + 'flags = [%s]\n' % ', '.join('"%s"' % one for one in row)
+                     + 'defines = ["%s"]\n' % DEFINED[2:] * native)
     texts.append(artifact_of(unread).replace('kind = "program"', 'kind = "read"') + (
         '\n[kinds.read]\noutput = "{name}.txt"\nsteps = [{ run = ["{zig}", "read", "{sources}", "{output}"] }]\n'))
     root = world.folder('loose', project.changed(more=(('.toolchain/config/artifacts.toml', '\n'.join(texts)),)))

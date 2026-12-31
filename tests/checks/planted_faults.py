@@ -29,19 +29,24 @@ artifact
         `src`, and a file of `tests` stands in the same folder there.
 ENDS    A check that stops says nothing of the rows that it did not reach, and
         the other checks of its table hide that. So each one must end first.
+IN_PARTS
+        The good form is long, so 2 cases divide the tables. The table with the
+        most rows comes first, and each part gets tables of each size.
 rows_of A fault of a tool breaks 1 claim. So a run with that fault needs only the
         rows of this claim and the good copy.
 MARK    Starts the line where the check must show the fault. The last one counts,
         since a place can have one too. With no mark, it is the first line that
         differs. A row about a whole file states its line.
 NAMED   A short name of a rule. A person looks for it in a page, and the rules
-        of Python stand in the header of their check.
+        of Python stand in the header of their check. The tools with a fault
+        are a copy with no guides, so those come from the repository.
 """
 import dataclasses
 import re
 import tomllib
 from pathlib import Path
 
+from core.shares import share_of
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import Project
@@ -184,6 +189,12 @@ FAULTS = {
     'calls: a construct of C++ that the guide does not list is no fault': (
         'syntax/cxx/constructs.py', 'kind not in ALLOWED and', 'False and',
         FOUND % ('X1 the construct CXXNewExpr is not in the list of the guide', 'calls')),
+    'calls: 2 operators with 1 name are 1 function': (
+        'syntax/c/called_names.py', "IS_OPERATOR = re.compile(r'operator\\b')", "IS_OPERATOR = re.compile('(?!)')",
+        ROW % ('an operator that uses the operator of another type', 'calls')),
+    'calls: an operator that uses itself gives its own address': (
+        'syntax/c/called_names.py', "'CXXMemberCallExpr', OPERATOR)", "'CXXMemberCallExpr')",
+        ROW % ('an operator that uses itself', 'calls')),
     'bits: a list that is shorter than its array has no values': (
         'syntax/c/syntax_tree.py', "if 'array_filler' in item:", "if False:",
         FOUND % ("a number with a sign stands before '<<'", 'bit_operators')),
@@ -218,15 +229,20 @@ FAULTS = {
         'syntax/c/bit_operators.py', "        while node['kind'] in SAME and children(node):", "        while False:",
         GOOD % 'bit_operators'),
     'C++: each cast is a fault': (
-        'checks/cxx/uses_in_code.py', ' and OF_TYPE.match(src.names, m.end())', ' and False', GOOD % 'cxx')}
+        'checks/cxx/uses_in_code.py', 'OF_TYPE.match(src.names, m.end())', 'False', GOOD % 'cxx'),
+    'C++: a name in brackets makes a cast': (
+        'checks/cxx/uses_in_code.py', 'QUALIFIED.match(before) and ', 'False and ',
+        ROW % ('a variable in brackets, in a source of C++', 'declarations'))}
 TABLES = {path.stem: tomllib.loads(path.read_text(encoding='utf-8'))
           for path in sorted((Path(__file__).parent / 'planted').glob('*.toml'), key=Path.as_posix)}
+IN_PARTS = sorted(TABLES, key=lambda name: (-len(TABLES[name]['plants']), name))
 MARK = re.compile(r'^@', re.M)
 FAULT = re.compile(r'((?:src|tests)/\S+?):(\d+): (\w+) ', re.M)
 ARTIFACTS = '.toolchain/config/artifacts.toml'
 SAID = re.compile(r'((?:src|tests|docs)/\S+?):(\d+): (.+)')
 TIMES = re.compile(r'(\w+) (\d+)')
 NAMED, PAGED = re.compile(r'[A-Z]\d{1,2}\b'), re.compile(r'^(?:### |- |\| )?([A-Z]\d{1,2})(?: - |  |, from| \|)', re.M)
+HERE = Path(__file__).resolve().parents[2]
 PAGES = 'src/guidelines/*.md', 'docs/toolchain.md', 'src/code/checks/python/python_style.py'
 LETTERS = 'bdfgklmnprstvz', 'aeiou'
 
@@ -360,8 +376,8 @@ def wrong(name, copy, found):
 def unstated(home):
     named = {rule for table in TABLES.values() for row in table['plants'] for rule, *_ in (
         row['faults'] if isinstance(row, dict) else [row]) if NAMED.match(rule)}
-    stated = {name for page in PAGES for path in home.glob(page)
-              for name in PAGED.findall(path.read_text(encoding='utf-8'))}
+    pages = [next(filter(None, (list(top.glob(page)) for top in (home, HERE)))) for page in PAGES]
+    stated = {name for paths in pages for path in paths for name in PAGED.findall(path.read_text(encoding='utf-8'))}
     return sorted({NAMED.match(rule).group() for rule in named} - stated)
 
 
@@ -369,7 +385,8 @@ def holds(draw, world):
     answers = ['each language has its table: not %s' % language for language in sorted({*LANGUAGES} - {*TABLES})]
     answers += ['%s: not %s' % (STATED, rule) for rule in unstated(world.tools.home)]
     every = []
-    for name, table in TABLES.items():
+    for name in share_of(IN_PARTS, world.part):
+        table = TABLES[name]
         if world.aimed and world.aimed not in claims_of(name, table):
             continue
         inner = draw.inner(name)

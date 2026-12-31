@@ -62,7 +62,7 @@ FAULTS = {
     'each path is ours': (DOOR, '    return any(whole.is_relative_to(one)',
                           '    return True or any(whole.is_relative_to(one)', SAFE),
     'a path out of our folders is left out': (
-        'building/old_outputs.py', '    for name in set(chain(*old.values())) - set(chain(*lists.values())):\n',
+        'building/old_outputs.py', '    for name in sorted(set(chain(*old.values())) - set(chain(*lists.values()))):\n',
         "    for name in {one for one in chain(*old.values()) if '..' not in one} - set(chain(*lists.values())):\n",
         STOPS),
     'clean keeps the sources of 1 target': (

@@ -40,7 +40,7 @@ FAULTS = {
     'the output of a gone artifact stays': (
         'building/old_outputs.py', 'cleared(Path(values[place]) / name, inside=values[place])', 'pass', FILES),
     'a change of the reader of C# is no input': (
-        'syntax/csharp/csharp_program.py', 'for path in [*own, *sources]]', 'for path in own]',
+        'syntax/csharp/csharp_program.py', 'for path in held.files]', 'for path in own]',
         READS)}
 
 

@@ -25,10 +25,15 @@ file_scope      Divides the file into its functions and its statements.
 head_of         The name of a function can stand in brackets, or before those
                 of the type that it gives, for example `void (*f(void))(void)`.
 outer           The text that is in no brackets.
+TYPE            A type with its body, or with no body and a `;`. The tag of a
+                type can stand after attributes and a macro of a library.
+fields_in       The name of each field with its place. A field can be a pointer
+                to a function, and a comma can part 2 names.
+prototype_in    The name of the function that a statement declares, with the
+                place in its text. A pointer to a function is a variable.
 places_of_words Where each word of a text stands. A pattern for each name of
                 the project would read each file as often as names exist.
 statement_before  No pattern that ends at a place needs more than this.
-constant_in     A pointer to a constant is not a constant itself.
 parameters      The count of the parameters, or -1 for an empty list.
 """
 import functools
@@ -43,15 +48,21 @@ KEYWORDS = CONTROL + ('else', 'do', 'return', 'sizeof', 'case', 'default', 'goto
                       'continue', 'alignof', 'static_assert', 'typeof')
 BASE = (r'void|char|short|int|long|float|double|bool|auto|size_t|ptrdiff_t|signed|unsigned|'
         r'\w+_t|struct\s+\w+|enum\s+\w+|union\s+\w+')
-ANY = BASE + r'|[A-Za-z_]\w*'
+BUILT = r'(?:typeof|typeof_unqual|decltype|_BitInt|_Atomic)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)'
+ANY = BUILT + '|' + BASE + r'|[A-Za-z_]\w*'
 QUALIFIER = (r'static|const|constexpr|volatile|register|thread_local|extern|inline|_Atomic|'
              r'(?:alignas|_Alignas)\s*\((?:[^()]|\([^()]*\))*\)')
-DECLARES = re.compile(r'(?:\[\[[^\]]*\]\]\s*)*(?:(?:%s)\s+)*(?:%s)\b(?:\s+(?:%s|const|long|int|char))*'
+DECLARES = re.compile(r'(?:\[\[[^\]]*\]\]\s*)*(?:(?:%s)\s+)*(?:%s)(?<=[\w)])(?!\w)(?:\s+(?:%s|const|long|int|char))*'
                       r'(?:[\s*]|(?:const|restrict|volatile)\b)*'
-                      r'(?P<points>\(\s*\*\s*(?:(?:const|volatile)\s+)*)?(?P<name>[A-Za-z_]\w*)\s*'
-                      r'(?(points)\)\s*\([^)]*\)\s*)(?:\[[^\]]*\]\s*)*(?:=|,|\Z)'
+                      r'(?P<points>\(\s*[*&](?:[\s*]|(?:const|volatile)\b)*)?(?P<name>[A-Za-z_]\w*)\s*'
+                      r'(?(points)(?:\[[^\]]*\]\s*)*\)\s*(?:\([^)]*\)\s*|(?=\[)))(?:\[[^\]]*\]\s*)*(?:=|,|\Z)'
                       % (QUALIFIER, ANY, BASE))
-BLOCK_TYPE = re.compile(r'\b(?:struct|enum|union)\b(?:\s+\w+\s*;|(?:\s+\w+)?\s*\{)')
+TYPE = re.compile(r'\b(?P<word>struct|union|enum)\b(?:\s|\[\[[^\]]*\]\]|'
+                  r'(?:alignas|_Alignas|__attribute__|__declspec)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*'
+                  r'(?:[A-Z][A-Z0-9_]*\s+(?=\w+\s*(?:final\s*)?[:{]))?'
+                  r'(?P<tag>(?!final\b)\w+|(?=\s*[:{]))\s*(?:final\b\s*)?(?::(?!:)[^;{}()]*)?(?P<end>[{;])')
+POINTED = re.compile(r'\(\s*\*(?:\s|\*|const\b|volatile\b)*(\w+)\s*(?:\[[^\]]*\]\s*)*\)\s*[(\[]')
+LAST = re.compile(r'([A-Za-z_]\w*)\s*\)*\s*(?:\[[^\]]*\]\s*)*(?::[^:]*)?(?:=.*)?\Z', re.S)
 ASSIGNS = re.compile(r'(?:<<|>>|(?<![=!<>+\-*/%&|^])[+\-*/%&|^]?)(?<![=!])=(?!=)')
 TYPED_POINTER = re.compile(r'\btypedef\b[^;{}]*\(\s*\*\s*(\w+)\s*\)\s*\(')
 HEADLESS = re.compile(r'\[\[.*?\]\]|\b(?:__attribute__|__asm__|__asm|asm|alignas|_Alignas)\s*'
@@ -171,6 +182,14 @@ def statement_before(text, at):
     return text[max(text.rfind(char, 0, at) for char in ';{}') + 1:at]
 
 
+def statement_end(code, at, last):
+    depth = 0
+    while at < last and (depth or code[at] != ';'):
+        depth += (code[at] in '([{') - (code[at] in ')]}')
+        at += 1
+    return at
+
+
 def tokens_of(code, start, end):
     return [(m.group(0), m.start()) for m in
             re.compile(r'[A-Za-z_]\w*|\d[\w.]*|"s*"|\'s*\'|\[\[|\]\]|\S').finditer(code, start, end)]
@@ -205,11 +224,6 @@ def top_level(text, what):
     return len(split_top(text, what)) > 1
 
 
-def constant_in(declared):
-    head = declared.string[:declared.start('name')]
-    return re.search(r'\bconstexpr\b', head) or re.search(r'\bconst\b', head.rsplit('*', 1)[-1])
-
-
 def parameters(text):
     text = text.strip()
     if not text:
@@ -239,6 +253,52 @@ def outer(text):
 def name_before_bracket(text):
     return next((found for found in NAMED.finditer(text)
                  if found.group(1) not in KEYWORDS and not OF_A_TYPE.match(found.group(1))), None)
+
+
+def without_attributes(text):
+    return re.sub(r'\[\[[^\]]*\]\]', lambda m: same_length(m.group()), text)
+
+
+def pieces_with_places(text, what):
+    at = 0
+    for piece in split_top(text, what):
+        yield piece, at
+        at += len(piece) + 1
+
+
+def declared_names(text):
+    for piece, at in pieces_with_places(without_attributes(text), ','):
+        named = POINTED.search(piece) or LAST.search(piece)
+        if named:
+            yield at + named.start(1), named.group(1)
+
+
+def fields_in(code):
+    for m in TYPE.finditer(code):
+        inside = code[m.end():closing(code, m.end() - 1)] if m['end'] == '{' and m['word'] != 'enum' else ''
+        for field, at in pieces_with_places(inside, ';'):
+            last = field.rfind('}') + 1
+            if not re.match(r'\s*static_assert\b', field):
+                yield from ((m.end() + at + last + place, name) for place, name in declared_names(field[last:]))
+
+
+def enumerators_in(code):
+    for m in TYPE.finditer(code):
+        inside = code[m.end():closing(code, m.end() - 1)] if m['end'] == '{' and m['word'] == 'enum' else ''
+        for item, at in pieces_with_places(without_attributes(inside), ','):
+            named = re.match(r'\s*([A-Za-z_]\w*)', item)
+            if named:
+                yield m.end() + at + named.start(1), named.group(1)
+
+
+def prototype_in(text):
+    bare = without_attributes(text)
+    bare = LABELS.sub('', bare)
+    if not re.search(r'\)\s*\Z', bare) or ASSIGNS.search(outer(bare)) or re.match(
+            r'\s*(?:(?:typedef|static_assert)\b|[A-Z_][A-Z0-9_]*\s*\()', bare):
+        return None
+    named = name_before_bracket(bare)
+    return None if not named or ')' in named.group() and re.search(r'\*[\s(]*\Z', bare[:named.start()]) else named
 
 
 def head_of(code, begun, at):

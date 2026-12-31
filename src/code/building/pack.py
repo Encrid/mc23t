@@ -71,7 +71,8 @@ SUM, LENGTH = 64, b'\x40\0'
 def machine_paths(values):
     places = [(Path(one), '') for one in (values['root'], values['build'], store_folder())] + [(Path.home(), '/')]
     found = {}
-    for place, end in ((form, end) for one, end in places for form in {one, one.resolve()} if len(form.parts) > 1):
+    forms = dict.fromkeys((form, end) for one, end in places for form in (one, one.resolve()) if len(form.parts) > 1)
+    for place, end in forms:
         whole = place.as_posix() + end
         for form in (whole, whole.replace('/', '\\'), whole.replace('/', '\\\\'), quote(whole, safe='/:')):
             found.update({form.encode(code): form for code in ('utf-8', 'utf-16-le', 'utf-16-be')})

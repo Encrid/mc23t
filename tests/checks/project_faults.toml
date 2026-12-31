@@ -326,6 +326,12 @@ files = { ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"obj\"\nki
 said = "the artifact obj makes obj, and the tools have an output with that name"
 
 [[row]]
+name = "an output with 2 names of the tools"
+check = "build"
+files = { ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"license\"\nkind = \"file\"\nfolder = \"obj\"\nsources = [\"readme.md\"]\n" }
+said = "the artifact license makes license and obj, and the tools have an output with that name"
+
+[[row]]
 name = "a variable that holds itself"
 check = "build"
 files = { ".toolchain/config/more.toml" = """

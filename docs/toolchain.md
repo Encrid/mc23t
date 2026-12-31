@@ -141,9 +141,9 @@ A function that needs the joined form calls `fma`, which gives 1 result on each 
 | `cxx_style`, `cxx_constructs` | The C++ code. |
 | `included_headers` | The C++ code: that each header it includes is in the list of the guide. All others are of the project, or of a library that an artifact names. |
 | `dropped_results` | The C and the C++ code: that each result of a call is used. |
-| `compiler_names` | The C and the C++ code: that A4 allows each name of the compiler, and that code for 1 processor has an `#else`. The compilers give the macros of all targets. |
+| `compiler_names` | The C and the C++ code: that A4 allows each name of the compiler, and that code for 1 processor has an `#else` with code. The compilers give the macros of all targets. |
 | `signed_bits` | The C and the C++ code: that no number with a sign stands at a bit operator. |
-| `tree_rules` | The C and the C++ code: the rules that the text alone does not show: A3, C5, G4 in a function, and V4. |
+| `tree_rules` | The C and the C++ code: the rules that the text alone does not show: A3, C5 and V4. It also has G4, G5, H1 and V1 for the variables and the names of types. |
 | `slang_style` | The shaders in Slang. |
 | `shader_branches` | The shaders in Slang: that a compile reads each file and each branch of `#if`, and that each header they include compiles alone in Slang. |
 | `python_style` | The tools and the tests. |
@@ -190,10 +190,11 @@ The store is 1 folder that all projects of the machine share. It is `.my_toolcha
 | `zig`, `dotnet`, `slangc`, `llvm` | The compilers, 1 folder for each version and machine. `zig` also holds the names and macros of its headers, which `fetch` writes. |
 | `lavapipe` | The driver that runs a shader, with its licenses. |
 | `zig-cache` | What zig builds for all projects, for example the C runtime of a target. |
+| `macros` | The macros that a compiler of the store gives with no header, for each set of flags. |
 | `python` | The compiled form of the tools. |
 | `csharp_program` | The program of the tools that reads C#. |
 
-It only grows, and no command removes it. Remove the folder when no tool runs, and the next run fills it again.
+No command removes the store. The newest 4 files with the names of headers and the newest 64 answers in `macros` stay, and all else only grows. Remove the folder when no tool runs, and the next run fills it again.
 
 Make no link in the store to a folder outside of it. The tools write only into their own folders, so they stop at such a link.
 

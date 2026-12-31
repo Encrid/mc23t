@@ -7,10 +7,13 @@ reads, and gives the trees to the tool.
 tree_command    The compile command of the source, with the tree in place of
                 the object. So a check reads what is compiled.
 TESTED          The kinds whose trees the tests read.
+plans_of        A plan reads the folders of the sources, so a check makes the
+                plans of a target 1 time.
 makers_needed   The artifacts that make a header or a source of these trees.
 inputs_made     Builds only those, since a tree needs its headers.
 copied_inputs   A copy of the made inputs, so a later build cannot change them
-                while a tree is read.
+                while a tree is read. A copy with the same bytes stays, since a
+                new one would look like a change of a file that a tree has.
 dump_jobs       1 job for each source and each set of flags. 2 artifacts that
                 compile a source alike share the job.
                 With rows, only their sources.
@@ -47,10 +50,13 @@ def tree_command(run):
     return kept + TREE
 
 
-def dumped_rows(config, values, tests, language='c'):
+def plans_of(config, values):
+    return [(artifact, *planned(config, values, artifact)) for artifact in artifacts(config)]
+
+
+def dumped_rows(plans, tests, language='c'):
     rows = []
-    for artifact in artifacts(config):
-        kind, mine = planned(config, values, artifact)
+    for artifact, kind, mine in plans:
         if 'each' not in kind:
             continue
         tops = ('src/', 'tests/') if tests and (tests == EVERY or any(is_kind(artifact, one) for one in TESTED)) \
@@ -60,21 +66,22 @@ def dumped_rows(config, values, tests, language='c'):
     return rows
 
 
-def input_files(config, values, artifact):
-    return [Path(file).resolve() for file in read(artifact, planned(config, values, artifact)[1])]
+def input_files(artifact, mine):
+    return [Path(file).resolve() for file in read(artifact, mine)]
 
 
 def makers_needed(config, values, needing):
-    rows = artifacts(config)
+    plans = plans_of(config, values)
+    rows = [artifact for artifact, _, _ in plans]
     outputs = {output_of(config, values, artifact)[1].resolve(): index for index, artifact in enumerate(rows)}
-    edges = [[outputs[file] for file in input_files(config, values, artifact) if file in outputs] for artifact in rows]
-    for artifact in needing:
-        for file in input_files(config, values, artifact):
+    edges = [[outputs[file] for file in input_files(artifact, mine) if file in outputs] for artifact, _, mine in plans]
+    for artifact, mine in needing:
+        for file in input_files(artifact, mine):
             if file not in outputs:
                 die('the dumps of %s need %s, and no step of the build makes it'
                     % (name_of(config, values, artifact), file.as_posix()))
     chosen = set()
-    for start in {index for artifact in needing for index in edges[rows.index(artifact)]}:
+    for start in {index for artifact, _ in needing for index in edges[rows.index(artifact)]}:
         path, stack = [], [(start, False)]
         while stack:
             index, done = stack.pop()
@@ -95,6 +102,8 @@ def name_of(config, values, artifact):
 
 
 def inputs_made(config, values, needing):
+    if not needing:
+        return
     makers = makers_needed(config, values, needing)
     try:
         finish(build_now(config, values, makers))
@@ -109,20 +118,22 @@ def copied_inputs(values, files, kind_name):
     for file in files:
         folder = Path(values['out']) / 'obj' / 'inputs' / hashlib.sha256(file.as_posix().encode()).hexdigest()[:16]
         folder.mkdir(parents=True, exist_ok=True)
-        if file.is_file():
-            copied_file(file, folder / file.name)
+        copy = folder / file.name
+        if file.is_file() and not (copy.is_file() and copy.read_bytes() == file.read_bytes()):
+            copied_file(file, copy)
         folders.append(folder.as_posix())
     return searched(dict.fromkeys(folders), kind_name)
 
 
 def dump_jobs(config, values, tests=False, shipped=None, language='c', rows=None):
     jobs, parts, narrow = {}, {}, config.get('dumped', config)
-    rows = dumped_rows(narrow, values, tests, language) if rows is None else rows
-    inputs_made(narrow, values, [artifact for artifact, _, _, sources in rows if sources and artifact.get('inputs')])
+    rows = dumped_rows(plans_of(narrow, values), tests, language) if rows is None else rows
+    inputs_made(narrow, values, [(artifact, mine) for artifact, _, mine, sources in rows
+                                 if sources and artifact.get('inputs')])
     for artifact, kind, mine, sources in rows:
         Path(mine['work']).parent.mkdir(parents=True, exist_ok=True)
         if sources:
-            mine['inputs'] = copied_inputs(values, input_files(narrow, values, artifact), artifact['kind'])
+            mine['inputs'] = copied_inputs(values, input_files(artifact, mine), artifact['kind'])
         for source in sources:
             command = expanded(tree_command(kind['each']['run']), dict(mine, source=source))
             at = command.index('-o')
@@ -135,7 +146,7 @@ def dump_jobs(config, values, tests=False, shipped=None, language='c', rows=None
         for source in mine['sources']:
             if source in parts and 'part' in artifact:
                 parts[source].add(artifact['part'])
-    for artifact, _, mine, _ in dumped_rows(config, values, tests, language) if 'dumped' in config else []:
+    for artifact, _, mine, _ in dumped_rows(plans_of(config, values), tests, language) if 'dumped' in config else []:
         for source in mine['sources']:
             if source in parts and 'part' in artifact:
                 parts[source].add(artifact['part'])

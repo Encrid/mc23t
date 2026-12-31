@@ -12,9 +12,12 @@ files it read, and the record stays on the disk.
 FRONTS        The start of each such command: clang with no driver.
 Reads         files and digest of 1 command. If a file of the record changed,
               the compiler writes a new record. It does not see a new file in
-              an earlier folder with the name of a file that it read.
-reads_key     The command, and all that it reads. A file of the project that
-              git does not hold counts apart, since no rule reads it.
+              an earlier folder with the name of a file that it read. Each
+              later command with these words tells its files too, and then the
+              record must have them.
+reads_key     The command, and all that it reads, with the states of its files.
+              A file of the project that git does not hold counts apart, since
+              no rule reads it.
 precompiled   The name of the file is its key: the flags, and each header that
               it holds. So a run never takes an old one. A header of ours stays
               out of it, because a tree does not show what it holds. A new one
@@ -24,61 +27,64 @@ precompiled   The name of the file is its key: the flags, and each header that
 import contextlib
 import hashlib
 import json
-import re
 import subprocess
 from pathlib import Path
 
 from core import locks
+from core.file_states import Held, held_now, look_at
 from core.files import write_whole
 from core.own_writes import cleared, put_whole
 from core.tool_commands import compiler_env
 from syntax.c import syntax_tree
-from syntax.c.front_commands import FRONT, launched
-from syntax.c.syntax_tree import UNSCANNED, read_tree, stored_at
+from syntax.c.front_commands import FRONT, Names, launched
+from syntax.c.syntax_tree import UNSCANNED, files_forced, read_tree, stored_at
 
 FRONTS = ('clang', FRONT)
 OWN = hashlib.sha256(Path(__file__).read_bytes() + syntax_tree.OWN).hexdigest()
-WORDS = re.compile(r'(?:\\[ #]|\$\$|[^\s\\]|\\(?!\r?\n))+')
-SHIFTED = re.compile(r'\\([ #])|\$(\$)')
 
 
 class Reads:
     def __init__(self, zig, folder):
-        self.zig, self.folder, self.memo = zig, folder, {}
+        self.zig, self.folder, self.memo, self.states = zig, folder, {}, {}
 
     def digest_of(self, files):
         whole = hashlib.sha256()
         for path in files:
             if path not in self.memo:
+                look_at(path, self.states)
                 self.memo[path] = hashlib.sha256(Path(path).read_bytes()).digest()
             whole.update(path.encode() + b'\0' + self.memo[path])
         return whole.hexdigest()
 
-    def run(self, words, out):
+    def run(self, words, out, names):
         out.parent.mkdir(parents=True, exist_ok=True)
-        with launched([self.zig, *FRONTS, *words], out.parent) as command:
+        with launched(names.told_in([self.zig, *FRONTS, *words]), out.parent) as command:
             done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=compiler_env())
         said = done.stderr.decode('utf-8', 'replace')
         return next((line for line in said.splitlines() if ' error: ' in line), None) \
             or (said.strip() or 'clang ended with %d' % done.returncode if done.returncode else None)
 
-    def of(self, words):
+    def record_of(self, words):
         name = hashlib.sha256('\0'.join([OWN, *words]).encode()).hexdigest()
-        path = self.folder / 'reads' / (name + '.json')
+        return name, self.folder / 'reads' / (name + '.json')
+
+    def states_held(self, stored, words):
+        return Held(tuple(stored['files']), self.states, self.record_of(words)[1])
+
+    def of(self, words):
+        name, path = self.record_of(words)
         with contextlib.suppress(OSError):
             stored = read_tree(path, name)
             if stored and self.digest_of(stored['files']) == stored['digest']:
                 return stored, None
         with locks.uses_locked(['reads.' + name[:2]], 'the files that a compile reads', self.folder / 'locks'):
-            names = path.with_suffix('.names')
-            why = self.run(['-Eonly', '-dependency-file', names.as_posix(), '-MT', 'x', '-sys-header-deps',
-                            *words], path)
+            names = Names(path.with_suffix('.names'))
+            why = self.run(['-Eonly', *words], path, names)
             if why:
                 return None, why
-            text = names.read_text(encoding='utf-8', errors='surrogateescape').partition(':')[2]
-            cleared(names)
-        files = sorted({SHIFTED.sub(r'\1\2', one).replace('\\', '/') for one in WORDS.findall(text)})
+            files = names.names_read()
         stored = {'files': files, 'digest': self.digest_of(files)}
+        self.states_held(stored, words).sure()
         stored_at(path, stored)
         return stored, None
 
@@ -86,11 +92,16 @@ class Reads:
 def reads_key(reads, command, unowned):
     at = command.index('-o')
     words = command[command.index(FRONT) + 1:at] + command[at + 2:]
-    stored, _ = reads.of([word for word in words if not word.startswith(('-ast-dump', '-fdump', '-fsyntax'))])
+    asked = [word for word in words if not word.startswith(('-ast-dump', '-fdump', '-fsyntax'))]
+    stored, _ = reads.of(asked)
     if stored is None:
-        return UNSCANNED + hashlib.sha256('\0'.join(words).encode()).hexdigest()
+        return UNSCANNED + hashlib.sha256('\0'.join(words).encode()).hexdigest(), held_now([command[-1]])
+    held = reads.states_held(stored, asked)
+    if '-include-pch' in command:
+        forced = files_forced(Path(command[command.index('-include-pch') + 1]))
+        held = Held((*held.files, *forced.files), {**forced.states, **held.states}, held.record)
     apart = [path for path in stored['files'] if unowned(path)]
-    return hashlib.sha256(json.dumps([OWN, words, stored['digest'], apart]).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([OWN, words, stored['digest'], apart]).encode()).hexdigest(), held
 
 
 def forced_file(reads, name, forced):
@@ -109,13 +120,16 @@ def precompiled(reads, flags, language, forced, is_ours):
             return None, forced, why
         if any(is_ours(path) for path in stored['files']):
             continue
-        path = header.with_name('%s.%s.pch' % (name, stored['digest'][:16]))
+        path, held = header.with_name('%s.%s.pch' % (name, stored['digest'][:16])), reads.states_held(stored, words)
+        write_whole(path.with_suffix('.files'), json.dumps([[one, held.states[one]] for one in held.files]))
         with locks.uses_locked(['forced.' + name[:2]], 'the headers that a build forces', reads.folder / 'locks'):
-            part = path.with_suffix('.part')
-            why = None if path.is_file() else reads.run(
-                ['-emit-pch', '-fpch-instantiate-templates', '-fno-pch-timestamp', '-o', part.as_posix(), *words], path)
+            part, names = path.with_suffix('.part'), Names(path.with_suffix('.names'))
+            made = ['-emit-pch', '-fpch-instantiate-templates', '-fno-pch-timestamp', '-o', part.as_posix(), *words]
+            why = None if path.is_file() else reads.run(made, path, names)
             if why:
                 return None, forced, why
+            held.need_named(names.names_read())
+            held.sure()
             if not path.is_file():
                 put_whole(part, path)
             for old in path.parent.glob(name + '.*.*'):

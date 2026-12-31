@@ -34,7 +34,7 @@ def forget_old(values, place, now, every):
     record = Path(values['out']) / 'obj' / ('%s_files.json' % place)
     old = json.loads(read_whole(record)) if record.is_file() else {}
     lists = {**{name: files for name, files in old.items() if name in every}, **now}
-    for name in set(chain(*old.values())) - set(chain(*lists.values())):
+    for name in sorted(set(chain(*old.values())) - set(chain(*lists.values()))):
         cleared(Path(values[place]) / name, inside=values[place])
         print('removed %s: no artifact makes it now' % name)
     write_whole(record, json.dumps(lists, sort_keys=True))

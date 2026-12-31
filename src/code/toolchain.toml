@@ -330,7 +330,7 @@ lacks = ["checks", "text_rules", "file_uses", "changed_copy", "first_files"]
 names = ["cc", "c++", "clang", "clang++"]
 allows = [
     '-(?:c|s|o|MD|MF|target|include|shared|static|pthread|nostdlib|fsyntax-only)', '-nostdlib\+\+',
-    '-[IL].*', '-l.+', '-U[A-Za-z]\w*', '-D(?!_FORTIFY_SOURCE(?!=[123]$))[A-Z_]\w*(?:=.*)?', '-O[0-3sz]?', '-g[0-3]?',
+    '-[IL].*', '-l.+', '-U[A-Za-z]\w*', '-D(?!NDEBUG\b|_FORTIFY_SOURCE(?!=[123]$))[A-Z_]\w*(?:=.*)?', '-O[0-3sz]?', '-g[0-3]?',
     '-W(?!no-)[a-z][a-z0-9+=-]*', '-Wno-unused-command-line-argument',
     '-m(?:arch|cpu|tune)=.+', '-m(?:no-)?(?:simd128|relaxed-simd|bulk-memory|sign-ext|nontrapping-fptoint)',
     '-m(?:no-)?(?:mutable-globals|multivalue|reference-types|multimemory|tail-call|exception-handling|atomics)',

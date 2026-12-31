@@ -12,6 +12,9 @@ opened      On Linux, each user can open the lock.
 uses_locked Takes the uses in the order of their names, so 2 runs never wait
             for each other. A lock of the system stops no thread of the same
             run, so a thread takes a lock of its own run first.
+lone_use    A lock for a whole step of a check. A run that asks for a second
+            one inside of it stops. Another run could take the 2 in the other
+            order, and then each would wait for the other for ever.
 one_of      Takes 1 of count slots, for example of the compilers that make a
             syntax tree.
 some_of     Takes most of the count slots. The gate stops the later runs, so a
@@ -71,7 +74,7 @@ def opened(name, place=None):
     return handle
 
 
-MINE, GUARD, WAITED, HELD = {}, threading.Lock(), [0.0], []
+MINE, GUARD, WAITED, HELD, LONE = {}, threading.Lock(), [0.0], [], []
 
 
 def run_lock(name):
@@ -198,6 +201,21 @@ def uses_locked(names, group, place=None):
             if handle is not None:
                 gave(handle)
             inner.release()
+
+
+@contextlib.contextmanager
+def lone_use(name, group, place):
+    with GUARD:
+        before = [*LONE]
+        LONE.append(name)
+    try:
+        if before:
+            die('this run holds the lock %s and asks for the lock %s: a run that takes them in the other order would '
+                'wait for this one, and this one for it' % (before[0], name))
+        with uses_locked([name], group, place):
+            yield
+    finally:
+        LONE.remove(name)
 
 
 def add_wait(seconds):

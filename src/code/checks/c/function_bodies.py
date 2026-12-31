@@ -19,7 +19,7 @@ import re
 
 from checks.c.declarations import check_parameters, is_callback
 from core.text_splitting import split_top
-from syntax.c.c_source import (ASSIGNS, CONTROL, DECLARES, SNAKE, UPPER, closing, constant_in, outer, tokens_of,
+from syntax.c.c_source import (ASSIGNS, CONTROL, DECLARES, SNAKE, closing, outer, statement_end, tokens_of,
                                top_level)
 
 ENDLESS = 'a loop with no condition that can change'
@@ -218,19 +218,6 @@ class Walk:
         self.extra = 0
         self.i += 1
 
-    def end_of(self, at):
-        end, depth = at, 0
-        while end < self.f.close_at:
-            c = self.code[end]
-            if c in '([{':
-                depth += 1
-            elif c in ')]}':
-                depth -= 1
-            elif c == ';' and not depth:
-                break
-            end += 1
-        return end
-
     def declaration(self, declares, text, n, end):
         if self.blocks[-1]['switch']:
             self.say_at('L5', n, 'a variable is declared in the block of a switch')
@@ -239,14 +226,11 @@ class Walk:
         else:
             self.blocks[-1]['last'] = self.src.line_of(end)
         kind = [word for word in re.findall(r'[A-Za-z_]\w*', text) if word not in ('const', 'volatile', 'static')][:1]
-        if re.search(r'\(\s*\*', text.split('=')[0]) or (kind and kind[0] in self.src.function_types):
+        if re.search(r'\(\s*\*[^()]*\)\s*\(', text.split('=')[0]) or (kind and kind[0] in self.src.function_types):
             self.say_at('V4', n, "the local variable '%s' is a pointer to a function" % declares.group('name'))
         if top_level(text, ','):
             self.say_at('L5', n, 'more than one variable declared on a line')
         self.assignments(text, n)
-        name = declares.group('name')
-        if not SNAKE.match(name) and not (UPPER.match(name) and constant_in(declares)):
-            self.say_at('V1', n, "'%s' is not in snake_case" % name)
 
     def assignments(self, text, n):
         if len(ASSIGNS.findall(BRACES.sub('', text))) > 1:
@@ -266,7 +250,7 @@ class Walk:
     def statement(self, at):
         n = self.src.line_of(at)
         self.starts(at, self.level())
-        end = self.end_of(at)
+        end = statement_end(self.code, at, self.f.close_at)
         text = ' '.join(self.code[at:end].split())
         if text.startswith('goto') and re.match(r'goto\b', text):
             self.say_at('C3', n, 'goto')

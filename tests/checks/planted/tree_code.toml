@@ -57,6 +57,22 @@ sources = ["src/{folder}/other.cpp"]
     ["V4 more than 2 levels of dereference", "latest->next->a", "latest->side.up->next->a"],
     ["V4 more than 2 levels of dereference", "latest->next->a", "latest->next[1].next->next->a"],
     ["V4 more than 2 levels of dereference", "given->next->a", "given->next->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "(*latest->next).next->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "((struct plant_row *)latest->next)->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "(latest->next + 1)->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "(latest->a > 1 ? latest->next : latest)->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "(&latest->next[1])->next->a"],
+    ["V4 more than 2 levels of dereference", "given->next->a", "(*given->next).next->next->a"],
+    {name = "levels in the number of an element and in a second value", changes = [["plant.c", "latest->next->a", "latest[latest->next->a].next->a + latest->next->a"]], faults = []},
+    ["V4 the type 'plant_file_t' hides a pointer", "struct plant_row {\n", "typedef char *plant_text_t;\n@typedef plant_text_t plant_file_t;\n\nstruct plant_row {\n"],
+    ["V4 the type 'plant_text_t' hides a pointer", "struct plant_row {\n", "@typedef typeof(char *) plant_text_t;\n\nstruct plant_row {\n"],
+    ["V4 the type 'plant_text_t' hides a pointer", "struct plant_row {\n", "@typedef _Atomic(char *) plant_text_t;\n\nstruct plant_row {\n"],
+    ["V4 the type 'plant_text_t' hides a pointer", "struct plant_row {\n", "@typedef typeof_unqual(char *[2]) plant_text_t;\n\nstruct plant_row {\n"],
+    ["V4 the type 'other_text_t' hides a pointer", "using other_step_t", "using other_words_t = char *;\n@using other_text_t = const other_words_t;\nusing other_step_t"],
+    ["V4 the type 'other_text_t' hides a pointer", "using other_step_t", "@using other_text_t = decltype(static_cast<char *>(nullptr));\nusing other_step_t"],
+    ["V4 the type 'other_text_t' hides a pointer", "using other_step_t", "template <typename item_t>\n@using other_text_t = item_t *;\nusing other_step_t"],
+    {name = "types whose end is no pointer", changes = [["plant.h", "typedef int32_t (*plant_step_t)", "#ifndef __cplusplus\ntypedef _Atomic(int32_t) plant_count_t;\ntypedef typeof(int32_t[3]) plant_list_t;\ntypedef unsigned _BitInt(24) plant_wide_t;\ntypedef plant_list_t plant_more_t;\n#endif\ntypedef struct plant_shape plant_shape_t;\ntypedef int32_t (*plant_steps_t[2])(int32_t);\ntypedef int32_t (*plant_step_t)"], ["other.hpp", "using other_step_t", "using other_plain_t = other_box_t<int32_t *>;\nusing other_kind_t = decltype(nullptr);\nusing other_step_t"]], faults = []},
+    {name = "a loop that waits for a value of the hardware", changes = [["plant.h", "typedef int32_t (*plant_step_t)", "extern const volatile uint32_t PLANT_TICKS;\n\ntypedef int32_t (*plant_step_t)"], ["plant.c", "count = given;\n\n    count++;\n", "count = given;\n\n    count++;\n    while (PLANT_TICKS < 3u)\n        count++;\n"]], faults = []},
     ["V4 the type 'plant_point_t' hides a pointer", "struct plant_row {\n", "@typedef struct {\n    int32_t a;\n} *plant_point_t;\n\nstruct plant_row {\n"],
     ["V4 the type 'plant_words_t' hides a pointer", "struct plant_row {\n", "@typedef char *plant_words_t[4];\n\nstruct plant_row {\n"],
     ["V4 the type 'plant_row_t' hides a pointer", "struct plant_row {\n", "@typedef struct plant_row *plant_row_t;\n\nstruct plant_row {\n"],
@@ -101,6 +117,9 @@ struct plant_shape {
         int32_t bits : 3;
     } edge;
 };
+
+typedef int32_t (*plant_step_t)(int32_t);
+typedef int32_t (*plant_quick_t)(int32_t) [[clang::preserve_most]];
 """
 "plant.c" = """
 /*
@@ -117,9 +136,6 @@ struct plant_shape {
 #define PLANT_KEEP(name) static int32_t name
 
 static constexpr int32_t PLANT_TURNS = 3;
-
-typedef int32_t (*plant_step_t)(int32_t);
-typedef int32_t (*plant_quick_t)(int32_t) [[clang::preserve_most]];
 
 struct plant_side {
     struct plant_row *up;
@@ -191,6 +207,26 @@ int main(int count, char **words)
     return (step(count) + plant_shared(&place) + plant_deep(&row) + plant_ends(words[0], &count) > words[0][0] + PLANT_TURNS);
 }
 """
+"other.hpp" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#pragma once
+
+#include "plant.h"
+
+#include <stdint.h>
+
+template <typename item_t>
+struct other_box_t {
+    item_t *held;
+};
+
+using other_step_t = int32_t (*)(int32_t);
+"""
 "other.cpp" = """
 /*
 ** SPDX-FileCopyrightText: 2026 A Holder
@@ -198,21 +234,14 @@ int main(int count, char **words)
 ** SPDX-License-Identifier: AGPL-3.0-only
 */
 
-#include "plant.h"
+#include "other.hpp"
 
 #include <stdatomic.h>
 #include <stdint.h>
 
-using other_step_t = int32_t (*)(int32_t);
-
 struct other_row_t {
     int32_t a;
     other_row_t *next;
-};
-
-template <typename item_t>
-struct other_box_t {
-    item_t *held;
 };
 
 template <typename item_t>

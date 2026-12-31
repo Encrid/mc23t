@@ -12,6 +12,10 @@ its own. `faults 1/2` runs each second fault from the first one, and `faults 2/2
 runs the rest. tools/planted_texts.py makes sure that the parts of a case file
 have each fault 1 time.
 
+The good form of a rule can be long too. `part 1/2` then runs each second thing of
+its table IN_PARTS, and `part 2/2` runs the rest. The parts of its cases must have
+each thing 1 time. A run with a fault has all of them.
+
 Each seed must notice each fault. A fault that 1 seed misses is found only by
 luck, and the next change of the draw can lose it. So a rule makes the shape that
 a fault needs in each seed, and draws the rest.
@@ -32,6 +36,9 @@ CLAIMS   The name of each claim, 1 time. A rule with a name 2 times, with a faul
 holds    Gets a stream of numbers and a World. It breaks off with Broken if the
          rule does not hold, and gives the text of what the tools answered.
 
+IN_PARTS Optional. The things that a part of the good form can divide. The rule
+         gives them and world.part to share_of. A rule without this table
+         refuses the word part.
 STORES   Optional. More stores, and which of the SHARED folders each one lacks.
          They exist before the guard, since Windows lets no program with a guard
          make a link to a folder outside.
@@ -103,7 +110,7 @@ from testing.claims import REFUSED, UNSTARTED
 
 WIDTH, LEAST = 4, 5 << 30
 RECORDS = ('times.json', 'times_broken.json', 'passed.json')
-STOPPED, PARTED = 'the rule itself stopped:\n', 'faults'
+STOPPED, PARTED, PART = 'the rule itself stopped:\n', 'faults', 'part'
 GOOD = 'a good project gives no error'
 SHARED_CLAIMS = GOOD, ENDED
 WHOLE, WHOLE_RULE = [], '1/1'
@@ -123,8 +130,9 @@ def need_zero(said, words):
 
 
 class World:
-    def __init__(self, folder, tools, warm, aimed=''):
-        self.place, self.tools, self.warm, self.aimed, self.spent = folder, tools, warm, aimed, {}
+    def __init__(self, folder, tools, warm, aimed='', part=WHOLE_RULE):
+        self.place, self.tools, self.warm, self.spent = folder, tools, warm, {}
+        self.aimed, self.part = aimed, part
 
     def put(self, name, project=None):
         path = self.place / name
@@ -189,10 +197,10 @@ def told_whole(name, seed, store, texts, aimed):
     WHOLE.append(path)
 
 
-def judged(rule, name, seed, case, tools, warm, aimed):
+def judged(rule, name, seed, case, tools, warm, aimed, part):
     place = case / ('seed%s' % seed)
     cleared(place)
-    world = World(place, tools.of_seed(), warm, aimed)
+    world = World(place, tools.of_seed(), warm, aimed, part)
     try:
         answer, names = rule.holds(Draw(seed, name), world), ()
         fault = ''
@@ -225,14 +233,15 @@ def named(rule):
             stopped('the fault "%s" names no claim: "%s"' % (fault, name))
 
 
-def asked(name, rule, case, store, numbers, fault, place):
+def asked(name, rule, case, store, numbers, fault, place, part=WHOLE_RULE):
     start, tools, broken_claim = time.monotonic(), Tools(store, tool_paths.HOME), ''
     if fault:
         *change, broken_claim = faults_here(rule)[fault]
         tools = tools.copied(place).changed(*change)
     warm = warmed(tools)
     with concurrent.futures.ThreadPoolExecutor(WIDTH) as pool:
-        rows = list(pool.map(lambda seed: judged(rule, name, seed, case, tools, warm, broken_claim), numbers))
+        rows = list(pool.map(lambda seed: judged(
+            rule, name, seed, case, tools, warm, broken_claim, part), numbers))
     ends = [broken for *_, broken, _ in rows]
     for seed, _, _, broken, spent in rows:
         print('seed %s: %s' % (seed, shown(broken)) if broken else 'seed %s holds: %s' % (
@@ -320,6 +329,12 @@ def main():
     name, seeds, build, case, *fault = sys.argv[1:]
     rule = importlib.import_module(name.replace('/', '.'))
     named(rule)
+    if fault[:1] == [PART]:
+        part, fault = fault[1:], []
+        if len(part) != 1 or not share_of(getattr(rule, 'IN_PARTS', ()), *part):
+            stopped('%s has nothing in the part %s' % (name, ' '.join(part)))
+    else:
+        part = [WHOLE_RULE]
     if fault and fault[0] not in (*faults_here(rule), PARTED):
         print('no fault %s of %s' % (fault[0], name))
         return 2
@@ -328,7 +343,7 @@ def main():
     emptied(case)
     guarded(case, stores_of(rule, store))
     end = each_fault(name, rule, case, store, numbers, *(fault[1:] or [WHOLE_RULE])) if PARTED in fault else asked(
-        name, rule, case, store, numbers, *(fault or ['']), case / 'tools')
+        name, rule, case, store, numbers, *(fault or ['']), case / 'tools', *part)
     if end != 2:
         cleared(case / 'tools', sure=False)
     for path in WHOLE:

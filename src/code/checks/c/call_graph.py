@@ -9,11 +9,16 @@ text.
 
 JUMPS       A C library can give setjmp another name, for example _setjmpex.
 Given       held has the functions whose address stands in each place, in all
-            trees together. A parameter gets those of each call.
+            trees together. A parameter gets those of each call. Files can
+            share a type and not its header, so a field has the functions of
+            each type with its name, in near. But if no code fills the field
+            of the type in its own file, then others can fill it, and nothing
+            tells their functions. That is known at the end of the first turns.
 graph_of    2 trees can take different branches of 1 function, so it has the
             calls of both. A library calls each function that it gets, so such
-            a call counts for the function that gives the address. untold has
-            the calls whose functions nothing tells.
+            a call counts for the function that gives the address. If it gives
+            its own one, the call is OWN too. untold has the calls whose
+            functions nothing tells.
 name_untold No fault, since a program can get a function from a library. The
             line says that the graph does not follow the call.
 """
@@ -24,12 +29,13 @@ from building.c.code_trees import code_of
 from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
 from core.report import report
-from syntax.c.called_names import UNKNOWN, key_of
+from syntax.c.called_names import OWN, UNKNOWN, key_of
 
 READS = ((CODE,), ('c',))
 JUMPS = ('setjmp', 'longjmp', '_setjmp', '_longjmp', 'sigsetjmp', 'siglongjmp', '__sigsetjmp', '__builtin_setjmp',
          '__builtin_longjmp', '_setjmp3', '_setjmpex', '__mingw_setjmp', '__mingw_longjmp', '__intrinsic_setjmp',
          '__intrinsic_setjmpex')
+LENDS = "'%s' gives its own address to a call, which can call it at once"
 
 
 class Given:
@@ -37,7 +43,13 @@ class Given:
         self.nodes = {key_of(*row[:3]) for part in parts for row in part['functions']}
         self.rows = [row for part in parts for row in part['flows']]
         self.passes = [row for part in parts for row in part['passes']]
-        self.held, more = {}, True
+        self.held, self.near, self.whole = {}, {}, False
+        self.spread()
+        self.whole = True
+        self.spread()
+
+    def spread(self):
+        more = True
         while more:
             more = any([self.into(place, values) for place, values in self.rows]
                        + [self.into('p:%s:%d' % (key, at), values) for called, at, values, _, _ in self.passes
@@ -47,6 +59,8 @@ class Given:
         held = self.held.setdefault(place, set())
         before = len(held)
         held |= self.functions(values)
+        if place.startswith('s:'):
+            self.near.setdefault(place.partition('|')[2], set()).update(held)
         return len(held) > before
 
     def functions(self, values):
@@ -65,6 +79,9 @@ class Given:
                 found |= {UNKNOWN} if keys - self.nodes else set()
                 for key in keys & self.nodes:
                     found |= self.held.get('r:' + key, set())
+            elif one.startswith('s:'):
+                found |= self.near.get(one.partition('|')[2], set())
+                found |= {UNKNOWN} if self.whole and not self.held.get(one) else set()
             else:
                 found |= {one[2:]} if one.startswith('f:') else {one} if one == UNKNOWN else self.held.get(one, set())
         return found
@@ -82,7 +99,7 @@ def graph_of(parts):
             known[3].update(dict.fromkeys((one, one.rpartition(':')[2], place) for one in found - {UNKNOWN}))
     for called, _, values, caller, at in given.passes:
         if caller in nodes and given.functions(called) - given.nodes:
-            nodes[caller][3].update(dict.fromkeys((one, one.rpartition(':')[2], at)
+            nodes[caller][3].update(dict.fromkeys((one, OWN if one == caller else one.rpartition(':')[2], at)
                                                   for one in given.functions(values) - {UNKNOWN}))
     return nodes, {key: list(row[3]) for key, row in nodes.items()}, untold
 
@@ -125,6 +142,8 @@ def faults(root, nodes, edges):
             others = sorted(nodes[one][1] for one in group if one != key)
             what = "'%s' calls itself" % name if not others else "'%s' calls itself through %s" % (name,
                                                                                                    ', '.join(others))
+            if not others and all(called == OWN for one, called, _ in edges[key] if one == key):
+                what = LENDS % name
             found.append((path, line_of(root, path, at, texts), 'C4', what, name))
     for key, (path, name, _, _) in nodes.items():
         found += [(path, line_of(root, path, at, texts), 'C4', "'%s' calls %s" % (name, called), name)

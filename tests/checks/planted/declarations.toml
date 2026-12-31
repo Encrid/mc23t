@@ -1,0 +1,267 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["tree_rules", "style", "cxx_style"]
+words = true
+names = ["plant", "other"]
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/plant.c"]
+
+[[artifact]]
+name = "other_NN"
+kind = "program.cxx"
+sources = ["src/{folder}/other.cpp"]
+"""
+
+plants = [
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static typeof(uint32_t) counter = 0;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static uint32_t (counter) = 0;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static alignas(64) uint32_t counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] uint32_t static counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static _BitInt(24) counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static unsigned _BitInt(24) counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static uint32_t counter [[maybe_unused]] = 0;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static uint32_t (*counter)[4];\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static uint32_t *(*counter)(void);\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static void (*(*counter)(void))(void);\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static struct plant_row counter[4];\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static atomic_uint counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] PLANT_STATE(counter);\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] PLANT_LOCAL counter[2];\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static const char *counter[] = {\"a\"};\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static plant_count_t __attribute__((aligned(16))) counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static union plant_sides counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static struct plant_row *(counter[4]);\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static uint32_t (counter)[4];\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static uint32_t const *counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static auto counter = 0u;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static uint32_t\ncounter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static const uint32_t PLANT_MOST = 4, *counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static const uint32_t PLANT_MOST = 4,\n    *counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static thread_local struct plant_row counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static struct {\n    uint32_t a;\n} counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'PLANT_COUNTS' shows a block that each function can change", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static uint32_t *const PLANT_COUNTS = (uint32_t[4]){};\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'PLANT_COUNTS' shows a block that each function can change", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static struct plant_row *const PLANT_COUNTS = &(struct plant_row){};\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'PLANT_COUNTS' shows a block that each function can change", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static struct plant_row *const PLANT_COUNTS[2] = {nullptr, &(struct plant_row){.a = 1}};\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["V1 the global constant 'counter' is not in UPPER_CASE", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static int32_t (*const counter)(int32_t) = plant_help;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["V1 the global constant 'counter' is not in UPPER_CASE", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static const int32_t (*const counter)[4] = nullptr;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["V1 'Counter' is not in snake_case", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static thread_local uint32_t Counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G5 'PLANT_ALONE' is used in this file alone", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] const int32_t (*const PLANT_ALONE)[4] = nullptr;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["H1 a type is declared in a source file", "static constexpr int32_t PLANT_FIRST", "@typedef uint32_t plant_steps_t;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["H1 a type is declared in a source file", "static constexpr int32_t PLANT_FIRST", "@typedef int32_t (*plant_call_t)(int32_t);\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "void plant_take(int32_t given, int32_t *into);\n", "@extern int32_t counter;\nvoid plant_take(int32_t given, int32_t *into);\n"],
+    ["H1 'PLANT_MOST' is defined in a header and is not constexpr", "void plant_take(int32_t given, int32_t *into);\n", "@static int32_t (*const PLANT_MOST)(int32_t) = nullptr;\nvoid plant_take(int32_t given, int32_t *into);\n"],
+    ["V1 the global constant 'most' is not in UPPER_CASE", "void plant_take(int32_t given, int32_t *into);\n", "@extern const int32_t (*const most)[4];\nvoid plant_take(int32_t given, int32_t *into);\n"],
+    ["V1 the type 'plant_steps' does not end with _t", "void plant_take(int32_t given, int32_t *into);\n", "@typedef uint32_t plant_steps;\nvoid plant_take(int32_t given, int32_t *into);\n"],
+    ["V1 the type 'plant_steps' does not end with _t", "void plant_take(int32_t given, int32_t *into);\n", "@typedef int32_t (*plant_steps)(int32_t);\nvoid plant_take(int32_t given, int32_t *into);\n"],
+    ["H1 a type is declared in a source file", "    int32_t kept = given;\n", "@    typedef int32_t plant_steps_t;\n    plant_steps_t kept = (plant_steps_t)given;\n"],
+    ["V1 'Kept' is not in snake_case", "    int32_t kept = given;\n", "@    int32_t (*Kept)[4] = nullptr;\n    int32_t kept = given;\n    *into = Kept == nullptr;\n"],
+    ["V1 'moreKept' is not in snake_case", "    int32_t kept = given;\n", "@    int32_t more = given, (moreKept) = 2;\n    int32_t kept = given;\n    *into = more + moreKept;\n"],
+    ["V1 'plantRow' is not in snake_case", "    int32_t kept = given;\n", "@    const typeof(int32_t) plantRow = 2;\n    int32_t kept = given;\n    *into = plantRow;\n"],
+    ["X3 no check of the text finds 'single'", "    int32_t kept = given;\n", "@    int32_t (single) = 2;\n    int32_t kept = given;\n    *into = single;\n"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static int32_t counter;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["G5 'PLANT_ALONE' is used in this file alone", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] const int32_t PLANT_ALONE = 4;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["V1 the global constant 'counter' is not in UPPER_CASE", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static const int32_t counter = 4;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["V1 the global constant 'COUNTeR' is not in UPPER_CASE", "static constexpr int32_t PLANT_FIRST", "@[[maybe_unused]] static const int32_t COUNTeR = 4;\n\nstatic constexpr int32_t PLANT_FIRST"],
+    ["H1 'PLANT_MOST' is defined in a header and is not constexpr", "void plant_take(int32_t given, int32_t *into);\n", "@static const int32_t PLANT_MOST = 4;\nvoid plant_take(int32_t given, int32_t *into);\n"],
+    ["H1 'PLANT_MOST' is defined in a header and is not constexpr", "void plant_take(int32_t given, int32_t *into);\n", "@static const int32_t PLANT_FIRST, PLANT_MOST = 2;\nvoid plant_take(int32_t given, int32_t *into);\n"],
+    ["H1 'PLANT_MOST' is defined in a header and is not constexpr", "void plant_take(int32_t given, int32_t *into);\n", "@static const struct plant_spot {\n    int32_t x;\n} PLANT_MOST = {0};\nvoid plant_take(int32_t given, int32_t *into);\n"],
+    ["G4 'plant_heavy' is a global variable that is not constant", "void plant_take(int32_t given, int32_t *into);\n", "@struct plant_row plant_heavy;\nvoid plant_take(int32_t given, int32_t *into);\n"],
+    ["G4 'plant_light' is a global variable that is not constant", "void plant_take(int32_t given, int32_t *into);\n", "@struct plant_spot {\n    int32_t a;\n} plant_light;\nvoid plant_take(int32_t given, int32_t *into);\n"],
+    ["V1 'manyDays' is not in snake_case", "    int32_t kept = given;\n", "@    int32_t manyDays = 2;\n    int32_t kept = given;\n    *into = manyDays;\n"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] static constinit int32_t (*counter)[4] = nullptr;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] static constinit int32_t (counter) = 0;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] static constinit _BitInt(24) counter = 0;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] int32_t static constinit counter = 0;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] static constinit other_box_t<int32_t> counter = {};\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] static constinit decltype(0) counter = 0;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] static constinit other::deep_t counter = {};\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t OTHER_FIRST", "namespace other {\n\n@[[maybe_unused]] static constinit int32_t counter = 0;\n\n}\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] static constinit int32_t\n    *counter = nullptr;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'OTHER_MOST' stays, and has no constexpr and no constinit", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] static const int32_t OTHER_MOST = 3;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'OTHER_MOST' stays, and has no constexpr and no constinit", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] static const int32_t (*const OTHER_MOST)[4] = nullptr;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'counter' is a global variable that is not constant", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] static constinit uint32_t counter = 0;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["G4 'counter' stays, and has no constexpr and no constinit", "static constexpr int32_t OTHER_FIRST", "@[[maybe_unused]] static thread_local uint32_t counter = 0;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["V1 'heldRow' is not in snake_case", "    int32_t held = given;\n", "@    int32_t &heldRow = given;\n    int32_t held = given;\n    *into = heldRow;\n"],
+    ["H1 a type is declared in a source file", "static constexpr int32_t OTHER_FIRST", "@using other_steps_t = uint32_t;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    ["H1 a type is declared in a source file", "static constexpr int32_t OTHER_FIRST", "@typedef uint32_t other_steps_t;\n\nstatic constexpr int32_t OTHER_FIRST"],
+    {name = "a global variable in upper case has 1 fault", changes = [["plant.c", "static constexpr int32_t PLANT_FIRST", "[[maybe_unused]] static uint32_t PLANT_USED = 4;\n\nstatic constexpr int32_t PLANT_FIRST"]], faults = [["G4 'PLANT_USED' is a global variable that is not constant", "plant.c", 25]]},
+    {name = "a variable of a header in upper case has 1 fault", changes = [["plant.h", "void plant_take(int32_t given, int32_t *into);\n", "extern bool PLANT_USED;\nvoid plant_take(int32_t given, int32_t *into);\n"]], faults = [["G4 'PLANT_USED' is a global variable that is not constant", "plant.h", 34]]},
+    {name = "a static variable of a function in upper case has 1 fault", changes = [["plant.c", "    int32_t kept = given;\n", "    [[maybe_unused]] static uint32_t PLANT_USED = 4;\n    int32_t kept = given;\n"]], faults = [["G4 'PLANT_USED' is static and can change", "plant.c", 29]]},
+    {name = "a variable of the system with a name for the linker", changes = [["plant.c", "static constexpr int32_t PLANT_FIRST", "extern int32_t plant_list[4] __asm__(\"plant_names\");\n\nstatic constexpr int32_t PLANT_FIRST"]], faults = []},
+    {name = "a constant pointer to a constant block", changes = [["plant.c", "static constexpr int32_t PLANT_FIRST", "[[maybe_unused]] static const uint32_t *const PLANT_COUNT =\n    (const uint32_t[4]){1};\n\nstatic constexpr int32_t PLANT_FIRST"]], faults = []},
+    {name = "constants with a hard form", changes = [["plant.c", "static constexpr int32_t PLANT_FIRST", "[[maybe_unused]] static int32_t (*const PLANT_CALL)(int32_t) = plant_help;\n[[maybe_unused]] static int32_t (*const PLANT_CALLS[])(int32_t) = {plant_help};\n[[maybe_unused]] static const int32_t (*const PLANT_ROWS)[4] = nullptr;\n\nstatic constexpr int32_t PLANT_FIRST"]], faults = []},
+    {name = "a constant of the header that the hardware can change", changes = [["plant.h", "void plant_take(int32_t given, int32_t *into);\n", "extern const volatile uint32_t PLANT_TICKS;\nvoid plant_take(int32_t given, int32_t *into);\n"]], faults = []},
+    {name = "a constant of the header with its value in the source", changes = [["plant.h", "void plant_take(int32_t given, int32_t *into);\n", "extern const int32_t PLANT_TOTAL;\nvoid plant_take(int32_t given, int32_t *into);\n"], ["plant.c", "static constexpr int32_t PLANT_FIRST", "const int32_t PLANT_TOTAL = 4;\n\nstatic constexpr int32_t PLANT_FIRST"]], faults = []},
+    {name = "a type of a pointer to a function in a header", changes = [["plant.h", "void plant_take(int32_t given, int32_t *into);\n", "typedef int32_t *(*plant_make_t)(int32_t);\nvoid plant_take(int32_t given, int32_t *into);\n"]], faults = []},
+    {name = "a variable in brackets, in a source of C++", changes = [["other.cpp", "static constexpr int32_t OTHER_FIRST", "[[maybe_unused]] static constinit uint32_t (counter) = 0;\n\nstatic constexpr int32_t OTHER_FIRST"]], faults = [["G4 'counter' is a global variable that is not constant", "other.cpp", 24]]},
+    {name = "names in brackets, in a source of C++", changes = [["other.cpp", "    int32_t held = given;\n", "    int32_t (*kept)[4] = nullptr;\n    int32_t (&list)[4] = *kept;\n    int32_t held = given;\n"], ["other.cpp", "    *into = held +", "    *into = list[0] + held +"]], faults = []},
+]
+
+[files]
+"plant.h" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+plant is what the check reads.
+
+===============================================================================
+*/
+
+#ifndef PLANT_H
+    #define PLANT_H
+
+    #include <stdint.h>
+
+    #define PLANT_STATE(name) static uint32_t name
+    #define PLANT_LOCAL static thread_local struct plant_row *
+
+typedef int32_t plant_count_t;
+
+struct plant_row {
+    int32_t a;
+};
+
+union plant_sides {
+    int32_t a;
+    uint32_t b;
+};
+
+void plant_take(int32_t given, int32_t *into);
+
+#endif
+"""
+"plant.c" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+plant is what the check reads.
+
+===============================================================================
+*/
+
+#include "plant.h"
+
+#include <stdatomic.h>
+#include <stdint.h>
+
+[[nodiscard]] static int32_t plant_help(int32_t given)
+{
+    return (given + 1);
+}
+
+static constexpr int32_t PLANT_FIRST = 4;
+
+void plant_take(int32_t given, int32_t *into)
+{
+    int32_t kept = given;
+
+    *into = plant_help(kept) + PLANT_FIRST;
+}
+
+int main(int count, char **words)
+{
+    int32_t all = 0;
+
+    plant_take(count + words[0][0], &all);
+    return (all > 3);
+}
+"""
+"other.hpp" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+other is what the check reads.
+
+===============================================================================
+*/
+
+#ifndef OTHER_HPP
+    #define OTHER_HPP
+
+    #include <stdint.h>
+
+template <typename item_t>
+concept other_item = sizeof(item_t) > 1u;
+
+template <typename item_t>
+    requires other_item<item_t>
+struct other_box_t {
+    item_t *held;
+};
+
+namespace other {
+
+struct deep_t {
+    int32_t a;
+};
+
+}
+
+void other_take(int32_t given, int32_t *into);
+
+#endif
+"""
+"other.cpp" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+other is what the check reads.
+
+===============================================================================
+*/
+
+#include "other.hpp"
+
+#include <stdint.h>
+
+[[nodiscard]] static int32_t other_read(void)
+{
+    return (3);
+}
+
+static constexpr int32_t OTHER_FIRST = 4;
+
+void other_take(int32_t given, int32_t *into)
+{
+    int32_t held = given;
+
+    *into = held + other_read() + OTHER_FIRST;
+}
+
+int main(int count, char **words)
+{
+    int32_t all = 0;
+
+    other_take(count + words[0][0], &all);
+    return (all > 3);
+}
+"""

@@ -18,6 +18,9 @@ named    Also stops if a fault names no claim of its rule.
 in_parts A case file can run the faults of a rule in parts. Together they must
          have each fault 1 time on each system. Else a fault never runs, and no
          case tells it. A rule with no case never runs either.
+good_parts
+         The same for the good form and the things of IN_PARTS. A rule with no
+         such table always runs whole.
 """
 import ast
 import importlib
@@ -29,7 +32,7 @@ HERE = Path(__file__).resolve().parents[1]
 PLAIN = (ast.Constant, ast.Name, ast.BinOp, ast.operator, ast.Tuple, ast.expr_context)
 TOOLS, TESTS = HERE / 'src' / 'code', HERE / 'tests'
 USED = 'projects.rule', 'core.report'
-RUNNER, ALL = 'tests/projects/rule.py', 'faults'
+RUNNER, ALL, PART = 'tests/projects/rule.py', 'faults', 'part'
 
 
 def value_of(node, rule):
@@ -77,13 +80,14 @@ def variants_of(case):
     return [(one.get('run', []), 'systems' in one) for one in (false if isinstance(false, list) else [false])]
 
 
-def false_runs():
-    found = {}
+def runs_of_all():
+    good, false = {}, {}
     for path in sorted((TESTS / 'cases').glob('*/*.toml'), key=Path.as_posix):
         for case in tomllib.loads(path.read_text(encoding='utf-8')).get('case', []):
             if RUNNER in case.get('run', []):
-                found.setdefault(case['run'][2], []).extend(variants_of(case))
-    return found
+                good.setdefault(case['run'][2], []).append((case['run'], 'systems' in case))
+                false.setdefault(case['run'][2], []).extend(variants_of(case))
+    return good, false
 
 
 def part_named(words, name, whole):
@@ -112,10 +116,29 @@ def in_parts(rule, name, runs, rules):
                     ' '.join(parts), times, system, fault)
 
 
+def good_parts(rule, runs, rules):
+    things, parts = list(getattr(rule, 'IN_PARTS', [])), []
+    for words, limited in runs:
+        whole = not words[6:]
+        if not things and not whole:
+            yield 'its case runs a part of the good form, and the rule has no IN_PARTS: %s' % words
+        elif things and (limited or not whole and (words[6] != PART or len(words) != 8)):
+            yield 'a case does not run its part of the good form on each system: %s' % words
+        else:
+            parts.append(rules.WHOLE_RULE if whole else words[7])
+    taken = [rules.share_of(things, part) for part in parts]
+    if things and [] in taken:
+        yield 'its case runs the part %s, and that part has nothing' % parts[taken.index([])]
+    for thing in things if runs else []:
+        times = sum(mine.count(thing) for mine in taken)
+        if times != 1:
+            yield 'the parts %s of its cases run a thing of IN_PARTS %d times: %s' % (' '.join(parts), times, thing)
+
+
 def main():
     sys.path[:0] = [str(TESTS), str(TESTS / 'projects'), str(TOOLS)]
     rules, core_report = (importlib.import_module(name) for name in USED)
-    faults, count, known, runs = [], 0, {}, false_runs()
+    faults, count, known, (good, false) = [], 0, {}, runs_of_all()
     for path in sorted(TESTS.glob('*/*.py'), key=Path.as_posix):
         tree = ast.parse(path.read_text(encoding='utf-8'))
         if any(isinstance(one, ast.Assign) and getattr(one.targets[0], 'id', '') == 'FAULTS' for one in tree.body):
@@ -125,7 +148,8 @@ def main():
             faults += lost(rule, path.relative_to(HERE).as_posix(), tree)
             faults += shared(rule, path.relative_to(HERE).as_posix(), known)
             faults += ['%s: %s' % (path.relative_to(HERE).as_posix(), one)
-                       for one in in_parts(rule, name, runs.get(name, []), rules)]
+                       for one in (*in_parts(rule, name, false.get(name, []), rules),
+                                   *good_parts(rule, good.get(name, []), rules))]
     core_report.report(faults, count, 'rules')
 
 

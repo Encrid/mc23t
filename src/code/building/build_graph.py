@@ -257,8 +257,8 @@ def clashed(config, values, chosen):
         taken |= set() if artifact.get('test') else {output.name}.intersection(PACKED)
         if taken:
             die('the artifact %s makes %s, and the tools have an output with that name: give it a different name'
-                % (mine['name'], *taken))
-        for language in {language_named(path) for path in artifact['sources']} - {None}:
+                % (mine['name'], ' and '.join(sorted(taken))))
+        for language in sorted({language_named(path) for path in artifact['sources']} - {None}):
             name_free(config, language, output.stem)
         makers.setdefault(output, []).append((mine['name'], artifact))
     for output, same in makers.items():

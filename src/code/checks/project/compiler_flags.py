@@ -19,8 +19,10 @@ allows_release
 FLAG        A file of flags starts with `@`. A path of Linux starts with `/`,
             as a flag of csc does.
 unjudged    Each flag of the language stands in the command 1 time. A second
-            one of a project would change it. The command that links a program
-            of C++ also compiles a file of C, with the flags of C.
+            one of a project would change it. The tools give NDEBUG to a build
+            with no --debug, also 1 time. From a project it is a fault, since
+            each assert goes then, in the tests too. The command that links a
+            program of C++ also compiles a file of C, with the flags of C.
 SYSTEM      The compiler gives no warning for a header of such a folder. So it
             is right for the headers of others, and wrong for our own.
 strict      The flags of the language. Each command for our code has them. They
@@ -47,6 +49,7 @@ from core.report import report
 from core.settings import config_of, tools_table
 
 COMPILERS = tools_table()['compilers']
+RELEASES = [flag for flag in tools_table()['variables']['optimize'] if flag.startswith('-D')]
 SILENT = '|'.join(flag for row in COMPILERS.values() for flag in row['silent'])
 FLAG = re.compile(r'-.+|@.+|/\w+[+-]?(?::.*)?')
 SYSTEM, FOLDER = re.compile('(%s)(.*)' % SILENT), re.compile('(-I|%s)(.*)' % SILENT)
@@ -59,7 +62,7 @@ def ours_of(found, sources):
 def unjudged(command, strict, debug):
     row, at = compiler_of(command)
     allowed = row['allows'] + row['allows_release'] * (not debug) + [one + '.*' for one in row['silent']]
-    waiting = list(strict)
+    waiting = strict + RELEASES * (not debug)
     for flag in command[at + 1:]:
         if flag in waiting:
             waiting.remove(flag)
@@ -87,7 +90,7 @@ def flag_faults(config, built, found, artifact, sources, command, compiles):
     for language in languages if known else []:
         strict = config['variables'].get(language, [])
         both = SHARING if language in SHARING else (language,)
-        stated = dict.fromkeys(flag for one in both for flag in config['variables'].get(one, []))
+        stated = list(dict.fromkeys(flag for one in both for flag in config['variables'].get(one, [])))
         yield from ('%s can hide a fault of our own code: remove it' % flag
                     for flag in hidden(command, stated, root, found, debug))
         absent = [flag for flag in strict if flag not in command]

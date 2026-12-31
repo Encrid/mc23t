@@ -25,7 +25,7 @@ named       A structure in a function has functions too, and so has a friend.
             file. A friend is no member of the structure.
 """
 from core.settings import tools_table
-from syntax.c.called_names import FUNCTIONS, Reader as Calls, below, has_body, is_static, key_of, every_part
+from syntax.c.called_names import FUNCTIONS, Reader as Calls, below, has_body, is_static, key_of, every_part, whole_name
 from syntax.c.code_model import offset_of
 from syntax.c.syntax_tree import children, is_macro, project_path
 
@@ -78,7 +78,7 @@ class Reader:
                                       (name, name, owner))
 
     def named(self, node, around, owner):
-        kind, name = node['kind'], node.get('name', '')
+        kind, name = node['kind'], whole_name(node)
         spaces, outer, inside = around
         if kind in FUNCTIONS:
             static, whole = inside or kind == 'FunctionDecl' and is_static(node), '::'.join([*spaces, name])

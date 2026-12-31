@@ -8,6 +8,8 @@ in the project, and then no syntax tree has it.
 
 The words of A2 to A5 have checks of their own, which read the macros with the
 code.
+
+NDEBUG  It turns each assert off. compiler_flags reads it in the commands.
 """
 import re
 
@@ -16,6 +18,7 @@ from checks.c.function_bodies import ENDLESS, is_endless, nested_ternary
 from checks.c.line_layout import LOOSE
 from syntax.c.c_source import closing
 
+NDEBUG = re.compile(r'\s*#\s*define\s+NDEBUG\b')
 GOTO = re.compile(r'\bgoto\b')
 LOOP = re.compile(r'\b(for|while)\s*(?=\()')
 
@@ -31,6 +34,8 @@ def check_macros(src):
     for n, body in bodies(src):
         def say(rule, found, what, line=n, text=body):
             src.say(rule, line + text.count('\n', 0, found), what)
+        if NDEBUG.match(src.directives[n]):
+            src.say('F8', n, 'NDEBUG turns each assert off, and only the release build of the tools gives it')
         for m in GOTO.finditer(body):
             say('C3', m.start(), 'goto')
         for at, line in enumerate(body.split('\n')):
