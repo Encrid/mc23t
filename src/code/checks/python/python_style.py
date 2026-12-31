@@ -18,7 +18,8 @@ P7  A call starts no shell, a text states its encoding, and an `except` names
 P8  No function can reach itself, also not through others, through `yield` or
     as a value that it gives. A loop with a list of its own does the work. A
     call on an object that nothing explains counts for each class of ours
-    that has the method.
+    that has the method. Where that gives none too, the check prints how many
+    such calls there are.
 P9  A call that gives a value never stands alone. If nothing shows what it
     gives, that is a fault too. The value is used, or the function gives
     nothing, or a function of ours takes it and stops the tool. The other way
@@ -56,8 +57,9 @@ from core.languages import LANGUAGES
 from core.report import report
 from core.settings import config_of, tools_table
 from syntax.python.dropped_results import lone_calls
-from syntax.python.function_calls import Calls, found_by, function_circles, imports_in, own_nodes
+from syntax.python.function_calls import Calls, function_circles
 from syntax.python.imports import own_names
+from syntax.python.scopes import found_by, imports_in, own_nodes
 
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
 ROLES = ('main', 'faults')
@@ -265,9 +267,13 @@ def lone_of(trees):
 
 
 def circles_told(calls):
-    return [(circle[0][0], calls.nodes[circle[0]].lineno, 'P8', (GUESSED if texts else CIRCLE) % (
-        circle[0][1], ''.join(', through %s' % name for _, name in circle[1:]), *([', '.join(texts)] if texts else [])))
-            for circle, texts in function_circles(calls)]
+    found = []
+    for circle, texts in function_circles(calls):
+        first, *others = [name for _, name, _ in circle]
+        way, guess = ''.join(', through %s' % name for name in others), [', '.join(texts)] if texts else []
+        text = (GUESSED if texts else CIRCLE) % (first, way, *guess)
+        found.append((circle[0][0], calls.line_of(circle[0]), 'P8', text))
+    return found
 
 
 def main():
@@ -288,4 +294,5 @@ def main():
     shared = {path: trees[path] for path in shared_of(trees) if path not in tools}
     found += unique_of(tools) + unique_of(shared) + lone_of(trees) + circles_told(calls)
     found += [(path, line, 'P9', what) for path, line, what in lone_calls(calls)]
+    print('calls that no line explains: %d' % len(list(calls.untold())))
     report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths), absent=none_of(READS[1]))

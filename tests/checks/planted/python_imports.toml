@@ -13,6 +13,7 @@ plants = [
     ["P8 'plant_deep' can reach itself: use a loop, through plant_step", "far", "from . import plant_step\n\n\n@def plant_deep(count):\n    return plant_step(count)\n"],
     ["P8 'plant_deep' can reach itself: use a loop, through plant_step", "far", "from plant_pack import plant_step\n\n\n@def plant_deep(count):\n    return plant_step(count)\n"],
     ["P8 'plant_deep' can reach itself: use a loop, through plant_step", "far", "import plant_pack.plant_near\n\n\n@def plant_deep(count):\n    return plant_pack.plant_near.plant_step(count)\n"],
+    ["P8 'plant_deep' can reach itself: use a loop, through plant_step", "far", "import plant_pack.plant_near as near\n\n\n@def plant_deep(count):\n    return near.plant_step(count)\n"],
     ["P8 'plant_deep' can reach itself: use a loop, through plant_step", "far", "from plant_top import plant_step\n\n\n@def plant_deep(count):\n    return plant_step(count)\n"],
     ["P4 the import of plant_pack.plant_near is out of order", "import plant_pack.plant_near\n", "from .plant_pack import plant_far\n@import plant_pack.plant_near\nprint(plant_far)\n"],
 ]

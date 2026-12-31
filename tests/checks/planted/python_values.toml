@@ -1,0 +1,154 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["python_style"]
+words = true
+names = ["plant"]
+
+plants = [
+    ["P8 'plant_f' can reach itself: use a loop, through plant_f.a lambda", "end", "@def plant_f(count):\n    return (lambda left: plant_f(left - 1))(count) if count else 0\n"],
+    ["P8 'plant_outer.plant_f' can reach itself: use a loop", "end", "PLANT_ALL = {}\n\n\ndef plant_put(step):\n    PLANT_ALL[step.__name__] = step\n    return step\n\n\ndef plant_outer():\n    @plant_put\n@    def plant_f(count):\n        return PLANT_ALL['f'](count - 1) if count else 0\n    return plant_f\n"],
+    ["P8 'plant_f' can reach itself: use a loop, through plant_f.step", "end", "@def plant_f(count):\n    def step(left):\n        return plant_f(left - 1)\n    return step if count else None\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "if sys.platform == 'win32':\n@    def plant_f(count):\n        return plant_f(count - 1) if count else 0\nelse:\n    def plant_f(count):\n        return count\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "if sys.platform == 'win32':\n    def plant_f(count):\n        return count\nelse:\n@    def plant_f(count):\n        return plant_f(count - 1) if count else 0\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self, count):\n        return self.plant_next(count - 1) if count else 0\n\n    plant_next = plant_f\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    plant_f = lambda self, count: self.plant_f(count - 1) if count else 0\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self, count):\n        return type(self).plant_f(self, count - 1) if count else 0\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self, other: 'PlantTree'):\n        return other.plant_f(self) if other else 0\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self, others: 'list[PlantTree]'):\n        return [other.plant_f([]) for other in others]\n"],
+    ["P8 'PlantTree.plant_f' may reach itself: no line shows the class of the object in others[0].plant_f. Use a method name that no other class has, or a loop", "end", "class PlantTree:\n@    def plant_f(self, others):\n        return others[0].plant_f(self) if others else 0\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self):\n        return {self.plant_f: 1}\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n    def __init__(self):\n        self.next = self.plant_f\n\n@    def plant_f(self, count):\n        return self.next(count - 1) if count else 0\n"],
+    ["P8 'PlantTree.__init__' can reach itself: use a loop", "end", "class PlantTree:\n@    def __init__(self, count):\n        self.next = type(self)(count - 1) if count else None\n"],
+    ["P8 'plant_rows.PlantRow.a lambda' can reach itself: use a loop", "end", "def plant_rows():\n    @dataclasses.dataclass\n    class PlantRow:\n@        lower: object = dataclasses.field(default_factory=lambda: PlantRow())\n    return PlantRow\n"],
+    ["P8 'plant_f' can reach itself: use a loop, through plant_g", "end", "@def plant_f(count):\n    return plant_g(count)\n\n\ndef plant_g(count):\n    return plant_f(count)\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop, through PlantLeaf.plant_g", "end", "class PlantTree:\n@    def plant_f(self, count):\n        return self.plant_g(count)\n\n    def plant_g(self, count):\n        return count\n\n\nclass PlantLeaf(PlantTree):\n    def plant_g(self, count):\n        return super().plant_f(count)\n"],
+    ["P8 'PlantTree.plant_run' may reach itself: no line shows the class of the object in other.plant_run. Use a method name that no other class has, or a loop", "end", "class PlantTree:\n@    def plant_run(self, others):\n        return [other.plant_run() for other in others]\n"],
+    ["P8 'PlantTree.plant_h' may reach itself, through PlantTree.plant_k: no line shows the class of the object in other.plant_h. Use a method name that no other class has, or a loop", "end", "class PlantTree:\n@    def plant_h(self):\n        return self.plant_k(1)\n\n    def plant_k(self, other):\n        return other.plant_h()\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "@def plant_f(count):\n    return PLANT_NEXT(count - 1) if count and PLANT_NEXT else 0\n\n\ndef plant_outer(count):\n    PLANT_NEXT = len\n\n    def plant_set():\n        global PLANT_NEXT\n        PLANT_NEXT = plant_f\n    plant_set()\n    return PLANT_NEXT(count)\n\n\nPLANT_NEXT = None\n"],
+]
+
+[places]
+end = ["\n\nprint(PlantHigh", "\n\n{}\n\nprint(PlantHigh"]
+
+[files]
+"plant.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant has good code that looks as if a function could reach itself.
+"""
+import ast
+import dataclasses
+import functools
+import json
+import pathlib
+import sys
+import threading
+from pathlib import Path
+
+
+class PlantLow:
+    def __init__(self):
+        self.kept = []
+
+    def append(self, row):
+        self.kept.append(row)
+
+    def plant_run(self):
+        return len(self.kept)
+
+    def close(self):
+        self.kept.clear()
+
+    @staticmethod
+    def plant_make():
+        return 1
+
+
+class PlantHigh(PlantLow):
+    def __init__(self, table: dict):
+        super().__init__()
+        self.low, self.table, self.rows = PlantLow(), table, {}
+
+    def plant_run(self):
+        low = PlantLow()
+        return low.plant_run() + self.low.plant_run() + PlantLow.plant_run(self)
+
+    def plant_make(self, low: PlantLow):
+        return PlantLow.plant_make() + low.plant_run()
+
+    def get(self, key):
+        found = {}
+        return found.get(key, self.rows.get(key))
+
+    def keys(self):
+        return self.table.keys()
+
+    def split(self, text):
+        return ','.split(text)
+
+    def format(self, one):
+        return f'{one}'.format(1)
+
+    def read(self, path):
+        with open(path, encoding='utf-8') as file:
+            return file.read()
+
+    def read_text(self, path):
+        whole = Path(path)
+        return whole.read_text(encoding='utf-8') + (whole / 'x').read_text(encoding='utf-8') + pathlib.Path(
+            path).read_text(encoding='utf-8')
+
+    def loads(self, text):
+        return json.loads(text)
+
+    def size(self, other):
+        return other.size
+
+
+class PlantShelf:
+    def close(self, others: list[PlantLow]):
+        for other in others:
+            other.close()
+
+
+class PlantVisitor(ast.NodeVisitor):
+    def visit(self, node):
+        return super().visit(node)
+
+
+class PlantError(Exception):
+    pass
+
+
+class PlantRow:
+    def __init__(self):
+        self.rows: list = []
+
+    def sort(self, key):
+        self.rows.sort(key=key)
+
+
+def plant_call(step, count):
+    return step(count)
+
+
+def plant_named():
+    return plant_named.__name__
+
+
+def plant_waits():
+    return threading.Thread(target=plant_named)
+
+
+def plant_sorted(rows):
+    if not rows:
+        raise PlantError(rows)
+    return sorted(rows, key=lambda row: plant_call(len, row))
+
+
+print(PlantHigh({}), PlantVisitor(), PlantRow(), PlantShelf(), functools, dataclasses)
+print(plant_sorted(('a',)), plant_waits(), sys.platform)
+'''

@@ -36,6 +36,9 @@ LINES   So many that half of them is more than Python keeps in its memory for
         reads the bytes.
 stuck   A disk gives a file no fixed number, or a program holds each file
         for ever. The command must end, with the path and the reason.
+trees   2 runs need 1 tree of a source, and one more needs a place that others
+        hold. Each run has a folder of its own for the uses. The first one ends
+        well in the first round, and is stopped in the second one.
 memory  A setting asks for more free memory than a machine has. Then 1 case runs
         at a time, and all of them still end.
 """
@@ -60,6 +63,10 @@ from projects.small_projects import HERE, draw_project
 from projects.toml_text import toml_text
 from projects.tools import need_ended
 
+PLACES = 'a run waits with a line for a free place to make a tree'
+ONCE = 'a run waits with a line for the tree that another run makes, and makes none'
+MACHINE = 'the places for trees are the same for a run with other uses'
+BACK = 'a run gets what a stopped run held'
 SLOT, TURN = 'only so many cases as stated use a thing at the same time', 'a run that waits gets its turn'
 MEMORY = 'only 1 case runs with no free memory'
 PARTS_OF = 'runs with the same number of a process write no file of each other'
@@ -74,9 +81,19 @@ STORES = drawn_libraries.STORES
 CLAIMS = (SLOT, TURN, MEMORY, TWICE, WHOLE, PARTS_OF, GONE, HELD, ENDS, 'runs at the same time give the same outputs',
           BESIDE,
           ALONE, 'a run with a shared thing ends well', 'each case runs', FREE,
-          STUCK)
+          STUCK, PLACES, ONCE, MACHINE, BACK)
 WINDOWS = sys.platform == 'win32'
 FAULTS = {
+    'a run makes a tree with no free place': (
+        'syntax/c/syntax_tree.py', "with locks.one_of('dumps', SLOTS[0], 'the trees'):", 'if True:', PLACES),
+    '2 runs make the same tree': (
+        'syntax/c/syntax_tree.py', "with locks.uses_locked(['trees.' + key[-2:]], 'the trees', folder / 'locks'):",
+        'if True:', ONCE),
+    'the places for trees go with the uses': (
+        'core/locks.py', "(name, at), machine_folder())", '(name, at), lock_folder())', MACHINE),
+    'a run that waits never asks again': (
+        'core/locks.py', '    while not SYSTEM.take_lock(handle):\n', '    while SYSTEM.take_lock(handle) or True:\n',
+        BACK),
     'all projects of a folder have 1 lock': (
         'core/locks.py', 'def named_lock(place):\n', 'def named_lock(place):\n    place = lock_folder()\n', BESIDE),
     'a lock is tried again with no end': (
@@ -146,6 +163,27 @@ def later(*words):
 
 os.replace = later
 write_whole(Path(path), text)
+'''
+TREES = '''import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from syntax.c.syntax_tree import SLOTS, kept_tree
+
+folder, key, slots, marks, name = sys.argv[2:]
+SLOTS[0] = int(slots)
+
+
+def make():
+    Path(marks, name + '.start').touch()
+    while not Path(marks, name + '.go').is_file():
+        time.sleep(0.02)
+    return [name]
+
+
+print(json.dumps(kept_tree(Path(folder), key, make)), flush=True)
 '''
 KEEPER = '''import sys
 from pathlib import Path
@@ -400,6 +438,50 @@ def texts(draw, world, _):
     return names
 
 
+def tree_run(world, place, key, slots, name):
+    own = {'MC23T_MACHINE': str(place), 'MC23T_LOCKS': str(place / ('uses_' + name)),
+           'C23_WAITS': str(place / (name + '.waits'))}
+    return python(TREES, world.tools.home / 'src' / 'code', place / 'trees', key, slots, place, name,
+                  env={**os.environ, **own})
+
+
+def begun_or_waits(place, name):
+    return any((place / (name + form)).is_file() for form in ('.start', '.waits'))
+
+
+def round_of_trees(draw, world, place, stops):
+    slots = 1 + draw.below(2)
+    keys = ['%030x%02x' % (draw.below(1 << 60), at) for at in draw.order(range(256))[:slots + 1]]
+    names = ['first%d' % at for at in range(slots)] + ['same', 'other']
+    place.mkdir(parents=True)
+    runs = []
+    for name, key in zip(names, [*keys[:-1], keys[0], keys[-1]]):
+        runs.append(tree_run(world, place, key, slots, name))
+        until(lambda: begun_or_waits(place, name), runs[-1])
+    early = {name for name in names[slots:] if (place / (name + '.start')).is_file()}
+    if stops:
+        runs[0].kill()
+        need_ended(runs[0])
+    for name in names:
+        (place / (name + '.go')).touch()
+    return early, [world.tools.end(one, most=PATIENCE // 3 if world.aimed == BACK else PATIENCE, late=BACK)
+                   for one in runs[stops:]]
+
+
+def trees(draw, world, _):
+    for stops in (False, True):
+        early, ends = round_of_trees(draw.inner(str(stops)), world, world.place / ('trees%d' % stops), stops)
+        same, other = ends[-2:]
+        claim('waits for the use trees.' in same.text and 'same' not in early, '%s: %s' % (ONCE, same.text[-900:]))
+        claim('other' not in early, '%s: it made its tree at once' % (MACHINE if world.aimed == MACHINE else PLACES))
+        claim('waits for a use dumps, which other runs hold' in other.text, '%s: %s' % (PLACES, other.text[-900:]))
+        claim(not any(end.status for end in ends), '%s: %s' % (BACK, [end.text[-600:] for end in ends]))
+        wanted = '["%s"]' % ('same' if stops else 'first0')
+        claim(same.lines()[-1] == wanted, '%s: it answers %s and not %s' % (
+            BACK if stops else ONCE, same.lines()[-1], wanted))
+    return early
+
+
 def held_file(path, shares):
     if not WINDOWS:
         return path.open('rb')
@@ -481,5 +563,6 @@ def holds(draw, world):
 
 PARTS = ((together, CLAIMS[8:10]), (turns, (SLOT, TURN)), (memory, (MEMORY,)), (twice, (TWICE,)), (whole, (WHOLE,)),
          (parts, (PARTS_OF, GONE)),
-         (texts, (PARTS_OF,)), (held, (FREE,)), (fetched, (HELD, BESIDE)), (alone, (ALONE,)),
+         (texts, (PARTS_OF,)), (held, (FREE,)), (fetched, (HELD, BESIDE)),
+         (trees, (PLACES, ONCE, MACHINE, BACK)), (alone, (ALONE,)),
          (stuck, (STUCK,)))

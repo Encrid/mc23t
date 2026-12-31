@@ -63,7 +63,7 @@ CALLS = {
     'shutil.copyfileobj': "shutil.copyfileobj(io.StringIO('{word}'), io.StringIO())",
     'traceback.print_exc': 'traceback.print_exc(file=io.StringIO())', 'json.dump': 'json.dump(1, io.StringIO())',
     'socket.setdefaulttimeout': 'socket.setdefaulttimeout(None)',
-    'struct.pack_into': "struct.pack_into('<I', bytearray(4), 0, 1)"}
+    'struct.pack_into': "struct.pack_into('<I', bytearray(4), 0, 1)", 'heapq.heappush': 'heapq.heappush([], 1)'}
 METHODS = {
     'append': ('[].append(1)', 'collections.deque().append(1)', 'bytearray().append(1)'), 'extend': ('[].extend([1])',),
     'insert': ('[].insert(0, 1)',), 'remove': ('[1].remove(1)', '{1}.remove(1)'), 'sort': ('[].sort()',),
@@ -136,7 +136,7 @@ SCRIPT = '''import json, sys
 sys.path.insert(0, sys.argv[1])
 from syntax.python.dropped_results import METHODS, SILENT, VALUED
 sys.path.pop(0)
-import bz2, collections, contextvars, graphlib, hashlib, http.server, inspect, io, lzma, os, pathlib
+import bz2, collections, contextvars, graphlib, hashlib, heapq, http.server, inspect, io, lzma, os, pathlib
 import queue, shutil, signal, socket, struct, subprocess, tarfile, threading, time, traceback, xml.etree.ElementTree
 import zipfile, zlib
 from concurrent import futures

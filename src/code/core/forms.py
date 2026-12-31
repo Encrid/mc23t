@@ -102,16 +102,13 @@ def is_amount(value, kinds=int):
     return isinstance(value, kinds) and not isinstance(value, bool)
 
 
-def is_list_of(value, form):
-    return isinstance(value, list) and all(map(PLAIN[form], value))
-
-
 PLAIN = {TEXT: lambda value: isinstance(value, str) and bool(value.strip()),
          WORDS: lambda value: isinstance(value, str),
          COUNT: lambda value: is_amount(value) and value > 0, NUMBER: is_amount, PATTERN: is_pattern,
          SIZE: lambda value: is_amount(value, (int, float)) and 0 < value < LARGEST,
          YES: lambda value: isinstance(value, bool), TABLE: lambda value: isinstance(value, dict),
-         VALUE: lambda value: isinstance(value, (str, int, float)) or is_list_of(value, WORDS)}
+         VALUE: lambda value: isinstance(value, (str, int, float)) or isinstance(value, list) and all(
+             isinstance(one, str) for one in value)}
 
 
 def spoken(form):

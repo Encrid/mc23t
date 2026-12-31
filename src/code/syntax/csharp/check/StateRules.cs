@@ -17,6 +17,8 @@
 	IsNamed     Types of .NET that never change, and whose fields do not show it.
 	IsDoor      These functions keep a value with no field, so only the call
 	            shows it.
+	IsKeeping   The classes of .NET that have them. A function of another class can
+	            have the same name.
 
 ===============================================================================
 */
@@ -52,7 +54,8 @@ public static class StateRules
 	public static void ReadCall( SyntaxNode node, Report report )
 	{
 		if ( node is IdentifierNameSyntax { Identifier.Text: string name } && IsDoor( name )
-			&& report.Model.GetSymbolInfo( node ).Symbol is IMethodSymbol door && !Places.IsOurs( door ) )
+			&& report.Model.GetSymbolInfo( node ).Symbol is IMethodSymbol { ContainingType: INamedTypeSymbol owner }
+			&& IsKeeping( owner ) )
 		{
 			report.Add( "D8 '{name}' keeps a value that all other code can read", node, name );
 		}
@@ -61,6 +64,18 @@ public static class StateRules
 	private static bool IsDoor( string name )
 	{
 		return name is "SetData" or "SetSwitch" or "SetEnvironmentVariable";
+	}
+
+	private static bool IsKeeping( INamedTypeSymbol owner )
+	{
+		INamespaceSymbol? space = owner.Name switch
+		{
+			"AppContext" or "AppDomain" or "Environment" => owner.ContainingNamespace,
+			"Thread" => owner.ContainingNamespace.ContainingNamespace,
+			_ => null,
+		};
+
+		return space is { Name: "System", ContainingNamespace.IsGlobalNamespace: true } && !Places.IsOurs( owner );
 	}
 
 	private static IFieldSymbol? FindField( MemberDeclarationSyntax member, Report report )

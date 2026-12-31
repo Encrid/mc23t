@@ -136,6 +136,8 @@ public readonly record struct DecayId( int Place, int Version );
 ### D7 - No copy of a row
 
 Change a row in its place. A loop uses `ref` or `ref readonly`, and a variable of a row is a `ref`.
+A name with `ref` or `in` is still the row in its place. So a variable that takes its value is a copy, and a name in a pattern is a copy too.
+
 A function takes 1 row as `ref` when it changes the row, and as `in` or as a value when it only reads the row.
 `ref` is allowed only for a row. `out` is allowed only in a function whose name starts with `Try`.
 

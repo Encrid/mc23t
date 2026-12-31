@@ -59,19 +59,19 @@ FAULTS = {
     'Python: only a function that reaches no other one can reach itself': (
         'syntax/python/function_calls.py', '            left += uses.get(one, ())\n', '', FOUND % ('P8', 'python')),
     'Python: an object with no class known is of this class': (
-        'syntax/python/function_calls.py', 'else self.kind_of(holder, scope)\n',
-        'else self.kind_of(holder, scope) or scope.owner\n', FOUND % (
+        'syntax/python/function_calls.py', 'all(one != UNKNOWN and one[0] != GIVEN', 'all(one[0] != GIVEN', FOUND % (
             "P8 'Plant.plant_walk' may reach itself no line shows the class of the object in self.file.plant_walk. "
             'Use a method name that no other class has, or a loop', 'python_circles')),
     'Python: a call on an object with no class known is left out': (
-        'syntax/python/function_calls.py', 'for key in self.having.get(node.attr, ())}', 'for key in ()}', FOUND % (
+        'syntax/python/function_calls.py', 'for key in self.meant(self.having.get(node.attr, ()))}',
+        'for key in ()}', FOUND % (
             "P8 'Plant.plant_walk' may reach itself no line shows the class of the object in lower.plant_walk. "
             'Use a method name that no other class has, or a loop', 'python_circles')),
     'Python: an import does not start from its own folder': (
-        'syntax/python/function_calls.py', "path.split('/')[:-node.level] if node.level else []", '[]',
+        'syntax/python/scopes.py', "path.split('/')[:-node.level] if node.level else []", '[]',
         FOUND % ("P8 'plant_deep' can reach itself use a loop, through plant_step", 'python_imports')),
     'Python: a name of a folder has no function': (
-        'syntax/python/function_calls.py', '            key = self.scopes[key[0], \'\'].names.get(key[1], key)\n', '',
+        'syntax/python/held_values.py', 'else self.got(self.places, place))', 'else NOTHING)',
         FOUND % ("P8 'plant_deep' can reach itself use a loop, through plant_step", 'python_imports')),
     'Python: a function that gives nothing gives a value': (
         'syntax/python/dropped_results.py', 'while before != givers:', 'while before is None:', GOOD % 'python'),
@@ -94,7 +94,7 @@ FAULTS = {
         FOUND % ('P9', 'python')),
     'Python: a block that keeps the stop back is not read': (
         'syntax/python/dropped_results.py',
-        ' and not any(\n                keeps_errors(item, calls, scope) for item in one.items):', ':',
+        ' and not any(\n                keeps_errors(item, calls) for item in one.items):', ':',
         FOUND % ('P9', 'python')),
     'Python: a module that several tests import is a program of its own': (
         'checks/python/python_style.py', 'if count > 1]', 'if count > 9]',
@@ -105,7 +105,21 @@ FAULTS = {
         'syntax/python/dropped_results.py', '        return name not in SILENT and', '        return False and',
         FOUND % ('P9', 'python')),
     'Python: an object that a class of Python makes has no class': (
-        'syntax/python/function_calls.py', 'if not key and CLASS.search(rest)', 'if False', GOOD % 'python_circles'),
+        'syntax/python/held_values.py', '        self.asked_by(name, node)\n',
+        '        self.asked_by(name, node)\n        return {UNKNOWN}\n', GOOD % 'python_circles'),
+    'Python: 2 functions with 1 name in an if are 1 function': (
+        'syntax/python/value_flow.py', '                    turns[name] += 1\n', '',
+        FOUND % ("P8 'plant_f' can reach itself use a loop", 'python_values')),
+    'Python: a name that a line says is global stays in its function': (
+        'syntax/python/value_members.py', 'if scope.outer.get(name) is ast.Global:', 'if False:',
+        FOUND % ("P8 'plant_f' can reach itself use a loop", 'python_values')),
+    'Python: a type says nothing of the object': (
+        'syntax/python/value_members.py', 'return held[None] if held[None] - {NONE} else set()', 'return set()',
+        FOUND % (
+            "P8 'PlantTree.plant_f' can reach itself use a loop", 'python_values')),
+    'Python: a type does not show what a list holds': (
+        'syntax/python/value_members.py', 'left += [(part, whole if same else one, None) for part in inner]', 'pass',
+        GOOD % 'python_values'),
     'C: a line that is 1 column too long is no fault': (
         'checks/c/line_layout.py', "> src.limits['columns']:", "> src.limits['columns'] + 1:", FOUND % ('F3', 'c')),
     'C: each fault is shown 1 line too late': (
@@ -127,6 +141,12 @@ FAULTS = {
         FOUND % ('V3', 'slang')),
     'C#: a list that gives a new list takes no memory': (
         'syntax/csharp/check/Blocks.cs', '|| HasItems( one.ReturnType )', '', FOUND % ('data', 'csharp')),
+    'C#: a second name of a row is no place': (
+        'syntax/csharp/check/RowRules.cs', 'or ILocalSymbol { RefKind: not RefKind.None } or', 'or',
+        FOUND % ('D7', 'csharp')),
+    'C#: a function of each class keeps what it gets': (
+        'syntax/csharp/check/StateRules.cs', '\n\t\t\t&& IsKeeping( owner ) )', ' )',
+        ROW % ('a function with the name of one that keeps a value', 'csharp')),
     'C++: a cast in the form of C is no fault': (
         'checks/cxx/uses_in_code.py', 'if m.group(1) not in facts.demanded:', 'if False:', FOUND % ('A6', 'cxx')),
     'Python: an import that nothing uses is no fault': (

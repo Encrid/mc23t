@@ -61,6 +61,18 @@ plants = [
     ["D7", "body", "PlantRow row;\n\n@\t\trow = _rows[0];\n\t\t_count += (int)row.First;"],
     ["D7", "body", "PlantRow row = First;\n\n\t\t_count += (int)row.First;"],
     ["D7", "rules", "public static long Change( PlantRow row )\n\t{\n@\t\trow.First += 1;\n\t\treturn row.First;\n\t}"],
+    ["D7", "body", "ref PlantRow held = ref _rows[0];\n@\t\tPlantRow row = held;\n\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "PlantRow row = sum > 1 ? _rows[0] : _rows[1];\n\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "PlantRow row = sum switch { 1 => (_rows[0]), _ => default };\n\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "if ( _rows[0] is { } row )\n\t\t{\n\t\t\t_count += (int)row.First;\n\t\t}"],
+    ["D7", "body", "if ( _rows is [var row, ..] )\n\t\t{\n\t\t\t_count += (int)row.First;\n\t\t}"],
+    ["D7", "body", "switch ( _rows[1] )\n\t\t{\n@\t\t\tcase PlantRow row:\n\t\t\t\t_count += (int)row.First;\n\t\t\t\tbreak;\n\t\t}"],
+    ["D7", "rules", "public static long Take( in PlantRow given )\n\t{\n@\t\tPlantRow row = given;\n\n\t\treturn row.First;\n\t}"],
+    ["D7", "rules", "public static ref PlantRow Find( Span<PlantRow> rows )\n\t{\n\t\treturn ref rows[0];\n\t}\n\n\tpublic static long Take( Span<PlantRow> rows )\n\t{\n@\t\tPlantRow row = Find( rows );\n\n\t\treturn row.First;\n\t}"],
+    ["D8", "body", "AppDomain.CurrentDomain.SetData( \"held\", null );"],
+    ["D8", "body", "System.Threading.Thread.SetData( System.Threading.Thread.GetNamedDataSlot( \"held\" ), null );"],
+    ["D8", "body", "Environment.SetEnvironmentVariable( \"HELD\", text );"],
+    { name = "a function with the name of one that keeps a value", changes = [["Plant.cs", "\tprivate const int Most = 4;\n", "\tprivate const int Most = 4;\n\n\tpublic static void Send( System.Runtime.InteropServices.ComTypes.IDataObject one,\n\t\tref System.Runtime.InteropServices.ComTypes.FORMATETC form,\n\t\tref System.Runtime.InteropServices.ComTypes.STGMEDIUM held )\n\t{\n\t\tone.SetData( ref form, ref held, true );\n\t}\n"]], faults = [["AV1562", "Plant.cs", 45], ["AV1562", "Plant.cs", 46]] },
     ["D18", "body", "Debug.Assert( _items.Remove( sum ), \"it was there\" );"],
     ["D18", "body", "int kept = 0;\n\n@\t\tDebug.Assert( int.TryParse( text, out kept ), \"it is a number\" );\n\t\t_count += kept;"],
     ["D18", "rules", "public static int Print( int one )\n\t{\n\t\tint two = one;\n\n\t\ttwo++;\n\t\ttwo++;\n\t\ttwo++;\n\t\ttwo++;\n\t\ttwo++;\n\t\tDebug.Print( \"done\" );\n\t\treturn two;\n\t}"],
@@ -187,11 +199,14 @@ public sealed class Plant
 
 	public void Write( ReadOnlySpan<int> given )
 	{
+		ref PlantRow held = ref given.Length > 1 ? ref _rows[1] : ref First;
+
 		for ( int at = 0; at < given.Length; at++ )
 		{
 			_text.Append( given[at] );
 		}
 		_items.Clear();
+		held.First += _items.Count;
 		_count += _kept( _items.Count );
 	}
 
