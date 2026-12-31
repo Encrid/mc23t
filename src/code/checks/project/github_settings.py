@@ -7,7 +7,8 @@ No file of the repository shows them, so a change of them is seen nowhere else.
 
 DEMAND     check runs it only with --remote.
 checks_of  A ruleset that asks for a check that no workflow gives blocks each
-           pull request. A check that no ruleset asks for blocks none.
+           pull request. A check that no ruleset asks for blocks none. The
+           tools have 1 job that waits for all others: github_workflows.
 CALLED     The name of a check is the job of the project, then the job of the
            tools. It holds the branch, so a pull request that gets a
            different base waits for a new run.
@@ -16,7 +17,6 @@ faults     A token of a run cannot read each setting. It then names the
 ask        With --answers, a file gives the answers, and no gh runs.
 """
 import json
-import re
 import subprocess
 from pathlib import Path
 
@@ -27,9 +27,9 @@ from core.settings import config_of
 
 DEMAND = 'it needs gh and a login: check --remote'
 FOLDER = '.github/workflows/'
-CLA, TOOLCHAIN = FOLDER + 'cla.yml', FOLDER + 'toolchain.yml'
+CLA = FOLDER + 'cla.yml'
 CALLED = {FOLDER + 'ci.yml': 'ci / check (%s)', FOLDER + 'pull_request.yml': 'pull_request / description'}
-ROW = re.compile(r'^\s*- target: (\S+)\s*$', re.M)
+OWN = ['toolchain', 'description']
 SIGNATURES = 'cla-signatures'
 SETTINGS = {'allow_squash_merge': False, 'allow_rebase_merge': True, 'allow_merge_commit': True,
             'delete_branch_on_merge': True, 'merge_commit_title': 'PR_TITLE', 'merge_commit_message': 'BLANK'}
@@ -45,8 +45,7 @@ def ask(root, path, answers):
 
 def checks_of(root, active, cla, branch):
     if holds_tools(root):
-        names = ['toolchain (%s)' % target for target in ROW.findall((root / TOOLCHAIN).read_text(encoding='utf-8'))]
-        names += ['description']
+        names = OWN
     else:
         names = [name.replace('%s', branch) for path, name in CALLED.items() if path in active]
     return names + (['cla'] if cla and CLA in active else [])

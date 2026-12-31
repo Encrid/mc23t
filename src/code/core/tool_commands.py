@@ -10,7 +10,6 @@ compiler_env  A compiler gets only the folders of PATH that it needs.
 whole_path    Gives a step of the build the PATH of the user again.
 status        Windows gives a crash as a large number. Its hexadecimal form is
               the one that its documents name.
-ended_with    The number that a command ends with, and what it wrote.
 run           Ends the tool with the full command and its output, if the
               command fails. Windows starts no command of 32,768 characters.
 """
@@ -54,19 +53,13 @@ def tool_command(tool):
     return [sys.executable, str(SOURCE / 'commands.py'), tool]
 
 
-def ended_with(argv, root, env=None, most=None):
+def run(argv, root, env=None):
     try:
         done = subprocess.run(argv, cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, env=env, timeout=most)
-    except subprocess.TimeoutExpired:
-        die('%s did not end in %d seconds' % (' '.join(argv), most))
+                              stderr=subprocess.STDOUT, env=env)
     except OSError as error:
         die('%s did not start, with %d characters of arguments: %s' % (argv[0], len(' '.join(argv)), error))
-    return done.returncode, done.stdout.decode('utf-8', 'replace').replace('\r\n', '\n')
-
-
-def run(argv, root, env=None):
-    code, said = ended_with(argv, root, env)
-    if code:
-        die('%s\n  ended with %s\n%s' % (' '.join(argv), status(code), said))
+    said = done.stdout.decode('utf-8', 'replace').replace('\r\n', '\n')
+    if done.returncode:
+        die('%s\n  ended with %s\n%s' % (' '.join(argv), status(done.returncode), said))
     print(said, end='')

@@ -12,6 +12,7 @@ config_of   Keeps only the targets that the project names. With every, it
             keeps each target of the tools.
 kinds_of     A kind of the tools has 1 form for each language, as program.c. A
              kind of the project has 1 form only.
+time_limit   The seconds that a case has, and so a program of a package.
 no_exception Stops if a table states an exception. No check reads one, so it
             would look as if the fault was excused.
 own_debug   Stops if the debug build of a project changes a flag of the tools
@@ -34,6 +35,7 @@ pinned_folder
 import functools
 import re
 import tomllib
+from pathlib import Path
 
 from core.files import files, own_places, toml_of
 from core.folders import DEFAULTS, store_folder
@@ -44,7 +46,7 @@ from core.variables import located, this_target
 STATED = '.toolchain/project.toml'
 LOCAL = '.local.toml'
 WORDS = 'words.local.toml'
-OWN = 'own'
+OWN, LONGEST = 'own', 600
 EXCEPTION = re.compile(r'^[^#\n]*\bexception\b', re.M)
 
 
@@ -82,7 +84,8 @@ def config_of(root, every=False):
     own = root / STATED
     matched = [('toolchain.toml', DEFAULTS)] + [('project.toml', own)] * own.is_file()
     where = root / '.toolchain' / 'config'
-    matched += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(where.rglob('*.toml'))
+    matched += [('config/' + path.relative_to(where).as_posix(), path) for path in sorted(
+        where.rglob('*.toml'), key=Path.as_posix)
                 if path.name == WORDS or not path.name.endswith(LOCAL)]
     for name, path in matched:
         name = name if path == DEFAULTS else '.toolchain/' + name
@@ -96,6 +99,13 @@ def config_of(root, every=False):
     own_debug(whole)
     whole['kinds'], whole['test'] = kinds_of(whole['kinds']), whole.get('test', {})
     return whole
+
+
+def time_limit(config):
+    limit = config['test'].get('timeout')
+    if not limit or limit > LONGEST:
+        die('[test] timeout is a count of seconds from 1 to %d' % LONGEST)
+    return limit
 
 
 def own_debug(whole):

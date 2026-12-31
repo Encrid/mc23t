@@ -96,9 +96,9 @@ FAULTS = {
     'a package has the version of the last release': (
         'building/pack.py', "tag or 'none'", "'v9.9.99'", VERSION),
     'the zip of a release has other bytes than the packages': (
-        'building/pack.py', 'joining.writestr(copy, packing.read(member), zipfile.ZIP_DEFLATED)',
-        "joining.writestr(copy, b'', zipfile.ZIP_DEFLATED)", BYTES),
-    **(SHELL if LINUX else {})}
+        'building/pack.py', 'joining.writestr(copy, packing.read(member))',
+        "joining.writestr(copy, b'')", BYTES)}
+FAULTS_OF = {'Linux': SHELL}
 GH = '#!/bin/sh\nfor one in "$@"; do printf "%s\\n" "$one"; done > sent.txt\n'
 PART = '\n[parts.%s]\nname = "%s_kit"\nfolder = "%s"\nuses = []\nthird_party = []\n\n[parts.%s.package]\nrun = [\n%s]\n'
 LOCAL = '[toolchain]\nfolder = "%s"\nstore = "%s"\n'
@@ -184,7 +184,7 @@ def version_faults(made, kept, targets, tag):
 def downloaded(kept, place):
     for old in place.glob('*.zip'):
         old.unlink()
-    return [Path(shutil.copy(path, place)) for path in sorted(kept.glob('*.zip'))]
+    return [Path(shutil.copy(path, place)) for path in sorted(kept.glob('*.zip'), key=Path.as_posix)]
 
 
 def zip_faults(jobs_file, root, names, env, made, kept, part):
@@ -300,6 +300,7 @@ def holds(draw, world):
         world.need_good(root, 'fetch')
         made, kept = packed_of(jobs_file, root, names, env, targets)
         wrong += version_faults(made, kept, targets, tag)
+        claim(not world.aimed or not wrong, *wrong)
         wrong += zip_faults(jobs_file, root, names, env, made, kept, part)
         if LINUX:
             wrong += [*tag_faults(draw, jobs_file, root, names, env, tag, world.aimed),

@@ -7,4 +7,33 @@ name = "the counted code does the same as the code that ships, and its report ha
 run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
-false = { run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }
+
+[[case.false]]
+name = "part 1 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "1/6"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 2 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "2/6"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 3 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "3/6"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 4 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "4/6"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 5 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "5/6"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 6 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "6/6"]
+breaks = "lacks"

@@ -31,7 +31,7 @@ import json
 import platform
 import tomllib
 
-from projects.claims import claim
+from projects.claims import need_refusal
 from projects.put_files import put_text
 from projects.small_projects import SETTINGS, Project
 from projects.toml_text import toml_text, written
@@ -230,9 +230,9 @@ def folder_of(world, kit, parts=True, faulty=False):
     return root
 
 
-def refused(world, root, words, why):
+def refused(world, root, words, why, *texts):
     said = world.run(root, *words)
-    claim(said.status != 0, '%s: %s is green: %s' % (why, words[0], said.text[-2000:]))
+    need_refusal(said, why, *texts)
     return said.text
 
 

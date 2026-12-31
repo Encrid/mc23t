@@ -69,7 +69,7 @@ def state_of(pid):
     place = Path('/proc/%d' % pid)
     lines = ['program %d: %s' % (pid, words_of(place / 'cmdline')[:300]), '  row: %s' % ' '.join(parts_of(pid)[:20])]
     lines += ['  thread %s waits in %s, call %s' % (one.name, words_of(one / 'wchan'), words_of(one / 'syscall')[:40])
-              for one in sorted(place.glob('task/*'))]
+              for one in sorted(place.glob('task/*'), key=Path.as_posix)]
     return [*lines, '  files: %s' % ' '.join(files_of(pid))]
 
 

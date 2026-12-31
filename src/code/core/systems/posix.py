@@ -57,7 +57,7 @@ import time
 from pathlib import Path
 
 from core.process_tree import EVERY, PREFIX, Programs, adopt_orphans, command_of
-from core.report import die, said_at_once
+from core.report import die, need_nothing, said_at_once
 
 PAUSE, LONG, NOBODY = 0.0002, 0.01, 0
 NOT_WHOLE = 'Linux gave no whole list of the programs'
@@ -236,12 +236,16 @@ def close_group(group):
     pass
 
 
-def hold_children(seconds):
+def hold_children(seconds, over, starts):
     adopt_orphans()
 
     def stopped(number, _):
+        end, left = time.monotonic() + seconds, True
         try:
-            names, error = end_group('', EVERY, seconds, contextlib.nullcontext)
+            need_nothing(over(), 'the mark for the end of the run')
+            while left and time.monotonic() < end:
+                left = starts()
+                names, error = end_group('', EVERY, seconds, contextlib.nullcontext)
             if names or error:
                 said_at_once('programs that must end still run: %s %s\n' % (', '.join(names), error))
         finally:

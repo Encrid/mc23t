@@ -15,16 +15,21 @@ standing Each fault that stands in the source of the rule, also one of another
 shared   All rules of a run have their stores in 1 place. So a name with 2
          contents gives a rule the folders of the other one.
 named    Also stops if a fault names no claim of its rule.
+in_parts A case file can run the faults of a rule in parts. Together they must
+         have each fault 1 time on each system. Else a fault never runs, and no
+         case tells it. A rule with no case never runs either.
 """
 import ast
 import importlib
 import sys
+import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
 PLAIN = (ast.Constant, ast.Name, ast.BinOp, ast.operator, ast.Tuple, ast.expr_context)
 TOOLS, TESTS = HERE / 'src' / 'code', HERE / 'tests'
 USED = 'projects.rule', 'core.report'
+RUNNER, ALL = 'tests/projects/rule.py', 'faults'
 
 
 def value_of(node, rule):
@@ -67,10 +72,50 @@ def shared(rule, path, known):
                 path, name, ' '.join(sorted(without)), first, ' '.join(there))
 
 
+def variants_of(case):
+    false = case.get('false', {})
+    return [(one.get('run', []), 'systems' in one) for one in (false if isinstance(false, list) else [false])]
+
+
+def false_runs():
+    found = {}
+    for path in sorted((TESTS / 'cases').glob('*/*.toml'), key=Path.as_posix):
+        for case in tomllib.loads(path.read_text(encoding='utf-8')).get('case', []):
+            if RUNNER in case.get('run', []):
+                found.setdefault(case['run'][2], []).extend(variants_of(case))
+    return found
+
+
+def part_named(words, name, whole):
+    if words[1:3] != [RUNNER, name] or words[6:7] != [ALL] or len(words) > 8:
+        return None
+    return words[7] if words[7:] else whole
+
+
+def in_parts(rule, name, runs, rules):
+    parts = [None if limited else part_named(words, name, rules.WHOLE_RULE) for words, limited in runs]
+    if not parts:
+        yield 'no case runs this rule'
+    if None in parts:
+        return (yield 'a false variant of its case does not run its faults on each system: %s' % (
+            runs[parts.index(None)][0]))
+    more = getattr(rule, 'FAULTS_OF', {})
+    for system in more or ['each system']:
+        faults = {**rule.FAULTS, **more.get(system, {})}
+        taken = [rules.share_of(faults, part) for part in parts]
+        for part in [part for part, mine in zip(parts, taken) if not mine]:
+            yield 'its case runs the part %s, and that part has no fault on %s' % (part, system)
+        for fault in faults:
+            times = sum(mine.count(fault) for mine in taken)
+            if times != 1 and parts:
+                yield 'the parts %s of its case run a fault %d times on %s: %s' % (
+                    ' '.join(parts), times, system, fault)
+
+
 def main():
     sys.path[:0] = [str(TESTS), str(TESTS / 'projects'), str(TOOLS)]
     rules, core_report = (importlib.import_module(name) for name in USED)
-    faults, count, known = [], 0, {}
+    faults, count, known, runs = [], 0, {}, false_runs()
     for path in sorted(TESTS.glob('*/*.py'), key=Path.as_posix):
         tree = ast.parse(path.read_text(encoding='utf-8'))
         if any(isinstance(one, ast.Assign) and getattr(one.targets[0], 'id', '') == 'FAULTS' for one in tree.body):
@@ -79,6 +124,8 @@ def main():
             core_report.need_nothing(rules.named(rule), 'named')
             faults += lost(rule, path.relative_to(HERE).as_posix(), tree)
             faults += shared(rule, path.relative_to(HERE).as_posix(), known)
+            faults += ['%s: %s' % (path.relative_to(HERE).as_posix(), one)
+                       for one in in_parts(rule, name, runs.get(name, []), rules)]
     core_report.report(faults, count, 'rules')
 
 

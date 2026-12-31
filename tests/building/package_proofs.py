@@ -4,7 +4,7 @@
 """package_proofs: a package is there only if its proof passed, and it holds no
 path of the machine that built it.
 
-The project ships 1 file with drawn bytes, so no compiler runs.
+Most projects of the rule ship 1 file with drawn bytes, so no compiler runs.
 
 FORMS    A file can hold a path as text, in JSON, in an address or with 2 bytes
          for each letter. Windows takes small letters for capital ones too.
@@ -19,18 +19,32 @@ red      A proof that ends with another number than 0 leaves no zip, also not
 claimed  A command states its end, its lines and its files, as a case does.
          A file that only the project has is not there for it.
 programs_of
-         2 programs, and commands for both or for 1. For a target that does not
-         run here, `pack` names the machine that starts them.
+         2 programs, and commands for both or for 1. The other one can be an
+         argument of a command, and nobody starts it then. For a target that
+         does not run here, `pack` names the machine that starts them.
+languages
+         1 program of each language. A command that only names a program is no
+         start of it, whatever its language is. A program that another program
+         reads has no right to run.
+endless  A program that never ends, as the proof and in `run`. ENDLESS is longer
+         than the limit of the project, and it ends, so a fault costs no more.
+behind   A program ends well, and one that it started still runs.
+plain    A build with --debug is no release. The zip of the release stays.
+ordered  The names of the headers begin with a small and a capital letter, and
+         the paths of Windows sort these as 1.
 lacking  A project with no proof, or with a header and no program that uses it. If
          all outputs are for the tests, the package ships none and needs no proof.
 """
 import platform
+import tomllib
+import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
 from projects.claims import claim
+from projects.languages import LANGUAGES
 from projects.put_files import put_text
-from projects.small_projects import Project, files_of
+from projects.small_projects import Project, draw_project, files_of
 from projects.toml_text import toml_text
 
 PATHS, OTHER = 'a package holds no path of the machine as %s', 'a path that is none of the machine stays'
@@ -39,12 +53,17 @@ FALSE, LEFT = 'a program of the package does what `run` claims', 'each program o
 AWAY = 'pack says which machine has to start the programs of another target'
 LACKING, HEADER = 'a package with no proof is red', 'a package with a header needs a program that uses it'
 TESTED = 'a project whose outputs are all for the tests needs no proof'
+ENDS_IN, BEHIND = 'a program of a package ends in the time of a case', 'a package leaves no program behind'
+RUNS, PLAIN = 'only a program that starts alone has the right to run', 'pack and join refuse a build that is no release'
+SORTED = 'the files of a package have 1 order on each machine'
 FORMS = {'text': str, 'text of Windows': lambda path: path.replace('/', '\\'),
          'JSON': lambda path: path.replace('/', '\\\\'), 'an address': lambda path: quote(path, safe='/:'),
          '2 bytes for each letter': lambda path: path.encode('utf-16-le')}
 WINDOWS = platform.system() == 'Windows'
 FORMS |= {'small letters': str.lower} if WINDOWS else {}
-CLAIMS = (*(PATHS % form for form in FORMS), OTHER, EMPTY, RED, LACKING, HEADER, TESTED, FALSE, LEFT, AWAY)
+CLAIMS = (*(PATHS % form for form in FORMS), OTHER, EMPTY, RED, LACKING, HEADER, TESTED, FALSE, LEFT, AWAY,
+          ENDS_IN, BEHIND, RUNS, PLAIN, SORTED)
+STARTS = 'building/package_programs.py'
 PACK, STORE = 'building/pack.py', "values['build'], store_folder())]"
 FAULTS = {
     'the store is no place of the machine': (PACK, STORE, "values['build'])]", PATHS % 'text'),
@@ -64,21 +83,50 @@ FAULTS = {
     'an output for the tests is one of the package': (
         PACK, " if not one.get('test')]\n    if not shipped", ']\n    if not shipped', TESTED),
     'only the status of a program counts': (
-        PACK, "        wrong = untrue(one['claims'], code, said, mine)\n",
+        STARTS, "        wrong = untrue(one['claims'], code, said, mine)\n",
         "        wrong = untrue({'status': one['claims']['status']}, code, said, mine)\n", FALSE),
     'a claim reads the files of the project': (
-        PACK, "'package', 'root', 'build', 'out', 'dist'", "('package',)", FALSE),
+        STARTS, "'package', 'root', 'build', 'out', 'dist'", "('package',)", FALSE),
     'only pack names a lost proof': (
         'checks/project/stated_names.py', 'in unproved_package(view) or', 'in', LACKING),
     '1 good program is the proof for all': (PACK, '    if lost:\n', '    if False:\n', LEFT),
+    'a program that a command names is started': (
+        STARTS, '    return len(pairs) == len(form) and', '    return program in words or', LEFT),
+    'each file of a package has the right to run': (
+        STARTS, ' if start_forms(config, one) == ALONE}', '}', RUNS),
+    'a program of a package has no limit': (STARTS, 'limited(most, stop)', 'limited(600, stop)', ENDS_IN),
+    'the proof has no limit': (
+        STARTS, "program_end([program.as_posix()], clean, clean.with_name('proof.txt'), time_limit(config))",
+        "program_end([program.as_posix()], clean, clean.with_name('proof.txt'), 600)", ENDS_IN),
+    'a package can leave a program behind': (STARTS, '    if left:\n', '    if False:\n', BEHIND),
+    'a package can be a build with --debug': (
+        'building/build.py', '    if args.debug and (args.pack or args.join):\n', '    if False:\n', PLAIN),
+    'a capital letter sorts as a small one': (
+        'core/files.py', 'key=Path.as_posix', 'key=lambda path: path.as_posix().lower()', SORTED),
+    'a capital letter of a settings file sorts as a small one': (
+        'core/settings.py', 'key=Path.as_posix', 'key=lambda path: path.as_posix().lower()', SORTED),
     'a program that did not start here is told as good': (
         PACK, "'ran' if here else NOT_HERE % values['target']", "'ran'", AWAY),
     'a header needs no program': (PACK, " and not linked:\n", ':\n', HEADER)}
-FAULTS |= {'small letters are another path': (
-    'core/systems/windows.py', 'return data.lower()', 'return data', PATHS % 'small letters')} if WINDOWS else {}
+FAULTS_OF = {'Windows': {'small letters are another path': (
+    'core/systems/windows.py', 'return data.lower()', 'return data', PATHS % 'small letters')}}
 LISTS = "import os; print('it has', *sorted(os.listdir()))"
 ENDS = 'raise SystemExit(3)'
 MAIN = 'int main(void)\n{\n    return 0;\n}\n'
+ENDLESS = """#include <time.h>
+
+int main(void)
+{
+    const time_t end = time(0) + 25;
+
+    while (time(0) < end) {
+    }
+    return 0;
+}
+"""
+WAITS = 'import time; time.sleep(25)'
+LEAVES = "import subprocess, sys; subprocess.Popen([sys.executable, '-c', '%s'])" % WAITS
+SHORT, SETTINGS = 3, '.toolchain/project.toml'
 TARGETS = 'x86_64-windows-gnu', 'x86_64-linux-gnu'
 
 
@@ -167,14 +215,15 @@ def claimed(draw, world, name):
 def programs_of(draw, world, name):
     one, other = name + '_one', name + '_two'
     run = [{'run': ['{package}/%s{exe}' % each], 'claims': {'status': 0}} for each in (one, other)]
+    named = [{'run': [*row['run'], *far['run']], 'claims': {'status': 0}} for row, far in zip(run, run[::-1])]
     artifacts = toml_text({'artifact': [
         {'name': each, 'kind': 'program', 'sources': ['src/%s.c' % each]} for each in (one, other)]})
-    for starts in (draw.order(run)[:1], run):
+    for starts in (draw.order(run)[:1], draw.order(named)[:1], run):
         root = world.folder('programs', Project(name, (), (
             *(('src/%s.c' % each, MAIN) for each in (one, other)), ('.toolchain/config/artifacts.toml', artifacts),
             ('.toolchain/config/package.toml', toml_text({'package': {'run': starts}})))))
         said = world.run(root, 'pack')
-        lost = [each for each in (one, other) if each not in str(starts)]
+        lost = {one, other} - {row['run'][0][len('{package}/'):-len('{exe}')] for row in starts}
         claim(said.status == bool(lost) and all('does not start ' + each in said.text for each in lost)
               and bool(zips(root)) != bool(lost), '%s: not %s: %d: %s' % (LEFT, lost, said.status, said.text[-900:]))
         for target in TARGETS if not lost else ():
@@ -184,6 +233,78 @@ def programs_of(draw, world, name):
             near = target.split('-')[1] == ('windows' if WINDOWS else 'linux')
             claim(said.status == 0 and ran != bool(away) and (near or not ran), '%s: %s: %s' % (
                 AWAY, target, said.text[-900:]))
+
+
+def of_languages(draw, world):
+    project = draw_project(draw, languages=tuple(LANGUAGES), least=len(LANGUAGES))
+    root, path = world.folder('languages', project), '.toolchain/config/package.toml'
+    if world.aimed != LEFT:
+        world.need_good(root, 'pack')
+        [zipped] = (root / 'build').glob('*.zip')
+        with zipfile.ZipFile(zipped) as packing:
+            runs = {one.filename.partition('.')[0] for one in packing.infolist() if one.external_attr >> 16 & 0o111}
+        right = {one.name for one in project.programs if one.language in ('c', 'cxx')}
+        claim(runs == right, '%s: %s, and not %s' % (RUNS, sorted(runs), sorted(right)))
+    if world.aimed != RUNS:
+        table = tomllib.loads(files_of(project)[path])
+        for row in table['package']['run']:
+            row.update(run=['{python}', '-c', 'print()', *row['run']], claims={'status': 0})
+        put_text(root / path, toml_text(table))
+        said = world.run(root, 'pack')
+        built = [one.name for one in project.programs if LANGUAGES[one.language].built]
+        lost = [name for name in built if 'does not start %s' % name not in said.text]
+        claim(said.status == 1 and not lost and not zips(root), '%s: only a name of %s: %d: %s' % (
+            LEFT, lost, said.status, said.text[-900:]))
+
+
+def short_of(name, package, more=()):
+    project = project_of(name, b'it', package, more)
+    settings = files_of(project)[SETTINGS]
+    return project.changed(more=(*project.more, (SETTINGS, settings.replace('timeout = 60', 'timeout = %d' % SHORT))))
+
+
+def endless(world, name):
+    proof = {'package': {'proof': 'tests/proof.c'}}
+    for package, more in ((proof, (('tests/proof.c', ENDLESS),)), (package_of(WAITS), ())):
+        root = world.folder('endless', short_of(name, package, more))
+        said = world.run(root, 'pack')
+        claim(said.status == 1 and 'did not end in %d seconds' % SHORT in said.text and not zips(root),
+              '%s: %s: %d: %s' % (ENDS_IN, package, said.status, said.text[-900:]))
+
+
+def behind(world, name):
+    root = world.folder('behind', project_of(name, b'it', package_of(LEAVES)))
+    said = world.run(root, 'pack')
+    claim(said.status == 1 and 'leaves programs that still run' in said.text and not zips(root), '%s: %d: %s' % (
+        BEHIND, said.status, said.text[-900:]))
+
+
+def plain(world, name):
+    root = world.folder('plain', project_of(name, b'it', package_of(LISTS)))
+    world.need_good(root, 'pack')
+    [zipped] = (root / 'build').glob('*.zip')
+    right = zipped.read_bytes()
+    for words in (('pack', '--debug'), ('pack', '--sanitize'), ('join', '--debug'), ('join', '--sanitize')):
+        said = world.run(root, *words)
+        claim(said.status == 1 and 'a package has only the build of a release' in said.text
+              and zipped.is_file() and zipped.read_bytes() == right, '%s: %s: %d: %s' % (
+                  PLAIN, ' '.join(words), said.status, said.text[-900:]))
+
+
+def ordered(draw, world, name):
+    names = ['a' + draw.word(), 'B' + draw.word(), 'c' + draw.word(), 'D' + draw.word()]
+    root = world.folder('ordered', project_of(
+        name, b'it', {'compose': {'all': {'headers': ['include/*.h']}}, 'package': {'proof': 'tests/proof.c'}},
+        (('tests/proof.c', MAIN), *(('include/%s.h' % one, '#define ONE 1\n') for one in names),
+         *(('.toolchain/config/%s.toml' % one, toml_text(
+             {'artifact': [{'name': one + '.txt', 'kind': 'file', 'sources': ['include/%s.h' % one]}]}))
+           for one in names))))
+    world.need_good(root, 'pack')
+    [zipped] = (root / 'build').glob('*.zip')
+    with zipfile.ZipFile(zipped) as packing:
+        for ending in ('.h', '.txt'):
+            held = [path for path in packing.namelist() if path.endswith(ending) and path != 'package.txt']
+            claim(held == sorted(held) and len(held) == len(names), '%s: %s' % (SORTED, held))
 
 
 def holds(draw, world):
@@ -197,6 +318,16 @@ def holds(draw, world):
         claimed(draw.inner('claimed'), world, name)
     if world.aimed in ('', LEFT, AWAY):
         programs_of(draw.inner('programs'), world, name)
+    if world.aimed in ('', LEFT, RUNS):
+        of_languages(draw.inner('languages'), world)
+    if world.aimed in ('', ENDS_IN):
+        endless(world, name)
+    if world.aimed in ('', BEHIND):
+        behind(world, name)
+    if world.aimed in ('', PLAIN):
+        plain(world, name)
+    if world.aimed in ('', SORTED):
+        ordered(draw.inner('ordered'), world, name)
     if world.aimed in ('', LACKING, HEADER, TESTED):
         lacking(draw.inner('lacking'), world, name)
     return repr(sorted(files_of(project_of(name, b'', package_of(LISTS)))))

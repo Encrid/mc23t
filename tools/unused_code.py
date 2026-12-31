@@ -45,7 +45,8 @@ def used(statement):
 def main():
     sys.path.insert(0, str(TOOLS))
     report = importlib.import_module('core.report').report
-    paths = [HERE / 'project.py', *sorted((HERE / 'tools').glob('*.py')), *sorted(TOOLS.rglob('*.py'))]
+    paths = [HERE / 'project.py'] + [path for found in ((HERE / 'tools').glob('*.py'), TOOLS.rglob('*.py'))
+                                     for path in sorted(found, key=Path.as_posix)]
     files = {}
     for path in paths:
         body = ast.parse(path.read_text(encoding='utf-8')).body

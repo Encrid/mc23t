@@ -28,19 +28,20 @@ from core.files import read_whole, write_whole
 from core.memory import Room, floor_of
 from core.process_groups import end_all, lone_ended
 from core.report import die, need_nothing
+from core.settings import time_limit
 from core.tool_commands import status
+from fetching.used_pins import with_pins
 from testing.case_runs import run_copies
 from testing.case_seeds import seeded, seeds_file
 from testing.cases import left_out_told, run_of
 from testing.claims import NONE, UNENDED, UNMADE, UNVARIED, inputs_differ, judged, said_by_all
+from testing.held_uses import GIVEN_USES, held_uses
 from testing.table_runs import tabled
 from testing.test_files import failure_kept, failure_marked
-from testing.test_lanes import IN_TURN, SLOTS, Seats, held_uses, lanes_of, uses_of, whole_uses
-from testing.test_pins import with_pins
+from testing.test_lanes import IN_TURN, SLOTS, Seats, lanes_of, uses_of, whole_uses
 from testing.true_variants import TrueVariants, is_alone
 
 TRUE = 'the true variants that passed'
-MOST = 600
 NOBODYS, LONE = [], 'a case left this program with a clean environment, and nothing tells which case: %s'
 
 
@@ -95,9 +96,9 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
     wrong, uses = {}, uses_of(config, values, {group for group, _ in groups})
     jobs = [[(group, index, case, concurrent.futures.Future()) for index, case in enumerate(cases)]
             for group, cases in groups]
-    times, trues = Times(values, broken), TrueVariants(values, outputs)
-    values, slots = dict(with_pins(config, values, groups), **{TRUE: trues}), whole_uses(config, groups, uses)
-    seats, stop, room = Seats(workers), threading.Event(), Room(floor_of(config))
+    times, trues, seats = Times(values, broken), TrueVariants(values, outputs), Seats(workers)
+    values = {**with_pins(config, values, [cases for _, cases in groups]), TRUE: trues}
+    slots, stop, room = whole_uses(config, groups, uses), threading.Event(), Room(floor_of(config))
     SLOTS.update(free=seats, count=workers)
 
     def ran(lane):
@@ -106,15 +107,15 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
                 return
             try:
                 mine = uses.get(group, [])
-                with room, held_uses(mine, slots, group, case, copies) as count, seats.taken(count):
+                with room, held_uses(mine, slots, group, case, copies) as (count, given), seats.taken(count):
                     start = time.monotonic()
-                    found = run_one(config, {**values, IN_TURN: bool(mine)}, outputs, group, index, case, broken,
-                                    count, counted, failing)
+                    found = run_one(config, {**values, IN_TURN: bool(mine), GIVEN_USES: given}, outputs, group, index,
+                                    case, broken, count, counted, failing)
                     future.set_result((found, time.monotonic() - start))
             except BaseException as error:
                 future.set_exception(error)
 
-    time_limits.START, limit = start_of(config), limit_of(config)
+    time_limits.START, limit = start_of(config), time_limit(config)
     begun, took = time.monotonic(), []
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         with time_limits.starting('a worker'):
@@ -143,13 +144,6 @@ class Times:
     def keep_times(self, took):
         self.known.update({'%s: %s' % (group, name): round(seconds, 3) for seconds, group, name in took})
         write_whole(self.path, json.dumps(self.known, sort_keys=True, indent=1))
-
-
-def limit_of(config):
-    limit = config['test'].get('timeout')
-    if not limit or limit > MOST:
-        die('[test] timeout is a count of seconds from 1 to %d' % MOST)
-    return limit
 
 
 def start_of(config):

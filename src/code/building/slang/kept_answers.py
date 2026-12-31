@@ -30,7 +30,7 @@ from syntax.c.syntax_tree import pruned, read_tree, stored_at
 from syntax.slang import text_rules
 
 OWN = hashlib.sha256(b''.join(path.read_bytes() for path in sorted([
-    *Path(__file__).parent.glob('*.py'), *(SOURCE / 'syntax' / 'slang').glob('*.py')]))
+    *Path(__file__).parent.glob('*.py'), *(SOURCE / 'syntax' / 'slang').glob('*.py')], key=Path.as_posix))
     + branches.OWN + included_files.OWN).hexdigest()
 IMPORTS = re.compile(rb'\b(?:import|__include)\b')
 

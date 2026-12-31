@@ -14,11 +14,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  toolchain:
-    name: toolchain (${{ matrix.target }})
+  share:
+    name: share (${{ matrix.target }}, ${{ matrix.share }})
     strategy:
       fail-fast: false
       matrix:
+        target: [x86_64-linux-gnu, aarch64-linux-gnu, x86_64-windows-gnu, aarch64-windows-gnu]
+        share: [1/4, 2/4, 3/4, 4/4]
         include:
           - target: x86_64-linux-gnu
             runner: ubuntu-26.04
@@ -35,7 +37,7 @@ jobs:
             runner: windows-11-arm
             architecture: arm64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -53,12 +55,13 @@ jobs:
         run: |
           echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
           echo "STORE=${GITHUB_WORKSPACE%[/\\]*}/.my_toolchain" >> "$GITHUB_ENV"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: runtime
         with:
           path: |
             ${{ env.STORE }}/zig-cache
             build/zig-cache
-          key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}
+          key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/fetching/c_runtime.py', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: archive
         with:
@@ -67,6 +70,13 @@ jobs:
           restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-
       - name: Fetch
         run: python project.py fetch --toolchain
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.runtime.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ${{ env.STORE }}/zig-cache
+            build/zig-cache
+          key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/fetching/c_runtime.py', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         if: steps.archive.outputs.cache-hit != 'true'
         with:
@@ -87,17 +97,33 @@ jobs:
           path: ${{ env.STORE }}/archives/${{ matrix.llvm }}
           key: llvm-${{ matrix.llvm }}
       - name: Check
+        if: startsWith(matrix.share, '1/')
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: python project.py check ${BASE:+--commits "$BASE..$HEAD"}
       - name: Toolchain
-        run: python project.py test --toolchain
+        run: python project.py test --toolchain --share ${{ matrix.share }}
       - name: Break
         if: github.base_ref == 'main'
-        run: python project.py test --toolchain --break --masks all
+        run: python project.py test --toolchain --break --masks all --share ${{ matrix.share }}
+  toolchain:
+    needs: share
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Shares
+        env:
+          RESULT: ${{ needs.share.result }}
+        run: test "$RESULT" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
       - name: Repository
-        if: matrix.target == 'x86_64-linux-gnu' && !cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
         run: python project.py github_settings

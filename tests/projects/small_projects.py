@@ -8,8 +8,7 @@ is what a build from nothing starts with.
 draw_project  1 program or more, each in a language and a folder of its own.
 draw_program  A project with only C# has folders with the names of C#.
 files_of      The path and the text of each file.
-proof_of      The package starts each program that it ships. For a shader, it
-              shows the entry point.
+proof_of      The package starts each program that it ships.
 only_tested   The programs of these names are only for the tests. A run always
               builds a program that the project ships.
 sources_of    A hidden number stands in a part that no program reads.
@@ -66,8 +65,6 @@ layers = [[{layers}]]
 [test]
 timeout = 60
 '''
-ENTRY = 'entry add_number GLCompute 2 1 1'
-SHOWS = '"{python}", "{toolchain}/building/slang/shader_interface.py", "{out}/{shader}.spv"'
 ARTIFACT = '''[[artifact]]
 name = "{name}"
 kind = "program"
@@ -148,10 +145,9 @@ def artifact_of(program):
 
 
 def proof_of(program):
-    shader = program.language == 'slang'
-    words = SHOWS if shader else LANGUAGES[program.language].run.format(**program.words())
+    words = LANGUAGES[program.language].run.format(**program.words())
     return '    { run = [%s], claims = { status = 0, line = ["%s"] } },\n' % (
-        words.replace('{out}', '{package}').replace('{shader}', program.name), ENTRY if shader else program.line())
+        words.replace('{out}', '{package}'), program.line())
 
 
 def files_of(project):

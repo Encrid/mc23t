@@ -8,7 +8,8 @@ A fault is 1 change of the text of a tool. It goes into a copy of all tools, so
 the whole tool runs with it. The guard keeps such a copy in the folder of its
 case.
 
-Tools    The tools of this repository, or a copy of them.
+Tools    The tools of this repository, or a copy of them. A copy also has this
+         folder, so that a fault can change it.
 changed  Changes 1 text of a copy. The tools of the repository never change.
          Python takes a compiled file for the source with the same size and the
          same second. 2 faults can have both, so the time comes from the text.
@@ -52,7 +53,6 @@ from projects.put_files import put_copy, put_folder, put_text
 
 HERE = Path(__file__).resolve().parents[2]
 CODE = Path('src') / 'code'
-OWN = 'tests/projects/tools.py'
 REMOVED = ('GIT_EDITOR', 'C23_')
 SINCE, SPAN = 10 ** 9, 6 * 10 ** 8
 LIMIT, PATIENCE = 300, 10
@@ -108,10 +108,9 @@ class Tools:
     def copied(self, place):
         shutil.rmtree(place, ignore_errors=True)
         put_folder(self.home / CODE, place / CODE, ignore=shutil.ignore_patterns('__pycache__'))
-        (place / OWN).parent.mkdir(parents=True)
-        for name in ('project.py', 'license', '.gitattributes', '.gitignore', OWN):
+        for name in ('project.py', 'license', '.gitattributes', '.gitignore'):
             put_copy(self.home / name, place / name)
-        for name in ('.github', '.toolchain', 'tools'):
+        for name in ('.github', '.toolchain', 'tools', 'tests/projects'):
             put_folder(self.home / name, place / name, ignore=shutil.ignore_patterns('__pycache__'))
         return Tools(self.store, place, self.told)
 

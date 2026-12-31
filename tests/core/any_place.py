@@ -22,7 +22,6 @@ settings  One more of them asks GitHub, so a file gives the answers.
 """
 import json
 import os
-import re
 import tomllib
 
 from projects.claims import claim
@@ -71,10 +70,8 @@ def version(world, name):
 
 def settings(draw, world, root):
     branches = tomllib.loads((root / 'src' / 'code' / 'toolchain.toml').read_text(encoding='utf-8'))['branches']
-    jobs = (root / '.github' / 'workflows' / 'toolchain.yml').read_text(encoding='utf-8')
-    checks = ['toolchain (%s)' % target for target in re.findall(r'^ *- target: (\S+)$', jobs, re.M)]
     answers = world.place / 'answers.json'
-    put_text(answers, json.dumps(right_answers(draw, branches, [*checks, 'description', 'cla'])))
+    put_text(answers, json.dumps(right_answers(draw, branches, ['toolchain', 'description', 'cla'])))
     return world.run(root, 'github_settings', '--answers', str(answers))
 
 

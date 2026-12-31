@@ -12,6 +12,7 @@ measured       Writes each report of --branches and --leaks, also when the
 need_groups    A run with no case tests nothing, so it is not green.
 made_only      Removes each output that this run does not need. Else a case
                could pass with a program that it does not name.
+grouped        The groups of a run that names some, or of its share.
 built_of       Builds only what the chosen cases use. --build builds all.
 """
 import copy
@@ -29,16 +30,16 @@ from core.machine import SYSTEM
 from core.own_writes import cleared, data_written
 from core.report import Phases, die, need_nothing
 from core.settings import config_of, project_name
+from fetching.used_pins import with_pins
 from instrumenting import branch_places, changed_copies, copied_trees, resource_leaks, unreached
 from testing import affected_tests
 from testing.case_files import made_false
 from testing.case_seeds import seeds_added, seeds_told, swept
-from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_here, groups_of, left_told, need_masks,
-                           needed_only, run_of, unbuilt)
+from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_here, groups_of, groups_shared, left_told,
+                           need_masks, needed_only, run_of, unbuilt)
 from testing.failing_places import changes_calls, parts_changed, unknown_places
 from testing.other_targets import read_elsewhere
 from testing.test_lanes import TOGETHER, workers_of
-from testing.test_pins import with_pins
 from testing.test_runner import lone_told, report_possible, test
 
 
@@ -193,7 +194,7 @@ def failing_of(args, config, values, groups, both=False):
     unknown_places(uses, written['places'])
     if sweeps:
         values[LEFT] = sorted({*values.get(LEFT, []), *unbuilt(config, values, needed_only(config, values, sweeps))})
-    return mine if args.built else with_pins(config, mine, groups), outputs
+    return mine if args.built else with_pins(config, mine, [cases for _, cases in groups]), outputs
 
 
 def given(args):
@@ -203,21 +204,31 @@ def given(args):
         die('--seeds adds seeds to a run of the cases: it takes no --break, --branches, --leaks or --build')
     if args.seeds is not None and not 1 <= args.seeds <= 100000:
         die('--seeds is a count of seeds from 1 to 100000')
+    if args.share is not None and (args.group or args.part or args.k or args.branches or args.leaks):
+        die('--share runs a part of all groups, and no measure is whole then: '
+            'it takes no --group, --part, -k, --branches or --leaks')
     GIVEN.update(masks=args.masks, seeds=args.seeds)
 
 
 def options():
     return arguments(('-k', str, 'append'), ('--copies', int), ('--rounds', int), ('--workers', int),
-                            ('--masks', str), ('--seeds', int), broken='--break', toolchain='--toolchain',
-                            branches='--branches', leaks='--leaks', built='--build', unmeasured='--unmeasured')
+                     ('--masks', str), ('--seeds', int), ('--share', str), broken='--break',
+                     toolchain='--toolchain', branches='--branches', leaks='--leaks', built='--build',
+                     unmeasured='--unmeasured')
+
+
+def grouped(args):
+    config, values = prepared(args, not args.built)
+    names = args.group if args.share is None else groups_shared(config, values, args.share)
+    return groups_here(config, values, names, args.broken)
 
 
 def main():
     args = options()
     given(args)
     SYSTEM.prove_memory()
-    if args.group:
-        args.group = groups_here(*prepared(args, not args.built), args.group, args.broken)
+    if args.group or args.share is not None:
+        args.group = grouped(args)
         if not args.group:
             left_told()
             return print('none of these groups has a case for this machine, so nothing was tested')

@@ -28,7 +28,8 @@ import re
 from pathlib import Path
 
 from building.build_setup import ready
-from building.pack import bare_headers, programs_left, unproved_package
+from building.pack import bare_headers, unproved_package
+from building.package_programs import programs_left
 from building.project_parts import artifacts, views
 from building.step_inputs import output_of
 from core.arguments import arguments

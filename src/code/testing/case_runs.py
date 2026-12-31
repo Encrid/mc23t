@@ -18,6 +18,7 @@ from pathlib import Path
 
 from core import time_limits
 from core.own_writes import cleared
+from core.process_groups import need_running
 from core.processors import one_processor
 from core.variables import expand, expanded
 from testing import failing_places
@@ -25,6 +26,7 @@ from testing.case_files import made_false
 from testing.case_seeds import shares_of
 from testing.cases import part_of_group, typed_rows
 from testing.claims import ALIVE, BREAKS, CRASHES, MEANT, RAN, TRAPS, UNMET, WROTE, meant_of
+from testing.held_uses import GIVEN_USES, USES
 from testing.test_files import place_files, stamp
 from testing.test_process import ended, environment, free_port, scripted, timed_start, waited
 
@@ -52,7 +54,7 @@ def unheard(given, texts):
 
 
 def tried(config, values, outputs, where, case, broken, counted=False, failing=None, part=False, order=None):
-    use, seeds = made_false(case) if broken else case, values.get('seeds')
+    use, seeds, uses = made_false(case) if broken else case, values.get('seeds'), values[GIVEN_USES]
     values, outputs = failing if failing and failing_places.changes_calls(use) else (values, outputs)
     folder = Path(values['out']) / 'cases' / where
     cleared(folder)
@@ -65,7 +67,8 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
         mine['port'] = free_port()
     plan, places = failing_places.plan_of(use) or False, Path(folder.as_posix() + '.places')
     cleared(places)
-    counting = {'C23_WAITS': folder.as_posix() + '.waits', 'C23_PLACES': plan and places.as_posix()}
+    counting = {'C23_WAITS': folder.as_posix() + '.waits', 'C23_PLACES': plan and places.as_posix(),
+                USES: uses or False}
     counting.update({'C23_LEAKS': folder.as_posix() + '.leaks'} if counted else {})
     part = ''.join(' %s ' % name for name in use['fail_parts']) if 'fail_parts' in use else part
     mine[CRASHES], mine[BREAKS] = use.get('crash', False), use.get('breaks')
@@ -75,6 +78,7 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
     with contextlib.nullcontext() if broken is False else one_processor() as processor:
         ends = ends_read(use, config['test']['timeout'], (counting, {**counting, **parts}), mine, outputs, processor,
                        lambda: typed_rows(use, broken, order, mine) if order is not None else None)
+    need_running()
     met = failing_places.met_of(places)
     given = case.get('false', case) if broken else case
     mine[UNMET] = failing_places.missed(given, met) or unheard(given, mine[UNHEARD])

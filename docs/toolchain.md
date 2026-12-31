@@ -12,7 +12,7 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `fetch` | Gets zig and the sources, and writes the hooks of git: one checks each commit message, the other runs `check` before a push. |
 | `build` | Builds each artifact, and makes the deliverable. |
 | `pack` | Builds, makes the zip and proves that a program can use it. In the zip, `package.txt` gives the name, the target and the version. The version is `--tag`, or `none`. |
-| `join` | Makes 1 zip of the zips of all targets of a part. |
+| `join` | Makes 1 zip of the zips of all targets of a part. They must have 1 version, and that is `--tag` if you state it. |
 | `test` | Builds, and runs the cases. |
 | `check` | Runs each check, and reads the case files as `test` does. Then it names the groups to run for the change. |
 | `clean` | Removes the outputs. It keeps the sources, and the seeds that failed. |
@@ -38,8 +38,8 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `--set <name>=<value>` | Changes a variable for this run. |
 | `--sanitize` | Builds with the pinned LLVM and its sanitizers of memory and behavior. Only on Linux: `docs/languages.md`. |
 | `--llvm` | Gets LLVM too. For `fetch`. |
-| `--tests` | Also gets the driver that runs the shaders of the cases, if the project has shaders. For `fetch`. |
-| `--toolchain` | Gets each tool that the tests of my_toolchain itself need. For `fetch`. With `test`, it runs these tests. |
+| `--tests` | Also gets the driver that runs the shaders of the cases and of the package, if the project has shaders. For `fetch`. |
+| `--toolchain` | Gets each tool that the tests of my_toolchain itself need. For `fetch`. With `test`, it runs these tests. The first `fetch` on a machine also compiles the C runtime of each target, and that takes some minutes. |
 | `--commits <range>` | Checks the messages of these commits. For `check`. |
 | `--only <check>` | Runs only the named check. It can come more than 1 time. For `check`. |
 | `--leave <file>` | Leaves 1 file out of the deliverable, so a case can prove that its loss is noticed. For `build` and `pack`. |
@@ -60,6 +60,7 @@ These options are for `test`:
 | --- | --- |
 | `--group <group>` | Runs 1 group of cases. |
 | `-k <text>` | Runs the cases with this text in their name. |
+| `--share <n>/<m>` | Runs share `n` of `m`, so `m` machines can test a project together. Each group is in exactly 1 share, with its false variants. |
 | `--break` | Runs the false variants. Each one must fail. If the true variant did not pass with the same files, it runs first and must pass. |
 | `--masks <n>` | Mixes the false rows of a table in more ways. |
 | `--branches` | Fails if a branch of the code did not run, or if a case is not as written. It gives no report if the time limit ended a case. |
@@ -88,6 +89,10 @@ The reports of `--sanitize` name the file and the line of the fault. It needs no
 Only 1 run at a time uses `build`. A second one waits, and `clean` stops. A run that a case started goes on, since its parent holds the folder.
 
 A package holds no path of the machine that built it. `pack` reads each file, and stops at such a path. The zip is there only after its proof.
+
+The same files give the same entries on each machine: the names, their order, the times, the rights and the bytes. The packed bytes can differ, since a Python can have another zlib. The comment of the zip is the sum of its bytes, so `join` refuses a zip that changed on its way.
+
+Only a program that starts by itself has the right to run. A file of `beside` has none, also if it is a script. `pack` and `join` refuse `--debug` and `--sanitize`.
 
 ## The build
 
@@ -182,9 +187,9 @@ The store is 1 folder that all projects of the machine share. It is `.my_toolcha
 | --- | --- |
 | `commits/<commit>` | The tools of 1 commit. The hash of the commit proves each file, and no run changes one. |
 | `archives` | What `fetch` downloads. |
-| `zig`, `dotnet`, `slangc`, `llvm` | The compilers, 1 folder for each version and machine. |
+| `zig`, `dotnet`, `slangc`, `llvm` | The compilers, 1 folder for each version and machine. `zig` also holds the names and macros of its headers, which `fetch` writes. |
 | `lavapipe` | The driver that runs a shader, with its licenses. |
-| `zig-cache` | What zig builds for all projects. |
+| `zig-cache` | What zig builds for all projects, for example the C runtime of a target. |
 | `python` | The compiled form of the tools. |
 | `csharp_program` | The program of the tools that reads C#. |
 
@@ -221,6 +226,8 @@ The rules of a branch ask for the check `ci / check (<branch>)`. If a pull reque
 It runs the groups of the changed files only, and stops at a file of the code that has no group.
 
 my_toolchain runs its own tests too: `python project.py test --toolchain`, and into `main` also `python project.py test --toolchain --break --masks all`. On Linux these tests need bubblewrap (`bwrap`). It lets a planted fault write only into the folder of its test.
+
+In CI, `toolchain.yml` runs them in shares, 1 job for each target and share. The matrix states the shares, and no other place does. The last job, `toolchain`, is good only if each other job ended with success. A ruleset asks for this job, so a change of the matrix needs no change of the ruleset.
 
 A machine cannot run the tests of another target. It can build them: `fetch --target <target>`, then `test --build --branches --leaks --target <target>`.
 

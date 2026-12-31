@@ -33,7 +33,7 @@ def kept_places(config, args, build):
 def removed(folder, kept):
     left = [folder]
     while left:
-        for path in sorted(left.pop().iterdir()):
+        for path in sorted(left.pop().iterdir(), key=Path.as_posix):
             if path in kept:
                 continue
             if any(path in keep.parents for keep in kept) and not is_link(path):

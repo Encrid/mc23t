@@ -6,7 +6,8 @@
 files       A pattern means the same here and in fits, on each system: * stays
             in 1 folder, and **/ is any number of folders. A pattern with ** at
             its end names all files below. A capital letter counts. Python 3.11
-            cannot ask for that on Windows.
+            cannot ask for that on Windows. The order is that of the text: the
+            paths of Windows sort a capital letter as a small one.
 fits        The same question for a path that needs no file.
 own_places  Stops if a pattern names no file of the tools. Else a tool whose
             files moved would read nothing and pass.
@@ -16,33 +17,24 @@ write_whole A file that a later run reads. A run that stops in the middle
             write the same file at the same time, also with no lock.
 read_whole  Reads a file that another run can replace at that moment.
 only_newest Other runs can remove the same files.
-own_word    A word that no other run has. The number of a process is no such
-            word: in 2 containers with 1 store, 2 processes can have the same.
 own_name    A name beside a path for the work of 1 run, until the path gets it.
-            A run that stopped leaves its file or folder there. Nobody has that
-            name again, so this function removes what is OLD.
-OLD         The seconds after which no run still works on such a file.
 toml_of     A table and its text. A file that is no TOML stops the tool with
             its name.
 document    The page of a public header. Any other source file has a header.
 """
 import contextlib
 import functools
-import glob
 import hashlib
-import os
 import re
 import sys
-import time
 import tomllib
 from pathlib import Path
 
 from core.folders import HERE
-from core.own_writes import cleared, put_whole, text_written, when_free
+from core.own_writes import cleared, old_parts, part_beside, put_whole, text_written, when_free
 from core.report import die
 
 LICENSE = 'license'
-OLD = 86400
 PIECES, FORMS = re.compile(r'(\*\*/|\*|\?|\[[^]]+\])'), {'**/': '(?:[^/]+/)*', '*': '[^/]*', '?': '[^/]'}
 CASED = {'case_sensitive': True} if sys.version_info >= (3, 12) else {}
 
@@ -60,8 +52,8 @@ def fits(path, pattern):
 
 
 def files(root, patterns):
-    found = [p.relative_to(root).as_posix() for pattern in patterns
-             for p in sorted(root.glob(pattern + '/*' if pattern.endswith('**') else pattern, **CASED)) if p.is_file()]
+    found = [p.relative_to(root).as_posix() for pattern in patterns for p in sorted(
+        root.glob(pattern + '/*' if pattern.endswith('**') else pattern, **CASED), key=Path.as_posix) if p.is_file()]
     return list(dict.fromkeys(found))
 
 
@@ -91,16 +83,11 @@ def write_whole(path, text):
         cleared(part)
 
 
-def own_word():
-    return os.urandom(8).hex()
-
-
 def own_name(path):
-    for left in path.parent.glob(glob.escape(path.name) + '.*.part'):
+    for left in old_parts(path):
         with contextlib.suppress(OSError):
-            if time.time() - left.stat().st_mtime > OLD:
-                cleared(left)
-    return path.with_name('%s.%s.part' % (path.name, own_word()))
+            cleared(left)
+    return part_beside(path)
 
 
 def only_newest(paths, most):

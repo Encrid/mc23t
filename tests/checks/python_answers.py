@@ -196,7 +196,7 @@ def gives_value(function):
 def givers(methods):
     home = Path(sysconfig.get_path('stdlib'))
     begins = re.compile('^ +(?:async )?def (?:%s)[(]' % '|'.join(methods), re.M)
-    for path in sorted(home.rglob('*.py')):
+    for path in sorted(home.rglob('*.py'), key=Path.as_posix):
         parts = path.relative_to(home).with_suffix('').parts
         others = {'site-packages', 'test', 'idlelib'} & {*parts}
         text = '' if others else path.read_text(encoding='utf-8', errors='replace')

@@ -77,7 +77,7 @@ TABLES = {
     'step': {'run': LINES, 'cwd': TEXT, 'section': TEXT, 'text': WORDS, 'contains': TEXT, 'copy': TEXTS,
              'rename': TEXTS},
     'form of a kind': {'!output': TEXT, 'each': 'step', 'steps': ('list', 'step'), 'flags': LINES, 'probed': LINES,
-                       'tested': LINES, 'always': YES},
+                       'tested': LINES, 'always': YES, 'starts': ('list', LINES)},
     'source': {'!name': TEXT, '!url': TEXT, '!sha256': TEXT, '!into': TEXT, '!license': {str: TEXT, list: TEXTS},
                'top': TEXT, 'patches': TEXTS},
     'start of a program': {'!run': TEXTS, '!claims': 'claim of a program'},

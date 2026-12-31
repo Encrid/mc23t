@@ -70,7 +70,7 @@ def given_away(path, tree):
 def main():
     sys.path.insert(0, str(TOOLS))
     core_report = importlib.import_module('core.report')
-    faults, paths = [], [path.relative_to(TOOLS).as_posix() for path in sorted(TOOLS.rglob('*.py'))]
+    faults, paths = [], [path.relative_to(TOOLS).as_posix() for path in sorted(TOOLS.rglob('*.py'), key=Path.as_posix)]
     for path in paths:
         if path == DOOR or SYSTEMS in path:
             continue

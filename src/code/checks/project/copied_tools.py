@@ -34,7 +34,7 @@ OURS = re.compile(r'.+\.(?:toml|def|globalconfig)')
 
 
 def ours():
-    paths = [path for path in sorted(SOURCE.rglob('*')) if path.is_file() and path.stat().st_size
+    paths = [path for path in sorted(SOURCE.rglob('*'), key=Path.as_posix) if path.is_file() and path.stat().st_size
              and (language_named(path.name) or OURS.fullmatch(path.name))]
     return {path.relative_to(HERE).as_posix(): path.read_bytes().replace(b'\r\n', b'\n') for path in paths}
 

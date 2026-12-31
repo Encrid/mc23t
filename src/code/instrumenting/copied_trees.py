@@ -30,7 +30,7 @@ def settled(values, run):
     fresh, where = new_tree(values, run), tree(values, run)
     kept = {path.relative_to(fresh).as_posix() for path in fresh.rglob('*') if path.is_file()}
     folders = {path.relative_to(fresh).as_posix() for path in fresh.rglob('*') if path.is_dir()}
-    for path in sorted(where.rglob('*'), reverse=True) if where.is_dir() else []:
+    for path in sorted(where.rglob('*'), reverse=True, key=Path.as_posix) if where.is_dir() else []:
         name = path.relative_to(where).as_posix()
         if path.is_file() and name not in kept:
             cleared(path)

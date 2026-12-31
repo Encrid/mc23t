@@ -65,7 +65,7 @@ USED = 'build/trees/'
 
 
 def state(root):
-    found = {path.relative_to(root).as_posix(): path.stat() for path in sorted(root.rglob('*')) if path.is_file()}
+    found = {path.relative_to(root).as_posix(): path.stat() for path in root.rglob('*') if path.is_file()}
     return {name: (0 if name.startswith(USED) else one.st_mtime_ns, one.st_size) for name, one in found.items()}
 
 

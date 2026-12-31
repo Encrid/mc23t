@@ -21,8 +21,16 @@ ready_cases     Leaves out a case for another system, or one that needs what
 groups_here     A gate names the same groups on each machine. A group with no
                 case for this one is told, and is no fault. A name that no
                 file of cases has is one.
+groups_shared   Each run of a share makes the same list of all groups, also of
+                those that this machine leaves out. A group stays whole, since
+                a false variant needs the true one of the same folder. The
+                groups with the most cases and faults come first, so 2 of them
+                are not in 1 share. No time of an old run counts: 2 machines
+                can have different ones, and a group would then be lost.
 left_told       The last lines of a run name each case that did not run. At the
                 start nobody would read them, and such a case proves nothing.
+                Only the look for this machine names them. A look with `reads`
+                is for another target.
 """
 import re
 from pathlib import Path
@@ -31,7 +39,8 @@ from building.project_parts import artifacts, is_kind
 from building.step_inputs import output_of
 from core.report import die
 from core.settings import in_part, part_of, tools_table
-from core.variables import expand
+from core.shares import share_of
+from core.variables import expand, strings
 from fetching.pins import pin_found
 from testing.case_files import made_false, read_cases
 from testing.case_seeds import NARROWED
@@ -78,15 +87,15 @@ def stated_masks():
     return int(masks) if isinstance(masks, str) and masks.isdigit() else masks
 
 
-def ready_cases(config, values, group, cases):
+def ready_cases(config, values, group, cases, told):
     here = {values.get('system'), values.get('target')}
     mine = [case for case in cases if 'systems' not in case or here & set(case['systems'])]
     if len(mine) < len(cases):
-        LEFT_OUT[group, 0] = '%s: %d cases for another system: %s' % (
+        told[group, 0] = '%s: %d cases for another system: %s' % (
             group, len(cases) - len(mine), ', '.join(case['name'] for case in cases if case not in mine))
     ready = [case for case in mine if all(had(config, values, need) for need in case.get('needs', []))]
     if len(ready) < len(mine):
-        LEFT_OUT[group, 1] = '%s: %d cases need what this machine lacks: %s' % (
+        told[group, 1] = '%s: %d cases need what this machine lacks: %s' % (
             group, len(mine) - len(ready), ', '.join(
                 '%s (%s)' % (case['name'], ' '.join(case['needs'])) for case in mine if case not in ready))
     return ready
@@ -98,7 +107,8 @@ def left_told():
 
 
 def groups_of(config, values, broken=False, reads=False):
-    found = [(group, ready_cases(config, values, group, [case for case in cases if 'reads' in case or not reads]))
+    told = {} if reads else LEFT_OUT
+    found = [(group, ready_cases(config, values, group, [case for case in cases if 'reads' in case or not reads], told))
              for group, cases in read_cases(config, values, config['test'].get('cases', 'tests/cases'), broken)]
     return [(group, cases) for group, cases in found if cases]
 
@@ -110,6 +120,13 @@ def groups_here(config, values, names, broken):
         if name not in known:
             die('no case group %s' % name)
     return [name for name in names if name in here]
+
+
+def groups_shared(config, values, share):
+    every = read_cases(config, values, config['test'].get('cases', 'tests/cases'), True)
+    order = [group for group, _ in sorted(every, key=lambda one: (-len(one[1]), one[0]))]
+    return share_of(order, share) or die(
+        '--share %s has no case: 1/4 is the first share of 4, and there are %d groups' % (share, len(order)))
 
 
 def had(config, values, need):
@@ -150,15 +167,6 @@ def chosen_groups(config, groups, args):
             die('no case group %s' % missing[0])
         groups = [(group, cases) for group, cases in groups if group in args.group]
     return chosen(groups, args.k) if args.k else groups
-
-
-def strings(whole):
-    left, found = [whole], []
-    while left:
-        item = left.pop()
-        found += [item] if isinstance(item, str) else []
-        left += reversed(item.values() if isinstance(item, dict) else item if isinstance(item, list) else ())
-    return found
 
 
 def stem(text):

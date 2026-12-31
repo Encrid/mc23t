@@ -19,6 +19,8 @@ held        The bytes of a file in a commit, or None if the commit lacks it.
 changed_files
             The files that differ between a commit and the folder, also the new
             ones that git does not hold yet. With `to`, those of 2 commits.
+            A file that moved has 2 names, and a user of the old one can stay.
+            By itself, git gives only the new one.
 """
 import re
 import shutil
@@ -73,7 +75,6 @@ def held(root, commit, path):
 
 
 def changed_files(root, since, to=None):
-    if to:
-        return paths_in(answer(root, 'diff', '--name-only', '-z', '%s...%s' % (since, to)))
-    return [*paths_in(answer(root, 'diff', '--name-only', '-z', since)),
-            *paths_in(answer(root, 'ls-files', '-z', '-o', '--exclude-standard'))]
+    span = '%s...%s' % (since, to) if to else since
+    new = answer(root, 'ls-files', '-z', '-o', '--exclude-standard') if not to else b''
+    return [*paths_in(answer(root, 'diff', '--name-only', '--no-renames', '-z', span)), *paths_in(new)]

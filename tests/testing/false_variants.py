@@ -15,7 +15,7 @@ placed   The case places a file that is in no folder of the tests. A new text
          of it makes the true variant red.
 CASES    So many cases for each way, so each seed has each of them.
 """
-from projects.claims import claim
+from projects.claims import claim, need_refusal
 from projects.drawn_cases import SPEAKER, WORDS
 from projects.languages import LANGUAGES
 from projects.small_projects import HERE, draw_project
@@ -110,8 +110,10 @@ def placed(draw, world, project, speaker):
         root = world.folder('placed', project.changed(more=(
             (SPEAKER, speaker), (path, text), ('tests/cases/placed.toml', toml_text({'case': [case]})))))
         said = world.run(root, 'test', '--group', 'placed', '--break')
-        claim(said.status == (text != word), '%s: %s holds %s: %d: %s' % (PLACED, path, text, said.status,
-            said.text[-1500:]))
+        if text == word:
+            claim(said.status == 0, '%s: %s holds %s: %d: %s' % (PLACED, path, text, said.status, said.text[-1500:]))
+        else:
+            need_refusal(said, PLACED, name, 'proves no claim, since the true variant fails too: ')
 
 
 def holds(draw, world):

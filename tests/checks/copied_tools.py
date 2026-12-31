@@ -14,6 +14,8 @@ SETTINGS A file with settings has no lines of code, so only its name can tell
          it. A copy of it keeps its name here.
 OWN      Files of the project that are like many others. They are no copy.
 """
+from pathlib import Path
+
 from projects.claims import claim
 from projects.small_projects import draw_project
 
@@ -41,7 +43,7 @@ OWN = {
 
 def candidates(world):
     code = world.tools.home / 'src' / 'code'
-    texts = {path.name: path.read_text(encoding='utf-8') for path in sorted(code.rglob('*'))
+    texts = {path.name: path.read_text(encoding='utf-8') for path in sorted(code.rglob('*'), key=Path.as_posix)
              if path.suffix in CODE + SETTINGS and '__pycache__' not in path.parts}
     return {name: text for name, text in texts.items() if len(text.splitlines()) > 3 * KEPT}
 

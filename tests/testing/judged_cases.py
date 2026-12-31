@@ -11,10 +11,16 @@ result, and `test` must give the same one for each case and each row.
 SHAPES   A fault is noticed only in a case where nothing else is wrong. So each seed
          has 1 case of each shape, and a table with 1 row that ends the program.
 counted  The run that counts the branches judges the cases too, and ends with the
-         same red ones.
+         same red ones. It needs code of a build, so the project has a
+         language with a compiler.
 stay     A red case keeps its files, and also those of its last red run.
 others   Cases of another system or target, and 1 that needs what the store of
          this rule lacks. They must not run, and the last lines name each one.
+reading  This case runs here, and it reads a file of each target of this system.
+         For a target of the other system it does not run, and the last lines
+         are about this machine only. No other case changes the file that it
+         reads. It has a stream of its own, so its name also has an end of its
+         own. Else a drawn case can have the same name.
 drawn_ones
          A fault breaks 1 claim, so its run has only the cases of that shape.
 LIMIT    The seconds of a case in the run of a fault. A fault that makes a program
@@ -24,6 +30,7 @@ repeated A case that is right only 1 time in a folder. So 1 of its copies is rig
 held     Windows cannot put a file in the place of one that a program holds. The
          run must then stop and name the file. Linux can.
 """
+import platform
 import re
 import sys
 import tomllib
@@ -38,6 +45,7 @@ from projects.small_projects import HERE, draw_project, files_of
 from projects.toml_text import toml_text
 
 RIGHT, PORTS = '%s has its right result', 'each run of a case has a port of its own'
+READ = 'a case that reads the files of each target runs for each one'
 OTHERS, HELD = 'the last lines name each case that does not run here', 'a run names the file that a program holds'
 SLOWEST = 'a run names its 10 slowest cases in their order'
 COUNTS, ROUNDS = 'a red case tells how many of its copies are bad', 'a run of rounds ends at its first red round'
@@ -104,17 +112,24 @@ FAULTS = {
     'a step sends no signal': ('testing/test_process.py',
                                "process_signals.CALLS.send_signal(running['proc'], step['signal'])", 'pass',
                                RIGHT % 'a step that sends a signal'),
-    'nobody names a case that lacks something': ('testing/cases.py', 'LEFT_OUT[group, 1] = ', 'lost = ', OTHERS),
+    'nobody names a case that lacks something': ('testing/cases.py', 'told[group, 1] = ', 'lost = ', OTHERS),
+    'the look for another target names its cases': (
+        'testing/cases.py', 'told = {} if reads else LEFT_OUT', 'told = LEFT_OUT', OTHERS),
+    'a case with reads needs a helper': (
+        'testing/case_files.py', "for start in [one['run'][0] for one in (use, use.get('helper')) if one]:",
+        "for start in [use['run'][0], use['helper']['run'][0]]:", READ),
     'the run that counts the branches hides the red cases': (
         'testing/test.py', 'reports += [left_told, lambda: differed(wrong, False)]', 'reports += [left_told]',
         'the run of the branches ends with the red cases')}
-FAULTS |= {
+FAULTS_OF = {'Windows': {
     'a held file stops the tool with its own error': (
-        'testing/test_process.py', 'except PermissionError:', 'except KeyError:', HELD)} if WINDOWS else {}
+        'testing/test_process.py', 'except PermissionError:', 'except KeyError:', HELD)}}
 TABLES, COPIES, LIMIT = 5, 2, 10
 STORES = {'no_llvm': ('archives', 'llvm')}
 SETTINGS, ARTIFACTS = '.toolchain/project.toml', '.toolchain/config/artifacts.toml'
-PLACING = '\n[[artifact]]\nname = "%s"\nkind = "file"\nsources = ["%s"]\n' % (PLACED, WORDS)
+READABLE = 'read.txt'
+PLACING = ''.join('\n[[artifact]]\nname = "%s"\nkind = "file"\nsources = ["%s"]\n' % (name, WORDS)
+                  for name in (PLACED, READABLE))
 SYSTEMS = [['windows', 'x86_64-windows-gnu', 'aarch64-windows-gnu'], ['posix', 'x86_64-linux-gnu', 'aarch64-linux-gnu']]
 
 
@@ -140,7 +155,7 @@ STATED = HANGS, IGNORES, CUTS, PAUSES, MUTES, LONG, RAW, HELPS, WAITS, SILENT = 
 CLAIMS = (*(RIGHT % name for name in STATED), *(RIGHT % shape.name for shape in (ENDED, *SHAPES)),
           RIGHT % 'a drawn table', RIGHT % 'a drawn case', 'a run with a red case ends with 1',
           'the run of the branches ends with the red cases', 'a red case keeps its files',
-          PORTS, OTHERS, HELD, SLOWEST, COUNTS, ROUNDS, THEIRS, NO_GROUP)
+          PORTS, OTHERS, READ, HELD, SLOWEST, COUNTS, ROUNDS, THEIRS, NO_GROUP)
 
 
 def stated_cases(draw):
@@ -183,6 +198,19 @@ def here_or_else(draw, every):
         case['systems'] = systems
     others.append(dict(drawn_case(draw, line_said)[0], needs=[draw.pick(('llvm', 'sanitize'))]))
     return others
+
+
+def reading(draw):
+    name = draw.word() + '_read'
+    return {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'show={out}/' + READABLE], 'reads': 'each target',
+            'claims': {'line': ['shown the words']}, 'process': 'command', 'systems': (SYSTEMS if WINDOWS else SYSTEMS[
+                ::-1])[0][:1], 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
+
+
+def read_by_each(case, said):
+    wanted = {'%s%s: as written' % (case['name'], end) for end in (
+        '', ', for %s' % (SYSTEMS if WINDOWS else SYSTEMS[::-1])[0][1 + (platform.machine() in ('AMD64', 'x86_64'))])}
+    claim(wanted <= {*said.lines()}, '%s: not %s: %s' % (READ, sorted(wanted - {*said.lines()}), said.text[-2000:]))
 
 
 def ports(root, count):
@@ -251,9 +279,10 @@ def named_ones(others, said):
             for name in line.rpartition(': ')[2].split(', ')}
     claim(told == names and not names & {line.partition(': ')[0] for line in said.lines()},
           '%s: not %s, and it names %s: %s' % (OTHERS, sorted(names), sorted(told), said.text[-2000:]))
-    took = [float(line.split()[0]) for line in said.text.partition(' slowest cases:\n')[2].split('\n')
-            if re.match(r'  \d', line)]
-    claim(took == sorted(took, reverse=True) and 0 < len(took) <= 10, '%s: %s' % (SLOWEST, took))
+    for block in said.text.split(' slowest cases:\n')[1:]:
+        lines = block.partition('the run of the cases took')[0].split('\n')
+        took = [float(line.split()[0]) for line in lines if re.match(r'  \d', line)]
+        claim(took == sorted(took, reverse=True) and 0 < len(took) <= 10, '%s: %s' % (SLOWEST, took))
 
 
 def judged(root, said, wanted, shapes):
@@ -268,13 +297,17 @@ def judged(root, said, wanted, shapes):
 
 def holds(draw, world):
     world.tools = world.tools.with_store('no_llvm')
-    project, wanted, text = draw_project(draw.inner('project'), languages=draw.some(LANGUAGES, 1)[:1]), {}, ''
+    built = [name for name, one in LANGUAGES.items() if one.built]
+    project, wanted, text = draw_project(draw.inner('project'), languages=draw.some(built, 1)[:1]), {}, ''
     every = drawn_ones(draw, world.aimed)
     shapes, others = {name: shape for shape, _, results in every for name in results}, here_or_else(draw, every)
     for _, case, results in every:
         wanted.update(results)
         text += toml_text({'case': [case]}) + '\n'
-    text += toml_text({'case': others})
+    text += toml_text({'case': others}) + '\n'
+    whole = reading(draw.inner('reading'))
+    if world.aimed in ('', OTHERS, READ):
+        text += toml_text({'case': [whole]})
     speaker = (HERE / 'tests' / 'projects' / 'speaker.py').read_text(encoding='utf-8')
     settings = files_of(project)[SETTINGS].replace('timeout = 60', 'timeout = %d' % (LIMIT if world.aimed else 60))
     root = world.folder('project', project.changed(more=(
@@ -283,6 +316,8 @@ def holds(draw, world):
     keeps, branches = list(AIMED)[:2]
     if world.aimed not in (HELD, COUNTS, ROUNDS, THEIRS, NO_GROUP, branches):
         said = world.run(root, 'test', '--group', 'drawn')
+        if world.aimed in ('', OTHERS, READ):
+            read_by_each(whole, said)
         if world.aimed in ('', PORTS):
             ports(root, sum('bind={port}' in case.get('run', ()) for _, case, _ in every))
         judged(root, said, wanted, shapes)

@@ -15,12 +15,6 @@ packed              The zip gets its name only after the proof. A package of
 proof_named         A package with no proof could lack a file, and nobody would
                     see it here. For headers and archives, the proof is a
                     program that uses them.
-programs_left       Each program of the package has a command in `run`, so 1
-                    good program is no proof for the others.
-programs_started    A command starts its program from the package, and claims
-                    how it ends, as a case does. Each of PLACES is the folder
-                    of the package there, so no file of the project can stand
-                    for one that the package lacks.
 shipped_archives    The archives that the proof links.
 prove               The zip goes into a folder that is empty before. The
                     commands run there, if this machine can run the target.
@@ -35,30 +29,43 @@ composed            Copies them and the licenses into dist. It stops with
 NOTE                The package says its name, its target and its version. The
                     version is the tag of the release. With no tag it is none,
                     so nobody takes such a package for a release.
-NO_DATE             The same files give the same zip at any time.
-join                Puts the zips of the targets of a part into 1 zip.
+packed_member       The same files give the same entries at any time and on
+                    each machine. So nothing in an entry comes from the disk
+                    or from this system. The packed bytes depend on the zlib
+                    of the Python.
+UNIX                The system that a zip names for the rights of its files.
+summed              The comment has a sum of all bytes before it. A zip has a
+                    sum for each file, but none for the rights and for its own
+                    rows. LENGTH says how long the comment is, in
+                    the last 2 bytes that a zip has without one.
+zip_read            The zips come from other machines. One that is not as pack
+                    wrote it stops the tool with its name.
+join                Puts the zips of the targets of a part into 1 zip. They
+                    have 1 version, and a tag of the command must be the same.
 """
+import contextlib
+import io
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
 
 from building.build_graph import graphed
 from building.code_of_others import licenses, unlisted
+from building.package_programs import (programs_left, programs_started, proof_started, runs_alone, starts_of)
 from building.project_parts import artifacts, formed, is_kind, part_table
 from building.step_inputs import copy_file, planned
-from core.files import LICENSE, files, own_name
+from core.files import LICENSE, files, own_name, sha256
 from core.folders import store_folder
 from core.machine import SYSTEM
-from core.own_writes import cleared, need_own, put_whole, zip_extracted, zip_opened
+from core.own_writes import cleared, data_written, need_own, put_whole, zip_extracted, zip_opened
 from core.report import die
 from core.settings import config_of, project_name
-from core.stated_claims import claims_checked, untrue
-from core.tool_commands import ended_with, run, status
+from core.stated_claims import claims_checked
 from core.variables import expand, expanded, located, target_of, this_target, variables
 
-UNPACKED, NOT_HERE = '<package>', 'did not start here, and a machine of %s has to start it'
-PLACES = 'package', 'root', 'build', 'out', 'dist'
-NOTE, NO_DATE = 'package.txt', (1980, 1, 1, 0, 0, 0)
+NOT_HERE = 'did not start here, and a machine of %s has to start it'
+NOTE, NO_DATE, UNIX = 'package.txt', (1980, 1, 1, 0, 0, 0), 3
+SUM, LENGTH = 64, b'\x40\0'
 
 
 def machine_paths(values):
@@ -97,17 +104,26 @@ def packed(config, values, kit, tag):
     print('\n'.join([*kit, NOTE]))
 
 
+def packed_member(name, runs):
+    member = zipfile.ZipInfo(name, NO_DATE)
+    member.create_system, member.external_attr = UNIX, (0o100755 if runs else 0o100644) << 16
+    member.compress_type = zipfile.ZIP_DEFLATED
+    return member
+
+
+def summed(part):
+    data = part.read_bytes()[:-len(LENGTH)]
+    data_written(part, data + LENGTH + sha256(data).encode())
+
+
 def zip_written(config, values, kit, tag, part):
-    dist = Path(values['dist'])
+    dist, alone = Path(values['dist']), runs_alone(config, values)
     with zip_opened(part) as packing:
         for name in kit:
-            member = zipfile.ZipInfo(name, NO_DATE)
-            member.external_attr = (dist / name).stat().st_mode << 16
-            packing.writestr(member, (dist / name).read_bytes(), zipfile.ZIP_DEFLATED)
-        note = zipfile.ZipInfo(NOTE, NO_DATE)
-        note.external_attr = 0o100644 << 16
-        packing.writestr(note, 'package %s\ntarget %s\nversion %s\n' % (
-            project_name(config), values['target'], tag or 'none'), zipfile.ZIP_DEFLATED)
+            packing.writestr(packed_member(name, name in alone), (dist / name).read_bytes())
+        packing.writestr(packed_member(NOTE, False), 'package %s\ntarget %s\nversion %s\n' % (
+            project_name(config), values['target'], tag or 'none'))
+    summed(part)
 
 
 def shipped_archives(config, values):
@@ -139,29 +155,6 @@ def proof_named(config):
         die(lost)
 
 
-def starts_of(config):
-    return config.get('package', {}).get('run', [])
-
-
-def programs_left(config, values):
-    words = [word for one in starts_of(config) for word in expanded(one['run'], dict(values, package=UNPACKED))]
-    names = [Path(planned(config, values, one)[1]['output']).name for one in artifacts(config)
-             if is_kind(one, 'program') and not one.get('test')]
-    return ['[package] run does not start %s, and each program of the package needs a command' % name
-            for name in names if '%s/%s' % (UNPACKED, name) not in words]
-
-
-def programs_started(config, values, clean):
-    mine = {**values, **dict.fromkeys(PLACES, clean.as_posix())}
-    for one in starts_of(config):
-        words = expanded(one['run'], mine)
-        code, said = ended_with(words, clean, most=config['test'].get('timeout'))
-        wrong = untrue(one['claims'], code, said, mine)
-        if wrong:
-            die('%s\n  ended with %s, and these claims are false: %s\n%s' % (
-                ' '.join(words), status(code), ', '.join(wrong), said))
-
-
 def prove(config, values, part):
     clean = Path(values['out']) / 'proof'
     cleared(clean)
@@ -187,7 +180,7 @@ def linked_proof(config, values, clean, here):
     whole = dict(artifact, kind=formed(config['kinds'], artifact))
     [(_, built)] = graphed(config, dict(values, out=(clean / 'host').as_posix()), [whole])
     if here:
-        run([built[0].as_posix()], clean.as_posix())
+        proof_started(config, built[0], clean)
 
 
 def bare_headers(config, values):
@@ -235,21 +228,55 @@ def composed(config, view, values, leave):
     return list(kit)
 
 
+@contextlib.contextmanager
+def zip_read(zipped):
+    data = zipped.read_bytes()
+    if data[-SUM - len(LENGTH):] != LENGTH + sha256(data[:-SUM - len(LENGTH)]).encode():
+        die('%s is no whole zip: it has other bytes than pack gave it' % zipped.as_posix())
+    with zipfile.ZipFile(io.BytesIO(data)) as packing:
+        yield packing
+
+
+def version_of(zipped):
+    with zip_read(zipped) as packing:
+        said = packing.read(NOTE).decode('utf-8') if NOTE in packing.namelist() else ''
+    return said.partition('\nversion ')[2].strip() or die('%s does not say its version in %s' % (
+        zipped.as_posix(), NOTE))
+
+
+def need_version(zips, tag):
+    said = {each: version_of(zipped) for each, zipped in zips.items()}
+    if set(said.values()) != {tag or next(iter(said.values()))}:
+        die('the packages must have 1 version%s: %s' % (' and it is %s' % tag if tag else '', ', '.join(
+            '%s has %s' % pair for pair in said.items())))
+
+
+def joined_whole(zips, archive):
+    part = own_name(archive)
+    try:
+        with zip_opened(part) as joining:
+            for each, zipped in zips.items():
+                with zip_read(zipped) as packing:
+                    for member in packing.infolist():
+                        copy = packed_member('%s/%s' % (each, member.filename), False)
+                        copy.external_attr = member.external_attr
+                        joining.writestr(copy, packing.read(member))
+        put_whole(part, archive)
+    finally:
+        cleared(part)
+
+
 def join(args):
     config = config_of(args.root)
     builder = Path(variables(config, args, target_of(config, args), '')['build'])
     for part in args.part or []:
         name = part_table(config, part)['name']
         zips = {each: builder / ('%s-%s.zip' % (name, each)) for each in config['targets']}
+        archive = builder / (name + '.zip')
+        cleared(archive)
         missing = [each for each, zipped in zips.items() if not zipped.is_file()]
         if missing:
             die('%s is not there: pack %s for %s first' % (zips[missing[0]].as_posix(), part, missing[0]))
-        archive = builder / (name + '.zip')
-        with zip_opened(archive) as joining:
-            for each, zipped in zips.items():
-                with zipfile.ZipFile(zipped) as packing:
-                    for member in packing.infolist():
-                        copy = zipfile.ZipInfo('%s/%s' % (each, member.filename), NO_DATE)
-                        copy.external_attr = member.external_attr
-                        joining.writestr(copy, packing.read(member), zipfile.ZIP_DEFLATED)
+        need_version(zips, args.tag)
+        joined_whole(zips, archive)
         print(archive.as_posix())

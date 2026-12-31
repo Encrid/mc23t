@@ -28,6 +28,15 @@ KINDS    A program holds the output of the case, or lets it go, or also leaves
          the group of the case. Its first program starts the next one that way, so
          it always has 2. The ends with a short limit start only 3 programs.
 DEEP     The ends whose programs start more programs.
+after    The 1 worker of `stop` has a second case. The stop ends the program of the
+         first one, and that says nothing about the case. So it is not red, and
+         the second one never starts.
+SLOW     The last step of the tool takes 2 seconds, as on a machine with much
+         work. So a case that goes on after the stop has the time to do so.
+MARKS    A person stops the run with SIGINT, so the main thread gives the mark
+         for the end. This program sends SIGTERM to itself at that moment:
+         inside the lock if the mark has one, and else at its end. Only Linux
+         has such a signal.
 over     At its end the rule writes a file for all programs, so those of a fault
          end too. Else the case of this rule would leave programs. The file is
          outside of the folder of the seed, since the next seed removes that
@@ -53,8 +62,10 @@ LEFT, LATE, SOON, ALONE = 'a program of the case still runs', 'the tool does not
 DEEP = 'good', 'soon', 'stop', 'fail'
 LIMITS, COPIES = {'good': 8, 'hang': 12, 'helper': 12}, 2
 STARTED, STATUS = 'the case starts each program', 'the end %s has a wrong status'
-CLAIMS = UNNAMED, LEFT, LATE, STARTED, *(STATUS % end for ends in ENDS for end in ends)
-AIMED = {UNNAMED: 0, STATUS % 'soon': 1, LEFT: 2, LATE: 3}
+UNJUDGED = 'a stop judges no case and starts no other one'
+TWICE = 'a stop ends a run that ends already'
+CLAIMS = UNNAMED, LEFT, LATE, STARTED, UNJUDGED, TWICE, *(STATUS % end for ends in ENDS for end in ends)
+AIMED = {UNNAMED: 0, STATUS % 'soon': 1, LEFT: 2, UNJUDGED: 2, LATE: 3}
 FAULTS = {
     'a program that holds the output keeps the run': (
         'testing/test_process.py', "set_result(running['proc'].wait())",
@@ -74,6 +85,47 @@ FAULTS = {
         'core/systems/windows.py', 'Limits(flags=KILL_ON_CLOSE)', 'Limits(flags=0)', LEFT) if WINDOWS else (
         'core/systems/posix.py', 'if signal.signal(number, stopped) not in', 'if signal.getsignal(number) not in',
         LEFT)}
+FAULTS_OF = {'Linux': {
+    'the mark for the end has a lock': (
+        'core/process_groups.py', 'threading.Lock(), Mark(), []', 'threading.Lock(), threading.Event(), []', TWICE),
+    'a case that a stop ended is judged': ('testing/case_runs.py', '    need_running()\n    met', '    met', UNJUDGED),
+    'a case starts after a stop': (
+        'core/systems/posix.py', "            need_nothing(over(), 'the mark for the end of the run')\n", '',
+        UNJUDGED)}}
+SLOW = '''import os, runpy, sys, time
+ends, sys.argv = os._exit, sys.argv[1:]
+
+
+def later(code):
+    time.sleep(2)
+    ends(code)
+
+
+os._exit = later
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
+runpy.run_path(sys.argv[0], run_name='__main__')
+'''
+MARKS = '''import os, runpy, signal, sys, threading
+
+
+def seen(frame, event, _):
+    before = frame.f_back
+    names = event, frame.f_code.co_name, before and before.f_code.co_name
+    if names[:2] == ('call', 'group_results'):
+        threading.Timer(1, os.kill, (os.getpid(), signal.SIGINT)).start()
+    if names == ('return', 'set', 'end_all') or names == ('call', 'notify_all', 'set') and (
+            before.f_back.f_code.co_name == 'end_all'):
+        sys.setprofile(None)
+        os.kill(os.getpid(), signal.SIGTERM)
+
+
+sys.argv = sys.argv[1:]
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
+signal.signal(signal.SIGINT, signal.default_int_handler)
+sys.setprofile(seen)
+runpy.run_path(sys.argv[0], run_name='__main__')
+'''
+AFTER = "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text('')"
 BEAT = '''import subprocess, sys, time
 from pathlib import Path
 place, kind, depth = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
@@ -123,11 +175,12 @@ def project_of(draw, end, folder, over, rows):
             'false': {'run': ['{python}', '-c', 'raise SystemExit(5)'], 'breaks': 'status'}}
     case.update({'run': ['{python}', '-c', 'print()'], 'helper': {'run': run, 'wait': 'ready'}} if end == 'helper'
                 else {'run': run})
+    after = {**case, 'name': draw.word(), 'run': ['{python}', '-c', AFTER, (folder / 'after').as_posix()]}
     return Project(draw.word(), (), (
         ('.toolchain/project.toml', STATED.format(name='ended', layers='"src"').replace(
-            'timeout = 60', 'timeout = %d' % LIMITS.get(end, 60))),
+            'timeout = 60', 'timeout = %d%s' % (LIMITS.get(end, 60), '\nworkers = 1' * (end == 'stop')))),
         ('tests/data/beat.py', BEAT), ('tests/data/start.py', START), ('tests/cases/main.toml', toml_text({
-            'case': [case]}))))
+            'case': [case] + [after] * (end == 'stop')}))))
 
 
 def sizes(folder):
@@ -135,7 +188,7 @@ def sizes(folder):
 
 
 def stopped_in_time(tools, root, folder, end, count):
-    running, start = tools.begin(root, 'test'), time.monotonic()
+    running, start = tools.begin(root, 'test', hook=('-c', SLOW)), time.monotonic()
     if end == 'stop':
         while len(sizes(folder)) < count and running.poll() is None and time.monotonic() - start < SOON:
             time.sleep(0.05)
@@ -180,12 +233,30 @@ def judged(world, root, folder, end, count, rows):
     before = sizes(folder)
     time.sleep(0.5)
     after = sizes(folder)
+    marks = [path.name for path in (root / 'build').rglob('*.failed')]
+    claim(end != 'stop' or not marks and not (folder / 'after').exists(), '%s: %s: %s' % (
+        UNJUDGED, marks, said[-2000:]))
     claim(before == after, '%s: after the end %s of %s, %s' % (LEFT, end, rows, sorted(
         name for name in after if after[name] != before[name])))
     return rows
 
 
+def stopped_twice(draw, world):
+    folder, over = world.place / 'marked', world.place / 'marked.over'
+    folder.mkdir(parents=True)
+    root = world.folder('marks', project_of(draw, 'stop', folder, over, []))
+    try:
+        said = world.tools.end(world.tools.begin(root, 'test', hook=('-c', MARKS)), SOON, TWICE)
+    finally:
+        put_text(over, '')
+    claim(said.status == 128 + 15, '%s: it ended with %d: %s' % (TWICE, said.status, said.text[-2000:]))
+
+
 def holds(draw, world):
+    if not WINDOWS and world.aimed in ('', TWICE):
+        stopped_twice(draw.inner('marks'), world)
+    if world.aimed == TWICE:
+        return ''
     rows = [at for at in range(len(ENDS)) if AIMED.get(world.aimed, at) == at]
     with concurrent.futures.ThreadPoolExecutor(len(rows)) as pool:
         return repr(list(pool.map(lambda at: ended(draw.inner(str(at)), world, at), rows)))

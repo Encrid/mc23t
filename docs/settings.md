@@ -137,6 +137,7 @@ Such an artifact keeps the information about its types. If its `flags` hold `-fn
 | `always` | Optional. `true` runs `steps` on each build. A step needs it if it writes a file that the build does not know, for example through another build tool. |
 | `flags` | Optional. The flags for each artifact of the kind. |
 | `probed` | Optional. The flags and files of `{probed}`, only for a build that counts the branches. |
+| `starts` | Optional. The commands that start a program of the kind, if it is a file for another program. `{program}` is its place, and `""` is any word. |
 
 A step has 1 action or more. They run in this order:
 
@@ -247,6 +248,9 @@ If such a program copies text of a source into the output, the step names that f
 | `include` | Optional. The folders with headers of other projects that a user of the package needs too. |
 
 `pack` stops if the package has no proof. `run` starts each program that the zip holds. Such a command claims its end in the words of a case: `docs/cases.md`. It must claim its `status`.
+
+The program is the first word. A program of C# comes after `{csharp_run}`, and a shader after `{slang_run}` and `compute` or `draw`. A file at another place is an argument, and does not count.
+Such a program has the time of `[test] timeout`. If it leaves a program behind, `pack` stops.
 
 ```toml
 [package]

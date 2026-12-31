@@ -14,6 +14,8 @@ ACTS     What a request gets. `cut` sends the length of the whole file and then
          stops. `again` takes no notice of the range that fetch asks for.
 PATCH    A patch loses its end inside a hunk, or a line that it only reads
          differs from the source.
+useless  In `more`, a hunk has a line more than its counts say, and nobody would
+         read that line. The good patch ends with the signature of git.
 RESTS    fetch must go on after each of these.
 KINDS    The 3 sources of a project, in their order: what the first request
          gets, what the others can get, the forms and the patches. A wrong byte
@@ -41,7 +43,7 @@ import tarfile
 import threading
 import zipfile
 
-from projects.claims import claim
+from projects.claims import claim, need_refusal
 from projects.put_files import put_text, send_data
 from projects.small_projects import draw_project
 from projects.toml_text import toml_text
@@ -51,9 +53,11 @@ END, SECOND = 'a patch with no end is refused', 'fetch asks each address until 1
 OUT = 'an archive writes only into its folder'
 USELESS, LETTERS = 'a patch that changes nothing stops fetch', 'a patch keeps the bytes of a file in any encoding'
 FULL = 'fetch names a disk that takes no more bytes'
-CLAIMS = (BYTES, REST, END, SECOND, OUT, USELESS, LETTERS, FULL, 'a patch of another file is refused',
+MORE = 'a patch with more lines than its counts is refused'
+REFUSES = 'fetch ends with 1 for a refused patch'
+CLAIMS = (BYTES, MORE, REST, END, SECOND, OUT, USELESS, LETTERS, FULL, 'a patch of another file is refused',
           'a source from a good server is there',
-          'fetch has no error of its own', 'fetch ends with 1 for a refused patch')
+          'fetch has no error of its own', REFUSES)
 FAULTS = {
     'no digest is compared': (
         'fetching/download.py', "            if found != digest:\n                cleared(part)",
@@ -65,6 +69,8 @@ FAULTS = {
         'fetching/download.py', 'if now == had:', 'if True:', REST),
     'a patch that ends inside a hunk is whole': (
         'fetching/patches.py', '            if not whole:', '            if False:', END),
+    'a line after the counts of a hunk is left out': (
+        'fetching/patches.py', '== counts and not lines_after(bodies[at:])', '== counts', MORE),
     'only the first mirror is asked': (
         'fetching/download.py', 'for address in addresses:', 'for address in addresses[:1]:', SECOND),
     'a patch with no line of git is whole': (
@@ -310,7 +316,11 @@ def useless(draw, world, tools):
     old, new = b'%s\n\xe9 of it\nlast\n' % line, b'%s\n\xe9 of it\nother\n' % line
     data, body = packed('zip', {file: old}), '@@ -1,3 +1,3 @@\n %s\n \xe9 of it\n-last\n+other\n' % line.decode()
     git, near = 'diff --git a/{0} b/{0}\n'.format(file), '--- a/{0}\n+++ b/{0}\n'.format(file)
-    forms = {'good': git + near + body, 'plain': near + body, 'empty': '', 'words': 'It changes nothing.\n',
+    forms = {'good': git + near + body + '-- \n2.50.1\n', 'more': git + near + body + '+other\n',
+             'more after a mark': git + near + body + '-- \n+other\n',
+             'more after a mark and a version': git + near + body + '-- \n2.50.1\n+other\n',
+             'less and a mark': git + near + body.replace('-1,3', '-1,4') + '-- \n2.50.1\n',
+             'plain': near + body, 'empty': '', 'words': 'It changes nothing.\n',
              'no prefix': git + near.replace('a/', '').replace('b/', '') + body,
              'mode': git + 'old mode 1\nnew mode 2\n',
              'new file': git + '--- /dev/null\n+++ b/%s\n@@ -0,0 +1 @@\n+one\n' % draw.word(),
@@ -332,7 +342,8 @@ def useless(draw, world, tools):
             continue
         claim(said.status == 1 and 'of_it.patch' in said.text and 'Traceback' not in said.text
               and not (place / 'fetched.txt').exists(),
-              '%s: %s: %d: %s' % (USELESS, form, said.status, said.text[-900:]))
+              '%s: %s: %d: %s' % (
+                  MORE if form.startswith(('more', 'less')) else USELESS, form, said.status, said.text[-900:]))
 
 
 def full_disk(draw, world, tools):
@@ -379,7 +390,7 @@ def holds(draw, world):
         server.acts = dict.fromkeys(server.acts, [])
         said = tools.run(root, 'fetch')
         compared(root, sources, said, True)
-        claim(said.status == 1, 'fetch ends with 1 for a refused patch: %d: %s' % (said.status, said.text))
+        need_refusal(said, REFUSES, '/%s.patch' % next(one['name'] for one in sources if is_refused(one)))
         mirrored(draw, world, server)
         outside(draw, world, tools)
         useless(draw, world, tools)

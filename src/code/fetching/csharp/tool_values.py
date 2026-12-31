@@ -57,7 +57,7 @@ def usings_file(config, values):
 
 def libraries_file(values, libraries):
     folders = dict.fromkeys(Path(one).parent for one in libraries)
-    text = ''.join('%s\n' % path.as_posix() for folder in folders for path in sorted(folder.glob('*.dll')))
+    text = ''.join('%s\n' % path for folder in folders for path in sorted(map(Path.as_posix, folder.glob('*.dll'))))
     path = Path(values['build']) / 'csharp_program' / ('libraries_%s.txt' % sha256(text.encode())[:16])
     if text:
         write_whole(path, text)
@@ -69,8 +69,8 @@ def tool_values(config, values):
     need_pin(config, 'csharp_guidelines')
     sdk = program.parent
     whole = sdk / 'sdk' / config['pins']['dotnet']['version']
-    packs = sorted((sdk / 'packs' / 'Microsoft.NETCore.App.Ref').glob('*/ref/net*'))
-    system = [path.as_posix() for path in sorted(packs[-1].glob('*.dll'))]
+    packs = sorted((sdk / 'packs' / 'Microsoft.NETCore.App.Ref').glob('*/ref/net*'), key=Path.as_posix)
+    system = sorted(map(Path.as_posix, packs[-1].glob('*.dll')))
     more = libraries_of(values['root'], expanded(config.get('csharp', {}).get('references', []), values))
     return {'dotnet': program.as_posix(), 'csc': (whole / 'Roslyn' / 'bincore').as_posix(),
             'analyzers': (whole / 'Sdks' / 'Microsoft.NET.Sdk').as_posix(), 'guidelines': rules.as_posix(),

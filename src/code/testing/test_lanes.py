@@ -10,8 +10,6 @@ slots_of
         A use with slots can have as many cases at the same time as it has
         slots, on the whole machine. Each copy of a case takes a slot, and a
         case with slots = "all" takes each one.
-runs_at_once
-        The copies of a case that can meet, so not more than the slots allow.
 IN_TURN
         The parts of 1 case hold the slots of its uses together, so they run
         one after the other.
@@ -29,7 +27,7 @@ import re
 import threading
 from pathlib import Path
 
-from core import locks, time_limits
+from core import time_limits
 from core.files import files, fits
 from core.report import die
 from testing import affected_tests
@@ -118,25 +116,12 @@ def slots_of(config):
     return {name: use['slots'] for name, use in config['test'].get('uses', {}).items() if isinstance(use, dict)}
 
 
-def runs_at_once(names, slots, case, copies):
-    return 1 if 'slots' in case else min([copies, *(slots.get(name, 1) for name in names)])
-
-
 def whole_uses(config, groups, uses):
     slots = slots_of(config)
     for group, case in ((group, case) for group, cases in groups for case in cases if 'slots' in case):
         if all(slots.get(name, 1) < 2 for name in uses.get(group, [])):
             die('%s: the case %s states slots, and its code has no use with 2 slots or more' % (group, case['name']))
     return slots
-
-
-@contextlib.contextmanager
-def held_uses(names, slots, group, case, copies):
-    count = runs_at_once(names, slots, case, copies)
-    with locks.uses_locked([name for name in names if name not in slots], group), \
-            locks.counted_uses({name: slots[name] for name in names if name in slots}, group,
-                               None if 'slots' in case else count):
-        yield count
 
 
 def lanes_of(jobs, uses, times, slots):

@@ -7,6 +7,8 @@ VALIDATOR    The archive has no program for the check of SPIR-V. It has the
              library that slangc itself calls for it: 1 file, with a name for
              each system. An archive with no such file stops the build.
 """
+from pathlib import Path
+
 from core.report import die
 from fetching.pins import pinned
 
@@ -15,7 +17,7 @@ VALIDATOR = ('bin/slang-glslang*.dll', 'lib/libslang-glslang*.so')
 
 def tool_values(config, values):
     program = pinned(config, 'slangc')
-    found = [path for pattern in VALIDATOR for path in sorted(program.parent.parent.glob(pattern))]
+    found = [path for pattern in VALIDATOR for path in sorted(program.parent.parent.glob(pattern), key=Path.as_posix)]
     if len(found) != 1:
         die('%s %s has %d files of the validator, and it must have 1: %s'
             % (config['pins']['slangc']['title'], config['pins']['slangc']['version'], len(found),

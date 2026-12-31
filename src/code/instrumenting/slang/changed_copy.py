@@ -47,7 +47,7 @@ def changed_copy(config, values, change):
 def built_counters(values, run):
     tops = [tree(values, run).resolve().as_posix(), Path(values['root']).resolve().as_posix()]
     found = {}
-    for path in sorted(Path(values['out']).rglob(SHADERS)):
+    for path in sorted(Path(values['out']).rglob(SHADERS), key=Path.as_posix):
         for one in counters_in(path.read_bytes()) or []:
             found.setdefault(own_file(one.file, tops), set()).add((one.line, one.column))
     return tops, found

@@ -291,6 +291,8 @@ The pattern does not reach this memory:
 
 The slots hold for the whole machine on Linux, and for all runs of 1 user on Windows.
 
+A case can run a command of my_toolchain, for example `test` in a small project. That command does not take again what the outer case holds. It refuses a use that the outer case does not hold, since 2 such runs could wait for each other. Then name a file of the outer group in that use too.
+
 ## The files of each target
 
 A case that claims what a built file holds needs no machine of that target, since each machine builds for all of them:

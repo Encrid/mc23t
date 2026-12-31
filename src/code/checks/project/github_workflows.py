@@ -13,6 +13,18 @@ moving_faults
               GitHub moves a label that ends with -latest to a new system, and
               then a run can fail with no change of the project.
 
+share_faults  The runs of 1 target divide its cases. The matrix can lack a
+              share, or a run of the tests can name a different one. Then some
+              cases never run, and all jobs are still green.
+step_faults   A step that its `if` skips is good for GitHub. The check runs in
+              the first share alone, and the good form of the tests in each
+              one. The planted faults run only before main.
+last_faults   A ruleset asks for the last job alone, so the matrix can change
+              with no change of the ruleset. That job waits for each other
+              one, and only `success` is good. GitHub takes a skipped job as
+              good.
+hidden_faults A job or a step with continue-on-error is always a success.
+
 unread_faults Also for the files of a project. GitHub starts no job of a file
               that is no YAML, and a check that waits for the job sees nothing.
 refused_faults
@@ -40,6 +52,11 @@ from core.settings import tools_table
 WORKFLOW = re.compile(r'\.github/workflows/[^/]+\.yml')
 READ = re.compile(r'\.github/(?:[^/]+/)*[^/]+\.ya?ml')
 TOOLCHAIN = '.github/workflows/toolchain.yml'
+LAST = {TOOLCHAIN: 'toolchain', '.github/workflows/ci.yml': 'check'}
+RESULT, TESTS = re.compile(r'\$\{\{ needs\.([\w-]+)\.result \}\}'), 'python project.py test --toolchain'
+STEPS = {'python project.py check': "startsWith(matrix.share, '1/')", TESTS + ' --share': '',
+         TESTS + ' --break': "github.base_ref == 'main'"}
+STEP = re.compile(r'(?m)^ +- (?=\w+: )|^  (?=[\w-]+:)')
 ROW = re.compile(r'^( *)- target: (\S+)[ \t]*\n((?:\1 .*\n|[ \t]*\n)*)', re.M)
 VALUE = re.compile(r'^ +(\w+): *(.*?) *$', re.M)
 STATED = {'runner': 'runner', 'architecture': 'architecture', 'llvm': 'digest of LLVM'}
@@ -60,12 +77,57 @@ HASHED = re.compile(r'hashFiles\(([^)]*)\)')
 
 def target_faults(path, text):
     every, rows = tools_table()['targets'], [(row[1], dict(VALUE.findall(row[2]))) for row in ROW.findall(text)]
-    named = {target for target, _ in rows}
-    return ['%s: the matrix does not test %s' % (path, target) for target in every if target not in named] + [
-        '%s: %s is not a target of the tools' % (path, target) for target in sorted(named) if target not in every] + [
+    stated, run = {target for target, _ in rows}, set(listed(text, 'target'))
+    return ['%s: the matrix does not test %s' % (path, target) for target in every if target not in stated & run] + [
+        '%s: %s is not a target of the tools' % (path, target) for target in sorted((stated | run) - set(every))] + [
         '%s: %s has the %s %s, and the tools state %s' % (path, target, STATED[key], values.get(key, ''), wanted)
         for target, values in rows if target in every
         for key, wanted in machine_of(target).items() if values.get(key, '') != wanted]
+
+
+def listed(text, name):
+    return [word for _, keys, value in yaml_values(text) if keys[2:] == ['strategy', 'matrix', name]
+            for word in re.findall(r'[^\[\], ]+', value)]
+
+
+def share_faults(path, text):
+    shares = listed(text, 'share')
+    wanted = ['%d/%d' % (at + 1, len(shares)) for at in range(len(shares))]
+    runs = [(number, value) for number, _, value in yaml_values(text) if value.startswith(TESTS)]
+    lost = '%s: the matrix has the shares "%s", and not each one of 1/n to n/n 1 time' % (path, ' '.join(shares))
+    return [lost] * (not shares or shares != wanted) + [
+        '%s:%d: these tests do not take the share of their job: --share ${{ matrix.share }}' % (path, number)
+        for number, value in runs if not value.endswith(' --share ${{ matrix.share }}')]
+
+
+def step_faults(path, text):
+    steps = [{keys[-1]: value for _, keys, value in yaml_values(one)} for one in STEP.split(text)[1:]]
+    seen = {start: [step.get('if', '') for step in steps if step.get('run', '').startswith(start)] for start in STEPS}
+    return ['%s: the runs of "%s" have the `if` %s, and 1 run with "%s" is right' % (path, start, seen[start], wanted)
+            for start, wanted in STEPS.items() if seen[start] != [wanted]]
+
+
+def last_faults(path, text, last):
+    rows = [(keys[1:], value) for _, keys, value in yaml_values(text) if keys[0] == 'jobs' and keys[2:]]
+    needs = {keys[0]: re.findall(r'[\w-]+', value) for keys, value in rows if keys[1:] == ['needs']}
+    mine, seen = [(keys[1:], value) for keys, value in rows if keys[0] == last], {last}
+    for _ in needs:
+        seen |= {name for one in seen for name in needs.get(one, [])}
+    asked = {RESULT.fullmatch(value)[1]: keys[-1] for keys, value in mine
+             if keys[:2] == ['steps', 'env'] and RESULT.fullmatch(value)}
+    tested = {name for name, word in asked.items() if (['steps', 'run'], 'test "$%s" = success' % word) in mine}
+    said = ['the job %s does not wait for %s' % (last, name) for name in {keys[0]: 1 for keys, _ in rows}
+            if name not in seen]
+    said += ['the job %s does not end with an error if %s has no success' % (last, name)
+             for name in needs.get(last, ['another job']) if name not in tested]
+    said += ['the job %s needs `if: always()`, and no other `if`' % last] * (
+        [(keys, value) for keys, value in mine if keys[-1] == 'if'] != [(['if'], 'always()')])
+    return ['%s: %s' % (path, one) for one in said]
+
+
+def hidden_faults(path, text):
+    return ['%s:%d: with continue-on-error, this always counts as a success' % (path, number)
+            for number, keys, _ in yaml_values(text) if keys[-1] == 'continue-on-error']
 
 
 def machine_of(target):
@@ -172,9 +234,13 @@ def main():
     if not holds_tools(root):
         return report(unread, len(texts), 'files of GitHub', absent='the project has no file of GitHub')
     texts = {path: text for path, text in texts.items() if WORKFLOW.fullmatch(path)}
-    found = unread + target_faults(TOOLCHAIN, texts.get(TOOLCHAIN, ''))
+    own = texts.get(TOOLCHAIN, '')
+    found = unread + target_faults(TOOLCHAIN, own) + share_faults(TOOLCHAIN, own) + step_faults(TOOLCHAIN, own)
+    for path, last in LAST.items():
+        found += last_faults(path, texts.get(path, ''), last)
     for path, text in texts.items():
-        found += hashed_faults(root, path, text) + moving_faults(path, text) + skipping_faults(path, text)
+        found += hashed_faults(root, path, text) + moving_faults(path, text)
+        found += skipping_faults(path, text) + hidden_faults(path, text)
     for target, row in tools_table()['targets'].items():
         found += moving_faults('src/code/toolchain.toml: %s' % target, row['runner'])
     return report(found, len(texts), 'workflows')

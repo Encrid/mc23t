@@ -16,8 +16,9 @@ DEFAULTS     The settings of all projects. This file is the sign of the tools,
              so holds_tools finds also the tools of a different version.
 machine_folder, lock_folder
              The slots of the machine, and the uses. A case of the tools sets
-             MC23T_MACHINE and MC23T_LOCKS to different folders. The name of
-             the folder stays, since older copies of the tools look there too.
+             MC23T_MACHINE and MC23T_LOCKS to different folders. These 2 names
+             and that of the folder stay. Older copies of the tools have them,
+             and all copies must see the same locks.
 start_root   The project of this run. --root names a different one.
 keep_inside  Gives each program that this run starts its temporary folder and
              the 2 caches of zig.

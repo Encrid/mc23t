@@ -6,6 +6,9 @@
 ENDED   The claim that each rule has for a command that does not end.
 Broken  Each text starts with the name of its claim, up to the first ": ". Then
         comes what the tools did, and their output.
+need_refusal
+        A command that refuses something ends with 1 and says why. The status
+        alone proves nothing, since any other fault gives the same one.
 """
 
 
@@ -19,6 +22,11 @@ class Broken(Exception):
 def claim(holds, *texts):
     if not holds:
         raise Broken(*texts)
+
+
+def need_refusal(said, why, *texts):
+    claim(said.status == 1 and texts and all(text in said.text for text in texts), '%s: %d, not %s: %s' % (
+        why, said.status, ' and '.join(texts), said.text[-2000:]))
 
 
 def run_part(part, *given):

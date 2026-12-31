@@ -7,6 +7,11 @@ With the word faults, it runs the rule 1 time with each of its faults. It then
 fails if the rule noticed each one. So the false variant of a case needs no list
 of the faults.
 
+A rule with long faults has them in parts, and each part is a false variant of
+its own. `faults 1/2` runs each second fault from the first one, and `faults 2/2`
+runs the rest. tools/planted_texts.py makes sure that the parts of a case file
+have each fault 1 time.
+
 Each seed must notice each fault. A fault that 1 seed misses is found only by
 luck, and the next change of the draw can lose it. So a rule makes the shape that
 a fault needs in each seed, and draws the rest.
@@ -83,9 +88,10 @@ import traceback
 from pathlib import Path
 
 import tool_paths
-from core.files import own_name, own_word
+from core.files import own_name
 from core.folders import store_folder
-from core.own_writes import cleared
+from core.own_writes import cleared, own_word
+from core.shares import share_of
 from fetching.unpack import given_name, one_run
 from projects.claims import ENDED, Broken, claim
 from projects.draw import Draw
@@ -97,10 +103,10 @@ from testing.claims import REFUSED, UNSTARTED
 
 WIDTH, LEAST = 4, 5 << 30
 RECORDS = ('times.json', 'times_broken.json', 'passed.json')
-STOPPED = 'the rule itself stopped:\n'
+STOPPED, PARTED = 'the rule itself stopped:\n', 'faults'
 GOOD = 'a good project gives no error'
 SHARED_CLAIMS = GOOD, ENDED
-WHOLE = []
+WHOLE, WHOLE_RULE = [], '1/1'
 
 
 def need_end(said, check, ends=ENDED):
@@ -281,8 +287,11 @@ def shown(broken):
     return told.replace('\n', '\n    ')
 
 
-def each_fault(name, rule, case, store, numbers):
-    ends, here = [], faults_here(rule)
+def each_fault(name, rule, case, store, numbers, part):
+    ends, every = [], faults_here(rule)
+    here = share_of(every, part)
+    if not here:
+        stopped('%s has no fault in the part %s' % (name, part))
     for at, fault in enumerate(here):
         print('the fault: %s' % fault)
         ends.append(asked(name, rule, case / str(at), store, numbers, fault, case / 'tools'))
@@ -292,8 +301,9 @@ def each_fault(name, rule, case, store, numbers):
     for system, faults in getattr(rule, 'FAULTS_OF', {}).items():
         if system != platform.system():
             print('%d faults did not run, since they are for %s: %s' % (len(faults), system, ' / '.join(faults)))
-    print('%d of %d faults NOT NOTICED: %s' % (len(left), len(ends), ' / '.join(left)) if left else
-          'each fault is noticed: %d' % len(ends))
+    print(('%d of %d faults NOT NOTICED: %s' % (len(left), len(ends), ' / '.join(left)) if left else
+           'each fault is noticed: %d' % len(ends)) + (
+        '; this is the part %s of the %d faults of the rule' % (part, len(every)) if part != WHOLE_RULE else ''))
     return 2 if 2 in ends else min(ends)
 
 
@@ -310,14 +320,14 @@ def main():
     name, seeds, build, case, *fault = sys.argv[1:]
     rule = importlib.import_module(name.replace('/', '.'))
     named(rule)
-    if fault and fault[0] not in (*faults_here(rule), 'faults'):
+    if fault and fault[0] not in (*faults_here(rule), PARTED):
         print('no fault %s of %s' % (fault[0], name))
         return 2
     case, store = Path(case).resolve(), Path(build) / 'rule_store'
     numbers = Path(seeds).read_text(encoding='utf-8').split()
     emptied(case)
     guarded(case, stores_of(rule, store))
-    end = each_fault(name, rule, case, store, numbers) if fault == ['faults'] else asked(
+    end = each_fault(name, rule, case, store, numbers, *(fault[1:] or [WHOLE_RULE])) if PARTED in fault else asked(
         name, rule, case, store, numbers, *(fault or ['']), case / 'tools')
     if end != 2:
         cleared(case / 'tools', sure=False)

@@ -98,7 +98,7 @@ def reads_checked(case, where):
     if case['reads'] != EACH:
         die('%s states reads = "%s", and the 1 value is "%s"' % (where, case['reads'], EACH))
     for use in (case, made_false(case)):
-        for start in [use['run'][0]] + [use['helper']['run'][0]] * bool(use.get('helper')):
+        for start in [one['run'][0] for one in (use, use.get('helper')) if one]:
             if start.startswith(BUILT):
                 die('%s reads the files of each target, so it cannot start %s: no program of another target runs here'
                     % (where, start))

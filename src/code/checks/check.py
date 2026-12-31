@@ -26,6 +26,7 @@ import queue
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 from checks.check_server import ENDED
 from core.arguments import arguments
@@ -42,7 +43,8 @@ REMOTE = 'github_settings'
 
 def every_check():
     rank = {name: at for at, name in enumerate(LANGUAGES)}
-    texts = {path: path.read_text(encoding='utf-8') for path in sorted((SOURCE / 'checks').glob('*/*.py'))}
+    texts = {path: path.read_text(encoding='utf-8') for path in sorted(
+        (SOURCE / 'checks').glob('*/*.py'), key=Path.as_posix)}
     found = [path for path, text in texts.items() if '\ndef main(' in text and not DEMAND.search(text)]
     return [path.stem for path in sorted(found, key=lambda path: rank.get(path.parent.name, -1))]
 

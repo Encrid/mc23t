@@ -413,6 +413,7 @@ steps = [
 
 [kinds.program.csharp]
 output = "{name}.dll"
+starts = [["{csharp_run}", "{program}"]]
 probed = ["-warnaserror-", "-nowarn:CS8625,CS8846", "{tree}/Probe.cs", "{tree}/ChainExtensions.cs"]
 tested = ["{csharp_test_sources}"]
 steps = [
@@ -428,6 +429,7 @@ steps = [
 
 [kinds.program.slang]
 output = "{name}.spv"
+starts = [["{slang_run}", "compute", "{program}"], ["{slang_run}", "draw", "{program}", "", "{program}"]]
 probed = ["--counted", "{tree}/shader_flags.txt"]
 each = { run = ["{python}", "{toolchain}/commands.py", "compile_shader", "{probed}", "{slangc}", "{slang}", "{slang_optimize}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-o", "{object}", "-depfile", "{deps}"] }
 steps = [

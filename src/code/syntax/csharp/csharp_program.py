@@ -55,7 +55,7 @@ def rules_added(config, values):
 
 def program(config, values):
     more, text = rules_added(config, values)
-    sources = [path for path in sorted(SOURCES.glob('*/*.cs')) if path.name != 'Added.cs'] + more
+    sources = [path for path in sorted(SOURCES.glob('*/*.cs'), key=Path.as_posix) if path.name != 'Added.cs'] + more
     argv = expanded(['{csharp_run}', '{csc}/csc.dll', '-target:exe', '{csharp}', '-optimize+', '-define:DEBUG'],
                     values)
     own = [Path(one) for one in argv if one.startswith(values['toolchain'])]

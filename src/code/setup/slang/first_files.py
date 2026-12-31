@@ -4,14 +4,14 @@
 """first_files has the first shader of a new project, and its cases.
 
 PROOF, LINE
-      The package holds the shader with its entry point. That needs no driver.
+      The package starts the shader too, with its own values.
 CASE  1 table runs the shader. The other case claims the entry point and the
       places of the resources, which the program that loads the file needs.
 """
 SOURCE = 'src/main.slang'
 RUN = ('{slang_run}', 'compute', '{out}/{name}.spv', 'double_values', '1x1x1')
-PROOF = ('{python}', '{toolchain}/building/slang/shader_interface.py', '{out}/{name}.spv')
-LINE = 'entry double_values GLCompute 8 1 1'
+PROOF = (*RUN, '--with', 'values 1 2 3 4 5 6 7 8')
+LINE = 'values 2 4 6 8 10 12 14 16'
 CASE = '''code = ["{source}"]
 
 [[case]]

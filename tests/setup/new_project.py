@@ -156,5 +156,5 @@ def holds(draw, world):
         claim(said.status == 0, '%s: not of %s: %s' % (MADE, ' and '.join(mine), said.text))
         passed(world, kit, root, name, mine, needed(world, kind), kind)
         if lent:
-            noticed(world, root, next(one for one in sorted((root / 'src').iterdir())).relative_to(root).as_posix())
+            noticed(world, root, 'src/' + min(one.name for one in (root / 'src').iterdir()))
     return repr([rows, names])

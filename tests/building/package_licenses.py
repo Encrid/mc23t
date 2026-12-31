@@ -30,6 +30,7 @@ CHECKED = 'the check license names what pack names'
 EMPTY = 'a source with an empty list of licenses is refused'
 COPIED = 'pack names the lost license of a source that a tool copies'
 SHAPED = 'the project of the rule has each shape of a license'
+LOST, NAMELESS = ' has no license at ', ' names no file of a license'
 CLAIMS = (TESTED, RUN_ONLY, SOURCE, MEMBER, ABOVE, STEP, GONE, CHECKED, EMPTY, COPIED, SHAPED)
 FAULTS = {
     '45: a license that its archive does not have stops nothing': (
@@ -61,8 +62,8 @@ SHAPES = {'a source that an artifact names', 'a source in an archive of another 
           'a source that only runs', 'a source that a tool copies'}
 
 
-def need_told(world, root, said, rows, absent=()):
-    checked = refused(world, root, ['license'], CHECKED)
+def need_told(world, root, said, words, rows, absent=()):
+    checked = refused(world, root, ['license'], CHECKED, words)
     lost = ['%s: %s, and not %s' % (why, said[-2000:], one) for why, one in rows if one not in said]
     lost += ['%s: %s, and not %s' % (CHECKED, checked[-2000:], one) for _, one in rows if one not in checked]
     claim(not lost, *lost)
@@ -72,9 +73,9 @@ def need_told(world, root, said, rows, absent=()):
 
 def lacking(world, kit):
     root = folder_of(world, kit, faulty=True)
-    said = refused(world, root, ['pack', '--part', kit.tool], SOURCE)
+    said = refused(world, root, ['pack', '--part', kit.tool], SOURCE, UNNAMED)
     *four, idle, ran, cited = kit.others
-    need_told(world, root, said, [(why, UNNAMED + one) for why, one in zip(
+    need_told(world, root, said, UNNAMED, [(why, UNNAMED + one) for why, one in zip(
         (MEMBER, SOURCE, ABOVE, STEP, COPIED), (*four, cited))], ((TESTED, UNNAMED + idle), (RUN_ONLY, UNNAMED + ran)))
     return shapes_of(root, kit)
 
@@ -86,15 +87,15 @@ def alone(world, kit):
     for path in kit.licenses(near):
         text = (root / path).read_bytes()
         (root / path).unlink()
-        said = refused(world, root, ['pack'], GONE)
-        need_told(world, root, said, [(GONE, near + ' has no license at '), (GONE, path)])
+        said = refused(world, root, ['pack'], GONE, LOST)
+        need_told(world, root, said, LOST, [(GONE, near + LOST), (GONE, path)])
         put_data(root / path, text)
     settings = root / '.toolchain' / 'config' / 'artifacts.toml'
     table = tomllib.loads(settings.read_text(encoding='utf-8'))
     table['source'][0]['license'] = []
     put_text(settings, toml_text(table))
-    said = refused(world, root, ['pack'], EMPTY)
-    need_told(world, root, said, [(EMPTY, near + ' names no file of a license')])
+    said = refused(world, root, ['pack'], EMPTY, NAMELESS)
+    need_told(world, root, said, NAMELESS, [(EMPTY, near + NAMELESS)])
     return shapes
 
 

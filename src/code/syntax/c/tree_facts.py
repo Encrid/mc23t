@@ -57,7 +57,8 @@ FACTS = {'c': {'calls': calls_in, 'dropped': dropped_in, 'bits': signed_bits_in,
          'cxx': {'calls': found_in, 'dropped': dropped_in, 'bits': signed_bits_in, 'data': of_cxx.model_of,
                  'rules': broken_in}}
 MARK = hashlib.sha256(json.dumps(tools_table()['style']['cxx']['constructs']).encode() + b''.join(
-    path.read_bytes() for part in FACTS for path in sorted((SOURCE / 'syntax' / part).glob('*.py')))).hexdigest()[:16]
+    path.read_bytes() for part in FACTS for path in sorted(
+        (SOURCE / 'syntax' / part).glob('*.py'), key=Path.as_posix))).hexdigest()[:16]
 CHANGED = 'the code of the tools changed while this run made its trees: run it again'
 
 

@@ -6,7 +6,9 @@ project ships.
 
 build   Makes each artifact. The commands build and pack leave out the
         artifacts of the tests, and only test asks for them.
-main    A project with parts releases each part alone, so a tag that names no
+main    A package that is no build of a release would take the name of one, and
+        nothing in it would say so.
+        A project with parts releases each part alone, so a tag that names no
         part stops it.
 """
 import sys
@@ -36,6 +38,8 @@ def main():
     if sys.argv[1:2] == ['--one']:
         return build_one(sys.argv[2], sys.argv[3:])
     args = arguments('--leave', pack='--pack', join='--join')
+    if args.debug and (args.pack or args.join):
+        die('a package has only the build of a release: pack and join take no --debug and no --sanitize')
     if args.join:
         return join(args)
     if args.tag and not args.part and config_of(args.root).get('parts'):

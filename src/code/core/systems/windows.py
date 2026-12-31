@@ -310,7 +310,7 @@ def close_group(job):
         _need_closed(_job_calls(), job)
 
 
-def hold_children(seconds):
+def hold_children(seconds, over, starts):
     job = new_group()
     join_group(job, _job_calls().GetCurrentProcess())
     return job

@@ -13,7 +13,7 @@ output_refused
           Then the build must refuse it.
 holds     A run with a planted fault needs only the part with its claim.
 """
-from projects.claims import claim, run_part
+from projects.claims import claim, need_refusal, run_part
 from projects.put_files import put_text
 from setup.drawn_options import (ADDRESS, HARD, LICENSES, LONGEST, SPACED, drawn_kit, drawn_languages, drawn_options,
                                  longest_name, told)
@@ -68,13 +68,14 @@ def refused(world, kit, first, options):
     rows.append(('a language that comes 2 times', first, [*options, ('--language', first)]))
     for why, words, given in rows:
         said = kit.run(world.place, 'new', str(place), *told(given))
-        claim(said.status and words in said.text and 'Traceback' not in said.text and not place.exists(),
-              '%s: it takes it, or does not say why not: %s' % (REFUSED % why, said.text))
+        need_refusal(said, REFUSED % why, words)
+        claim('Traceback' not in said.text and not place.exists(), '%s: %s' % (REFUSED % why, said.text))
     place.mkdir()
     put_text(place / 'mine.txt', 'mine')
     said = kit.run(world.place, 'new', str(place), *told(options))
-    claim(said.status and [one.name for one in place.iterdir()] == ['mine.txt'],
-          '%s: %s' % (REFUSED % 'a folder with a file', said.text))
+    why, left = REFUSED % 'a folder with a file', [one.name for one in place.iterdir()]
+    need_refusal(said, why, ' holds files, and new makes a project only in an empty folder')
+    claim(left == ['mine.txt'], '%s: %s: %s' % (why, left, said.text))
 
 
 def offline(world, kit, options):
@@ -94,8 +95,8 @@ def shipped_names(world):
 def library_refused(draw, world, kit, options):
     place, name = world.place / 'library', draw.pick(shipped_names(world)[0])
     said = kit.run(world.place, 'new', str(place), *told([('--repository', ADDRESS % name), *options[1:]]))
-    claim(said.status and 'have a file with the name ' + name in said.text and not place.exists(),
-          '%s: not %s: %s' % (LIBRARY % 'new', name, said.text))
+    need_refusal(said, LIBRARY % 'new', 'have a file with the name ' + name)
+    claim(not place.exists(), '%s: %s: the folder is there' % (LIBRARY % 'new', name))
 
 
 def output_refused(draw, world, kit, options):
@@ -109,8 +110,7 @@ def output_refused(draw, world, kit, options):
     claim('"%s"' % HARD in text, '%s: the rule finds no name to change' % (LIBRARY % 'build'))
     put_text(settings, text.replace('"%s"' % HARD, '"%s"' % name))
     said = world.run(root, 'build')
-    claim(said.status and 'have a file with the name ' + name in said.text,
-          '%s: not %s: %s' % (LIBRARY % 'build', name, said.text))
+    need_refusal(said, LIBRARY % 'build', 'have a file with the name ' + name)
 
 
 def holds(draw, world):

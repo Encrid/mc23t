@@ -78,7 +78,7 @@ def main():
                        '[toolchain]'], 1)
     texts, found = given_texts(config, (root / 'cla.md').is_file()), []
     folder = root / FOLDER
-    mine = [FOLDER + path.name for path in sorted(folder.iterdir())] if folder.is_dir() else []
+    mine = sorted(FOLDER + path.name for path in folder.iterdir()) if folder.is_dir() else []
     for path, text in compared(root, config).items():
         if not (root / path).is_file():
             found.append('%s is not there: python project.py pin writes it' % path)

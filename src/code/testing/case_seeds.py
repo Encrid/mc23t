@@ -20,8 +20,8 @@ import re
 import time
 from pathlib import Path
 
-from core.files import own_word, read_whole, sha256, write_whole
-from core.own_writes import cleared, text_written
+from core.files import read_whole, sha256, write_whole
+from core.own_writes import cleared, own_word, text_written
 from core.report import die
 from testing.case_files import TOP
 

@@ -7,6 +7,9 @@ given_faults  A project gets its workflows from the tools. The rule changes 1
               place of each of them: a lost line, 1 other character, a line more.
               Then `check` must name the file, and `pin` must give the bytes
               back. A lost file and a file more are faults too.
+stopped_pin   A stop comes at the write of 1 drawn file, as at a loss of power.
+              That file is then the old one or the new one. Its part stays, and
+              a pin more than a day later removes it.
 own_faults    The workflows of the tools themselves have no such copy. So the
               rule changes them in each way that made a job start late, run on
               another machine, or not run. The check must name the line.
@@ -18,17 +21,21 @@ event_faults  YAML has many forms for the events of a workflow. The rule writes 
 KINDS         The text to find, the text in its place, and the words of the
               check. The rule draws the place among all that have the text.
 """
+import os
 import re
+import time
 
 from projects.claims import claim
 from projects.drawn_repository import repository
 from projects.put_files import put_text
-from projects.small_projects import draw_project, files_of, write
+from projects.small_projects import HERE, draw_project, files_of, write
 
 GIVEN, OWN = 'checks/project/given_files.py', 'checks/project/github_workflows.py'
 FOUND = 'the check finds %s'
 CHANGE, LOST, MORE = (FOUND % one for one in ('a changed file', 'a lost file', 'a file that the tools do not give'))
 BACK, KEEPS = 'pin gives the bytes back', 'a commit that no repository gives leaves the settings'
+ENTIRE, RIGHTS = 'a pin that stops leaves each file whole', 'pin keeps the rights of a file'
+OLDER = 'the part of a pin that stopped goes away after a day'
 KINDS = (
     ('a tab before the text', r'(?m)^( +)(runs-on: )', '\t\\1\\2', 'a tab stands before the text'),
     ('an expression with no end', r'(\$\{\{ matrix\.runner) \}\}', r'\1', 'an expression has no end'),
@@ -49,6 +56,21 @@ KINDS = (
     ('a key of a cache with no file', r"(hashFiles\(')", r'\1gone/', 'which is no file'),
     ('a job of a pull request that an edit skips', r'(?m)^(name: ci\n[\s\S]*?\n)( +runs-on: )',
      r"\1    if: github.event.action != 'edited'\n\2", 'can skip the job'),
+    ('a lost share', r'(?m)^( +share: \[[^\]\n]*), \d+/\d+\]', r'\1]',
+     'and not each one of 1/n to n/n'),
+    ('a share that comes 2 times', r'(?m)^( +share: \[)(\d+/\d+), \d+/\d+', r'\1\2, \2',
+     'and not each one of 1/n to n/n'),
+    ('a target in no share', r'(?m)^( +target: \[)[\w-]+, ', r'\1', 'the matrix does not test'),
+    ('a test that takes no share', r' --share \$\{\{ matrix\.share \}\}', '', 'do not take the share of their job'),
+    ('a check in each share', r"(?m)^ +if: startsWith\(matrix\.share, '1/'\)\n", '', 'and 1 run with "startsWith'),
+    ('a test that never runs', r'(?m)^( +)(run: python project\.py test --toolchain --share)',
+     r"\1if: matrix.share == '5/4'\n\1\2", 'and 1 run with "" is right'),
+    ('a last job that takes a skipped one as good', r'test "\$RESULT" = success', 'test "$RESULT" != failure',
+     'does not end with an error if'),
+    ('a last job that waits for nobody', r'(?m)^ +needs: (?:share|gate)\n', '', 'does not wait for'),
+    ('a last job that can be skipped', r'(?m)^ +if: always\(\)\n', '', 'needs `if: always()`'),
+    ('a job that is good after an error', r'(?m)^( +)(runs-on: \$\{\{ matrix\.runner \}\})$',
+     r'\1\2\n\1continue-on-error: true', 'always counts as a success'),
     ('a job of a pull request in 1 line', r'(?ms)^(name: pull_request\n.*?\n  description:).*\Z',
      r"\1 {runs-on: ubuntu-26.04, if: github.event.action != 'edited'}\n", 'cannot read this job'))
 PULLED, OTHERS = ('pull_request', 'pull_request_target'), ('push', 'workflow_call', 'issue_comment')
@@ -79,6 +101,7 @@ jobs:
       - run: true
 '''
 CLAIMS = (*(SKIPS % one for one in FORMS), *(REFUSES % one for one in UNREAD), GOOD, CHANGE, LOST, MORE, BACK, KEEPS,
+          ENTIRE, RIGHTS, OLDER,
           *(FOUND % what for what, *_ in KINDS), 'pin writes the workflows of a project',
           'the files that pin writes are no fault', 'the workflows of the tools are no fault',
           'each kind of change has a place')
@@ -99,6 +122,11 @@ FAULTS = {
         "path.read_text(encoding='utf-8', errors='replace') if path.is_file() else None)\n",
         "        if not path.is_file():\n            text_given(path, text)\n",
         BACK),
+    'pin writes into the file itself': (
+        'core/own_writes.py', '            _put_named(part, place)\n',
+        '            place.write_bytes(part.read_bytes())\n', ENTIRE),
+    'the part of a stopped pin stays': (
+        'core/own_writes.py', '    for left in old_parts(place):\n', '    for left in ():\n', OLDER),
     'a tab before a text is no fault': (
         OWN, "* ('\\t' in line[:len(line) - len(line.lstrip())])", '* 0', FOUND % 'a tab before the text'),
     'an open expression is no fault': (
@@ -119,7 +147,7 @@ FAULTS = {
         OWN, "for label in dict.fromkeys(MOVING.findall(text))]", 'for label in ()]',
         FOUND % 'a machine that changes on its own'),
     'a target with no test is no fault': (
-        OWN, 'for target in every if target not in named]', 'for target in ()]', FOUND % 'a lost target'),
+        OWN, 'for target in every if target not in stated & run]', 'for target in ()]', FOUND % 'a lost target'),
     'a key of a cache that names no file is no fault': (
         OWN, 'if not files(root, [name])]', 'if False]', FOUND % 'a key of a cache with no file'),
     'a job that an edit skips is no fault': (
@@ -140,8 +168,34 @@ FAULTS = {
     'each event counts as one of a pull request': (
         OWN, 'if not PULLED & set().union(*events):', 'if not events:',
         'the workflows of the tools are no fault'),
+    'a share can be lost': (
+        OWN, '(not shares or shares != wanted)', '(not shares)', FOUND % 'a share that comes 2 times'),
+    'a target can be in no share': (
+        OWN, 'not in stated & run]', 'not in stated]', FOUND % 'a target in no share'),
+    'the tests of a share can be the whole test': (
+        OWN, "if not value.endswith(' --share ${{ matrix.share }}')]", 'if False]',
+        FOUND % 'a test that takes no share'),
+    'the check can run in each share, and a test in none': (
+        OWN, 'if seen[start] != [wanted]]', 'if not seen[start]]', FOUND % 'a check in each share'),
+    'an `if` can skip the tests of a share': (
+        OWN, 'if seen[start] != [wanted]]', 'if wanted and seen[start] != [wanted]]', FOUND % 'a test that never runs'),
+    'the last job can take any result': (
+        OWN, "if (['steps', 'run'], 'test \"$%s\" = success' % word) in mine}", 'if word}',
+        FOUND % 'a last job that takes a skipped one as good'),
+    'the last job can wait for nobody': (
+        OWN, "            if name not in seen]", '            if False]', FOUND % 'a last job that waits for nobody'),
+    'the last job can have no if': (
+        OWN, "!= [(['if'], 'always()')])", "not in ([], [(['if'], 'always()')]))",
+        FOUND % 'a last job that can be skipped'),
+    'a job can be good after an error': (
+        OWN, "keys[-1] == 'continue-on-error']", "keys[-1] == 'none']",
+        FOUND % 'a job that is good after an error'),
     'a job in 1 line is no fault': (
         OWN, '(value or keys[1:] and keys[1] not in read)', 'False', FOUND % 'a job of a pull request in 1 line')}
+FAULTS_OF = {'Linux': {
+    'a file gets the rights of a new one': (
+        'core/own_writes.py', 'part.chmod(stat.S_IMODE(os.stat(place).st_mode))', 'pass', RIGHTS)}}
+STOPPED, DAY = 86, 86400
 OWN_SETTINGS = '''[project]
 name = "my_tools"
 license = "AGPL-3.0-only"
@@ -193,12 +247,40 @@ def given_faults(draw, world, kit):
     said = kit.run(root, 'pin')
     if said.status or {path: (root / path).read_text(encoding='utf-8') for path in right} != right:
         yield '%s: they differ: %s' % (BACK, said.text[-900:])
+    yield from stopped_pin(draw.inner('stop'), world, kit, root, right)
     path = root / '.toolchain' / 'project.toml'
     stated = path.read_text(encoding='utf-8').replace('https://github.com/someone/tools', (root / 'none').as_posix())
     put_text(path, stated)
     said = kit.run(root, 'pin', '%040x' % draw.number())
     if said.status != 1 or path.read_text(encoding='utf-8') != stated:
         yield '%s: %d: %s' % (KEEPS, said.status, said.text)
+
+
+def stopped_pin(draw, world, kit, root, right):
+    name, listed = draw.pick(sorted(right)), world.place / 'writes.txt'
+    path, old = root / name, '%s\n' % draw.word()
+
+    def pinned(kind):
+        put_text(path, old)
+        path.chmod(0o640)
+        return kit.run(root, 'pin', hook=(str(HERE / 'tests' / 'projects' / 'stopper.py'), str(listed), kind))
+    said = pinned('none')
+    kinds = [kind for kind in listed.read_text(encoding='utf-8').split('\n') if '/' + path.name in kind]
+    for kind in kinds:
+        end, there = pinned(kind), path.read_text(encoding='utf-8')
+        if end.status != STOPPED or there not in (old, right[name]):
+            yield '%s: %s at %s: %d: %r: %s' % (ENTIRE, name, kind, end.status, there[:200], end.text[-900:])
+    put_text(path, old)
+    path.chmod(0o640)
+    wanted = path.stat().st_mode & 0o777
+    parts = list(path.parent.glob(path.name + '.*.part'))
+    for left in parts:
+        os.utime(left, (time.time() - 2 * DAY,) * 2)
+    said, left = kit.run(root, 'pin'), list(path.parent.glob(path.name + '.*.part'))
+    if path.stat().st_mode & 0o777 != wanted:
+        yield '%s: %s has %o, and not %o' % (RIGHTS, name, path.stat().st_mode & 0o777, wanted)
+    if len(parts) != 1 or left or said.status or path.read_text(encoding='utf-8') != right[name]:
+        yield '%s: %d of %s, and then %d: %s' % (OLDER, len(parts), name, len(left), said.text[-900:])
 
 
 def write_all(root, texts):
@@ -249,7 +331,7 @@ def holds(draw, world):
         (kit.home / path).parent.mkdir(parents=True, exist_ok=True)
         put_text(kit.home / path, '' if 'config' in path else OWN_SETTINGS)
     repository(kit.home)
-    given, wrong = (CHANGE, LOST, MORE, BACK, KEEPS), []
+    given, wrong = (CHANGE, LOST, MORE, BACK, KEEPS, ENTIRE, RIGHTS, OLDER), []
     if world.aimed in ('', *given):
         wrong += given_faults(draw.inner('given'), world, kit)
     if world.aimed not in given:

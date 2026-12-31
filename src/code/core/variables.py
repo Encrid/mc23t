@@ -14,6 +14,7 @@ given_variable
 located     A path below the root of the project.
 expanded    A list that is a full item gives each of its items. Inside a text,
             a list needs a separator: {name:separator}.
+strings     Each text of a table, at any depth.
 filled_text A row is a text, the place where the reading goes on, and the
             variables above it. A text with no variables above it is done.
 under       A variable that holds itself has no text.
@@ -53,6 +54,15 @@ def expand(text, values):
 
 def expanded(items, values):
     return [filled_text(item, values, above) if '{' in item else item for item, above in flat_items(items, values, ())]
+
+
+def strings(whole):
+    left, found = [whole], []
+    while left:
+        item = left.pop()
+        found += [item] if isinstance(item, str) else []
+        left += reversed(item.values() if isinstance(item, dict) else item if isinstance(item, list) else ())
+    return found
 
 
 def under(name, above):

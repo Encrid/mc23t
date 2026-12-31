@@ -26,27 +26,40 @@ long_words
          More words than a command of Windows can have. The compiler of C# gets
          such a command, and so does zig, in a kind of the project. A build
          also has one if its store has a long path or if it has many sources.
+copied_cache
+         The folder o of the cache of zig has what zig compiled for each
+         project, so the C runtimes. The rule gives 1 target a processor that
+         no other run has, so the first cache has no runtime for it. The cache
+         is a copy, so no other rule gets this runtime from here. The fault of
+         --debug changes the processor of this machine in place of it. It is on
+         Linux only, since that runtime takes minutes for Windows.
 head_of  An archive has a head for each member. The first one with code counts.
 """
 import dataclasses
 import hashlib
+import os
 import platform
 import tomllib
 import zipfile
 
+from core.own_writes import linked_folder
 from projects.claims import claim
 from projects.languages import LANGUAGES
-from projects.put_files import put_text
+from projects.put_files import put_folder, put_text
 from projects.small_projects import draw_project
 from projects.toml_text import toml_text
+from projects.tools import SHARED, Tools
 
 HEAD, OWN = 'each output is for its target', 'an artifact with a target of its own is for that target'
 NAMED = 'each %s has the name that its target needs'
 FORM, JUDGED = 'each output for all targets has its form', 'the rule judges each kind of output'
 FETCHED = 'fetch gets the source of the target that it names'
 LONG = 'a command with more words than Windows takes builds its output'
+MADE = 'after fetch --toolchain, no build for a target compiles a C runtime'
+DEBUG = 'after fetch --toolchain, no build --debug for this machine compiles a C runtime'
 STORES = {'archives': ('archives',)}
-CLAIMS = FETCHED, HEAD, OWN, *(NAMED % one for one in ('program', 'library', 'archive')), FORM, JUDGED, LONG
+CLAIMS = (FETCHED, HEAD, OWN, *(NAMED % one for one in ('program', 'library', 'archive')), FORM, JUDGED, LONG, MADE,
+          DEBUG)
 WINDOWS = platform.system() == 'Windows'
 FAULTS = {
     'fetch gets the sources of this machine': (
@@ -66,12 +79,18 @@ FAULTS = {
         "    values.update({'library': '.so'} if target != 'x86_64-windows-gnu' else {})\n", NAMED % 'library'),
     'an artifact with a target of its own gets the flags of the build': (
         'building/step_inputs.py', "mine.update(config['targets'][artifact['target']], target=artifact['target'])",
-        "mine.update(target=artifact['target'])", OWN)}
-FAULTS |= {
+        "mine.update(target=artifact['target'])", OWN),
+    'fetch leaves out the C runtime of 1 target': (
+        'fetching/c_runtime.py', "for target in config['targets']:",
+        "for target in [one for one in config['targets'] if one != 'aarch64-linux-gnu']:", MADE)}
+FAULTS_OF = {'Windows': {
     'only zig reads its words from a file': (
         'building/build_steps.py', 'argv.index(compiler) if compiler in argv else None', 'None', LONG),
     'zig gets each word in its command': (
-        'building/build_steps.py', "1 if argv[0] == values['zig'] else", '', LONG)} if WINDOWS else {}
+        'building/build_steps.py', "1 if argv[0] == values['zig'] else", '', LONG)}, 'Linux': {
+    'fetch leaves out the C runtime of a build with --debug': (
+        'fetching/c_runtime.py', "(False, True) if target == this_target(config['targets']) else (False,)",
+        '(False,)', DEBUG)}}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -94,6 +113,9 @@ SHARP = '''public static class {name}
 }}
 '''
 MOST = 32767
+ARM = 'generic', ('cortex_a53', 'cortex_a72', 'cortex_a76', 'neoverse_n1', 'neoverse_v1')
+AMD = 'x86_64', ('x86_64_v2', 'x86_64_v3', 'haswell', 'skylake', 'znver2')
+PROCESSOR = 'cpu = "%s"\nexe = ""'
 OWN_KIND = '''
 [kinds.long]
 output = "{name}.o"
@@ -218,7 +240,40 @@ def wrong_of(files, texts, rows, target):
             yield '%s.%s' % (kind, language), wrong
 
 
-def holds(draw, world):
+def copied_cache(real, cache):
+    for name in ('h', 'b', 'o', 'z'):
+        put_folder(real / name, cache / name)
+
+
+def linked_project(draw):
+    name = draw.word()
+    path = 'src/%s/%s.c' % (name, name)
+    return draw_project(draw, least=2, languages=('c', 'cxx')).changed(more=(
+        (path, SOURCE.format(name=name, number=draw.below(1000))),
+        ('.toolchain/config/outputs.toml', toml_text(
+            {'artifact': [{'name': name, 'kind': 'library', 'sources': [path]}]}))))
+
+
+def no_new_runtime(draw, world):
+    root, store = world.folder('linked', linked_project(draw)), world.place / 'store'
+    old, others = AMD if world.aimed == DEBUG and platform.machine() == 'x86_64' else ARM
+    changed = world.own_tools().changed('toolchain.toml', PROCESSOR % old, PROCESSOR % draw.pick(others))
+    copied_cache(changed.store / 'zig-cache', store / 'zig-cache')
+    for one in SHARED:
+        linked_folder(changed.store / one, store / one)
+    world.tools = Tools(store, changed.home, changed.told)
+    world.need_good(world.folder('bare'), 'fetch', '--toolchain')
+    before = {*os.listdir(store / 'zig-cache' / 'o')}
+    for name, *words in [*((MADE, '--target', one) for one in draw.order(TARGETS)), (DEBUG, '--debug')]:
+        if world.aimed not in ('', name):
+            continue
+        world.need_good(root, 'build', *words)
+        new = [(one, *os.listdir(store / 'zig-cache' / 'o' / one))
+               for one in {*os.listdir(store / 'zig-cache' / 'o')} - before]
+        claim(not new, '%s: build %s made %s' % (name, ' '.join(words), sorted(new)[:9]))
+
+
+def judged_outputs(draw, world):
     texts, rows, long = output_rows(draw.inner('outputs'))
     world.tools = world.tools.with_store('archives')
     project = draw_project(draw, least=len(LANGUAGES)).changed(more=tuple(texts.items()))
@@ -244,4 +299,11 @@ def holds(draw, world):
     claim(not missed, JUDGED + ': not %s' % ' '.join(sorted(missed)))
     print('built %d kinds of output for %d targets on a machine with %s %s' % (
         len(judged), len(TARGETS), platform.system(), platform.machine()))
-    return repr((project.programs, rows))
+    return project.programs, rows
+
+
+def holds(draw, world):
+    built = () if world.aimed in (MADE, DEBUG) else judged_outputs(draw, world)
+    if world.aimed in ('', MADE, DEBUG):
+        no_new_runtime(draw.inner('runtimes'), world)
+    return repr(built)

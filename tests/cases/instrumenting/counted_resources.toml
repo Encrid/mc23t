@@ -7,4 +7,28 @@ name = "a run tells of each thing that the code keeps or gives back 2 times, and
 run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_resources", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
-false = { run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_resources", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }
+
+[[case.false]]
+name = "part 1 of 5"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_resources", "{seeds}", "{build}", "{case}", "faults", "1/5"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 2 of 5"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_resources", "{seeds}", "{build}", "{case}", "faults", "2/5"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 3 of 5"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_resources", "{seeds}", "{build}", "{case}", "faults", "3/5"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 4 of 5"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_resources", "{seeds}", "{build}", "{case}", "faults", "4/5"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 5 of 5"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_resources", "{seeds}", "{build}", "{case}", "faults", "5/5"]
+breaks = "lacks"

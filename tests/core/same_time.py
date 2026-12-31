@@ -39,6 +39,9 @@ stuck   A disk gives a file no fixed number, or a program holds each file
 trees   2 runs need 1 tree of a source, and one more needs a place that others
         hold. Each run has a folder of its own for the uses. The first one ends
         well in the first round, and is stopped in the second one.
+nested  A command in a case waits for ever if it takes the uses of that case
+        again. The time limit of the case does not count while a command waits.
+        So the rule stops the run, and that is the broken claim.
 memory  A setting asks for more free memory than a machine has. Then 1 case runs
         at a time, and all of them still end.
 """
@@ -59,7 +62,7 @@ from projects.claims import claim
 from projects.drawn_libraries import STORE, with_libraries
 from projects.languages import LANGUAGES
 from projects.put_files import put_text, send_data
-from projects.small_projects import HERE, draw_project
+from projects.small_projects import HERE, draw_project, files_of
 from projects.toml_text import toml_text
 from projects.tools import need_ended
 
@@ -77,9 +80,12 @@ HELD, ENDS = 'fetch waits for a run that holds the folder', 'a command beside ot
 FREE = 'a run waits for a file that another program holds'
 STUCK = 'a try that never works ends with the path and the reason'
 TWICE, WHOLE = '2 runs of a case that share a file are red', 'a case with all slots runs alone and 1 time'
+NESTED = 'a command in a case takes no use of that case again'
+NEEDS = 'a command in a case stops if it needs more than the case holds'
+FAR = 'a command with lock folders of its own takes its uses'
 STORES = drawn_libraries.STORES
 CLAIMS = (SLOT, TURN, MEMORY, TWICE, WHOLE, PARTS_OF, GONE, HELD, ENDS, 'runs at the same time give the same outputs',
-          BESIDE,
+          BESIDE, NESTED, NEEDS, FAR,
           ALONE, 'a run with a shared thing ends well', 'each case runs', FREE,
           STUCK, PLACES, ONCE, MACHINE, BACK)
 WINDOWS = sys.platform == 'win32'
@@ -101,7 +107,7 @@ FAULTS = {
     'a refused file is tried again with no end': (
         'core/own_writes.py', 'if time.monotonic() > end:', 'if not end:', STUCK),
     'nobody waits for the use of a thing': (
-        'testing/test_lanes.py', '    count = runs_at_once(names, slots, case, copies)\n',
+        'testing/held_uses.py', '    count = runs_at_once(names, slots, case, copies)\n',
         '    count, names = runs_at_once(names, slots, case, copies), []\n', SLOT),
     'a run that waits gets no turn': (
         'core/locks.py', "with file_locked(name + '.turn', place):",
@@ -112,7 +118,13 @@ FAULTS = {
     'the copies run one after the other': (
         'testing/case_runs.py', 'ThreadPoolExecutor(count)', 'ThreadPoolExecutor(1)', TWICE),
     'a case takes 1 slot and not all': (
-        'testing/test_lanes.py', "None if 'slots' in case else count", 'count', WHOLE),
+        'testing/held_uses.py', "None if 'slots' in case else count", 'count', WHOLE),
+    'a command in a case takes the uses of the case again': (
+        'testing/case_runs.py', 'USES: uses or False', 'USES: False', NESTED),
+    'a command in a case takes any other use': ('testing/held_uses.py', '    if lost:\n', '    if False:\n', NEEDS),
+    'a command in a case takes each slot': ('testing/held_uses.py', '    if part:\n', '    if False:\n', NEEDS),
+    'the locks of another folder count as held': (
+        'testing/held_uses.py', ' if Path(path).parent in (lock_folder(), machine_folder())}', '}', FAR),
     'a run names its file by its process': (
         'fetching/download.py', 'part = own_name(kept)',
         "part = kept.with_name('%s.%d.part' % (kept.name, __import__('os').getpid()))", PARTS_OF),
@@ -124,10 +136,10 @@ FAULTS = {
         'testing/test.py', "        folder_held(Path(values['build']).resolve())\n        return config, values, []\n",
         '        return config, values, []\n', ALONE),
     'what a stopped run left stays': (
-        'core/files.py', 'if time.time() - left.stat().st_mtime > OLD:', 'if False:', GONE)}
-FAULTS |= {
+        'core/own_writes.py', 'time.time() - left.stat().st_mtime > OLD:', 'False:', GONE)}
+FAULTS_OF = {'Windows': {
     'a run does not wait for a file': ('core/own_writes.py', 'if time.monotonic() > end:', 'if True:',
-        FREE)} if WINDOWS else {}
+        FREE)}}
 TOGETHER = (('build',), ('test',), ('pack',))
 SPEAKER, SLOTS, MANY, PATIENCE = 'tests/speaker.py', 3, 6, 100
 WORKERS, COPIES = 4, 2
@@ -222,6 +234,14 @@ runpy.run_path(sys.argv[0], run_name='__main__')
 '''
 NEVER = {'os.path.samestat = lambda *_: tried()': ('folder.lock', 'gives a file no fixed number'),
          'os.replace = refused': ('.part', 'refused for 5 seconds')}
+INNER = '''import os
+import subprocess
+import sys
+
+root, place, *words = sys.argv[1:]
+own = {'MC23T_LOCKS': place, 'MC23T_MACHINE': place} if place != 'same' else {}
+sys.exit(subprocess.run([sys.executable, *words], cwd=root, env={**os.environ, 'C23_ROOT': root, **own}).returncode)
+'''
 ALL_MEMORY, SHORT, FORMS = 1 << 60, 2, ('plain', 'rows', 'seeds')
 
 
@@ -334,6 +354,35 @@ def whole(draw, world, project):
         WHOLE, most_at_once(spans), len(spans), sum(counts)))
 
 
+def uses_of(slots, *more):
+    return {'uses': {'place': ['src/**'], 'thing': {'files': ['src/**'], 'slots': slots},
+                     **dict.fromkeys(more, ['src/**'])}}
+
+
+def nested(draw, world, project):
+    slots, far = COPIES + draw.below(SLOTS - 1), world.place / 'far'
+    every, told = {'slots': 'all'}, 'it runs in the case main: '
+    for at, (what, given, asked, more, place, green) in enumerate((
+            (NESTED, {}, {}, (), 'same', True), (NESTED, every, every, (), 'same', True),
+            (NEEDS, {}, {}, ('more',), 'same', False),
+            (NEEDS, {}, every, (), 'same', False), (FAR, {}, every, ('more',), far.as_posix(), True))):
+        if world.aimed not in ('', what):
+            continue
+        inner = world.folder('inner%d' % at, with_cases(
+            project, worked(draw, 1, 'say=done', **asked), uses_of(slots, *more)))
+        [case] = worked(draw, 1, 'say=done', **given)
+        case['run'] = ['{python}', '{root}/tests/inner.py', inner.as_posix(), place,
+                       (world.tools.home / 'src' / 'code' / 'commands.py').as_posix(), 'test']
+        case['claims'], case['false'] = {'status': 0}, {**case['false'], 'breaks': 'status'}
+        outer, stated = with_cases(project, [case], uses_of(slots)), '.toolchain/project.toml'
+        root = world.folder('outer%d' % at, outer.changed(more=(*outer.more, ('tests/inner.py', INNER), (
+            stated, files_of(project)[stated].replace('timeout = 60', 'timeout = %d' % (20 if world.aimed else 60))))))
+        said = world.tools.end(world.tools.begin(root, 'test'), PATIENCE // 2 if world.aimed else PATIENCE * 3, what)
+        claim((said.status == 0) == green and (told + case['name'] in said.text) != green, '%s: %d: %d: %s' % (
+            what, at, said.status, said.text[-1500:]))
+    return slots
+
+
 def with_file(draw, form, place):
     own, claims = 'own=%s/%s' % (place, draw.word()), {'line': ['done']}
     run, other = ['{python}', '{root}/' + SPEAKER], ['{python}', '-c', 'print()']
@@ -397,11 +446,12 @@ def parts(draw, world, _):
     names, store = [draw.word() for _ in range(2)], world.place / 'store_of_parts'
     kept, new = store / 'archives' / 'zig-mirrors.txt', time.time()
     kept.parent.mkdir(parents=True)
-    for name, age in (('old', 9), ('young', 0)):
+    rows = [('%016x' % draw.number(), 9), ('%016x' % draw.number(), 0), (draw.word(), 9)]
+    for name, age in rows:
         left = kept.with_name('%s.%s.part' % (kept.name, name))
         put_text(left, 'it')
         os.utime(left, (new - age * 86400,) * 2)
-    young = {left.name}
+    young = {'%s.%s.part' % (kept.name, name) for name, _ in rows[1:]}
     with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mirrors) as server:
         server.first, server.over = names[0], threading.Event()
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -562,6 +612,7 @@ def holds(draw, world):
 
 
 PARTS = ((together, CLAIMS[8:10]), (turns, (SLOT, TURN)), (memory, (MEMORY,)), (twice, (TWICE,)), (whole, (WHOLE,)),
+         (nested, (NESTED, NEEDS, FAR)),
          (parts, (PARTS_OF, GONE)),
          (texts, (PARTS_OF,)), (held, (FREE,)), (fetched, (HELD, BESIDE)),
          (trees, (PLACES, ONCE, MACHINE, BACK)), (alone, (ALONE,)),

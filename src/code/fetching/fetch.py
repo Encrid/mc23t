@@ -5,7 +5,8 @@
 sources of the project. With --llvm it gets LLVM too, for clang_tidy and for
 --sanitize. With --tests it gets what the cases of a language need, so the
 cache of the CI holds it. With --toolchain it gets what the tests of the tools
-need, and these have code of each language.
+need, and these have code of each language. It compiles the C runtime of each
+target too.
 
 language_values  What a build must know about the tools of each language.
 sources          The stamp of a source has the sha256 of the archive and of
@@ -31,9 +32,11 @@ from core.own_writes import need_own, own_path
 from core.report import die
 from core.settings import config_of
 from core.variables import expand, given_variable, located, target_of, this_target, variables
+from fetching.c_runtime import runtimes_made
 from fetching.patches import patched
 from fetching.pins import fetch_pin
 from fetching.unpack import STAMP, fetched, put_in_place
+from syntax.c.possible_names import headers_read
 
 
 def language_values(config, values):
@@ -119,7 +122,11 @@ def main():
     found = {name: fetch_pin(config, name, home).as_posix() for name in pins_needed(config, args)}
     print('\n'.join(found.values()))
     zig = found['zig']
+    if args.toolchain or any('headers' in LANGUAGES[one] for one in languages_in(args.root)):
+        print('the headers of zig are read' if headers_read(zig, config['targets']) else 'zig has no headers of C')
     for one in config['targets'] if args.llvm else []:
         sources(config, variables(config, args, one, zig), True)
     values = variables(config, args, target, zig)
     sources(config, values, True)
+    if args.toolchain:
+        runtimes_made(config, args, zig)

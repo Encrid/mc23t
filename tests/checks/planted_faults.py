@@ -220,7 +220,7 @@ FAULTS = {
     'C++: each cast is a fault': (
         'checks/cxx/uses_in_code.py', ' and OF_TYPE.match(src.names, m.end())', ' and False', GOOD % 'cxx')}
 TABLES = {path.stem: tomllib.loads(path.read_text(encoding='utf-8'))
-          for path in sorted((Path(__file__).parent / 'planted').glob('*.toml'))}
+          for path in sorted((Path(__file__).parent / 'planted').glob('*.toml'), key=Path.as_posix)}
 MARK = re.compile(r'^@', re.M)
 FAULT = re.compile(r'((?:src|tests)/\S+?):(\d+): (\w+) ', re.M)
 ARTIFACTS = '.toolchain/config/artifacts.toml'

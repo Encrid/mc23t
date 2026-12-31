@@ -32,8 +32,10 @@ EDITS    A person changes the code of the tools while they run. The processes th
          read the trees start later, so they have the new code.
 HEARD    Writes each question that a check asks zig. In a new cache, a question that
          links builds the C library too, and its lines cut the answer.
-NAMES    The names in the headers of a compiler stay in a file beside them. A
-         compiler that a person installed gets no file.
+NAMES    The names and the macros in the headers of a compiler stay in files beside
+         them. A compiler that a person installed gets no file.
+bodies   The macros of 1 header: 2 bodies of 1 name, a body of 2 lines, and a name
+         that begins with the first one.
 """
 import dataclasses
 import os
@@ -89,9 +91,14 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(sys.argv[2]))
 from syntax.c.included_files import names_kept
+from syntax.c.possible_names import HEADERS, Kept, macros_kept
 
-for one in sys.argv[1].split('|'):
-    print('read' if names_kept(Path(one, 'lib')) == names_kept(Path(one, 'lib')) else 'lost', len(os.listdir(one)))
+places, names = [part.split('|') for part in sys.argv[1].split('?')]
+for one in places:
+    first, then = [(names_kept(Path(one, 'lib')), macros_kept(Path(one, 'lib'), 'any')) for _ in range(2)]
+    kept = Kept(then[1].partition(HEADERS)[2])
+    print('read' if first == then else 'lost', len(os.listdir(one)))
+    print(*(b'+'.join(sorted(b''.join(body.split()) for body in kept.get(name.encode()))).decode() for name in names))
 """
 EDITS = """import os
 import runpy
@@ -132,14 +139,24 @@ OLD = 14
 CODE, KEPT, GONE = 'the answer is the one of the code', 'a tree stays while its code does', 'only an old tree goes'
 ANSWER, STAYS = 'the answer of slangc is the one of the code', 'an answer of slangc stays while its files do'
 BESIDE = 'only a compiler of the store gets a file with the names'
+BODIES = 'the kept macros are those of the headers'
+FETCHED = 'fetch reads the headers, so no later run has to'
 EDITED = 'a run stops if the code of the tools changes under it'
 ASKED = 'a question about a command links nothing'
-CLAIMS = CODE, KEPT, GONE, ANSWER, STAYS, BESIDE, EDITED, ASKED
+CLAIMS = CODE, KEPT, GONE, ANSWER, STAYS, BESIDE, EDITED, ASKED, BODIES, FETCHED
 FAULTS = {
     'the question asks for a program': ('syntax/c/front_commands.py', "ASKS = '-###', '-c'", "ASKS = '-###',", ASKED),
     'a process with other code makes facts': ('syntax/c/tree_facts.py', 'if self.mark != MARK:', 'if False:', EDITED),
     'a compiler of a person gets a file': ('syntax/c/included_files.py', 'if not is_own(kept):', 'if False:', BESIDE),
     'no compiler gets a file': ('syntax/c/included_files.py', 'if not is_own(kept):', 'if True:', BESIDE),
+    'a compiler of a person gets a file of macros': (
+        'syntax/c/possible_names.py', 'if is_own(kept):', 'if True:', BESIDE),
+    'a macro gives the body of a longer name': (
+        'syntax/c/possible_names.py', "mark = name + b' '", 'mark = name', BODIES),
+    'the second line of a macro is lost': (
+        'syntax/c/possible_names.py', "body.replace(b'\\n', b' ')", 'body', BODIES),
+    'fetch reads no headers': (
+        'fetching/fetch.py', "if args.toolchain or any('headers'", "if args.toolchain or any('no headers'", FETCHED),
     'a header is no part of the key': (
         'syntax/c/syntax_tree.py', "included_files.digest(path, memo))", "b'')", CODE),
     'a macro of the build is no part of the key': (
@@ -251,11 +268,20 @@ def named_beside(draw, world):
     root = world.folder('beside', draw_project(draw.inner('beside'), languages=('c',)))
     script, places = world.place / 'names.py', [world.place / 'person', root / 'build' / 'zig']
     put_text(script, NAMES)
+    word, numbers = draw.word(), [str(100 + draw.below(100) * 5 + at) for at in range(4)]
+    bodies = {word: numbers[:2], word + '_more': [numbers[2]], 'a_' + word: ['/*a*/' + numbers[3]]}
+    text = '#define %s %s\n#undef %s\n#define %s %s\n#define %s %s\n#define a_%s /* a\n*/ %s\n' % (
+        word, numbers[0], word, word, numbers[1], word + '_more', numbers[2], word, numbers[3])
     for place in places:
         (place / 'lib' / 'include').mkdir(parents=True)
-        put_text(place / 'lib' / 'include' / 'one.h', '#define %s 1\n' % draw.word())
-    said = world.run(root, 'clean', hook=(str(script), '|'.join(map(str, places))))
-    claim(said.text.split() == ['read', '1', 'read', '2'], '%s: %s' % (BESIDE, said.text[-1500:]))
+        put_text(place / 'lib' / 'include' / 'one.h', text)
+    said = world.run(root, 'clean', hook=(str(script), '%s?%s' % ('|'.join(map(str, places)), '|'.join(bodies))))
+    ends, values = said.text.splitlines()[::2], said.text.splitlines()[1::2]
+    claim(ends == ['read 1', 'read 3'], '%s: %s' % (BESIDE, said.text[-1500:]))
+    claim(values == [' '.join('+'.join(sorted(every)) for every in bodies.values())] * 2, '%s: %s, not %s' % (
+        BODIES, said.text[-1500:], bodies))
+    said = world.run(root, 'fetch')
+    claim(said.status == 0 and 'the headers of zig are read' in said.text, '%s: %s' % (FETCHED, said.text[-1500:]))
 
 
 def edited(draw, world):
@@ -284,7 +310,7 @@ def holds(draw, world):
         asks_only(draw, world)
     if world.aimed in ('', EDITED):
         edited(draw, world)
-    if world.aimed in ('', BESIDE):
+    if world.aimed in ('', BESIDE, BODIES, FETCHED):
         named_beside(draw, world)
     every, wrong, texts = [Ways(language, draw.word(), draw.word()) for language in draw.order(ENDINGS)], [], []
     checks = [check for check, claims in CLAIMED.items() if world.aimed in ('', *claims)]

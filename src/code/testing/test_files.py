@@ -69,7 +69,7 @@ def sources_of(item, outputs, values):
     name = expand(item, values)
     if '*' not in name:
         return [source_of(item, outputs, values)]
-    found = sorted(path for path in Path(values['root']).glob(name) if path.is_file())
+    found = sorted((path for path in Path(values['root']).glob(name) if path.is_file()), key=Path.as_posix)
     return found or die('%s: no file matches the pattern' % name)
 
 

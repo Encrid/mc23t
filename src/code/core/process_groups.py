@@ -24,6 +24,18 @@ lone_ended
           Ends each program that a group started and that no group has now.
           It gives the commands, since nothing tells the case at fault.
 
+need_running
+          After the end of the run, no program starts and no case counts. A
+          program that ended with the run says nothing about its case.
+Mark      A signal can come while its own thread sets the mark. An Event of
+          threading takes a lock for that. The signal then waits for its own
+          thread, and the run never ends. Nobody waits for this mark, so it
+          has no lock.
+begin     The mark comes before the look, and a signal sets the end before it
+          looks for marks. So 1 of the 2 sees the other.
+is_starting
+          Not for this thread: a signal stops it, so it starts nothing more.
+
 own_group Puts the tool itself into a group, so its end ends what it started. A
           command can start another command. The group of the outer one then
           holds the inner one, and all that the inner one starts.
@@ -39,9 +51,22 @@ import time
 from core.machine import SYSTEM
 from core.report import die
 
-RUNNING, STARTING, GUARD, OVER, OWN = set(), set(), threading.Lock(), threading.Event(), []
 SOON = 10
 LAST = 30
+
+
+class Mark:
+    def __init__(self):
+        self.stands = False
+
+    def set(self):
+        self.stands = True
+
+    def is_set(self):
+        return self.stands
+
+
+RUNNING, STARTING, GUARD, OVER, OWN = set(), set(), threading.Lock(), Mark(), []
 
 
 @contextlib.contextmanager
@@ -53,7 +78,12 @@ def groups_now():
 class Group:
     def __init__(self, processor=None):
         self.system, self.pid, self.guard = SYSTEM.new_group(processor), 0, threading.Lock()
-        self.left, self.stopped = [], False
+        self.left, self.stopped, self.thread = [], False, threading.get_ident()
+
+    def begin(self):
+        with GUARD:
+            STARTING.add(self)
+        need_running()
 
     def take(self, pid, handle=None):
         self.pid = pid
@@ -62,6 +92,8 @@ class Group:
         with GUARD:
             RUNNING.add(self)
             STARTING.discard(self)
+        self.stopped = OVER.is_set()
+        need_running()
 
     def kill(self):
         with self.guard:
@@ -99,8 +131,7 @@ class Program(subprocess.Popen):
         self.group = Group(processor)
         given['env'] = SYSTEM.group_environment(self.group.system, given.get('env'))
         try:
-            with GUARD:
-                STARTING.add(self.group)
+            self.group.begin()
             with SYSTEM.starting_on(processor):
                 super().__init__(argv, **SYSTEM.start_options(), **given)
             handle = int(getattr(self, '_handle', 0))
@@ -111,8 +142,6 @@ class Program(subprocess.Popen):
                 super().kill()
             self.group.close()
             raise
-        if OVER.is_set():
-            self.kill()
 
     def kill(self):
         self.group.kill()
@@ -122,6 +151,15 @@ class Program(subprocess.Popen):
         self.ended = True
         self.group.close()
         return code
+
+
+def need_running():
+    if OVER.is_set():
+        die('the run ends, so no program starts and no case counts')
+
+
+def is_starting():
+    return any(one.thread != threading.get_ident() for one in list(STARTING))
 
 
 def checked_end(names, error):
@@ -153,4 +191,4 @@ def end_all():
 
 def own_group():
     if not OWN:
-        OWN.append(SYSTEM.hold_children(LAST))
+        OWN.append(SYSTEM.hold_children(LAST, OVER.set, is_starting))

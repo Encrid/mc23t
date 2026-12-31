@@ -32,13 +32,28 @@ zip_extracted
             out of it. A question for each of 20,000 files takes minutes.
             Python drops the rights of a zip to run a file, so it gives them.
 swapped     Works also while a program holds the file open.
+own_word    A word that no other run has. The number of a process is no such
+            word: in 2 containers with 1 store, 2 processes can have the same.
+part_beside The form of a name of a part.
+old_parts   A run that stopped leaves its file or folder there. Nobody has that
+            name again, so each later one removes what is OLD.
+OLD         The seconds after which no run still works on such a file.
 text_given  The only way out of our folders, for the files that a project gets
             from us. It makes a new file, or changes one whose text the caller
-            read before. Only setup/ calls it.
+            read before. Only setup/ calls it. The new text has a file of its
+            own first, so a run that stops leaves the old file whole. Only a
+            kill or a loss of power leaves the part, beside it in the folder of
+            the person. A call for that file more than a day later removes it.
+
+            The new file has the mode of the old one. On Windows it has the
+            rights of the folder, and not those that only the old file had.
+need_same   Looks again just before the change, since the text took some time.
 """
 import contextlib
 import functools
+import glob
 import os
+import re
 import shutil
 import stat
 import time
@@ -49,7 +64,7 @@ from core.folders import build_folder, lock_folder, machine_folder, start_root, 
 from core.machine import SYSTEM
 from core.report import die
 
-HELD = 5
+HELD, OLD, PART = 5, 86400, re.compile(r'\.[0-9a-f]{16}\.part')
 REFUSED = 'refused for %g seconds, since another program holds it or this user has no right'
 OUT = 'C23_OUT'
 NAMES = (OUT, 'C23_ROOT', 'C23_STORE', 'MC23T_LOCKS', 'MC23T_MACHINE')
@@ -181,8 +196,7 @@ def when_free(act, most=HELD):
             _wait_more(error, end, most)
 
 
-def put_whole(part, path, enough=lambda: False, most=HELD):
-    source, target = own_path(part, itself=True), own_path(path, itself=True)
+def _put_named(source, target, enough=lambda: False, most=HELD):
     end = time.monotonic() + most
     while True:
         try:
@@ -192,6 +206,10 @@ def put_whole(part, path, enough=lambda: False, most=HELD):
             if enough():
                 return
             _wait_more(error, end, most)
+
+
+def put_whole(part, path, enough=lambda: False, most=HELD):
+    _put_named(own_path(part, itself=True), own_path(path, itself=True), enough, most)
 
 
 def swapped(source, target, inside=None):
@@ -272,13 +290,55 @@ def zip_extracted(zipped, members, folder):
             os.chmod(made, os.stat(made).st_mode | runs)
 
 
-def text_given(path, text, old=None, mode=None):
-    now = path.read_text(encoding='utf-8', errors='replace') if path.is_file() else None
-    if now not in (old, text):
+def own_word():
+    return os.urandom(8).hex()
+
+
+def part_beside(path):
+    return path.with_name('%s.%s.part' % (path.name, own_word()))
+
+
+def old_parts(path):
+    for left in path.parent.glob(glob.escape(path.name) + '.*.part'):
+        with contextlib.suppress(OSError):
+            if PART.fullmatch(left.name[len(path.name):]) and time.time() - left.stat().st_mtime > OLD:
+                yield left
+
+
+def text_there(path):
+    return path.read_text(encoding='utf-8', errors='replace') if path.is_file() else None
+
+
+def need_same(path, *texts):
+    if text_there(path) not in texts:
         die('%s changed while this run read it: run the same command again' % path.as_posix())
+
+
+def need_writable(path):
+    if not os.access(path, os.W_OK):
+        die('%s can only be read, so this run does not change it: give yourself the right to write it, and run the '
+            'command again' % path.as_posix())
+
+
+def text_given(path, text, old=None, mode=None):
+    now = text_there(path)
+    need_same(path, old, text)
     path.parent.mkdir(parents=True, exist_ok=True)
-    if now != text:
-        with open(path, 'x' if old is None else 'w', encoding='utf-8', newline='\n') as out:
-            put_data(out, text)
+    place = Path(SYSTEM.real_path(path))
+    for left in old_parts(place):
+        with contextlib.suppress(OSError):
+            left.unlink(missing_ok=True)
+    part = part_beside(place)
+    try:
+        if now != text:
+            with open(part, 'x', encoding='utf-8', newline='\n') as out:
+                put_data(out, text)
+            if now is not None:
+                need_writable(place)
+                part.chmod(stat.S_IMODE(os.stat(place).st_mode))
+            need_same(path, now)
+            _put_named(part, place)
+    finally:
+        part.unlink(missing_ok=True)
     if mode:
-        path.chmod(mode)
+        place.chmod(mode)

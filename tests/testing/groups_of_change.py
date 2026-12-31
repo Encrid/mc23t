@@ -11,11 +11,12 @@ model says which groups must come and which can come.
 GROUPS   A group names its files, or takes all code, or tests the project as a
          whole. Each seed has a repository with a group that takes all code, and
          1 with none, since such a group tests each file.
-deep     A star stays in 1 folder, and a capital letter counts. So 1 of the last
-         2 groups has the deep file, and the other one does not.
+deep     A star stays in 1 folder, and a capital letter counts. So 1 of 2 groups
+         has the deep file, and the other one does not. A last group has only it.
 asked_git
          The command finds the change itself: a new file, a name that git writes
-         in its own form, and a clone with no other branch.
+         in its own form, and a clone with no other branch. A move also changes
+         the group of the old place, and git shows it as 1 file of the new one.
 LONE     No group names this file. If somebody deletes it, nobody knows who
          still needs it.
 AFTER    What a claim calls a change, so a planted fault names the change that it
@@ -44,7 +45,8 @@ LACKS, ALSO = 'the change can break a group that is not named', 'the change name
 FREE = 'a file with no group is not named'
 NEW, HELD_NEW = 'a file that git does not hold yet is no change', 'a file with a letter that is not ASCII is no change'
 ALONE = 'with no branch to compare with, a file with no group is not named'
-ASKED = NEW, HELD_NEW, ALONE
+MOVED = 'a move of a file names the groups of its old place'
+ASKED = NEW, HELD_NEW, ALONE, MOVED
 FAULTS = {
     'a deleted file gives no group': (
         'testing/affected_tests.py', 'if setting or not mine and path.startswith(CODE + BUILT):', 'if setting:',
@@ -68,12 +70,10 @@ FAULTS = {
     'a star goes into each folder': (
         'core/files.py', "'*': '[^/]*'", "'*': '.*'", ALSO + ' after deep'),
     'a new file is no change': (
-        'core/git.py',
-        "    return [*paths_in(answer(root, 'diff', '--name-only', '-z', since)),\n            *paths_in(",
-        "    return [*paths_in(answer(root, 'diff', '--name-only', '-z', since)),\n            *paths_in(b'' and ",
-        NEW),
+        'core/git.py', '*paths_in(new)]', "*paths_in(b'' and new)]", NEW),
+    'a move has only its new place': ('core/git.py', "'--no-renames', ", '', MOVED),
     'git writes the name of a file in its own form': (
-        'core/git.py', "'diff', '--name-only', '-z', since", "'diff', '--name-only', since", HELD_NEW),
+        'core/git.py', "'--no-renames', '-z', span", "'--no-renames', span", HELD_NEW),
     'without another branch, nothing changed': (
         'testing/affected_tests.py', 'if since else files_listed(root)', 'if since else []', ALONE)}
 GROUPS, WHOLE, LONE = ('files', 'files', 'files', 'whole'), 'whole', 'src/lone/lone.py'
@@ -116,6 +116,7 @@ class Repository:
         near = self.sources[0].rpartition('/')[0]
         self.groups[draw.word()] = 'files', [near + '/*']
         self.groups[draw.word()] = 'files', [near + '/**/*.py', self.deep.upper()]
+        self.groups[draw.word()] = 'files', [self.deep]
         self.texts = {path: 'call_%s()\n' % path.rpartition('/')[2][:-3] for path in self.sources}
         self.texts.update({path: 'VALUE = 1\n' for path in self.helpers})
         self.texts.update({self.file(name): self.cases(name, 1) for name in self.groups})
@@ -212,6 +213,17 @@ def asked_git(draw, world, repository, root):
         said = world.run(root, 'affected_tests', '--into', branch)
         claim(said.status == 1 and wanted + ': no case group' in said.text, '%s: %s: %d: %s' % (
             name, wanted, said.status, said.text[-900:]))
+    if world.aimed in ('', MOVED):
+        moved(draw, world, repository, root)
+
+
+def moved(draw, world, repository, root):
+    old, new = repository.deep, '%s/%s.py' % (repository.sources[0].rpartition('/')[0], draw.word())
+    git(root, 'mv', old, new)
+    said = world.run(root, 'affected_tests', '--into', 'dev')
+    wanted = repository.testers(old) | repository.testers(new)
+    claim('case groups that test the change: %d' % len(wanted) in said.lines(), '%s: %s to %s: not %s: %s' % (
+        MOVED, old, new, sorted(wanted), said.text[-900:]))
 
 
 def judged(draw, world, repository, coded):

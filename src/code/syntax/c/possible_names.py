@@ -18,11 +18,21 @@ unknown_header
 system_folders
               The headers of zig for the system of the target. If none has its
               name, all of them count.
+Kept          The macros of these headers, 1 line for each, in the order of
+              their names. So a search finds a name, and nobody makes a table.
+macros_kept   To read all headers takes seconds, and each run would do it. So
+              the lines stay in a file beside the headers.
+headers_read  fetch makes the files, so that no later run has to.
 """
+import bisect
+import contextlib
+import hashlib
 import re
 import threading
 from pathlib import Path
 
+from core.files import only_newest, read_whole, write_whole
+from core.own_writes import is_own
 from syntax.c import included_files
 
 SPLICED = re.compile(rb'\\[ \t]*\r?\n')
@@ -32,6 +42,21 @@ BODY = re.compile(rb'(?:#|%:)(?:[ \t]|/\*.*?\*/)*define(?:[ \t]|/\*.*?\*/)+([A-Z
 PASTED = (b'##', b'%:%:')
 SYSTEM, GATE = {}, threading.Lock()
 PROJECT = ('src', 'include', 'tests')
+OWN = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
+HEADERS = b'\n\n'
+
+
+class Kept:
+    def __init__(self, text):
+        self.lines = text.split(b'\n')
+
+    def get(self, name, _=()):
+        mark = name + b' '
+        at, found = bisect.bisect_left(self.lines, mark), []
+        while at < len(self.lines) and self.lines[at].startswith(mark):
+            found.append(self.lines[at][len(mark):])
+            at += 1
+        return found
 
 
 def bodies_of(texts):
@@ -44,10 +69,10 @@ def bodies_of(texts):
 
 def system_folders(lib, target):
     system = (target.split('-') + [''])[1].split('.')[0]
-    every = sorted(path for path in (lib / 'libc' / 'include').glob('*') if path.is_dir())
+    every = sorted((path for path in (lib / 'libc' / 'include').glob('*') if path.is_dir()), key=Path.as_posix)
     mine = [path for path in every if (path.name.split('-') + [''])[1] == system]
     general = [path for path in every if path.name.startswith('generic-')]
-    return [lib / 'include'] + (sorted({*mine, *general}) if mine else every)
+    return [lib / 'include'] + (sorted({*mine, *general}, key=Path.as_posix) if mine else every)
 
 
 def system_macros(zig, target):
@@ -56,11 +81,32 @@ def system_macros(zig, target):
         return None
     with GATE:
         if (lib, target) not in SYSTEM:
-            folders = system_folders(lib, target)
-            SYSTEM[lib, target] = bodies_of(path.read_bytes() for top in folders for path in top.rglob('*')
-                                            if path.is_file()), {path.relative_to(top).as_posix() for top in folders
-                                                                 for path in top.rglob('*') if path.is_file()}
+            headers, _, lines = macros_kept(lib, target).partition(HEADERS)
+            SYSTEM[lib, target] = Kept(lines), set(headers.decode().split('\n'))
     return SYSTEM[lib, target]
+
+
+def macros_kept(lib, target):
+    folders = system_folders(lib, target)
+    systems = hashlib.sha256(' '.join(path.name for path in folders).encode()).hexdigest()[:8]
+    kept = lib.parent / ('macros-%s-%s.txt' % (OWN, systems))
+    if kept.is_file():
+        with contextlib.suppress(OSError):
+            return read_whole(kept)
+    places = [(top, path) for top in folders for path in top.rglob('*') if path.is_file()]
+    bodies = bodies_of(path.read_bytes() for _, path in places)
+    lines = sorted({name + b' ' + body.replace(b'\n', b' ') for name, every in bodies.items() for body in every})
+    headers = '\n'.join(sorted({path.relative_to(top).as_posix() for top, path in places})).encode()
+    text = headers + HEADERS + b'\n'.join(lines).decode('ascii', 'replace').encode()
+    if is_own(kept):
+        with contextlib.suppress(OSError):
+            write_whole(kept, text.decode())
+            only_newest(lib.parent.glob('macros-*-%s.txt' % systems), included_files.VERSIONS)
+    return text
+
+
+def headers_read(zig, targets):
+    return None not in [included_files.system_names(zig), *(system_macros(zig, target) for target in targets)]
 
 
 def unknown_header(files, headers, memo):

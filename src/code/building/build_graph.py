@@ -56,7 +56,7 @@ from syntax.python.imports import reached_modules
 
 FEW = 100
 STAGE, COMMANDS = 'stage', SOURCE / 'commands.py'
-TAKEN = ('obj', STAGE, 'proof', 'cases', 'failed', 'times.json', 'times_broken.json', 'passed.json')
+TAKEN = ('obj', STAGE, 'proof', 'proof.txt', 'cases', 'failed', 'times.json', 'times_broken.json', 'passed.json')
 PACKED = ('scratch', 'license', 'readme.md', 'third_party', 'package.txt')
 
 
@@ -107,7 +107,8 @@ def filled_items(items, values):
 
 def runtime_files(mine):
     found = [Path(one) for one in expanded(mine.get('runtime', []) + mine.get('guard', []), mine) if one.endswith('.c')]
-    return [path.as_posix() for one in found for path in [one, *sorted(one.parent.glob('*.h'))]]
+    return [path.as_posix() for one in found for path in [one, *sorted(
+        one.parent.glob('*.h'), key=Path.as_posix)]]
 
 
 def named_files(steps, mine, root, out, given):
