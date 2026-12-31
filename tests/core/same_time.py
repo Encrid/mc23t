@@ -67,8 +67,8 @@ CLAIMS = (SLOT, TURN, MEMORY, TWICE, WHOLE, PARTS_OF, GONE, HELD, ENDS, 'runs at
 WINDOWS = sys.platform == 'win32'
 FAULTS = {
     'all projects of a folder have 1 lock': (
-        'core/locks.py', "handle = opened('folder', Path(place))\n    if not SYSTEM.take_lock(handle):\n        print(",
-        "handle = opened('folder', Path(place).parents[1])\n    if not SYSTEM.take_lock(handle):\n        print(", BESIDE),
+        'core/locks.py', "handle = opened('folder', Path(place))\n        if not",
+        "handle = opened('folder', Path(place).parents[1])\n        if not", BESIDE),
     'nobody waits for the use of a thing': (
         'testing/test_lanes.py', '    count = runs_at_once(names, slots, case, copies)\n',
         '    count, names = runs_at_once(names, slots, case, copies), []\n', SLOT),
@@ -95,7 +95,7 @@ FAULTS = {
     'what a stopped run left stays': (
         'core/files.py', 'if time.time() - left.stat().st_mtime > OLD:', 'if False:', GONE)}
 FAULTS |= {
-    'a run does not wait for a file': ('core/files.py', 'if time.monotonic() > end:', 'if True:', FREE)} if WINDOWS else {}
+    'a run does not wait for a file': ('core/own_writes.py', 'if time.monotonic() > end:', 'if True:', FREE)} if WINDOWS else {}
 TOGETHER = (('build',), ('test',), ('pack',))
 SPEAKER, SLOTS, MANY, PATIENCE = 'tests/speaker.py', 3, 6, 100
 WORKERS, COPIES = 4, 2

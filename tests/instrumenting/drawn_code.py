@@ -15,6 +15,8 @@ Model   Runs a program for 1 number. Its spots are the sides that it reached.
 STEPS   What can stand in a function. A loop ends, since its limit is small.
 fixed   A condition that the build decides. The report names it, and does not
         count it.
+TOGETHER Runs a program of C#, and while that one ends, a program of C with 1
+        argument, then the first one again.
 Program Its files, its artifacts and cases, and each side of each branch: the
         place, the text of the report, and whether a case reached it.
 """
@@ -83,6 +85,13 @@ claims = {{ status = 0, line = ["{line}"] }}
 false = {{ run = ["{{python}}", "-c", "print()"], breaks = "line" }}
 
 '''
+
+TOGETHER = '''import subprocess, sys, time
+first = subprocess.Popen(sys.argv[1:-2], stdout=subprocess.PIPE)
+print(first.stdout.readline().decode().strip(), flush=True)
+time.sleep(0.3)
+others = [subprocess.run(one).returncode for one in (sys.argv[-2:], sys.argv[1:-2])]
+sys.exit(first.wait() or any(others))'''
 
 
 @dataclasses.dataclass(frozen=True)

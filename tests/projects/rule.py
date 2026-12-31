@@ -55,6 +55,10 @@ shown    The text of a tool gets 4 spaces, so an error of a tool with a fault do
          error:` or `can't open file` gets a space after its first letter.
 STOPPED  A rule with an error of its own proves nothing, so it ends with 2.
 WIDTH    So many seeds run at the same time.
+emptied  A run that was stopped leaves its projects, so the next one removes them.
+         A project goes as soon as its seed has its answer, since the seed makes
+         the same one again. Only an error of the rule keeps it. So no run needs
+         more than LEAST, and with less it does not start.
 """
 import ast
 import concurrent.futures
@@ -71,16 +75,16 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / one) for one in ('', '../src/code')]
 from core.files import own_name, own_word
 from core.folders import store_folder
-from fetching.unpack import given_name
+from core.own_writes import cleared
+from fetching.unpack import given_name, one_run
 from projects.claims import Broken, claim
 from projects.draw import Draw
 from projects.guard import guarded
 from projects.small_projects import draw_project, files_of, write
 from projects.tools import SHARED, Tools, stopped, store_named
 from testing.claims import REFUSED, UNSTARTED
-from testing.test_files import cleared
 
-WIDTH = 4
+WIDTH, LEAST = 4, 5 << 30
 RECORDS = ('times.json', 'times_broken.json', 'passed.json')
 STOPPED = 'the rule itself stopped:\n'
 GOOD = 'a good project gives no error'
@@ -135,18 +139,16 @@ class World:
 def warmed(tools):
     graph = tools.home / 'src' / 'code' / 'building' / 'graph.zig'
     warm = tools.store / 'warm' / hashlib.sha256(graph.as_posix().encode() + graph.read_bytes()).hexdigest()[:16]
-    if not warm.is_dir():
-        root = own_name(warm)
-        root.mkdir(parents=True)
-        write(root, files_of(draw_project(Draw(0, 'warm'), languages=('c',))))
-        made = tools.run(root, 'build')
-        if made.status:
-            stopped('the first build of these tools fails: %s' % made.text)
-        with contextlib.suppress(OSError):
-            given_name(root / 'build' / 'zig-cache', warm)
-        cleared(root)
+    with one_run(warm):
         if not warm.is_dir():
-            stopped('the first build has no place at %s' % warm)
+            root = own_name(warm)
+            root.mkdir(parents=True)
+            write(root, files_of(draw_project(Draw(0, 'warm'), languages=('c',))))
+            made = tools.run(root, 'build')
+            if made.status:
+                stopped('the first build of these tools fails: %s' % made.text)
+            given_name(root / 'build' / 'zig-cache', warm)
+            cleared(root)
     return warm
 
 
@@ -174,6 +176,8 @@ def judged(rule, name, seed, case, tools, warm, aimed):
         answer, fault, names = '', STOPPED + traceback.format_exc(), ()
     if (fault and not aimed) or aimed not in ('', *names) or fault.startswith(STOPPED):
         told_whole(name, seed, tools.store, [*world.tools.told, fault or 'the seed holds'], aimed)
+    if not fault.startswith(STOPPED):
+        cleared(place, sure=False)
     return seed, hashlib.sha256(answer.encode()).hexdigest()[:16], names, fault, world.spent
 
 
@@ -255,10 +259,21 @@ def each_fault(name, rule, case, store, numbers):
     for at, fault in enumerate(rule.FAULTS):
         print('the fault: %s' % fault)
         ends.append(asked(name, rule, case / str(at), store, numbers, fault, case / 'tools'))
+        if ends[-1] != 2:
+            cleared(case / str(at), sure=False)
     left = [fault for fault, end in zip(rule.FAULTS, ends) if end != 1]
     print('%d of %d faults NOT NOTICED: %s' % (len(left), len(ends), ' / '.join(left)) if left else
           'each fault is noticed: %d' % len(ends))
     return 2 if 2 in ends else min(ends)
+
+
+def emptied(case):
+    case.mkdir(parents=True, exist_ok=True)
+    for old in case.iterdir():
+        cleared(old)
+    free = shutil.disk_usage(case).free
+    if free < LEAST:
+        stopped('%s has %.1f GB free, and a rule needs %d' % (case.as_posix(), free / (1 << 30), LEAST >> 30))
 
 
 def main():
@@ -270,9 +285,12 @@ def main():
         return 2
     case, store = Path(case).resolve(), Path(build) / 'rule_store'
     numbers = Path(seeds).read_text(encoding='utf-8').split()
+    emptied(case)
     guarded(case, stores_of(rule, store))
     end = each_fault(name, rule, case, store, numbers) if fault == ['faults'] else asked(
         name, rule, case, store, numbers, *(fault or ['']), case / 'tools')
+    if end != 2:
+        cleared(case / 'tools', sure=False)
     for path in WHOLE:
         print('the whole text of a red seed: %s' % path)
     return end

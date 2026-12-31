@@ -11,6 +11,7 @@ patched     A hunk applies only at its own line, moved by the lines that the
 """
 import re
 
+from core.own_writes import text_written
 from core.report import die
 
 
@@ -50,4 +51,4 @@ def patched(tree, patch):
                 die('%s does not apply to %s' % (patch.as_posix(), name))
             lines[at + shift:at + shift + len(old)] = new
             shift += len(new) - len(old)
-        (tree / name).write_bytes('\n'.join(lines).encode('utf-8'))
+        text_written(tree / name, '\n'.join(lines), '', tree)

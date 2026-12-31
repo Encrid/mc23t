@@ -45,15 +45,15 @@ FAULTS = {
     'the stamp does not state the folder of the patches': (
         'fetching/fetch.py', "if 'top' in source else []", "if '{' in source.get('top', '') else []", PATCHED),
     'a source that is there is fetched again': (
-        'fetching/fetch.py', "return (into / 'fetched.txt').is_file() and", 'return False and', AGAIN),
+        'fetching/fetch.py', "return (into / STAMP).is_file() and", 'return False and', AGAIN),
     'a source has its stamp before its patch': (
         'fetching/fetch.py', '''\
         for patch in patches:
             patched(tree, patch)
         licenses_there(source, values)
-        write_whole(into / 'fetched.txt', stamp)
+        write_whole(into / STAMP, stamp)
 ''', '''\
-        write_whole(into / 'fetched.txt', stamp)
+        write_whole(into / STAMP, stamp)
         for patch in patches:
             patched(tree, patch)
 ''', STOPPED),
@@ -62,11 +62,11 @@ FAULTS = {
     fresh.mkdir()
     for archive, keep in archives:
         unpacked(archive, fresh, keep)
-    (fresh / STAMP).write_text(folder_stamp(packs), encoding='utf-8')
+    text_written(fresh / STAMP, folder_stamp(packs))
 ''', '''\
-    fresh = shutil.rmtree(folder, ignore_errors=True) or folder
+    fresh = cleared(folder) or folder
     fresh.mkdir()
-    (fresh / STAMP).write_text(folder_stamp(packs), encoding='utf-8')
+    text_written(fresh / STAMP, folder_stamp(packs))
     for archive, keep in archives:
         unpacked(archive, fresh, keep)
     return
@@ -86,7 +86,7 @@ SOURCE = '''
 name = "%s"
 url = "third_party/drawn.zip"
 sha256 = "%s"
-into = "{build}/sources/%s"
+into = "{build}/third_party/%s"
 top = "%s"
 patches = ["third_party/drawn.patch"]
 license = "license"
@@ -177,7 +177,7 @@ def holds(draw, world):
         root = world.folder('project', start.changed(more=(
             ('.toolchain/config/sources.toml', SOURCE % (source, hashlib.sha256(texts).hexdigest(), source, top)),
             ('third_party/drawn.zip', texts), ('third_party/drawn.patch', PATCH))))
-        into = root / 'build' / 'sources' / source
+        into = root / 'build' / 'third_party' / source
         fetched(tools, root, folder, into)
         there = {path.name for path in (folder / 'in').iterdir()}
         claim(kept <= there, '%s: with keep %s, not there: %s' % (LACKS, keep, sorted(kept - there)))

@@ -29,7 +29,8 @@ import subprocess
 from pathlib import Path
 
 from core import locks
-from core.files import put_whole, write_whole
+from core.files import write_whole
+from core.own_writes import cleared, put_whole
 from core.tool_commands import compiler_env
 from syntax.c import syntax_tree
 from syntax.c.front_commands import FRONT, launched
@@ -75,7 +76,7 @@ class Reads:
             if why:
                 return None, why
             text = names.read_text(encoding='utf-8', errors='surrogateescape').partition(':')[2]
-            names.unlink()
+            cleared(names)
         files = sorted({SHIFTED.sub(r'\1\2', one).replace('\\', '/') for one in WORDS.findall(text)})
         stored = {'files': files, 'digest': self.digest(files)}
         stored_at(path, stored)
@@ -120,6 +121,6 @@ def precompiled(reads, flags, language, forced, is_ours):
             for old in path.parent.glob(name + '.*.*'):
                 with contextlib.suppress(OSError):
                     if not old.name.startswith(path.stem):
-                        old.unlink()
+                        cleared(old)
         return path, forced[count:], None
     return None, forced, None

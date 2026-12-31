@@ -27,9 +27,12 @@ BUILTINS = ('__builtin_align_up', '__builtin_align_down', '__builtin_convertvect
             '__builtin_sub_overflow', '__builtin_mul_overflow', '__builtin_popcountg', '__builtin_clzg',
             '__builtin_ctzg')
 ATTRIBUTES = ('gnu::cold', 'gnu::hot', 'gnu::noinline', 'gnu::always_inline', 'gnu::format', 'gnu::nonnull',
-              'gnu::visibility', 'clang::ext_vector_type', 'clang::matrix_type')
+              'gnu::visibility', 'gnu::dllexport', 'clang::ext_vector_type', 'clang::matrix_type',
+              'clang::import_module', 'clang::import_name', 'clang::export_name')
 REQUIRED = {'__builtin_trap', 'clang::nomerge'}
 REQUIRES = re.compile(r'(?:\w+_)?require\Z')
+PRAGMA = re.compile(r'\b_Pragma\b|\b__extension__\b')
+ONCE = re.compile(r'\s*#\s*pragma\s+once\b')
 ASM = re.compile(r'\b(?:asm|__asm|__asm__)\b')
 PROCESSORS = re.compile(r'\b(?:__x86_64__|__i386__|__aarch64__|__arm__|__arm64__|_M_X64|_M_IX86|_M_ARM64|_M_ARM|'
                         r'__riscv|__powerpc__|__powerpc64__|__wasm__|__wasm32__|__wasm64__)\b')
@@ -38,7 +41,7 @@ OTHERS = ('else', 'elif', 'elifdef', 'elifndef')
 
 
 def check_atomics(src):
-    code = src.code
+    code = src.words
     for m in re.finditer(r'\b_Atomic\b', code):
         src.say('A3', src.line_of(m.start()), 'the keyword _Atomic: write the type of <stdatomic.h> by its name')
     for n, line in src.directives.items():
@@ -55,12 +58,17 @@ def check_atomics(src):
 
 
 def check_extensions(src, functions):
-    code = src.code
+    code = src.words
     allowed = [(f.open_at, f.close_at) for f in functions if REQUIRES.match(f.name)]
     for m in re.finditer(r'\b__builtin_\w+', code):
         own = m.group() in REQUIRED and any(a < m.start() < b for a, b in allowed)
         if m.group() not in BUILTINS and not own:
             src.say('A4', src.line_of(m.start()), 'the extension %s is not in the list of A4' % m.group())
+    for m in PRAGMA.finditer(code):
+        src.say('A4', src.line_of(m.start()), 'the extension %s is not in the list of A4' % m.group())
+    for n in src.directives:
+        if src.word_at(n) == 'pragma' and not ONCE.match(src.directives[n]):
+            src.say('A4', n, 'a #pragma: A4 allows none')
     for m in re.finditer(r'\[\[(.*?)\]\]', code, re.S):
         for name in re.findall(r'\b(\w+\s*::\s*\w+)', m.group(1)):
             name = re.sub(r'\s+', '', name).replace('__gnu__', 'gnu').replace('__clang__', 'clang')
@@ -76,6 +84,8 @@ def check_asm(src, functions, statements):
         first = any(begun <= m.start() < end and not code[begun:m.start()].strip() for begun, end in statements)
         if inside or first:
             src.say('A5', src.line_of(m.start()), 'asm: the compiler does not examine its instructions')
+    for m in ASM.finditer(src.macros):
+        src.say('A5', src.line_of(m.start()), 'asm: the compiler does not examine its instructions')
 
 
 def check_processors(src):

@@ -38,8 +38,9 @@ import tempfile
 import threading
 from pathlib import Path
 
-from core.files import put_whole, read_whole
+from core.files import read_whole
 from core.languages import LANGUAGES, language_module, language_named
+from core.own_writes import cleared, put_whole
 
 INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include(?:_next)?\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
 EMBED = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*embed\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
@@ -295,12 +296,12 @@ def names_kept(lib):
     except OSError:
         if part:
             with contextlib.suppress(OSError):
-                os.unlink(part)
+                cleared(part)
         return names
     for old in lib.parent.glob('mc23t-names-*.txt'):
         if old != kept:
             with contextlib.suppress(OSError):
-                old.unlink()
+                cleared(old)
     return names
 
 

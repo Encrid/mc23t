@@ -14,7 +14,8 @@ import contextlib
 import os
 import threading
 
-from core.locks import file_locked, gave, machine, opened
+from core.folders import machine_folder
+from core.locks import file_locked, gave, opened
 from core.machine import SYSTEM
 
 GIVEN, TAKING = collections.Counter(), threading.Lock()
@@ -23,7 +24,7 @@ GIVEN, TAKING = collections.Counter(), threading.Lock()
 def locked_ones(numbers):
     held = {}
     for number in numbers:
-        handle = opened('processor.%d' % number, machine())
+        handle = opened('processor.%d' % number, machine_folder())
         if SYSTEM.take_lock(handle):
             held[number] = handle
         else:
@@ -34,7 +35,7 @@ def locked_ones(numbers):
 def free_processor():
     numbers = SYSTEM.processors()
     core_of = {number: at for at, core in enumerate(SYSTEM.cores()) for number in core}
-    with file_locked('processors', machine()):
+    with file_locked('processors', machine_folder()):
         held = locked_ones(numbers)
         busy = collections.Counter(core_of[number] for number in numbers if number not in held)
         best = min(held or numbers, key=lambda one: (busy[core_of[one]], GIVEN[one], one))

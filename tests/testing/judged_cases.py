@@ -64,13 +64,13 @@ FAULTS = {
     'a false order is green': (
         'testing/claims.py', 'return all(any(line == one.strip() for one in rest) for line in wanted)',
         'return set(wanted) <= {one.strip() for one in lines}', RIGHT % 'a false order'),
-    'a step puts no file': ('testing/test_process.py', 'SYSTEM.rename_file(spare, located(path, values))', 'pass',
+    'a step puts no file': ('testing/test_process.py', "swapped(spare, located(path, values), values['case'])", 'pass',
                             RIGHT % 'a step that puts a file'),
     'a row with no answer is green': ('testing/claims.py', "found = [(False, 'has no answer')] * len(rows)",
                                       "found = [(True, 'as written')] * len(rows)",
                                       RIGHT % 'a table that ends early'),
     'the next run removes the files of a red case': (
-        'testing/test_files.py', 'os.replace(folder, kept)', 'cleared(folder)', 'a red case keeps its files'),
+        'testing/test_files.py', 'put_whole(folder, kept)', 'cleared(folder)', 'a red case keeps its files'),
     'the first file of a step comes first': (
         'testing/test_process.py', 'for spare, path, _ in reversed(spares):',
         'for spare, path, _ in (time.sleep(number) or one for number, one in enumerate(spares)):',

@@ -18,6 +18,7 @@ from core.file_classes import CODE, taken
 from core.files import document
 from core.languages import HEADERS, LANGUAGES
 from core.report import report
+from syntax.c.c_source import Source
 
 WORDED = re.compile(r'\w')
 TYPE = re.compile(r'\b(?:struct|union|enum(?:\s+class)?\b)\s*(\w*)\s*(?::[^{;]*)?\{([^}]*)\}[ \t]*(\w*)')
@@ -38,8 +39,8 @@ def inside(body):
     return [item.split('=')[0].strip() for item in body.split(',') if item.strip()]
 
 
-def names(text):
-    text = re.sub(r'\[\[.*?\]\]\s*', '', text.replace('\\\n', ' '))
+def names(path, text):
+    text = re.sub(r'\[\[.*?\]\]\s*', '', Source(path, text).plain.replace('\\\n', ' '))
     found = re.findall(r'^\s*#\s*define\s+(\w+)\(', text, re.M)
     for name, body in re.findall(r'^\s*#\s*define\s+(\w+)\s+\{(.*)\}\s*$', text, re.M):
         found += [name] + inside(body)
@@ -66,6 +67,6 @@ def main():
     for path in headers:
         doc, source = document(path), (root / path).read_text(encoding='utf-8')
         text = spans(root, doc)
-        found += ['%s: %s is not in %s' % (path, name, doc) for name in names(source)
+        found += ['%s: %s is not in %s' % (path, name, doc) for name in names(path, source)
                   if not has_word(name, text)]
     report(found, len(headers), absent='the project has no public header')

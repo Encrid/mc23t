@@ -10,11 +10,16 @@
 system_windows.h is the part of system.h for Windows. Its calls have names of
 their own here, so that windows.h and io.h bring no name into a changed copy.
 
+C23_SYSTEM_ERRORS           The number of stderr.
 C23_SYSTEM_READ_WRITE       _O_RDWR and _O_BINARY.
 C23_SYSTEM_ADD              _O_WRONLY, _O_CREAT, _O_APPEND and _O_BINARY.
 C23_SYSTEM_ALONE            _SH_DENYRW.
 C23_SYSTEM_OWN              _S_IREAD and _S_IWRITE.
 C23_SYSTEM_HELD             EACCES.
+C23_SYSTEM_TURNS            How often the open of the results tries again. It
+                            lets others read and write the file. But a scanner
+                            of viruses can hold a new file for some time.
+C23_SYSTEM_TURN             The milliseconds before it tries again.
 c23_system_append           An append of Windows is a seek and a write. So it
                             waits until no other program holds the file.
 
@@ -27,7 +32,10 @@ c23_system_append           An append of Windows is a seek and a write. So it
     #include <stdatomic.h>
     #include <stddef.h>
     #include <stdint.h>
+    #include <stdlib.h>
+    #include <string.h>
 
+static constexpr int32_t C23_SYSTEM_ERRORS = 2;
 static constexpr int32_t C23_SYSTEM_READ_WRITE = 0x8002;
 static constexpr uint32_t C23_SYSTEM_PAGE_READ_WRITE = 4u;
 static constexpr uint32_t C23_SYSTEM_MAP_WRITE = 2u;
@@ -35,6 +43,10 @@ static constexpr int32_t C23_SYSTEM_ADD = 0x8109;
 static constexpr int32_t C23_SYSTEM_ALONE = 0x10;
 static constexpr int32_t C23_SYSTEM_OWN = 0x180;
 static constexpr int32_t C23_SYSTEM_HELD = 13;
+static constexpr int32_t C23_SYSTEM_TURNS = 100;
+static constexpr uint32_t C23_SYSTEM_TURN = 20u;
+static constexpr char C23_SYSTEM_STOPPED[] =
+    "c23 stopped this program, since it cannot ";
 
 int32_t c23_system_open(const char *path, int32_t flags, ...)
     __asm__("_open");
@@ -55,23 +67,51 @@ void *c23_system_map_view(void *mapping, uint32_t access,
     uint32_t offset_high, uint32_t offset_low, size_t size)
     __asm__("MapViewOfFile");
 
+[[noreturn]] static inline void c23_system_stop(const char *text,
+    const char *path)
+{
+    const char *texts[] = {C23_SYSTEM_STOPPED, text, path, "\n"};
+    size_t at = 0;
+
+    assert(text != nullptr && path != nullptr);
+    while (at < sizeof(texts) / sizeof(*texts)
+        && c23_system_write(C23_SYSTEM_ERRORS, texts[at],
+            (uint32_t)strlen(texts[at])) > 0)
+        at++;
+    abort();
+}
+
+[[nodiscard]] static inline int32_t c23_system_open_results(const char *path)
+{
+    int32_t fd = c23_system_open(path, C23_SYSTEM_READ_WRITE);
+
+    for (int32_t i = 0; i < C23_SYSTEM_TURNS && fd < 0
+        && *c23_system_get_error() == C23_SYSTEM_HELD; i++) {
+        c23_system_sleep(C23_SYSTEM_TURN);
+        fd = c23_system_open(path, C23_SYSTEM_READ_WRITE);
+    }
+    return (fd);
+}
+
 [[nodiscard]] static inline atomic_uchar *c23_system_map(const char *path,
     size_t *size)
 {
-    int32_t fd = c23_system_open(path, C23_SYSTEM_READ_WRITE);
-    int64_t length = fd < 0 ? 0 : c23_system_get_length(fd);
+    int32_t fd = c23_system_open_results(path);
+    int64_t length = fd < 0 ? -1 : c23_system_get_length(fd);
     void *mapping = nullptr;
+    void *all = nullptr;
 
     assert(size != nullptr);
     if (length > 0)
         mapping = c23_system_create_mapping(
             (void *)c23_system_get_handle(fd), nullptr,
             C23_SYSTEM_PAGE_READ_WRITE, 0u, 0u, nullptr);
-    *size = length > 0 ? (size_t)length : 0;
-    if ((fd >= 0 && c23_system_close(fd) != 0) || !mapping)
-        return (nullptr);
-    return ((atomic_uchar *)c23_system_map_view(mapping,
-        C23_SYSTEM_MAP_WRITE, 0u, 0u, 0));
+    if (mapping)
+        all = c23_system_map_view(mapping, C23_SYSTEM_MAP_WRITE, 0u, 0u, 0);
+    if (length < 0 || c23_system_close(fd) != 0 || (length > 0 && !all))
+        c23_system_stop("map its results: ", path);
+    *size = (size_t)length;
+    return ((atomic_uchar *)all);
 }
 
 [[nodiscard]] static inline bool c23_system_append(const char *path,

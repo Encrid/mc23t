@@ -83,7 +83,7 @@ A source is an archive of another maker. `fetch` gets it, and a build with a sou
 | `name` | The name. The variable `{<name>}` is the folder of its files. |
 | `url` | The address. A text with no `://` is a file of the project. |
 | `sha256` | The digest of the archive. |
-| `into` | The folder that gets the files. |
+| `into` | The folder that gets the files, in `{build}/third_party`. `fetch` removes all that was in it before. |
 | `license` | The file of its license, for example `{sample}/LICENSE`. If the archive has none, write `third_party/sample/license`, and keep the text there. A list names more than 1: *Code of others in a source*. |
 | `top` | Optional. The folder of the archive that holds them. With `{target}`, 1 archive serves each target. |
 | `patches` | Optional. The patches of the project, in their order. A patch whose lines do not fit is a fault. |

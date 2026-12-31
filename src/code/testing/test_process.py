@@ -20,7 +20,6 @@ import collections
 import contextlib
 import os
 import re
-import shutil
 import socket
 import threading
 import time
@@ -28,6 +27,7 @@ from pathlib import Path
 
 from core import time_limits
 from core.machine import SYSTEM
+from core.own_writes import cleared, copied_file, swapped
 from core.report import die
 from core.variables import expand, located
 from testing import process_signals
@@ -166,14 +166,14 @@ def scripted(running, script, outputs, values):
                 script_stop(running, 'the script puts %s, and it is not a file' % source.as_posix())
         gone = removals_of(running, step, values)
         for spare, _, source in spares:
-            shutil.copy(source, spare)
+            copied_file(source, spare, 'rights')
         for spare, path, _ in reversed(spares):
             try:
-                SYSTEM.rename_file(spare, located(path, values))
+                swapped(spare, located(path, values), values['case'])
             except PermissionError:
                 script_stop(running, 'the script puts %s, and a program holds that file' % expand(path, values))
         for path in gone:
-            path.unlink()
+            cleared(path, inside=values['case'])
         if 'type' in step:
             type_text(running, expand(step['type'], values) + '\n')
         if 'close' in step:

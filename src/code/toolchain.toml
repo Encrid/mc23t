@@ -408,7 +408,7 @@ output = "{name}.spv"
 probed = ["--counted", "{tree}/shader_flags.txt"]
 each = { run = ["{python}", "{toolchain}/commands.py", "compile_shader", "{probed}", "{slangc}", "{slang}", "{slang_optimize}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-o", "{object}", "-depfile", "{deps}"] }
 steps = [
-    { run = ["{python}", "{toolchain}/building/slang/shader_output.py", "{slang_validator}", "{output}", "{objects}"] },
+    { run = ["{python}", "{toolchain}/commands.py", "shader_output", "{slang_validator}", "{output}", "{objects}"] },
 ]
 
 [kinds.file]

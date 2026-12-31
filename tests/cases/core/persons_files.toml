@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "no path of a setting, a case, a patch or a record leads to a file of a person"
+run = ["{python}", "tests/projects/rule.py", "core/persons_files", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "core/persons_files", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

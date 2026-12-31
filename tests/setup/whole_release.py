@@ -29,6 +29,7 @@ import platform
 import shutil
 import tomllib
 import zipfile
+from pathlib import Path
 
 from projects.claims import claim
 from projects.drawn_repository import committed, configured, pointed, repository, tagged
@@ -173,18 +174,22 @@ def version_faults(made, kept, targets, tag):
             yield '%s: %s says %s, and the tag is %s' % (VERSION, name, said, tag)
 
 
+def downloaded(kept, place):
+    for old in place.glob('*.zip'):
+        old.unlink()
+    return [Path(shutil.copy(path, place)) for path in sorted(kept.glob('*.zip'))]
+
+
 def zip_faults(jobs_file, root, names, env, made, kept, part):
-    assets = root / 'assets'
+    assets = root / 'build'
     if part:
-        shutil.copytree(kept, assets)
-        lost = next(iter(sorted(assets.iterdir())))
+        lost = downloaded(kept, assets)[0]
         lost.unlink()
         passes, said = Job(jobs_file, 'join', root, names, env).step('Join the zips of a part')
         if passes or lost.name not in said:
             yield '%s: or it does not name %s: %s' % (LOST, lost.name, said)
-        shutil.rmtree(assets)
         shutil.rmtree(root / 'release', ignore_errors=True)
-    shutil.copytree(kept, assets)
+    downloaded(kept, assets)
     passes, said = Job(jobs_file, 'join', root, names, env).step('Join the zips of a part')
     claim(passes, '%s: the join: %s' % (STEPS, said))
     folder = root / 'release' if LINUX else assets

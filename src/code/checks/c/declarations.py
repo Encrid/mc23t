@@ -18,7 +18,7 @@ import re
 from core.languages import HEADERS
 from core.text_splitting import split_top
 from syntax.c.c_source import (ASSIGNS, BLOCK_TYPE, DECLARES, KEYWORDS, LABELS, QUALIFIER, SNAKE, UPPER, closing,
-                               constant_in, parameters, places_of_words, same_length)
+                               constant_in, name_before_bracket, parameters, places_of_words, same_length)
 
 ENUM = re.compile(r'\benum\b[^{};()]*\{([^{}]*)\}')
 NEXT_ARGUMENT = re.compile(r'\s*[,})]')
@@ -202,10 +202,11 @@ def check_parameters(src, line, params, name, foreign=False):
 
 def check_result(src, line, text, function):
     bare = re.sub(r'\[\[[^\]]*\]\]', '', text)
-    named = re.search(r'([A-Za-z_]\w*)\s*\(', bare)
-    if not named or named.group(1) == 'main' or re.match(r'\(\s*\*', bare[named.end() - 1:]) or LABELS.search(text):
+    named = name_before_bracket(bare)
+    head = bare[:named.start()].rstrip(' (') if named else ''
+    is_variable = head.endswith('*') and ')' in named.group()
+    if not named or is_variable or named.group(1) == 'main' or LABELS.search(text):
         return
-    head = re.sub(r'\b(?:static|inline|extern|const|volatile|constexpr)\b', '', bare[:named.start()])
-    if head.split()[-1:] == ['void'] or re.search(r'\bnodiscard\b', text):
+    if re.search(r'\bvoid(?:\s+(?:const|volatile|static|inline|extern))*\Z', head) or re.search(r'\bnodiscard\b', text):
         return
     src.say('F7', line, "'%s' returns a value and is not [[nodiscard]]" % named.group(1), function or named.group(1))

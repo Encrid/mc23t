@@ -6,6 +6,7 @@ each directive and the place of each include.
 
 described  A macro for a type and 1 for its text are the case of H5. Both must
            be there, in a public header.
+VALUE      A part of a constant. JOINS has what can stand between 2 of them.
 is_export  A macro that writes 1 export or 1 import. Another program finds it
            by its name, so the name comes from the argument.
 is_type    A macro that gives 1 type holds more than 1 `;`, and is no list of
@@ -15,10 +16,14 @@ import re
 from pathlib import Path
 
 from core.languages import HEADERS
-from syntax.c.c_source import UPPER, closing
+from syntax.c.c_source import BASE, UPPER, closing
 
 SOURCES = ('.c', '.cpp')
 DEFINE = re.compile(r'\s*#\s*define\s+(\w+)(\(?)\s*(.*)')
+GUARD = re.compile(r'\s*#\s*ifndef\s+(\w+)\s*\n\s*#\s*define\s+\1\s*\Z')
+VALUE = re.compile(r'(?:u8|[uUL])?["\'][s]*["\']|(?<![\w.])\.?\d(?:[eEpP][+-]|[\w.\'])*|'
+                   r'\b(?:true|false|nullptr|sizeof|alignof|U?INT\w*_C(?=\s*\()|[A-Z_][A-Z0-9_]*\b(?!\s*\())')
+JOINS = re.compile(r'\b(?:%s|const|volatile|int|long|char|short)\b|[-+*/%%&|^~!<>=?:()\s]+' % BASE)
 DESCRIBED = re.compile(r'\b\w+##_desc\b')
 TYPES = re.compile(r'typedef (?:struct|union|enum) \w+(?: ?: ?\w+)? __VA_ARGS__ \w+')
 NAMES = re.compile(r'\[\[(?:(?:clang::(?:import_module\("\w+"\)|(?:import|export)_name\(#\w+\))),? ?)+\]\]')
@@ -34,6 +39,10 @@ def check_text_macro(src, first, last, name):
             or any(len(x) - len(x.lstrip()) != indent + 4 for x in lines[1:-1]) \
             or any(not x.strip() or x.count(';') + x.count(',') > 1 for x in items):
         src.say('H4', first, "the macro '%s' does not put each item of its text on its own line" % name)
+
+
+def gives_constant(text):
+    return bool(VALUE.search(text)) and not JOINS.sub('', VALUE.sub('', text))
 
 
 def is_type(text):
@@ -62,12 +71,15 @@ def is_export(text):
     return bool(EXPORTS.search(head)) and '##' in head and '...' not in text and '__VA_ARGS__' not in text
 
 
+def last_line(src, n):
+    while src.directives[n].rstrip().endswith('\\') and n + 1 in src.directives:
+        n += 1
+    return n
+
+
 def macro_text(src, n, body):
-    more = n
-    while src.directives[more].rstrip().endswith('\\') and more + 1 in src.directives:
-        more += 1
-        body += ' ' + src.directives[more]
-    return more, body
+    more = last_line(src, n)
+    return more, ' '.join([body, *(src.directives[at] for at in range(n + 1, more + 1))])
 
 
 def described(src):
@@ -92,7 +104,7 @@ def check_define(src, n, define, pairs):
     more, body = macro_text(src, n, body)
     if not UPPER.match(name):
         src.say('V1', n, "the macro '%s' is not in UPPER_CASE" % name)
-    if not takes and (re.match(r'[-+(]*(?:\d|"|\')', body.strip()) or UPPER.fullmatch(body.strip())):
+    if not takes and gives_constant('\n'.join(src.macros.split('\n')[n - 1:more])):
         src.say('H3', n, "the macro '%s' is a constant" % name)
     whole = ' '.join(body.replace('\\', ' ').split())
     fields = not takes and whole.startswith('{') and whole.endswith('}')
@@ -111,6 +123,9 @@ def check_define(src, n, define, pairs):
 
 def check_directives(src):
     depth, pairs = 0, described(src)
+    for n in src.uneven:
+        src.say('G3', n, 'a function, a type, a namespace, a block or a statement begins in 1 branch of this '
+                       '#if, and ends in another one')
     for n in sorted(src.directives):
         line = src.directives[n]
         word = re.match(r'\s*#\s*(\w+)', line)
@@ -124,8 +139,6 @@ def check_directives(src):
             depth += 1
         if word.group(1) == 'undef':
             src.say('H5', n, '#undef')
-        if word.group(1) == 'pragma' and re.search(r'\b(?:diagnostic|system_header)\b', line):
-            src.say('A4', n, 'a #pragma turns a warning off')
         define = DEFINE.match(line)
         if define:
             check_define(src, n, define, pairs)
@@ -134,8 +147,7 @@ def check_directives(src):
 def check_guard(src):
     if src.path.endswith(HEADERS):
         opened = [src.directives[n] for n in sorted(src.directives)][:2]
-        guarded = len(opened) == 2 and re.match(r'\s*#\s*ifndef\s+(\w+)', opened[0]) \
-            and re.match(r'\s*#\s*define\s+(\w+)\s*$', opened[1])
+        guarded = len(opened) == 2 and GUARD.match('\n'.join(opened))
         if not guarded:
             src.say('H2', 1, 'the header is not protected from double inclusion with #ifndef and #define')
     for n, line in src.directives.items():

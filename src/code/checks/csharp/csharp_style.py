@@ -11,7 +11,6 @@ form_faults dotnet format reads its settings only from a file above the code.
             So it reads a copy of the code, beside such a file.
 """
 import re
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -22,6 +21,7 @@ from core.arguments import arguments
 from core.file_classes import CODE, TEST, none_of, taken
 from core.folders import SOURCE
 from core.headers import rows_with
+from core.own_writes import copied_file, text_written
 from core.report import die, report
 from fetching.csharp.tool_values import dotnet_env
 from syntax.csharp.csharp_program import ask_csharp, fault_row
@@ -59,8 +59,8 @@ def form_faults(config, values, root, paths):
         folder = Path(name).resolve()
         for path in paths:
             (folder / path).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(root / path, folder / path)
-        (folder / '.editorconfig').write_text(form_text(), encoding='utf-8')
+            copied_file(root / path, folder / path)
+        text_written(folder / '.editorconfig', form_text())
         done = subprocess.run([values['dotnet'], 'format', 'whitespace', str(folder), '--folder',
                                '--verify-no-changes'], cwd=folder, env=dotnet_env(config, values), capture_output=True)
         said = (done.stdout + done.stderr).decode('utf-8', 'replace')

@@ -13,13 +13,14 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from core.own_writes import text_written
 from core.report import die
 
 
 def system_of(zig, driver, triple):
     with tempfile.TemporaryDirectory() as folder:
         empty = Path(folder) / ('empty.cpp' if driver == 'c++' else 'empty.c')
-        empty.write_text('', encoding='utf-8')
+        text_written(empty, '')
         asked = [zig, driver, '-target', triple, '-###', '-c', str(empty), '-o', str(empty.with_suffix('.o'))]
         said = subprocess.run(asked, capture_output=True, text=True)
     line = next((one for one in said.stderr.splitlines() if '"-cc1"' in one), None) or \

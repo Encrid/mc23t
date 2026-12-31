@@ -52,7 +52,7 @@ def directives_in(plain, numbers):
 
 def branches_in(path, text):
     source, stack, found = Source(path, text), [], []
-    code, words = source.code.split('\n'), directives_in(source.plain.split('\n'), source.directives)
+    code, words = source.whole.split('\n'), directives_in(source.plain.split('\n'), source.directives)
     guards = {second.group(2).strip() for first, second in itertools.pairwise(words.values())
               if first.group(1) == 'ifndef' and second.group(1, 2) == ('define', first.group(2))}
     for number, line in enumerate(code, 1):

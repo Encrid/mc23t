@@ -16,12 +16,15 @@ ACTS     For each letter: the kind, what it adds, and what the place holds then.
          An act on a place needs what it holds.
 FORCED   The acts of some cases of each program, so each seed has a kept text, a
          block that comes back, and a value that nobody took.
+both     A program of C# and one of C write into the file of 1 case at the same
+         time.
 STATIC   Gives back a door that nobody opened.
 EMPTY    realloc with 0 bytes. Its case has a line of its own.
 """
 import collections
 import re
 
+from instrumenting.drawn_code import TOGETHER
 from projects.claims import claim
 from projects.small_projects import Project
 from projects.toml_text import toml_text
@@ -32,6 +35,8 @@ THINGS = 'a memory', 'an event', 'an object', 'a resource'
 VERBS = {'keeps': 'keeps', 'gives': 'gives back', 'calls': 'takes with 0 bytes'}
 CLAIMS = (*('%s %s %s that a case %s' % (DIFFER, how, thing, verb) for how in ('lacks', 'has also')
             for thing in THINGS for verb in VERBS.values()), LOST, STATUS)
+OPENS = '\t\tusing FileStream file = LockedFile.Open( path );\n'
+ENDS = '\t\tusing StreamWriter lines = new( file );\n\t\tint row = 0;\n\n\t\tfile.Position = file.Length;\n'
 FAULTS = {
     'a block that comes back does not count': (
         'instrumenting/c/counted_calls.py', "'++' if act == 'take' else '--'", "'++' if act == 'take' else '+= 0'",
@@ -41,6 +46,12 @@ FAULTS = {
         DIFFER + ' lacks a resource that a case gives back'),
     'strdup takes no memory': ('instrumenting/c/counted_calls.py', "'aligned_alloc', 'strdup', 'strndup'), ('take'",
                                "'aligned_alloc', 'strndup'), ('take'", DIFFER + ' lacks a memory that a case keeps'),
+    'a program of C# writes its counts where another one wrote': (
+        'instrumenting/runtime/csharp/CountPage.cs', OPENS + ENDS,
+        '\t\tlong end = File.Exists( path ) ? new FileInfo( path ).Length : 0L;\n'
+        '\t\tSystem.Threading.Thread.Sleep( 3000 );\n' + OPENS + ENDS.replace(
+            'file.Position = file.Length', 'file.SetLength( end );\n\t\tfile.Position = end'),
+        DIFFER + ' lacks a memory that a case keeps'),
     'an event of C# keeps nothing': ('syntax/csharp/change/Resources.cs',
                                      'SyntaxKind.AddAssignmentExpression ) ? 1 : -1',
                                      'SyntaxKind.AddAssignmentExpression ) ? 0 : 0',
@@ -217,6 +228,12 @@ class Case:
                 '%s gives back %d %s that it did not take' % (case, -count, kind) for case, count, kind in rows]
 
 
+def both(draw):
+    case = Case(draw, draw.word(), 'c')
+    case.words, case.counts = ['m0'], collections.Counter(memory=1, disposable=2)
+    return case
+
+
 def files_for(name, language):
     ending, header = KINDS[language]
     title = ''.join(part.title() for part in name.split('_'))
@@ -234,9 +251,9 @@ def files_for(name, language):
 
 
 def project_of(draw, languages):
-    files, cases, artifacts, leaks = {}, [], [], {'pairs': {}, 'kinds': {}}
+    files, cases, artifacts, leaks, names = {}, [], [], {'pairs': {}, 'kinds': {}}, {}
     for language in languages:
-        name = draw.word()
+        name = names[language] = draw.word()
         mine = files_for(name, language)
         files.update(mine)
         artifacts.append({'name': name, 'kind': 'program', 'test': True, 'include': ['src/' + name],
@@ -249,7 +266,9 @@ def project_of(draw, languages):
         cases += [(name, language, Case(draw, draw.word(), language).drawn()) for _ in range(CASES)]
         cases += [(name, language, Case(draw, draw.word(), language).forced(letters))
                   for letters in FORCED['csharp' if language == 'csharp' else 'c']]
-    run = {'csharp': ['{csharp_run}', '{out}/%s.dll']}
+    run = {'csharp': ['{csharp_run}', '{out}/%s.dll'], TOGETHER: [
+        '{python}', '-c', TOGETHER, '{csharp_run}', '{out}/%s.dll' % names['csharp'], 'm0', '{out}/%s{exe}']}
+    cases.append((next(name for language, name in names.items() if language != 'csharp'), TOGETHER, both(draw)))
     files['.toolchain/config/artifacts.toml'] = toml_text({'artifact': artifacts}) + toml_text({'leaks': leaks})
     files['tests/cases/main.toml'] = 'code = ["src/*/*"]\n' + toml_text({'case': [
         {'name': case.name,

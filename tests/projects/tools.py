@@ -82,8 +82,8 @@ class Tools:
         (place / OWN).parent.mkdir(parents=True)
         for name in ('project.py', 'license', '.gitattributes', '.gitignore', OWN):
             shutil.copy2(self.home / name, place / name)
-        for name in ('.github', '.toolchain'):
-            shutil.copytree(self.home / name, place / name)
+        for name in ('.github', '.toolchain', 'tools'):
+            shutil.copytree(self.home / name, place / name, ignore=shutil.ignore_patterns('__pycache__'))
         return Tools(self.store, place, self.told)
 
     def with_store(self, name):

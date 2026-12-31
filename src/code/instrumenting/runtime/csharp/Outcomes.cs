@@ -5,9 +5,12 @@
 /*
 ===============================================================================
 
-	Outcomes adds the branches that ran to the file of the run, under a lock.
+	Outcomes adds the branches that ran to the file of the run. Programs of all
+	languages write that file at the same time, and none of them waits. So a
+	program writes only the bytes of its own branches that ran.
 
 	Outcomes  It takes memory.
+	KeepHits  A file that is open for 1 program alone would stop the others.
 	Join      The file can be longer than the bytes of 1 library, and it can be
 	          shorter.
 
@@ -19,12 +22,12 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 
+using Microsoft.Win32.SafeHandles;
+
 namespace Toolchain;
 
 public sealed class Outcomes
 {
-	private const int Part = 4096;
-
 	private readonly ConcurrentBag<byte[]> _watched = [];
 	private readonly string _path = Environment.GetEnvironmentVariable( "C23_BRANCHES" ) ?? "";
 
@@ -43,37 +46,28 @@ public sealed class Outcomes
 
 	private void KeepHits()
 	{
-		using FileStream file = LockedFile.Open( _path );
+		using SafeFileHandle file = LockedFile.OpenShared( _path );
+		long size = RandomAccess.GetLength( file );
 
 		while ( _watched.TryTake( out byte[]? hits ) )
 		{
-			Join( file, hits );
+			Join( file, hits.AsSpan( 0, (int)long.Min( size, hits.Length ) ) );
 		}
 	}
 
-	private static void Join( FileStream file, byte[] hits )
+	private static void Join( SafeFileHandle file, ReadOnlySpan<byte> hits )
 	{
-		Span<byte> whole = stackalloc byte[Part];
-		int size = (int)long.Min( file.Length, hits.Length );
+		int start = 0;
 
-		for ( int start = 0; start < size; start += Part )
+		while ( start < hits.Length )
 		{
-			Span<byte> part = whole[..int.Min( Part, size - start )];
+			int free = hits[start..].IndexOfAnyExcept( (byte)0 );
+			int from = free < 0 ? hits.Length : start + free;
+			int count = hits[from..].IndexOf( (byte)0 );
 
-			file.Position = start;
-			file.ReadExactly( part );
-			Mix( part, hits.AsSpan( start, part.Length ) );
-			file.Position = start;
-			file.Write( part );
+			start = count < 0 ? hits.Length : from + count;
+			RandomAccess.Write( file, hits[from..start], from );
 		}
-		Debug.Assert( file.Length >= size, "the file keeps its size" );
-	}
-
-	private static void Mix( Span<byte> part, ReadOnlySpan<byte> hits )
-	{
-		for ( int at = 0; at < part.Length; at++ )
-		{
-			part[at] |= hits[at];
-		}
+		Debug.Assert( start == hits.Length, "each byte is read 1 time" );
 	}
 }

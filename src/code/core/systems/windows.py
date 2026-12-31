@@ -29,6 +29,9 @@ prove_memory  No document of Windows gives the place of the flag. So each run
               changes it in its own process first, and asks Windows.
 
 link_folder   A junction, since a link needs a right that a user can lack.
+real_path     Python asks Windows more than 1 time. If the folder comes or goes
+              between 2 questions, the answer has a prefix, or names the place
+              of deleted files.
 let_delete    Windows deletes no file that is read only.
 plain_archive The tar of Windows 11 reads zstd. It writes the same files into a
               tar with no compression, since no Python before 3.14 can read it.
@@ -52,6 +55,7 @@ PROGRAMS, MOST, ASKS, LONGEST = 3, 1024, 0x1000, 32768
 FLAGS_AT, FILLED, A_CORE = 0xBC, 0x20, 0
 BUSY = (errno.EACCES, errno.EDEADLOCK)
 MACHINE = r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+GONE, WHOLE = '\\$Extend\\$Deleted\\', '\\\\?\\'
 DELETE, SHARED, EXISTING, REPLACES, RENAMES = 0x10000, 7, 3, 3, 22
 
 
@@ -259,8 +263,11 @@ def link_folder(source, place):
     _winapi.CreateJunction(str(source), str(place))
 
 
-def unlink_folder(place):
-    os.rmdir(place)
+def real_path(path):
+    found = os.path.realpath(path)
+    while GONE in found:
+        found = os.path.realpath(path)
+    return found.replace(WHOLE + 'UNC', '\\', 1).removeprefix(WHOLE)
 
 
 def plain_archive(archive, plain):
@@ -271,8 +278,7 @@ def plain_archive(archive, plain):
 
 
 def let_delete(path):
-    if path.is_file() and not os.access(path, os.W_OK):
-        os.chmod(path, stat.S_IWRITE)
+    os.chmod(path, stat.S_IWRITE)
 
 
 def _rename_calls():

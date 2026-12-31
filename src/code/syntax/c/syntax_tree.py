@@ -63,7 +63,8 @@ import time
 from pathlib import Path
 
 from core import locks, time_limits
-from core.files import put_whole, read_whole
+from core.files import read_whole
+from core.own_writes import cleared, put_whole
 from core.report import die
 from core.tool_commands import compiler_env, status
 from syntax.c import front_commands, included_files
@@ -370,7 +371,7 @@ def pruned(folder, keys):
     for path in (*folder.glob('*.json'), *folder.glob('*.facts')):
         with contextlib.suppress(OSError):
             if path.stem not in keys and path.stat().st_mtime < old:
-                path.unlink()
+                cleared(path)
                 gone += 1
     if gone:
         print('the trees: removed %d trees that no run read for %d days' % (gone, UNREAD_DAYS), flush=True)
@@ -399,7 +400,7 @@ def stored_text(path, text):
             out.write(text)
         put_whole(out.name, path)
     except OSError as error:
-        os.unlink(out.name)
+        cleared(out.name)
         if not isinstance(error, PermissionError):
             raise
 

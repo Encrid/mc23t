@@ -48,6 +48,7 @@ from building.step_inputs import (INPUT, MARKS, arg, copy_file, files_beside, ma
 from core.folders import SOURCE
 from core.languages import language_module, language_named, title_of
 from core.locks import folder_held
+from core.own_writes import put_whole, text_written
 from core.report import die
 from core.tool_commands import compiler_env, run
 from core.variables import NAME, expand, expanded
@@ -176,7 +177,7 @@ def run_graph(values, steps, out):
     graph.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps({'steps': steps}, sort_keys=True)
     if not graph.is_file() or graph.read_text(encoding='utf-8') != text:
-        graph.write_text(text, encoding='utf-8')
+        text_written(graph, text)
     run([values['zig'], 'build', '-j%d' % values['jobs'], '--build-file',
          (SOURCE / 'building' / 'graph.zig').as_posix(), '--prefix', out.as_posix(),
          '-Dgraph=' + graph.as_posix()], values['root'], compiler_env())
@@ -226,7 +227,7 @@ def staged(out, done):
     times = []
     for stage, output in moves:
         output.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(stage, output)
+        put_whole(stage, output)
         times.append(time.perf_counter())
     if len(times) > 1:
         print('build.py: moved %d files into place, %.2f ms from the first to the last'

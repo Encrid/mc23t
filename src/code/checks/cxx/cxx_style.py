@@ -20,6 +20,7 @@ from checks.c.atomics_and_extensions import advanced_faults
 from checks.c.declarations import check_outside
 from checks.c.function_bodies import Walk, block_of, check_body, check_function
 from checks.c.line_layout import check_lines
+from checks.c.macro_bodies import check_macros
 from checks.c.older_spellings import check_older
 from checks.c.style import check_file, prototypes
 from checks.cxx.adapter_classes import check_classes, is_demanded
@@ -95,6 +96,7 @@ def file_faults_of(src, facts):
     check_outside(src, statements, src.functions, facts.declared)
     advanced_faults(src, src.functions, statements)
     check_older(src, OWN)
+    check_macros(src)
     check_spaces(src)
     check_declared(src, facts, classes)
     check_uses(src, facts)

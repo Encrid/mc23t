@@ -20,8 +20,6 @@ strict      The flags of the language. Each command for our code has them. They
             come from the tools, so no table of a project makes them fewer.
 folders_lost
             The compiler says nothing if a folder of headers is not there.
-placed      A source of others that goes over our own files would free them of
-            each rule.
 imported    A language states imports if its compiler compiles a module with
             each source that imports it, with all its flags.
 uncompiled  A source with no artifact has no syntax tree and no types, so a
@@ -43,7 +41,6 @@ from core.settings import config_of, tools_table
 COMPILERS = tools_table()['compilers']
 SILENT = '|'.join(flag for row in COMPILERS.values() for flag in row['silent'])
 SYSTEM, FOLDER = re.compile('(%s)(.*)' % SILENT), re.compile('(-I|%s)(.*)' % SILENT)
-PLACE = re.compile(r'(?:\{build\}|(?:\{root\}/)?(?:build|third_party))/(?!.*\.\.)')
 
 
 def ours_of(found, sources):
@@ -117,12 +114,6 @@ def uncompiled(config, root, compiled):
             if not path.endswith(HEADERS) and path not in others and path not in compiled and path not in rules]
 
 
-def placed(config):
-    return ['the source %s goes over the files of the project: write into = "{build}/third_party/%s"'
-            % (source['name'], source['name']) for source in config.get('source', [])
-            if not PLACE.match(source['into'])]
-
-
 def main():
     args = arguments()
     config, found = config_of(args.root), classes(args.root)
@@ -136,6 +127,6 @@ def main():
                           *folders_lost(built[1], command)]:
                 met.setdefault(fault, {})[artifact['name']] = True
     absent = None if config.get('artifact') or config.get('modules') else 'the project states no artifact'
-    report(placed(config) + uncompiled(config, args.root, compiled) + [
+    report(uncompiled(config, args.root, compiled) + [
         '%s (%d artifacts, the first is %s)' % (one, len(names), min(names)) for one, names in sorted(met.items())],
         count, 'commands', absent)

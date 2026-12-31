@@ -26,6 +26,7 @@ from building.project_parts import parts_config
 from core.arguments import arguments
 from core.locks import folder_held
 from core.machine import SYSTEM
+from core.own_writes import cleared, data_written
 from core.process_groups import own_group
 from core.report import Phases, die
 from core.settings import config_of, project_name
@@ -38,7 +39,6 @@ from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_of, left
 from testing.claims import refusal_of
 from testing.failing_places import changes_calls, parts_changed, unknown_places
 from testing.other_targets import read_elsewhere
-from testing.test_files import cleared
 from testing.test_lanes import TOGETHER, workers_of
 from testing.test_pins import with_pins
 from testing.test_runner import report_possible, test
@@ -52,7 +52,7 @@ def made_only(values, needed, run=None):
     built = made(needed, values, copied_trees.tree(values, run) if run else None)
     for name in every:
         if name not in kept:
-            (out / name).unlink(missing_ok=True)
+            cleared(out / name, inside=out)
     return built
 
 
@@ -84,7 +84,7 @@ def measured(args):
     if args.branches:
         changed_copies.places_settled(values, 'branches', written)
         hits = Path(values['out']) / 'hits.bin'
-        hits.write_bytes(bytes(branch_places.parts(written['probes'])[1]))
+        data_written(hits, bytes(branch_places.parts(written['probes'])[1]))
         os.environ['C23_BRANCHES'] = str(hits)
     cleared(Path(values['out']) / 'cases')
     wrong = test(config, values, outputs, groups, False, 1, args.leaks, workers=workers_of(args, config))

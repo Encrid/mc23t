@@ -6,14 +6,9 @@ worktrees and between projects.
 
 Each lock is a lock of the system on an open file, so a run that crashes gives
 it back. Its folder comes from the system and not from TMP, because each
-worktree has a TMP of its own. The name of the folder stays: older copies of
-the tools look there too.
+worktree has a TMP of its own.
 
-MC23T_LOCKS     A different folder for the uses. A case of the tools sets it.
-MC23T_MACHINE   A different folder for the slots of the machine.
-opened      On Linux, each user can open the lock. It asks to make the file
-            only if it is not there. Linux can refuse that flag in /tmp for a
-            file of a different user.
+opened      On Linux, each user can open the lock.
 uses_locked Takes the uses in the order of their names, so 2 runs never wait
             for each other. A lock of the system stops no thread of the same
             run, so a thread takes a lock of its own run first.
@@ -26,6 +21,11 @@ at_gate     Only 1 run at a time waits for a thing, and the others wait at its
             gives a thing back can pass the one that waits.
 paused      The wait of a run that a case started does not count for the time
             limit of the case. The file C23_WAITS shows that it waits.
+holds_name  distclean removes the file of a lock. A run that waited for it then
+            has a lock on a file with no name, and asks again.
+lock_removed
+            Windows removes no file that a program holds open. So a run that
+            waits keeps the file there, and the folder stays for it.
 folder_held Only 1 run at a time uses an output folder. A run that a case of
             this run started can use it too: C23_FOLDER names the folder.
 folders_left
@@ -39,17 +39,11 @@ import threading
 import time
 from pathlib import Path
 
+from core.folders import lock_folder, machine_folder
 from core.machine import SYSTEM
+from core.own_writes import cleared, empty_removed, lock_opened, rights_given
 
-WAIT = 0.2
-
-
-def folder():
-    return Path(os.environ.get('MC23T_LOCKS') or machine())
-
-
-def machine():
-    return Path(os.environ.get('MC23T_MACHINE') or SYSTEM.temp_folder()) / 'mc23t-locks'
+WAIT, LOCK = 0.2, 'folder.lock'
 
 
 def gave(handle):
@@ -58,20 +52,17 @@ def gave(handle):
 
 
 def opened(name, place=None):
-    place = place or folder()
-    shared_place = place in (folder(), machine())
+    place = place or lock_folder()
+    shared_place = place in (lock_folder(), machine_folder())
     place.mkdir(parents=True, exist_ok=True)
     if shared_place:
         with contextlib.suppress(PermissionError):
-            place.chmod(0o1777)
+            rights_given(place, 0o1777)
     path = place / (name + '.lock')
-    try:
-        handle = os.open(path, os.O_RDWR)
-    except FileNotFoundError:
-        handle = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
+    handle = lock_opened(path)
     if shared_place:
         with contextlib.suppress(PermissionError):
-            path.chmod(0o666)
+            rights_given(path, 0o666)
     return handle
 
 
@@ -120,21 +111,49 @@ def at_gate(name, place=None):
         yield
 
 
+def holds_name(handle, place):
+    try:
+        return os.path.samestat(os.fstat(handle), os.stat(Path(place) / LOCK))
+    except FileNotFoundError:
+        return False
+
+
 def folder_free(place):
     handle = opened('folder', Path(place))
-    if os.environ.get('C23_FOLDER') == str(place) or SYSTEM.take_lock(handle):
+    if (os.environ.get('C23_FOLDER') == str(place) or SYSTEM.take_lock(handle)) and holds_name(handle, place):
         return handle
     os.close(handle)
     return None
 
 
+def lock_removed(handle, place):
+    try:
+        cleared(place / LOCK)
+    except PermissionError:
+        os.close(handle)
+        cleared(place / LOCK, sure=False)
+    else:
+        os.close(handle)
+    with contextlib.suppress(OSError):
+        empty_removed(place)
+
+
+def named_lock(place):
+    while True:
+        handle = opened('folder', Path(place))
+        if not SYSTEM.take_lock(handle):
+            print('waits for another run in %s' % place, flush=True)
+            waited_for(handle)
+        if holds_name(handle, place):
+            return handle
+        os.close(handle)
+
+
 def folder_held(place):
     if os.environ.get('C23_FOLDER') == str(place):
         return
-    handle = opened('folder', Path(place))
-    if not SYSTEM.take_lock(handle):
-        print('waits for another run in %s' % place, flush=True)
-        waited_for(handle)
+    handle = named_lock(place)
+    (Path(place) / 'tmp').mkdir(exist_ok=True)
     HELD.append(handle)
     os.environ['C23_FOLDER'] = str(place)
 
@@ -181,7 +200,7 @@ def free_one(name, count):
         inner = run_lock('%s.%d' % (name, at))
         if not inner.acquire(blocking=False):
             continue
-        handle = opened('%s.%d' % (name, at), machine())
+        handle = opened('%s.%d' % (name, at), machine_folder())
         try:
             if SYSTEM.take_lock(handle):
                 return inner, handle
@@ -198,7 +217,7 @@ def free_one(name, count):
 def some_of(name, count, group, most):
     start, taken = time.monotonic(), []
     try:
-        with at_gate(name, machine()):
+        with at_gate(name, machine_folder()):
             while len(taken) < most:
                 found = free_one(name, count)
                 if found:

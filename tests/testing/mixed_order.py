@@ -9,7 +9,11 @@ divides them over files in another order, mixes the rows of the tables, and runs
 them with another number of workers. Each run must give the same results.
 
 pair     2 cases that use the same name of a file in {case}. Each must find no
-         file at first. If 2 cases have 1 folder, the second one finds it.
+         file at first.
+left_files
+         What these files hold after the run. A case empties its folder first, so
+         2 cases with 1 folder leave only 1 of the 2 files, also if they never
+         run at the same time.
 mixed    A row that ends its program changes the rows after it, so only a table
          with no such row can be mixed.
 with_red_row
@@ -18,6 +22,8 @@ with_red_row
 needing  A table whose second row has its right answer only after the first one.
          In the stated order each row is right, and the table must still be red.
 """
+from pathlib import Path
+
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import HERE, draw_project
@@ -46,6 +52,11 @@ def pair(draw):
              'claims': {'line': ['no file', 'shown ' + word]}, 'process': 'state',
              'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line no file'}}
             for word in (draw.word(), draw.word())]
+
+
+def left_files(root, pairs):
+    name = Path(pairs[0]['run'][2]).name
+    return {path.read_text(encoding='utf-8') for path in (root / 'build').rglob(name)}
 
 
 def needing(draw):
@@ -100,6 +111,8 @@ def holds(draw, world):
         root = world.folder('project', project.changed(more=(*placed(draw, cases, stated), *more)))
         said = world.run(root, 'test', '--workers', str(workers))
         found = results(said, wanted)
+        kept = left_files(root, pairs)
+        claim(kept == {case['name'] for case in pairs}, '%s: after the run, the files hold %s' % (OWN, sorted(kept)))
         wrong = {name: found.get(name) for name, good in wanted.items() if found.get(name) != good}
         claim(not wrong, *('%s: not %s with %d workers: %s\n%s' % (
             own.get(name, CLAIMS[-1]), name, workers, how, said.text[-3000:]) for name, how in wrong.items()))

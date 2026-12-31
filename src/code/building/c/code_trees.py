@@ -200,7 +200,7 @@ def sorted_out(args, here, paths, code, failed, reached):
     others = []
     for path in sorted(paths - (code.seen - set(failed))):
         text = (here.root / path).read_text(encoding='utf-8')
-        if path not in failed and not Source(path, text).code.strip():
+        if path not in failed and not Source(path, text).whole.strip():
             code.directives.append(path)
             continue
         if path in here.given.files:

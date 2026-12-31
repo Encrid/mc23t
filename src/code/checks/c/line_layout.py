@@ -31,7 +31,7 @@ def check_lines(src):
             continue
         if re.search(r',(?=[^\s])', code):
             src.say('L3', n, 'no space after a comma')
-        if re.search(r'\b(?:if|while|for|switch)\(', code) or re.search(r'\breturn[^\s;]', code):
+        if re.search(r'\b(?:if|while|for|switch)\(', code) or re.search(r'\breturn[^\s;\w]', code):
             src.say('L3', n, 'no space after a keyword')
         if re.search(r'\bsizeof\s', code):
             src.say('L3', n, 'sizeof is a unary operator: no space after it, sizeof(x)')

@@ -18,6 +18,7 @@ from pathlib import Path
 
 from building.csharp.compile_groups import csharp_groups_of, request_of, runtime_of
 from core.folders import SOURCE
+from core.own_writes import text_written
 from core.report import die
 from instrumenting.branch_places import parts
 from instrumenting.call_results import named_results
@@ -42,7 +43,7 @@ def probe_written(where, calls, kinds, size):
     for old, new in (('new byte[1]', 'new byte[%d]' % max(1, size)), ('Slots = 1;', 'Slots = %d;' % (
             len(kinds) + 1 if kinds else 0)), ('Keys = [];', 'Keys = [%s];' % keys)):
         text = text.replace(old, new) if old in text else die('Probe.cs has no text %s' % old)
-    (where / source.name).write_text(text, encoding='utf-8')
+    text_written(where / source.name, text)
 
 
 def copies(answer):
@@ -83,12 +84,12 @@ def changed_copy(config, values, change):
         change.places.update(place + end for place, key in ASKED.findall(text) for end in ('', *(
             one[len(key.partition(':')[0]):] for one, _ in calls[key.partition(':')[0]])))
         (where / path).parent.mkdir(parents=True, exist_ok=True)
-        (where / path).write_text(text, encoding='utf-8', newline='')
+        text_written(where / path, text, '')
     for row in (row for answer in answers for row in answer['rows']):
         rows[row['path']].append({key: row[key] for key in ('kind', 'line', 'col')})
     places, size = parts(rows, change.first)
     for path, (start, _) in places.items():
         text = (where / path).read_text(encoding='utf-8')
-        (where / path).write_text(text.replace(START, str(start)), encoding='utf-8', newline='')
+        text_written(where / path, text.replace(START, str(start)), '')
     probe_written(where, calls, change.kinds, size if change.measures else 0)
     return rows, {}, paths if change.kinds else []

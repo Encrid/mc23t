@@ -29,6 +29,8 @@ artifact
         `src`, and a file of `tests` stands in the same folder there.
 ENDS    A check that stops says nothing of the rows that it did not reach, and
         the other checks of its table hide that. So each one must end first.
+rows_of A fault of a tool breaks 1 claim. So a run with that fault needs only the
+        rows of this claim and the good copy.
 MARK    Starts the line where the check must show the fault. With no mark, it is
         the first line that differs. A row about a whole file states its line.
 """
@@ -51,6 +53,15 @@ FAULTS = {
     'C: each fault is shown 1 line too late': (
         'checks/c/style.py', "'%s:%d: %s %s' % fault[:4] for",
         "'%s:1%d: %s %s' % fault[:4] for", FOUND % ('F3', 'c')),
+    'C: the text of a macro is not read': (
+        'syntax/c/c_source.py', "begins = self.word_at(n) == 'define'", "begins = False", FOUND % ('A4', 'c')),
+    'C: a function whose name stands in brackets is lost': (
+        'syntax/c/c_source.py', "return found and (found.group(1), found.end()", "return None and (found.group(1), found.end()",
+        FOUND % ('C3', 'c')),
+    'C: each branch of a #if stays, also with 2 heads': (
+        'syntax/c/c_source.py', "        return self.one_branch(code)", "        return code", FOUND % ('G3', 'c')),
+    'C++: an assignment with an operator is none': (
+        'syntax/c/c_source.py', "ASSIGNS = re.compile(r'(?:<<|>>|", "ASSIGNS = re.compile(r'(?:", FOUND % ('F8', 'cxx')),
     'Slang: a pointer beside the type is no fault': (
         'checks/slang/slang_style.py', "self.say('V3', n, 'the pointer symbol belongs on the name')", 'pass',
         FOUND % ('V3', 'slang')),
@@ -170,12 +181,20 @@ def rule_of(row):
     return (often.group(1), int(often.group(2))) if often else (row[0].replace(': ', ' '), 1)
 
 
+def claims_of_row(name, row):
+    return [ROW % (row['name'], name)] if isinstance(row, dict) else [
+        form % (rule_of(row)[0], name) for form in (FOUND, OFTEN)]
+
+
 def claims_of(name, table):
-    found = []
-    for row in table['plants']:
-        found += [ROW % (row['name'], name)] if isinstance(row, dict) else [
-            form % (rule_of(row)[0], name) for form in (FOUND, OFTEN)]
-    return dict.fromkeys([*found, GOOD % name, ENDS % name, 'a check of %s finds something' % name])
+    return dict.fromkeys([*(one for row in table['plants'] for one in claims_of_row(name, row)), GOOD % name,
+                          ENDS % name, 'a check of %s finds something' % name])
+
+
+def rows_of(name, table, aimed):
+    if aimed in ('', ENDS % name):
+        return table['plants']
+    return [row for row in table['plants'] if aimed in claims_of_row(name, row)]
 
 
 CLAIMS = (*(one for name, table in TABLES.items() for one in claims_of(name, table)),
@@ -244,7 +263,8 @@ def holds(draw, world):
         if world.aimed and world.aimed not in claims_of(name, table):
             continue
         inner = draw.inner(name)
-        copies = [copy_of(inner, table, at, row) for at, row in enumerate([*inner.order(table['plants']), None])]
+        copies = [copy_of(inner, table, at, row) for at, row in enumerate(
+            [*inner.order(rows_of(name, table, world.aimed)), None])]
         root = world.folder(name, Project('planted', (), tuple(texts_of_all(table, copies).items())))
         said = [world.checked(root, check, ends=ENDS % name).text for check in table['checks']]
         found = found_in(table, copies, '\n'.join(said))

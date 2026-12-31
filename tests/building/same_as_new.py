@@ -35,7 +35,7 @@ FAULTS = {
         'return sorted(path.as_posix() for path in found.union(headers) - set(own) if path.is_file())', 'return []',
         FILES),
     'the output of a gone artifact stays': (
-        'building/old_outputs.py', '(Path(values[place]) / name).unlink(missing_ok=True)', 'pass', FILES),
+        'building/old_outputs.py', 'cleared(Path(values[place]) / name, inside=values[place])', 'pass', FILES),
     'a change of the reader of C# is no input': (
         'syntax/csharp/csharp_program.py', 'for path in [*own, *sources]]', 'for path in own]',
         'the changed reader of C# shows its change')}

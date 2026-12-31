@@ -20,6 +20,7 @@ import sys
 
 from checks.project.given_files import given_texts
 from core.folders import HERE, holds_tools, start_root
+from core.own_writes import text_given
 from core.report import die
 from core.settings import config_of
 
@@ -30,7 +31,8 @@ def repinned(root, commit):
     if not re.fullmatch('[0-9a-f]{40}', commit):
         die('%s is no commit: write its 40 characters' % commit)
     path, old = root / STATED, config_of(root)['toolchain']['commit']
-    path.write_text(path.read_text(encoding='utf-8').replace(old, commit), encoding='utf-8', newline='\n')
+    text = path.read_text(encoding='utf-8')
+    text_given(path, text.replace(old, commit), text)
     sys.exit(subprocess.run([sys.executable, str(root / 'project.py'), 'pin']).returncode)
 
 
@@ -47,6 +49,5 @@ def main():
         die('the tools come from %s, and not from the commit of the project' % HERE.as_posix())
     for name, text in given_texts(config, (root / 'cla.md').is_file()).items():
         path = root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding='utf-8', newline='\n')
+        text_given(path, text, path.read_text(encoding='utf-8', errors='replace') if path.is_file() else None)
         print('wrote ' + name)

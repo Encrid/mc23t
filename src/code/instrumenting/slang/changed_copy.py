@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 
 from building.slang.shader_counters import FLAGS, counters_in, own_file
+from core.own_writes import text_written
 from instrumenting.branch_places import DECIDES, parts
 from instrumenting.copied_trees import copied_ones, new_tree, tree
 from instrumenting.slang.condition_text import counted_text
@@ -37,9 +38,9 @@ def counted_texts(root, paths):
 def changed_copy(config, values, change):
     root, where = Path(values['root']), new_tree(values, change.run)
     measured = [path for path in copied_ones(root, 'slang') if change.measures and change.claimed(path)]
-    (where / FLAGS_FILE).write_text(' '.join(FLAGS) if change.measures else '', encoding='utf-8')
+    text_written(where / FLAGS_FILE, ' '.join(FLAGS) if change.measures else '')
     for path, text in counted_texts(root, measured).items():
-        (where / path).write_text(text.text, encoding='utf-8', newline='')
+        text_written(where / path, text.text, '')
     return {path: [] for path in measured}, {}, []
 
 
@@ -85,4 +86,4 @@ def places_built(values, run, written):
         for line, column in rowless - {spot for mine in rows.values() for spot in mine}:
             places.update({'%s:%d:%d:%s' % (path, line, column, side): None for side in SIDES})
     text = json.dumps({'tops': tops, 'files': measured, 'places': places}, indent=1, sort_keys=True)
-    (Path(values['out']) / PLACES_FILE).write_text(text, encoding='utf-8', newline='\n')
+    text_written(Path(values['out']) / PLACES_FILE, text, '\n')

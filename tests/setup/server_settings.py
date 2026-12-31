@@ -6,7 +6,8 @@ GitHub that differs from the one that the rules need, and no other.
 
 A file gives the answers of GitHub, so no request leaves the machine.
 
-right_answers  What GitHub says of a repository with the right settings.
+right_answers  What GitHub says of a repository with the right settings. The
+             repository of the tools has checks of its own.
 wrong_rows     1 change of these answers each, and the words that the check must
                say. The rule makes each one, and reads each result.
              A workflow that is off gives no check to 2 branches, so it is 2.
@@ -75,9 +76,9 @@ def ruleset(number, branch, kinds, merge=None, checks=()):
             'rules': rules}
 
 
-def right_answers(draw, branches):
+def right_answers(draw, branches, own=None):
     kinds, flows = ('deletion', 'non_fast_forward'), ['ci', 'pull_request', 'cla', 'release', 'warm']
-    names = {side: ['ci / check (%s)' % branch, 'pull_request / description', 'cla']
+    names = {side: own or ['ci / check (%s)' % branch, 'pull_request / description', 'cla']
              for side, branch in branches.items()}
     sets = [ruleset(1, branches['work'], (*kinds, 'required_linear_history'), 'rebase', draw.order(names['work'])),
             ruleset(2, branches['release'], kinds, 'merge', draw.order(names['release'])), ruleset(3, CLA, kinds)]

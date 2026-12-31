@@ -10,11 +10,10 @@ copied_ones  Each file of the code in TOPS, for 1 language. A tool of the
 begun    The copy starts with each file of the code. Then each language writes
          its own files into it.
 """
-import os
-import shutil
 from pathlib import Path
 
 from core.file_classes import CODE, taken
+from core.own_writes import cleared, copied_folder, put_whole
 
 TOPS = 'src', 'include'
 
@@ -34,20 +33,20 @@ def settled(values, run):
     for path in sorted(where.rglob('*'), reverse=True) if where.is_dir() else []:
         name = path.relative_to(where).as_posix()
         if path.is_file() and name not in kept:
-            path.unlink()
+            cleared(path)
         elif path.is_dir() and name not in folders and not any(path.iterdir()):
-            path.rmdir()
+            cleared(path)
     for name in sorted(folders):
         (where / name).mkdir(parents=True, exist_ok=True)
     for name in sorted(kept):
         old, new = where / name, fresh / name
         if old.is_dir():
-            shutil.rmtree(old)
+            cleared(old)
         if old.is_file() and old.read_bytes() == new.read_bytes():
             continue
         old.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(new, old)
-    shutil.rmtree(fresh)
+        put_whole(new, old)
+    cleared(fresh)
 
 
 def copied_ones(root, language):
@@ -56,8 +55,8 @@ def copied_ones(root, language):
 
 def begun(values, run):
     root, where = Path(values['root']), new_tree(values, run)
-    shutil.rmtree(where, ignore_errors=True)
+    cleared(where)
     where.mkdir(parents=True)
     for top in TOPS:
         if (root / top).is_dir():
-            shutil.copytree(root / top, where / top)
+            copied_folder(root / top, where / top)

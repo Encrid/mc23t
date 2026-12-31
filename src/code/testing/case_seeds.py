@@ -15,11 +15,11 @@ seeds_told   The lines for the case files, at the end of the run. No run writes
 """
 import random
 import re
-import shutil
 import time
 from pathlib import Path
 
 from core.files import own_word, read_whole, sha256, write_whole
+from core.own_writes import cleared, text_written
 from core.report import die
 from testing.case_files import TOP
 
@@ -50,7 +50,7 @@ def seeds_added(values, groups, count):
 
 def swept(values, wrong):
     if not wrong:
-        shutil.rmtree(Path(values['build']) / 'tmp' / 'seeds' / RUN, ignore_errors=True)
+        cleared(Path(values['build']) / 'tmp' / 'seeds' / RUN, sure=False)
 
 
 def seeds_file(values, group, index, case):
@@ -58,7 +58,7 @@ def seeds_file(values, group, index, case):
         return values
     path = Path(values['build']) / 'tmp' / 'seeds' / RUN / group / ('%d.txt' % index)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(''.join('%d\n' % seed for seed in case['seeds']), encoding='utf-8', newline='\n')
+    text_written(path, ''.join('%d\n' % seed for seed in case['seeds']), '\n')
     return dict(values, seeds=path.as_posix())
 
 
@@ -99,7 +99,7 @@ def seeds_passed(values, group, file, case):
         return
     line = noted(file, case, failed)
     NOTES.extend(['a seed that failed before passes now. Add it, then it stays: ' + line] if line else [])
-    failed_file(values, group, case).unlink()
+    cleared(failed_file(values, group, case))
 
 
 def seeds_told():

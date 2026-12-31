@@ -25,15 +25,14 @@ kept_answer     3 checks ask the same, so the first answer stays for the
 import concurrent.futures
 import contextlib
 import json
-import os
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
 from core import locks
 from core.files import files, only_newest, own_name, read_whole, sha256, write_whole
 from core.folders import SOURCE, store_folder
+from core.own_writes import cleared, copied_file, put_whole, text_written
 from core.report import die
 from core.variables import expanded
 
@@ -68,24 +67,24 @@ def program(config, values):
         fresh = own_name(folder)
         try:
             compile_program(argv, sources, text, fresh, values)
-            os.rename(fresh, folder)
+            put_whole(fresh, folder, folder.is_dir)
         except OSError:
             if not (folder / 'csharp_program.dll').is_file():
                 raise
         finally:
-            shutil.rmtree(fresh, ignore_errors=True)
+            cleared(fresh, sure=False)
     return folder / 'csharp_program.dll'
 
 
 def compile_program(argv, sources, text, folder, values):
     folder.mkdir()
     for name in LIBRARIES:
-        shutil.copyfile(Path(values['csc']) / name, folder / name)
-    (folder / 'Added.cs').write_text(text, encoding='utf-8')
+        copied_file(Path(values['csc']) / name, folder / name)
+    text_written(folder / 'Added.cs', text)
     libraries = [*values['system_libraries'], *((folder / name).as_posix() for name in LIBRARIES)]
     given = ['-r:' + path for path in libraries]
     given += ['-out:%s' % (folder / 'csharp_program.dll').as_posix(), (folder / 'Added.cs').as_posix()]
-    (folder / 'given.rsp').write_text(''.join('"%s"\n' % one for one in [*given, *map(str, sources)]), encoding='utf-8')
+    text_written(folder / 'given.rsp', ''.join('"%s"\n' % one for one in [*given, *map(str, sources)]))
     done = subprocess.run([*argv, '@%s' % (folder / 'given.rsp').as_posix()], capture_output=True)
     if done.returncode:
         die('the program that reads C# does not compile:\n%s' % done.stdout.decode('utf-8', 'replace'))

@@ -18,7 +18,6 @@ each            Gives each tree to use, with the source and its flags. With
                 names, a source that can name none of them gives an empty one.
 """
 import hashlib
-import shutil
 import sys
 from pathlib import Path
 
@@ -26,6 +25,7 @@ from building.build_graph import graphed
 from building.project_parts import artifacts, is_kind
 from building.step_inputs import output_of, planned, read, searched
 from core.languages import language_named
+from core.own_writes import copied_file
 from core.report import die
 from core.variables import expanded
 from syntax.c.syntax_tree import dumps
@@ -110,7 +110,7 @@ def copied_inputs(values, files, kind_name):
         folder = Path(values['out']) / 'obj' / 'inputs' / hashlib.sha256(file.as_posix().encode()).hexdigest()[:16]
         folder.mkdir(parents=True, exist_ok=True)
         if file.is_file():
-            shutil.copyfile(file, folder / file.name)
+            copied_file(file, folder / file.name)
         folders.append(folder.as_posix())
     return searched(dict.fromkeys(folders), kind_name)
 

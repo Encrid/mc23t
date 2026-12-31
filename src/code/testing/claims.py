@@ -97,7 +97,7 @@ def untrue_row(claims, code, answer, values):
 
 
 REFUSED = (r'^Traceback \(most recent call last\):|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:'
-           r'|Assertion failed:|Assertion .+ failed\.')
+           r'|Assertion failed:|Assertion .+ failed\.|c23 stopped this program')
 
 
 def refusal_of(config):

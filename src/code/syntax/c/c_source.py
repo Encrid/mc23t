@@ -4,15 +4,27 @@
 """c_source gives the code of a file of C and its functions to the checks that
 read the text and not a syntax tree.
 
+ASSIGNS         Each operator that assigns, so all that the language has.
 DECLARES        A declaration of a variable, with its name in the group name.
                 A call such as `add(*row, 1)` is none.
 LABELS          A name for the linker, or an attribute, after a declaration. It
                 starts at the word, since a comment before it is 1,000 spaces.
+HEADLESS        The words that are no part of the name or of the type.
 silenced        Spaces take the place of each comment and directive, and the
                 letter s that of each character of a literal. So a place in the
                 code is the same place in the file.
+macros          Only the text of each #define, without its name. It is code
+                too. words has it together with the code.
+LINKAGE         It only says how the linker names the functions inside. So it
+                is no block, and its brackets go away.
+one_branch      If a branch of #if leaves a bracket open, only the first branch
+                stays. Else each function after it would have wrong ends. whole
+                has all branches.
 say             Keeps 1 fault, with its rule and its line.
 file_scope      Divides the file into its functions and its statements.
+head_of         The name of a function can stand in brackets, or before those
+                of the type that it gives, for example `void (*f(void))(void)`.
+outer           The text that is in no brackets.
 places_of_words Where each word of a text stands. A pattern for each name of
                 the project would read each file as often as names exist.
 statement_before  No pattern that ends at a place needs more than this.
@@ -40,8 +52,17 @@ DECLARES = re.compile(r'(?:\[\[[^\]]*\]\]\s*)*(?:(?:%s)\s+)*(?:%s)\b(?:\s+(?:%s|
                       r'(?(points)\)\s*\([^)]*\)\s*)(?:\[[^\]]*\]\s*)*(?:=|,|\Z)'
                       % (QUALIFIER, ANY, BASE))
 BLOCK_TYPE = re.compile(r'\b(?:struct|enum|union)\b(?:\s+\w+\s*;|(?:\s+\w+)?\s*\{)')
-ASSIGNS = re.compile(r'(?<![=!<>+\-*/%&|^])=(?!=)')
+ASSIGNS = re.compile(r'(?:<<|>>|(?<![=!<>+\-*/%&|^])[+\-*/%&|^]?)(?<![=!])=(?!=)')
 TYPED_POINTER = re.compile(r'\btypedef\b[^;{}]*\(\s*\*\s*(\w+)\s*\)\s*\(')
+HEADLESS = re.compile(r'\[\[.*?\]\]|\b(?:__attribute__|__asm__|__asm|asm|alignas|_Alignas)\s*'
+                      r'\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)', re.S)
+NAMED = re.compile(r'([A-Za-z_]\w*)\s*\)?\s*(?=\()')
+OF_A_TYPE = re.compile(r'(?:%s|%s)\Z' % (BASE, QUALIFIER))
+LINKAGE = re.compile(r'extern\s+"s*"\s*\{')
+BRACKET = re.compile(r'[()\[\]{}]')
+DIRECTIVE = re.compile(r'\s*#\s*(\w+)')
+DEFINED = re.compile(r'\A\s*#\s*define\s+\w+')
+OPENS, OTHERS = ('if', 'ifdef', 'ifndef'), ('else', 'elif', 'elifdef', 'elifndef')
 LABELS = re.compile(r'(?:\b(?:__asm(?:__)?\s*\([^()]*\)'
                     r'|__attribute__\s*\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\))\s*)+\Z')
 
@@ -51,7 +72,10 @@ class Source:
         self.path, self.text, self.limits, self.function_types = path, text, limits, function_types
         self.lines = text.split('\n')
         self.comments = []
+        self.uneven = []
         self.code = self.silenced()
+        self.macros = self.of_macros()
+        self.words = ''.join(max(pair) for pair in zip(self.code, self.macros, strict=True))
         self.found, self.public = [], ()
 
     def silenced(self):
@@ -69,7 +93,7 @@ class Source:
                 out.append(re.sub(r'[^\n]', ' ', body))
             else:
                 quote = body.index(body[-1])
-                out.append(body[:quote + 1] + 's' * (len(body) - quote - 2) + body[-1])
+                out.append(body[:quote + 1] + same_length(body[quote + 1:-1], 's') + body[-1])
             last = m.end()
         out.append(self.text[last:])
         self.plain = ''.join(out)
@@ -82,12 +106,46 @@ class Source:
                 carried = line.rstrip().endswith('\\')
                 lines[n] = ' ' * len(line)
         code = '\n'.join(lines)
-        code = re.sub(r'extern\s+"s*"\s*\{', lambda m: ' ' * len(m.group(0)), code)
-        for n, line in self.directives.items():
-            if '__cplusplus' in line and n + 1 <= len(lines) and lines[n].strip() == '}':
-                at = sum(len(x) + 1 for x in lines[:n])
-                code = code[:at] + ' ' * len(lines[n]) + code[at + len(lines[n]):]
-        return code
+        for m in LINKAGE.finditer(code):
+            last = closing(code, m.end() - 1)
+            code = code[:m.start()] + same_length(m.group()) + code[m.end():last] + ' ' + code[last + 1:]
+        self.whole = code
+        return self.one_branch(code)
+
+    def word_at(self, n):
+        begins = n in self.directives and not self.directives.get(n - 1, '').rstrip().endswith('\\')
+        found = DIRECTIVE.match(self.directives[n]) if begins else None
+        return found.group(1) if found else None
+
+    def one_branch(self, code):
+        lines, stack = code.split('\n'), [[[0, 0, 0]]]
+        for n, line in enumerate(lines, 1):
+            word = self.word_at(n)
+            for one in BRACKET.findall(line):
+                stack[-1][-1][1] += 1 if one in '([{' else -1
+                stack[-1][-1][2] = min(stack[-1][-1][1:])
+            if word in OPENS:
+                stack.append([[n, 0, 0]])
+            elif word in OTHERS and len(stack) > 1:
+                stack[-1].append([n, 0, 0])
+            elif word == 'endif' and len(stack) > 1:
+                group = stack.pop()
+                stack[-1][-1][1] += group[0][1]
+                if any(opened or lowest for _, opened, lowest in group):
+                    self.uneven.append(group[0][0])
+                    for at in range(group[1][0] if len(group) > 1 else n, n):
+                        lines[at - 1] = same_length(lines[at - 1])
+        return '\n'.join(lines)
+
+    def of_macros(self):
+        lines, plain, carried = [], self.plain.split('\n'), False
+        for n, line in enumerate(plain, 1):
+            begins = self.word_at(n) == 'define'
+            carried = begins or carried and n in self.directives
+            lines.append(DEFINED.sub(lambda m: same_length(m.group()), line).replace('\\', ' ')
+                         if carried else same_length(line))
+            carried = carried and line.rstrip().endswith('\\')
+        return '\n'.join(lines)
 
     def line_of(self, at):
         return self.code.count('\n', 0, at) + 1
@@ -168,6 +226,32 @@ def parameters(text):
     return count
 
 
+def outer(text):
+    found, depth = [], 0
+    for one in text:
+        depth -= one in ')]}'
+        found.append(' ' if depth else one)
+        depth += one in '([{'
+    return ''.join(found)
+
+
+def name_before_bracket(text):
+    return next((found for found in NAMED.finditer(text)
+                 if found.group(1) not in KEYWORDS and not OF_A_TYPE.match(found.group(1))), None)
+
+
+def head_of(code, begun, at):
+    text = HEADLESS.sub(lambda m: same_length(m.group()), code[begun:at]).rstrip()
+    if not text.endswith((')', ']')) or ASSIGNS.search(outer(text)):
+        return None
+    last = opening(text, len(text) - 1) if text.endswith(')') else 0
+    near = re.search(r'([A-Za-z_]\w*)\s*\Z', text[:last])
+    if near and near.group(1) not in KEYWORDS and not OF_A_TYPE.match(near.group(1)):
+        return near.group(1), last, text[last + 1:-1]
+    found = name_before_bracket(text)
+    return found and (found.group(1), found.end(), text[found.end() + 1:closing(text, found.end())])
+
+
 class Function:
     def __init__(self, name, start, params, open_at, close_at, prefix, macro):
         self.name, self.start, self.params = name, start, params
@@ -186,20 +270,14 @@ def file_scope(src):
             begun = at + 1
         elif c == '{':
             end = closing(code, at)
-            before = code[begun:at].rstrip()
-            if before.endswith(')') and not ASSIGNS.search(before):
-                paren = opening(code, begun + len(before) - 1)
-                name = re.search(r'([A-Za-z_]\w*)\s*\Z', code[begun:paren])
-                if name and name.group(1) not in KEYWORDS:
-                    word = name.group(1)
-                    macro = UPPER.match(word) is not None
-                    params = code[paren + 1:begun + len(before) - 1]
-                    functions.append(Function(params.strip() if macro else word,
-                                              begun + len(code[begun:at]) - len(code[begun:at].lstrip()),
-                                              params, at, end, code[begun:paren], macro))
-                    at = end + 1
-                    begun = at
-                    continue
+            head = head_of(code, begun, at)
+            if head:
+                word, paren, params = head
+                macro = UPPER.match(word) is not None
+                functions.append(Function(params.strip() if macro else word,
+                                          begun + len(code[begun:at]) - len(code[begun:at].lstrip()),
+                                          params, at, end, code[begun:begun + paren], macro))
+                begun = end + 1
             at = end + 1
             continue
         at += 1
