@@ -4,7 +4,7 @@
 """shader_output checks the SPIR-V of a shader and writes it to its place. A step
 of the build runs it.
 
-    python shader_output.py <validator> <output> <object>
+    shader_output <validator> <output> <object>
 
 slangc checks its code before the optimizer runs, and never after it. So this
 gives the final code to the same validator, which reads it for Vulkan 1.4.
@@ -17,6 +17,9 @@ import ctypes
 import os
 import sys
 from pathlib import Path
+
+from core.own_writes import data_written
+
 
 NAME = 'glslang_validateSPIRV'
 WORD = 4
@@ -39,8 +42,5 @@ def main():
     code = Path(objects[0]).read_bytes()
     if not code or len(code) % WORD or not validator_in(validator)(code, len(code) // WORD):
         sys.exit('shader_output.py: the SPIR-V of %s is not valid for Vulkan 1.4' % Path(output).name)
-    Path(output).write_bytes(code)
+    data_written(output, code)
 
-
-if __name__ == '__main__':
-    main()

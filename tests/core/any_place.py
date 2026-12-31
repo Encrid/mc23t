@@ -18,8 +18,12 @@ LONG      The parts of the second place. Windows takes at most 260 letters in a
 version   The files of my_toolchain in a new folder. A planted fault stands in
           the copy of the tools, so these files come from the copy if it has them.
 OWN       The checks that treat the tools as a different kind of project.
+settings  One more of them asks GitHub, so a file gives the answers.
 """
+import json
+import re
 import shutil
+import tomllib
 
 from projects.claims import claim
 from projects.languages import LANGUAGES
@@ -27,6 +31,7 @@ from projects.small_projects import draw_project
 from projects.tools import HERE as OURS
 from projects.tools import Tools
 from setup.git_repository import GIT, git_done
+from setup.server_settings import right_answers
 
 HERE = 'a command works in the folder of the project'
 THERE = 'a command works from another folder'
@@ -48,7 +53,7 @@ FAULTS = {
         'core/files.py', 'if HERE == Path(root).resolve() else []', 'if False else []', MOVED)}
 COMMANDS = (('test',), ('pack',), ('check', '--only', 'stated_names', '--only', 'compiler_flags'))
 LONG = 'a place with a space', 'and a long name'
-OWN = [word for one in ('copied_tools', 'given_files', 'github_settings', 'github_workflows') for word in ('--only', one)]
+OWN = [word for one in ('copied_tools', 'given_files', 'github_workflows') for word in ('--only', one)]
 
 
 def version(world, name):
@@ -63,11 +68,20 @@ def version(world, name):
     return place
 
 
+def settings(draw, world, root):
+    branches = tomllib.loads((root / 'src' / 'code' / 'toolchain.toml').read_text(encoding='utf-8'))['branches']
+    jobs = (root / '.github' / 'workflows' / 'toolchain.yml').read_text(encoding='utf-8')
+    checks = ['toolchain (%s)' % target for target in re.findall(r'^ *- target: (\S+)$', jobs, re.M)]
+    answers = world.place / 'answers.json'
+    answers.write_text(json.dumps(right_answers(draw, branches, [*checks, 'description', 'cla'])), encoding='utf-8')
+    return world.run(root, 'github_settings', '--answers', str(answers))
+
+
 def own_place(draw, world):
     root = version(world, draw.word())
     if world.aimed != MOVED:
-        said = world.run(root, 'check', *OWN)
-        claim(said.status == 0, '%s: it ends with %d: %s' % (OTHER, said.status, said.text[-2000:]))
+        for said in (world.run(root, 'check', *OWN), settings(draw, world, root)):
+            claim(said.status == 0, '%s: it ends with %d: %s' % (OTHER, said.status, said.text[-2000:]))
     if world.aimed != OTHER:
         (root / 'tests' / 'cases').rename(root / 'tests' / draw.word())
         said = Tools(world.tools.store, root, world.tools.told).run(root, 'case_files')

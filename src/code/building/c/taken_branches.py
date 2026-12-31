@@ -30,6 +30,7 @@ import subprocess
 from pathlib import Path
 
 from building.c.given_commands import tracked_files
+from core.own_writes import text_written
 from core.tool_commands import compiler_env
 from syntax.c import branches
 from syntax.c.front_commands import FRONT, launched, shape_of
@@ -84,7 +85,7 @@ def predefined(target):
     folder.mkdir(parents=True, exist_ok=True)
     for word, end in (('cc', '.c'), ('c++', '.cpp')):
         empty = folder / ('empty' + end)
-        empty.write_text('', encoding='utf-8')
+        text_written(empty, '')
         asked += [[target.values['zig'], word, '-target', triple, '-mcpu=' + cpu, '-E', '-dM', empty.as_posix()]
                   for triple, cpu in rows[1]]
     with concurrent.futures.ThreadPoolExecutor(target.values['jobs']) as pool:

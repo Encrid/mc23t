@@ -17,22 +17,19 @@ is_whole    Reads names and sizes only. A file of the right size with other
 readable    Python reads zstd only from 3.14 on, and the tools run from 3.11.
             So the system changes such an archive into a plain one first. 2
             tools can share the archive, so its lock holds their runs apart.
-unpacked    The filter data refuses a path outside the folder. Python drops
-            the execute bits of a zip, so they are set again here.
+unpacked    The filter data refuses a path outside the folder.
 """
 import contextlib
 import dataclasses
 import fnmatch
 import json
 import os
-import shutil
 import tarfile
-import time
 import zipfile
-from pathlib import Path
 
-from core.files import put_whole, sha256
+from core.files import sha256
 from core.machine import SYSTEM
+from core.own_writes import all_extracted, cleared, opened_own, own_path, put_whole, text_written, zip_extracted
 from core.report import die
 from fetching.download import archive_folder, lock_file, shared_archive
 
@@ -57,8 +54,7 @@ def folder_stamp(packs):
 
 def fetched(url, digest, folder, fetch, keep=None, mirrors=None):
     archive = shared_archive(url, digest, archive_folder(fetch) / digest[:64], fetch, mirrors)
-    if folder.exists():
-        shutil.rmtree(folder)
+    cleared(folder)
     folder.mkdir(parents=True)
     unpacked(archive, folder, keep)
 
@@ -66,7 +62,7 @@ def fetched(url, digest, folder, fetch, keep=None, mirrors=None):
 @contextlib.contextmanager
 def one_run(folder):
     folder.parent.mkdir(parents=True, exist_ok=True)
-    with open(folder.with_name(folder.name + '.lock'), 'a+b') as lock:
+    with opened_own(folder.with_name(folder.name + '.lock'), 'a+b') as lock:
         lock_file(lock)
         yield
 
@@ -76,34 +72,33 @@ def made_whole(packs, folder, fetch, found):
                                          pack.mirrors)), pack.keep) for pack in packs]
     fresh, old = (folder.with_name(folder.name + end) for end in ('.new', '.old'))
     for left in (fresh, old):
-        if left.exists():
-            shutil.rmtree(left)
+        cleared(left)
     if is_whole(archives, folder):
         part = folder / (STAMP + '.part')
-        part.write_text(folder_stamp(packs), encoding='utf-8')
+        text_written(part, folder_stamp(packs))
         put_whole(part, folder / STAMP)
         if found():
             return
     fresh.mkdir()
     for archive, keep in archives:
         unpacked(archive, fresh, keep)
-    (fresh / STAMP).write_text(folder_stamp(packs), encoding='utf-8')
+    text_written(fresh / STAMP, folder_stamp(packs))
     if folder.exists():
         given_name(folder, old)
     given_name(fresh, folder)
-    shutil.rmtree(old, ignore_errors=True)
+    cleared(old, sure=False)
 
 
 def readable(archive):
     if archive.suffix != ZSTD:
         return archive
     plain = archive.with_name(archive.stem)
-    with open(archive.parent / 'lock', 'a+b') as lock:
+    with opened_own(archive.parent / 'lock', 'a+b') as lock:
         lock_file(lock)
         if not plain.is_file():
             part = plain.with_name(plain.name + '.part')
-            SYSTEM.plain_archive(archive, part)
-            part.replace(plain)
+            SYSTEM.plain_archive(archive, own_path(part))
+            put_whole(part, plain)
     return plain
 
 
@@ -127,16 +122,11 @@ def packed_files(archive):
 
 
 def given_name(folder, new):
-    end = time.monotonic() + RENAMING
-    while True:
-        try:
-            return folder.rename(new)
-        except PermissionError:
-            if time.monotonic() > end:
-                die('%s cannot get the name %s: a program uses a file of it, or you cannot '
-                    'write there. Stop that program or change the rights, and run the same command again'
-                    % (folder.as_posix(), new.name))
-        time.sleep(0.2)
+    try:
+        put_whole(folder, new, most=RENAMING)
+    except PermissionError:
+        die('%s cannot get the name %s: a program uses a file of it, or you cannot write there. '
+            'Stop that program or change the rights, and run the same command again' % (folder.as_posix(), new.name))
 
 
 def wanted(name, keep):
@@ -148,12 +138,9 @@ def unpacked(path, folder, keep=None):
     if path.suffix not in ZIPS:
         with tarfile.open(path) as packed:
             try:
-                return packed.extractall(folder, members=(member for member in packed if wanted(member.name, keep)),
-                                         filter='data')
+                return all_extracted(packed, folder, filter='data',
+                                     members=(member for member in packed if wanted(member.name, keep)))
             except tarfile.FilterError as error:
                 die('%s: %s' % (path.name, error))
     with zipfile.ZipFile(path) as zipped:
-        for member in (one for one in zipped.infolist() if wanted(one.filename, keep)):
-            made = Path(zipped.extract(member, folder))
-            if member.external_attr >> 16 & 0o111:
-                made.chmod(made.stat().st_mode | member.external_attr >> 16 & 0o111)
+        zip_extracted(zipped, [one for one in zipped.infolist() if wanted(one.filename, keep)], folder)

@@ -18,6 +18,7 @@ import struct
 from pathlib import Path
 
 from building.slang.shader_counters import counters_in, own_file
+from core.own_writes import opened_own, when_free
 from testing.slang.row_answers import Refused
 
 VARIABLE, PLACES, SIZE = 'C23_BRANCHES', 'shader_places.json', 4
@@ -56,7 +57,7 @@ class Reached:
     def kept(self):
         for _, place, size, places in self.buffers.values() if self.table else ():
             counts = struct.unpack('<%dI' % (size // SIZE), ctypes.string_at(place, size))
-            with open(self.hits, 'r+b') as hits:
+            with when_free(lambda: opened_own(self.hits, 'r+b', buffering=0)) as hits:
                 for number, at in places.items():
                     if counts[number]:
                         hits.seek(at)

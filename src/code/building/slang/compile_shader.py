@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 from building.slang.shader_counters import END, counted_code
+from core.own_writes import cleared, data_written, text_written
 
 WORD = re.compile(r'(?:\\.|\$\$|[^\s\\])+')
 ESCAPED = re.compile(r'\\(.)|\$(\$)')
@@ -51,9 +52,9 @@ def main():
     deps, output = (Path(command[command.index(flag) + 1]) for flag in ('-depfile', '-o'))
     if flags:
         manifest = Path(str(output) + END)
-        output.write_bytes(counted_code(output.read_bytes(), manifest.read_text(encoding='utf-8')))
-        manifest.unlink()
-    deps.write_text(named_again(deps.read_text(encoding='utf-8'), counted), encoding='utf-8', newline='\n')
+        data_written(output, counted_code(output.read_bytes(), manifest.read_text(encoding='utf-8')))
+        cleared(manifest)
+    text_written(deps, named_again(deps.read_text(encoding='utf-8'), counted), '\n')
 
 
 if __name__ == '__main__':

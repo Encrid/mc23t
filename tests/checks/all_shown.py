@@ -11,7 +11,9 @@ runs check 2 times. One of the faults is there 2 times, in 2 files.
 PLANTS   The texts with a fault, and the check that must show it. {word} is a
          drawn word, and the place of the machine is put together here.
 WAYS     How a check says that it is green, or that it is not.
-TIME     The seconds that a run took, and that it waited. They can differ.
+TIME     What can differ: the seconds, a wait for another run, and how many
+         answers of slangc the run kept. The number that it needs is the same.
+         A run with the facts of each tree says nothing of the trees.
 OVER     In a copy of the tools, 1 drawn check ends its whole process. The checks
          after it still run.
 LEFT     Some checks build a header first, and hold the build folder for that.
@@ -61,7 +63,7 @@ PLANTS = (
     ('simplified_english', LONG),
     ('machine_paths', 'The program is in `' + 'C' + ':/Users/{word}/place`.'))
 WAYS = re.compile(r'^(no fault in [1-9]\d* |nothing to read: |faults: [1-9])', re.M)
-TIME = re.compile(r'\b[\d.]+ s\b|^(?:the trees: |waits for another run in ).*\n', re.M)
+TIME = re.compile(r'\b[\d.]+ s\b|\d+ (?=of them kept from)|^(?:the trees: |[^:\n]+: waits for |waits for ).*\n', re.M)
 COUNT = re.compile(r'^no fault in (\d+) ', re.M)
 
 

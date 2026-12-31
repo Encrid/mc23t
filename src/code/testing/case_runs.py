@@ -17,6 +17,7 @@ import contextlib
 from pathlib import Path
 
 from core import time_limits
+from core.own_writes import cleared
 from core.processors import one_processor
 from core.variables import expand, expanded
 from testing import failing_places
@@ -24,7 +25,7 @@ from testing.case_files import made_false
 from testing.case_seeds import shares_of
 from testing.cases import part_of_group, typed_rows
 from testing.claims import ALIVE, BREAKS, CRASHES, MEANT, RAN, TRAPS, UNMET, WROTE, meant_of
-from testing.test_files import cleared, place_files, stamp
+from testing.test_files import place_files, stamp
 from testing.test_process import ended, environment, free_port, scripted, timed_start, waited
 
 
@@ -56,7 +57,7 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
     if '{port}' in str(use):
         mine['port'] = free_port()
     plan, places = failing_places.plan_of(use) or False, Path(folder.as_posix() + '.places')
-    places.unlink(missing_ok=True)
+    cleared(places)
     counting = {'C23_WAITS': folder.as_posix() + '.waits', 'C23_PLACES': plan and places.as_posix()}
     counting.update({'C23_LEAKS': folder.as_posix() + '.leaks'} if counted else {})
     part = ''.join(' %s ' % name for name in use['fail_parts']) if 'fail_parts' in use else part

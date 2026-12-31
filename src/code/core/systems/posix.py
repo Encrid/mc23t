@@ -25,6 +25,7 @@ end_group     A program can start another one before it ends, so this looks
               again.
 cores         The processors of each core. Each processor names the ones that
               share its core.
+let_delete    Linux lists and empties no folder without its rights.
 plain_archive No target of Linux has an archive in zstd.
 hold_children A signal that ends the tool also ends what it started. Linux
               cannot do this for SIGKILL.
@@ -35,6 +36,7 @@ import fcntl
 import os
 import secrets
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -184,8 +186,8 @@ def link_folder(source, place):
     os.symlink(source, place, target_is_directory=True)
 
 
-def unlink_folder(place):
-    os.unlink(place)
+def real_path(path):
+    return os.path.realpath(path)
 
 
 def plain_archive(archive, plain):
@@ -193,7 +195,9 @@ def plain_archive(archive, plain):
 
 
 def let_delete(path):
-    pass
+    rights = os.stat(path).st_mode
+    if stat.S_ISDIR(rights):
+        os.chmod(path, stat.S_IMODE(rights) | stat.S_IRWXU)
 
 
 def rename_file(source, target):

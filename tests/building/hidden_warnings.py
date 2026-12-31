@@ -69,7 +69,7 @@ KINDS = {
              '"{sources}", "-o", "{output}"'}
 ENDS = {'c': '{exe}', 'cxx': '{exe}', 'csharp': '.dll', 'slang': '.spv'}
 STYLES = {'c': 'style', 'cxx': 'cxx_style', 'csharp': 'csharp_style', 'slang': 'slang_style'}
-SAID = {'c': '#pragma turns', 'cxx': '#pragma turns', 'csharp': 'Pragma', 'slang': '#pragma changes'}
+SAID = {'c': 'a #pragma: A4', 'cxx': 'a #pragma: A4', 'csharp': 'Pragma', 'slang': '#pragma changes'}
 GREEN, HIDDEN = 'a warning does not stop the build', 'nobody names what hides the warning'
 FLAG, BARE = HIDDEN + ' by a flag', HIDDEN + ' by a kind with no flags'
 CLAIMS = (*(GREEN + ' in ' + language for language in FAULTY), FLAG, BARE, HIDDEN + ' by a line of the source')

@@ -49,8 +49,8 @@ CLAIMS = (BYTES, REST, END, SECOND, OUT, 'a patch of another file is refused', '
           'fetch has no error of its own', 'fetch ends with 1 for a refused patch')
 FAULTS = {
     'no digest is compared': (
-        'fetching/download.py', "            if found != digest:\n                part.unlink()",
-        "            if False:\n                part.unlink()", BYTES),
+        'fetching/download.py', "            if found != digest:\n                cleared(part)",
+        "            if False:\n                cleared(part)", BYTES),
     'a stopped download ends fetch': (
         'fetching/download.py', 'if now == had:', 'if True:', REST),
     'a patch that ends inside a hunk is whole': (
@@ -58,7 +58,7 @@ FAULTS = {
     'only the first mirror is asked': (
         'fetching/download.py', 'for address in mirrors())', 'for address in mirrors()[:1])', SECOND),
     'an archive can write outside': (
-        'fetching/unpack.py', "filter='data')", "filter='fully_trusted')", OUT)}
+        'fetching/unpack.py', "filter='data',", "filter='fully_trusted',", OUT)}
 STORES = {'archives': ('archives',)}
 RESTS = ('cut', 'whole', 'again')
 ACTS = (*RESTS, 'cut', 'wrong', 'gone', 'none')
@@ -70,7 +70,7 @@ SOURCE = '''
 name = "%s"
 url = "http://127.0.0.1:%d/%s"
 sha256 = "%s"
-into = "{build}/sources/%s"
+into = "{build}/third_party/%s"
 license = "{%s}/%s"
 %s'''
 PATCH = '''diff --git a/{name} b/{name}
@@ -115,7 +115,7 @@ LOCAL = '''[[source]]
 name = "%s"
 url = "third_party/drawn.%s"
 sha256 = "%s"
-into = "{build}/sources/%s"
+into = "{build}/third_party/%s"
 license = "license"
 '''
 
@@ -206,7 +206,7 @@ def wanted_of(source):
 
 def compared(root, sources, said, healthy):
     for source in sources:
-        name, folder = source['name'], root / 'build' / 'sources' / source['name']
+        name, folder = source['name'], root / 'build' / 'third_party' / source['name']
         there = {path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob('*')
                  if path.is_file() and path.name != 'fetched.txt'} if (folder / 'fetched.txt').is_file() else None
         claim(there is None or not is_refused(source), '%s: not of %s: %s' % (
@@ -270,7 +270,7 @@ def outside(draw, world, tools):
         root = world.folder('outside%d' % at, start.changed(more=(
             ('.toolchain/config/sources.toml', LOCAL % (name, form, hashlib.sha256(data).hexdigest(), name)),
             ('third_party/drawn.' + form, data))))
-        said, into = tools.run(root, 'fetch'), root / 'build' / 'sources' / name
+        said, into = tools.run(root, 'fetch'), root / 'build' / 'third_party' / name
         out = [path.as_posix() for path in world.place.rglob(word + '.txt') if not path.is_relative_to(into)]
         claim(not out and 'Traceback' not in said.text, '%s: with %s, there is %s: %s' % (
             OUT, members, out, said.text[-2000:]))
@@ -289,7 +289,7 @@ def holds(draw, world):
         said = tools.run(root, 'fetch')
         claim('Traceback' not in said.text, 'fetch has no error of its own: %s' % said.text)
         compared(root, sources, said, False)
-        claim((root / 'build' / 'sources' / sources[0]['name'] / 'fetched.txt').is_file(),
+        claim((root / 'build' / 'third_party' / sources[0]['name'] / 'fetched.txt').is_file(),
               '%s: %s' % (REST, said.text))
         server.acts = dict.fromkeys(server.acts, [])
         said = tools.run(root, 'fetch')

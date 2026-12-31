@@ -35,6 +35,8 @@ FAULTS = {
         'checks/c/documented_names.py', 'found += [name or tag] + inside(body)', 'found += [name or tag]', FOUND),
     'only the headers of C have names': (
         'checks/c/documented_names.py', 'path.endswith(HEADERS)', "path.endswith('.h')", FOUND),
+    'a comment gives names': (
+        'checks/c/documented_names.py', 'Source(path, text).plain.replace', 'text.replace', NONE),
     'a name in its page is a fault': (
         'checks/c/documented_names.py', 'if not has_word(name, text)]', 'if True]', NONE)}
 KINDS = (
@@ -59,7 +61,8 @@ CXX = (
     ('template <typename item_t>\n    requires sized<item_t>\nvoid {a}(item_t *one);', 'a'),
     ('namespace {b} {{\n\n[[nodiscard]] bool {a}(int32_t one);\n\n}}', 'a'))
 FORMS = {'h': KINDS, 'hpp': KINDS[:7] + CXX}
-HIDDEN = '#ifndef {a}\n    #define {a}\n#endif\n\ntypedef int32_t (*{b})(int32_t);\n'
+HIDDEN = ('/*\n{c} reads 1 {d} (at most 80 bytes)\n*/\n\n'
+          '#ifndef {a}\n    #define {a}\n#endif\n\ntypedef int32_t (*{b})(int32_t);\n')
 LINE = re.compile(r'include/(\w+)\.\w+: (\w+) is not in ')
 LEFT = ('', 'The {name} is here.\n', '`{name}_more` is another one.\n')
 
@@ -70,7 +73,7 @@ def declared(draw, kinds):
         words = {letter: draw.word() for letter in 'abcd'}
         texts.append(form.format(**words))
         names.append([words[letter] for letter in letters])
-    return HIDDEN.format(a=draw.word(), b=draw.word()) + '\n' + '\n\n'.join(texts) + '\n', names
+    return HIDDEN.format(**{letter: draw.word() for letter in 'abcd'}) + '\n' + '\n\n'.join(texts) + '\n', names
 
 
 def page(draw, names, missing):

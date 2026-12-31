@@ -35,11 +35,11 @@ signed     Copies the types as the declaration spells them, so a typedef keeps
 import hashlib
 import json
 import re
-import shutil
 import typing
 from pathlib import Path
 
 from core.folders import SOURCE
+from core.own_writes import copied_file, copied_folder, text_written
 from core.report import die
 from core.text_splitting import split_top
 from syntax.c.syntax_tree import KEPT, TOPS, is_macro, project_path
@@ -150,13 +150,13 @@ def switched(text, places, rows, prefix, counted):
 
 
 def copy_area(root, where, more=()):
-    (where / 'c23b_area.c').write_text(AREA, encoding='utf-8')
+    text_written(where / 'c23b_area.c', AREA)
     for folder in sorted({Path(path).parent.as_posix() for path in more if not path.startswith(TOPS)}):
-        shutil.copytree(root / folder, where / folder, dirs_exist_ok=True, copy_function=copied_once)
+        copied_folder(root / folder, where / folder, dirs_exist_ok=True, copy_function=copied_once)
 
 
 def copied_once(source, target):
-    return target if Path(target).is_file() else shutil.copy2(source, target)
+    return target if Path(target).is_file() else copied_file(source, target, 'times')
 
 
 def plain(kind):

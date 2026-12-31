@@ -11,6 +11,7 @@ around   Texts that stand around a part of the code and measure nothing.
 inward   A macro can write a whole function. Each call of it is a function of
          its own, and __COUNTER__ tells them apart.
 """
+from core.own_writes import data_written
 from instrumenting.branch_places import DECIDES, parts
 from instrumenting.c import code_rewriter
 
@@ -115,10 +116,10 @@ def written(root, where, found, layers, first, forms):
         out, probes[path] = probed_text((root / path).read_bytes(), path, edits[path], prefix, places[path],
                                         forms, sorted(found['around'].get(path, {}).values()),
                                         layers.get(path, NO_LAYER))
-        (where / path).write_bytes(out)
+        data_written(where / path, out)
     for path, layer in layers.items():
         if path not in edits and layer[1]:
-            (where / path).write_bytes(code_rewriter.layered((root / path).read_bytes(), layer))
+            data_written(where / path, code_rewriter.layered((root / path).read_bytes(), layer))
     gone = {path: sorted(table.items()) for path, table in skips.items()}
     for path, spots in decided.items():
         left = [(at, DECIDES) for at, end in sorted(spots) if ('condition', at, end) not in edits.get(path, {})]

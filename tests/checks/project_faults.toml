@@ -309,6 +309,12 @@ files = { "tests/none_a.c" = "#include <Stdio.h>\n" }
 said = "tests/none_a.c: includes Stdio.h, and no file of the project"
 
 [[row]]
+name = "a folder of a system in the place of a header"
+check = "stated_names"
+files = { "tests/none_a.c" = "#include <sys>\n" }
+said = "tests/none_a.c: includes sys, and no file of the project"
+
+[[row]]
 name = "a header of a system, and one in a folder of it"
 check = "stated_names"
 files = { "tests/none_a.c" = "#include <stdio.h>\n#include <sys/stat.h>\n#include <windows.h>\n#include <pthread.h>\n" }

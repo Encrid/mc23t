@@ -47,7 +47,7 @@ SOURCE = '''[[source]]
 name = "far"
 url = "http://example.invalid/far.zip"
 sha256 = "%064d"
-into = "{build}/far"
+into = "{build}/third_party/far"
 license = "{far}/license"
 '''
 

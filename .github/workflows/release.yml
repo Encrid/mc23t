@@ -140,14 +140,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: pack-*
-          path: assets
+          path: build
           merge-multiple: true
       - name: Join the zips of a part
         run: |
-          joined=$(python project.py join --tag "$TAG" --out assets)
+          joined=$(python project.py join --tag "$TAG")
           mkdir release
           if [ -z "$joined" ]; then
-            mv assets/*.zip release/
+            mv build/*.zip release/
             echo "$TAG" > title.txt
             echo true > latest.txt
           else

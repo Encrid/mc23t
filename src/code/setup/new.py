@@ -41,6 +41,7 @@ from checks.project.given_files import given_texts
 from core.folders import HERE, SOURCE
 from core.git import repository
 from core.languages import LANGUAGES, language_module
+from core.own_writes import text_given
 from core.report import die
 from core.settings import config_of, tools_table
 from core.variables import this_target
@@ -180,7 +181,5 @@ def main():
     pin = {'repository': ADDRESS, 'commit': values['commit']}
     texts.update(given_texts({'toolchain': pin, 'branches': tools_table()['branches']}, False))
     for name, text in texts.items():
-        path = args.folder / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding='utf-8', newline='\n')
+        text_given(args.folder / name, text)
     sys.stdout.write('made %s: %d files\n' % (args.folder.as_posix(), len(texts)))

@@ -41,6 +41,7 @@ from building.slang.file_uses import file_in
 from building.slang.kept_answers import Kept
 from core.file_classes import CODE, TEST, taken
 from core.languages import HEADERS
+from core.own_writes import text_written
 from core.report import die
 from core.settings import tools_table
 from syntax.c.branches import branches_in
@@ -76,7 +77,7 @@ class Reads:
         for number, path in enumerate(self.paths):
             text = (root / path).read_text(encoding='utf-8')
             (copy / path).parent.mkdir(parents=True, exist_ok=True)
-            (copy / path).write_text(self.marked(number, path, text), encoding='utf-8', newline='\n')
+            text_written(copy / path, self.marked(number, path, text), '\n')
         self.numbers = {(one.path, one.lines[0]): number for number, one in enumerate(self.branches)}
 
     def marked(self, number, path, text):

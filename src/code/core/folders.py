@@ -14,14 +14,20 @@ HERE         The folder that holds SOURCE. It is the root of the project only
 WAIT         Seconds between 2 looks at a thing that another run holds.
 DEFAULTS     The settings of all projects. This file is the sign of the tools,
              so holds_tools finds also the tools of a different version.
+machine_folder, lock_folder
+             The slots of the machine, and the uses. A case of the tools sets
+             MC23T_MACHINE and MC23T_LOCKS to different folders. The name of
+             the folder stays, since older copies of the tools look there too.
 start_root   The project of this run. --root names a different one.
 keep_inside  Gives each program that this run starts its temporary folder and
              the 2 caches of zig.
 """
+import functools
 import os
 import tomllib
 from pathlib import Path
 
+from core.machine import SYSTEM
 from core.report import die
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -47,8 +53,25 @@ def store_folder():
     return folder_in('C23_STORE')
 
 
+@functools.cache
+def build_names():
+    return tomllib.loads(DEFAULTS.read_text(encoding='utf-8'))['build']
+
+
+def build_folder(root):
+    return Path(root) / build_names()['folder']
+
+
+def machine_folder():
+    return Path(os.environ.get('MC23T_MACHINE') or SYSTEM.temp_folder()) / 'mc23t-locks'
+
+
+def lock_folder():
+    return Path(os.environ.get('MC23T_LOCKS') or machine_folder())
+
+
 def keep_inside(root, temporary=True):
-    build = tomllib.loads(DEFAULTS.read_text(encoding='utf-8'))['build']
+    build = build_names()
     os.environ.update(C23_ROOT=str(root), ZIG_GLOBAL_CACHE_DIR=str(store_folder() / 'zig-cache'),
                       ZIG_LOCAL_CACHE_DIR=str(root / build['cache']))
     if temporary:

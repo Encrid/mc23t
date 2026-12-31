@@ -39,7 +39,7 @@ FAULTS = {
     'a red case names the seeds of 1 copy': (
         'testing/test_runner.py', 'said_by_all([ends for _, _, ends in bad])', 'bad[0][2]', NAMED),
     'a seed that passes stays': (
-        'testing/case_seeds.py', '    failed_file(values, group, case).unlink()\n', '', GONE)}
+        'testing/case_seeds.py', '    cleared(failed_file(values, group, case))\n', '', GONE)}
 PROGRAM = '''"""seeds fails for some seeds."""
 import hashlib
 import sys

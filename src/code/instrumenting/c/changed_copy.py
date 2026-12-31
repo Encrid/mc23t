@@ -12,6 +12,7 @@ changed_copy  Gives the branches that it measures, those that it cannot
 """
 from pathlib import Path
 
+from core.own_writes import data_written
 from instrumenting.c import branch_probes, branch_writer, code_rewriter, counted_calls, measured_branches
 from instrumenting.c import refused_calls, unmeasured_files
 from instrumenting.c.language_forms import Forms
@@ -36,5 +37,5 @@ def changed_copy(config, values, change, forms=FORMS):
     code_rewriter.copy_area(root, where, layers)
     for path, layer in layers.items():
         if layer[1]:
-            (where / path).write_bytes(code_rewriter.layered((root / path).read_bytes(), layer))
+            data_written(where / path, code_rewriter.layered((root / path).read_bytes(), layer))
     return {}, {}, counting

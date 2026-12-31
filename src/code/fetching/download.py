@@ -25,9 +25,10 @@ import sys
 import time
 import urllib.request
 
-from core.files import own_name, put_whole, read_whole
+from core.files import own_name, read_whole
 from core.folders import WAIT, store_folder
 from core.machine import SYSTEM
+from core.own_writes import cleared, opened_own, put_whole
 from core.report import die
 
 MIRRORS = 'zig-mirrors.txt'
@@ -55,10 +56,10 @@ def shared_archive(url, digest, folder, fetch, mirrors=None):
     path = folder / url.rsplit('/', 1)[1]
     part = path.with_name(path.name + '.part')
     folder.mkdir(parents=True, exist_ok=True)
-    with open(folder / 'lock', 'a+b') as lock:
+    with opened_own(folder / 'lock', 'a+b') as lock:
         lock_file(lock)
         if path.is_file() and digest_of(path, digest) != digest:
-            path.unlink()
+            cleared(path)
             print('%s in the archives has a different digest: downloading it again' % path.name, file=sys.stderr,
                   flush=True)
         if mirrors and not path.is_file():
@@ -75,12 +76,12 @@ def shared_archive(url, digest, folder, fetch, mirrors=None):
                 continue
             found = digest_of(part, digest)
             if found != digest:
-                part.unlink()
+                cleared(part)
                 if kept:
                     kept = False
                     continue
                 die('%s is not what the maker publishes: its digest is %s' % (path.name, found))
-            part.replace(path)
+            put_whole(part, path)
     return path
 
 
@@ -96,7 +97,7 @@ def mirrors_of(zig, fetch, file):
         try:
             if mirror_gives(zig['mirrors'], part, 0, fetch) and mirror_lines(part):
                 put_whole(part, kept)
-            part.unlink(missing_ok=True)
+            cleared(part)
         except OSError as error:
             print('the list of the mirrors stays as it is: %s' % error, file=sys.stderr, flush=True)
     lines = mirror_lines(kept)
@@ -119,9 +120,9 @@ def mirrored(url, path, digest, fetch):
         print('the mirror does not give %s' % path.name, file=sys.stderr, flush=True)
         return False
     if digest_of(part, digest) == digest:
-        part.replace(path)
+        put_whole(part, path)
         return True
-    part.unlink()
+    cleared(part)
     print('the mirror gives %s with a different sha256' % path.name, file=sys.stderr, flush=True)
     return had > 0 and mirrored(url, path, digest, fetch)
 
@@ -141,8 +142,8 @@ def digest_of(path, like):
 def downloaded(url, part, had, timeout, rate=0, most=0):
     asked = urllib.request.Request(url, headers={'Range': 'bytes=%d-' % had} if had else {})
     try:
-        with urllib.request.urlopen(asked, timeout=timeout) as got, open(part,
-                                                                         'ab' if got.getcode() == 206 else 'wb') as f:
+        with urllib.request.urlopen(asked, timeout=timeout) as got, opened_own(
+                part, 'ab' if got.getcode() == 206 else 'wb') as f:
             return copied(got, f, timeout, rate, most)
     except urllib.error.HTTPError as error:
         if error.code != 416 or not had:

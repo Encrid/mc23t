@@ -6,44 +6,38 @@
 main        Keeps the sources, so the next build downloads nothing. It keeps
             the seeds that failed too, since nobody can make them again.
 all         Removes the whole folder, as after a new copy of the project. The
-            store stays, since other projects use it.
-writable    A git object is read only, and Windows does not remove it so.
+            store stays, since other projects use it. The lock goes last, so no
+            run builds in the folder before that.
+kept_places A source can have a folder for each target.
 removed     Keeps a folder that holds a kept folder, and removes the rest.
 """
 import os
-import shutil
-import stat
-import sys
 from pathlib import Path
 
 from core.arguments import arguments
-from core.locks import folder_free
+from core.locks import LOCK, folder_free, lock_removed
+from core.own_writes import cleared, is_link
 from core.report import die
 from core.settings import config_of
 from core.variables import located, target_of, variables
 
 
-
-def writable(func, path, _):
-    os.chmod(path, stat.S_IWRITE)
-    func(path)
-
-
-def scrub(path):
-    shutil.rmtree(path, **({'onexc': writable} if sys.version_info >= (3, 12) else {'onerror': writable}))
+def kept_places(config, args, build):
+    found = {build / 'tmp' / 'seeds' / 'failed', build / LOCK}
+    for target in config['targets']:
+        values = variables(config, args, target, '')
+        found |= {located(source['into'], values).resolve() for source in config.get('source', [])}
+    return found
 
 
 def removed(folder, kept):
     for path in sorted(folder.iterdir()):
         if path in kept:
             continue
-        if any(path in keep.parents for keep in kept):
+        if any(path in keep.parents for keep in kept) and not is_link(path):
             removed(path, kept)
-        elif path.is_dir():
-            scrub(path)
         else:
-            os.chmod(path, stat.S_IWRITE)
-            path.unlink()
+            cleared(path)
 
 
 def main():
@@ -56,13 +50,9 @@ def main():
     lock = folder_free(build)
     if lock is None:
         die('another run uses %s' % build.as_posix())
+    removed(build, {build / LOCK} if args.everything else kept_places(config, args, build))
     if args.everything:
-        os.close(lock)
-        scrub(build)
+        lock_removed(lock, build)
     else:
-        kept = {located(source['into'], values).resolve() for source in config.get('source', [])}
-        kept |= {build / 'tmp' / 'seeds' / 'failed'}
-        kept |= {build / 'folder.lock'}
-        removed(build, kept)
         os.close(lock)
     print('cleaned %s' % build.as_posix())

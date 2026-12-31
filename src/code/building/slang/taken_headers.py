@@ -20,6 +20,7 @@ import tempfile
 from pathlib import Path
 
 from building.slang.taken_branches import shader_reads
+from core.own_writes import text_written
 from core.report import die
 from core.settings import tools_table
 
@@ -36,10 +37,9 @@ def lines_taken(args, config):
 
 def import_refusal(root, folder, words, headers):
     for number, path in enumerate(headers):
-        (folder / ('c23_header_%d.slang' % number)).write_text('#include "%s"\n' % (root / path).as_posix(),
-                                                           encoding='utf-8')
+        text_written(folder / ('c23_header_%d.slang' % number), '#include "%s"\n' % (root / path).as_posix())
     first = folder / 'c23_headers.slang'
-    first.write_text(''.join('import c23_header_%d;\n' % number for number in range(len(headers))), encoding='utf-8')
+    text_written(first, ''.join('import c23_header_%d;\n' % number for number in range(len(headers))))
     done = subprocess.run([*words, '-no-codegen', first.as_posix()], cwd=root, capture_output=True)
     return done.stderr.decode('utf-8', 'replace') if done.returncode else ''
 

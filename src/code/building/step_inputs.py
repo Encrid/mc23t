@@ -48,6 +48,7 @@ from pathlib import Path
 from building.cxx.library_forms import folder_flag, library_forms
 from core.files import files
 from core.languages import LANGUAGES, language_named, title_of
+from core.own_writes import cleared, data_written, own_path, rights_given, text_written
 from core.report import die
 from core.variables import expand, expanded
 from syntax.c import included_files
@@ -80,8 +81,8 @@ def copy_file(path, source):
     data = source.read_bytes()
     if not path.is_file() or path.read_bytes() != data:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
-    path.chmod(stat.S_IMODE(source.stat().st_mode) | stat.S_IWUSR)
+        data_written(path, data)
+    rights_given(path, stat.S_IMODE(source.stat().st_mode) | stat.S_IWUSR)
 
 
 def moved(path, tree):
@@ -203,14 +204,14 @@ def specified(config, values, artifact, tree=None):
     kind, mine = planned(config, values, artifact, tree)
     spec = Path(mine['work'] + '.json')
     spec.parent.mkdir(parents=True, exist_ok=True)
-    Path(mine['output']).parent.mkdir(parents=True, exist_ok=True)
+    own_path(mine['output'], values['out']).parent.mkdir(parents=True, exist_ok=True)
     stated = {name: value for name, value in mine.items() if name != 'jobs'}
     text = json.dumps({'kind': kind, 'kind_name': artifact['kind'], 'values': stated,
                        'unstamped': artifact.get('unstamped', False), 'inputs': len(read(artifact, mine))},
                       sort_keys=True)
     if not spec.is_file() or spec.read_text(encoding='utf-8') != text:
-        spec.write_text(text, encoding='utf-8')
-    Path(mine['work'] + '.said').unlink(missing_ok=True)
+        text_written(spec, text)
+    cleared(mine['work'] + '.said')
     return kind, mine, spec
 
 

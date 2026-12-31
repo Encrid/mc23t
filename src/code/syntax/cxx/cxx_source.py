@@ -9,8 +9,6 @@ names      The code with no comment and no text, in the words of C++.
 code       names, in the words of C, so the checks of C can read it. A name
            with its namespace and its template arguments is 1 word. The
            head of a template is `static inline`, since each unit can have it.
-words      names, with the lines of each #define. A macro can hold a word that
-           the guide refuses.
 spaces     The namespaces, with the places of their brackets.
 templates  The heads of the templates: the parameters, and the clause requires.
 functions_of  A definition can have the namespace before its name.
@@ -78,7 +76,7 @@ class CxxSource(Source):
     def __init__(self, path, text, limits=None, function_types=()):
         super().__init__(path, no_raw_text(text), limits, function_types)
         self.text, self.lines = text, text.split('\n')
-        self.names, self.words = self.code, self.with_macros()
+        self.names = self.code
         self.is_source = path.endswith('.cpp')
         self.spaces, self.templates, self.concepts = [], [], []
         self.no_namespaces()
@@ -86,16 +84,6 @@ class CxxSource(Source):
         self.records = [Record(m, closing(self.names, m.end() - 1)) for m in RECORD.finditer(self.names)
                         if not self.in_template_head(m.start())]
         self.in_words_of_c()
-
-    def with_macros(self):
-        lines, plain = self.code.split('\n'), self.plain.split('\n')
-        carried = False
-        for n in sorted(self.directives):
-            carried = carried and n - 1 in self.directives or bool(re.match(r'\s*#\s*define\b', plain[n - 1]))
-            if carried:
-                lines[n - 1] = re.sub(r'^\s*#\s*define\s+\w+', lambda m: same_length(m.group()), plain[n - 1])
-            carried = carried and plain[n - 1].rstrip().endswith('\\')
-        return '\n'.join(lines)
 
     def in_template_head(self, at):
         return any(one.start <= at < one.end for one in self.templates)

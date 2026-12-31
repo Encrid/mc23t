@@ -13,6 +13,8 @@ sources          The stamp of a source has the sha256 of the archive and of
                  of one of them gets the source again. Without fetching, a
                  source that is not there stops the tool. 2 runs of fetch do
                  not write the same source, since 1 run holds the folder.
+placed           A new source removes its old folder. So THIRD holds all of
+                 them, and each place is known before the first one changes.
 license_paths    The first file is the license of the source itself. Each other
                  one is that of code of others in the same archive.
 licenses_there   The archive can move a license in a new version. So each run
@@ -25,12 +27,13 @@ from core.file_classes import languages_in
 from core.files import read_whole, sha256, write_whole
 from core.languages import LANGUAGES, language_module
 from core.locks import folder_held
+from core.own_writes import own_path
 from core.report import die
 from core.settings import config_of
 from core.variables import expand, located, target_of, this_target, variables
 from fetching.patches import patched
 from fetching.pins import fetch_pin
-from fetching.unpack import fetched
+from fetching.unpack import STAMP, fetched
 
 
 def language_values(config, values):
@@ -39,6 +42,9 @@ def language_values(config, values):
         module = language_module(language, 'tool_values')
         found.update(module.tool_values(config, values) if module else {})
     return found
+
+
+THIRD = '{build}/third_party'
 
 
 def license_paths(source, values):
@@ -54,14 +60,23 @@ def licenses_there(source, values):
 
 
 def is_fetched(into, stamp):
-    return (into / 'fetched.txt').is_file() and read_whole(into / 'fetched.txt').decode() == stamp
+    return (into / STAMP).is_file() and read_whole(into / STAMP).decode() == stamp
+
+
+def placed(config, values):
+    found = []
+    for source in config.get('source', []):
+        into = own_path(located(source['into'], values), located(THIRD, values))
+        tree = into / expand(source.get('top', ''), values)
+        own_path(tree / STAMP, into)
+        values[source['name']] = tree.as_posix()
+        found.append((source, into, tree))
+    return found
 
 
 def sources(config, values, fetching):
-    for source in config.get('source', []):
-        into, patches = located(source['into'], values), [located(p, values) for p in source.get('patches', [])]
-        tree, stamp = into / expand(source.get('top', ''), values), expand(source['sha256'], values)
-        values[source['name']] = tree.as_posix()
+    for source, into, tree in placed(config, values):
+        patches, stamp = [located(p, values) for p in source.get('patches', [])], expand(source['sha256'], values)
         stamp = ' '.join([stamp, *(sha256(patch.read_bytes()) for patch in patches)]
                          + ([expand(source['top'], values)] if 'top' in source else []))
         if fetching and not is_fetched(into, stamp):
@@ -78,7 +93,7 @@ def sources(config, values, fetching):
         for patch in patches:
             patched(tree, patch)
         licenses_there(source, values)
-        write_whole(into / 'fetched.txt', stamp)
+        write_whole(into / STAMP, stamp)
 
 
 def pins_needed(config, args):

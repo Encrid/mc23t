@@ -11,11 +11,10 @@ a fault in the code of 1 target shows here and not later in CI.
 The folder gets a link to the libraries, so it needs no copy of them. The end
 removes the link and never the files behind it.
 """
-import shutil
 import subprocess
 
 from core.arguments import arguments
-from core.machine import SYSTEM
+from core.own_writes import cleared, linked_folder
 from core.report import die, report
 from core.settings import config_of
 from core.tool_commands import tool_command
@@ -25,14 +24,13 @@ FOLDER = 'alone'
 
 def alone(root, build, target, part):
     out = build / FOLDER
-    shutil.rmtree(out, ignore_errors=True)
+    cleared(out)
     out.mkdir(parents=True)
-    SYSTEM.link_folder(build / 'third_party', out / 'third_party')
+    linked_folder(build / 'third_party', out / 'third_party')
     done = subprocess.run(tool_command('build') + ['--pack', '--root', str(root), '--target', target, '--part', part,
                                               '--out', str(out)],
                           capture_output=True, text=True, encoding='utf-8', errors='replace')
-    SYSTEM.unlink_folder(out / 'third_party')
-    shutil.rmtree(out, ignore_errors=True)
+    cleared(out, sure=False)
     lines = (done.stdout + done.stderr).strip().splitlines() or ['no output']
     return [] if done.returncode == 0 else ['%s: the pack of the part alone for %s fails: %s' % (
         part, target, lines[-1])]

@@ -26,6 +26,7 @@ import subprocess
 from core.arguments import arguments
 from core.file_classes import languages_in
 from core.git import base
+from core.own_writes import data_written
 from core.report import die
 from core.settings import config_of, tools_table
 from core.tool_commands import tool_command
@@ -51,7 +52,7 @@ def changed_groups(root, commits, into):
     if done.returncode:
         die('git diff %s: %s' % (commits, done.stderr.decode('utf-8', 'replace').strip()))
     changed = root / tools_table()['build']['folder'] / 'tmp' / 'changed.txt'
-    changed.write_bytes(done.stdout)
+    data_written(changed, done.stdout)
     asked = subprocess.run([*tool_command('affected_tests'), '--root', str(root), '--changed', str(changed),
                             '--into', into], stdout=subprocess.PIPE)
     if asked.returncode:

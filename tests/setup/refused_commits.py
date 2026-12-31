@@ -88,8 +88,8 @@ FAULTS = {
     'a push runs no check': (
         HOOKS, "('check', '')", "('commit_messages', '')", PUSH),
     'an older hook of ours stays': (
-        HOOKS, "if not hook.is_file() or hook.read_text(encoding='utf-8', errors='replace') != text:",
-        'if not hook.is_file():', OLDER_GOES),
+        HOOKS, "    text_given(hook, text, hook.read_text(encoding='utf-8', errors='replace') if hook.is_file() else None, 0o755)",
+        '    text_given(hook, text, None, 0o755) if not hook.is_file() else None', OLDER_GOES),
     'a hook of the user goes': (
         HOOKS, 'if hook.is_file() and MARK not in', 'if False and MARK not in',
         THEIRS_STAYS),

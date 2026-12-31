@@ -159,6 +159,7 @@ Only a number that has a point or an exponent can differ. So write `1.0` for a r
 If a program cannot make a claim on a target, it writes `<name>: not claimed: <reason>`. `test` shows this line, also when the case passes.
 
 A refusal is a line that tells of a crash, a failed assertion, a sanitizer or an error of the project: `[test] refusal`.
+The program of a counted run that cannot open the file of its results is a refusal too.
 A refusal that no `refused` names fails the case. So an error that nobody expects never passes in silence.
 The text must hold the part that makes the line a refusal, for example `runtime error: signed integer overflow`, and not only the reason.
 

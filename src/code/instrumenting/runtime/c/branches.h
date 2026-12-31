@@ -84,8 +84,6 @@ static inline const c23_branches_file_t *c23_branches_get_file(void)
         return (&file);
     tried = true;
     file.all = c23_system_map(path, &file.size);
-    if (!file.all)
-        file.size = 0;
     return (&file);
 }
 

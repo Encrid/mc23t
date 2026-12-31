@@ -237,10 +237,12 @@ Each other extension is refused, also an extension that this rule does not name.
 | `[[gnu::cold]]`, `[[gnu::hot]]`, `[[gnu::noinline]]` and `[[gnu::always_inline]]` | Allowed. They only guide the compiler. |
 | `[[gnu::format(...)]]` and `[[gnu::nonnull]]` | Allowed. They add a check. |
 | `[[gnu::visibility("hidden")]]` and `[[gnu::visibility("default")]]` | Allowed. |
+| `[[gnu::dllexport]]` | Allowed. On Windows, it does what the visibility `default` does on Linux. |
+| `[[clang::import_module(...)]]`, `[[clang::import_name(...)]]` and `[[clang::export_name(...)]]` | Allowed, to name an import or an export of a WebAssembly module, H5. |
 | `[[clang::ext_vector_type(...)]]` and `[[clang::matrix_type(...)]]` | Allowed, for the vector and matrix types. |
 | `__asm__("symbol")` after a declaration | Allowed, to name a symbol of the system, F5. It holds no instruction. |
 | `__builtin_trap` and `[[clang::nomerge]]` | Allowed only in a function whose name ends with `require`, F9. |
-| A `#pragma` that turns a warning off | Refused. Repair the code. |
+| Each `#pragma`, also one of `STDC`, and `_Pragma` and `__extension__` | Refused. Most of them turn a warning off, or change the layout of a type or the name of a symbol. Repair the code. |
 | `__builtin_assume` and `__builtin_unreachable` | Refused. A false condition gives undefined behavior. Examine the condition with `if` or with `assert`. |
 | `[[gnu::constructor]]` and `[[gnu::destructor]]` | Refused. Code runs before or after `main`, G4. |
 | `[[gnu::packed]]` | Refused. It changes the layout of a structure. |
@@ -434,7 +436,7 @@ A program checks each rule or part of a rule that it can decide. A person checks
 | C2 | Where a `?` can be. | That it is simple. | Simple is a judgement. |
 | A1 | A parameter that points to a number. | The other pointers. | The check of the variables of `clang-tidy` is only for C++. |
 | A3 | The atomics of the file. | An atomic field of a type of another file. | The check reads one file. |
-| A4 | `__builtin_`, attributes, `__attribute__` and `__declspec`. | Other extensions. | `-pedantic-errors` refuses most of them. |
+| A4 | `__builtin_`, attributes, `__attribute__`, `__declspec` and each pragma, also in a macro. | Other extensions. | `-pedantic-errors` refuses most of them. |
 | A6 | The rules of `code.md` on the types, the loops and the blocks. | A number that is a flag, and a call that an own function makes for each row. | They need the meaning of the code. |
 | A6 | A table that grows to its count and a number. | A new size that comes as a parameter. | The check does not know what the caller gives. |
 | A6 | A block that a function frees or keeps in an object. | A block that the check loses, for example since a library frees it. | `test --leaks` finds a block that nobody frees. |

@@ -12,10 +12,9 @@ stamp       Tells if a case wrote into a file that it only got as a link.
 """
 import contextlib
 import os
-import shutil
 from pathlib import Path
 
-from core.machine import SYSTEM
+from core.own_writes import cleared, copied_file, linked_file, own_path, put_whole, text_written
 from core.report import die
 from core.variables import expand, located
 
@@ -28,14 +27,6 @@ def source_of(item, outputs, values):
     return outputs[name] if name in outputs else Path(values['root']) / name
 
 
-def cleared(folder):
-    if not folder.exists():
-        return
-    for path in folder.rglob('*'):
-        SYSTEM.let_delete(path)
-    shutil.rmtree(folder)
-
-
 def failure_kept(out, where):
     folder, kept = Path(out) / 'cases' / where, Path(out) / 'failed' / where
     mark = Path(str(folder) + FAILED)
@@ -44,8 +35,8 @@ def failure_kept(out, where):
     cleared(kept)
     kept.parent.mkdir(parents=True, exist_ok=True)
     with contextlib.suppress(PermissionError):
-        os.replace(folder, kept)
-    mark.unlink()
+        put_whole(folder, kept)
+    cleared(mark)
 
 
 def failure_marked(out, where):
@@ -55,14 +46,14 @@ def failure_marked(out, where):
 
 
 def place_file(source, target, values):
-    target.unlink(missing_ok=True)
+    cleared(target, inside=values['case'])
     if Path(source).resolve().is_relative_to(Path(values['build'])):
         try:
-            os.link(source, target)
+            linked_file(source, target, values['case'])
             return True
         except OSError:
             pass
-    shutil.copy(source, target)
+    copied_file(source, target, 'rights', values['case'])
     return False
 
 
@@ -85,13 +76,13 @@ def sources_of(item, outputs, values):
 def place_files(use, outputs, values):
     linked = {}
     for folder, held in use.get('folders', {}).items():
-        located(folder, values).mkdir(parents=True, exist_ok=True)
+        own_path(located(folder, values) / 'x', values['case']).parent.mkdir(parents=True, exist_ok=True)
         for item in held:
             for source in sources_of(item, outputs, values):
                 if place_file(source, located(folder, values) / source.name, values):
                     linked[Path(source)] = stamp(source)
     for path, text in use.get('files', {}).items():
+        cleared(located(path, values), inside=values['case'])
         located(path, values).parent.mkdir(parents=True, exist_ok=True)
-        located(path, values).unlink(missing_ok=True)
-        located(path, values).write_text(expand(text, values), encoding='utf-8', newline='\n')
+        text_written(located(path, values), expand(text, values), '\n', values['case'])
     return linked

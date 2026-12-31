@@ -76,7 +76,7 @@ FAULTS = {
     'the sources of C are not read': (
         'checks/c/clang_tidy.py', "{'c': 'cc', 'cxx': 'c++'}", "{'cxx': 'c++'}", LOST),
     'only the first target is read': (
-        'checks/c/clang_tidy.py', "for target in config['targets']:", "for target in config['targets'][:1]:", LOST),
+        'checks/c/clang_tidy.py', "for target in config['targets']:", "for target in list(config['targets'])[:1]:", LOST),
     'the check of the parameters is off': (
         'checks/c/clang_tidy.py', 'readability-non-const-parameter', '-readability-non-const-parameter', WRITABLE),
     'nobody names a source that is not read': (

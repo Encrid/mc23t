@@ -5,13 +5,15 @@
 
 The rule gives a project with faults to 2 processes. The first one runs each
 check 2 times, in a drawn order. The second one runs them in the other order. So
-each check runs before each other one, after it, and after itself.
+each check runs before each other one, after it, and after itself. The rule
+misses 2 checks that change a third one in the same way, 1 in each order.
 
 READER   In a copy of the tools, 1 drawn check starts a program that reads its
          input to the end. The input is empty. If it held the next requests,
          the program would take them, or wait for ever.
 DEAD     A process that ended gets a request. The rule asks the class of the
          tools, since no command can force that moment.
+LINKED   Each seed has a fault for the check that the planted fault changes.
 STATE    What a run says about its trees and its time can differ.
 """
 import json
@@ -20,7 +22,7 @@ import subprocess
 import sys
 
 from building.same_as_new import started_made
-from checks.all_shown import documents
+from checks.all_shown import PLANTS, documents
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import draw_project
@@ -58,7 +60,7 @@ servers.every[0].wait()
 print(*servers.asked('license'), servers.asked('license')[0], servers.end())
 '''
 STATE = re.compile(r'\b[\d.]+ s\b|^(?:the trees: |waits for another run in ).*\n', re.M)
-MOST, PATIENCE = 3, 60
+MOST, PATIENCE, LINKED = 3, 60, 'docs/links.md'
 
 
 def answers(world, root, order):
@@ -99,6 +101,7 @@ def dead(world, root):
 
 def holds(draw, world):
     project, plants = started_made(draw, draw_project(draw, languages=draw.order(LANGUAGES)[:MOST])), documents(draw)
+    plants.append(('', LINKED, '# The page of links\n\n%s\n' % PLANTS[0][1].replace('{word}', draw.word())))
     root = world.folder('project', project.changed(more=(*project.more, *((path, text) for _, path, text in plants))))
     names = [path.stem for path in sorted((world.tools.home / 'src' / 'code' / 'checks').glob('*/*.py'))
              if '\ndef main(' in (text := path.read_text(encoding='utf-8')) and '\nDEMAND = ' not in text]

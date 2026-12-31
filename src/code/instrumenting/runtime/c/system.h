@@ -10,10 +10,17 @@
 system.h gives the calls of the system that the changed copies need. It is the
 only file that asks which system the code is for.
 
-Each system has the same 3 functions. The first one maps a whole file, to read
-and to write it. The second one puts a line at the end of a file. The third one
-lets another thread run. A line goes out with 1 write, so programs that end at
-the same time do not mix their lines.
+Each system has the same 4 functions.
+
+1. One tells what the program cannot do and a path, and ends the program. test
+   looks for the first words of this text, so the case is red, also if it
+   expects a crash.
+2. One maps a whole file, to read and to write it. Only an empty file gives
+   nullptr. A file that it cannot map stops the program: else its branches are
+   lost, and nothing tells that.
+3. One puts a line at the end of a file, with 1 write. So programs that end at
+   the same time do not mix their lines.
+4. One lets another thread run.
 
 ===============================================================================
 */

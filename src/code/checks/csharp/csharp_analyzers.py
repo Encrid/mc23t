@@ -25,6 +25,7 @@ from building.build_setup import ready
 from building.csharp.compile_groups import read_csharp, csharp_groups_of
 from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
+from core.own_writes import text_written
 from core.report import die, report
 from core.variables import expanded
 
@@ -78,10 +79,9 @@ def analyzed(config, values, group):
     root = Path(values['root'])
     with tempfile.TemporaryDirectory(dir=values['build']) as name:
         folder = Path(name).as_posix()
-        (Path(name) / 'own.globalconfig').write_text(rules_of(config), encoding='utf-8')
+        text_written(Path(name) / 'own.globalconfig', rules_of(config))
         given = Path(name) / 'given.rsp'
-        given.write_text('\n'.join('"%s"' % one for one in compile_of(config, values, group, folder)) + '\n',
-                         encoding='utf-8')
+        text_written(given, '\n'.join('"%s"' % one for one in compile_of(config, values, group, folder)) + '\n')
         done = subprocess.run(expanded(['{csharp_run}', '{csc}/csc.dll', '@' + given.as_posix()], values), cwd=root,
                               capture_output=True)
         if done.returncode:

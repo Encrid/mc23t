@@ -57,7 +57,7 @@ FAULTS = {
     'an unknown word starts nothing and is good': (
         'core/tool_runs.py', "or sys.exit('project.py: name a command: ' + ' '.join(COMMANDS))", 'or sys.exit(0)', UNKNOWN),
     'clean removes the failed seeds': (
-        'building/clean.py', "        kept |= {build / 'tmp' / 'seeds' / 'failed'}\n", '', KEPT),
+        'building/clean.py', "{build / 'tmp' / 'seeds' / 'failed', build / LOCK}", '{build / LOCK}', KEPT),
     'distclean does the work of clean': (
         'building/clean.py', 'if args.everything:', 'if False:', GONE),
     'the size of a section leaves out its name': (

@@ -22,6 +22,7 @@ from checks.c.declarations import check_enums, check_hidden, check_outside, chec
 from checks.c.directives import check_directives, check_guard, check_includes
 from checks.c.function_bodies import check_function
 from checks.c.line_layout import check_lines
+from checks.c.macro_bodies import check_macros
 from checks.c.older_spellings import check_older
 from core.arguments import arguments
 from core.file_classes import CODE, none_of, taken
@@ -73,6 +74,7 @@ def file_faults(path, text, declared, limits, types, public):
     check_tags(src, statements)
     atomics_and_extensions.advanced_faults(src, functions, statements)
     check_older(src)
+    check_macros(src)
     for f in functions:
         check_function(src, f)
     return src.found

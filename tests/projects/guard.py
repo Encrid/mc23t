@@ -34,7 +34,20 @@ no_network
           A rule needs nothing of the network, since fetch --toolchain gets its
           tools. Windows has no box that stops a request, so each program gets a
           proxy. A request ends the rule with 2 and with the address. An address
-          with the end .invalid never exists, so a rule can ask for it.
+          with the end .invalid never exists, so a rule can ask for it. Windows
+          cannot stop a program that does not read the names of the proxy. Each
+          such request is red on Linux, where the box stops all of them.
+FOLDERS   Where programs write for the user. A machine can lack these names, and
+          a rule would then hold only there. So each one is a folder that the
+          guard refuses. gh finds no login there.
+EMPTY     With these names a request is one of the person, and no rule makes it.
+given_down
+          The names that the tools set for the program of a case. This rule is
+          such a program, so its own run gives them to it. A tool that forgets
+          one would then find it here, and no rule could see that. The tools
+          tell the names, and each name that begins with OURS goes too. PLACES
+          stay, since the rule removes its own projects with the tools. Each
+          command of a rule gets its own values of both.
 refused   A guard that does not hold leaves no file, and gives False.
 tempdir   The tools set the 3 names again when they load, so tempfile gets the
           folder itself.
@@ -49,15 +62,22 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unittest.mock
 from pathlib import Path
 
+from building.sanitizers import SYMBOLIZER
 from core.files import own_name
 from core.machine import SYSTEM
 from projects.proxy import Proxy
+from testing.slang.vulkan_driver import OPTIONS
+from testing.test_process import environment
 
 LOW, LEVEL, INTEGRITY, ADJUST = 'S-1-16-4096', 25, 0x20, 0x88
 REFUSALS = errno.EACCES, errno.EPERM, errno.EROFS
 INSIDE = 'in_bwrap'
+FOLDERS = ('XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_RUNTIME_DIR', 'XDG_STATE_HOME', 'GH_CONFIG_DIR')
+EMPTY = 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'
+OURS, PLACES = 'C23_', ('C23_ROOT', 'C23_STORE')
 NEAR, NOWHERE = '127.0.0.1,localhost', re.compile(r'\.invalid(?::\d+)?(?:/|$)')
 
 
@@ -141,7 +161,7 @@ def linked(store, links):
         try:
             os.rename(own, store / name)
         except OSError:
-            SYSTEM.unlink_folder(own)
+            os.unlink(own)
             if not os.path.lexists(store / name):
                 raise
 
@@ -198,11 +218,25 @@ def no_network(address):
         os._exit(2)
 
 
+def given_down():
+    with unittest.mock.patch.dict(os.environ, clear=True):
+        return {*environment({}, {}), SYMBOLIZER, *OPTIONS}
+
+
+def own_names():
+    names = given_down() - {*PLACES}
+    kept = {name: value for name, value in {**os.environ}.items()
+            if name in PLACES or name not in names and not name.startswith(OURS)}
+    os.environ.clear()
+    os.environ.update(kept)
+
+
 def guarded(case, stores):
     (on_windows if platform.system() == 'Windows' else on_linux)(Path(case).resolve(), stores)
+    own_names()
     temporary(Path(case).resolve())
     here = Path(__file__).resolve().parent
     if not refused(own_name(here / 'guard.txt')):
         ended('%s does not refuse a write into %s, so no fault runs' % (platform.system(), here))
-    os.environ.update(Proxy(no_network, NEAR).names)
+    os.environ.update(Proxy(no_network, NEAR).names, **dict.fromkeys(FOLDERS, str(here)), **dict.fromkeys(EMPTY, ''))
     print('the guard: %s refuses each write outside of the folders of the cases and the stores' % platform.system())

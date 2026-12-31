@@ -44,7 +44,7 @@ def entries_of(folder):
 def in_zig(zig, name):
     parts = [part for part in name.split('/') if part not in ('.', '..')]
     return any(all(part in entries_of('/'.join([folder.as_posix(), *parts[:at]])) for at, part in enumerate(parts))
-               for form in ('include', '*/include', 'libc/include/*')
+               and (folder / '/'.join(parts)).is_file() for form in ('include', '*/include', 'libc/include/*')
                for folder in (Path(zig).parent / 'lib').glob(form))
 
 

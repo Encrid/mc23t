@@ -16,7 +16,6 @@ build_one       A step must write {output}, or the build stops.
 import ast
 import json
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -24,6 +23,7 @@ from pathlib import Path
 from building.cxx.library_forms import check_information
 from building.sanitizers import sanitized
 from building.step_inputs import leb, rooted, searched, wrote
+from core.own_writes import copied_file, opened_own, put_whole, text_written
 from core.report import die
 from core.tool_commands import compiler_env, run, whole_path
 from core.variables import expand, expanded, located
@@ -45,7 +45,7 @@ def shortened(argv, values):
     ends = [1] + [n for n, one in enumerate(argv) if n > 1 and UNQUOTED.search(one)] + [len(argv)]
     size, start = max((end - start, start + 1) for start, end in zip(ends, ends[1:]))
     file = Path(values['work'] + '.rsp')
-    file.write_text(''.join('"%s"\n' % one for one in argv[start:start + size - 1]), encoding='utf-8')
+    text_written(file, ''.join('"%s"\n' % one for one in argv[start:start + size - 1]))
     return argv[:start] + ['@' + file.as_posix()] + argv[start + size - 1:]
 
 
@@ -72,22 +72,22 @@ def do(step, values, unstamped):
     if 'section' in step and not unstamped:
         name = step['section'].encode('utf-8')
         content = leb(len(name)) + name + expand(step['text'], values).encode('utf-8')
-        with open(values['output'], 'ab') as f:
+        with opened_own(values['output'], 'ab') as f:
             f.write(b'\0' + leb(len(content)) + content)
     if 'contains' in step and expand(step['contains'],
                                      values).encode('utf-8') not in Path(values['output']).read_bytes():
         die('%s does not hold %r' % (values['output'], expand(step['contains'], values)))
     if 'copy' in step:
-        shutil.copyfile(*[root / path for path in expanded(step['copy'], values)])
+        copied_file(*[root / path for path in expanded(step['copy'], values)])
     if 'rename' in step:
-        shutil.move(*[root / path for path in expanded(step['rename'], values)])
+        put_whole(*[root / path for path in expanded(step['rename'], values)])
 
 
 def build_one(spec, paths_of_spec):
     held = json.loads(Path(spec).read_text(encoding='utf-8'))
     kind, mine = held['kind'], held['values']
     whole_path()
-    sys.stdout = open(mine['work'] + '.said', 'w', encoding='utf-8')
+    sys.stdout = opened_own(mine['work'] + '.said', 'w', encoding='utf-8')
     linked = len(mine['link']) + len(mine['archives'])
     count = len(paths_of_spec) - linked - held['inputs'] - 1
     made, sources = paths_of_spec[:count], len(mine['sources']) if 'each' in kind else 0

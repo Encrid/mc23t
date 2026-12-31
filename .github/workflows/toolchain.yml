@@ -133,6 +133,7 @@ jobs:
           architecture: ${{ matrix.architecture }}
       - name: Machine
         run: |
+          date +'%s Machine' >> "$RUNNER_TEMP/steps.txt"
           echo "STORE=${GITHUB_WORKSPACE%[/\\]*}/.my_toolchain" >> "$GITHUB_ENV"
           python -c "import os, platform, sys; print(sys.version, platform.system(), platform.machine(), os.cpu_count(), os.getcwd())"
           git --version
@@ -148,6 +149,7 @@ jobs:
         if: runner.os == 'Linux'
         continue-on-error: true
         run: |
+          date +'%s Bubblewrap' >> "$RUNNER_TEMP/steps.txt"
           free -h
           if ! command -v bwrap; then
             echo "the image has no bwrap, so this step installs it"
@@ -164,22 +166,34 @@ jobs:
           tried
       - name: Fetch
         id: fetch
-        run: python project.py fetch --toolchain
+        run: |
+          date +'%s Fetch' >> "$RUNNER_TEMP/steps.txt"
+          python project.py fetch --toolchain
       - name: LLVM
         if: runner.os == 'Linux'
         continue-on-error: true
-        run: python project.py fetch --toolchain --llvm
+        run: |
+          date +'%s LLVM' >> "$RUNNER_TEMP/steps.txt"
+          python project.py fetch --toolchain --llvm
       - name: Check
         if: matrix.tests == 'good'
-        run: python project.py check
+        run: |
+          date +'%s Check' >> "$RUNNER_TEMP/steps.txt"
+          python project.py check
       - name: Good
         if: matrix.tests == 'good' && steps.fetch.outcome == 'success' && !cancelled()
-        run: python project.py test --toolchain
+        run: |
+          date +'%s Good' >> "$RUNNER_TEMP/steps.txt"
+          python project.py test --toolchain
       - name: Planted
         if: matrix.tests == 'planted'
-        run: python project.py test --toolchain --break --masks all
+        run: |
+          date +'%s Planted' >> "$RUNNER_TEMP/steps.txt"
+          python project.py test --toolchain --break --masks all
       - name: Times
         if: always()
         run: |
+          date +'%s end' >> "$RUNNER_TEMP/steps.txt"
+          awk 'NR > 1 { print "the step " step " took " $1 - begun " s" } { begun = $1; step = $2 }' "$RUNNER_TEMP/steps.txt"
           cat build/*/scratch/times*.json || true
           find build/*/scratch/failed -type f -exec tail -n +1 {} + || true

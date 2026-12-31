@@ -24,6 +24,7 @@ import tempfile
 import threading
 from pathlib import Path
 
+from core.own_writes import cleared, text_written
 from core.report import die
 from core.tool_commands import compiler_env
 
@@ -73,9 +74,9 @@ def launched(command, folder):
         return
     at = command.index(FRONT) + 1
     handle, path = tempfile.mkstemp('.words', dir=folder)
+    os.close(handle)
     try:
-        with open(handle, 'w', encoding='utf-8') as file:
-            file.write('\n'.join('"%s"' % re.sub(r'([\\"])', r'\\\1', one) for one in command[at:]))
+        text_written(path, '\n'.join('"%s"' % re.sub(r'([\\"])', r'\\\1', one) for one in command[at:]))
         yield [*command[:at], '@' + Path(path).as_posix()]
     finally:
-        os.unlink(path)
+        cleared(path)

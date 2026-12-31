@@ -23,6 +23,7 @@ from pathlib import Path
 
 from core.arguments import arguments
 from core.git import repository
+from core.own_writes import text_given
 
 MARK = 'mc23t: project.py fetch writes this hook'
 HOOKS = {'commit-msg': ('message', ' "$1"'), 'pre-push': ('check', '')}
@@ -68,10 +69,7 @@ def installed(hook, text, command):
     if hook.is_file() and MARK not in hook.read_text(encoding='utf-8', errors='replace'):
         print('the hook %s is not ours: it stays, and git does not run %s' % (hook.name, command))
         return
-    hook.parent.mkdir(parents=True, exist_ok=True)
-    if not hook.is_file() or hook.read_text(encoding='utf-8', errors='replace') != text:
-        hook.write_text(text, encoding='utf-8', newline='\n')
-    hook.chmod(0o755)
+    text_given(hook, text, hook.read_text(encoding='utf-8', errors='replace') if hook.is_file() else None, 0o755)
     print('the hook %s runs %s' % (hook.name, command))
 
 

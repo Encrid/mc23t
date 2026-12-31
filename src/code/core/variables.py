@@ -26,6 +26,7 @@ from pathlib import Path
 
 from core.folders import SOURCE
 from core.machine import SYSTEM
+from core.own_writes import folder_made
 from core.report import die
 
 NAME = re.compile(r'\{([a-z_][a-z0-9_]*)(?::([^{}]*))?\}')
@@ -74,6 +75,7 @@ def target_of(config, args):
 
 def variables(config, args, target, zig):
     build = (args.out or args.root / config['build']['folder']).resolve()
+    folder_made(build)
     sub = target + ('-debug' if args.debug else '') + ('-sanitize' if getattr(args, 'sanitize', False) else '')
     values = {'root': args.root.as_posix(), 'build': build.as_posix(), 'home': this_target(config['targets']) or '',
               'dist': (build / sub).as_posix(), 'out': (build / sub / 'scratch').as_posix(), 'target': target,

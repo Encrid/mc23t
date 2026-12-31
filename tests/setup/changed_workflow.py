@@ -81,8 +81,8 @@ FAULTS = {
     'a file more is no fault': (GIVEN, 'for path in mine if path not in texts]', 'for path in ()]',
                                 MORE),
     'pin leaves a changed file': (
-        'setup/pin.py', "        path.write_text(text, encoding='utf-8', newline='\\n')\n",
-        "        if not path.is_file():\n            path.write_text(text, encoding='utf-8', newline='\\n')\n",
+        'setup/pin.py', "        text_given(path, text, path.read_text(encoding='utf-8', errors='replace') if path.is_file() else None)\n",
+        "        if not path.is_file():\n            text_given(path, text)\n",
         BACK),
     'a tab before a text is no fault': (
         OWN, "* ('\\t' in line[:len(line) - len(line.lstrip())])", '* 0', FOUND % 'a tab before the text'),

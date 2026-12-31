@@ -18,6 +18,9 @@ compiled  C# reads a library in its compiled form, so the rule builds it first.
 STORES    fetch keeps the archives of the rule in a store of its own. Its path
           is long, since a command of Windows with all paths of .NET is then too
           long. Linux has no such limit here, so only Windows has that fault.
+FRESH     A store keeps the program that reads C#, so only its first run compiles
+          it. For a fault of that run, the project adds this rule. The program
+          with it is a new one, and a compile that fails leaves none.
 """
 import hashlib
 import io
@@ -62,6 +65,17 @@ FAULTS |= {
         ENDED)} if sys.platform == 'win32' else {}
 STORE = 'archives_of_a_store_that_has_a_long_path'
 STORES = {STORE: ('archives',)}
+FRESH = 'rules/Fresh.cs', SHARP_NOTICE + '''using Microsoft.CodeAnalysis;
+
+namespace Syntax;
+
+public static class Fresh
+{
+	public static void Read( SyntaxNode node, Report report )
+	{
+	}
+}
+'''
 NOTICES = {'csharp': SHARP_NOTICE, 'python': PYTHON_NOTICE}
 SPOKEN = {'c': 'C or C++', 'cxx': 'C or C++', 'csharp': 'C#', 'slang': 'Slang'}
 NATIVE = '#include <{name}/{name}.{ending}>\n'
@@ -121,19 +135,19 @@ def text_with(folders, path, uses, libraries):
     return NOTICES.get(language, C_NOTICE) + (head + asks + found + rest if found else text + asks)
 
 
-def project_of(folders, libraries, archives, uses):
+def project_of(folders, libraries, archives, uses, fresh):
     texts = {path: text_with(folders, path, uses, libraries) for path in uses}
     sharp = [path for path in texts if path.endswith('.cs')]
     texts[ARTIFACTS] = toml_text({'artifact': [
         {'name': 'parts', 'kind': 'library', 'sources': sharp}] if sharp else []})
     texts.update(stated(folders.levels))
     texts['.toolchain/config/csharp.toml'] = toml_text({'csharp': {
-        'references': ['{build}/third_party/%s/%s.dll' % (name, name) for name, (language, *_) in libraries.items()
+        'rules': [path for path, _ in fresh], 'references': ['{build}/third_party/%s/%s.dll' % (name, name) for name, (language, *_) in libraries.items()
                        if language == 'csharp']}})
     texts[SOURCES] = toml_text({'source': [
         {'name': name, 'url': 'third_party/%s.zip' % name, 'sha256': hashlib.sha256(data).hexdigest(),
          'into': '{build}/third_party/%s' % name, 'license': 'license'} for name, data in archives.items()]})
-    return Project('adapters', (), (*texts.items(), *(
+    return Project('adapters', (), (*texts.items(), *fresh, *(
         ('third_party/%s.zip' % name, data) for name, data in archives.items())))
 
 
@@ -185,7 +199,8 @@ def holds(draw, world):
         uses = {path: [] for path in folders.files} if inside else folders.drawn(draw, False)
         if not inside:
             passed_on(folders, second, libraries, uses)
-        root = world.folder('project', project_of(folders, libraries, archives, uses))
+        root = world.folder('project', project_of(folders, libraries, archives, uses,
+                                                   [FRESH] if world.aimed == ENDED else []))
         said = tools.run(root, 'fetch')
         claim(said.status == 0, '%s: %d %s' % (
             REFUSED, said.status, said.text[-2000:]))

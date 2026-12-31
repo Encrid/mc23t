@@ -26,10 +26,10 @@ import time
 from pathlib import Path
 
 from core.files import sha256
+from core.own_writes import cleared
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import draw_project
-from testing.test_files import cleared
 
 WORKS = '%s works after a stop'
 FAULTS = {
@@ -40,7 +40,7 @@ FAULTS = {
         fresh = own_name(folder)
         try:
             compile_program(argv, sources, text, fresh, values)
-            os.rename(fresh, folder)
+            put_whole(fresh, folder, folder.is_dir)
 ''', '''\
         fresh = folder / 'none'
         try:

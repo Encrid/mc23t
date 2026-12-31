@@ -11,16 +11,47 @@ check_bound       It refuses a loop that states no end. That a stated end is
 check_assertions  An assertion that changes a value does so only in the build
                   that keeps it, so the 2 builds differ.
 REQUIRE           A joined condition hides which part was false.
+nested_ternary    A `?` that belongs to a part of another one. 2 arguments of a
+                  call can each have their own.
 """
 import re
 
 from checks.c.declarations import check_parameters, is_callback
 from core.text_splitting import split_top
-from syntax.c.c_source import ASSIGNS, CONTROL, DECLARES, SNAKE, UPPER, closing, constant_in, tokens_of, top_level
+from syntax.c.c_source import (ASSIGNS, CONTROL, DECLARES, SNAKE, UPPER, closing, constant_in, outer, tokens_of,
+                               top_level)
 
 ENDLESS = re.compile(r'\(\s*(?:true|0*[1-9]\d*[uUlL]*)\s*\)\Z')
 ASSERTION = re.compile(r'\b(?:assert|static_assert|(?:[a-z]\w*_)?require)\s*\(')
+BRACES = re.compile(r'\{(?:[^{}]|\{[^{}]*\})*\}')
+STEPS = re.compile(r'\+\+|--')
 REQUIRE = re.compile(r'\b(?:[a-z]\w*_)?require\s*\(')
+
+
+def nested_ternary(text):
+    levels, held = [False], [False]
+    for one in text:
+        if one in '([{':
+            levels.append(False)
+            held.append(False)
+        elif one in ')]}' and len(levels) > 1:
+            inner = levels.pop() | held.pop()
+            if inner and levels[-1]:
+                return True
+            held[-1] |= inner
+        elif one in ',;':
+            levels[-1] = held[-1] = False
+        elif one == '?':
+            if levels[-1] or held[-1]:
+                return True
+            levels[-1] = True
+    return False
+
+
+def without_brackets(text):
+    while text.startswith('(') and closing(text, 0) == len(text) - 1:
+        text = text[1:-1].strip()
+    return text
 
 
 def blank_lines(src, first, last):
@@ -43,7 +74,7 @@ def check_assertions(src, f, lines):
         src.say('F8', src.line_of(f.open_at), 'the body is %d lines, and holds no assertion' % lines, f.name)
     for m in found:
         held = code[m.end():closing(code, m.end() - 1)]
-        if ASSIGNS.search(held) or re.search(r'\+\+|--', held):
+        if ASSIGNS.search(held) or STEPS.search(held):
             src.say('F8', src.line_of(m.start()), 'an assertion with a side effect', f.name)
         if REQUIRE.match(code, m.start()) and re.search(r'&&|\|\||\?', held):
             src.say('F9', src.line_of(m.start()), 'require takes 1 condition: write 1 call for each', f.name)
@@ -135,7 +166,7 @@ class Walk:
         text = self.code[self.tokens[self.i + 1][1]:last + 1]
         if kind != 'for' and ASSIGNS.search(text):
             self.say('L1', n, 'a condition and an assignment on one line')
-        if text.count('?') > 1:
+        if nested_ternary(text):
             self.say('C2', n, 'nested or chained ternaries')
         check_bound(self.say, kind, text, n)
         return last
@@ -209,19 +240,24 @@ class Walk:
             self.say('V4', n, "the local variable '%s' is a pointer to a function" % declares.group('name'))
         if top_level(text, ','):
             self.say('L5', n, 'more than one variable declared on a line')
+        self.assignments(text, n)
         name = declares.group('name')
         if not SNAKE.match(name) and not (UPPER.match(name) and constant_in(declares)):
             self.say('V1', n, "'%s' is not in snake_case" % name)
+
+    def assignments(self, text, n):
+        if len(ASSIGNS.findall(BRACES.sub('', text))) > 1:
+            self.say('L1', n, 'several assignments on one line')
 
     def expression(self, text, n):
         self.coded()
         if top_level(text, ','):
             self.say('L1', n, 'several statements joined by a comma')
-        if len(ASSIGNS.findall(re.sub(r'\([^()]*\)|\[[^\]]*\]|\{[^{}]*\}', '', text))) > 1:
-            self.say('L1', n, 'several assignments on one line')
-        if text.count('?') > 1:
+        self.assignments(text, n)
+        if nested_ternary(text):
             self.say('C2', n, 'nested or chained ternaries')
-        elif top_level(text, '?') and not re.search(r'(?<![=!<>])=(?!=)', text) and not text.startswith('return'):
+        elif top_level(without_brackets(text), '?') and not ASSIGNS.search(outer(text)) \
+                and not text.startswith('return'):
             self.say('C2', n, 'a ternary used to control the flow')
 
     def statement(self, at):

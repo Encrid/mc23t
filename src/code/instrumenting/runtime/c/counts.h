@@ -66,7 +66,9 @@ c23_counts_keep         The line is the path, then each count after a space. It
         at = c23_counts_put_number(line, at, counts[i]);
     }
     line[at++] = '\n';
-    return (into && c23_system_append(into, line, at));
+    if (into && !c23_system_append(into, line, at))
+        c23_system_stop("write its counts: ", into);
+    return (into != nullptr);
 }
 
 #endif

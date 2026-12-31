@@ -22,7 +22,6 @@ NOTE                The package says its name, its target and its version. The
 NO_DATE             The same files give the same zip at any time.
 join                Puts the zips of the targets of a part into 1 zip.
 """
-import shutil
 import zipfile
 from pathlib import Path
 
@@ -31,6 +30,7 @@ from building.code_of_others import licenses, unlisted
 from building.project_parts import artifacts, formed, is_kind, part_table
 from building.step_inputs import copy_file, planned
 from core.files import LICENSE, files
+from core.own_writes import all_extracted, cleared, own_path, zip_opened
 from core.report import die
 from core.settings import config_of, project_name
 from core.tool_commands import run
@@ -53,7 +53,7 @@ def packed(config, values, kit, tag):
     leaked(values, kit)
     dist = Path(values['dist'])
     zipped = Path(values['build']) / ('%s-%s.zip' % (project_name(config), values['target']))
-    with zipfile.ZipFile(zipped, 'w', zipfile.ZIP_DEFLATED) as packing:
+    with zip_opened(zipped) as packing:
         for name in kit:
             member = zipfile.ZipInfo(name, NO_DATE)
             member.external_attr = (dist / name).stat().st_mode << 16
@@ -80,10 +80,10 @@ def prove(config, values):
     if not proof:
         return
     clean = Path(values['out']) / 'proof'
-    shutil.rmtree(clean, ignore_errors=True)
+    cleared(clean)
     zipped = Path(values['build']) / ('%s-%s.zip' % (project_name(config), values['target']))
     with zipfile.ZipFile(zipped) as packing:
-        packing.extractall(clean)
+        all_extracted(packing, clean)
     included = clean / 'include'
     includes = [included.as_posix()]
     includes += sorted(sub.as_posix() for sub in included.rglob('*') if sub.is_dir())
@@ -126,6 +126,7 @@ def composed(config, view, values, leave):
     others = [(LICENSE, root / LICENSE), *licenses(config, view, values).items()]
     others += [('readme.md', root / view['readme'])] if view.get('readme') else []
     for name, path in [*package_files(view, values), *others]:
+        own_path(dist / name, dist)
         wrong += [] if path.is_file() else ['%s is not there, and the package needs it' % path.as_posix()]
         if kit.setdefault(name, path).resolve() != path.resolve():
             wrong.append('2 files of the package have the name %s: %s and %s' % (name, kit[name].as_posix(),
@@ -154,7 +155,7 @@ def join(args):
         if missing:
             die('%s is not there: pack %s for %s first' % (zips[missing[0]].as_posix(), part, missing[0]))
         archive = builder / (name + '.zip')
-        with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as joining:
+        with zip_opened(archive) as joining:
             for each, zipped in zips.items():
                 with zipfile.ZipFile(zipped) as packing:
                     for member in packing.infolist():
