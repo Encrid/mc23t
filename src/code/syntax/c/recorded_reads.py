@@ -46,7 +46,7 @@ class Reads:
     def __init__(self, zig, folder):
         self.zig, self.folder, self.memo = zig, folder, {}
 
-    def digest(self, files):
+    def digest_of(self, files):
         whole = hashlib.sha256()
         for path in files:
             if path not in self.memo:
@@ -67,7 +67,7 @@ class Reads:
         path = self.folder / 'reads' / (name + '.json')
         with contextlib.suppress(OSError):
             stored = read_tree(path, name)
-            if stored and self.digest(stored['files']) == stored['digest']:
+            if stored and self.digest_of(stored['files']) == stored['digest']:
                 return stored, None
         with locks.uses_locked(['reads.' + name[:2]], 'the files that a compile reads', self.folder / 'locks'):
             names = path.with_suffix('.names')
@@ -78,7 +78,7 @@ class Reads:
             text = names.read_text(encoding='utf-8', errors='surrogateescape').partition(':')[2]
             cleared(names)
         files = sorted({SHIFTED.sub(r'\1\2', one).replace('\\', '/') for one in WORDS.findall(text)})
-        stored = {'files': files, 'digest': self.digest(files)}
+        stored = {'files': files, 'digest': self.digest_of(files)}
         stored_at(path, stored)
         return stored, None
 

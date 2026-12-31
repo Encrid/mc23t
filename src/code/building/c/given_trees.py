@@ -39,9 +39,9 @@ class Given:
             mine = dict(mine, sources=[path for path in mine['sources'] if language_named(path) in LANGUAGE])
             self.files.update(dict.fromkeys(mine['sources'], artifact['name']) if mine['sources'] else {})
             if mine['sources']:
-                self.add(artifact, mine)
+                self.give(artifact, mine)
 
-    def add(self, artifact, mine):
+    def give(self, artifact, mine):
         try:
             if 'commands' not in artifact:
                 raise NotGiven('state in commands the file of the compile commands')

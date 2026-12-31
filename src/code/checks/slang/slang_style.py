@@ -47,12 +47,12 @@ class ShaderWalk(Walk):
         self.tokens = tokens_of(self.code, part.open_at + 1, part.close_at)
 
     def bound(self, kind, head, n):
-        check_bound(self.say, kind, head, n)
+        check_bound(self.say_at, kind, head, n)
 
     def declaration(self, declares, text, n, end):
         super().declaration(declares, text, n, end)
         if LOOSE_POINTER.search(text.split('=')[0]):
-            self.say('V3', n, 'the pointer symbol belongs on the name')
+            self.say_at('V3', n, 'the pointer symbol belongs on the name')
 
 
 def check_comments(src):

@@ -47,7 +47,7 @@ class Watcher:
     def __init__(self):
         self.gate, self.limits, self.live = threading.Condition(), [], False
 
-    def add(self, limit):
+    def watch(self, limit):
         with self.gate:
             self.limits.append(limit)
             if not self.live:
@@ -92,12 +92,13 @@ WATCH = Watcher()
 
 
 def limited(seconds, stop):
-    return WATCH.add(Limit(seconds, stop))
+    return WATCH.watch(Limit(seconds, stop))
 
 
 @contextlib.contextmanager
 def starting(what):
-    limit = WATCH.add(Limit(START, lambda: WATCH.over('the thread of %s did not start in %g seconds' % (what, START))))
+    late = 'the thread of %s did not start in %g seconds' % (what, START)
+    limit = WATCH.watch(Limit(START, lambda: WATCH.over(late)))
     try:
         yield
     finally:

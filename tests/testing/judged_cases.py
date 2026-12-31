@@ -89,7 +89,8 @@ FAULTS = {
     'the count of the bad copies is wrong': (
         'testing/test_runner.py', '% (len(bad), copies) if copies > 1', '% (copies, copies) if copies > 1', COUNTS),
     'a red round does not end the run': (
-        'testing/test.py', '        differed(wrong, args.broken)\n', '    differed(wrong, args.broken)\n', ROUNDS),
+        'testing/test.py', '        differed(wrong, args.broken)\n        lone_told()\n',
+        '        lone_told()\n    differed(wrong, args.broken)\n', ROUNDS),
     'a step makes no pause': (
         'testing/test_process.py', "time.sleep(step['pause'])", 'pass', RIGHT % 'a step that pauses'),
     'the command starts before its helper is ready': (

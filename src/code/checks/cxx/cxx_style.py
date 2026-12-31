@@ -54,10 +54,10 @@ def headers_of_c(root):
 def read_all(root, paths, limits, of_c=()):
     facts, found = Facts(), []
     for path in of_c:
-        facts.add(CxxSource(path, (root / path).read_text(encoding='utf-8')))
+        facts.add_file(CxxSource(path, (root / path).read_text(encoding='utf-8')))
     for path in paths:
         found.append(CxxSource(path, (root / path).read_text(encoding='utf-8'), limits, facts.function_types))
-        facts.add(found[-1])
+        facts.add_file(found[-1])
     for src in found:
         facts.demanded.update(one.name for one in src.records if is_demanded(src, one, facts))
     return facts, found

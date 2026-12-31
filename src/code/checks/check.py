@@ -74,7 +74,7 @@ class Servers:
         self.every.append(server)
         return server
 
-    def asked(self, *words):
+    def answer_to(self, *words):
         try:
             server = self.free.get_nowait()
         except queue.Empty:
@@ -92,7 +92,7 @@ class Servers:
         self.told.append(server)
         return 1, '%sthe process of the check ended with %s\n' % (''.join(said), status(server.wait()))
 
-    def end(self):
+    def end_servers(self):
         for server in self.every:
             with contextlib.suppress(OSError):
                 server.stdin.close()
@@ -103,7 +103,7 @@ class Servers:
 def checked(tool, args, servers):
     if not tool.endswith('.py'):
         more = ['--commits', args.commits] if tool == 'commit_messages' and args.commits else []
-        return servers.asked(tool, *more)
+        return servers.answer_to(tool, *more)
     done = subprocess.run([sys.executable, str(args.root / tool), '--root', str(args.root)], stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT)
     return done.returncode, done.stdout.decode('utf-8', 'replace').replace('\r\n', '\n')
@@ -116,7 +116,7 @@ def main():
         for tool, (code, said) in zip(tools, pool.map(lambda tool: checked(tool, args, servers), tools)):
             print('%s\n%s' % (tool, said), end='', flush=True)
             failed += [tool] if code else []
-    for late in servers.end():
+    for late in servers.end_servers():
         print('a process of the checks ended with %s after its last check' % late)
         failed.append('check_server')
     if failed:

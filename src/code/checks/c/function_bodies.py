@@ -86,7 +86,7 @@ class Walk:
         self.blocks = [block_of(1, 0, 0, False, False)]
         self.extra, self.chain, self.allowed, self.ended, self.i = 0, {}, set(), 0, 0
 
-    def say(self, rule, line, what):
+    def say_at(self, rule, line, what):
         self.src.say(rule, line, what, self.f.name)
 
     def level(self):
@@ -100,9 +100,9 @@ class Walk:
         column = self.column(at)
         if not self.src.lines[n - 1][:column].strip():
             if column != 4 * expected:
-                self.say('L2', n, 'indented by %d, and its level is %d' % (column, expected))
+                self.say_at('L2', n, 'indented by %d, and its level is %d' % (column, expected))
         elif n == self.ended:
-            self.say('L1', n, 'more than one statement on the line')
+            self.say_at('L1', n, 'more than one statement on the line')
         return n
 
     def coded(self):
@@ -125,9 +125,9 @@ class Walk:
         block = self.blocks.pop() if len(self.blocks) > 1 else self.blocks[0]
         n = self.src.line_of(at)
         if self.src.lines[n - 1][:self.column(at)].strip():
-            self.say('L4', n, 'a closing bracket is not first on its line')
+            self.say_at('L4', n, 'a closing bracket is not first on its line')
         elif self.column(at) != 4 * block['opened']:
-            self.say('L2', n, 'a closing bracket is not at the level of what it closes')
+            self.say_at('L2', n, 'a closing bracket is not at the level of what it closes')
         self.extra = 0
         self.i += 1
         if block['do'] and self.next_word() == 'while':
@@ -136,7 +136,7 @@ class Walk:
             self.skip_to(end + 1)
         elif self.i < len(self.tokens) and self.src.line_of(self.tokens[self.i][1]) == n \
                 and self.next_word() != 'else':
-            self.say('L4', n, 'a closing bracket is followed by something that is not an else')
+            self.say_at('L4', n, 'a closing bracket is followed by something that is not an else')
         self.ended = 0
 
     def open_block(self, at):
@@ -164,9 +164,9 @@ class Walk:
         last = closing(self.code, self.tokens[self.i + 1][1])
         text = self.code[self.tokens[self.i + 1][1]:last + 1]
         if kind != 'for' and ASSIGNS.search(text):
-            self.say('L1', n, 'a condition and an assignment on one line')
+            self.say_at('L1', n, 'a condition and an assignment on one line')
         if nested_ternary(text):
-            self.say('C2', n, 'nested or chained ternaries')
+            self.say_at('C2', n, 'nested or chained ternaries')
         self.bound(kind, text, n)
         return last
 
@@ -179,9 +179,9 @@ class Walk:
         elif word == 'else':
             self.chain[own] = self.chain.get(own, 1) + 1
             if self.chain[own] == self.src.limits['branches'] + 1:
-                self.say('C1', n, 'more than %d branchings in one if' % self.src.limits['branches'])
+                self.say_at('C1', n, 'more than %d branchings in one if' % self.src.limits['branches'])
         if word != 'else' and self.nested() + 1 > self.src.limits['depth']:
-            self.say('C1', n, 'conditional branchings nested %d deep, and %d is the most'
+            self.say_at('C1', n, 'conditional branchings nested %d deep, and %d is the most'
                      % (self.nested() + 1, self.src.limits['depth']))
 
     def control(self, word, at):
@@ -200,7 +200,7 @@ class Walk:
         else:
             if self.i < len(self.tokens) and self.src.line_of(self.tokens[self.i][1]) == self.src.line_of(last) \
                     and self.next_word() != ';':
-                self.say('L1', n, 'a condition and its statement on one line')
+                self.say_at('L1', n, 'a condition and its statement on one line')
             self.coded()
             self.extra += 1
         self.ended = 0
@@ -209,9 +209,9 @@ class Walk:
         brace = self.tokens[self.i][1]
         line = self.src.line_of(brace)
         if line != self.src.line_of(last):
-            self.say('L4', line, 'an opening bracket is at the end of the line it belongs to')
+            self.say_at('L4', line, 'an opening bracket is at the end of the line it belongs to')
         elif self.src.lines[line - 1].rstrip()[-1:] != '{' and self.code[brace + 1:self.code.find('\n', brace)].strip():
-            self.say('L4', line, 'an opening bracket is not at the end of its line')
+            self.say_at('L4', line, 'an opening bracket is not at the end of its line')
         self.coded()
         self.blocks.append(block_of(own + 1, own, 1, kind == 'do', kind == 'switch'))
         self.extra = 0
@@ -232,42 +232,42 @@ class Walk:
 
     def declaration(self, declares, text, n, end):
         if self.blocks[-1]['switch']:
-            self.say('L5', n, 'a variable is declared in the block of a switch')
+            self.say_at('L5', n, 'a variable is declared in the block of a switch')
         elif self.extra or self.blocks[-1]['coded']:
-            self.say('L5', n, 'a variable is declared after a statement of its block')
+            self.say_at('L5', n, 'a variable is declared after a statement of its block')
         else:
             self.blocks[-1]['last'] = self.src.line_of(end)
         kind = [word for word in re.findall(r'[A-Za-z_]\w*', text) if word not in ('const', 'volatile', 'static')][:1]
         if re.search(r'\(\s*\*', text.split('=')[0]) or (kind and kind[0] in self.src.function_types):
-            self.say('V4', n, "the local variable '%s' is a pointer to a function" % declares.group('name'))
+            self.say_at('V4', n, "the local variable '%s' is a pointer to a function" % declares.group('name'))
         if top_level(text, ','):
-            self.say('L5', n, 'more than one variable declared on a line')
+            self.say_at('L5', n, 'more than one variable declared on a line')
         self.assignments(text, n)
         name = declares.group('name')
         if not SNAKE.match(name) and not (UPPER.match(name) and constant_in(declares)):
-            self.say('V1', n, "'%s' is not in snake_case" % name)
+            self.say_at('V1', n, "'%s' is not in snake_case" % name)
 
     def assignments(self, text, n):
         if len(ASSIGNS.findall(BRACES.sub('', text))) > 1:
-            self.say('L1', n, 'several assignments on one line')
+            self.say_at('L1', n, 'several assignments on one line')
 
     def expression(self, text, n):
         self.coded()
         if top_level(text, ','):
-            self.say('L1', n, 'several statements joined by a comma')
+            self.say_at('L1', n, 'several statements joined by a comma')
         self.assignments(text, n)
         if nested_ternary(text):
-            self.say('C2', n, 'nested or chained ternaries')
+            self.say_at('C2', n, 'nested or chained ternaries')
         elif top_level(without_brackets(text), '?') and not ASSIGNS.search(outer(text)) \
                 and not text.startswith('return'):
-            self.say('C2', n, 'a ternary used to control the flow')
+            self.say_at('C2', n, 'a ternary used to control the flow')
 
     def statement(self, at):
         n = self.starts(at, self.level())
         end = self.end_of(at)
         text = ' '.join(self.code[at:end].split())
         if text.startswith('goto') and re.match(r'goto\b', text):
-            self.say('C3', n, 'goto')
+            self.say_at('C3', n, 'goto')
         declares = not re.match(r'(?:return|goto|break|continue)\b', text) and DECLARES.match(text)
         if declares:
             self.declaration(declares, text, n, end)

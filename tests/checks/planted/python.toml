@@ -79,7 +79,7 @@ class Plant:
     def __init__(self, count, file):
         self.count, self.file = count, file
 
-    def close(self):
+    def plant_close(self):
         self.file.close()
 
 

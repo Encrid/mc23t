@@ -55,7 +55,21 @@ FAULTS = {
         'syntax/python/function_calls.py', '            left += uses.get(one, ())\n', '', FOUND % ('P8', 'python')),
     'Python: an object with no class known is of this class': (
         'syntax/python/function_calls.py', 'else self.kind_of(holder, scope)\n',
-        'else self.kind_of(holder, scope) or scope.owner\n', GOOD % 'python'),
+        'else self.kind_of(holder, scope) or scope.owner\n', FOUND % (
+            "P8 'Plant.plant_walk' may reach itself no line shows the class of the object in self.file.plant_walk. "
+            'Use a method name that no other class has, or a loop', 'python_circles')),
+    'Python: a call on an object with no class known is left out': (
+        'syntax/python/function_calls.py', 'for key in self.having.get(node.attr, ())}', 'for key in ()}', FOUND % (
+            "P8 'Plant.plant_walk' may reach itself no line shows the class of the object in lower.plant_walk. "
+            'Use a method name that no other class has, or a loop', 'python_circles')),
+    'Python: an import does not start from its own folder': (
+        'syntax/python/function_calls.py', "path.split('/')[:-node.level] if node.level else []", '[]',
+        FOUND % ("P8 'plant_deep' can reach itself use a loop, through plant_step", 'python_imports')),
+    'Python: a name of a folder has no function': (
+        'syntax/python/function_calls.py', '            key = self.scopes[key[0], \'\'].names.get(key[1], key)\n', '',
+        FOUND % ("P8 'plant_deep' can reach itself use a loop, through plant_step", 'python_imports')),
+    'Python: an object that a class of Python makes has no class': (
+        'syntax/python/function_calls.py', 'if not key and CLASS.search(rest)', 'if False', GOOD % 'python_circles'),
     'C: a line that is 1 column too long is no fault': (
         'checks/c/line_layout.py', "> src.limits['columns']:", "> src.limits['columns'] + 1:", FOUND % ('F3', 'c')),
     'C: each fault is shown 1 line too late': (
@@ -71,7 +85,7 @@ FAULTS = {
     'C++: an assignment with an operator is none': (
         'syntax/c/c_source.py', "ASSIGNS = re.compile(r'(?:<<|>>|", "ASSIGNS = re.compile(r'(?:", FOUND % ('F8', 'cxx')),
     'Slang: a pointer beside the type is no fault': (
-        'checks/slang/slang_style.py', "self.say('V3', n, 'the pointer symbol belongs on the name')", 'pass',
+        'checks/slang/slang_style.py', "self.say_at('V3', n, 'the pointer symbol belongs on the name')", 'pass',
         FOUND % ('V3', 'slang')),
     'C#: a list that gives a new list takes no memory': (
         'syntax/csharp/check/Blocks.cs', '|| HasItems( one.ReturnType )', '', FOUND % ('data', 'csharp')),

@@ -135,7 +135,7 @@ class Inputs:
     def of(self, resource):
         self.wrote(resource)
         if resource.image:
-            return self.picture(resource)
+            return self.picture_of(resource)
         old = self.held.get(resource.name)
         layout = (resource.leaves, resource.tail, resource.start, resource.stride)
         if old and (old.resource.leaves, old.resource.tail, old.resource.start, old.resource.stride) == layout:
@@ -147,7 +147,7 @@ class Inputs:
     def pushed(self, resource):
         return input_bytes(resource, self.numbers_of(resource))
 
-    def picture(self, resource):
+    def picture_of(self, resource):
         form = resource.image.form
         if (resource.image.format, form) not in FORMATS:
             raise Refused('%s has the picture format %d of SPIR-V, and a case can give only numbers of 32 bits'

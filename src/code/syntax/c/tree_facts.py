@@ -112,7 +112,7 @@ class Maker:
         facts = [use(self.root, job.source, tree) for use in FACTS[self.language].values()]
         return '\n'.join(map(json.dumps, [sorted(files_shown(self.root, tree.get('inner', []))), *facts]))
 
-    def made(self, job):
+    def make_fact(self, job):
         try:
             with locks.one_of('dumps', self.width, 'the trees'):
                 text = '' if job.alone else self.text(job, read_tree(
@@ -135,7 +135,7 @@ def made_now(maker, jobs, told):
             concurrent.futures.ThreadPoolExecutor(count) as waiting:
         def made(job):
             with room:
-                return pool.submit(maker.made, job).result()
+                return pool.submit(maker.make_fact, job).result()
         with time_limits.starting('a tree'):
             found = waiting.map(made, jobs)
         try:

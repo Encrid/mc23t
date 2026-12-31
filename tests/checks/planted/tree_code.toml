@@ -49,6 +49,10 @@ name = "other_NN"
 kind = "program.cxx"
 sources = ["src/{folder}/other.cpp"]
 ''', changes = [["plant.c", "    int32_t count = given;\n\n", "    int32_t count = given;\n\n#ifdef __PLANT_FAST__\n    count++;\n#endif\n"]], faults = []},
+    ["A4 __argc is a name inside of the library of the system", "struct plant_row {\n", "#include <stdlib.h>\n\n@#define PLANT_COUNT __argc\n\nstruct plant_row {\n"],
+    ["A4 __argc is a name inside of the library of the system", "using other_step_t", "#include <stdlib.h>\n\n@#define OTHER_COUNT __argc\n\nusing other_step_t"],
+    ["A4 the extension __int128", "struct plant_row {\n", "#include <sched.h>\n\n@typedef unsigned __int128 plant_wide_t;\n\nstruct plant_row {\n"],
+    ["A4 the extension ___plant_free", "struct plant_row {\n", "#include <stdlib.h>\n\n@#define PLANT_COUNT ___plant_free\n\nstruct plant_row {\n"],
     ["V4 more than 2 levels of dereference", "latest->next->a", "latest->next->next->a"],
     ["V4 more than 2 levels of dereference", "latest->next->a", "latest->side.up->next->a"],
     ["V4 more than 2 levels of dereference", "latest->next->a", "latest->next[1].next->next->a"],
@@ -88,6 +92,7 @@ sources = ["src/{folder}/other.cpp"]
 static constexpr int32_t PLANT_TURNS = 3;
 
 typedef int32_t (*plant_step_t)(int32_t);
+typedef int32_t (*plant_quick_t)(int32_t) [[clang::preserve_most]];
 
 struct plant_side {
     struct plant_row *up;

@@ -133,16 +133,16 @@ class Target:
         rows, found = dumped_rows(self.config, self.values, EVERY, self.language), {one.key for one in known}
         return [one for one in self.compiles(rows) if one.key not in found]
 
-    def facts(self, compiles, name, failed, alone=False):
+    def facts_told(self, compiles, name, failed, alone=False):
         jobs = [Job(one.source, one.command, one.key, one.every, alone) for one in compiles]
         found = facts_of(self.maker, jobs, self.front, name, failed) if jobs else []
         return [one for one in found if one]
 
     def shown(self, compiles, name, failed, alone):
-        found = self.facts([one for one in compiles if one.source not in alone], name, failed)
+        found = self.facts_told([one for one in compiles if one.source not in alone], name, failed)
         seen, left = {path for files, _ in found for path in files}, [one for one in compiles if one.source in alone]
-        self.facts([one for one in left if alone[one.source] in seen], name, failed, True)
-        return found + self.facts([one for one in left if alone[one.source] not in seen], name, failed)
+        self.facts_told([one for one in left if alone[one.source] in seen], name, failed, True)
+        return found + self.facts_told([one for one in left if alone[one.source] not in seen], name, failed)
 
 
 class Code:
@@ -191,7 +191,8 @@ def proven_for(others, path, here, reached):
         else:
             rows = [(one, kind, mine, [path]) for one, kind, mine, sources in there.rows if path in sources]
         compiles = there.compiles(rows, alone)
-        if any(path in files for files, _ in there.facts(compiles, 'data', {one.source: None for one in compiles})):
+        failed = {one.source: None for one in compiles}
+        if any(path in files for files, _ in there.facts_told(compiles, 'data', failed)):
             return name, reasons
     return None, reasons
 
@@ -244,7 +245,7 @@ def code_of(args, config, values, name, languages=('c', 'cxx')):
         tests = code.branches.take_away(here, here.tests(compiles)) if code.branches.left else []
         failed = dict.fromkeys([*alone, *(one.source for one in compiles if one.every is not None)])
         shown = here.shown(compiles, name, failed, alone)
-        code.found[here.language] = [one for _, one in shown + here.facts(tests, name, {})]
+        code.found[here.language] = [one for _, one in shown + here.facts_told(tests, name, {})]
         code.seen |= {path for files, _ in shown for path in files}
         paths = {path for path in code_files if not path.endswith(HEADERS) and language_named(path) == here.language}
         code.faults += here.given.unusable(failed, alone)

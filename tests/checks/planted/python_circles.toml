@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["python_style"]
+words = true
+names = ["plant"]
+
+plants = [
+    ["P8 'Plant.plant_walk' can reach itself: use a loop", "end", "@    def plant_walk(self, count):\n        return self.plant_walk(count - 1) if count else 0\n"],
+    ["P8 'Plant.plant_walk' can reach itself: use a loop, through plant_start", "end", "@    def plant_walk(self, count):\n        return plant_start(count - 1) if count else 0\n\n\ndef plant_start(count):\n    return Plant(None).plant_walk(count)\n"],
+    ["P8 'Plant.plant_walk' may reach itself: no line shows the class of the object in lower.plant_walk. Use a method name that no other class has, or a loop", "end", "@    def plant_walk(self, lower):\n        return lower.plant_walk(self)\n"],
+    ["P8 'Plant.plant_walk' may reach itself, through plant_start: no line shows the class of the object in lower.plant_walk. Use a method name that no other class has, or a loop", "end", "@    def plant_walk(self, lower):\n        return plant_start(lower)\n\n\ndef plant_start(lower):\n    return lower.plant_walk(None)\n"],
+    ["P8 'Plant.plant_walk' may reach itself: no line shows the class of the object in self.file.plant_walk. Use a method name that no other class has, or a loop", "end", "@    def plant_walk(self):\n        return self.file.plant_walk()\n"],
+]
+
+[places]
+end = ["        return len(self.kept)\n", "        return len(self.kept)\n\n{}"]
+
+[files]
+"plant.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant keeps rows and waits for a file.
+"""
+import threading
+
+
+class Plant:
+    def __init__(self, file):
+        self.file, self.kept, self.gate = file, [], threading.Condition()
+
+    def plant_close(self):
+        self.file.close()
+
+    def wait(self):
+        with self.gate:
+            self.gate.wait()
+
+    def plant_size(self):
+        return len(self.kept)
+'''

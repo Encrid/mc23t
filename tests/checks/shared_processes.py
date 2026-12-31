@@ -8,9 +8,16 @@ check 2 times, in a drawn order. The second one runs them in the other order. So
 each check runs before each other one, after it, and after itself. The rule
 misses 2 checks that change a third one in the same way, 1 in each order.
 
-READER   In a copy of the tools, 1 drawn check starts a program that reads its
-         input to the end. The input is empty. If it held the next requests,
-         the program would take them, or wait for ever.
+READER   In a copy of the tools, MANY drawn checks each start a program that
+         reads its input to the end. The input is empty. If it held the next
+         requests, the program would take them, or wait for ever. These checks
+         do nothing more, so a slow machine is also far from PATIENCE.
+         If this run has no end, the rule tells what each program of it waits
+         for, before it stops them.
+OWN      check_server empties the input at 1 place, and each program that a check
+         starts takes that one. A tool can also state the input of a program.
+         Then it is empty or a new pipe, in the text of each tool. So the
+         drawn checks say the same as all of them.
 DEAD     A process that ended gets a request. The rule asks the class of the
          tools, since no command can force that moment.
 BEATER   In a copy of the tools, MANY drawn checks each start a program that
@@ -34,12 +41,14 @@ from core.process_groups import Program
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import draw_project
+from projects.stuck_programs import stuck, with_stacks
 from projects.tools import LIMIT
 
 SAME, READ = 'a check says the same before and after each other one', 'a program of a check has an empty input'
 LOST = 'a check on a process that ended is red'
 STOPPED = 'a check that a person stops leaves no program'
-CLAIMS = SAME, READ, LOST, STOPPED
+OWN = 'no tool gives a program an input that it did not make for that program'
+CLAIMS = SAME, READ, LOST, STOPPED, OWN
 FAULTS = {
     'a check keeps its faults for its next run': (
         'checks/documents/document_links.py', '    found = []\n    for m in CITED',
@@ -49,12 +58,15 @@ FAULTS = {
     'a request that nobody takes stops the run': (
         'checks/check.py', '        with contextlib.suppress(OSError):\n            server.stdin.write',
         '        with contextlib.suppress(KeyError):\n            server.stdin.write', LOST),
+    'a tool gives its own input to a program': (
+        'core/tool_commands.py', 'stdin=subprocess.DEVNULL', 'stdin=sys.stdin', OWN),
     'a stop of a command ends only its own process': (
         'commands.py', '    own_group()\n', '', STOPPED)}
 FAULTS |= {} if sys.platform == 'win32' else {
     'a stop of the command does not find what it started': (
         'core/process_tree.py', 'self.pid in (one, row.leader):\n            return OURS',
         'self.pid in (one, row.leader):\n            return OTHERS', STOPPED)}
+INPUT = re.compile(r'(?<![\w.])stdin=(?!subprocess\.(?:DEVNULL|PIPE)\b).*|\b(?:pass_fds|close_fds|set_inheritable)\b.*')
 ENDED = re.compile(r'(.*?)\0ended (\d+)\n', re.S)
 READER = '''
 
@@ -88,9 +100,9 @@ servers = Servers(arguments())
 servers.free.put(servers.started())
 servers.every[0].kill()
 servers.every[0].wait()
-print(*servers.asked('license'), servers.asked('license')[0], servers.end())
+print(*servers.answer_to('license'), servers.answer_to('license')[0], servers.end_servers())
 '''
-STATE = re.compile(r'\b[\d.]+ s\b|^(?:the trees: |waits for another run in ).*\n', re.M)
+STATE = re.compile(r'\b[\d.]+ s\b|^(?:the trees: |slangc: |waits for another run in ).*\n', re.M)
 MOST, PATIENCE, LINKED = 3, 60, 'docs/links.md'
 SOON, MOMENT, MANY = 10, 2, 8
 
@@ -152,11 +164,26 @@ def stopped(draw, world, root, names):
 
 
 def read(draw, world, root, names):
-    name, word = draw.pick(names), draw.word()
-    tools = with_checks(world, 'tools', [name], READER % word)
-    said = tools.end(tools.start(root, 'check'), PATIENCE)
-    claim('%s 0\n' % word in said.text, '%s: %s: %s' % (READ, name, said.text[-2000:]))
-    return name
+    few, word = draw.order(names)[:MANY], draw.word()
+    tools = with_stacks(with_checks(world, 'tools', few, READER % word), world.place)
+    start = time.monotonic()
+    run = tools.start(root, 'check', *(part for one in few for part in ('--only', one)))
+    try:
+        said, waits = run.communicate(timeout=PATIENCE)[0].decode('utf-8', 'replace'), ''
+    except subprocess.TimeoutExpired as late:
+        said, waits = (late.stdout or b'').decode('utf-8', 'replace'), stuck(run.pid, world.place)
+        tools.over(run)
+    print('%d checks took %.1f s' % (MANY, time.monotonic() - start), flush=True)
+    claim(said.replace('\r\n', '\n').count('%s 0\n' % word) == MANY and not waits, '%s: %s: %s\n%s' % (
+        READ, few, said[-2000:], waits))
+    return few
+
+
+def own_inputs(world):
+    home = world.tools.home
+    found = ['%s: %s' % (path.relative_to(home).as_posix(), text) for top in ('src/code', 'tools')
+             for path in sorted((home / top).rglob('*.py')) for text in INPUT.findall(path.read_text(encoding='utf-8'))]
+    claim(not found, '%s: %s' % (OWN, found[:5]))
 
 
 def dead(world, root):
@@ -177,6 +204,8 @@ def holds(draw, world):
         found.append(same(draw, world, root, names))
     if world.aimed in ('', READ):
         found.append(read(draw, world, root, names))
+    if world.aimed in ('', OWN):
+        own_inputs(world)
     if world.aimed in ('', LOST):
         dead(world, root)
     if world.aimed in ('', STOPPED):

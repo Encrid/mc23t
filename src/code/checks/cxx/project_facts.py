@@ -65,7 +65,7 @@ class Facts:
         self.declared, self.function_types, self.public = set(), set(), set()
         self.signatures, self.places = {}, {}
 
-    def add(self, src):
+    def add_file(self, src):
         self.types |= {one.name for one in src.records} | set(ENUM.findall(src.names))
         self.structs |= {one.name for one in src.records if one.word != 'union'}
         seconds = list(second_names(src))

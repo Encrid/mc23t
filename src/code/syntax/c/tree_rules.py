@@ -15,11 +15,12 @@ names_a_call  G4 allows a static thread_local pointer or count, and no array of
               them.
 endless       A condition that reads nothing gives the same answer in each
               turn. Only `do { } while (0)` ends at once, and has no turn.
-              sizeof reads only the type of its value. A
-              pointer that cannot change can show a value that does.
+              sizeof reads only the type of its value. A pointer that
+              cannot change can show a value that does.
 arrows        The `->` on the way from the name to the last field.
 hides_pointer The type behind a name is a pointer, or an array of them. A
-              pointer to a function can have a name.
+              pointer to a function can have a name, also if the system calls
+              it in its own way.
 atomic_use    An operator on an atomic value, and a read of it with no call.
               Its first value is no operator. C++ gets these types from the
               same header, since A3 allows no other one.
@@ -137,7 +138,7 @@ def hides_pointer(node):
     if kind['kind'] != 'PointerType':
         return None
     shown = (children(kind) or [kind])[0]
-    while shown['kind'] == 'ParenType' and children(shown):
+    while shown['kind'] in ('ParenType', 'AttributedType') and children(shown):
         shown = children(shown)[0]
     return None if shown['kind'] in CALLABLE else HIDDEN % node.get('name', '')
 

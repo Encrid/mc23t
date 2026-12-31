@@ -16,7 +16,9 @@ P6  A name means 1 thing: it is there, it is defined 1 time, and nothing hides
 P7  A call starts no shell, a text states its encoding, and an `except` names
     its error.
 P8  No function can reach itself, also not through others, through `yield` or
-    as a value that it gives. A loop with a list of its own does the work.
+    as a value that it gives. A loop with a list of its own does the work. A
+    call on an object that nothing explains counts for each class of ours
+    that has the method.
 
 again_of         The second definition of a name hides the first, and Python
                  says nothing.
@@ -59,6 +61,9 @@ SPECIAL = re.compile(r'__[a-z]+__\Z')
 TEXT = ('open', 'read_text', 'write_text')
 STARTS = ('run', 'Popen', 'call', 'check_call', 'check_output')
 READS = ((CODE,), ('python',))
+CIRCLE = "'%s' can reach itself: use a loop%s"
+GUESSED = "'%s' may reach itself%s: no line shows the class of the object in %s. " \
+    'Use a method name that no other class has, or a loop'
 
 
 def lines_of(text, limits):
@@ -99,7 +104,8 @@ def imports_of(tree):
 
 
 def order_of(nodes):
-    names = [(node.lineno, node.module if isinstance(node, ast.ImportFrom) else node.names[0].name) for node in nodes]
+    names = [(node.lineno, '.' * node.level + (node.module or '') if isinstance(node, ast.ImportFrom)
+              else node.names[0].name) for node in nodes]
     keys = [(0 if name.split('.')[0] in sys.stdlib_module_names else 1, isinstance(node, ast.ImportFrom), name)
             for node, (_, name) in zip(nodes, names)]
     return [(line, 'P4', 'the import of %s is out of order' % name)
@@ -243,8 +249,9 @@ def lone_of(trees):
 
 def circles_told(trees):
     calls = Calls(trees)
-    return [(circle[0][0], calls.nodes[circle[0]].lineno, 'P8', "'%s' can reach itself: use a loop%s" % (
-        circle[0][1], ''.join(', through %s' % name for _, name in circle[1:]))) for circle in function_circles(calls)]
+    return [(circle[0][0], calls.nodes[circle[0]].lineno, 'P8', (GUESSED if texts else CIRCLE) % (
+        circle[0][1], ''.join(', through %s' % name for _, name in circle[1:]), *([', '.join(texts)] if texts else [])))
+            for circle, texts in function_circles(calls)]
 
 
 def main():

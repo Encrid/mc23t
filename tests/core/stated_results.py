@@ -83,7 +83,7 @@ FAULTS = {
     'a target can stand 2 times': (
         'core/settings.py', "die('[project] targets: %s comes 2 times' % name)", 'pass', TARGETS),
     'a run waits for a thread that does not start': (
-        'core/time_limits.py', 'limit = WATCH.add(Limit(START, lambda', 'limit = WATCH.add(Limit(900, lambda', STARTED)}
+        'core/time_limits.py', 'limit = WATCH.watch(Limit(START, lambda', 'limit = WATCH.watch(Limit(900, lambda', STARTED)}
 ROW = re.compile(r'^\| `([a-z]+)(?: <\w+>)?` \|', re.M)
 TOOLS = 'new', 'pin', 'gate'
 EXCLUDED = (('--masks', '2'), ('--branches', '--break'), ('--leaks', '--copies', '2'), ('--seeds', '2', '--break'),
