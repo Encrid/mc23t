@@ -121,12 +121,13 @@ def shipped_archives(config, values):
 
 def unproved_package(config):
     package, name = config.get('package', {}), project_name(config)
-    if not artifacts(config) and not config.get('compose'):
+    shipped = [one for one in artifacts(config) if not one.get('test')]
+    if not shipped and not config.get('compose'):
         return []
     for one in starts_of(config):
         claims_checked(one['claims'], '[package] run')
     linked = any(table.get('headers') for table in config.get('compose', {}).values()) or any(
-        is_kind(one, 'archive') and not one.get('test') for one in artifacts(config))
+        is_kind(one, 'archive') for one in shipped)
     if package.get('proof') or package.get('run') and not linked:
         return []
     return ['%s has no proof: %s' % (name, 'it ships a header or an archive, so [package] proof names a program that '

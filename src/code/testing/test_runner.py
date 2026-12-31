@@ -15,6 +15,7 @@ report_possible
 import concurrent.futures
 import contextlib
 import json
+import sys
 import threading
 import time
 from pathlib import Path
@@ -108,7 +109,7 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
                 group_results(group, mine, broken, (took, wrong))
         except BaseException:
             stop.set()
-            end_all()
+            sys.stdout.writelines(text + '\n' for text in end_all())
             raise
     times.stored(took)
     trues.stored()

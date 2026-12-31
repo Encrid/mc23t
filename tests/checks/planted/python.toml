@@ -31,6 +31,8 @@ plants = [
     ["P7", "body", "    try:\n        count += 1\n@    except:\n        count += 2\n"],
     ["P7", "body", "@    subprocess.run(text, shell=True)\n"],
     ["P7", "body", "@    subprocess.run([text], text=True)\n"],
+    ["P7", "import os\nimport subprocess\n", "import os\nimport subprocess\nimport subprocess as sp\n\n@sp.Popen('a', text=True)\n"],
+    ["P7", "imports", "from subprocess import check_output as asked\n\n@asked('a', universal_newlines=True)\n"],
     ["P7", "body", "@    count += len(path.read_text())\n"],
     ["P7", "body", "@    path.write_text(text)\n"],
     ["P7", "body", "@    with open(text) as file:\n        count += len(file.read())\n"],
@@ -67,7 +69,9 @@ def plant_more(count, text):
         count += at
     with open(path, 'rb') as file:
         count += len(file.read())
-    return os.sep + path.read_text(encoding='utf-8') + str(Plant(count).count)
+    rows = {}
+    rows.update(text=path.read_text(encoding='utf-8'))
+    return os.sep + rows['text'] + str(Plant(count).count)
 
 
 def plant_run(words):

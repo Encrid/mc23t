@@ -6,21 +6,25 @@ and a tool starts it for its children.
 
 main      fetch also writes the hooks of git. check also reads the case files,
           as test does. Then it names the groups of cases that test the change.
-          A person runs only those. clean gets no temporary folder, since it
-          removes the folder that holds it. A wrong --root stops before the
-          first folder.
+          A person runs only those.
+own_group A stop of the command also ends each program that it started.
+keep_inside
+          clean gets no temporary folder, since it removes the folder that
+          holds it. A wrong --root stops before the first folder.
 """
 import argparse
 import sys
 from pathlib import Path
 
 from core.folders import keep_inside, start_root
+from core.process_groups import own_group
 from core.settings import project_file
 from core.tool_commands import COMMANDS
 from core.tool_runs import output_read, run_tool
 
 
 def main(root):
+    own_group()
     command, given = sys.argv[1] if len(sys.argv) > 1 else '', sys.argv[2:]
     tool, *first = COMMANDS.get(command, [command])
     rooted = argparse.ArgumentParser(allow_abbrev=False, add_help=False)

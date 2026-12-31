@@ -25,7 +25,8 @@ low       The owner of a folder does not always have the right to change its lab
           through a link, and gives the label to the files outside.
 linked    2 copies of a rule can make the same link at the same time. So each
           one makes a link with a name of its own, and the first one gives it
-          the name. No copy sees a link that is not whole.
+          the name. No copy sees a link that is not whole. A link to another
+          folder than today goes away first, since that folder can be gone.
 second_names
           A right belongs to the file and not to its name. So a hard link in the
           folder would open the file of another folder. A file whose names are
@@ -54,6 +55,7 @@ tempdir   The tools set the 3 names again when they load, so tempfile gets the
           folder itself.
 """
 import collections
+import contextlib
 import ctypes
 import errno
 import os
@@ -69,6 +71,7 @@ from pathlib import Path
 from building.sanitizers import SYMBOLIZER
 from core.files import own_name
 from core.machine import SYSTEM
+from core.own_writes import is_link
 from projects.proxy import Proxy
 from testing.slang.vulkan_driver import OPTIONS
 from testing.test_process import environment
@@ -155,7 +158,12 @@ def low(folder):
 
 def linked(store, links):
     for name, folder in links.items():
-        if os.path.lexists(store / name) or not Path(folder).is_dir():
+        if not Path(folder).is_dir():
+            continue
+        if is_link(store / name) and os.path.realpath(store / name) != os.path.realpath(folder):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(store / name)
+        if os.path.lexists(store / name):
             continue
         own = own_name(store / name)
         SYSTEM.link_folder(folder, own)

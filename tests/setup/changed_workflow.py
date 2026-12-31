@@ -38,6 +38,10 @@ KINDS = (
     ('a lost target', r'(?m)^ +- target: \S+\n +runner: \S+\n +architecture: \S+\n', '', 'the matrix does not test'),
     ('a target of nobody', r'(?m)^( +- target: )\S+$', r'\1other-target', 'is not a target of the tools'),
     ('another runner', r'(?m)^( +runner: windows-)\d+', r'\g<1>2019', 'and the tools state'),
+    ('another runner after its processor', r'(?m)^( +)(runner: windows-)\d+\n +(architecture: \S+)$',
+     r'\1\3\n\1\g<2>2019', 'has the runner windows-2019'),
+    ('another runner after a key more', r'(?m)^( +)(runner: windows-)\d+$', r'\1shell: bash\n\1\g<2>2019',
+     'has the runner windows-2019'),
     ('another processor', r'(?m)^( +architecture: )(?:x64|arm64)$', r'\1x86', 'and the tools state'),
     ('another LLVM', r'(?m)^( +llvm: \w{60})\w+', r'\g<1>0000', 'has the digest of LLVM'),
     ('a machine with no LLVM', r'(?m)^ +llvm: \w+\n', '', 'has the digest of LLVM'),
@@ -97,7 +101,10 @@ FAULTS = {
     'a value with a colon is no fault': (
         OWN, "and (': ' in value or value.endswith(':'))]", 'and False]', FOUND % 'a value with a colon'),
     'a row can state another machine': (
-        OWN, 'if value != wanted]', 'if False]', FOUND % 'another runner'),
+        OWN, "if values.get(key, '') != wanted]", 'if False]', FOUND % 'another runner'),
+    'a row in another order is not compared': (
+        OWN, r'(\S+)[ \t]*\n((?:\1 .*\n|[ \t]*\n)*)', r'(\S+)[ \t]*\n((?: +runner: .*\n +architecture: .*\n(?: +llvm: .*\n)?)?)',
+        FOUND % 'another runner after its processor'),
     'a key with a wrong name is no fault': (
         OWN, 'if keys[-1] not in known_keys(keys)]', 'if False]', FOUND % 'a key with a wrong name'),
     'a job that needs a lost job is no fault': (

@@ -12,8 +12,7 @@ headers_of_package  A pattern for a header of the package that finds none. In a
 programs_of_package
              A package with no proof, or a program that no command of
              [package] run starts. The gate `test` runs pack for each project,
-             so its day of the release is too late to say it. The tools have no
-             package, since a project takes their commit.
+             so its day of the release is too late to say it.
 own_paths    A user of the package gets no file of our folders, so a proof that
              reads one there proves nothing.
 unused_of    An output that nothing starts or loads can break, and no run tells
@@ -35,7 +34,6 @@ from building.step_inputs import output_of
 from core.arguments import arguments
 from core.file_classes import CODE, TEST, taken
 from core.files import files
-from core.folders import holds_tools
 from core.languages import LANGUAGES, language_module
 from core.other_builds import globbed
 from core.report import report
@@ -73,7 +71,7 @@ def links_named(config, values):
 
 
 def programs_of_package(config, values):
-    return [fault for view in views(config, None) if not holds_tools(values['root'])
+    return [fault for view in views(config, None)
             for fault in unproved_package(view) or programs_left(view, values)]
 
 

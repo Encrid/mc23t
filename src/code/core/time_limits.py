@@ -42,6 +42,12 @@ class Limit:
             WATCH.limits = [one for one in WATCH.limits if one is not self]
 
 
+def said_at_once(text):
+    left = text.encode('ascii', 'replace')
+    while left:
+        left = left[os.write(2, left):]
+
+
 class Watcher:
     def __init__(self):
         self.gate, self.limits, self.live = threading.Condition(), [], False
@@ -80,8 +86,9 @@ class Watcher:
 
     def over(self, why):
         try:
-            end_all()
-            os.write(2, ('%s: %s\n' % (os.path.basename(sys.argv[0]), why)).encode('ascii', 'replace'))
+            said_at_once('%s: %s\n' % (os.path.basename(sys.argv[0]), why))
+            for text in end_all():
+                said_at_once(text + '\n')
         finally:
             os._exit(1)
 

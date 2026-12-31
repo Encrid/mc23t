@@ -22,7 +22,8 @@ with_store
 told     The whole text of each command that ended, with its status and its
          time. A claim shows only a part of a text.
 end      Reads a command to its end. After `most` seconds it stops the command, and
-         the status is then None. A fault can make a loop with no end. LIMIT
+         the status is then None. A stop on Linux is a signal that the tools
+         take, so they also end what they started. A fault can make a loop with no end. LIMIT
          shows it long before the time of the case is over.
 start    Starts a command and gives the process. The rule can stop it, start it
          in another place, or give it more variables of the environment.
@@ -47,7 +48,7 @@ CODE = Path('src') / 'code'
 OWN = 'tests/projects/tools.py'
 REMOVED = ('GIT_EDITOR', 'C23_')
 SINCE, SPAN = 10 ** 9, 6 * 10 ** 8
-LIMIT = 300
+LIMIT, PATIENCE = 300, 10
 SHARED = ('archives', 'csharp_guidelines', 'dotnet', 'lavapipe', 'llvm', 'slangc', 'wasmtime', 'zig')
 COUNTED = re.compile(r'^faults: [1-9][0-9]*$', re.M)
 
@@ -117,10 +118,11 @@ class Tools:
                 'PYTHONPYCACHEPREFIX': str(self.store / 'python'), 'PYTHONUTF8': '1', 'PYTHONUNBUFFERED': '',
                 'MC23T_LOCKS': str(self.store), 'MC23T_MACHINE': str(self.store)}
 
-    def start(self, root, *words, hook=(), errors=subprocess.STDOUT, place=None, more=None, given=subprocess.DEVNULL):
+    def start(self, root, *words, hook=(), errors=subprocess.STDOUT, place=None, more=None, given=subprocess.DEVNULL,
+              kind=subprocess.Popen):
         argv = [sys.executable, *hook, str(self.home / CODE / 'commands.py'), *words]
-        running = subprocess.Popen(argv, cwd=place or root, env={**self.env(root), **(more or {})}, stdin=given,
-                                   stdout=subprocess.PIPE, stderr=errors)
+        running = kind(argv, cwd=place or root, env={**self.env(root), **(more or {})}, stdin=given,
+                       stdout=subprocess.PIPE, stderr=errors)
         running.since = time.time(), root
         return running
 
@@ -128,11 +130,20 @@ class Tools:
         try:
             said = running.communicate(timeout=most)[0]
         except subprocess.TimeoutExpired:
-            running.kill()
-            said = b'it did not end, so the rule stopped it'
+            return self.over(running)
         said = said.decode('utf-8', 'replace').replace('\r\n', '\n')
         self.tell(running, said)
         return Said(running.returncode, said)
+
+    def over(self, running):
+        running.terminate()
+        try:
+            running.wait(PATIENCE)
+        except subprocess.TimeoutExpired:
+            running.kill()
+        said = 'it did not end, so the rule stopped it'
+        self.tell(running, said)
+        return Said(None, said)
 
     def tell(self, running, said):
         start, root = getattr(running, 'since', (None, 'no known folder'))

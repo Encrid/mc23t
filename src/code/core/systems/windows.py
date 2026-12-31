@@ -18,6 +18,13 @@ new_group     The job of a program can hold it and its children on 1 processor.
               No child can leave it.
 cores         The processors of each core. A row of another kind tells about a
               cache or a package.
+end_group     Windows ends the programs of a job after its answer, and the job
+              does not name them any more. So this holds each one before, and
+              waits for its end. Before that, the job gets a limit of 0
+              programs, and Windows refuses each new one. Else one that starts
+              after the look has nobody who waits for it. Windows can refuse,
+              so the answer has the names that stay, and the error.
+resume        A program that does not start would wait for its time limit.
 hold_children Puts the tool itself into a job. If a person kills the tool,
               Windows ends all that it started.
 
@@ -43,17 +50,20 @@ import _winapi
 import contextlib
 import ctypes
 import errno
+import itertools
 import msvcrt
 import os
 import stat
 import subprocess
+import time
 import winreg
 from ctypes import wintypes
 
 from core.report import die
 
-KILL_ON_CLOSE, ONE_SET, EXTENDED_LIMITS, SUSPENDED = 0x2000, 0x10, 9, 0x4
+KILL_ON_CLOSE, ONE_SET, AT_MOST, EXTENDED_LIMITS, SUSPENDED = 0x2000, 0x10, 0x8, 9, 0x4
 PROGRAMS, MOST, ASKS, LONGEST = 3, 1024, 0x1000, 32768
+WAITS, ENDED, NOBODY = 0x100000, 0, 87
 FLAGS_AT, FILLED, A_CORE = 0xBC, 0x20, 0
 BUSY = (errno.EACCES, errno.EDEADLOCK)
 MACHINE = r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
@@ -132,6 +142,7 @@ def _job_calls():
     k.OpenProcess.argtypes, k.OpenProcess.restype = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32], handle
     k.QueryFullProcessImageNameW.argtypes = [handle, ctypes.c_uint32, ctypes.c_wchar_p, handle]
     k.TerminateJobObject.argtypes = [handle, ctypes.c_uint]
+    k.WaitForSingleObject.argtypes, k.WaitForSingleObject.restype = [handle, ctypes.c_uint32], ctypes.c_uint32
     k.CloseHandle.argtypes = [handle]
     k.GetProcessAffinityMask.argtypes = [handle, handle, handle]
     k.GetLogicalProcessorInformation.argtypes = [handle, handle]
@@ -142,12 +153,16 @@ def start_options():
     return {'creationflags': SUSPENDED}
 
 
+def _limit_job(k, job, limits):
+    return k.SetInformationJobObject(job, EXTENDED_LIMITS, ctypes.byref(limits), ctypes.sizeof(limits))
+
+
 def new_group(processor=None):
     k, limits = _job_calls(), Limits(flags=KILL_ON_CLOSE)
     if processor is not None:
         limits.flags, limits.affinity = KILL_ON_CLOSE | ONE_SET, 1 << processor
     job = k.CreateJobObjectW(None, None)
-    if not (job and k.SetInformationJobObject(job, EXTENDED_LIMITS, ctypes.byref(limits), ctypes.sizeof(limits))):
+    if not (job and _limit_job(k, job, limits)):
         die('Windows makes no job for a program: error %d' % ctypes.get_last_error())
     return job
 
@@ -204,6 +219,7 @@ def join_group(job, handle):
 
 def _flag_calls():
     n = ctypes.WinDLL('ntdll')
+    n.NtResumeProcess.argtypes, n.NtResumeProcess.restype = [ctypes.c_void_p], ctypes.c_uint32
     n.RtlGetNtGlobalFlags.restype, n.RtlGetCurrentPeb.restype = ctypes.c_uint32, ctypes.c_void_p
     return n
 
@@ -238,12 +254,39 @@ def memory_environment(environment):
 
 
 def resume(handle):
-    ctypes.WinDLL('ntdll').NtResumeProcess(ctypes.c_void_p(handle))
+    status = _flag_calls().NtResumeProcess(handle)
+    if status:
+        die('Windows does not start a program: NtResumeProcess gives 0x%08x' % status)
 
 
-def end_group(job, pid):
-    if job:
-        _job_calls().TerminateJobObject(job, 1)
+def _held_programs(k, job):
+    found, held, error = Members(), {}, ''
+    if not _limit_job(k, job, Limits(flags=KILL_ON_CLOSE | AT_MOST, active=0)):
+        error = 'SetInformationJobObject: error %d' % ctypes.get_last_error()
+    if not k.QueryInformationJobObject(job, PROGRAMS, ctypes.byref(found), ctypes.sizeof(found), None):
+        error = 'QueryInformationJobObject: error %d' % ctypes.get_last_error()
+    for pid in itertools.islice(found.pids, found.given):
+        name, handle = _program_name(k, pid), k.OpenProcess(WAITS, 0, pid)
+        if handle:
+            held[handle] = name or 'the program %d' % pid
+        elif ctypes.get_last_error() != NOBODY:
+            error = 'OpenProcess: error %d' % ctypes.get_last_error()
+    return held, error
+
+
+def end_group(job, pid, seconds):
+    if not job:
+        return [], ''
+    k, end = _job_calls(), time.monotonic() + seconds
+    held, error = _held_programs(k, job)
+    if not k.TerminateJobObject(job, 1):
+        error = 'TerminateJobObject: error %d' % ctypes.get_last_error()
+    left = []
+    for handle, name in held.items():
+        most = 0 if error else max(0, int(1000 * (end - time.monotonic())))
+        left += [name] if k.WaitForSingleObject(handle, most) != ENDED else []
+        k.CloseHandle(handle)
+    return sorted(left), error
 
 
 def close_group(job):
@@ -251,7 +294,7 @@ def close_group(job):
         _job_calls().CloseHandle(job)
 
 
-def hold_children():
+def hold_children(seconds):
     job = new_group()
     join_group(job, _job_calls().GetCurrentProcess())
     return job

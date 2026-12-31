@@ -29,7 +29,10 @@ KINDS    A program holds the output of the case, or lets it go, or also leaves
          it always has 2. The ends with a short limit start only 3 programs.
 DEEP     The ends whose programs start more programs.
 over     At its end the rule writes a file for all programs, so those of a fault
-         end too. Else the case of this rule would leave programs.
+         end too. Else the case of this rule would leave programs. The file is
+         outside of the folder of the seed, since the next seed removes that
+         one. A program that starts late still finds the file. Then the rule
+         waits until none of them writes.
 SOON     The most seconds from the start of the case to the end of the tool.
 ALONE    Each program ends itself after so many seconds, also if the rule fails.
 """
@@ -66,15 +69,15 @@ FAULTS = {
     'the time limit ends no program': ('testing/test_process.py', 'return proc.kill()', 'return None', LATE),
     'a stop of the tool leaves the programs': (
         'core/systems/windows.py', 'Limits(flags=KILL_ON_CLOSE)', 'Limits(flags=0)', LEFT) if WINDOWS else (
-        'core/systems/posix.py', 'sys.exit(128 + number)', 'os._exit(128 + number)', LEFT)}
+        'core/systems/posix.py', '        signal.signal(number, stopped)', '        pass', LEFT)}
 BEAT = '''import subprocess, sys, time
 from pathlib import Path
 place, kind, depth = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
-overs = [one.with_suffix('.over') for one in (place.parent, place.parent.parent)]
+overs = [place.parent.with_suffix('.over'), Path(sys.argv[4])]
 left = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
 own = {'creationflags': 0x208} if sys.platform == 'win32' else {'start_new_session': True}
 if depth:
-    subprocess.Popen([sys.executable, __file__, str(place) + 'x', kind, str(depth - 1)],
+    subprocess.Popen([sys.executable, __file__, str(place) + 'x', kind, str(depth - 1), sys.argv[4]],
                      **({} if kind == 'held' else left), **(own if kind == 'alone' else {}))
 end = time.monotonic() + %d
 while time.monotonic() < end:
@@ -87,20 +90,20 @@ while time.monotonic() < end:
 ''' % ALONE
 START = '''import os, subprocess, sys, time
 from pathlib import Path
-folder, end, *rows = sys.argv[1:]
+folder, end, over, *rows = sys.argv[1:]
 folder = Path(folder) / str(os.getpid())
 folder.mkdir()
 for number, row in enumerate(rows):
     kind, depth = row.split(':')
     beat = str(Path(__file__).with_name('beat.py'))
-    subprocess.Popen([sys.executable, beat, '%%s/%%d' %% (folder, number), kind, depth])
+    subprocess.Popen([sys.executable, beat, '%%s/%%d' %% (folder, number), kind, depth, over])
 want = sum(1 + int(row.split(':')[1]) for row in rows)
 while len(list(folder.iterdir())) < want:
     time.sleep(0.02)
 print('ready', flush=True)
 late = time.monotonic() + %d
 while end in ('hang', 'stop', 'helper') and time.monotonic() < late:
-    if folder.parent.with_suffix('.over').exists():
+    if Path(over).exists():
         break
     time.sleep(0.05)
 if end == 'soon':
@@ -109,8 +112,8 @@ sys.exit(3 if end == 'fail' else 0)
 ''' % ALONE
 
 
-def project_of(draw, end, folder, rows):
-    run = ['{python}', 'tests/data/start.py', folder.as_posix(), end, *rows]
+def project_of(draw, end, folder, over, rows):
+    run = ['{python}', 'tests/data/start.py', folder.as_posix(), end, over.as_posix(), *rows]
     case = {'name': draw.word(), 'process': 'status', 'kind': 'whole', 'catches': 'a program that goes on',
             'claims': {'status': 0},
             'false': {'run': ['{python}', '-c', 'raise SystemExit(5)'], 'breaks': 'status'}}
@@ -144,12 +147,21 @@ def ended(draw, world, at):
     rows = ['%s:%d' % (kind, deep.get(kind, 0)) for kind in kinds]
     folder = world.place / ('beats%d' % at)
     folder.mkdir(parents=True)
-    root = world.folder('project%d' % at, project_of(draw, end, folder, rows))
+    over = world.place.parent / ('over_%d_%d' % (at, time.time_ns()))
+    root = world.folder('project%d' % at, project_of(draw, end, folder, over, rows))
     count = sum(1 + int(row[-1]) for row in rows)
     try:
         return end, judged(world, root, folder, end, count, rows)
     finally:
-        folder.with_suffix('.over').write_text('', encoding='utf-8')
+        over.write_text('', encoding='utf-8')
+        silent(folder)
+
+
+def silent(folder):
+    before, end = None, time.monotonic() + SOON
+    while before != sizes(folder) and time.monotonic() < end:
+        before = sizes(folder)
+        time.sleep(0.5)
 
 
 def judged(world, root, folder, end, count, rows):

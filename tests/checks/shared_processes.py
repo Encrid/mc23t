@@ -13,6 +13,12 @@ READER   In a copy of the tools, 1 drawn check starts a program that reads its
          the program would take them, or wait for ever.
 DEAD     A process that ended gets a request. The rule asks the class of the
          tools, since no command can force that moment.
+BEATER   In a copy of the tools, MANY drawn checks each start a program that
+         writes again and again. The rule stops the whole run then. No program
+         writes after that. Each program is 2 commands below the stopped one:
+         check starts check_server, and that command has a group of its own.
+         The rule holds all of them in 1 group more, and ends that one last. So
+         a planted fault leaves no program after the rule.
 LINKED   Each seed has a fault for the check that the planted fault changes.
 STATE    What a run says about its trees and its time can differ.
 """
@@ -20,16 +26,20 @@ import json
 import re
 import subprocess
 import sys
+import time
 
 from building.same_as_new import started_made
 from checks.all_shown import PLANTS, documents
+from core.process_groups import Program
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import draw_project
+from projects.tools import LIMIT
 
 SAME, READ = 'a check says the same before and after each other one', 'a program of a check has an empty input'
 LOST = 'a check on a process that ended is red'
-CLAIMS = SAME, READ, LOST
+STOPPED = 'a check that a person stops leaves no program'
+CLAIMS = SAME, READ, LOST, STOPPED
 FAULTS = {
     'a check keeps its faults for its next run': (
         'checks/documents/document_links.py', '    found = []\n    for m in CITED',
@@ -38,13 +48,36 @@ FAULTS = {
         'checks/check_server.py', '        os.dup2(empty.fileno(), sys.stdin.fileno())\n', '        pass\n', READ),
     'a request that nobody takes stops the run': (
         'checks/check.py', '        with contextlib.suppress(OSError):\n            server.stdin.write',
-        '        with contextlib.suppress(KeyError):\n            server.stdin.write', LOST)}
+        '        with contextlib.suppress(KeyError):\n            server.stdin.write', LOST),
+    'a stop of a command ends only its own process': (
+        'commands.py', '    own_group()\n', '', STOPPED)}
+FAULTS |= {} if sys.platform == 'win32' else {
+    'a stop of the command does not name what it started': (
+        'core/systems/posix.py', "    os.environ[group] = '1'\n", '', STOPPED),
+    'a program counts only for the last group that it is in': (
+        'core/systems/posix.py', ".read_bytes().split(b'\\0')",
+        ".read_bytes().replace(b'\\0C23_GROUP_', b'\\0\\0C23_GROUP_').split(b'\\0\\0')[-1].split(b'\\0')", STOPPED)}
 ENDED = re.compile(r'(.*?)\0ended (\d+)\n', re.S)
 READER = '''
 
 def main():
     import subprocess
     subprocess.run([sys.executable, '-c', 'import sys; print("%s", len(sys.stdin.read()))'])
+'''
+BEATER = '''
+
+def main():
+    import subprocess
+    subprocess.run([sys.executable, '-c', %r, %r])
+'''
+BEATS = '''import sys
+import time
+
+end = time.monotonic() + 30
+while time.monotonic() < end:
+    with open(sys.argv[1], 'a', encoding='ascii') as file:
+        file.write('.')
+    time.sleep(0.05)
 '''
 DEAD = '''import sys
 
@@ -61,11 +94,15 @@ print(*servers.asked('license'), servers.asked('license')[0], servers.end())
 '''
 STATE = re.compile(r'\b[\d.]+ s\b|^(?:the trees: |waits for another run in ).*\n', re.M)
 MOST, PATIENCE, LINKED = 3, 60, 'docs/links.md'
+SOON, MOMENT, MANY = 10, 2, 8
 
 
 def answers(world, root, order):
     run = world.tools.start(root, 'check_server', given=subprocess.PIPE)
-    said = run.communicate(''.join(json.dumps([name]) + '\n' for name in order).encode(), PATIENCE)[0]
+    try:
+        said = run.communicate(''.join(json.dumps([name]) + '\n' for name in order).encode(), LIMIT)[0]
+    except subprocess.TimeoutExpired:
+        said = world.tools.over(run).text.encode()
     found = ENDED.findall(said.decode('utf-8', 'replace').replace('\r\n', '\n'))
     return ['%s%s' % (STATE.sub('', text), status) for text, status in found]
 
@@ -83,10 +120,42 @@ def same(draw, world, root, names):
     return sorted(texts.items())
 
 
+def with_checks(world, folder, names, text):
+    tools = world.tools.copied(world.place / folder)
+    for name in names:
+        path = next((tools.home / 'src' / 'code' / 'checks').glob('*/%s.py' % name))
+        path.write_text('import sys\n' + text, encoding='utf-8', newline='\n')
+    return tools
+
+
+def size_of(beats):
+    return beats.stat().st_size if beats.is_file() else 0
+
+
+def stopped(draw, world, root, names):
+    beats, few = world.place / 'beats.txt', draw.order(names)[:MANY]
+    tools = with_checks(world, 'beaten', few, BEATER % (BEATS, beats.as_posix()))
+    words, end = [word for name in few for word in ('--only', name)], time.monotonic() + PATIENCE
+    run = tools.start(root, 'check', *words, kind=Program)
+    while not size_of(beats) and run.poll() is None and time.monotonic() < end:
+        time.sleep(0.05)
+    claim(size_of(beats), '%s: %s started no program' % (STOPPED, few))
+    run.terminate()
+    end = time.monotonic() + SOON
+    while run.poll() is None and time.monotonic() < end:
+        time.sleep(0.05)
+    before, status = size_of(beats), run.poll()
+    time.sleep(MOMENT)
+    after = size_of(beats)
+    run.kill()
+    said = tools.end(run)
+    claim(status is not None and after == before, '%s: a program of %s still writes: %s' % (
+        STOPPED, few, said.text[-900:]))
+
+
 def read(draw, world, root, names):
-    tools, name, word = world.tools.copied(world.place / 'tools'), draw.pick(names), draw.word()
-    path = next((tools.home / 'src' / 'code' / 'checks').glob('*/%s.py' % name))
-    path.write_text('import sys\n' + READER % word, encoding='utf-8', newline='\n')
+    name, word = draw.pick(names), draw.word()
+    tools = with_checks(world, 'tools', [name], READER % word)
     said = tools.end(tools.start(root, 'check'), PATIENCE)
     claim('%s 0\n' % word in said.text, '%s: %s: %s' % (READ, name, said.text[-2000:]))
     return name
@@ -112,4 +181,6 @@ def holds(draw, world):
         found.append(read(draw, world, root, names))
     if world.aimed in ('', LOST):
         dead(world, root)
+    if world.aimed in ('', STOPPED):
+        stopped(draw.inner('stopped'), world, root, names)
     return repr(found)

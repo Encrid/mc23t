@@ -20,16 +20,27 @@ new_group     The name of a variable that only the programs of the group have.
               child with an empty environment and its own session is not.
 group_programs
               A program that ended counts no more, also if nobody asked for
-              its status.
+              its status. If only its first thread ended, it still runs.
 end_group     A program can start another one before it ends, so this looks
-              again.
+              again until none is left. It gives the names of those that are
+              left at its end, and the error if Linux refuses. It ends the
+              whole group of each one that it finds, so none can start another
+              one in that moment.
+missed        The programs that a look cannot judge. One that ended before its
+              row was read can have started another one. One that starts has no
+              environment for a moment, or Linux refuses it. So a second look
+              must find the same ones before none is left. One that ends has
+              none either, and still holds its files, so it counts as left.
 cores         The processors of each core. Each processor names the ones that
               share its core.
 path_letters  A path with other letters is another path.
 let_delete    Linux lists and empties no folder without its rights.
 plain_archive No target of Linux has an archive in zstd.
-hold_children A signal that ends the tool also ends what it started. Linux
-              cannot do this for SIGKILL.
+hold_children A signal that ends the tool first ends what it started. The
+              programs have the name of a group in their environment. The tool
+              then ends at once. An exception would wait for its threads, and
+              each of them could start 1 more program. Linux cannot do this
+              for SIGKILL.
 """
 import contextlib
 import errno
@@ -45,7 +56,8 @@ from pathlib import Path
 
 from core.report import die
 
-PATTERN, FILL, TRIES = 'glibc.malloc.perturb=165:glibc.malloc.tcache_count=0', '5a' * 40, 100
+FLAGS, ENDING, THREADS, NOTHING, ENDS = 6, 4, 17, 'nothing', 'ends'
+PATTERN, FILL, NOBODY = 'glibc.malloc.perturb=165:glibc.malloc.tcache_count=0', '5a' * 40, -1
 FIRST = ('import ctypes as c; u = c.CDLL(None); u.malloc.restype = c.c_void_p; '
          'blocks = lambda: [u.malloc(c.c_size_t(40)) for _ in range(5)]; old = blocks(); '
          'said = {c.string_at(one, 40).hex() for one in old}; '
@@ -96,20 +108,32 @@ def group_environment(group, environment):
     return {**(os.environ if environment is None else environment), group: '1'}
 
 
-def _members(group, pid):
+def _environment(place):
+    try:
+        return list(filter(None, (place / 'environ').read_bytes().split(b'\0')))
+    except PermissionError:
+        return []
+
+
+def _members(group, pid, missed):
     for place in Path('/proc').glob('[0-9]*'):
         try:
-            said = (place / 'stat').read_text(encoding='utf-8', errors='replace')
-            state, _, leader = said.rpartition(')')[2].split()[:3]
-            if state not in 'ZX' and (int(leader) == pid or (group + '=1').encode() in (
-                    place / 'environ').read_bytes().split(b'\0')):
-                yield int(place.name), (place / 'comm').read_text(encoding='utf-8', errors='replace').strip()
-        except OSError:
-            continue
+            said = (place / 'stat').read_text(encoding='utf-8', errors='replace').rpartition(')')[2].split()
+            state, leader = said[0], int(said[2])
+            if state in 'ZX' and int(said[THREADS]) < 2:
+                missed.add((place.name, NOTHING))
+                continue
+            given = [] if leader == pid else _environment(place)
+            if leader == pid or (group + '=1').encode() in given:
+                yield int(place.name), leader, (place / 'comm').read_text(encoding='utf-8', errors='replace').strip()
+            elif not given:
+                missed.add((place.name, ENDS if state != 'Z' and int(said[FLAGS]) & ENDING else NOTHING))
+        except (FileNotFoundError, ProcessLookupError):
+            missed.add((place.name, ENDS))
 
 
 def group_programs(group, pid):
-    return sorted(name for _, name in _members(group, pid))
+    return sorted(name for _, _, name in _members(group, pid, set()))
 
 
 def processors():
@@ -157,26 +181,51 @@ def resume(handle):
     pass
 
 
-def end_group(group, pid):
-    for _ in range(TRIES if pid else 0):
-        with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(pid, signal.SIGKILL)
-        found = list(_members(group, pid))
-        for one, _ in found:
-            with contextlib.suppress(ProcessLookupError, PermissionError):
-                os.kill(one, signal.SIGKILL)
-        if not found:
-            return
-        time.sleep(0.01)
+def _end_program(one, leader):
+    try:
+        if leader > 1 and leader != os.getpgrp():
+            os.killpg(leader, signal.SIGKILL)
+        else:
+            os.kill(one, signal.SIGKILL)
+    except ProcessLookupError:
+        return ''
+    except PermissionError as refused:
+        return str(refused)
+    return ''
+
+
+def end_group(group, pid, seconds):
+    end, error, before = time.monotonic() + seconds, '', set()
+    while pid:
+        names, missed = [], set()
+        for one, leader, name in _members(group, pid, missed):
+            names.append(name)
+            error = _end_program(one, leader) or error
+        if not names and missed <= before:
+            break
+        if error or time.monotonic() > end:
+            return sorted(names), error or ('' if names else 'no look at the programs of Linux was whole')
+        before = {row for row in missed if row[1] == NOTHING}
+        time.sleep(0.002)
+    return [], ''
 
 
 def close_group(group):
     pass
 
 
-def hold_children():
+def hold_children(seconds):
+    group = new_group()
+    os.environ[group] = '1'
+
+    def stopped(number, _):
+        try:
+            for one in filter(None, end_group(group, NOBODY, seconds)):
+                os.write(2, ('programs that must end still run: %s\n' % (one,)).encode('ascii', 'replace'))
+        finally:
+            os._exit(128 + number)
     for number in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(number, lambda number, _: sys.exit(128 + number))
+        signal.signal(number, stopped)
 
 
 def link_folder(source, place):

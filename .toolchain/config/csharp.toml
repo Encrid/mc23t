@@ -2,11 +2,5 @@
 name = "csharp_program"
 kind = "program"
 test = true
-sources = ["src/code/syntax/csharp/*/*.cs"]
-link = ["{csc}/Microsoft.CodeAnalysis.dll", "{csc}/Microsoft.CodeAnalysis.CSharp.dll"]
-
-[[artifact]]
-name = "csharp_runtime"
-kind = "program"
-sources = ["src/code/syntax/csharp/*/*.cs", "src/code/*/runtime/csharp/*.cs"]
+sources = ["src/code/syntax/csharp/*/*.cs", "src/code/instrumenting/runtime/csharp/Probe.cs", "src/code/instrumenting/runtime/csharp/ChainExtensions.cs"]
 link = ["{csc}/Microsoft.CodeAnalysis.dll", "{csc}/Microsoft.CodeAnalysis.CSharp.dll"]

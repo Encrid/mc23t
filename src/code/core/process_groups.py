@@ -12,17 +12,25 @@ Group     The end of the first program ends the rest of the group too. `left`
 SOON      The seconds that the rest has to end by itself, since a child can end
           after its parent on a full machine. A kill ends the wait too, and
           `left` then has the names of the last look.
-own_group Puts the tool itself into a group, so its end ends what it started.
-end_all   Ends each group that runs, and each later one at its start.
+LAST      The seconds that Windows or Linux has to end the programs after a
+          kill. After that, or if the system refuses, the run stops. Else a
+          program could hold a file or a processor of the next case.
+own_group Puts the tool itself into a group, so its end ends what it started. A
+          command can start another command. The group of the outer one then
+          holds the inner one, and all that the inner one starts.
+end_all   Ends each group that runs, and each later one at its start. It ends
+          all of them, and then gives the text of each that stays.
 """
 import subprocess
 import threading
 import time
 
 from core.machine import SYSTEM
+from core.report import die
 
 RUNNING, GUARD, OVER, OWN = set(), threading.Lock(), threading.Event(), []
 SOON = 10
+LAST = 30
 
 
 class Group:
@@ -40,7 +48,10 @@ class Group:
     def kill(self):
         with self.guard:
             self.stopped = True
-            SYSTEM.end_group(self.system, self.pid)
+            names, error = SYSTEM.end_group(self.system, self.pid, LAST)
+        if names or error:
+            die('programs that must end still run: %s: %s' % (
+                ', '.join(names) or 'the system does not say which', error or '%d seconds were not enough' % LAST))
 
     def rest(self):
         end, names = time.monotonic() + SOON, []
@@ -53,13 +64,15 @@ class Group:
         return names
 
     def close(self):
-        self.left += self.rest()
-        self.kill()
-        with self.guard:
-            SYSTEM.close_group(self.system)
-            self.system, self.pid = None, 0
-        with GUARD:
-            RUNNING.discard(self)
+        try:
+            self.left += self.rest()
+            self.kill()
+        finally:
+            with self.guard:
+                SYSTEM.close_group(self.system)
+                self.system, self.pid = None, 0
+            with GUARD:
+                RUNNING.discard(self)
 
 
 class Program(subprocess.Popen):
@@ -95,11 +108,15 @@ class Program(subprocess.Popen):
 def end_all():
     OVER.set()
     with GUARD:
-        groups = list(RUNNING)
+        groups, stayed = list(RUNNING), []
     for group in groups:
-        group.kill()
+        try:
+            group.kill()
+        except SystemExit as error:
+            stayed.append(str(error))
+    return stayed
 
 
 def own_group():
     if not OWN:
-        OWN.append(SYSTEM.hold_children())
+        OWN.append(SYSTEM.hold_children(LAST))

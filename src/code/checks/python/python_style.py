@@ -28,7 +28,8 @@ lone_of          The files of the systems, as windows.py and posix.py, have the
 shadows_of       A variable with the name of a function or an import hides
                  it, also outside of each function.
 calls_of         A file that is opened with no encoding has another text on
-                 another system. So has the output of a program.
+                 another system. So has the output of a program. A program is a
+                 call of subprocess, also under another name of an import.
 is_system_test   An import can stand in an if that asks for the system.
 """
 import ast
@@ -53,6 +54,7 @@ UPPER = re.compile(r'_?[A-Z][A-Z0-9_]*\Z')
 CLASS = re.compile(r'_?[A-Z][A-Za-z0-9]*\Z')
 SPECIAL = re.compile(r'__[a-z]+__\Z')
 TEXT = ('open', 'read_text', 'write_text')
+STARTS = ('run', 'Popen', 'call', 'check_call', 'check_output')
 READS = ((CODE,), ('python',))
 
 
@@ -159,8 +161,19 @@ def shadows_of(tree):
             for name, line in sorted(given) if name in names]
 
 
+def subprocess_names(tree):
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names |= {(alias.asname or alias.name, start) for alias in node.names if alias.name == 'subprocess'
+                      for start in STARTS}
+        if isinstance(node, ast.ImportFrom) and node.module == 'subprocess' and not node.level:
+            names |= {(None, alias.asname or alias.name) for alias in node.names if alias.name in STARTS}
+    return names
+
+
 def calls_of(tree):
-    found = []
+    found, starts = [], subprocess_names(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.ExceptHandler) and node.type is None:
             found.append((node.lineno, 'P7', 'an except that names no error'))
@@ -177,7 +190,8 @@ def calls_of(tree):
         binary = bool(texts) and all('b' in str(one) for one in texts)
         if name in TEXT and builtin and 'encoding' not in words and not binary:
             found.append((node.lineno, 'P7', "a call of %s that states no encoding" % name))
-        if {'text', 'universal_newlines'} & set(words) and 'encoding' not in words:
+        owner = getattr(getattr(node.func, 'value', None), 'id', None)
+        if (owner, name) in starts and {'text', 'universal_newlines'} & set(words) and 'encoding' not in words:
             found.append((node.lineno, 'P7', 'a program whose text has no stated encoding'))
     return found
 

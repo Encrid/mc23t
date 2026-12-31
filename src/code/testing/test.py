@@ -27,7 +27,6 @@ from core.arguments import arguments
 from core.locks import folder_held
 from core.machine import SYSTEM
 from core.own_writes import cleared, data_written
-from core.process_groups import own_group
 from core.report import Phases, die
 from core.settings import config_of, project_name
 from instrumenting import branch_places, changed_copies, copied_trees, resource_leaks, unreached
@@ -213,7 +212,6 @@ def options():
 
 
 def main():
-    own_group()
     args = options()
     given(args)
     SYSTEM.prove_memory()

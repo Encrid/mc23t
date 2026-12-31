@@ -6,7 +6,7 @@ calls. given_files checks that a project calls them.
 
 target_faults The own tests run on each target that a project can name. A row
               of the matrix repeats what the settings of the tools state, so
-              each value must be the same.
+              each value must be the same. The keys can stand in each order.
 hashed_faults A key with a path of no file never changes, so CI keeps an old
               cache.
 moving_faults
@@ -40,9 +40,9 @@ from core.settings import tools_table
 WORKFLOW = re.compile(r'\.github/workflows/[^/]+\.yml')
 READ = re.compile(r'\.github/(?:[^/]+/)*[^/]+\.ya?ml')
 TOOLCHAIN = '.github/workflows/toolchain.yml'
-ROW = re.compile(r'- target: (\S+)\n +runner: (\S+)\n +architecture: (\S+)\n(?: +llvm: (\S+)\n)?')
-STATED = 'runner', 'architecture', 'digest of LLVM'
-TARGET = re.compile(r'^\s*- target: (\S+)\s*$', re.M)
+ROW = re.compile(r'^( *)- target: (\S+)[ \t]*\n((?:\1 .*\n|[ \t]*\n)*)', re.M)
+VALUE = re.compile(r'^ +(\w+): *(.*?) *$', re.M)
+STATED = {'runner': 'runner', 'architecture': 'architecture', 'llvm': 'digest of LLVM'}
 KEY = re.compile(r'^(?P<before> *(?:- +)*)(?P<quote>["\']?)(?P<key>[\w.-]+)(?P=quote) *:(?: +(?P<value>.*))?$')
 KEYS = {
     'file': 'name run-name on permissions env defaults concurrency jobs'.split(),
@@ -59,18 +59,20 @@ HASHED = re.compile(r'hashFiles\(([^)]*)\)')
 
 
 def target_faults(path, text):
-    named, every = TARGET.findall(text), tools_table()['targets']
+    every, rows = tools_table()['targets'], [(row[1], dict(VALUE.findall(row[2]))) for row in ROW.findall(text)]
+    named = {target for target, _ in rows}
     return ['%s: the matrix does not test %s' % (path, target) for target in every if target not in named] + [
-        '%s: %s is not a target of the tools' % (path, target) for target in named if target not in every] + [
-        '%s: %s has the %s %s, and the tools state %s' % (path, target, key, value, wanted)
-        for target, *values in ROW.findall(text) if target in every
-        for key, value, wanted in zip(STATED, values, machine_of(target)) if value != wanted]
+        '%s: %s is not a target of the tools' % (path, target) for target in sorted(named) if target not in every] + [
+        '%s: %s has the %s %s, and the tools state %s' % (path, target, STATED[key], values.get(key, ''), wanted)
+        for target, values in rows if target in every
+        for key, wanted in machine_of(target).items() if values.get(key, '') != wanted]
 
 
 def machine_of(target):
     row = tools_table()['targets'][target]
     pack = tools_table()['pins']['llvm']['archives'][target]
-    return row['runner'], row['architecture'], pack['digest'] if row.get('sanitize') else ''
+    return {'runner': row['runner'], 'architecture': row['architecture'],
+            'llvm': pack['digest'] if row.get('sanitize') else ''}
 
 
 def hashed_faults(root, path, text):

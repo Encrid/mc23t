@@ -22,7 +22,7 @@ from core.process_groups import Group, Program
 from core.report import die
 from core.systems.windows import SUSPENDED
 
-EVENTS, TRIES = {'interrupt': 0, 'termination': 1}, 40
+EVENTS, TRIES, REFUSED = {'interrupt': 0, 'termination': 1}, 40, 0xFFFFFFFF
 EVENT = ("import ctypes, sys; k = ctypes.WinDLL('kernel32', use_last_error=True); pid, event = map(int, sys.argv[1:]); "
          "sys.exit(0 if k.AttachConsole(pid) and k.SetConsoleCtrlHandler(None, True) "
          "and k.GenerateConsoleCtrlEvent(event, pid * event) else ctypes.get_last_error() or 1)")
@@ -73,7 +73,8 @@ def _kernel(coord):
     k.CreateProcessW.argtypes = [w.LPCWSTR, w.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, w.BOOL, w.DWORD,
                                  ctypes.c_void_p, w.LPCWSTR, ctypes.c_void_p, ctypes.c_void_p]
     k.CloseHandle.argtypes = [w.HANDLE]
-    k.ResumeThread.argtypes = [w.HANDLE]
+    k.ResumeThread.argtypes, k.ResumeThread.restype = [w.HANDLE], w.DWORD
+    k.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
     k.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
     k.WaitForSingleObject.restype = w.DWORD
     k.GetExitCodeProcess.argtypes = [w.HANDLE, ctypes.POINTER(w.DWORD)]
@@ -113,8 +114,13 @@ class Console:
                                     flags, _environment_block(given['env']),
                                     str(given['cwd']), ctypes.byref(start), ctypes.byref(info)), 'CreateProcessW')
         self.group = Group(given['processor'])
-        self.group.take(info.pid, info.process)
-        k.ResumeThread(info.thread)
+        try:
+            self.group.take(info.pid, info.process)
+            self.check(k.ResumeThread(info.thread) != REFUSED, 'ResumeThread')
+        except BaseException:
+            self.check(k.TerminateProcess(info.process, 1), 'TerminateProcess')
+            self.group.close()
+            raise
         for handle in (tty_read, screen_write, in_read, out_write, info.thread):
             k.CloseHandle(handle)
         self.pid, self.process = info.pid, info.process

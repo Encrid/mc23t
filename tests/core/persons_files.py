@@ -122,7 +122,8 @@ sys.argv = sys.argv[1:]
 sys.path.insert(0, os.path.dirname(sys.argv[0]))
 runpy.run_path(sys.argv[0], run_name='__main__')
 """
-RACER = """import os
+RACER = """import itertools
+import os
 import sys
 import threading
 
@@ -143,6 +144,10 @@ other.start()
 answers = [is_own(os.path.join(PLACE, 'one')) for _ in range(300)]
 ended.set()
 other.join()
+right, turns = os.path.realpath, itertools.count()
+FORMS = (lambda path: '\\\\\\\\?\\\\' + right(path), lambda path: 'C:\\\\$Extend\\\\$Deleted\\\\7', right)
+os.path.realpath = lambda path, **_: FORMS[next(turns) % 3](path)
+answers += [is_own(os.path.join(PLACE, 'one')) for _ in range(30)] if sys.platform == 'win32' else []
 print('%d of %d' % (sum(answers), len(answers)))
 """
 WRITES = ('shutil.rmtree(one)', 'os.replace(one, two)', 'one.unlink()', "one.write_text('a', encoding='utf-8')",
@@ -343,7 +348,8 @@ def raced(draw, world):
     racer = world.place / 'racer.py'
     racer.write_text(RACER, encoding='utf-8', newline='\n')
     said = world.run(root, 'clean', hook=(str(racer), str(root / 'build')))
-    claim(said.text.split() == ['300', 'of', '300'], '%s: ours are %s' % (RACED, said.text[-1500:]))
+    claim(said.text.split() in (['300', 'of', '300'], ['330', 'of', '330']), '%s: ours are %s' % (
+        RACED, said.text[-1500:]))
 
 
 def cleaned(draw, world, name, claimed, hook=()):

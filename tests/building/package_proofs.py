@@ -21,7 +21,8 @@ claimed  A command states its end, its lines and its files, as a case does.
 programs_of
          2 programs, and commands for both or for 1. For a target that does not
          run here, `pack` names the machine that starts them.
-lacking  A project with no proof, or with a header and no program that uses it.
+lacking  A project with no proof, or with a header and no program that uses it. If
+         all outputs are for the tests, the package ships none and needs no proof.
 """
 import platform
 from pathlib import Path
@@ -36,12 +37,13 @@ EMPTY, RED = 'the proof finds only what the package has', 'a package with a red 
 FALSE, LEFT = 'a program of the package does what `run` claims', 'each program of the package has a command'
 AWAY = 'pack says which machine has to start the programs of another target'
 LACKING, HEADER = 'a package with no proof is red', 'a package with a header needs a program that uses it'
+TESTED = 'a project whose outputs are all for the tests needs no proof'
 FORMS = {'text': str, 'text of Windows': lambda path: path.replace('/', '\\'),
          'JSON': lambda path: path.replace('/', '\\\\'), 'an address': lambda path: quote(path, safe='/:'),
          '2 bytes for each letter': lambda path: path.encode('utf-16-le')}
 WINDOWS = platform.system() == 'Windows'
 FORMS |= {'small letters': str.lower} if WINDOWS else {}
-CLAIMS = (*(PATHS % form for form in FORMS), OTHER, EMPTY, RED, LACKING, HEADER, FALSE, LEFT, AWAY)
+CLAIMS = (*(PATHS % form for form in FORMS), OTHER, EMPTY, RED, LACKING, HEADER, TESTED, FALSE, LEFT, AWAY)
 PACK, STORE = 'building/pack.py', "values['build'], store_folder())]"
 FAULTS = {
     'the store is no place of the machine': (PACK, STORE, "values['build'])]", PATHS % 'text'),
@@ -57,7 +59,9 @@ FAULTS = {
         '        put_whole(part, zipped)\n        prove(config, values, zipped)\n', RED),
     'the zip of an earlier run stays': (PACK, '    cleared(zipped)\n', '', RED),
     'a package needs no proof': (
-        PACK, '    if not artifacts(config) and', '    if True or', LACKING),
+        PACK, '    if not shipped and', '    if True or', LACKING),
+    'an output for the tests is one of the package': (
+        PACK, " if not one.get('test')]\n    if not shipped", ']\n    if not shipped', TESTED),
     'only the status of a program counts': (
         PACK, "        wrong = untrue(one['claims'], code, said, mine)\n",
         "        wrong = untrue({'status': one['claims']['status']}, code, said, mine)\n", FALSE),
@@ -77,8 +81,9 @@ MAIN = 'int main(void)\n{\n    return 0;\n}\n'
 TARGETS = 'x86_64-windows-gnu', 'x86_64-linux-gnu'
 
 
-def project_of(name, data, package, more=()):
-    artifacts = {'artifact': [{'name': name + '.bin', 'kind': 'file', 'sources': ['data/%s.bin' % name]}]}
+def project_of(name, data, package, more=(), **keys):
+    row = {'name': name + '.bin', 'kind': 'file', 'sources': ['data/%s.bin' % name], **keys}
+    artifacts = {'artifact': [row]}
     return Project(name, (), (('data/%s.bin' % name, data), ('.toolchain/config/artifacts.toml', toml_text(artifacts)),
                               ('.toolchain/config/package.toml', toml_text(package)), *more))
 
@@ -140,6 +145,9 @@ def lacking(draw, world, name):
             what, said.status, zips(root), said.text[-900:]))
         said = world.run(root, 'check', '--only', 'stated_names')
         claim(name + ' has no proof: ' in said.text, '%s: check: %s' % (what, said.text[-900:]))
+    root = world.folder('lacking', project_of(name, draw.word().encode(), {}, test=True))
+    said = world.run(root, 'check', '--only', 'stated_names')
+    claim(' has no proof: ' not in said.text and name in said.text, '%s: %s' % (TESTED, said.text[-900:]))
 
 
 def claimed(draw, world, name):
@@ -187,6 +195,6 @@ def holds(draw, world):
         claimed(draw.inner('claimed'), world, name)
     if world.aimed in ('', LEFT, AWAY):
         programs_of(draw.inner('programs'), world, name)
-    if world.aimed in ('', LACKING, HEADER):
+    if world.aimed in ('', LACKING, HEADER, TESTED):
         lacking(draw.inner('lacking'), world, name)
     return repr(sorted(files_of(project_of(name, b'', package_of(LISTS)))))

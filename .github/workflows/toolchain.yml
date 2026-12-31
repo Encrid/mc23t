@@ -72,7 +72,8 @@ jobs:
         with:
           path: ${{ env.STORE }}/archives
           key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: llvm
         if: matrix.llvm
         with:
           path: ${{ env.STORE }}/archives/${{ matrix.llvm }}
@@ -80,6 +81,11 @@ jobs:
       - name: LLVM
         if: matrix.llvm
         run: python project.py fetch --toolchain --llvm
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: matrix.llvm && steps.llvm.outputs.cache-hit != 'true'
+        with:
+          path: ${{ env.STORE }}/archives/${{ matrix.llvm }}
+          key: llvm-${{ matrix.llvm }}
       - name: Check
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

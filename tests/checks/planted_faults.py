@@ -49,6 +49,8 @@ ENDS = 'each check of %s ends by itself'
 ROW = 'the row %s of %s gives its faults'
 GOOD = 'good code of %s gives no fault'
 FAULTS = {
+    'each call with a text is a program': (
+        'checks/python/python_style.py', '(owner, name) in starts and ', '', GOOD % 'python'),
     'C: a line that is 1 column too long is no fault': (
         'checks/c/line_layout.py', "> src.limits['columns']:", "> src.limits['columns'] + 1:", FOUND % ('F3', 'c')),
     'C: each fault is shown 1 line too late': (
