@@ -45,6 +45,10 @@ FAULTS = {
     'each header is known': (
         'building/c/file_uses.py', 'if not (includes.header_named(path, name, names) or', 'if not (True or',
         'a test that includes a header that nothing has'),
+    'a header has each form of its letters': (
+        'building/c/file_uses.py', "all(part in entries_of('/'.join([folder.as_posix(), *parts[:at]])) for",
+        "all(part.lower() in entries_of('/'.join([folder.as_posix(), *parts[:at]])) for",
+        'a header with a wrong capital letter'),
     'a file that git does not know yet is not read': (
         'core/file_classes.py', "'-z', '-co', '--exclude", "'-z', '-c', '--exclude", LISTED)}
 ROWS = tomllib.loads(Path(__file__).with_suffix('.toml').read_text(encoding='utf-8'))['row']

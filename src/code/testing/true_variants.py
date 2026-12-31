@@ -19,7 +19,7 @@ import os
 import threading
 from pathlib import Path
 
-from core.files import files, write_whole
+from core.files import files, read_whole, write_whole
 from testing.cases import run_of
 
 FILE = 'passed.json'
@@ -59,7 +59,7 @@ class TrueVariants:
         self.path, self.stamp, self.gate = Path(values['out']) / FILE, stamp_of(values, outputs), threading.Lock()
         self.passed, self.failed, self.runs = set(), {}, {}
         with contextlib.suppress(OSError, ValueError, KeyError, TypeError, AttributeError):
-            held = json.loads(self.path.read_text(encoding='utf-8'))
+            held = json.loads(read_whole(self.path))
             if is_same(held['stamp'], self.stamp, Path(values['out']).as_posix()):
                 self.passed, self.stamp = set(held['passed']), {**held['stamp'], **self.stamp}
 

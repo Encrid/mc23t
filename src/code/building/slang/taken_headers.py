@@ -9,9 +9,10 @@ lines_taken     Each file that a command reads, with the lines that stand in
 import_refusal  slangc joins the files of 1 command to 1 module, so 2 of
                 them would see each other. It keeps an import apart. So 1
                 process reads all headers, each as a module.
-not_alone       slangc stops at the first import that it refuses. Then each
-                header gets its own process, so each fault has a name. Each
-                command counts, since it can set a macro.
+refusals        slangc stops at the first import that it refuses. Then each
+                half of the headers gets its own process, until each fault has
+                the name of 1 header.
+not_alone       Each command counts, since it can set a macro.
 """
 import re
 import subprocess
@@ -43,17 +44,27 @@ def import_refusal(root, folder, words, headers):
     return done.stderr.decode('utf-8', 'replace') if done.returncode else ''
 
 
+def refusals(root, folder, words, headers):
+    said = import_refusal(root, folder, words, headers)
+    if not said or len(headers) == 1:
+        return {headers[0]: said} if said else {}
+    half = len(headers) // 2
+    found = {**refusals(root, folder, words, headers[:half]), **refusals(root, folder, words, headers[half:])}
+    return found or die('slangc refuses the headers %s, but no part of them alone:\n%s' % (' '.join(headers), said))
+
+
 def not_alone(root, reads):
     build, faults = root / tools_table()['build']['folder'], {}
     for words, headers in reads.headers.items():
-        with tempfile.TemporaryDirectory(dir=build) as name:
-            folder, own = Path(name).resolve(), [word for word in words if not word.startswith(reads.copied)]
-            every = import_refusal(root, folder, own, sorted(headers))
-            found = {path: import_refusal(root, folder, own, [path]) for path in sorted(headers)} if every else {}
-        if every and not any(found.values()):
-            die('slangc refuses the headers %s, but none of them alone:\n%s' % (' '.join(sorted(headers)), every))
-        faults = {path: lone_fault(root, path, said) for path, said in found.items() if said} | faults
-    return list(faults.values())
+        own = reads.own_words(words)
+
+        def ask(left, own=own):
+            with tempfile.TemporaryDirectory(dir=build) as name:
+                found = refusals(root, Path(name).resolve(), own, left)
+            return {path: lone_fault(root, path, found[path]) if path in found else '' for path in left}
+        faults = reads.kept.answers('alone', own, headers, ask) | {path: said for path, said in faults.items() if said}
+    reads.kept.said()
+    return [said for said in faults.values() if said]
 
 
 def lone_fault(root, path, said):

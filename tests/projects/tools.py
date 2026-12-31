@@ -102,13 +102,15 @@ class Tools:
         os.utime(file, (seconds, seconds))
         return self
 
-    def start(self, root, *words, hook=(), errors=subprocess.STDOUT, place=None, more=None):
-        env = {**os.environ, 'C23_ROOT': str(root), 'C23_STORE': str(self.store),
-               'PYTHONPYCACHEPREFIX': str(self.store / 'python'), 'PYTHONUTF8': '1', 'PYTHONUNBUFFERED': '',
-               'MC23T_LOCKS': str(self.store), 'MC23T_MACHINE': str(self.store), **(more or {})}
+    def env(self, root):
+        return {**os.environ, 'C23_ROOT': str(root), 'C23_STORE': str(self.store),
+                'PYTHONPYCACHEPREFIX': str(self.store / 'python'), 'PYTHONUTF8': '1', 'PYTHONUNBUFFERED': '',
+                'MC23T_LOCKS': str(self.store), 'MC23T_MACHINE': str(self.store)}
+
+    def start(self, root, *words, hook=(), errors=subprocess.STDOUT, place=None, more=None, given=subprocess.DEVNULL):
         argv = [sys.executable, *hook, str(self.home / CODE / 'commands.py'), *words]
-        running = subprocess.Popen(argv, cwd=place or root, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=errors)
+        running = subprocess.Popen(argv, cwd=place or root, env={**self.env(root), **(more or {})}, stdin=given,
+                                   stdout=subprocess.PIPE, stderr=errors)
         running.since = time.time(), root
         return running
 

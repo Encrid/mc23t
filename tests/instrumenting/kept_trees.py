@@ -1,19 +1,25 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""kept_trees: a kept syntax tree gives the answer of the code as it is now.
+"""kept_trees: a kept syntax tree, and a kept answer of slangc, give the answer
+of the code as it is now.
 
 A tree is large, so a run keeps it for the next one. If a tree outlives its code,
 each check that reads it is wrong and says nothing. The rule changes a
 project some times, and asks 1 check after each change. Each change moves the
 answer, so an old tree always shows.
 
-Ways     What a source can read, for C and for C++. far and near are 2 folders
+Ways     What a source can read, for each language. far and near are 2 folders
          with a header of 1 name. chosen is the header that a macro names, and
          loud says if the build defines the word that a source asks for.
 SOURCE   A source that drops a result if its condition holds. main asks the
          header pick, other the header chosen, and loud asks for the word. The
          check names the line.
+SHADER   The same for a shader. Only the one that asks for the word gets it, since
+         slangc answers again for each new command. Its check names a branch that no command takes,
+         so it names the line if the condition does not hold.
+BY_MACRO A shader imports a module that a macro names, and a module of the same name
+         in near can hide it. Then no command compiles the hidden one.
 STEPS    The changes, in the order of the run. 1 step changes 1 thing of each
          source. In half files, each kept file is cut. The last step changes
          nothing.
@@ -52,11 +58,33 @@ int %s(int a)
     return (twice(a));
 }
 '''
+SHADER = '''module %s;
+
+#include %s
+RWStructuredBuffer<int> %s;
+
+#if %s
+static const int MORE = 1;
+#endif
+
+[shader("compute")]
+[numthreads(1, 1, 1)]
+void main()
+{
+    %s[0] = 1;
+}
+'''
+MODULE = 'module part_%s;\n\npublic static const int PART = 1;\n'
+BY_MACRO = '\n#define NAMED part_%s\nimport NAMED;\n'
 SAID = 8
-ENDINGS = {'c': ('c', 'h'), 'cxx': ('cpp', 'hpp')}
+TOLD = 6
+ENDINGS = {'c': ('c', 'h'), 'cxx': ('cpp', 'hpp'), 'slang': ('slang', 'h')}
+KINDS = {'slang': 'program'}
+CHECKS = {'c': 'dropped_results', 'cxx': 'dropped_results', 'slang': 'shader_branches'}
 OLD = 14
 CODE, KEPT, GONE = 'the answer is the one of the code', 'a tree stays while its code does', 'only an old tree goes'
-CLAIMS = CODE, KEPT, GONE
+ANSWER, STAYS = 'the answer of slangc is the one of the code', 'an answer of slangc stays while its files do'
+CLAIMS = CODE, KEPT, GONE, ANSWER, STAYS
 FAULTS = {
     'a header is no part of the key': (
         'syntax/c/syntax_tree.py', "included_files.digest(path, memo))", "b'')", CODE),
@@ -64,11 +92,19 @@ FAULTS = {
         'syntax/c/syntax_tree.py', 'included_files.macro_used(flag, files, memo) \\\n', 'False \\\n', CODE),
     'the key of a source is new in each run': (
         'syntax/c/syntax_tree.py', "    whole.update(b'\\2' + ", "    whole.update(os.urandom(8) + ", KEPT),
+    'a header of a shader is no part of the key': (
+        'building/slang/kept_answers.py', 'included_files.digest(one, memo).hex()', "''", ANSWER),
+    'an import that a macro names is no part of the key': (
+        'building/slang/kept_answers.py', ' or by_macro(files, words, memo)', '', ANSWER),
+    'slangc answers again in each run': (
+        'building/slang/kept_answers.py', 'if value is not None}', 'if False}', STAYS),
     'each tree that this run does not read goes': (
         'syntax/c/syntax_tree.py', 'and path.stat().st_mtime < old', '', GONE),
     'a tree stays for all time': ('syntax/c/syntax_tree.py', 'UNREAD_DAYS * 86400', 'UNREAD_DAYS * 86400000', GONE)}
-FOUND = re.compile(r'^(src/\S+?):(\d+): F7 ', re.M)
-COUNT = re.compile(r'^the trees: \d+ jobs need \d+ trees, (\d+) of them kept', re.M)
+FOUND = re.compile(r'^(src/\S+?):(\d+): (?:F7|X2) ', re.M)
+COUNTS = {name: re.compile(r'^%s, (\d+) of them kept' % start, re.M) for name, start in (
+    ('dropped_results', r'the trees: \d+ jobs need \d+ trees'), ('shader_branches', r'slangc: \d+ answers'))}
+CLAIMED = {'dropped_results': (CODE, KEPT, GONE), 'shader_branches': (ANSWER, STAYS)}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -95,21 +131,34 @@ def sources_of(header):
             ('other', '"names.%s"\n#include NAMED' % header, 'SAID_CHOSEN'))
 
 
+def modules(ways):
+    folders = ['far'] + ['near'] * (ways.near is not None) if ways.language == 'slang' else []
+    return ['src/%s/%s/part_%s.slang' % (ways.name, folder, ways.word) for folder in folders]
+
+
 def project_of(every):
     texts, artifacts = {}, []
     for ways in every:
         ending, header = ENDINGS[ways.language]
-        top, mine = 'src/%s/' % ways.name, {'base/base': BASE, 'far/pick': HEADER % ('PICK', ways.far)}
+        top, mine = 'src/%s/' % ways.name, {'far/pick': HEADER % ('PICK', ways.far)}
+        mine.update({'base/base': BASE} if ways.language != 'slang' else {})
         mine.update({'near/pick': HEADER % ('PICK', ways.near)} if ways.near is not None else {})
         mine.update({'base/' + name: HEADER % ('CHOSEN', name == 'two') for name in ('one', 'two')})
         mine['base/names'] = '#pragma once\n\n#define NAMED "%s.%s"\n' % ('two' if ways.chosen else 'one', header)
         texts.update({'%s%s.%s' % (top, path, header): text for path, text in mine.items()})
+        texts.update({path: MODULE % ways.word for path in modules(ways)})
         for name, read, says in sources_of(header):
-            texts['%s%s.%s' % (top, name, ending)] = SOURCE % (header, read, *['%s_%s' % (name, ways.word)] * 2, says)
+            own = '%s_%s' % (name, ways.word)
+            texts['%s%s.%s' % (top, name, ending)] = SHADER % (own, read, own + '_data', says, own + '_data') \
+                + BY_MACRO % ways.word * (name == 'loud') \
+                if ways.language == 'slang' else SOURCE % (header, read, own, own, says)
         order = ('near', 'far') if ways.near_first else ('far', 'near')
-        artifacts.append({'name': ways.name, 'kind': 'archive', 'defines': ['LOUD=1'] * ways.loud,
-                          'sources': ['%s%s.%s' % (top, name, ending) for name, _, _ in sources_of(header)],
-                          'include': [top + 'base', *(top + one for one in order)]})
+        sources = ['%s%s.%s' % (top, name, ending) for name, _, _ in sources_of(header)]
+        groups = [[one] for one in sources] if ways.language == 'slang' else [sources]
+        artifacts += [{'name': '%s_%d' % (ways.name, number), 'kind': KINDS.get(ways.language, 'archive'),
+                       'defines': ['LOUD=1'] * (ways.loud and top + 'loud.' + ending in group), 'sources': group,
+                       'include': [top + 'base', *(top + one for one in order)]}
+                      for number, group in enumerate(groups)]
     texts['.toolchain/config/artifacts.toml'] = toml_text({'artifact': artifacts})
     return Project(every[0].name, (), tuple(texts.items()))
 
@@ -117,8 +166,12 @@ def project_of(every):
 def dropped(ways):
     picked = ways.near if ways.near is not None and ways.near_first else ways.far
     rows = ('main', SAID, picked), ('loud', SAID, ways.loud), ('other', SAID + 1, ways.chosen)
+    paths = modules(ways)
+    unread = paths[:1] * ways.near_first + paths[1:] * (not ways.near_first) if len(paths) > 1 else []
+    if ways.language == 'slang':
+        rows = [(name, line - SAID + TOLD, not holds_now) for name, line, holds_now in rows]
     return {('src/%s/%s.%s' % (ways.name, name, ENDINGS[ways.language][0]), str(line))
-            for name, line, drops in rows if drops}
+            for name, line, drops in rows if drops} | {(path, '1') for path in unread}
 
 
 def aged(folder, days):
@@ -129,27 +182,35 @@ def aged(folder, days):
     return path
 
 
+def said_wrong(world, root, check, every, step):
+    said, mine = world.checked(root, check), [ways for ways in every if CHECKS[ways.language] == check]
+    found, wanted = set(FOUND.findall(said.text)), set().union(*map(dropped, mine))
+    right, stays, *_ = CLAIMED[check]
+    if found != wanted or said.status != bool(wanted):
+        yield '%s: %s: %s, and not %s: %s' % (right, step, sorted(found), sorted(wanted), said.text[-1500:])
+    kept = [int(count) for count in COUNTS[check].findall(said.text)]
+    if step == 'same' and (len(kept) < len(mine) or 0 in kept):
+        yield '%s: %s' % (stays, said.text[-1500:])
+
+
 def holds(draw, world):
-    every, wrong, answers = [Ways(language, draw.word(), draw.word()) for language in draw.order(ENDINGS)], [], []
+    every, wrong, texts = [Ways(language, draw.word(), draw.word()) for language in draw.order(ENDINGS)], [], []
+    checks = [check for check, claims in CLAIMED.items() if world.aimed in ('', *claims)]
+    every = [ways for ways in every if CHECKS[ways.language] in checks]
     folder = world.place / 'project' / 'build' / 'trees'
     for step, change in STEPS.items():
-        if world.aimed == CODE and wrong or world.aimed in (KEPT, GONE) and step not in ('the first run', 'same'):
-            continue
         every = [dataclasses.replace(ways, **change) for ways in every]
-        root = world.folder('project', project_of(every))
+        if world.aimed in (CODE, ANSWER) and wrong \
+                or world.aimed in (KEPT, GONE, STAYS) and step not in ('the first run', 'same'):
+            continue
+        project = project_of(every)
+        root = world.folder('project', project)
         for path in folder.glob('*.json') if 'half' in step else ():
             path.write_bytes(path.read_bytes()[:path.stat().st_size // 2])
         trees = [aged(folder, OLD + 1 + draw.below(9)), aged(folder, 1 + draw.below(OLD - 2))] if step == 'same' else []
-        said = world.checked(root, 'dropped_results')
-        found, wanted = set(FOUND.findall(said.text)), set().union(*map(dropped, every))
-        answers.append((step, sorted(found)))
-        if found != wanted or said.status != bool(wanted):
-            wrong.append('%s: %s: %s, and not %s: %s' % (CODE, step, sorted(found), sorted(wanted), said.text[-1500:]))
-    if world.aimed != CODE:
-        kept = [int(count) for count in COUNT.findall(said.text)]
-        if len(kept) < len(every) or 0 in kept:
-            wrong.append('%s: %s' % (KEPT, said.text[-1500:]))
-        if [path.is_file() for path in trees] != [False, True]:
+        wrong += [one for check in checks for one in said_wrong(world, root, check, every, step)]
+        texts.append(repr(project))
+        if trees and [path.is_file() for path in trees] != [False, True]:
             wrong.append('%s: %s' % (GONE, [path.is_file() for path in trees]))
     claim(not wrong, *wrong)
-    return repr(answers)
+    return repr(texts)

@@ -11,11 +11,13 @@ unknown   The compiler reads only the branches of #if for its target. This
           of the build, of the tools for its tests, or of zig for each system.
           A header of the build counts also before the first build.
 in_zig    zig has 24,000 headers. So it looks only for this 1 name, in each
-          folder that a compiler of zig gets with -I.
+          folder that a compiler of zig gets with -I. Windows finds a file also
+          by a name with other capital letters, so it compares the names.
 library_uses  A file that includes a header of ours can use all that this
               header includes. So it uses the library too.
 """
 import functools
+import os
 from pathlib import Path
 
 from building.build_setup import ready
@@ -34,9 +36,15 @@ def file_uses(args, paths, known):
 
 
 @functools.cache
+def entries_of(folder):
+    return frozenset(os.listdir(folder)) if os.path.isdir(folder) else frozenset()
+
+
+@functools.cache
 def in_zig(zig, name):
-    ends = '/'.join(part for part in name.split('/') if part not in ('.', '..'))
-    return any((folder / ends).is_file() for form in ('include', '*/include', 'libc/include/*')
+    parts = [part for part in name.split('/') if part not in ('.', '..')]
+    return any(all(part in entries_of('/'.join([folder.as_posix(), *parts[:at]])) for at, part in enumerate(parts))
+               and (folder / '/'.join(parts)).is_file() for form in ('include', '*/include', 'libc/include/*')
                for folder in (Path(zig).parent / 'lib').glob(form))
 
 

@@ -19,9 +19,11 @@ compile_program A command of Windows ends at 32767 letters. A store with a long
                 path passes that, so the paths go through a file.
 fault_row       The program gives the parts of a fault, and not its text.
 kept_answer     3 checks ask the same, so the first answer stays for the
-                others. Only the newest answers stay.
+                others. Only the newest answers stay, so another run can
+                remove a file that is there.
 """
 import concurrent.futures
+import contextlib
 import json
 import os
 import re
@@ -30,7 +32,7 @@ import subprocess
 from pathlib import Path
 
 from core import locks
-from core.files import files, only_newest, own_name, sha256, write_whole
+from core.files import files, only_newest, own_name, read_whole, sha256, write_whole
 from core.folders import SOURCE, store_folder
 from core.report import die
 from core.variables import expanded
@@ -116,11 +118,12 @@ def kept_answer(config, values, request, jobs):
     folder = Path(values['build']) / 'csharp_program' / 'answers'
     path = folder / (state_of(values, request, program(config, values)) + '.json')
     with locks.uses_locked(['csharp.' + path.stem[-2:]], 'the code of C#', folder / 'locks'):
-        if not path.is_file():
-            answer = json.dumps(ask_csharp(config, values, dict(request, jobs=jobs)))
-            write_whole(path, answer)
-            only_newest(folder.glob('*.json'), KEPT)
-        return json.loads(path.read_text(encoding='utf-8'))
+        with contextlib.suppress(FileNotFoundError):
+            return json.loads(read_whole(path))
+        answer = json.dumps(ask_csharp(config, values, dict(request, jobs=jobs)))
+        write_whole(path, answer)
+        only_newest(folder.glob('*.json'), KEPT)
+        return json.loads(answer)
 
 
 def ask_csharp_all(config, values, requests):

@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 from core import time_limits
-from core.files import write_whole
+from core.files import read_whole, write_whole
 from core.memory import Room, floor_of
 from core.process_groups import end_all
 from core.report import die
@@ -121,7 +121,7 @@ class Times:
         self.path, self.known = Path(values['out']) / ('times_broken.json' if broken else 'times.json'), {}
         with contextlib.suppress(OSError, ValueError, AttributeError):
             self.known = {name: float(seconds) for name, seconds in json.loads(
-                self.path.read_text(encoding='utf-8')).items()}
+                read_whole(self.path)).items()}
 
     def stored(self, took):
         self.known.update({'%s: %s' % (group, name): round(seconds, 3) for seconds, group, name in took})

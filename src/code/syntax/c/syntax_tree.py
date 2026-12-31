@@ -63,6 +63,7 @@ import time
 from pathlib import Path
 
 from core import locks, time_limits
+from core.files import put_whole, read_whole
 from core.report import die
 from core.tool_commands import compiler_env, status
 from syntax.c import front_commands, included_files
@@ -357,7 +358,7 @@ def read_tree(path, key):
     if key.startswith(UNSCANNED):
         return None
     try:
-        stored = json.loads(path.read_text(encoding='utf-8'))
+        stored = json.loads(read_whole(path))
         os.utime(path)
     except (FileNotFoundError, PermissionError, ValueError):
         return None
@@ -396,7 +397,7 @@ def stored_text(path, text):
     try:
         with out:
             out.write(text)
-        os.replace(out.name, path)
+        put_whole(out.name, path)
     except OSError as error:
         os.unlink(out.name)
         if not isinstance(error, PermissionError):

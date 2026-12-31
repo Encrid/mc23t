@@ -31,7 +31,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from core.files import sha256
+from core.files import put_whole, sha256
 from core.machine import SYSTEM
 from core.report import die
 from fetching.download import archive_folder, lock_file, shared_archive
@@ -81,7 +81,7 @@ def made_whole(packs, folder, fetch, found):
     if is_whole(archives, folder):
         part = folder / (STAMP + '.part')
         part.write_text(folder_stamp(packs), encoding='utf-8')
-        part.replace(folder / STAMP)
+        put_whole(part, folder / STAMP)
         if found():
             return
     fresh.mkdir()

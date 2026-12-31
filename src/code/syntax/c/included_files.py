@@ -38,6 +38,7 @@ import tempfile
 import threading
 from pathlib import Path
 
+from core.files import put_whole, read_whole
 from core.languages import LANGUAGES, language_module, language_named
 
 INCLUDE = re.compile(rb'^[ \t]*(?:#|%:)[ \t]*include(?:_next)?\b[ \t]*(?:([<"])([^>"\n]+)[>"])?', re.M)
@@ -277,7 +278,7 @@ def names_kept(lib):
     kept = lib.parent / ('mc23t-names-%s.txt' % OWN.hex()[:16])
     if kept.is_file():
         with contextlib.suppress(OSError):
-            return kept.read_bytes()
+            return read_whole(kept)
 
     words = set()
     for top in (lib / 'include', lib / 'libc' / 'include'):
@@ -290,7 +291,7 @@ def names_kept(lib):
         with tempfile.NamedTemporaryFile('wb', dir=lib.parent, suffix='.part', delete=False) as out:
             part = out.name
             out.write(names)
-        os.replace(part, kept)
+        put_whole(part, kept)
     except OSError:
         if part:
             with contextlib.suppress(OSError):

@@ -25,7 +25,7 @@ import sys
 import time
 import urllib.request
 
-from core.files import own_name
+from core.files import own_name, put_whole, read_whole
 from core.folders import WAIT, store_folder
 from core.machine import SYSTEM
 from core.report import die
@@ -95,7 +95,7 @@ def mirrors_of(zig, fetch, file):
         part = own_name(kept)
         try:
             if mirror_gives(zig['mirrors'], part, 0, fetch) and mirror_lines(part):
-                part.replace(kept)
+                put_whole(part, kept)
             part.unlink(missing_ok=True)
         except OSError as error:
             print('the list of the mirrors stays as it is: %s' % error, file=sys.stderr, flush=True)
@@ -105,7 +105,7 @@ def mirrors_of(zig, fetch, file):
 
 def mirror_lines(path):
     try:
-        lines = path.read_text(encoding='utf-8', errors='replace').split()
+        lines = read_whole(path).decode('utf-8', 'replace').split()
     except OSError:
         return []
     return [line for line in lines if line.startswith('https://') and line.isascii()]

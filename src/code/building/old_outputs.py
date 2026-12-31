@@ -16,7 +16,7 @@ from pathlib import Path
 
 from building.project_parts import artifacts
 from building.step_inputs import output_of
-from core.files import write_whole
+from core.files import read_whole, write_whole
 from core.variables import expanded
 
 
@@ -30,7 +30,7 @@ def output_names(config, values):
 
 def forget_old(values, place, now, every):
     record = Path(values['out']) / 'obj' / ('%s_files.json' % place)
-    old = json.loads(record.read_text(encoding='utf-8')) if record.is_file() else {}
+    old = json.loads(read_whole(record)) if record.is_file() else {}
     lists = {**{name: files for name, files in old.items() if name in every}, **now}
     for name in set(chain(*old.values())) - set(chain(*lists.values())):
         (Path(values[place]) / name).unlink(missing_ok=True)

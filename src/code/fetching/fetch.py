@@ -22,7 +22,7 @@ from pathlib import Path
 
 from core.arguments import arguments
 from core.file_classes import languages_in
-from core.files import sha256, write_whole
+from core.files import read_whole, sha256, write_whole
 from core.languages import LANGUAGES, language_module
 from core.locks import folder_held
 from core.report import die
@@ -54,7 +54,7 @@ def licenses_there(source, values):
 
 
 def is_fetched(into, stamp):
-    return (into / 'fetched.txt').is_file() and (into / 'fetched.txt').read_text(encoding='utf-8') == stamp
+    return (into / 'fetched.txt').is_file() and read_whole(into / 'fetched.txt').decode() == stamp
 
 
 def sources(config, values, fetching):

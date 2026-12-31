@@ -8,7 +8,8 @@ check that fails does not stop the others, so 1 run shows all faults.
 
 Servers     The processes that run the checks: check_server.py. A check takes a
             free one, or starts one. If the process ends in a check, that check
-            fails, and the next one gets a new process.
+            fails, and the next one gets a new process. A process can also end
+            between 2 checks. The next check on it fails then, or the run.
 
 every_check Each tool in checks/ with a main. No list names them, so none can
             be forgotten. Those of the languages come last.
@@ -19,6 +20,7 @@ main        With --only, it runs the named checks. REMOTE is a check only with
             --remote.
 """
 import concurrent.futures
+import contextlib
 import json
 import queue
 import re
@@ -64,7 +66,7 @@ def chosen_checks(args):
 
 class Servers:
     def __init__(self, args):
-        self.args, self.free, self.every = args, queue.SimpleQueue(), []
+        self.args, self.free, self.every, self.told = args, queue.SimpleQueue(), [], []
 
     def started(self):
         server = subprocess.Popen([*tool_command('check_server'), '--root', str(self.args.root)], stdin=subprocess.PIPE,
@@ -77,8 +79,9 @@ class Servers:
             server = self.free.get_nowait()
         except queue.Empty:
             server = self.started()
-        server.stdin.write(json.dumps(words).encode() + b'\n')
-        server.stdin.flush()
+        with contextlib.suppress(OSError):
+            server.stdin.write(json.dumps(words).encode() + b'\n')
+            server.stdin.flush()
         said = []
         for line in server.stdout:
             text, ended, code = line.decode('utf-8', 'replace').replace('\r\n', '\n').partition(ENDED)
@@ -86,11 +89,15 @@ class Servers:
             if ended:
                 self.free.put(server)
                 return int(code), ''.join(said)
+        self.told.append(server)
         return 1, '%sthe process of the check ended with %s\n' % (''.join(said), status(server.wait()))
 
     def end(self):
         for server in self.every:
-            server.communicate()
+            with contextlib.suppress(OSError):
+                server.stdin.close()
+            server.stdout.read()
+        return [status(server.wait()) for server in self.every if server.wait() and server not in self.told]
 
 
 def checked(tool, args, servers):
@@ -109,7 +116,9 @@ def main():
         for tool, (code, said) in zip(tools, pool.map(lambda tool: checked(tool, args, servers), tools)):
             print('%s\n%s' % (tool, said), end='', flush=True)
             failed += [tool] if code else []
-    servers.end()
+    for late in servers.end():
+        print('a process of the checks ended with %s after its last check' % late)
+        failed.append('check_server')
     if failed:
         die('failed: ' + ' '.join(failed))
     print('every check passes')

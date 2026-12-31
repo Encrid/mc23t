@@ -19,7 +19,7 @@ import shutil
 import time
 from pathlib import Path
 
-from core.files import own_word, sha256, write_whole
+from core.files import own_word, read_whole, sha256, write_whole
 from core.report import die
 from testing.case_files import TOP
 
@@ -36,7 +36,7 @@ def failed_file(values, group, case):
 
 def failed_before(values, group, case):
     path = failed_file(values, group, case)
-    return [int(line) for line in path.read_text(encoding='utf-8').split()] if path.is_file() else []
+    return [int(line) for line in read_whole(path).split()] if path.is_file() else []
 
 
 def seeds_added(values, groups, count):

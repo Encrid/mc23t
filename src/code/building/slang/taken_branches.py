@@ -19,11 +19,18 @@ words_of     Only the code depends on the flags of the optimizer, so they go.
              Most commands are then equal, and ask slangc 1 time. A folder of
              the project comes 2 times: in the copy, and as it is, for the
              files of others. No header holds the entry point of a command.
-batch_read   1 process reads all files of a round, since its start takes most
-             of the time. slangc keeps no macro from 1 file to the next.
+Part         What slangc reads for 1 file that it gets.
+likely       The files that the text of the sources can reach, also through an
+             import in a dead branch. 1 process reads them all, since its start
+             takes most of the time. Only what an import truly reaches counts.
+             If slangc cannot read them, only the reached files are read.
+batch_read   slangc keeps no macro from 1 file to the next.
+answer       The form of a Part that is kept. A number of a branch depends on
+             all files of the project, so the line of the branch stands there.
 shader_reads  All headers of the project stand in the copy, since a shader can
              include each of them.
 """
+import dataclasses
 import re
 import subprocess
 import tempfile
@@ -31,6 +38,7 @@ from pathlib import Path
 
 from building.compile_commands import SOURCE_MARK, builds_of, commands_run
 from building.slang.file_uses import file_in
+from building.slang.kept_answers import Kept
 from core.file_classes import CODE, TEST, taken
 from core.languages import HEADERS
 from core.report import die
@@ -49,15 +57,27 @@ def before(word, line):
     return word + ('\n' if line.lstrip().startswith('#') else ' ') + line
 
 
+@dataclasses.dataclass
+class Part:
+    branches: set
+    files: set
+    imports: set
+
+
+def folders_in(words):
+    return [Path(word[2:]) for word in words if word.startswith('-I')]
+
+
 class Reads:
     def __init__(self, root, copy, paths):
         self.root, self.copy, self.paths = root, copy, sorted(paths)
         self.branches, self.files, self.taken, self.headers = [], set(), set(), {}
-        self.copied = '-I' + copy.as_posix()
+        self.copied, self.kept = '-I' + copy.as_posix(), Kept(root)
         for number, path in enumerate(self.paths):
             text = (root / path).read_text(encoding='utf-8')
             (copy / path).parent.mkdir(parents=True, exist_ok=True)
             (copy / path).write_text(self.marked(number, path, text), encoding='utf-8', newline='\n')
+        self.numbers = {(one.path, one.lines[0]): number for number, one in enumerate(self.branches)}
 
     def marked(self, number, path, text):
         plain = SlangSource(path, text).plain
@@ -79,37 +99,81 @@ class Reads:
             found.append('-I' + folder.as_posix() if folder else word)
         return tuple(found)
 
+    def likely(self, words, sources):
+        folders, found, waiting = folders_in(words), set(), set(sources)
+        while waiting:
+            path = waiting.pop()
+            found.add(path)
+            text = (self.root / path).read_text(encoding='utf-8')
+            waiting |= self.copied_files([(self.copy / path).parent, *folders], names_in(text)) - found
+        return found
+
+    def copied_files(self, folders, names):
+        found = {file_in(folders, files_of(name)) for name in names} - {None}
+        return {path.relative_to(self.copy).as_posix() for path in found if path.is_relative_to(self.copy)}
+
     def batch_read(self, words, batch):
         done = subprocess.run([words[0], '-E', *words[1:], *((self.copy / path).as_posix() for path in batch)],
                               cwd=self.root, capture_output=True)
         if done.returncode:
             said = done.stderr.decode('utf-8', 'replace').replace(self.copy.as_posix() + '/', '')
-            die('slangc cannot read %s with the commands of the build:\n%s' % (' '.join(batch), said))
-        folders, within, found = [Path(word[2:]) for word in words if word.startswith('-I')], [], set()
+            return 'slangc cannot read %s with the commands of the build:\n%s' % (' '.join(batch), said), {}
+        folders, within, parts = folders_in(words), [], {}
         for spot in SPOT.finditer(done.stdout.decode('utf-8', 'replace')):
             kind, number = spot.group(1), int(spot.group(2) or 0)
             if kind == 'taken':
-                self.taken.add(number)
+                part.branches.add(number)
             elif kind == 'begin':
+                part = part if within else parts.setdefault(self.paths[number], Part(set(), set(), set()))
                 within.append(self.copy / self.paths[number])
-                self.files.add(self.paths[number])
-                if self.paths[number].endswith(HEADERS):
-                    self.headers.setdefault(words, set()).add(self.paths[number])
+                part.files.add(self.paths[number])
             elif kind == 'end':
                 within.pop()
-            elif names_in(spot.group()):
-                found.add(file_in([within[-1].parent, *folders], files_of(names_in(spot.group())[0])))
-        return {path.relative_to(self.copy).as_posix() for path in found - {None} if path.is_relative_to(self.copy)}
+            else:
+                part.imports.update(self.copied_files([within[-1].parent, *folders], names_in(spot.group())[:1]))
+        return None, parts
+
+    def own_words(self, words):
+        return [word for word in words if not word.startswith(self.copied)]
+
+    def answer(self, part):
+        taken_ones = [self.branches[number] for number in part.branches]
+        return [sorted([one.path, one.lines[0]] for one in taken_ones), sorted(part.files), sorted(part.imports)]
+
+    def parts_of(self, words, paths, sure):
+        def ask(left):
+            return {path: self.answer(part) for path, part in self.parts_now(words, left, sure).items()}
+        found = self.kept.answers('reads', self.own_words(words), paths, ask)
+        return {path: Part({self.numbers[path, line] for path, line in lines}, {*files}, {*imports})
+                for path, (lines, files, imports) in found.items()}
+
+    def parts_now(self, words, paths, sure):
+        found, batch, size = {}, [], 0
+        for path in [*sorted(paths), None]:
+            size += len(path or '') + len(self.copy.as_posix()) + 2
+            if batch and (path is None or size >= ROOM):
+                why, parts = self.batch_read(words, batch)
+                if why:
+                    return die(why) if sure else {}
+                found.update(parts)
+                batch, size = [], 0
+            batch.append(path)
+        return found
 
     def read(self, words, sources):
-        seen, waiting = set(), set(sources)
+        known, waiting, seen = self.parts_of(words, self.likely(words, sources), False), set(sources), set()
         while waiting:
-            batch, size = [], 0
-            for path in sorted(waiting):
-                size += len(path) + len(self.copy.as_posix()) + 2
-                batch += [path] if not batch or size < ROOM else []
-            seen.update(batch)
-            waiting = (waiting | self.batch_read(words, batch)) - seen
+            if waiting - {*known}:
+                known.update(self.parts_of(words, waiting - {*known}, True))
+            seen |= waiting
+            parts = [known[path] for path in waiting]
+            for part in parts:
+                self.taken |= part.branches
+                self.files |= part.files
+                headers = {path for path in part.files if path.endswith(HEADERS)}
+                if headers:
+                    self.headers.setdefault(words, set()).update(headers)
+            waiting = {path for part in parts for path in part.imports} - seen
 
 
 def shader_reads(args, config):
@@ -126,4 +190,5 @@ def shader_reads(args, config):
                     asked.setdefault(found.words_of(values, command), set()).update(sources)
         for words, sources in asked.items():
             found.read(words, sources)
+    found.kept.said()
     return found

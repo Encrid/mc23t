@@ -29,7 +29,7 @@ import subprocess
 from pathlib import Path
 
 from core import locks
-from core.files import write_whole
+from core.files import put_whole, write_whole
 from core.tool_commands import compiler_env
 from syntax.c import syntax_tree
 from syntax.c.front_commands import FRONT, launched
@@ -116,7 +116,7 @@ def precompiled(reads, flags, language, forced, is_ours):
             if why:
                 return None, forced, why
             if not path.is_file():
-                part.replace(path)
+                put_whole(part, path)
             for old in path.parent.glob(name + '.*.*'):
                 with contextlib.suppress(OSError):
                     if not old.name.startswith(path.stem):

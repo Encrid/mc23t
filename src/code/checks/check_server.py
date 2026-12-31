@@ -8,10 +8,13 @@ It reads 1 line for each check: the name of the tool, and its words. All that
 the check says goes to the output. Then ENDED and the status come, and nothing
 else has the letter 0. If a check ends the process, the output ends too.
 
+requests A program that a check starts gets the input of this process. So the
+         requests go to another handle, and the input is empty.
 main     A check gives back each folder that it holds, as at the end of a
          process.
 """
 import json
+import os
 import sys
 import traceback
 
@@ -22,9 +25,16 @@ from core.tool_runs import run_tool
 ENDED = '\0ended '
 
 
+def requests():
+    given = os.fdopen(os.dup(sys.stdin.fileno()), encoding='utf-8')
+    with open(os.devnull, encoding='utf-8') as empty:
+        os.dup2(empty.fileno(), sys.stdin.fileno())
+    return given
+
+
 def main():
     root = arguments().root
-    for line in sys.stdin:
+    for line in requests():
         tool, *words = json.loads(line)
         try:
             status = run_tool(tool, ['--root', str(root), *words])

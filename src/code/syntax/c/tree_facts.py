@@ -34,7 +34,7 @@ from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 from core import locks, time_limits
-from core.files import when_free
+from core.files import read_whole
 from core.folders import SOURCE
 from core.memory import Room
 from core.report import die
@@ -164,7 +164,7 @@ def facts_of(maker, jobs, front, name, failed):
                     failed.update({job.source: why} if why else {})
     for key, path in paths.items():
         if path.is_file():
-            texts[key] = when_free(path.read_bytes).decode()
+            texts[key] = read_whole(path).decode()
             os.utime(path)
     pruned(maker.folder, {path.stem for path in paths.values()})
     found = {key: text and one_fact(text, maker.language, name) for key, text in texts.items()}

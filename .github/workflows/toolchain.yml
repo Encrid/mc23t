@@ -23,9 +23,11 @@ jobs:
           - target: x86_64-linux-gnu
             runner: ubuntu-26.04
             architecture: x64
+            llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
           - target: aarch64-linux-gnu
             runner: ubuntu-26.04-arm
             architecture: arm64
+            llvm: 66cef051e42dd9b131130495079886549a51c6c03766636a7ec3d505c04ff153
           - target: x86_64-windows-gnu
             runner: windows-2025
             architecture: x64
@@ -57,11 +59,6 @@ jobs:
             ${{ env.STORE }}/zig-cache
             build/zig-cache
           key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}
-      - name: Repository
-        if: matrix.target == 'x86_64-linux-gnu'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python project.py github_settings
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         id: archive
         with:
@@ -76,12 +73,12 @@ jobs:
           path: ${{ env.STORE }}/archives
           key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        if: matrix.target == 'x86_64-linux-gnu'
+        if: matrix.llvm
         with:
-          path: ${{ env.STORE }}/archives/18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
-          key: llvm-18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          path: ${{ env.STORE }}/archives/${{ matrix.llvm }}
+          key: llvm-${{ matrix.llvm }}
       - name: LLVM
-        if: matrix.target == 'x86_64-linux-gnu'
+        if: matrix.llvm
         run: python project.py fetch --toolchain --llvm
       - name: Check
         env:
@@ -93,3 +90,8 @@ jobs:
       - name: Break
         if: github.base_ref == 'main'
         run: python project.py test --toolchain --break --masks all
+      - name: Repository
+        if: matrix.target == 'x86_64-linux-gnu' && !cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python project.py github_settings

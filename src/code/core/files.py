@@ -12,6 +12,8 @@ write_whole A file that a later run reads. A run that stops in the middle
 when_free   Windows refuses a file for a moment while another run gives it its
             name, and a new text for a file that somebody reads. So it tries
             again. `enough` tells that the other run did the same work.
+read_whole  Reads a file that another run can replace at that moment.
+put_whole   Gives a finished part its name. All such files go through these 2.
 only_newest Other runs can remove the same files.
 own_word    A word that no other run has. The number of a process is no such
             word: in 2 containers with 1 store, 2 processes can have the same.
@@ -65,8 +67,16 @@ def when_free(act, enough=lambda: False):
         time.sleep(0.01)
 
 
+def read_whole(path):
+    return when_free(path.read_bytes)
+
+
+def put_whole(part, path, enough=lambda: False):
+    when_free(lambda: os.replace(part, path), enough)
+
+
 def has_text(path, text):
-    return path.is_file() and when_free(path.read_bytes) == text.encode()
+    return path.is_file() and read_whole(path) == text.encode()
 
 
 def write_whole(path, text):
@@ -76,7 +86,7 @@ def write_whole(path, text):
     part = own_name(path)
     part.write_text(text, encoding='utf-8', newline='\n')
     try:
-        when_free(lambda: os.replace(part, path), lambda: has_text(path, text))
+        put_whole(part, path, lambda: has_text(path, text))
     finally:
         part.unlink(missing_ok=True)
 

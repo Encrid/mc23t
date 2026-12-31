@@ -15,6 +15,7 @@ packs_of   The archives of a pin for 1 target. A target can state a list of
            them, if a tool comes from several makers. All go into 1 folder.
 licensed   A pin that states license files must have them in the folder.
 """
+from core.files import read_whole
 from core.machine import machine_file
 from core.report import die
 from core.settings import pinned_folder, tools_table
@@ -48,7 +49,7 @@ def pin_found(config, name):
     folder, home = pinned_folder(pin), this_target(targets)
     stamps = [folder_stamp(packs_of(config, name, one)) for one in pin.get('archives', {'': pin})]
     stamp = folder / STAMP
-    if not stamp.is_file() or stamp.read_text(encoding='utf-8') not in stamps:
+    if not stamp.is_file() or read_whole(stamp).decode() not in stamps:
         return None
     file = pin['file'].format(exe=targets[home]['exe'] if home else '')
     return next((path for path in sorted(folder.glob(file)) if path.is_file()), None)
