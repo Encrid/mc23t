@@ -30,7 +30,7 @@ from core.locks import folder_held
 from core.own_writes import own_path
 from core.report import die
 from core.settings import config_of
-from core.variables import expand, located, target_of, this_target, variables
+from core.variables import expand, given_variable, located, target_of, this_target, variables
 from fetching.patches import patched
 from fetching.pins import fetch_pin
 from fetching.unpack import STAMP, fetched
@@ -69,7 +69,7 @@ def placed(config, values):
         into = own_path(located(source['into'], values), located(THIRD, values))
         tree = into / expand(source.get('top', ''), values)
         own_path(tree / STAMP, into)
-        values[source['name']] = tree.as_posix()
+        given_variable(values, source['name'], tree.as_posix(), 'a [[source]]')
         found.append((source, into, tree))
     return found
 

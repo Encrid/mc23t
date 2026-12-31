@@ -19,7 +19,7 @@ from building.project_parts import artifacts, check_parts, is_kind, needed, part
 from building.sanitizers import sanitizer
 from core.report import die
 from core.settings import config_of
-from core.variables import expand, located, target_of, this_target, variables
+from core.variables import expand, given_variable, located, target_of, this_target, variables
 from fetching import fetch
 from fetching.pins import pinned
 
@@ -27,7 +27,7 @@ from fetching.pins import pinned
 def tools(config, values):
     for name, path in config.get('tools', {}).items():
         found = shutil.which(located(path, values)) or die('the tool %s is not at %s' % (name, expand(path, values)))
-        values[name] = Path(found).as_posix()
+        given_variable(values, name, Path(found).as_posix(), 'a program of [tools]')
 
 
 def path_defines(config):
@@ -50,7 +50,8 @@ def prepared(args, here=False):
     values = variables(config, args, target, pinned(config, 'zig').as_posix())
     if getattr(args, 'sanitize', False):
         values.update(sanitizer(config, home, values))
-    values.update(fetch.language_values(config, values))
+    for name, value in fetch.language_values(config, values).items():
+        given_variable(values, name, value, 'a tool of a language')
     if values.get('libraries_file'):
         os.environ['C23_LIBRARIES'] = values['libraries_file']
     check_parts(config)

@@ -4,11 +4,25 @@
 """pack composes what a project ships, packs it, and proves that the package is
 enough.
 
+machine_paths       The project, its output, the store and the folder of the
+                    person. A file can have each of them as text, in JSON, in
+                    an address, or with 2 bytes for each letter.
 leaked              A path of the machine in a file. A package with such a
-                    path works only on the machine that made it.
+                    path works only on the machine that made it. Windows does
+                    not tell a capital letter from a small one.
+packed              The zip gets its name only after the proof. A package of
+                    an earlier run goes first, so a red run leaves none.
+proof_named         A package with no proof could lack a file, and nobody would
+                    see it here. For headers and archives, the proof is a
+                    program that uses them.
+programs_left       Each program of the package has a command in `run`, so 1
+                    good program is no proof for the others.
+programs_started    A command starts its program from the package, and claims
+                    how it ends, as a case does.
 shipped_archives    The archives that the proof links.
-prove               Builds a program with only the package, in a folder with
-                    nothing of the project, and runs it if this machine can.
+prove               The zip goes into a folder that is empty before. The
+                    commands run there, if this machine can run the target.
+linked_proof        Builds a program with only the package.
 bare_headers        A pattern that finds no header. The package would lack it
                     with no word.
 package_files       The outputs and the headers, each with its name in the
@@ -24,36 +38,65 @@ join                Puts the zips of the targets of a part into 1 zip.
 """
 import zipfile
 from pathlib import Path
+from urllib.parse import quote
 
 from building.build_graph import graphed
 from building.code_of_others import licenses, unlisted
 from building.project_parts import artifacts, formed, is_kind, part_table
 from building.step_inputs import copy_file, planned
-from core.files import LICENSE, files
-from core.own_writes import all_extracted, cleared, own_path, zip_opened
+from core.files import LICENSE, files, own_name
+from core.folders import store_folder
+from core.machine import SYSTEM
+from core.own_writes import all_extracted, cleared, own_path, put_whole, zip_opened
 from core.report import die
 from core.settings import config_of, project_name
-from core.tool_commands import run
+from core.stated_claims import claims_checked, untrue
+from core.tool_commands import ended_with, run, status
 from core.variables import expand, expanded, located, target_of, this_target, variables
 
+UNPACKED, NOT_HERE = '<package>', 'did not start here, and a machine of %s has to start it'
 NOTE, NO_DATE = 'package.txt', (1980, 1, 1, 0, 0, 0)
 
 
+def machine_paths(values):
+    places = [(Path(one), '') for one in (values['root'], values['build'], store_folder())] + [(Path.home(), '/')]
+    found = {}
+    for place, end in ((form, end) for one, end in places for form in {one, one.resolve()} if len(form.parts) > 1):
+        whole = place.as_posix() + end
+        for form in (whole, whole.replace('/', '\\'), whole.replace('/', '\\\\'), quote(whole, safe='/:')):
+            found.update({form.encode(code): form for code in ('utf-8', 'utf-16-le', 'utf-16-be')})
+    return found
+
+
 def leaked(values, kit):
-    folders = {Path(values['root']).resolve(), Path(values['build']).resolve()}
-    forms = sorted({form for folder in folders for form in (folder.as_posix(), str(folder))})
+    forms = [(SYSTEM.path_letters(data), form) for data, form in machine_paths(values).items()]
     for name in kit:
-        data = (Path(values['dist']) / name).read_bytes()
-        for form in forms:
-            if form.encode('utf-8') in data:
-                die('%s holds %s, a path of the machine that built it' % (name, form))
+        data = SYSTEM.path_letters((Path(values['dist']) / name).read_bytes())
+        for form in (form for path, form in forms if path in data):
+            die('%s holds %s, a path of the machine that built it' % (name, form))
 
 
 def packed(config, values, kit, tag):
-    leaked(values, kit)
-    dist = Path(values['dist'])
     zipped = Path(values['build']) / ('%s-%s.zip' % (project_name(config), values['target']))
-    with zip_opened(zipped) as packing:
+    cleared(zipped)
+    lost = programs_left(config, values)
+    if lost:
+        die('\n'.join(lost))
+    leaked(values, kit)
+    part = own_name(zipped)
+    try:
+        zip_written(config, values, kit, tag, part)
+        prove(config, values, part)
+        put_whole(part, zipped)
+    finally:
+        cleared(part)
+    print(zipped.as_posix())
+    print('\n'.join([*kit, NOTE]))
+
+
+def zip_written(config, values, kit, tag, part):
+    dist = Path(values['dist'])
+    with zip_opened(part) as packing:
         for name in kit:
             member = zipfile.ZipInfo(name, NO_DATE)
             member.external_attr = (dist / name).stat().st_mode << 16
@@ -62,8 +105,6 @@ def packed(config, values, kit, tag):
         note.external_attr = 0o100644 << 16
         packing.writestr(note, 'package %s\ntarget %s\nversion %s\n' % (
             project_name(config), values['target'], tag or 'none'), zipfile.ZIP_DEFLATED)
-    print(zipped.as_posix())
-    print('\n'.join([*kit, NOTE]))
 
 
 def shipped_archives(config, values):
@@ -75,29 +116,66 @@ def shipped_archives(config, values):
     return found
 
 
-def prove(config, values):
-    proof = config.get('package', {}).get('proof')
-    if not proof:
-        return
+def proof_named(config):
+    package, name = config.get('package', {}), project_name(config)
+    for one in starts_of(config):
+        claims_checked(one['claims'], '[package] run')
+    linked = any(table.get('headers') for table in config.get('compose', {}).values()) or any(
+        is_kind(one, 'archive') and not one.get('test') for one in artifacts(config))
+    if not package.get('proof') and (linked or not package.get('run')):
+        die('%s has no proof: %s' % (name, 'it ships a header or an archive, so [package] proof names a program that '
+                                     'uses only the package' if linked else '[package] run starts what it ships'))
+
+
+def starts_of(config):
+    return config.get('package', {}).get('run', [])
+
+
+def programs_left(config, values):
+    words = [word for one in starts_of(config) for word in expanded(one['run'], dict(values, package=UNPACKED))]
+    names = [Path(planned(config, values, one)[1]['output']).name for one in artifacts(config)
+             if is_kind(one, 'program') and not one.get('test')]
+    return ['[package] run does not start %s, and each program of the package needs a command' % name
+            for name in names if '%s/%s' % (UNPACKED, name) not in words]
+
+
+def programs_started(config, values, clean):
+    mine = dict(values, package=clean.as_posix())
+    for one in starts_of(config):
+        words = expanded(one['run'], mine)
+        code, said = ended_with(words, clean, most=config['test'].get('timeout'))
+        wrong = untrue(one['claims'], code, said, mine)
+        if wrong:
+            die('%s\n  ended with %s, and these claims are false: %s\n%s' % (
+                ' '.join(words), status(code), ', '.join(wrong), said))
+
+
+def prove(config, values, part):
     clean = Path(values['out']) / 'proof'
     cleared(clean)
-    zipped = Path(values['build']) / ('%s-%s.zip' % (project_name(config), values['target']))
-    with zipfile.ZipFile(zipped) as packing:
+    with zipfile.ZipFile(part) as packing:
         all_extracted(packing, clean)
+    here = values['target'] == this_target(config['targets'])
+    if config['package'].get('proof'):
+        linked_proof(config, values, clean, here)
+    if here:
+        programs_started(config, values, clean)
+    print('package proof: %s %s' % (project_name(config), 'ran' if here else NOT_HERE % values['target']))
+
+
+def linked_proof(config, values, clean, here):
     included = clean / 'include'
     includes = [included.as_posix()]
     includes += sorted(sub.as_posix() for sub in included.rglob('*') if sub.is_dir())
     includes += expanded(config['package'].get('include', []), values)
-    artifact = {'name': 'proof', 'kind': 'program', 'sources': [proof],
+    artifact = {'name': 'proof', 'kind': 'program', 'sources': [config['package']['proof']],
                 'include': includes,
                 'link': [(clean / name).as_posix() for name in shipped_archives(config, values)]
                 + expanded(config['package'].get('link', []), values)}
     whole = dict(artifact, kind=formed(config['kinds'], artifact))
     [(_, built)] = graphed(config, dict(values, out=(clean / 'host').as_posix()), [whole])
-    if values['target'] == this_target(config['targets']):
+    if here:
         run([built[0].as_posix()], values['root'])
-    print('package proof: %s %s' % (project_name(config),
-          'ran' if values['target'] == this_target(config['targets']) else 'built'))
 
 
 def bare_headers(config, values):

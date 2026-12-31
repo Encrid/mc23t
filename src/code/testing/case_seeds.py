@@ -9,7 +9,9 @@ shares_of    The seeds of a case are its runs at the same time: each copy takes
              copies.
 swept        Removes the seeds of a run only if all its cases passed.
 failed_file  The seeds that failed. Each later run takes them first, until the
-             whole case passes. clean keeps them.
+             whole case passes. clean keeps them. A seed can fail only for 1
+             target, with --debug or with --sanitize. So each of these has a
+             folder of its own, and a run removes only what it ran.
 seeds_told   The lines for the case files, at the end of the run. No run writes
              into a file of the project.
 """
@@ -31,7 +33,8 @@ RUN = time.strftime('%Y%m%d-%H%M%S') + '-' + own_word()
 
 
 def failed_file(values, group, case):
-    return Path(values['build']) / 'tmp' / 'seeds' / 'failed' / group / (sha256(case['name'].encode())[:16] + '.txt')
+    folder = Path(values['build']) / 'tmp' / 'seeds' / 'failed' / Path(values['dist']).name / group
+    return folder / (sha256(case['name'].encode())[:16] + '.txt')
 
 
 def failed_before(values, group, case):

@@ -7,7 +7,6 @@ prove what it claims.
 main           check runs it, so a wrong key shows before a build.
 made_false     The false variant: the case with 1 part made wrong. The claims
                must then be false.
-each_claim     Each part of the claims, with its name.
 breaks_checked A false variant names 1 claim: by its key, its text or both. A
                rule can name words of its fault.
 faulted        A list of faults is 1 case for each fault. Else 1 fault that
@@ -22,28 +21,15 @@ from building.build_setup import ready
 from core.arguments import arguments
 from core.report import die, report
 from core.settings import case_tables
+from core.stated_claims import claims_checked, each_claim
 from instrumenting import failing_calls
 from testing import process_signals
 from testing.failing_places import changes_calls, fail_checked, hold_checked, traps_of
-from testing.near_numbers import near_checked
 
 NEEDS = ('llvm', 'sanitize')
 PROCESS = ('status', 'signal', 'helper', 'command', 'state', 'script')
 TOP = 1 << 63
 EACH, BUILT = 'each target', ('{out}', '{case}')
-
-
-def claim_word(key, item):
-    return str({'near': lambda: item['line'], 'files': lambda: item[0], 'order': lambda: 'of its lines'}.get(
-        key, lambda: item)())
-
-
-def each_claim(claims):
-    found = []
-    for key, value in claims.items():
-        many = [value] if key == 'order' or not isinstance(value, (dict, list)) else value
-        found += [(key, claim_word(key, item), item) for item in (many.items() if isinstance(many, dict) else many)]
-    return [one for one in found if one[0] != 'inputs']
 
 
 def claims_of(use):
@@ -93,7 +79,7 @@ def rowed(case, path):
     for row in case['rows']:
         if not row['claims']:
             die('%s: the row %s claims nothing' % (path, row['name']))
-        near_checked(row['claims'], '%s: the row %s' % (path, row['name']))
+        claims_checked(row['claims'], '%s: the row %s' % (path, row['name']))
         breaks_checked(row['false'], each_claim(row['claims']), 'seeds' in case or row['claims'].get('inputs'),
                        '%s: the false input of the row %s' % (path, row['name']))
 
@@ -122,8 +108,8 @@ def reads_checked(case, where):
 
 def case_checked(case, path, config):
     for use in (case, case.get('false', {})):
-        near_checked(use.get('helper', {}).get('claims', {}), '%s: the helper of %s' % (path, case['name']))
-    near_checked(case.get('claims', {}), '%s: the case %s' % (path, case['name']))
+        claims_checked(use.get('helper', {}).get('claims', {}), '%s: the helper of %s' % (path, case['name']))
+        claims_checked(use.get('claims', {}), '%s: the case %s' % (path, case['name']))
     process_signals.allowed(case, path)
     process_signals.allowed(made_false(case), path)
     if not case.get('claims'):

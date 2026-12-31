@@ -9,6 +9,8 @@ files_named  Each path and each pattern that must name a file of the project.
              An artifact can also name what a step makes, with a variable.
 headers_of_package  A pattern for a header of the package that finds none. In a
              folder that the build makes, only pack knows it, and stops.
+programs_of_package
+             A program that no command of [package] run starts.
 own_paths    A user of the package gets no file of our folders, so a proof that
              reads one there proves nothing.
 unused_of    An output that nothing starts or loads can break, and no run tells
@@ -24,7 +26,7 @@ import re
 from pathlib import Path
 
 from building.build_setup import ready
-from building.pack import bare_headers
+from building.pack import bare_headers, programs_left
 from building.project_parts import artifacts
 from building.step_inputs import output_of
 from core.arguments import arguments
@@ -64,6 +66,10 @@ def links_named(config, values):
     return bare + ['[package] link names %s, which is no file and no artifact' % path
                    for path in expanded(config.get('package', {}).get('link', []), values) if not path.startswith('-')
                    and Path(values['root'], path).resolve() not in made and not Path(values['root'], path).is_file()]
+
+
+def programs_of_package(config, values):
+    return programs_left(config, values) if config.get('package') else []
 
 
 def headers_of_package(config, values):
@@ -127,6 +133,7 @@ def main():
     found = ['%s names %s, and no file of the project has that name' % (where, name)
              for where, names in paths for name in names if not files(root, [name])]
     found += headers_of_package(config, values) + links_named(config, values) + own_paths(config, values)
+    found += programs_of_package(config, values)
     found += unused_of(config, values, words)
     found += ['%s names %s, and no code of the project writes that name' % (where, name)
               for where, names in calls for name in names if name.rpartition('.')[2] not in words]

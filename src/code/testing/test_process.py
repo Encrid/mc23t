@@ -13,7 +13,8 @@ fed          Waits for the end of the program too. The end of its group
              follows, so a second program that holds the output does not keep
              the run.
 scripted     Copies all files of a step first, and then renames them. So a
-             program sees them change close together.
+             program sees them change close together. It gives the text that
+             the program never wrote, since no later step ran then.
 MARK         The first line of the answer of a row.
 """
 import collections
@@ -156,7 +157,7 @@ def removals_of(running, step, values):
 def scripted(running, script, outputs, values):
     for step in script:
         if 'wait' in step and not waited(running, expand(step['wait'], values)):
-            return
+            return expand(step['wait'], values)
         spares = [(Path('%s.put%d' % (values['case'], number)), path, source_of(item, outputs, values))
                   for number, (path, item) in enumerate(step.get('put', {}).items())]
         for _, _, source in spares:
@@ -182,6 +183,7 @@ def scripted(running, script, outputs, values):
             process_signals.CALLS.send_signal(running['proc'], step['signal'])
         if 'pause' in step:
             time.sleep(step['pause'])
+    return None
 
 
 PORTS, PORTED = collections.deque(maxlen=256), threading.Lock()

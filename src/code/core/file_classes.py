@@ -24,12 +24,11 @@ import functools
 import json
 import os
 import re
-import subprocess
 from pathlib import Path
 
 from core.c.includes import includers
 from core.folders import holds_tools
-from core.git import repository
+from core.git import answer, paths_in, repository
 from core.languages import ENDINGS, HEADERS, LANGUAGES, language_named, title_of
 from core.settings import LOCAL
 
@@ -45,8 +44,7 @@ ENDS = ('.toml', '.yml', '.txt', '.def', '.globalconfig', '.patch', '.vmat')
 
 def files_listed(root):
     if repository(root):
-        found = subprocess.run(['git', 'ls-files', '-z', '-co', '--exclude-standard'], cwd=root, capture_output=True,
-                               encoding='utf-8').stdout.split('\0')
+        found = paths_in(answer(root, 'ls-files', '-z', '-co', '--exclude-standard'))
     else:
         found = []
         for folder, subfolders, names in os.walk(root):

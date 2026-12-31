@@ -3,6 +3,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """files finds files by a pattern. file_classes tells which files a project has.
 
+files       A pattern means the same here and in fits, on each system: * stays
+            in 1 folder, and **/ is any number of folders. A pattern with ** at
+            its end names all files below. A capital letter counts. Python 3.11
+            cannot ask for that on Windows.
+fits        The same question for a path that needs no file.
 own_places  Stops if a pattern names no file of the tools. Else a tool whose
             files moved would read nothing and pass.
 write_whole A file that a later run reads. A run that stops in the middle
@@ -22,10 +27,12 @@ toml_of     A table and its text. A file that is no TOML stops the tool with
 document    The page of a public header. Any other source file has a header.
 """
 import contextlib
+import functools
 import glob
 import hashlib
 import os
 import re
+import sys
 import time
 import tomllib
 from pathlib import Path
@@ -36,11 +43,25 @@ from core.report import die
 
 LICENSE = 'license'
 OLD = 86400
+PIECES, FORMS = re.compile(r'(\*\*/|\*|\?|\[[^]]+\])'), {'**/': '(?:[^/]+/)*', '*': '[^/]*', '?': '[^/]'}
+CASED = {'case_sensitive': True} if sys.version_info >= (3, 12) else {}
+
+
+@functools.cache
+def form_of(pattern):
+    pattern = pattern + '/*' if pattern.endswith('**') else pattern
+    return re.compile(''.join(FORMS.get(one) or (
+        '[%s]' % re.sub('^!', '^', one[1:-1]) if one[:1] == '[' and len(one) > 1 else re.escape(one))
+        for one in PIECES.split(pattern)))
+
+
+def fits(path, pattern):
+    return bool(form_of(pattern).fullmatch(path))
 
 
 def files(root, patterns):
     found = [p.relative_to(root).as_posix() for pattern in patterns
-             for p in sorted(root.glob(pattern)) if p.is_file()]
+             for p in sorted(root.glob(pattern + '/*' if pattern.endswith('**') else pattern, **CASED)) if p.is_file()]
     return list(dict.fromkeys(found))
 
 

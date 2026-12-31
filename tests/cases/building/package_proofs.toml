@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "a zip is there only after its proof, and a path of the machine in 1 of its files is red"
+run = ["{python}", "tests/projects/rule.py", "building/package_proofs", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "building/package_proofs", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

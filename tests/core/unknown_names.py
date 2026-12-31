@@ -14,24 +14,34 @@ NAMES    `none_a` is the name that means nothing, and {end} is the end of a sour
          the cases.
 FORCED   Each seed has these: a key, a source, and a list of exceptions, since no
          rule has one.
+TAKEN    The debug build cannot turn a flag or a sanitizer of the tools off. A
+         source and a program of the project cannot stand for a program of the
+         tools. Each seed has all of these rows.
 READERS  The checks that read names. The others need no run here.
 """
+import sys
 import tomllib
+from pathlib import Path
 
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.small_projects import draw_project, files_of
 from projects.toml_text import toml_text
 
+TAKEN, OWN = 'a name of the tools keeps its value', 'the debug build changes a variable of the project'
 KEY, FILE, NAME = 'an unknown key is refused', 'a source that is not there is refused', 'an unknown name is refused'
-CLAIMS = KEY, FILE, NAME, 'a project with an unknown key has no outputs'
+CLAIMS = KEY, FILE, NAME, TAKEN, OWN, 'a project with an unknown key has no outputs'
 FAULTS = {
     'an unknown key is taken': (
         'core/forms.py', "    if unknown:\n        return", "    if False:\n        return", KEY),
     'a pattern that no file matches is taken': (
         'building/step_inputs.py', "die('%s: no file matches its sources %s'",
         "print('%s: no file matches its sources %s'",
-        FILE)}
+        FILE),
+    'the debug build changes each variable': (
+        'core/settings.py', "if name not in tools['debug'] and (", 'if False and (', TAKEN),
+    'a source or a program gets each name': (
+        'core/variables.py', 'if values.setdefault(name, value) != value:', 'if values.update({name: value}):', TAKEN)}
 PROJECT, ARTIFACTS, CASES = '.toolchain/project.toml', '.toolchain/config/artifacts.toml', 'tests/cases/main.toml'
 NAMES = (
     ('check build', ARTIFACTS, ('artifact', '*', 'sources', '+'), 'src/none_a.{end}'),
@@ -62,6 +72,10 @@ NAMES = (
     ('case_files test', CASES, ('case', '*', 'needs'), ['none_a']),
     ('case_files test', CASES, ('case', '*', 'systems'), ['none_a']),
     ('check', CASES, ('code', '+'), 'src/none_a/*'))
+SOURCE = {'url': 'https://none.invalid/a.zip', 'sha256': '0' * 64, 'into': '{build}/third_party/a', 'license': 'a'}
+NAMED = (*(('debug', {name: ['a']}) for name in ('out', 'zig', 'sanitize', 'c', 'cxx', 'undefined', 'jobs', 'lost')),
+         *(('source', [{'name': name, **SOURCE}]) for name in ('zig', 'out', 'optimize')),
+         *(('tools', {name: Path(sys.executable).as_posix()}) for name in ('zig', 'dist', 'cxx')))
 BUILT = [name for name, row in LANGUAGES.items() if row.built]
 READERS = ('stated_names', 'compiler_flags', 'layers', 'forbidden_text')
 TURNS = 3
@@ -83,13 +97,28 @@ def claim_of(way):
     return KEY if {'none_a', 'exception'} & set(way) else FILE if 'sources' in way else NAME
 
 
+def kept_names(world, project):
+    wrong = []
+    for key, value in NAMED:
+        root = world.folder('named', project.changed(more=(('.toolchain/config/named.toml', toml_text({key: value})),)))
+        name = value[0]['name'] if key == 'source' else next(iter(value))
+        said = world.run(root, 'build', '--debug')
+        if said.status != 1 or name not in said.text or 'Traceback' in said.text or 'variable' not in said.text:
+            wrong.append('%s: %s %s: %d: %s' % (TAKEN, key, name, said.status, said.text[-700:]))
+    root = world.folder('named', project.changed(more=(('.toolchain/config/named.toml', toml_text({
+        'variables': {'own_word': '1'}, 'debug': {'own_word': '2'}})),)))
+    said = world.run(root, 'build', '--debug')
+    return wrong + (['%s: %d: %s' % (OWN, said.status, said.text[-700:])] if said.status else [])
+
+
 def holds(draw, world):
     language, wrong = draw.pick(BUILT), []
     end = LANGUAGES[language].source[0].rpartition('.')[2]
     project = draw_project(draw, 2, (language, 'python'))
     texts = files_of(project)
     checks = [word for one in READERS for word in ('--only', one)]
-    for turn, (commands, file, way, value) in enumerate([*FORCED, *draw.order(NAMES)[:TURNS]]):
+    wrong += kept_names(world, project) if world.aimed in ('', TAKEN, OWN) else []
+    for turn, (commands, file, way, value) in enumerate([] if world.aimed == TAKEN else [*FORCED, *draw.order(NAMES)[:TURNS]]):
         value = value.replace('{end}', end) if isinstance(value, str) else value
         table = tomllib.loads(texts[file])
         put(draw, table, way, value)

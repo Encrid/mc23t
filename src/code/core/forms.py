@@ -45,7 +45,7 @@ SETTINGS = {
     'leaks': {'memory': TEXTS, 'pairs': NAMED, 'kinds': ('each', 'kind of a resource'), 'with': TEXTS,
               'disposables': TEXTS},
     'branch_coverage': {'cuts': TEXTS},
-    'package': {'include': TEXTS, 'link': TEXTS, 'proof': TEXT},
+    'package': {'include': TEXTS, 'link': TEXTS, 'proof': TEXT, 'run': ('list', 'start of a program')},
     'ci': {'packages': ('each', TEXTS)},
     'build': {'staged': YES, 'job_memory': NUMBER}}
 WHOLE = {'variables': ('each', VALUE), 'debug': ('each', VALUE), 'targets': ('each', ('each', VALUE)),
@@ -79,6 +79,8 @@ TABLES = {
                        'tested': LINES, 'always': YES},
     'source': {'!name': TEXT, '!url': TEXT, '!sha256': TEXT, '!into': TEXT, '!license': {str: TEXT, list: TEXTS},
                'top': TEXT, 'patches': TEXTS},
+    'start of a program': {'!run': TEXTS, '!claims': 'claim of a program'},
+    'claim of a program': {**CLAIMS, '!status': NUMBER, 'files': NAMED},
     'part': {'!name': TEXT, '!folder': TEXT, '!uses': TEXTS, '!third_party': TEXTS, 'package': 'package'},
     'module': MODULE,
     'artifact': {**MODULE, '!name': TEXT, '!kind': TEXT, '!sources': LINES},

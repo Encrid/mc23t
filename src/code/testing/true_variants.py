@@ -7,8 +7,9 @@ not there. Then each false variant fails too, and looks like a proof.
 
 is_alone  A table with 2 rows or more needs none of this, since true rows run
           beside the false ones.
-stamp_of  The sizes and the times of the outputs, the tests and the tools. A
-          true variant that passed counts until 1 of them changes. A run
+stamp_of  The sizes and the times of the outputs and of each file of the
+          project, since a case can place any of them. A true variant that
+          passed counts until 1 of them changes. A run
           with --break builds more outputs, and those change nothing.
 fails     Runs the true variant 1 time for all faults of the case.
 """
@@ -19,7 +20,8 @@ import os
 import threading
 from pathlib import Path
 
-from core.files import files, read_whole, write_whole
+from core.file_classes import files_listed
+from core.files import read_whole, write_whole
 from testing.cases import run_of
 
 FILE = 'passed.json'
@@ -33,7 +35,7 @@ def is_alone(case):
 def stamp_of(values, outputs):
     root = Path(values['root'])
     paths = [Path(path) for path in outputs.values()]
-    paths += [root / path for path in files(root, ['tests/**/*', 'tools/**/*']) if '__pycache__' not in path]
+    paths += [root / path for path in files_listed(root)]
     found = {}
     for path in paths:
         with contextlib.suppress(OSError):

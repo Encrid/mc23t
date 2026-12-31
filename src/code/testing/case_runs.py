@@ -28,20 +28,27 @@ from testing.claims import ALIVE, BREAKS, CRASHES, MEANT, RAN, TRAPS, UNMET, WRO
 from testing.test_files import place_files, stamp
 from testing.test_process import ended, environment, free_port, scripted, timed_start, waited
 
+UNHEARD = 'the text of each wait that never came'
+
 
 def ends_read(use, timeout, changes, mine, outputs, processor, rows):
-    root, helper = mine['root'], use.get('helper')
+    root, helper, mine[UNHEARD] = mine['root'], use.get('helper'), {}
     if helper:
         beside = timed_start(expanded(helper['run'], mine), root, timeout, environment(changes[0], mine), None,
                              processor)
-        waited(beside, expand(helper['wait'], mine))
+        mine[UNHEARD]['helper'] = None if waited(beside, expand(helper['wait'], mine)) else expand(helper['wait'], mine)
     running = timed_start(expanded(use['run'], mine), root, timeout, environment(changes[1], mine), use, processor)
-    scripted(running, use.get('script', []), outputs, mine)
+    mine[UNHEARD]['script'] = scripted(running, use.get('script', []), outputs, mine)
     answers = rows()
     ends = [ended(running, expand(use.get('stdin', ''), mine) if answers is None else answers, answers is not None)]
     ends += [ended(beside, expand(helper.get('stdin', ''), mine))] if helper else []
     mine[ALIVE] = [name for one in ([running, beside] if helper else [running]) for name in one['proc'].group.left]
     return ends
+
+
+def unheard(given, texts):
+    return next(('waits in its %s for "%s", and no line had that text' % (key, text) for key, text in texts.items()
+                 if text is not None and key in given), None)
 
 
 def tried(config, values, outputs, where, case, broken, counted=False, failing=None, part=False, order=None):
@@ -69,7 +76,8 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
         ends = ends_read(use, config['test']['timeout'], (counting, {**counting, **parts}), mine, outputs, processor,
                        lambda: typed_rows(use, broken, order, mine) if order is not None else None)
     met = failing_places.met_of(places)
-    mine[UNMET] = failing_places.missed(case.get('false', case) if broken else case, met)
+    given = case.get('false', case) if broken else case
+    mine[UNMET] = failing_places.missed(given, met) or unheard(given, mine[UNHEARD])
     mine[TRAPS] = failing_places.trapped(use, met)
     mine[WROTE] = sorted(path.as_posix() for path, was in linked.items() if stamp(path) != was)
     return ends, [one.get('claims', {}) for one in (use, use.get('helper')) if one], mine

@@ -24,14 +24,13 @@ spread  Gives the results in the order of the cases, so the output is the same
 """
 import concurrent.futures
 import contextlib
-import fnmatch
 import os
 import re
 import threading
 from pathlib import Path
 
 from core import locks, time_limits
-from core.files import files
+from core.files import files, fits
 from core.report import die
 from testing import affected_tests
 
@@ -104,9 +103,9 @@ def uses_of(config, values, running):
         if not patterns:
             die('[test] uses: %s has no pattern' % name)
         for pattern in patterns:
-            if not any(fnmatch.fnmatch(path, pattern) for path in paths):
+            if not any(fits(path, pattern) for path in paths):
                 die('[test] uses: %s matches no file' % pattern)
-        mine = [path for path in paths if any(fnmatch.fnmatch(path, pattern) for pattern in patterns)]
+        mine = [path for path in paths if any(fits(path, pattern) for pattern in patterns)]
         for group in run:
             whole = group['whole'] and group['code'] is None
             if whole or any(affected_tests.tests(config, root, found, group, path) for path in mine):

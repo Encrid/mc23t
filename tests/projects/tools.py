@@ -25,6 +25,9 @@ end      Reads a command to its end. After `most` seconds it stops the command, 
          the status is then None.
 start    Starts a command and gives the process. The rule can stop it, start it
          in another place, or give it more variables of the environment.
+fresh_variables
+         The variables of a person at a prompt. Those of this run would tell the
+         tools where the project and the store of the rule are.
 SHARED   The folders of the store that no command here changes. A link leads to
          them. The cache of zig is not one: a fault must not reach the real one.
 """
@@ -41,6 +44,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[2]
 CODE = Path('src') / 'code'
 OWN = 'tests/projects/tools.py'
+REMOVED = ('GIT_EDITOR', 'C23_')
 SINCE, SPAN = 10 ** 9, 6 * 10 ** 8
 SHARED = ('archives', 'csharp_guidelines', 'dotnet', 'lavapipe', 'llvm', 'slangc', 'wasmtime', 'zig')
 COUNTED = re.compile(r'^faults: [1-9][0-9]*$', re.M)
@@ -70,6 +74,10 @@ def stopped(why):
 
 def store_named(store, name):
     return store.with_name('%s_%s' % (store.name, name))
+
+
+def fresh_variables():
+    return {name: value for name, value in {**os.environ}.items() if not name.startswith(REMOVED)}
 
 
 class Tools:

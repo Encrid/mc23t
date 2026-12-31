@@ -25,6 +25,7 @@ end_group     A program can start another one before it ends, so this looks
               again.
 cores         The processors of each core. Each processor names the ones that
               share its core.
+path_letters  A path with other letters is another path.
 let_delete    Linux lists and empties no folder without its rights.
 plain_archive No target of Linux has an archive in zstd.
 hold_children A signal that ends the tool also ends what it started. Linux
@@ -184,6 +185,10 @@ def hold_children():
 
 def link_folder(source, place):
     os.symlink(source, place, target_is_directory=True)
+
+
+def path_letters(data):
+    return data
 
 
 def real_path(path):

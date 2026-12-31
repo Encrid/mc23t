@@ -18,6 +18,7 @@ FORCED   The acts of some cases of each program, so each seed has a kept text, a
          block that comes back, and a value that nobody took.
 both     A program of C# and one of C write into the file of 1 case at the same
          time.
+NONE     Its case is a program of Python, so no code that counts runs.
 STATIC   Gives back a door that nobody opened.
 EMPTY    realloc with 0 bytes. Its case has a line of its own.
 """
@@ -31,13 +32,16 @@ from projects.toml_text import toml_text
 
 DIFFER = 'the report of the leaks'
 LOST, STATUS = 'the report of the leaks is there', 'the run is red if a case is wrong'
+NONE = 'a run whose cases reach no counted file is red'
 THINGS = 'a memory', 'an event', 'an object', 'a resource'
 VERBS = {'keeps': 'keeps', 'gives': 'gives back', 'calls': 'takes with 0 bytes'}
 CLAIMS = (*('%s %s %s that a case %s' % (DIFFER, how, thing, verb) for how in ('lacks', 'has also')
-            for thing in THINGS for verb in VERBS.values()), LOST, STATUS)
+            for thing in THINGS for verb in VERBS.values()), LOST, STATUS, NONE)
 OPENS = '\t\tusing FileStream file = LockedFile.Open( path );\n'
 ENDS = '\t\tusing StreamWriter lines = new( file );\n\t\tint row = 0;\n\n\t\tfile.Position = file.Length;\n'
 FAULTS = {
+    'a run that counts nothing is green': (
+        'instrumenting/resource_leaks.py', 'if empty == len(cases) and files and not unmeasured:', 'if False:', NONE),
     'a block that comes back does not count': (
         'instrumenting/c/counted_calls.py', "'++' if act == 'take' else '--'", "'++' if act == 'take' else '+= 0'",
         DIFFER + ' has also a memory that a case keeps'),
@@ -286,8 +290,22 @@ def thing_of(line):
     return '%s that a case %s' % (kind, VERBS[verb])
 
 
+def reaches_none(draw, world, project):
+    name = draw.word()
+    case = {'name': name, 'run': ['{python}', '-c', "print('done')"], 'process': 'command', 'kind': 'whole',
+            'claims': {'status': 0, 'line': ['done']}, 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
+    root = world.folder('project', project.changed(more=(*project.more, (
+        'tests/cases/main.toml', 'code = ["src/*/*"]\n' + toml_text({'case': [case]})))))
+    said = world.run(root, 'test', '--leaks')
+    claim(said.status == 1 and 'no case ran a counted file' in said.text, '%s: %d: %s' % (
+        NONE, said.status, said.text[-900:]))
+    world.good(root, 'test', '--leaks', '--unmeasured')
+
+
 def holds(draw, world):
     project, cases = project_of(draw, draw.order(('csharp', ('c', 'cxx')[int(draw.seed) % 2])))
+    if world.aimed in ('', NONE):
+        reaches_none(draw.inner('none'), world, project)
     said = world.run(world.folder('project', project), 'test', '--leaks')
     claim('leaks: %d cases, ' % len(cases) in said.text, '%s: %s' % (LOST, said.text[-3000:]))
     empty = {case.name for *_, case in cases if case.empty}

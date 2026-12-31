@@ -24,7 +24,7 @@ import subprocess
 import sys
 
 from projects.claims import claim
-from setup.git_repository import fresh_variables
+from projects.tools import fresh_variables
 
 LINUX = platform.system() != 'Windows'
 KEY = re.compile(r'([\w.-]+|\'[^\']*\'):(?: +(.*))?')

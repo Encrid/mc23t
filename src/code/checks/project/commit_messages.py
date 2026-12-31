@@ -21,11 +21,10 @@ import json
 import os
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
 from core.arguments import arguments
-from core.git import repository
+from core.git import answer, commit_named, one_line, repository
 from core.report import die, report
 from core.settings import config_of
 
@@ -52,8 +51,7 @@ def faults(message, rules):
 
 
 def git_setting(root, name, default):
-    done = subprocess.run(['git', '-C', str(root), 'config', '--get', name], capture_output=True, text=True)
-    return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else default
+    return one_line(answer(root, 'config', '--get', name, fine=(0, 1))) or default
 
 
 def cleaned_by_git(root, lines, char, hooked):
@@ -64,9 +62,10 @@ def cleaned_by_git(root, lines, char, hooked):
         return char in [line.rstrip() for line in lines]
     if os.environ.get('GIT_EDITOR') != ':':
         return True
-    done = subprocess.run(['git', '-C', str(root), 'rev-parse', '--absolute-git-dir'], capture_output=True, text=True)
-    folder = Path(done.stdout.strip()) if done.returncode == 0 else None
-    return bool(folder) and any((folder / name).is_file() for name in STEPS)
+    if not repository(root):
+        return False
+    folder = Path(one_line(answer(root, 'rev-parse', '--absolute-git-dir')))
+    return any((folder / name).is_file() for name in STEPS)
 
 
 def message_of(path, root, hooked=False):
@@ -140,9 +139,7 @@ def branch_refs(root, branches):
     found = []
     for branch in (branches['work'], branches['release']):
         for name in ('origin/' + branch, branch):
-            done = subprocess.run(['git', '-C', str(root), 'rev-parse', '--verify', '-q', name + '^{commit}'],
-                                  capture_output=True)
-            if done.returncode == 0:
+            if commit_named(root, name):
                 found.append(name)
                 break
     return found
@@ -152,9 +149,7 @@ def own_span(root, branches):
     refs = branch_refs(root, branches)
     if not refs:
         return ['-1', 'HEAD']
-    done = subprocess.run(['git', '-C', str(root), 'rev-list', '-1', 'HEAD', '--not'] + refs,
-                          capture_output=True, text=True)
-    return ['HEAD', '--not'] + refs if done.stdout.strip() else ['-1', 'HEAD']
+    return ['HEAD', '--not'] + refs if answer(root, 'rev-list', '-1', 'HEAD', '--not', *refs) else ['-1', 'HEAD']
 
 
 def main():
@@ -175,16 +170,12 @@ def main():
         if args.commits is not None:
             die('no program git')
         return report([], 0, 'commits', 'this folder has no commit of git')
-    head = subprocess.run(['git', '-C', str(args.root), 'rev-parse', '--verify', '-q', 'HEAD'], capture_output=True)
-    if args.commits is None and not (repository(args.root) and head.returncode == 0):
+    if args.commits is None and not (repository(args.root) and commit_named(args.root, 'HEAD')):
         return report([], 0, 'commits', 'this folder has no commit of git')
     settings = config_of(args.root)
     span = [args.commits] if args.commits is not None else own_span(args.root, settings['branches'])
-    done = subprocess.run(['git', '-C', str(args.root), 'log', '-z', '--format=%h%n%B'] + span,
-                          capture_output=True, text=True, encoding='utf-8')
-    if done.returncode:
-        die('git log %s: %s' % (' '.join(span), done.stderr.strip()))
-    commits = [entry.strip('\n').partition('\n') for entry in done.stdout.split('\0') if entry.strip()]
+    told = answer(args.root, 'log', '-z', '--format=%h%n%B', *span).decode('utf-8', 'replace')
+    commits = [entry.strip('\n').partition('\n') for entry in told.split('\0') if entry.strip()]
     rules = settings['commit_messages']
     report(['%s: %s' % (name, fault) for name, _, message in commits for fault in faults(message.strip(), rules)],
            len(commits), 'commits', 'the branch has no new commit')

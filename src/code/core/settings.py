@@ -14,6 +14,9 @@ kinds_of     A kind of the tools has 1 form for each language, as program.c. A
              kind of the project has 1 form only.
 no_exception Stops if a table states an exception. No check reads one, so it
             would look as if the fault was excused.
+own_debug   Stops if the debug build of a project changes a flag of the tools
+            or a built-in variable. With `sanitize`, the run of the sanitizers
+            would look for nothing.
 part_of     The part whose folder holds the path. The longest folder wins.
 no_unread   Stops at a table or a key that no tool reads, and at a value with
             another form. A wrong name would else turn a check off silently.
@@ -82,8 +85,16 @@ def config_of(root, every=False):
         merged(whole, more, name, whence)
     if not every:
         whole['targets'] = targets_of(whole)
+    own_debug(whole)
     whole['kinds'], whole['test'] = kinds_of(whole['kinds']), whole.get('test', {})
     return whole
+
+
+def own_debug(whole):
+    tools = tools_table()
+    for name in whole['debug']:
+        if name not in tools['debug'] and (name in tools['variables'] or name not in whole.get('variables', {})):
+            die('[debug] states %s, and it can change only a variable that the project states in [variables]' % name)
 
 
 def kinds_of(table):

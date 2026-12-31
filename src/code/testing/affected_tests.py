@@ -17,15 +17,14 @@ deleted       A deleted file that no group names now gives the groups of the
 beside        Into the branch of the releases, the branches are measured. A
               file is measured only when each group that tests it runs.
 """
-import fnmatch
-import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
 from core.arguments import arguments
-from core.files import files, own_places
-from core.git import base, repository
+from core.file_classes import files_listed
+from core.files import files, fits, own_places
+from core.git import answer, base, changed_files, held, paths_in, repository
 from core.report import die
 from core.settings import case_tables, config_of, part_of
 
@@ -54,14 +53,9 @@ def part_of_path(settings, root, path):
     return part_of(settings, path[len(top):]) if top else None
 
 
-def git(root, *argv):
-    done = subprocess.run(['git', '-C', str(root)] + list(argv), capture_output=True)
-    return None if done.returncode else done.stdout
-
-
 def at_base(root, path, into):
     shared = repository(root) and base(root, into)
-    return git(root, 'show', shared + ':' + path) if shared else None
+    return held(root, shared, path) if shared else None
 
 
 def versions(root, path, into):
@@ -75,8 +69,7 @@ def versions(root, path, into):
 
 
 def deleted(root, path, into):
-    shared = repository(root) and not (root / path).exists() and base(root, into)
-    return bool(shared) and git(root, 'cat-file', '-e', shared + ':' + path) is not None
+    return not (root / path).exists() and at_base(root, path, into) is not None
 
 
 def checked_only(root, into):
@@ -101,11 +94,9 @@ def failed_only(root, path, into):
 def calling(root, names):
     if not names:
         return []
-    done = subprocess.run(['git', '-C', str(root), 'grep', '-l', '-z', '-w', '-F', '--untracked']
-                          + [item for name in names for item in ('-e', name)], capture_output=True)
-    if done.returncode > 1:
-        die('git grep fails in %s: %s' % (root, done.stderr.decode('utf-8', 'replace').strip()))
-    return [path for path in done.stdout.decode('utf-8').split('\0') if path and not path.startswith(CONFIG)]
+    found = answer(root, 'grep', '-l', '-z', '-w', '-F', '--untracked',
+                   *(item for name in names for item in ('-e', name)), fine=(0, 1))
+    return [path for path in paths_in(found) if not path.startswith(CONFIG)]
 
 
 def groups(settings, root):
@@ -142,7 +133,7 @@ def tests(settings, root, found, group, path):
     if path in [other['file'] for other in found]:
         return path == group['file']
     if group['code'] is not None:
-        return any(fnmatch.fnmatch(path, pattern) for pattern in group['code'])
+        return any(fits(path, pattern) for pattern in group['code'])
     if group['whole']:
         return False
     built = path.startswith(CODE + (CONFIG,)) or path == PROJECT
@@ -215,22 +206,20 @@ def given_text(path):
         die('cannot read the list %s' % path)
 
 
-def changed_text(root, into):
-    since = repository(root) and base(root, into)
-    if not since:
-        return ''
-    done = subprocess.run(['git', '-C', str(root), 'diff', '--name-only', since], capture_output=True, encoding='utf-8')
-    if done.returncode:
-        die('git diff %s: %s' % (since, done.stderr.strip()))
-    return done.stdout
+def own_changes(root, into):
+    if not repository(root):
+        print('this folder is no repository of git, so its change is not known')
+        return []
+    since = base(root, into)
+    return changed_files(root, since) if since else files_listed(root)
 
 
 def main():
     args = arguments('--changed', '--into')
     settings = config_of(args.root)
     into = args.into or settings['branches']['work']
-    text = given_text(args.changed) if args.changed else changed_text(args.root, into)
-    paths = [line.strip().replace('\\', '/') for line in text.splitlines() if line.strip()]
+    paths = [line.strip().replace('\\', '/') for line in given_text(args.changed).splitlines() if line.strip()] \
+        if args.changed else own_changes(args.root, into)
     own_places(args.root, [*(top + '**/*' for top in BUILT[1:]), *FILES])
     found, bare = scope_groups(settings, args.root, paths, into) if paths else ([], False)
     if not args.changed:

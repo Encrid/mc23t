@@ -49,6 +49,7 @@ RIGHT, PORTS = '%s has its right result', 'each run of a case has a port of its 
 OTHERS, HELD = 'the last lines name each case that does not run here', 'a run names the file that a program holds'
 SLOWEST = 'a run names its 10 slowest cases in their order'
 COUNTS, ROUNDS = 'a red case tells how many of its copies are bad', 'a run of rounds ends at its first red round'
+THEIRS, NO_GROUP = 'a group with no case for this machine is told and not red', 'a group that no file has is red'
 WINDOWS = sys.platform == 'win32'
 FAULTS = {
     'a crash is not seen': ('testing/claims.py', 'elif crashed_unstated(claim, code, said):', 'elif False:',
@@ -62,7 +63,7 @@ FAULTS = {
         'testing/claims.py', "if match and not any(", "if False and not any(",
         RIGHT % 'a refusal that no claim names'),
     'a false order is green': (
-        'testing/claims.py', 'return all(any(line == one.strip() for one in rest) for line in wanted)',
+        'core/stated_claims.py', 'return all(any(line == one.strip() for one in rest) for line in wanted)',
         'return set(wanted) <= {one.strip() for one in lines}', RIGHT % 'a false order'),
     'a step puts no file': ('testing/test_process.py', "swapped(spare, located(path, values), values['case'])", 'pass',
                             RIGHT % 'a step that puts a file'),
@@ -93,8 +94,17 @@ FAULTS = {
         'testing/test_process.py', "time.sleep(step['pause'])", 'pass', RIGHT % 'a step that pauses'),
     'the command starts before its helper is ready': (
         'testing/case_runs.py', "waited(beside, expand(helper['wait'], mine))", 'pass', RIGHT % 'a case with a helper'),
+    'a script that never ran is green': (
+        'testing/case_runs.py', "mine[UNHEARD]['script'] = scripted(", "mine[UNHEARD]['none'] = scripted(",
+        RIGHT % 'a step that waits for nothing'),
+    'a helper that is never ready is green': (
+        'testing/case_runs.py', "mine[UNHEARD]['helper'] = None if", "mine[UNHEARD]['helper'] = None if True or",
+        RIGHT % 'a helper that writes nothing'),
     'all runs of a case have 1 port': (
         'testing/case_runs.py', "mine['port'] = free_port()", "mine['port'] = 45123", PORTS),
+    'a group of another system is red': (
+        'testing/cases.py', 'known = here | {group for group, _ in LEFT_OUT}', 'known = here', THEIRS),
+    'a group can have any name': ('testing/cases.py', '        if name not in known:', '        if False:', NO_GROUP),
     'the cases of another system run': (
         'testing/cases.py', "if 'systems' not in case or here & set(case['systems'])]", ']', OTHERS),
     'a step sends no signal': ('testing/test_process.py',
@@ -245,13 +255,14 @@ SHAPES = (Shape('a crash', crash=True),
           Shape('a step that removes a file', remove), Shape('a step that sends a signal', hear),
           Shape('a red case with a file', make, wrong=True))
 ENDED, WHOLE = Shape('a table that ends early', ends=True), Shape('a table that runs to its end')
-STATED = HANGS, IGNORES, CUTS, PAUSES, MUTES, LONG, RAW, HELPS = (
+STATED = HANGS, IGNORES, CUTS, PAUSES, MUTES, LONG, RAW, HELPS, WAITS, SILENT = (
     'a step that hangs up', 'a case that ignores the interrupt', 'a step that closes the output', 'a step that pauses',
-    'a case that flushes nothing', 'a case with a long answer', 'an output that is no text', 'a case with a helper')
+    'a case that flushes nothing', 'a case with a long answer', 'an output that is no text', 'a case with a helper',
+    'a step that waits for nothing', 'a helper that writes nothing')
 CLAIMS = (*(RIGHT % name for name in STATED), *(RIGHT % shape.name for shape in (ENDED, *SHAPES)),
           RIGHT % 'a drawn table', RIGHT % 'a drawn case', 'a run with a red case ends with 1',
           'the run of the branches ends with the red cases', 'a red case keeps its files',
-          PORTS, OTHERS, HELD, SLOWEST, COUNTS, ROUNDS)
+          PORTS, OTHERS, HELD, SLOWEST, COUNTS, ROUNDS, THEIRS, NO_GROUP)
 
 
 def keys_of(case, kinds, shape):
@@ -342,6 +353,9 @@ def stated_cases(draw):
     yield HELPS, ['show={case}/made.txt'], {'line': ['shown ' + word]}, {'helper': {
         'run': ['{python}', '{root}/' + SPEAKER, 'nap=1', 'make={case}/made.txt=' + word, 'say=' + ready, 'read'],
         'wait': ready, 'stdin': word + '\n', 'claims': {'status': 0, 'line': ['read ' + word]}}}
+    yield WAITS, ['say=' + word], {'status': 0, 'line': [word]}, {'script': [one, {'type': word}]}
+    yield SILENT, ['say=' + word], {'status': 0, 'line': [word]}, {'helper': {
+        'run': ['{python}', '{root}/' + SPEAKER, 'say=' + word], 'wait': ready}}
 
 
 def stated_ones(draw):
@@ -349,7 +363,7 @@ def stated_ones(draw):
         name = draw.word()
         yield shape, {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, *acts], 'claims': claims, **more,
                       'process': 'command', 'false': {
-                          'run': ['{python}', '-c', 'print()'], 'breaks': broken_by(claims)}}, {name: True}
+                          'run': ['{python}', '-c', 'print()'], 'breaks': broken_by(claims)}}, {name: shape not in (WAITS, SILENT)}
 
 
 def here_or_else(draw, every):
@@ -394,6 +408,20 @@ def repeated(draw, world, root):
         said = world.run(root, 'test', '--group', group, *map(str, words))
         claim(said.status != 0 and wanted in said.text and 'round 3 of' not in said.text, '%s: not %s: %d: %s' % (
             COUNTS if group == 'copied' else ROUNDS, wanted, said.status, said.text[-2000:]))
+
+
+def elsewhere(draw, world, root):
+    theirs, name = (SYSTEMS if WINDOWS else SYSTEMS[::-1])[1], draw.word()
+    case = {'name': name, 'run': ['{python}', '-c', "print('here')"], 'claims': {'line': ['here']}, 'process': 'command',
+            'systems': theirs[:1], 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
+    (root / 'tests' / 'cases' / 'theirs.toml').write_text(toml_text({'case': [case]}), encoding='utf-8')
+    for words in ((), ('--break',), ('--leaks', '--branches')):
+        said = world.run(root, 'test', '--group', 'theirs', *words)
+        claim(said.status == 0 and 'did not run: theirs: ' in said.text and name in said.text, '%s: %s: %d: %s' % (
+            THEIRS, words, said.status, said.text[-2000:]))
+    said = world.run(root, 'test', '--group', 'theirs', '--group', name)
+    claim(said.status == 1 and 'no case group ' + name in said.text, '%s: %d: %s' % (
+        NO_GROUP, said.status, said.text[-2000:]))
 
 
 def drawn_ones(draw, aimed):
@@ -441,7 +469,7 @@ def holds(draw, world):
     root = world.folder('project', project.changed(more=(
         (SETTINGS, settings), ('tests/cases/drawn.toml', text), (SPEAKER, speaker), (WORDS, 'the words'),
         (ARTIFACTS, files_of(project)[ARTIFACTS] + PLACING))))
-    if world.aimed not in (HELD, COUNTS, ROUNDS):
+    if world.aimed not in (HELD, COUNTS, ROUNDS, THEIRS, NO_GROUP):
         said = world.run(root, 'test', '--group', 'drawn')
         if world.aimed in ('', PORTS):
             ports(root, sum('bind={port}' in case.get('run', ()) for _, case, _ in every))
@@ -452,6 +480,8 @@ def holds(draw, world):
         counted(wanted, world.run(root, 'test', '--group', 'drawn', '--branches', '--unmeasured'))
     if world.aimed in ('', COUNTS, ROUNDS):
         repeated(draw, world, root)
+    if world.aimed in ('', THEIRS, NO_GROUP):
+        elsewhere(draw.inner('theirs'), world, root)
     if world.aimed in ('', HELD):
         held(draw, world, root)
     return repr(sorted(wanted.items()))

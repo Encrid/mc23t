@@ -32,8 +32,9 @@ import shutil
 from projects.claims import claim
 from projects.drawn_repository import committed, configured, pointed, repository
 from projects.small_projects import draw_project, files_of
+from projects.tools import fresh_variables
 from setup.drawn_messages import message_of, table_rules
-from setup.git_repository import GIT, fresh_variables, git_done, git_run, started
+from setup.git_repository import GIT, git_done, git_run, started
 
 HOOKS, MESSAGES = 'setup/git_hooks.py', 'checks/project/commit_messages.py'
 LINUX = platform.system() != 'Windows'

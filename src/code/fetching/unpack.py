@@ -21,13 +21,12 @@ unpacked    The filter data refuses a path outside the folder.
 """
 import contextlib
 import dataclasses
-import fnmatch
 import json
 import os
 import tarfile
 import zipfile
 
-from core.files import sha256
+from core.files import fits, sha256
 from core.machine import SYSTEM
 from core.own_writes import all_extracted, cleared, opened_own, own_path, put_whole, text_written, zip_extracted
 from core.report import die
@@ -131,7 +130,7 @@ def given_name(folder, new):
 
 def wanted(name, keep):
     inner = name.split('/', 1)[1] if '/' in name else ''
-    return keep is None or any(fnmatch.fnmatchcase(inner, glob) for glob in keep)
+    return keep is None or any(fits(inner, glob) for glob in keep)
 
 
 def unpacked(path, folder, keep=None):

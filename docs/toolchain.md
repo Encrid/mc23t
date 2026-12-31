@@ -63,7 +63,7 @@ These options are for `test`:
 | `--break` | Runs the false variants. Each one must fail. If the true variant did not pass with the same files, it runs first and must pass. |
 | `--masks <n>` | Mixes the false rows of a table in more ways. |
 | `--branches` | Fails if a branch of the code did not run, or if a case is not as written. It gives no report if the time limit ended a case. |
-| `--leaks` | Fails if a case keeps what the code took, or is not as written. With `--branches`, 1 run and 1 build give both reports. |
+| `--leaks` | Fails if a case keeps what the code took, or is not as written, or if no case runs a counted file. With `--branches`, 1 run and 1 build give both reports. |
 | `--seeds <n>` | Adds new seeds to the rules. |
 | `--rounds <n>`, `--workers <n>` | How often the cases run, and how many at the same time. |
 | `--copies <n>` | How many copies of each case run at the same time. The default is in [the cases](cases.md#runs-at-the-same-time). |
@@ -87,7 +87,7 @@ The reports of `--sanitize` name the file and the line of the fault. It needs no
 
 Only 1 run at a time uses `build`. A second one waits, and `clean` stops. A run that a case started goes on, since its parent holds the folder.
 
-A package holds no path of the machine that built it. `pack` reads each file, and stops at such a path.
+A package holds no path of the machine that built it. `pack` reads each file, and stops at such a path. The zip is there only after its proof.
 
 ## The build
 

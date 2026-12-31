@@ -10,6 +10,9 @@ each language.
 
 The project passes each check from the first day, so a fault is always new.
 
+quoted_words
+      The case runs a program from the output of the build. The proof of the
+      package runs the same one from the package.
 own_commit
       The folder of the store has the hash of the commit as its name.
 main  It never writes into a folder that holds something, since it could hide a
@@ -32,14 +35,13 @@ HOLDER
 import argparse
 import datetime
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 from building.build_graph import PACKED, TAKEN, has_libraries, name_free
 from checks.project.given_files import given_texts
 from core.folders import HERE, SOURCE
-from core.git import repository
+from core.git import answer, commit_named, repository
 from core.languages import LANGUAGES, language_module
 from core.own_writes import text_given
 from core.report import die
@@ -63,6 +65,11 @@ targets = [{targets}]
 
 [test]
 timeout = 60
+
+[package]
+run = [
+{proofs}
+]
 '''
 README = '''# {name}
 
@@ -116,9 +123,9 @@ false = {{ run = ["{{python}}", "-c", "print()"], breaks = "line" }}
 def own_commit():
     if not repository(HERE):
         return HERE.name
-    said = [subprocess.run(['git', '-C', str(HERE), *words], capture_output=True, encoding='utf-8').stdout.strip()
-            for words in (('status', '--porcelain'), ('rev-parse', 'HEAD'))]
-    return said[1] if not said[0] else die('the tools have a change that no commit holds, and a project names a commit')
+    if answer(HERE, 'status', '--porcelain'):
+        die('the tools have a change that no commit holds, and a project names a commit')
+    return commit_named(HERE, 'HEAD')
 
 
 def license_text(name):
@@ -138,11 +145,15 @@ def new_options():
     return ap.parse_args()
 
 
+def quoted_words(command, name):
+    return ', '.join('"%s"' % word.replace('{name}', name) for word in command)
+
+
 def programs_of(config, languages, values):
     twice = [language for at, language in enumerate(languages) if language in languages[:at]]
     if twice:
         die('--language %s comes 2 times, and a project gets 1 program of each language' % twice[0])
-    texts, artifacts = {}, []
+    texts, artifacts, proofs = {}, [], []
     for language in languages:
         first, name = language_module(language, 'first_files'), values['name']
         name += '_' + language if texts else ''
@@ -151,10 +162,14 @@ def programs_of(config, languages, values):
         name_free(config, language, name)
         mine = {**values, 'name': name, 'title': name.title().replace('_', ''), 'source': first.SOURCE,
                 'ending': Path(first.SOURCE).suffix}
-        mine['run'] = ', '.join('"%s"' % word.replace('{name}', name) for word in first.RUN)
+        mine['run'] = quoted_words(first.RUN, name)
         artifacts.append(getattr(first, 'ARTIFACT', ARTIFACT).format(**mine))
         texts['tests/cases/%s.toml' % (language if texts else 'main')] = getattr(first, 'CASE', CASE).format(**mine)
         texts[first.SOURCE] = first.TEXT.format(**mine)
+        proof = quoted_words(getattr(first, 'PROOF', first.RUN), name)
+        proofs.append('    { run = [%s], claims = { status = 0, line = ["%s"] } },' % (
+            proof.replace('{out}', '{package}'), getattr(first, 'LINE', name)))
+    values['proofs'] = '\n'.join(proofs)
     return {'.toolchain/config/artifacts.toml': '\n'.join(artifacts), **texts}
 
 
@@ -174,8 +189,8 @@ def main():
     values = {'name': named.group(1), 'repository': args.repository, 'holder': args.holder, 'license': args.license,
               'address': ADDRESS, 'commit': own_commit(), 'year': datetime.date.today().year, 'bar': BAR,
               'targets': ', '.join('"%s"' % one for one in config['targets'])}
-    texts = {'.toolchain/project.toml': SETTINGS.format(**values), 'readme.md': README.format(**values),
-             **programs_of(config, args.language, values)}
+    texts = programs_of(config, args.language, values)
+    texts = {'.toolchain/project.toml': SETTINGS.format(**values), 'readme.md': README.format(**values), **texts}
     texts['license'] = license_text(args.license)
     texts.update({name: (HERE / name).read_text(encoding='utf-8') for name in ('.gitattributes', '.gitignore')})
     pin = {'repository': ADDRESS, 'commit': values['commit']}

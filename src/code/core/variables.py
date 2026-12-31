@@ -8,6 +8,9 @@ A later source wins: the tools, the target, the project, the debug build, then
 the command line. A project cannot take a name of the first 2, because a
 path of the tools must mean the same in each project.
 
+given_variable
+            Gives a source, or a tool of a project or a language, its variable.
+            A name that has a different value stops the command.
 located     A path below the root of the project.
 expanded    A list that is a full item gives each of its items. Inside a text,
             a list needs a separator: {name:separator}.
@@ -30,6 +33,11 @@ from core.own_writes import folder_made
 from core.report import die
 
 NAME = re.compile(r'\{([a-z_][a-z0-9_]*)(?::([^{}]*))?\}')
+
+
+def given_variable(values, name, value, what):
+    if values.setdefault(name, value) != value:
+        die('%s has the name %s, and a variable of the tools or another source has it already' % (what, name))
 
 
 def located(text, values):

@@ -241,9 +241,21 @@ If such a program copies text of a source into the output, the step names that f
 
 | Key | Value |
 | --- | --- |
-| `proof` | The source of the program. |
+| `proof` | The source of the program. A package with a header or an archive must have it. |
+| `run` | The commands that start the programs of the package. `{package}` is the folder of the unpacked zip. |
 | `link` | Optional. The files of other projects that a user of the package must link too. |
 | `include` | Optional. The folders with headers of other projects that a user of the package needs too. |
+
+`pack` stops if the package has no proof. `run` starts each program that the zip holds. Such a command claims its end in the words of a case: `docs/cases.md`. It must claim its `status`.
+
+```toml
+[package]
+run = [
+    { run = ["{package}/greet{exe}", "Ada"], claims = { status = 0, line = ["hello, Ada"] } },
+]
+```
+
+A program of another target cannot start here. Then `pack` names the target whose machine has to start it, and the gate `test` does that.
 
 `check` refuses a file of the project itself in `link` and `include`. The package must hold that file.
 
@@ -257,7 +269,7 @@ A repository can hold parts that build, test and release apart: `[parts.<part>]`
 | `folder` | Its folder in `src`, `include`, `tests` and the documents. |
 | `uses` | The parts that it needs. They are built first. |
 | `third_party` | The sources and the folders of `third_party` whose license its zip holds. It names each source whose code is in the zip, else `check` is red. |
-| `package` | Optional. Its proof, with the keys of `[package]`. |
+| `package` | Its proof, with the keys of `[package]`. |
 
 ## [build]
 

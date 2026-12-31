@@ -17,12 +17,11 @@ hooked  Writes no hook into a folder outside the repository. Each repository
         of the machine can use that folder, and would run this code.
 """
 import shlex
-import subprocess
 import sys
 from pathlib import Path
 
 from core.arguments import arguments
-from core.git import repository
+from core.git import answer, one_line, repository
 from core.own_writes import text_given
 
 MARK = 'mc23t: project.py fetch writes this hook'
@@ -45,17 +44,13 @@ exec "$python" -E -s "$project" {command}{given}
 
 
 def git_path(root, *more):
-    done = subprocess.run(['git', '-C', str(root), 'rev-parse', '--path-format=absolute'] + list(more),
-                          capture_output=True, text=True)
-    return None if done.returncode else Path(done.stdout.strip()).resolve()
+    return Path(one_line(answer(root, 'rev-parse', '--path-format=absolute', *more))).resolve()
 
 
 def hooked(root):
     if not repository(root):
         return
     folder, common = git_path(root, '--git-path', 'hooks'), git_path(root, '--git-common-dir')
-    if not (folder and common):
-        return
     if not folder.is_relative_to(common):
         print('no hook is written: core.hooksPath names a folder outside the repository, and each '
               'repository that uses that folder would run it')

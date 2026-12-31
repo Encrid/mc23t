@@ -11,8 +11,6 @@ crashed    A crash proves nothing about a claim, so it never counts as the
            answer that a false variant must give.
 answered   Gives each row its own verdict. The first row with no answer is the
            one that ended the program.
-TESTS      What each claim asks. untrue gives the name of each one that is
-           false.
 broken_as_stated
            A false variant that breaks only another claim shows that one, and
            says nothing about its own. The run prints the others too.
@@ -29,12 +27,12 @@ said_by_all
 import re
 from pathlib import Path
 
+from core.stated_claims import each_claim, holds, untrue
 from core.tool_commands import status
-from core.variables import expand, located
-from testing.case_files import claims_named, each_claim
+from core.variables import expand
+from testing.case_files import claims_named
 from testing.case_seeds import SHARES
 from testing.cases import flipped_of
-from testing.near_numbers import near_lines
 
 ANSWER = re.compile(r'row (\d+):')
 DONE = re.compile(r'row (\d+) done')
@@ -51,43 +49,6 @@ USAGE = 2
 NONE = 'has no result'
 UNMADE = ': not claimed: '
 UNENDED = 'did not end in '
-
-
-def ordered(wanted, lines):
-    rest = iter(lines)
-    return all(any(line == one.strip() for one in rest) for line in wanted)
-
-
-def holding(path, text):
-    return path.is_file() and text in path.read_text(encoding='utf-8')
-
-
-def same(path, said):
-    return path.is_file() and path.read_text(encoding='utf-8') == said
-
-
-TESTS = {
-    'status': lambda value, code, said, values: code == value,
-    'status_not': lambda value, code, said, values: code != value,
-    'line': lambda line, code, said, values: expand(line, values) in said.split('\n'),
-    'near': lambda claim, code, said, values: near_lines(claim, said.split('\n'), values),
-    'has': lambda text, code, said, values: expand(text, values) in said,
-    'refused': lambda text, code, said, values: expand(text, values) in said,
-    'lacks': lambda text, code, said, values: expand(text, values) not in said,
-    'matches': lambda text, code, said, values: re.search(expand(text, values), said, re.S),
-    'matches_not': lambda text, code, said, values: not re.search(expand(text, values), said, re.S),
-    'order': lambda lines, code, said, values: ordered([expand(line, values) for line in lines], said.split('\n')),
-    'output': lambda path, code, said, values: same(located(path, values), said),
-    'files': lambda pair, code, said, values: holding(located(pair[0], values), expand(pair[1], values))}
-
-
-def untrue(claims, code, said, values):
-    return ['%s %s' % (key, name) for key, name, item in each_claim(claims)
-            if key in TESTS and not TESTS[key](item, code, said, values)]
-
-
-def holds(claims, code, said, values):
-    return not untrue(claims, code, said, values)
 
 
 def untrue_row(claims, code, answer, values):

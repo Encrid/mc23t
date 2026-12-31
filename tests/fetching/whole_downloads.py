@@ -41,11 +41,13 @@ import zipfile
 
 from projects.claims import claim
 from projects.small_projects import draw_project
+from projects.toml_text import toml_text
 
 BYTES, REST = 'a source has its right bytes', 'fetch takes the rest of a stopped download'
 END, SECOND = 'a patch with no end is refused', 'fetch asks each address until 1 is good'
 OUT = 'an archive writes only into its folder'
-CLAIMS = (BYTES, REST, END, SECOND, OUT, 'a patch of another file is refused', 'a source from a good server is there',
+USELESS, LETTERS = 'a patch that changes nothing stops fetch', 'a patch keeps the bytes of a file in any encoding'
+CLAIMS = (BYTES, REST, END, SECOND, OUT, USELESS, LETTERS, 'a patch of another file is refused', 'a source from a good server is there',
           'fetch has no error of its own', 'fetch ends with 1 for a refused patch')
 FAULTS = {
     'no digest is compared': (
@@ -57,6 +59,11 @@ FAULTS = {
         'fetching/patches.py', '            if not whole:', '            if False:', END),
     'only the first mirror is asked': (
         'fetching/download.py', 'for address in mirrors())', 'for address in mirrors()[:1])', SECOND),
+    'a patch with no line of git is whole': (
+        'fetching/patches.py', '    if not parts:', '    if False:', USELESS),
+    'a file is read as UTF-8': (
+        'fetching/patches.py', "read_bytes().decode('latin-1').split(", "read_bytes().decode('utf-8', 'replace').split(",
+        LETTERS),
     'an archive can write outside': (
         'fetching/unpack.py', "filter='data',", "filter='fully_trusted',", OUT)}
 STORES = {'archives': ('archives',)}
@@ -263,6 +270,34 @@ def with_members(form, members):
     return out.getvalue()
 
 
+def useless(draw, world, tools):
+    name, file, line = draw.word(), draw.word() + '.txt', draw.word().encode()
+    old, new = b'%s\n\xe9 of it\nlast\n' % line, b'%s\n\xe9 of it\nother\n' % line
+    data, body = packed('zip', {file: old}), '@@ -1,3 +1,3 @@\n %s\n \xe9 of it\n-last\n+other\n' % line.decode()
+    git, near = 'diff --git a/{0} b/{0}\n'.format(file), '--- a/{0}\n+++ b/{0}\n'.format(file)
+    forms = {'good': git + near + body, 'plain': near + body, 'empty': '', 'words': 'It changes nothing.\n',
+             'no prefix': git + near.replace('a/', '').replace('b/', '') + body, 'mode': git + 'old mode 1\nnew mode 2\n',
+             'new file': git + '--- /dev/null\n+++ b/%s\n@@ -0,0 +1 @@\n+one\n' % draw.word(),
+             'gone file': git + near.replace('b/' + file, '/dev/null') + '@@ -1,3 +0,0 @@\n-one\n',
+             'no hunk': git + near, 'same': git + near + '@@ -1 +1 @@\n %s\n' % line.decode()}
+    stated = toml_text({'source': [{'name': name, 'url': 'third_party/of_it.zip', 'into': '{build}/third_party/' + name,
+                                    'license': '{build}/third_party/%s/%s' % (name, file),
+                                    'sha256': hashlib.sha256(data).hexdigest(),
+                                    'patches': ['third_party/of_it.patch']}]})
+    start = draw_project(draw.inner('useless'), languages=('c',))
+    for form, text in forms.items():
+        root = world.folder('useless', start.changed(more=(
+            ('.toolchain/config/sources.toml', stated), ('third_party/of_it.zip', data),
+            ('third_party/of_it.patch', text.encode('latin-1')))))
+        shutil.rmtree(root / 'build' / 'third_party', ignore_errors=True)
+        said, place = tools.run(root, 'fetch'), root / 'build' / 'third_party' / name
+        if form == 'good':
+            claim(said.status == 0 and (place / file).read_bytes() == new, '%s: %s' % (LETTERS, said.text[-900:]))
+            continue
+        claim(said.status == 1 and 'of_it.patch' in said.text and 'Traceback' not in said.text
+              and not (place / 'fetched.txt').exists(), '%s: %s: %d: %s' % (USELESS, form, said.status, said.text[-900:]))
+
+
 def outside(draw, world, tools):
     start = draw_project(draw.inner('outside'), languages=('c',))
     for at, (form, word, members) in enumerate(outside_of(draw, world.place)):
@@ -297,6 +332,7 @@ def holds(draw, world):
         claim(said.status == 1, 'fetch ends with 1 for a refused patch: %d: %s' % (said.status, said.text))
         mirrored(draw, world, server)
         outside(draw, world, tools)
+        useless(draw, world, tools)
     finally:
         server.shutdown()
         server.server_close()

@@ -8,6 +8,8 @@ is what a build from nothing starts with.
 draw_project  1 program or more, each in a language and a folder of its own.
 draw_program  A project with only C# has folders with the names of C#.
 files_of      The path and the text of each file.
+proof_of      The package starts each program that it ships. For a shader, it
+              shows the entry point.
 only_tested   The programs of these names are only for the tests. A run always
               builds a program that the project ships.
 sources_of    A hidden number stands in a part that no program reads.
@@ -63,6 +65,8 @@ layers = [[{layers}]]
 [test]
 timeout = 60
 '''
+ENTRY = 'entry add_number GLCompute 2 1 1'
+SHOWS = '"{python}", "{toolchain}/building/slang/shader_interface.py", "{out}/{shader}.spv"'
 ARTIFACT = '''[[artifact]]
 name = "{name}"
 kind = "program"
@@ -142,13 +146,21 @@ def artifact_of(program):
                            sources=quoted(named, words))
 
 
+def proof_of(program):
+    shader = program.language == 'slang'
+    words = SHOWS if shader else LANGUAGES[program.language].run.format(**program.words())
+    return '    { run = [%s], claims = { status = 0, line = ["%s"] } },\n' % (
+        words.replace('{out}', '{package}').replace('{shader}', program.name), ENTRY if shader else program.line())
+
+
 def files_of(project):
     texts = {name: (HERE / name).read_bytes() for name in ('license', 'project.py', '.gitattributes', '.gitignore')}
     texts['readme.md'] = README.format(name=project.name)
     texts['.toolchain/project.toml'] = SETTINGS.format(name=project.name, layers=', '.join(
         '"%s"' % program.folder for program in project.programs))
-    texts['.toolchain/config/artifacts.toml'] = '\n'.join(
-        artifact_of(program) for program in project.programs if LANGUAGES[program.language].built)
+    built = [program for program in project.programs if LANGUAGES[program.language].built]
+    texts['.toolchain/config/artifacts.toml'] = '\n'.join(map(artifact_of, built))
+    texts['.toolchain/config/package.toml'] = '[package]\nrun = [\n%s]\n' % ''.join(map(proof_of, built))
     cases = [CASE.format(name=program.name, run=LANGUAGES[program.language].run.format(**program.words()),
                          line=program.line())
              for program in project.programs]

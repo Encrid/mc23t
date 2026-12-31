@@ -23,7 +23,7 @@ from building.project_parts import artifacts
 from building.sanitizers import sanitized
 from building.step_inputs import made_source, output_of, step_values
 from core.files import files
-from core.variables import expand, expanded, located, variables
+from core.variables import expand, expanded, given_variable, located, variables
 from fetching.fetch import language_values
 
 SOURCE_MARK = '<source>'
@@ -39,9 +39,10 @@ def builds_of(args, config):
             more = language_values(config, values) if more is None else more
             values.update(more, clang='clang' if sanitize else None, paths=path_defines(config))
             for source in config.get('source', []):
-                values[source['name']] = (located(source['into'], values) / expand(source.get('top', ''),
-                                                                                   values)).as_posix()
-            values.update({name: expand(path, values) for name, path in config.get('tools', {}).items()})
+                tree = located(source['into'], values) / expand(source.get('top', ''), values)
+                given_variable(values, source['name'], tree.as_posix(), 'a [[source]]')
+            for name, path in config.get('tools', {}).items():
+                given_variable(values, name, expand(path, values), 'a program of [tools]')
             yield debug, values
 
 

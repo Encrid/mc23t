@@ -16,7 +16,7 @@ from building.build_graph import made
 from building.build_setup import ready
 from building.build_steps import build_one
 from building.old_outputs import forget_old, output_names
-from building.pack import composed, join, packed, prove
+from building.pack import composed, join, packed, proof_named
 from building.project_parts import views
 from core.arguments import arguments
 from core.locks import folder_held
@@ -40,6 +40,9 @@ def main():
         return join(args)
     if args.tag and not args.part and config_of(args.root).get('parts'):
         die('the project has parts, so the tag %s must name a part: <part>-v<major>.<minor>.<patch>' % args.tag)
+    if args.pack:
+        for view in views(config_of(args.root), args.part):
+            proof_named(view)
     config, values, built = build(args, tests=False)
     print('\n'.join(paths[0].as_posix() for _, paths in built if paths))
     kits = {}
@@ -47,5 +50,4 @@ def main():
         kit = kits[project_name(view)] = composed(config, view, values, args.leave)
         if args.pack:
             packed(view, values, kit, args.tag)
-            prove(view, values)
     forget_old(values, 'dist', kits, [project_name(view) for view in views(config, None)])

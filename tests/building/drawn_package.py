@@ -177,7 +177,10 @@ def settings_of(kit, parts, faulty):
     for part, uses in ((kit.name, []), (kit.tool, [kit.name])):
         text += table_text('parts.' + part, {'name': part + '_kit', 'folder': part, 'uses': uses,
                                              'third_party': listed[part]})
-    return text + table_text('parts.%s.package' % kit.name, proof)
+    said = '%s %d' % (kit.name, kit.sum + sum(list(kit.others.values())[1:3]))
+    starts = {'run': [{'run': ['{package}/%s{exe}' % kit.tool], 'claims': {'status': 0, 'line': [said]}}]}
+    return text + table_text('parts.%s.package' % kit.name, proof) + table_text(
+        'parts.%s.package' % kit.tool, {**starts, **(proof if faulty else {})})
 
 
 def draw_kit(draw):

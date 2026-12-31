@@ -25,8 +25,8 @@ import subprocess
 
 from core.arguments import arguments
 from core.file_classes import languages_in
-from core.git import base
-from core.own_writes import data_written
+from core.git import base, changed_files
+from core.own_writes import text_written
 from core.report import die
 from core.settings import config_of, tools_table
 from core.tool_commands import tool_command
@@ -47,13 +47,10 @@ def job_rows(config, languages, into, only):
 
 
 def changed_groups(root, commits, into):
-    done = subprocess.run(['git', '-C', str(root), 'diff', '--name-only', commits.replace('..', '...')],
-                          capture_output=True)
-    if done.returncode:
-        die('git diff %s: %s' % (commits, done.stderr.decode('utf-8', 'replace').strip()))
-    changed = root / tools_table()['build']['folder'] / 'tmp' / 'changed.txt'
-    data_written(changed, done.stdout)
-    asked = subprocess.run([*tool_command('affected_tests'), '--root', str(root), '--changed', str(changed),
+    since, _, to = commits.partition('..')
+    listed = root / tools_table()['build']['folder'] / 'tmp' / 'changed.txt'
+    text_written(listed, '\n'.join(changed_files(root, since, to or 'HEAD')))
+    asked = subprocess.run([*tool_command('affected_tests'), '--root', str(root), '--changed', str(listed),
                             '--into', into], stdout=subprocess.PIPE)
     if asked.returncode:
         die('the groups of the change are not known')

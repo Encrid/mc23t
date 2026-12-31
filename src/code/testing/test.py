@@ -34,8 +34,8 @@ from instrumenting import branch_places, changed_copies, copied_trees, resource_
 from testing import affected_tests
 from testing.case_files import made_false
 from testing.case_seeds import seeds_added, seeds_told, swept
-from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_of, left_told, masks_of, needed_only,
-                           run_of, unbuilt)
+from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, groups_here, groups_of, left_told, masks_of,
+                           needed_only, run_of, unbuilt)
 from testing.claims import refusal_of
 from testing.failing_places import changes_calls, parts_changed, unknown_places
 from testing.other_targets import read_elsewhere
@@ -93,7 +93,7 @@ def measured(args):
     report_possible('--branches and --leaks', wrong)
     phases.done('the cases')
     reports = [lambda: branches_told(args, written, hits)] * args.branches
-    reports += [lambda: leaks_told(values, written, groups)] * args.leaks
+    reports += [lambda: leaks_told(values, written, groups, args.unmeasured)] * args.leaks
     reports += [left_told, lambda: differed(wrong, False)]
     failures = [failure for failure in map(failure_of, reports) if failure]
     phases.done('the report')
@@ -121,11 +121,11 @@ def branches_told(args, written, hits):
     unreached.report_branches(probes, gaps, hits, args.part or [])
 
 
-def leaks_told(values, written, groups):
+def leaks_told(values, written, groups, unmeasured):
     folder = Path(values['out']) / 'cases'
     resource_leaks.report_leaks(written['counting'], written['kinds'], [
         (case['name'], folder / group / ('%d.leaks' % index))
-        for group, listed in groups for index, case in enumerate(listed)])
+        for group, listed in groups for index, case in enumerate(listed)], unmeasured)
 
 
 def measured_tree(args, phases=None):
@@ -217,6 +217,11 @@ def main():
     args = options()
     given(args)
     SYSTEM.prove_memory()
+    if args.group:
+        args.group = groups_here(*prepared(args, not args.built), args.group, args.broken)
+        if not args.group:
+            left_told()
+            return print('none of these groups has a case for this machine, so nothing was tested')
     if (args.branches or args.leaks) and not args.built:
         return measured(args)
     config, values, built = built_of(args)

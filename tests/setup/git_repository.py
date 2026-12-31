@@ -4,34 +4,23 @@
 """git_repository runs git in a drawn repository, for the rules of this folder.
 
 started   Runs a program, and gives True if it ended well, with its output.
-fresh_variables
-          The variables of a person at a prompt. Those of this run would tell
-          the tools where the project of the rule is.
 git_run   The author of each commit is a name of the rule, so the settings of
           the person do not count.
 git_done  Breaks the rule with the claim GIT if git refuses what the rule needs.
 """
-import os
 import subprocess
 
 from projects.claims import claim
+from projects.tools import fresh_variables
 
-REMOVED = ('GIT_EDITOR', 'C23_')
 GIT = 'git does what the rule asks'
 NAMED = ('-c', 'user.name=a', '-c', 'user.email=a@example.org')
 
 
 def started(words, root, env=None):
-    done = subprocess.run(words, cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8',
+    done = subprocess.run(words, cwd=root, env=env or fresh_variables(), stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8',
                           errors='replace')
     return done.returncode == 0, done.stdout + done.stderr
-
-
-def fresh_variables():
-    env = {**os.environ}
-    for name in [one for one in env if one.startswith(REMOVED)]:
-        del env[name]
-    return env
 
 
 def git_run(root, *words, env=None):

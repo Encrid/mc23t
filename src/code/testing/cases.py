@@ -18,6 +18,9 @@ left_out_told   A program can open an output by a name in its code, and no tool
                 sees that. So the case must name it.
 ready_cases     Leaves out a case for another system, or one that needs what
                 this machine lacks.
+groups_here     A gate names the same groups on each machine. A group with no
+                case for this one is told, and is no fault. A name that no
+                file of cases has is one.
 left_told       The last lines of a run name each case that did not run. At the
                 start nobody would read them, and such a case proves nothing.
 """
@@ -91,6 +94,15 @@ def groups_of(config, values, broken=False, reads=False):
     found = [(group, ready_cases(config, values, group, [case for case in cases if 'reads' in case or not reads]))
              for group, cases in read_cases(config, values, config['test'].get('cases', 'tests/cases'), broken)]
     return [(group, cases) for group, cases in found if cases]
+
+
+def groups_here(config, values, names, broken):
+    here = {group for group, _ in groups_of(config, values, broken)}
+    known = here | {group for group, _ in LEFT_OUT}
+    for name in names:
+        if name not in known:
+            die('no case group %s' % name)
+    return [name for name in names if name in here]
 
 
 def had(config, values, need):

@@ -46,10 +46,10 @@ FAULTS = {
     'the description can start with any word': (
         MESSAGES, "if line and first not in rules['verbs']:", 'if False:', TAKES % 'no verb'),
     'a range that git does not know has no commit': (
-        MESSAGES, "    if done.returncode:\n        die('git log", "    if False:\n        die('git log", UNKNOWN),
+        MESSAGES, "answer(args.root, 'log', '-z', '--format=%h%n%B', *span)",
+        "(answer(args.root, 'log', '-z', '--format=%h%n%B', *span, fine=range(256)) or b'')", UNKNOWN),
     'a repository with no commit is a fault': (
-        MESSAGES, 'if args.commits is None and not (repository(args.root) and head.returncode == 0):',
-        'if args.commits is None and not repository(args.root):', EMPTY),
+        MESSAGES, 'repository(args.root) and commit_named(', 'repository(args.root) or commit_named(', EMPTY),
     'the commits of others are read': (
         MESSAGES, "return ['HEAD', '--not'] + refs if", "return ['HEAD'] if", READS % 'the server has the branch'),
     'only the last commit is read': (
@@ -65,12 +65,11 @@ FAULTS = {
         MESSAGES, "    if not refs:\n        return ['-1', 'HEAD']", "    if not refs:\n        return ['HEAD']",
         READS % 'no other branch'),
     'a branch with no commit of its own reads nothing': (
-        MESSAGES, "if done.stdout.strip() else ['-1', 'HEAD']", 'if True else []', READS % 'no commit of its own'),
+        MESSAGES, "*refs) else ['-1', 'HEAD']", '*refs) or True else []', READS % 'no commit of its own'),
     'a stated range does not count': (
         MESSAGES, '[args.commits] if args.commits is not None else own_span(', 'own_span(', READS % 'a stated range'),
     'a repository around the project counts': (
-        MESSAGES, 'if args.commits is None and not (repository(args.root) and head.returncode == 0):',
-        'if args.commits is None and head.returncode:', OUTER),
+        MESSAGES, 'repository(args.root) and commit_named(', 'True and commit_named(', OUTER),
     'the text below the line of a commit is not read': (
         MESSAGES, '--format=%h%n%B', '--format=%h%n%s', WHOLE),
     'a title can have any text': (

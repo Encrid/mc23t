@@ -120,6 +120,7 @@ int {name}_aid(void)
     return (0);
 }}
 '''
+AWAY = 'did not start here, and a machine of %s has to start it'
 OLD, LINUX = 1000000000, platform.system() != 'Windows'
 
 
@@ -262,7 +263,7 @@ def judged(world, kit, root, here):
             claim(not said.status or one not in said.text, '%s: %s' % (GIVEN, said.text[-2000:]))
         claim(said.status == 0, 'a good project gives no error: pack ended with %d: %s' % (
             said.status, said.text[-3000:]))
-        proof = 'package proof: %s_kit %s' % (kit.name, 'ran' if target == here else 'built')
+        proof = 'package proof: %s_kit %s' % (kit.name, 'ran' if target == here else AWAY % target)
         claim(proof in said.lines(), '%s: pack for %s does not say "%s"' % (FAILED, target, proof))
         for part in (kit.name, kit.tool):
             held, what = members(root / kit.zipped(part, target)), 'the package of %s for %s' % (part, target)

@@ -3,11 +3,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """first_files has the first shader of a new project, and its cases.
 
+PROOF, LINE
+      The package holds the shader with its entry point. That needs no driver.
 CASE  1 table runs the shader. The other case claims the entry point and the
       places of the resources, which the program that loads the file needs.
 """
 SOURCE = 'src/main.slang'
 RUN = ('{slang_run}', 'compute', '{out}/{name}.spv', 'double_values', '1x1x1')
+PROOF = ('{python}', '{toolchain}/building/slang/shader_interface.py', '{out}/{name}.spv')
+LINE = 'entry double_values GLCompute 8 1 1'
 CASE = '''code = ["{source}"]
 
 [[case]]

@@ -177,8 +177,8 @@ def text_written(path, text, newline=None, inside=None):
     own_path(path, inside).write_text(text, encoding='utf-8', newline=newline)
 
 
-def data_written(path, data):
-    own_path(path).write_bytes(data)
+def data_written(path, data, inside=None):
+    own_path(path, inside).write_bytes(data)
 
 
 def copied_file(source, target, keeps='text', inside=None):

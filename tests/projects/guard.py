@@ -44,10 +44,11 @@ EMPTY     With these names a request is one of the person, and no rule makes it.
 given_down
           The names that the tools set for the program of a case. This rule is
           such a program, so its own run gives them to it. A tool that forgets
-          one would then find it here, and no rule could see that. The tools
-          tell the names, and each name that begins with OURS goes too. PLACES
-          stay, since the rule removes its own projects with the tools. Each
-          command of a rule gets its own values of both.
+          one would then find it here, and no rule could see that. Each name that
+          the tools hand to a program of a case begins with OURS, or stands in 1
+          of these 3 places: environment, SYMBOLIZER and OPTIONS. PLACES stay,
+          since the rule removes its own projects with the tools. Each command
+          of a rule gets its own values of both.
 refused   A guard that does not hold leaves no file, and gives False.
 tempdir   The tools set the 3 names again when they load, so tempfile gets the
           folder itself.

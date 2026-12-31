@@ -11,6 +11,11 @@ model says which groups must come and which can come.
 GROUPS   A group names its files, or takes all code, or tests the project as a
          whole. Each seed has a repository with a group that takes all code, and
          1 with none, since such a group tests each file.
+deep     A star stays in 1 folder, and a capital letter counts. So 1 of the last
+         2 groups has the deep file, and the other one does not.
+asked_git
+         The command finds the change itself: a new file, a name that git writes
+         in its own form, and a clone with no other branch.
 LONE     No group names this file. If somebody deletes it, nobody knows who
          still needs it.
 AFTER    What a claim calls a change, so a planted fault names the change that it
@@ -34,6 +39,9 @@ from projects.toml_text import toml_text
 
 LACKS, ALSO = 'the change can break a group that is not named', 'the change names a group that it cannot break'
 FREE = 'a file with no group is not named'
+NEW, HELD_NEW = 'a file that git does not hold yet is no change', 'a file with a letter that is not ASCII is no change'
+ALONE = 'with no branch to compare with, a file with no group is not named'
+ASKED = NEW, HELD_NEW, ALONE
 FAULTS = {
     'a deleted file gives no group': (
         'testing/affected_tests.py', 'if setting or not mine and path.startswith(CODE + BUILT):', 'if setting:',
@@ -53,15 +61,24 @@ FAULTS = {
                                     ALSO + ' after a changed call'),
     'a file of code with no group passes': (
         'testing/affected_tests.py', 'if not mine and path.startswith(CODE) and not deleted(root, path, into):',
-        'if False:', FREE)}
+        'if False:', FREE),
+    'a star goes into each folder': (
+        'core/files.py', "'*': '[^/]*'", "'*': '.*'", ALSO + ' after deep'),
+    'a new file is no change': (
+        'core/git.py', "    return [*paths_in(answer(root, 'diff', '--name-only', '-z', since)),\n            *paths_in(",
+        "    return [*paths_in(answer(root, 'diff', '--name-only', '-z', since)),\n            *paths_in(b'' and ", NEW),
+    'git writes the name of a file in its own form': (
+        'core/git.py', "'diff', '--name-only', '-z', since", "'diff', '--name-only', since", HELD_NEW),
+    'without another branch, nothing changed': (
+        'testing/affected_tests.py', 'if since else files_listed(root)', 'if since else []', ALONE)}
 GROUPS, WHOLE, LONE = ('files', 'files', 'files', 'whole'), 'whole', 'src/lone/lone.py'
-CHANGES = ('source', 'source', 'helper', 'cases', 'deleted', 'lost', 'free', 'text', 'setting', 'project', 'check',
+CHANGES = ('source', 'deep', 'helper', 'cases', 'deleted', 'lost', 'free', 'text', 'setting', 'project', 'check',
            'call')
 AFTER = {'deleted': 'a deleted file', 'lost': 'a deleted file', 'setting': 'a new setting', 'project': 'a new setting',
          'cases': 'a changed case file', 'check': 'a changed key of check', 'call': 'a changed call'}
 RED, GIT_FAILS = 'the tool names the groups of each good change', 'git does what the rule asks'
 CLAIMS = (*('%s after %s' % (one, AFTER.get(kind, kind)) for one in (LACKS, ALSO) for kind in (
-    'source', 'helper', 'free', 'text', 'deleted', 'setting', 'cases', 'check', 'call')), FREE, RED, GIT_FAILS)
+    'source', 'deep', 'helper', 'free', 'text', 'deleted', 'setting', 'cases', 'check', 'call')), FREE, *ASKED, RED, GIT_FAILS)
 CALLS, PROJECT = '.toolchain/config/calls.toml', '.toolchain/project.toml'
 GIT = ('git', '-c', 'user.name=case', '-c', 'user.email=case@example.org', '-c', 'commit.gpgsign=false', '-c',
        'core.hooksPath=/none')
@@ -82,12 +99,17 @@ class Repository:
         self.name = draw.word()
         self.sources = ['src/%s/%s.py' % (folder, draw.word()) for folder in (draw.word(), draw.word(), draw.word())
                         for _ in range(1 + draw.below(2))]
+        self.deep = self.sources[0].rpartition('/')[0] + '/deep/%s.py' % draw.word()
+        self.sources.append(self.deep)
         self.helpers = ['tests/data/%s.py' % draw.word() for _ in range(2)]
         self.groups = {}
         for number in range(3 + draw.below(4)):
             kind = {0: 'whole', 1: 'code'}.get(number if coded else number + 2, draw.pick(GROUPS))
             mine = draw.some(self.sources + self.helpers, 1)[:2] if kind == 'files' else []
             self.groups[draw.word()] = kind, [one.rpartition('/')[0] + '/*' if draw.happens(3) else one for one in mine]
+        near = self.sources[0].rpartition('/')[0]
+        self.groups[draw.word()] = 'files', [near + '/*']
+        self.groups[draw.word()] = 'files', [near + '/**/*.py', self.deep.upper()]
         self.texts = {path: 'call_%s()\n' % path.rpartition('/')[2][:-3] for path in self.sources}
         self.texts.update({path: 'VALUE = 1\n' for path in self.helpers})
         self.texts.update({self.file(name): self.cases(name, 1) for name in self.groups})
@@ -120,8 +142,9 @@ class Repository:
             return True
         if path in {self.file(one) for one in self.groups}:
             return False
-        folder = path.rpartition('/')[0] + '/*'
-        return path in patterns or folder in patterns or kind == 'code' and path.startswith(('src/', 'tests/'))
+        folder = path.rpartition('/')[0]
+        above = {one + '/**/*.py' for one in (folder, folder.rpartition('/')[0])}
+        return path in patterns or folder + '/*' in patterns or bool(above & {*patterns}) or kind == 'code' and path.startswith(('src/', 'tests/'))
 
     def testers(self, path):
         return {name for name in self.groups if self.tests(name, path)}
@@ -133,7 +156,7 @@ class Repository:
         source = draw.pick(self.sources)
         group = draw.pick([name for name, (one, _) in self.groups.items() if one != 'code'])
         path, text = {
-            'source': (source, 'VALUE = 2\n'), 'helper': (draw.pick(self.helpers), 'VALUE = 2\n'),
+            'source': (source, 'VALUE = 2\n'), 'deep': (self.deep, 'VALUE = 2\n'), 'helper': (draw.pick(self.helpers), 'VALUE = 2\n'),
             'cases': (self.file(group), self.cases(group, 0)), 'deleted': (source, None), 'lost': (LONE, None),
             'free': ('src/free/%s.py' % draw.word(), 'VALUE = 1\n'), 'text': ('docs/words.md', '# More words\n'),
             'setting': ('.toolchain/config/more.toml', '[variables]\nmore = "1"\n'),
@@ -144,7 +167,7 @@ class Repository:
     def expected(self, change, release):
         kind, source = change.kind
         every, mine = set(self.groups), self.testers(change.path)
-        if kind in ('source', 'helper', 'free') and not mine:
+        if kind in ('source', 'deep', 'helper', 'free') and not mine:
             return None
         if kind in ('setting', 'project'):
             must = every if release else self.wholes()
@@ -156,7 +179,7 @@ class Repository:
         if not release:
             return must, must
         must = must | self.wholes()
-        return must, must if kind in ('source', 'free') and mine else every
+        return must, must if kind in ('source', 'deep', 'free') and mine else every
 
 
 def named(said):
@@ -168,12 +191,29 @@ def holds(draw, world):
     return repr([judged(draw, world, Repository(draw, coded), coded) for coded in (True, False)])
 
 
+def asked_git(draw, world, repository, root):
+    path = 'src/free/%s\u00e9.py' % draw.word()
+    (root / path).parent.mkdir(parents=True, exist_ok=True)
+    (root / path).write_text('VALUE = 1\n', encoding='utf-8')
+    for name, words, branch, wanted in ((NEW, (), 'dev', path), (HELD_NEW, ('add', '-A'), 'dev', path),
+                                        (ALONE, ('rm', '-q', '--cached', path), 'none', '')):
+        if words:
+            git(root, *words)
+        if name == ALONE:
+            (root / path).unlink()
+        said = world.run(root, 'affected_tests', '--into', branch)
+        claim(said.status == 1 and wanted + ': no case group' in said.text, '%s: %s: %d: %s' % (
+            name, wanted, said.status, said.text[-900:]))
+
+
 def judged(draw, world, repository, coded):
     answers, start = [], Project(repository.name, (), tuple(repository.texts.items()))
     place = 'project%d' % coded
     root = world.folder(place, start)
     for words in (('init', '-q', '-b', 'dev'), ('add', '-A'), ('commit', '-q', '-m', 'start'), ('branch', 'main')):
         git(root, *words)
+    if not coded and world.aimed in ('', *ASKED):
+        asked_git(draw.inner('git'), world, repository, root)
     listed = world.place / ('changed%d.txt' % coded)
     for kind in draw.order(CHANGES):
         change = repository.change(draw, kind)

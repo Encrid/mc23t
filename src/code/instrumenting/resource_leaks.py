@@ -8,7 +8,9 @@ handle of a library as well as memory.
 
 counted_kinds  Each language can have kinds of its own, beside memory. [leaks]
                adds those of the project.
-report_leaks   realloc with 0 bytes is a fault, since C23 does not define it.
+report_leaks   realloc with 0 bytes is a fault, since C23 does not define it. A
+               run whose cases reach no counted file proves nothing, so it is
+               red. --unmeasured lets it pass.
 """
 import re
 from pathlib import Path
@@ -45,7 +47,7 @@ def added(path, files, slots):
     return sums, found
 
 
-def report_leaks(files, kinds, cases):
+def report_leaks(files, kinds, cases, unmeasured):
     faults, balanced, empty = [], 0, 0
     for name, path in cases:
         (sums, lines), own = added(path, files, len(kinds) + 1), []
@@ -64,5 +66,7 @@ def report_leaks(files, kinds, cases):
     print('leaks: %d cases, %d give back what they take' % (len(cases), balanced))
     if empty:
         print('leaks: %d of the cases ran no counted file' % empty)
+    if empty == len(cases) and files and not unmeasured:
+        die('no case ran a counted file, so the leaks of nothing were counted')
     if faults:
         die('cases that do not give back what they take: %d' % (len(cases) - balanced))

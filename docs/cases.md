@@ -201,7 +201,8 @@ false = { run = ["{out}/greet-rules{exe}", "round-cut", "{seeds}"], breaks = "is
 - It also writes `inputs: ` with 1 digest for each seed, each of 8 hexadecimal digits or more.
 - `test --seeds <count>` adds new seeds to the fixed ones.
 - If a seed fails, `test` ends with the line for the case file. Write it there, then repair the code.
-- Each later `test` runs the failed seeds first, until the case passes. They are in `build/tmp/seeds/failed`, and only `distclean` removes them.
+- Each later `test` runs the failed seeds first, until the case passes. `--debug`, `--sanitize` and each target keep their own ones.
+- They are in `build/tmp/seeds/failed`, and `clean` keeps them.
 - If a rule fails and no line names the seed, all seeds of the run count as failed.
 
 The digest shows that the seeds make different inputs. Hash the input and the answer at the tested code, and never in the generator.
@@ -229,6 +230,7 @@ rows = [
 - In C#, an object `Rows` of the namespace `Toolchain` does the same. The program has the loop: `while ( rows.Read() )`. `rows[0]` is the first word as a range of letters, and `rows.Status` is the answer.
 - The program ends when its input ends. An answer with no end line is no answer, so a crash cannot look like a good row.
 - `false` of a row has the wrong input and the claim that it breaks. It can be a list of them, and each one must fail.
+- A claim with an empty list claims nothing, so `check` refuses it.
 - A row claims only what its answer can show. The claims of the table are for the whole run.
 - The rows of a good table run again from the last to the first. A row that needs the state of another one fails then. A table with `apart = true` has no such run.
 - The time of `[test] timeout` starts again at each answer.
@@ -312,7 +314,7 @@ A `script` is a list of steps. Each step does these actions, in this order:
 
 | Key | Action |
 | --- | --- |
-| `wait` | Waits for a line with this text. |
+| `wait` | Waits for a line with this text. If the program never writes it, no later step runs, and the case fails. |
 | `put` | Copies files: a path and its source. The files change close together, and the first one of the list changes last. |
 | `remove` | Removes files. |
 | `type` | Writes a line to the command. |
@@ -324,7 +326,7 @@ Windows cannot do 2 things, so no system takes them: an interrupt with a termina
 
 ## Helpers
 
-A `helper` has `run`, `wait`, `stdin` and `claims`. It starts first, and the command starts when the helper writes the text of `wait`.
+A `helper` has `run`, `wait`, `stdin` and `claims`. It starts first, and the command starts when the helper writes the text of `wait`. A helper that never writes it fails the case.
 After the end of the command, the helper gets `stdin`, and must end. An empty table in `false` removes the helper.
 
 ## Failed calls

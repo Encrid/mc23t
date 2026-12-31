@@ -29,6 +29,7 @@ prove_memory  No document of Windows gives the place of the flag. So each run
               changes it in its own process first, and asks Windows.
 
 link_folder   A junction, since a link needs a right that a user can lack.
+path_letters  A path means the same with capital and with small letters.
 real_path     Python asks Windows more than 1 time. If the folder comes or goes
               between 2 questions, the answer has a prefix, or names the place
               of deleted files.
@@ -261,6 +262,10 @@ def hold_children():
 
 def link_folder(source, place):
     _winapi.CreateJunction(str(source), str(place))
+
+
+def path_letters(data):
+    return data.lower()
 
 
 def real_path(path):

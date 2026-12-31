@@ -18,6 +18,8 @@ SERVED   git gives the repository through http, as a real one does. git starts a
          shell for a repository in a folder, and the shell of Windows does not
          start inside the guard.
 local    A setting of 1 machine with a wrong text stops the project.
+STORE    The run of the rule has no variable of the tools, as a person at a
+         prompt. So a program that forgets one finds no value.
 KEPT     Each run has the variable that switches the compiled form off. Such a
          run would compile all tools again.
 2 runs   They get the same commit at the same time, and both must work.
@@ -30,13 +32,16 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 from projects.claims import claim
+from projects.tools import fresh_variables
 
 OWN, WHOLE = 'a project runs the tools of its commit', 'only a whole commit is a commit'
 LOCAL = 'the settings of 1 machine hold whole paths'
 KEPT = 'Python keeps the compiled form of each commit in the store'
-CLAIMS = OWN, WHOLE, LOCAL, KEPT, 'git works', 'a run with a commit ends well'
+STORE = 'the tools get the store of their project'
+CLAIMS = STORE, OWN, WHOLE, LOCAL, KEPT, 'git works', 'a run with a commit ends well'
 FAULTS = {
     'the tools of 1 commit serve each other one': (
         '../../project.py', "place = store / 'commits' / commit", "place = store / 'commits' / 'now'",
@@ -47,9 +52,12 @@ FAULTS = {
     'the store can be a part of a path': (
         '../../project.py', 'if not folder.is_absolute():', 'if False:', LOCAL),
     'a person can switch off the compiled form': (
-        '../../project.py', "str(store / 'python'), False", "str(store / 'python'), sys.dont_write_bytecode", KEPT)}
+        '../../project.py', "str(store / 'python'), False", "str(store / 'python'), sys.dont_write_bytecode", KEPT),
+    'the tools find the store by themselves': (
+        '../../project.py', ', C23_STORE=str(store))', ')', STORE)}
 COMMITS = 3
 TOOL = '''import hashlib
+import os
 import sys
 from pathlib import Path
 
@@ -60,6 +68,7 @@ def main(root):
         if path.is_file() and path.suffix != '.pyc':
             print(path.relative_to(here).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest())
     print('words', *sys.argv[1:])
+    print('store', {**os.environ}.get('C23_STORE'))
 '''
 PIN = '[toolchain]\nrepository = "%s"\ncommit = "%s"\n'
 NONE = '0' * 40
@@ -135,7 +144,7 @@ def commits_of(draw, world, origin):
 def started(root, *words):
     running = subprocess.Popen([sys.executable, 'project.py', *words], cwd=root, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                               env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'})
+                               env={**fresh_variables(), 'PYTHONDONTWRITEBYTECODE': '1'})
     running.since = time.time(), root
     return running
 
@@ -189,6 +198,9 @@ def pinned(draw, world, address, asked):
         named(root, address, commit)
         for status, said, errors in [ended(world.tools, one) for one in [started(root, word, 'more') for _ in range(2)]]:
             wanted = ['%s %s' % one for one in sorted(commits[commit].items())] + ['words %s more' % word]
+            stored = said.partition('\nstore ')[2].strip()
+            claim(Path(stored or '.') == world.place / 'store', '%s: %s' % (STORE, stored))
+            wanted.append('store ' + stored)
             claim(status == 0, 'a run with a commit ends well: %d ends with %d: %s' % (at, status, errors))
             claim(sorted(said.splitlines()) == sorted(wanted), '%s: commit %d runs %s, and not %s'
                   % (OWN, at, said, wanted))

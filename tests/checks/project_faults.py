@@ -14,6 +14,8 @@ old     This text of the file `path` becomes `new`. `{name}` is the name of the
         so a planted text is no fault of this repository.
 listed  A project in git: a check reads a file that git does not know yet, and
         none that git ignores.
+unread  The index of git is broken. A check that reads no file for that reason
+        would be green.
 """
 import dataclasses
 import os
@@ -25,6 +27,7 @@ from projects.claims import claim
 from projects.small_projects import draw_project, files_of, write
 
 LISTED = 'in git, a new file is read and an ignored one is not'
+UNREAD = 'a list that git cannot give is red'
 FAULTS = {
     'a file with no notice is no fault': (
         'checks/project/license.py', "if language and not legal[", "if False and not legal[",
@@ -46,6 +49,8 @@ FAULTS = {
     'each header is known': (
         'building/c/file_uses.py', 'if not (includes.header_named(path, name, names) or', 'if not (True or',
         'a test that includes a header that nothing has'),
+    'a question that git cannot answer has no files': (
+        'core/git.py', '    if done.returncode not in fine:', '    if False:', UNREAD),
     'a file that git does not know yet is not read': (
         'core/file_classes.py', "'-z', '-co', '--exclude", "'-z', '-c', '--exclude", LISTED)}
 FAULTS |= {'a header has each form of its letters': (
@@ -53,7 +58,7 @@ FAULTS |= {'a header has each form of its letters': (
     "all(part.lower() in entries_of('/'.join([folder.as_posix(), *parts[:at]])) for",
     'a header with a wrong capital letter')} if os.name == 'nt' else {}
 ROWS = tomllib.loads(Path(__file__).with_suffix('.toml').read_text(encoding='utf-8'))['row']
-CLAIMS = (*(row['name'] for row in ROWS), 'the text of a row is there', LISTED)
+CLAIMS = (*(row['name'] for row in ROWS), 'the text of a row is there', LISTED, UNREAD)
 
 
 def filled(text, words):
@@ -103,11 +108,23 @@ def listed(draw, world, project):
               '%s: not %s: %s' % (LISTED, new, said.text[-900:]))
 
 
+def unread(world, project):
+    root = world.folder('unread', project)
+    subprocess.run(['git', 'init', '-q', str(root)], check=True)
+    subprocess.run(['git', '-C', str(root), 'add', '-A'], check=True, capture_output=True)
+    (root / '.git' / 'index').write_bytes(b'no index')
+    said = world.run(root, 'license')
+    claim(said.status == 1 and 'git ls-files' in said.text and 'Traceback' not in said.text,
+          '%s: %d: %s' % (UNREAD, said.status, said.text[-900:]))
+
+
 def holds(draw, world):
     project = draw_project(draw.inner('project'))
     project = dataclasses.replace(project, programs=project.programs[:1])
     if world.aimed in ('', LISTED):
         listed(draw, world, project)
+    if world.aimed in ('', UNREAD):
+        unread(world, project)
     wrong = [fault for row in draw.order(ROWS) if world.aimed in ('', row['name']) for fault in judged(world, project, row)]
     claim(not wrong, *wrong)
     return project.name + repr(sorted(files_of(project)))
