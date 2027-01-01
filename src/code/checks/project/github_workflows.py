@@ -21,16 +21,28 @@ share_faults  The runs of 1 target divide its cases, and each target has a
 start_faults  Another event has no base, so a run of it skips each test and is
               still green. Its result then counts for the pull request too.
 step_faults   A step that its `if` skips is good for GitHub, and so is one with
-              a command that hides an error. The check runs in the last share
-              alone. The good form of the tests and the planted faults run
-              in each one. A push to main has no base, so it only fills the
-              caches. A pull request reads those of its base, and never those
-              of another pull request.
+              a command that hides an error. So MUST names the runs that each
+              workflow needs, with the `if` of each one. The check runs in the
+              last share alone. The good form of the tests and the planted
+              faults run in each one. A push to main has no base, so it only
+              fills the caches. A pull request reads those of its base, and
+              never those of another pull request.
 last_faults   A ruleset asks for the last job alone, so the matrix can change
               with no change of the ruleset. That job waits for each other
               one, and only `success` is good. GitHub takes a skipped job as
               good.
-hidden_faults A job or a step with continue-on-error is always a success.
+allowed_faults
+              Each other key can hide an error, or test another thing. A shell
+              can run nothing, a checkout can take another commit, and a step
+              with continue-on-error is always a success. So OURS has each key
+              that the workflows of the tools can have, and no other one is
+              good there. A new key is a decision, and it changes this table.
+plain_faults  A table in 1 line, a list or a text of 2 lines would hide a key
+              from these checks. So below `jobs`, each line has 1 key.
+job_name_faults
+              A ruleset knows a job by its name alone. With 2 jobs of 1 name,
+              the one that tests nothing can be the answer. An expression in a
+              name can be each text.
 
 unread_faults Also for the files of a project. GitHub starts no job of a file
               that it cannot read, and a check that waits for the job sees
@@ -60,7 +72,8 @@ import collections
 import itertools
 import re
 
-from checks.project.given_files import CALLERS, FOLDER
+from checks.project.github_settings import CALLED, OWN
+from checks.project.given_files import AGREED, CALLERS, FOLDER
 from core.arguments import arguments
 from core.file_classes import classes
 from core.files import files
@@ -74,10 +87,11 @@ TOOLCHAIN = '.github/workflows/toolchain.yml'
 LAST = {TOOLCHAIN: 'toolchain', '.github/workflows/ci.yml': 'check'}
 RESULT, TESTS = re.compile(r'\$\{\{ needs\.([\w-]+)\.result \}\}'), 'python project.py test --toolchain'
 SHARE = '--share ${{ matrix.share }}/${{ matrix.of }}'
-STEPS = {'python project.py check --commits "$BASE..$HEAD"': 'github.base_ref && matrix.share == matrix.of',
-         '%s %s' % (TESTS, SHARE): 'github.base_ref', '%s --break --masks all %s' % (TESTS, SHARE): 'github.base_ref'}
+TESTED = {'python project.py check --commits "$BASE..$HEAD"': 'github.base_ref && matrix.share == matrix.of',
+          '%s %s' % (TESTS, SHARE): 'github.base_ref', '%s --break --masks all %s' % (TESTS, SHARE): 'github.base_ref'}
+GATE = 'python project.py gate --gate ${{ matrix.gate }} --into "$INTO" --commits "$BASE..$HEAD"'
+MUST = {TOOLCHAIN: TESTED, '.github/workflows/ci.yml': {GATE: ''}}
 EVENTS = [['pull_request', ''], ['push', ''], ['push', 'branches', '[main]']]
-STEP = re.compile(r'(?m)^ +- (?=\w+: )|^  (?=[\w-]+:)')
 ROW = re.compile(r'^( *)- target: (\S+)[ \t]*\n((?:\1 .*\n|[ \t]*\n)*)', re.M)
 VALUE = re.compile(r'^ +(\w+): *(.*?) *$', re.M)
 STATED = {'runner': 'runner', 'architecture': 'architecture', 'llvm': 'digest of LLVM'}
@@ -87,6 +101,12 @@ KEYS = {
     'job': ('name permissions needs if runs-on snapshot environment concurrency outputs env defaults steps '
             'timeout-minutes strategy continue-on-error container services uses with secrets').split(),
     'step': 'id if name uses run working-directory shell with env continue-on-error timeout-minutes'.split()}
+OURS = {
+    'file': 'name on permissions concurrency jobs'.split(), 'defaults': ['run'], 'run': ['shell'],
+    'job': 'name permissions needs if runs-on outputs env defaults steps timeout-minutes strategy'.split(),
+    'step': 'id if name uses run with env'.split()}
+CHECKOUT, TAKES, SHELL = 'actions/checkout@', ('persist-credentials', 'fetch-depth'), 'bash'
+EXPRESSION = re.compile(r'\$\{\{.*?\}\}')
 BEGINS, OPEN = re.compile(r'- |#|["\']?[\w.-]+["\']? *:(?: |$)'), re.compile(r'(?s)\$\{\{(?:(?!\}\}).)*?(?=\$\{\{|\Z)')
 PROMISED = re.compile(r'(?m)^PYTHON = (\d+), (\d+)$')
 BLOCK, QUOTED = re.compile(r'[|>][-+0-9]*'), ('"', "'", '[', '{', '|', '>', '&', '*', '!')
@@ -132,11 +152,20 @@ def start_faults(path, text):
         path, ', '.join(' '.join(one).strip() for one in found))] * (found != EVENTS)
 
 
-def step_faults(path, text):
-    steps = [{keys[-1]: value for _, keys, value in yaml_values(one)} for one in STEP.split(text)[1:]]
-    seen = {start: [step.get('if', '') for step in steps if step.get('run', '') == start] for start in STEPS}
+def steps_of(text):
+    steps = []
+    for number, keys, value, begins in yaml_rows(text):
+        if keys[0] == 'jobs' and keys[2:3] == ['steps'] and keys[3:]:
+            steps += [(number, {})] * (not steps or begins and len(keys) == 4)
+            steps[-1][1][' '.join(keys[3:])] = value
+    return steps
+
+
+def step_faults(path, text, must):
+    steps = [step for _, step in steps_of(text)]
+    seen = {start: [step.get('if', '') for step in steps if step.get('run', '') == start] for start in must}
     return ['%s: the runs of "%s" have the `if` %s, and 1 run with "%s" is right' % (path, start, seen[start], wanted)
-            for start, wanted in STEPS.items() if seen[start] != [wanted]]
+            for start, wanted in must.items() if seen[start] != [wanted]]
 
 
 def last_faults(path, text, last):
@@ -157,9 +186,42 @@ def last_faults(path, text, last):
     return ['%s: %s' % (path, one) for one in said]
 
 
-def hidden_faults(path, text):
-    return ['%s:%d: with continue-on-error, this always counts as a success' % (path, number)
-            for number, keys, _ in yaml_values(text) if keys[-1] == 'continue-on-error']
+def allowed_faults(path, text):
+    said = [(number, 'no workflow of the tools has the key %s here' % keys[-1])
+            for number, keys, _ in yaml_values(text) if keys[-1] not in known_keys(keys, OURS)]
+    said += [(number, 'the shell of a job is %s, and not %s' % (SHELL, value))
+             for number, keys, value in yaml_values(text)
+             if keys[2:] == ['defaults', 'run', 'shell'] and value != SHELL]
+    said += [(number, 'the checkout takes no %s' % key.removeprefix('with ')) for number, step in steps_of(text)
+             if step.get('uses', '').startswith(CHECKOUT) for key in step
+             if key.startswith('with ') and key.removeprefix('with ') not in TAKES]
+    return ['%s:%d: %s' % (path, *one) for one in said]
+
+
+def plain_faults(path, text):
+    found, below = [], False
+    for number, line, stated, value in lines_outside(text):
+        below = stated['key'] == 'jobs' if stated and not stated['before'] else below
+        rest = EXPRESSION.sub('', value)
+        plain = stated and (rest == '{}' or '{' not in rest and not rest.startswith(('&', '*')))
+        if below and not plain and line.strip()[:1] not in ('', '#'):
+            found.append('%s:%d: below jobs, each line has 1 key and no table: the checks cannot read this one' % (
+                path, number))
+    return found
+
+
+def job_names(text):
+    rows = [(keys[1], keys[2:], value) for _, keys, value in yaml_values(text) if keys[0] == 'jobs' and keys[1:]]
+    return {job: job for job, *_ in rows} | {job: value.strip('"\'') for job, more, value in rows if more == ['name']}
+
+
+def job_name_faults(texts):
+    asked = [*OWN, *(name.partition(' / ')[2] % (('main',) * name.count('%s')) for name in CALLED.values()), AGREED]
+    jobs = [('%s: %s' % (path, job), '.*'.join(map(re.escape, EXPRESSION.split(name))))
+            for path, text in texts.items() for job, name in job_names(text).items()]
+    found = {name: [place for place, form in jobs if re.fullmatch(form, name)] for name in dict.fromkeys(asked)}
+    return ['%s: %d jobs can have the name %s, which a ruleset asks for, and 1 is right' % (
+        ', '.join(places) or FOLDER, len(places), name) for name, places in found.items() if len(places) != 1]
 
 
 def machine_of(target):
@@ -191,13 +253,18 @@ def lines_outside(text):
         yield number, line, stated, value
 
 
-def yaml_values(text):
+def yaml_rows(text):
     above = []
     for number, _, stated, value in lines_outside(text):
         if stated:
             depth = len(stated['before'])
             above = [one for one in above if one[0] < depth] + [(depth, stated['key'])]
-            yield number, [key for _, key in above], value
+            yield number, [key for _, key in above], value, '-' in stated['before']
+
+
+def yaml_values(text):
+    for number, keys, value, _ in yaml_rows(text):
+        yield number, keys, value
 
 
 def tabs_of(text):
@@ -237,12 +304,16 @@ def version_faults(path, text, promised):
             if keys[-1] == 'python-version' and value.strip('"\'') != promised]
 
 
-def known_keys(keys):
+def known_keys(keys, table):
     if len(keys) == 1:
-        return KEYS['file']
-    if keys[0] != 'jobs' or len(keys) not in (3, 4) or len(keys) == 4 and keys[2] != 'steps':
+        return table['file']
+    if keys[0] != 'jobs' or len(keys) not in (3, 4, 5):
         return keys
-    return KEYS['job' if len(keys) == 3 else 'step']
+    if len(keys) == 3:
+        return table['job']
+    if len(keys) == 4:
+        return table.get({'steps': 'step'}.get(keys[2], keys[2]), keys)
+    return table.get('run', keys) if keys[2:4] == ['defaults', 'run'] else keys
 
 
 def refused_faults(path, text):
@@ -251,7 +322,7 @@ def refused_faults(path, text):
     said = [(number, 'no job has the name %s' % name) for number, keys, value in rows
             if keys[0] == 'jobs' and keys[2:] == ['needs'] for name in re.findall(r'[\w-]+', value) if name not in jobs]
     said += [(number, 'it knows no key %s here' % keys[-1]) for number, keys, _ in rows
-             if keys[-1] not in known_keys(keys)]
+             if keys[-1] not in known_keys(keys, KEYS)]
     return ['%s:%d: GitHub refuses this file: %s' % (path, *one) for one in said]
 
 
@@ -303,14 +374,16 @@ def main():
     texts = {path: text for path, text in texts.items() if WORKFLOW.fullmatch(path)}
     own = texts.get(TOOLCHAIN, '')
     found = unread + target_faults(TOOLCHAIN, own) + share_faults(TOOLCHAIN, own)
-    found += start_faults(TOOLCHAIN, own) + step_faults(TOOLCHAIN, own)
+    found += start_faults(TOOLCHAIN, own) + job_name_faults(texts)
+    for path, must in MUST.items():
+        found += step_faults(path, texts.get(path, ''), must)
     for path, last in LAST.items():
         found += last_faults(path, texts.get(path, ''), last)
     stated = PROMISED.search((root / 'project.py').read_text(encoding='utf-8'))
     promised = '.'.join(stated.groups()) if stated else 'no version: it needs the line PYTHON = <number>, <number>'
     for path, text in texts.items():
         found += version_faults(path, text, promised) + hashed_faults(root, path, text) + moving_faults(path, text)
-        found += skipping_faults(path, text) + hidden_faults(path, text)
+        found += skipping_faults(path, text) + allowed_faults(path, text) + plain_faults(path, text)
     for target, row in tools_table()['targets'].items():
         found += moving_faults('src/code/toolchain.toml: %s' % target, row['runner'])
     return report(found, len(texts), 'workflows')
