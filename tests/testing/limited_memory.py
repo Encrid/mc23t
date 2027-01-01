@@ -20,7 +20,8 @@ RULE    The programs start in 2 ways: alone, and in a group of the tools. Each
 SHARES  On Linux, the guard starts the rule again in bwrap with the same variables.
         The stand does that on each system: its guard starts the same words
         again. Then it says how many processors a build and a check get. It ends
-        with 2, so the rule removes nothing.
+        with 2, so the rule removes nothing. 1 drawn machine has more processors
+        than a rule uses, and 1 has not.
 sealed  The guard asks that nobody can write beside it, and the copy is in the
         folder of the case. So its folder refuses new files for that time.
 QUICK   Each program holds the output of the stand for ALONE seconds. So 1 that
@@ -192,8 +193,9 @@ def ended(draw, world, tools, share, seconds):
 
 def parts_told(draw, world):
     world.place.mkdir(parents=True, exist_ok=True)
-    for here in draw.order(range(1, 17))[:3]:
-        number, seeds = 1 + draw.below(5), world.place / 'seeds.txt'
+    rows = (1 + draw.below(4), 1 + draw.below(5)), (5 + draw.below(12), 2 + draw.below(4))
+    for here, number in rows:
+        seeds = world.place / 'seeds.txt'
         put_text(seeds, ''.join('%d\n' % one for one in range(number)))
         said = world.tools.stand(
             SHARES, *paths_of(world.tools), HERE / 'tests', 'testing/limited_memory', seeds, world.place / 'build',
