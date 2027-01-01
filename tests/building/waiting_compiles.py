@@ -18,7 +18,7 @@ sharp    A library of C# uses a type whose source the build makes. A check reads
          The same library with that source written gives the right answer. No
          check judges the text of the made source. The maker also writes it
          beside its output. If it is gone then, the maker runs again. With no
-         maker, the check says what to do.
+         maker, or with one that does not write it, the check says what to do.
 changes  What happens between 2 builds of a project. gone removes each made
          source, and old writes a different number into it.
 commanded
@@ -78,6 +78,8 @@ FAULTS = {
     'a check of C# reads a source that is not there': (
         'building/csharp/compile_groups.py', "            need_there(mine['name'], Path(values['root']), path)\n",
         '            pass\n', SHARP_ABSENT)}
+NOT_THERE = ('that file is not there: run the command that makes it, or name in inputs of %s the output of an artifact '
+             'that writes it')
 SHARP_CHECKS, SHARP_PATH = ('csharp_style', 'csharp_analyzers'), 'src/Uses/Uses.cs'
 SHARP_MADE = '''namespace Uses;
 
@@ -208,7 +210,7 @@ def commanded(world, shape, name):
     need_number(world, shape, name, number, COMMAND)
     source.unlink()
     said = tested(world, shape, name, number)
-    need_refusal(said, ABSENT, 'that file is not there: name the output of its maker in inputs of %s' % shape.beside)
+    need_refusal(said, ABSENT, NOT_THERE % shape.beside)
 
 
 def sharp_root(world, way, table, rows, texts):
@@ -255,8 +257,10 @@ def sharp_checked(draw, world):
         sharp_answers(world, root, SHARP_GONE, answers)
     source.unlink(missing_ok=True)
     root = sharp_root(world, 'beside', table, [makes, library], texts)
-    need_refusal(world.run(root, SHARP_CHECKS[0]), SHARP_ABSENT,
-                 'that file is not there: name the output of its maker in inputs of %s' % name)
+    need_refusal(world.run(root, SHARP_CHECKS[0]), SHARP_ABSENT, NOT_THERE % name)
+    other = {**rows[1], 'sources': [SHARP_PATH, '{out}/%s/%s.cs' % (maker, name)]}
+    root = sharp_root(world, 'beside', table, [makes, other], texts)
+    need_refusal(world.run(root, SHARP_CHECKS[0]), SHARP_ABSENT, NOT_THERE % name)
     return number
 
 
