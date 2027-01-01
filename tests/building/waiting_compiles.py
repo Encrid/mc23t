@@ -13,8 +13,10 @@ itself   The source is the output of its maker.
 WAITS    Without the wait, the first build is right or wrong by luck. So the rule
          reads the steps of the build, and looks what each of them waits for.
 STAGED   The outputs go into their place at once, or all of them at the end.
-sharp    A project in C# gets a library whose source the build makes. A check
-         reads the code before a build, so it says nothing of that source.
+sharp    A library of C# uses a type whose source the build makes. A check reads
+         the code before a build, so it lets the build make that source first.
+         The same library with that source written gives the right answer. No
+         check judges the text of the made source.
 changes  What happens between 2 builds of a project. gone removes each made
          source, and old writes a different number into it.
 commanded
@@ -36,7 +38,7 @@ GONE = 'a made source that is gone or old is made again'
 WAITS = 'each step that reads a made source waits for its maker'
 NAMED = 'a source that an artifact makes and inputs does not name is refused'
 ABSENT, COMMAND = 'a source that nobody makes is refused', 'a source that a command made before the build is compiled'
-SHARP = 'a check of C# gives the same answer beside a made source'
+SHARP = 'a check of C# reads a made source as the build does'
 CLAIMS = EMPTY, CHANGED, GONE, WAITS, NAMED, ABSENT, COMMAND, SHARP
 FAULTS = {
     'a made source waits for the end of the build': (
@@ -60,7 +62,30 @@ FAULTS = {
     'each source in the folder of the outputs needs a maker': (
         'building/made_sources.py', 'if not (root / path).is_file():', 'if True:', COMMAND),
     'a check of C# looks for the files of a made source': (
-        'building/csharp/compile_groups.py', " if not made_source(values, one)]", ']', 'NotImplementedError: ', SHARP)}
+        'building/csharp/compile_groups.py', " if not made_source(values, one)]", ']', 'NotImplementedError: ', SHARP),
+    'a check of C# runs before the source is made': (
+        'building/csharp/compile_groups.py', '    inputs_made(config, values, needing)\n', '', SHARP),
+    'a check of C# compiles without the made source': (
+        'building/csharp/compile_groups.py', "values['csharp_usings'] + sources_made[output]",
+        "values['csharp_usings']", 'System.IO.InvalidDataException: ', SHARP)}
+SHARP_CHECKS = 'csharp_style', 'csharp_analyzers'
+SHARP_MADE = '''namespace Uses;
+
+internal static class Made
+{
+	internal const int Number = %d;
+}
+'''
+SHARP_USES = '''namespace Uses;
+
+public static class Uses
+{
+	public static int GetNumber()
+	{
+		return %s;
+	}
+}
+'''
 STAGED = False, True
 CODE = '''int main(void)
 {
@@ -178,24 +203,34 @@ def commanded(world, shape, name):
 
 def sharp_checked(draw, world):
     project = Project(draw.word(), (draw_program(draw, 'csharp', True),))
-    name, table = draw.word(), tomllib.loads(files_of(project)[ARTIFACTS])
-    alone = world.checked(world.folder('sharp', project), 'csharp_style')
-    table['artifact'] += [
-        {'name': name + '.cs', 'kind': 'file', 'sources': ['data/made.txt']},
-        {'name': name, 'kind': 'library', 'sources': ['{out}/%s.cs' % name], 'inputs': ['{out}/%s.cs' % name]}]
-    both = project.changed(more=((ARTIFACTS, toml_text(table)), ('data/made.txt', 'internal static class Made;\n')))
-    said = world.run(world.folder('sharp', both), 'csharp_style')
-    claim((said.status, said.text) == (alone.status, alone.text), '%s: %s, and not %s' % (
-        SHARP, said.text[-2000:], alone.text[-2000:]))
+    name, table, answers = draw.word(), tomllib.loads(files_of(project)[ARTIFACTS]), {}
+    uses, written, given = 'src/Uses/Uses.cs', 'src/Uses/Made.cs', '{out}/%s.cs' % name
+    source, number = SHARP_MADE % draw.below(90), 'Made.Number' if draw.below(2) else 'Made.Number + 1'
+    for way, path, more in (('written', written, {}), ('made', given, {'inputs': [given]})):
+        rows = [{'name': name + '.cs', 'kind': 'file', 'sources': ['data/made.txt']}] * (way == 'made') + [
+            {'name': name, 'kind': 'library', 'sources': [uses, path], **more}]
+        root = world.folder(way, project.changed(more=(
+            (ARTIFACTS, toml_text({**table, 'artifact': [*table['artifact'], *rows]})), (uses, SHARP_USES % number),
+            ('data/made.txt' if way == 'made' else written, source))))
+        for check in SHARP_CHECKS:
+            said = world.run(root, check)
+            found = sorted(line for line in said.lines() if line.startswith(uses))
+            claim(said.status in (0, 1) and 'error CS' not in said.text and 'CS0103' not in said.text,
+                  '%s: %s, %s: %s' % (SHARP, way, check, said.text[-2000:]))
+            claim(answers.setdefault(check, found) == found, '%s: %s: %s, and not %s' % (
+                SHARP, check, found, answers[check]))
+        named = [line for line in said.lines() if way == 'made' and name + '.cs' in line]
+        claim(not named, '%s: nobody wrote that file, and a check names it: %s' % (SHARP, named))
+    return number
 
 
 def holds(draw, world):
-    shapes = [Shape(draw.inner(str(staged)), staged) for staged in STAGED]
+    numbers, shapes = [], [Shape(draw.inner(str(staged)), staged) for staged in STAGED]
     if world.aimed in ('', SHARP):
-        sharp_checked(draw.inner('csharp'), world)
+        numbers = [sharp_checked(draw.inner('csharp'), world)]
     for shape in shapes if world.aimed != SHARP else ():
         name = 'staged' if shape.staged else 'plain'
         changes(world, shape, name)
     if world.aimed in ('', NAMED, ABSENT, COMMAND):
         commanded(world, shapes[-1], 'staged')
-    return repr([(shape.numbers, shape.maker, shape.copied) for shape in shapes])
+    return repr(numbers + [(shape.numbers, shape.maker, shape.copied) for shape in shapes])
