@@ -19,6 +19,9 @@ cleared     Removes a file, a link or a whole folder. A link goes, and what it
             shows stays as it is. If another program removes a part at the same
             time, this goes on with the rest. A folder of ours with no right
             gets its right first.
+_nearer     A program of a test can make a path that is too long for a call of
+            the system: Linux takes 4095 bytes. So a folder that is FAR goes up
+            to the top before anybody asks for its names.
 when_free   Windows refuses a file for a moment while another run gives it its
             name, and a new text for a file that somebody reads. So it tries
             again, for `most` seconds.
@@ -64,7 +67,7 @@ from core.folders import build_folder, lock_folder, machine_folder, start_root, 
 from core.machine import SYSTEM
 from core.report import die
 
-HELD, OLD, PART = 5, 86400, re.compile(r'\.[0-9a-f]{16}\.part')
+HELD, OLD, FAR, PART = 5, 86400, 2000, re.compile(r'\.[0-9a-f]{16}\.part')
 REFUSED = 'refused for %g seconds, since another program holds it or this user has no right'
 OUT = 'MTC_OUT'
 NAMES = (OUT, 'MTC_ROOT', 'MTC_STORE', 'MC23T_LOCKS', 'MC23T_MACHINE')
@@ -161,6 +164,22 @@ def _removed(path, folder=False):
             _let_change(path)
 
 
+def _nearer(folder, top):
+    if len(os.fsencode(folder)) < FAR:
+        return folder
+    near = top / own_word()
+    for refused in (False, True):
+        try:
+            os.rename(folder, near)
+            return near
+        except FileNotFoundError:
+            return folder
+        except PermissionError:
+            if refused:
+                raise
+            _let_change(folder)
+
+
 def cleared(path, sure=True, inside=None):
     path = own_path(path, inside, itself=True)
     folders = [path] if path.is_dir() and not is_link(path) else []
@@ -168,7 +187,7 @@ def cleared(path, sure=True, inside=None):
         for folder in folders:
             for one, holds in _names_in(folder):
                 if holds and not is_link(one):
-                    folders.append(one)
+                    folders.append(_nearer(one, path))
                 else:
                     _removed(one)
         for folder in reversed(folders):

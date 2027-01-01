@@ -24,6 +24,11 @@ WATCHER  Starts a command, and looks at each removal if another program could
 named    A run waits while the folder and its lock go away. Windows keeps a file
          that a program holds open, so this is only for Linux.
 BESIDE   Another program removes each file of a folder 1 moment before the tool.
+deep     A program of a test can make a path that is too long for each call of
+         the system. This builds it from the lowest folder up, so no path that
+         it uses is long.
+TOO_LONG The error of Python on Windows for such a path. Linux gives an error of
+         the system, which the tools tell in their own words.
 no_right A folder on Linux with no right, or a file on Windows that is read only.
 RACER    Makes and removes a folder, and asks for it at the same time. 2 copies
          of a case do that to the folder over them.
@@ -55,9 +60,11 @@ GOES, ON = 'clean removes what it has no right to', 'a removal goes on after ano
 KEPT, HOLDS = 'clean keeps the sources of each target', 'distclean holds the folder until only the lock is there'
 NAMED, LONE = 'a run that waited for distclean has a lock with a name', 'the check finds each write beside own_writes'
 LINKED = 'a link goes, and what it shows stays'
+DEEP = 'clean removes a path that is too long for the system'
 AGAIN = 'the folder of --out is ours in each later run'
-CLAIMS = (SAFE, STOPS, KEPT, HOLDS, RACED, GOES, ON, AGAIN, *(() if WINDOWS else (NAMED, LINKED)), LONE)
+CLAIMS = (SAFE, STOPS, KEPT, HOLDS, RACED, GOES, DEEP, ON, AGAIN, *(() if WINDOWS else (NAMED, LINKED)), LONE)
 DOOR = 'core/own_writes.py'
+TOO_LONG = ('ValueError: lstat: path too long',) if WINDOWS else ()
 FAULTS = {
     'each path is ours': (DOOR, '    return any(whole.is_relative_to(one)',
                           '    return True or any(whole.is_relative_to(one)', SAFE),
@@ -68,6 +75,7 @@ FAULTS = {
     'clean keeps the sources of 1 target': (
         'building/clean.py', "for target in config['targets']:", "for target in list(config['targets'])[:1]:", KEPT),
     'no right is given': (DOOR, 'SYSTEM.let_delete(one)', 'pass', GOES),
+    'no folder goes up': (DOOR, '    if len(os.fsencode(folder)) < FAR:', '    if folder:', *TOO_LONG, DEEP),
     'a file that is gone stops the removal': (
         DOOR, '        except FileNotFoundError:\n            return\n',
         '        except InterruptedError:\n            return\n',
@@ -384,6 +392,20 @@ def no_right(draw, world):
     cleaned(draw, world, 'no_right', GOES)
 
 
+def deep(draw, world):
+    root = world.folder('deep', draw_project(draw.inner('deep'), languages=('c',)))
+    low, high = root / 'build' / 'low', root / 'build' / 'high'
+    low.mkdir(parents=True)
+    put_text(low / 'one.txt', draw.word())
+    for _ in range(200):
+        high.mkdir()
+        os.rename(low, high / ('0' * 200))
+        os.rename(high, low)
+    said = world.run(root, 'clean')
+    claim(said.status == 0 and not low.exists(), '%s: %d, the folder is there: %s: %s' % (
+        DEEP, said.status, low.exists(), said.text[-1500:]))
+
+
 def beside(draw, world):
     program = world.place / 'beside.py'
     program.parent.mkdir(parents=True, exist_ok=True)
@@ -435,8 +457,8 @@ def lone(draw, world):
     return path.name
 
 
-PARTS = ((KEPT, kept), (HOLDS, holds_lock), (RACED, raced), (GOES, no_right), (ON, beside), (AGAIN, again),
-         *(() if WINDOWS else ((NAMED, waited), (LINKED, links))), (LONE, lone))
+PARTS = ((KEPT, kept), (HOLDS, holds_lock), (RACED, raced), (GOES, no_right), (DEEP, deep), (ON, beside),
+         (AGAIN, again), *(() if WINDOWS else ((NAMED, waited), (LINKED, links))), (LONE, lone))
 
 
 def targets_of(world):
