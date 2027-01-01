@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "zig compiles a source with the same bytes no second time, and each other one again"
+run = ["{python}", "tests/projects/rule.py", "fetching/new_checkout", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+cost = [75, 85]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "fetching/new_checkout", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }
