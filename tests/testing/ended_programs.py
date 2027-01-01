@@ -76,10 +76,13 @@ NOHUP    The tools start with 1 signal ignored, as below `nohup`. When the main
          the function of the tools before the main thread goes on, so the run
          cannot end well before that.
 over     At its end the rule writes a file for all programs, so those of a fault
-         end too. Else the case of this rule would leave programs. The file is
-         outside of the folder of the seed, since the next seed removes that
-         one. A program that starts late still finds the file. Then the rule
-         waits until none of them holds its lock.
+         end too. Else the case of this rule would leave programs. The file
+         stays until the next run of the rule, outside of each folder that a
+         seed or a fault removes. So a program that starts late still finds it.
+all_ended
+         Then the rule waits until none of them holds its lock. The first
+         program of a case has one too. A program that goes on after SOON
+         seconds is an error of the rule, and the text has its number.
 SOON     The most seconds from the start of the last program to the end of the tool.
 ALONE    Each program ends itself after so many seconds, also if the rule fails.
 """
@@ -88,7 +91,9 @@ import json
 import os
 import signal
 import sys
+import tempfile
 import time
+from pathlib import Path
 
 from core.machine import SYSTEM
 from projects.claims import claim
@@ -317,17 +322,18 @@ STANDS = {'good': (WAITED, UNNAMED, 'the end of a program'), 'stop': ('' if WIND
           **dict.fromkeys(('hang', 'helper'), (LIMITED, LATE, 'the end of a limit'))}
 SENT = {'SIGTERM': 128 + 15, 'SIGHUP': 128 + 1, 'SIGINT': -2}
 AFTER = "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text('')"
-HOLDS = '''import subprocess, sys, time
-from pathlib import Path
-place, kind, depth, over = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), Path(sys.argv[4])
-file = place.open('wb')
+LOCKS = '''file = place.open('wb')
 if sys.platform == 'win32':
     import msvcrt
     msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
 else:
     import fcntl
     fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-place.with_suffix('.up').touch()
+'''
+HOLDS = '''import os, subprocess, sys, time
+from pathlib import Path
+place, kind, depth, over = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), Path(sys.argv[4])
+''' + LOCKS + '''place.with_suffix('.up').write_text(str(os.getpid()))
 left = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
 own = {'creationflags': 0x208} if sys.platform == 'win32' else {'start_new_session': True}
 if depth:
@@ -344,7 +350,8 @@ from pathlib import Path
 folder, end, over, *rows = sys.argv[1:]
 folder = Path(folder) / str(os.getpid())
 folder.mkdir()
-for number, row in enumerate(rows):
+place = folder / 'first'
+''' + LOCKS + '''for number, row in enumerate(rows):
     kind, depth = row.split(':')
     holds = str(Path(__file__).with_name('holds.py'))
     subprocess.Popen([sys.executable, holds, '%%s/%%d' %% (folder, number), kind, depth, over])
@@ -501,19 +508,31 @@ def ended(draw, world, at):
     rows = ['%s:%d' % (kind, deep.get(kind, 0)) for kind in kinds]
     folder = world.place / ('programs%d' % at)
     folder.mkdir(parents=True)
-    over = world.place.parent / ('over_%s_%d_%d' % (world.place.name, at, time.time_ns()))
+    over = over_of(world, folder)
     root = world.folder('project%d' % at, project_of(draw, end, folder, over, rows))
     count = sum(1 + int(row[-1]) for row in rows)
     try:
         return end, judged(world, root, folder, end, count, rows, over)
     finally:
-        put_text(over, '')
-        silent(folder)
+        all_ended(folder, over)
 
 
-def silent(folder):
+def over_of(world, folder):
+    return Path(tempfile.gettempdir()) / ('over_%s_%s_%d' % (world.place.name, folder.name, time.time_ns()))
+
+
+def number_of(path):
+    return path.parent.name if path.name == 'first' else path.with_suffix('.up').read_text(encoding='utf-8')
+
+
+def all_ended(folder, over):
+    put_text(over, '')
     end = time.monotonic() + SOON
-    while not all(map(has_ended, started(folder))) and time.monotonic() < end:
+    while left := [path for path in (*started(folder), *folder.glob('*/first')) if not has_ended(path)]:
+        if time.monotonic() > end:
+            raise OSError('%s is there for %d s, and these programs of the rule still run: %s' % (
+                over, SOON, ', '.join('%s (%s)' % (number_of(path), path.relative_to(folder).as_posix())
+                                      for path in left)))
         time.sleep(0.02)
 
 
@@ -535,27 +554,29 @@ def judged(world, root, folder, end, count, rows, over):
 
 
 def stopped_twice(draw, world):
-    folder, over = world.place / 'marked', world.place / 'marked.over'
+    folder = world.place / 'marked'
+    over = over_of(world, folder)
     folder.mkdir(parents=True)
     root = world.folder('marks', project_of(draw, 'stop', folder, over, []))
     try:
         said = world.tools.end(world.tools.begin(root, 'test', hook=with_stand_ins(MARKS)), SOON, TWICE)
     finally:
-        put_text(over, '')
+        all_ended(folder, over)
     need_unseen(TWICE, said)
     claim(said.status == 128 + 15, '%s: it ended with %d: %s' % (TWICE, said.status, said.text[-2000:]))
 
 
 def stopped_elsewhere(draw, world):
     for name in draw.order(sorted(SENT)):
-        folder, over = world.place / name, world.place / (name + '.over')
+        folder = world.place / name
+        over = over_of(world, folder)
         folder.mkdir(parents=True)
         root = world.folder('else_' + name, project_of(draw, 'stop', folder, over, []))
         try:
             said = world.tools.end(world.tools.begin(
                 root, 'test', hook=with_stand_ins(ELSE % getattr(signal, name))), SOON, OTHER)
         finally:
-            put_text(over, '')
+            all_ended(folder, over)
         need_unseen('%s: %s' % (OTHER, name), said)
         need_met('%s: %s' % (OTHER, name), said, 'the wake of the main thread')
         claim(said.status == SENT[name], '%s: %s: it ended with %d: %s' % (OTHER, name, said.status, said.text[-2000:]))
@@ -563,14 +584,15 @@ def stopped_elsewhere(draw, world):
 
 def stayed(draw, world):
     for name in draw.order(sorted(SENT)):
-        folder, over = world.place / ('stays_' + name), world.place / ('stays_%s.over' % name)
+        folder = world.place / ('stays_' + name)
+        over = over_of(world, folder)
         folder.mkdir(parents=True)
         root = world.folder('stays_root_' + name, project_of(draw, 'stop', folder, over, []))
         try:
             said = world.tools.end(world.tools.begin(
                 root, 'test', hook=with_stand_ins(NOHUP % (getattr(signal, name), over.as_posix()))), SOON, STAYS)
         finally:
-            put_text(over, '')
+            all_ended(folder, over)
         need_met('%s: %s' % (STAYS, name), said, 'the ignored signal')
         claim(said.status == 0, '%s: %s: it ended with %d: %s' % (STAYS, name, said.status, said.text[-2000:]))
 
