@@ -39,6 +39,12 @@ copied_cache
          share the store of this copy, so 1 of them waits. The fault of
          --debug changes the processor of this machine in place of it. It is on
          Linux only, since that runtime takes minutes for Windows.
+without_grapher
+         The cache of this machine has the program that runs a graph, so a fetch
+         that makes none would stay hidden. The fault of that claim gets a copy
+         without it: each list that names its source, and each folder that has
+         it. Only that fault needs such a copy, since fetch makes the program
+         again in 90 to 120 s.
 new_objects
          The runtime of 1 build with --debug takes minutes on 1 processor. The
          first new file of it breaks the claim, so the rule stops the build
@@ -52,6 +58,7 @@ import platform
 import time
 import tomllib
 import zipfile
+from pathlib import Path
 
 from core.own_writes import cleared
 from fetching.unpack import one_run
@@ -69,9 +76,10 @@ FETCHED = 'fetch gets the source of the target that it names'
 LONG = 'a command with more words than Windows takes builds its output'
 MADE = 'after fetch --toolchain, no build for a target compiles a C runtime'
 DEBUG = 'after fetch --toolchain, no build --debug for this machine compiles a C runtime'
+GRAPHER = 'after fetch --toolchain, no build compiles the program of zig that runs a graph'
 STORES = {'archives': ('archives',), 'own_cache': ('zig-cache',)}
 CLAIMS = (FETCHED, HEAD, OWN, *(NAMED % one for one in ('program', 'library', 'archive')), FORM, JUDGED, LONG, MADE,
-          DEBUG)
+          DEBUG, GRAPHER)
 WINDOWS = platform.system() == 'Windows'
 FAULTS = {
     'fetch gets the sources of this machine': (
@@ -92,6 +100,7 @@ FAULTS = {
     'an artifact with a target of its own gets the flags of the build': (
         'building/step_inputs.py', "mine.update(config['targets'][artifact['target']], target=artifact['target'])",
         "mine.update(target=artifact['target'])", OWN),
+    'fetch runs no graph': ('fetching/c_runtime.py', '        grapher_made(config, args, zig, place)\n', '', GRAPHER),
     'fetch leaves out the C runtime of 1 target': (
         'fetching/c_runtime.py', "for target in config['targets']:",
         "for target in [one for one in config['targets'] if one != 'aarch64-linux-gnu']:", MADE)}
@@ -124,7 +133,7 @@ SHARP = '''public static class {name}
 	public const int Number = {number};
 }}
 '''
-MOST, PAUSE = 32767, 0.1
+MOST, PAUSE, MAKER = 32767, 0.1, b'Maker.zig\0'
 PROCESSORS = {'AMD64': 'x86_64', 'ARM64': 'aarch64'}
 ARM = 'generic', ('cortex_a53', 'cortex_a72', 'cortex_a76', 'neoverse_n1', 'neoverse_v1')
 AMD = 'x86_64', ('x86_64_v2', 'x86_64_v3', 'haswell', 'skylake', 'znver2')
@@ -253,9 +262,16 @@ def wrong_of(files, texts, rows, target):
             yield '%s.%s' % (kind, language), wrong
 
 
-def copied_cache(real, cache):
+def without_grapher(folder, names):
+    at = Path(folder)
+    return [one for one in names if (at / one / 'maker.exe').is_file() or (at / one / 'maker').is_file()
+            or at.name == 'h' and (at / one).is_file() and MAKER in (at / one).read_bytes()]
+
+
+def copied_cache(real, cache, left_out):
     for name in ('h', 'b', 'o', 'z'):
-        put_folder(real / name, cache / name, copy_function=copied_or_left if name == 'h' else put_copy)
+        put_folder(real / name, cache / name, copy_function=copied_or_left if name == 'h' else put_copy,
+                   ignore=left_out)
 
 
 def linked_project(draw):
@@ -288,9 +304,9 @@ def no_new_runtime(draw, world):
     real, world.tools = changed.store / 'zig-cache', changed.with_store('own_cache')
     store = world.tools.store
     cleared(store / 'zig-cache')
-    copied_cache(real, store / 'zig-cache')
+    copied_cache(real, store / 'zig-cache', without_grapher if world.aimed == GRAPHER else None)
     world.need_good(world.folder('bare'), 'fetch', '--toolchain')
-    for name, *words in [*((MADE, '--target', one) for one in draw.order(TARGETS)), (DEBUG, '--debug')]:
+    for name, *words in [(GRAPHER,), *((MADE, '--target', one) for one in draw.order(TARGETS)), (DEBUG, '--debug')]:
         if world.aimed not in ('', name):
             continue
         new = new_objects(world, root, store / 'zig-cache' / 'o', words)
@@ -336,9 +352,9 @@ def judged_outputs(draw, world):
 
 def holds(draw, world):
     tools = world.tools
-    built = () if world.aimed in (MADE, DEBUG) else judged_outputs(draw, world)
+    built = () if world.aimed in (MADE, DEBUG, GRAPHER) else judged_outputs(draw, world)
     world.tools = tools
-    if world.aimed in ('', MADE, DEBUG):
+    if world.aimed in ('', MADE, DEBUG, GRAPHER):
         with one_run(world.tools.with_store('own_cache').store / 'zig-cache'):
             no_new_runtime(draw.inner('runtimes'), world)
     return repr(built)
