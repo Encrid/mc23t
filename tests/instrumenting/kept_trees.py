@@ -66,7 +66,6 @@ from pathlib import Path
 
 from projects.claims import claim
 from projects.put_files import put_data, put_text
-from projects.rule import OF_SYSTEM
 from projects.small_projects import Project, draw_project
 from projects.toml_text import toml_text
 
@@ -264,6 +263,7 @@ SPARED = 'a check plans each artifact 1 time for a language, and starts the read
 RENEWED = 'another environment or another compiler gives new macros'
 LOCKED = 'a store that this run cannot write gives its answers and keeps none'
 LEFT = 'what a stopped run left beside the kept answers goes'
+NO_WRITE = 'PermissionError: [' if os.name == 'nt' else 'OSError: [Errno 30]'
 LOCKED_PLACE = Path(__file__).resolve().parents[2] / 'src' / 'code'
 SHARED = 'the projects of a store ask a compiler 1 time for its macros'
 ASIDE = 'a check asks 1 time what the shaders take of all headers'
@@ -278,7 +278,7 @@ FAULTS = {
     'a compiler of a person gives a file of the store': (
         'building/c/predefined_macros.py', 'if zig.is_relative_to(store_folder())', 'if zig', BESIDE),
     'a store that nobody can write stops the check': (
-        'building/c/predefined_macros.py', 'with contextlib.suppress(OSError):', 'if True:', OF_SYSTEM, LOCKED),
+        'building/c/predefined_macros.py', 'with contextlib.suppress(OSError):', 'if True:', NO_WRITE, LOCKED),
     'a part has a name that nobody knows later': (
         'core/files.py', '_put_by_part(part_beside(path), path',
         "_put_by_part(path.with_name(part_beside(path).name[-13:]), path", LEFT),

@@ -50,7 +50,6 @@ from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.made_headers import started_made
 from projects.put_files import put_text, send_data
-from projects.rule import OF_SYSTEM
 from projects.small_projects import draw_project
 from projects.states import until
 from projects.stuck_programs import stuck, with_stacks
@@ -60,6 +59,7 @@ SAME, READ = 'a check says the same before and after each other one', 'a program
 LOST = 'a check on a process that ended is red'
 STOPPED = 'a check that a person stops leaves no program'
 OWN = 'no tool gives a program an input that it did not make for that program'
+UNREAD = 'OSError: [Errno 22]' if sys.platform == 'win32' else 'BrokenPipeError: ['
 CLAIMS = SAME, READ, LOST, STOPPED, OWN
 FAULTS = {
     'a check keeps its faults for its next run': (
@@ -69,7 +69,7 @@ FAULTS = {
         'checks/check_server.py', '        need_turned(empty.fileno(), sys.stdin)\n', '        pass\n', READ),
     'a request that nobody takes stops the run': (
         'checks/check.py', '        with contextlib.suppress(OSError):\n            put_data(server.stdin',
-        '        with contextlib.suppress(KeyError):\n            put_data(server.stdin', OF_SYSTEM, LOST),
+        '        with contextlib.suppress(KeyError):\n            put_data(server.stdin', UNREAD, LOST),
     'a tool gives its own input to a program': (
         'core/tool_commands.py', 'stdin=subprocess.DEVNULL', 'stdin=sys.stdin', OWN),
     'a stop of a command ends only its own process': (

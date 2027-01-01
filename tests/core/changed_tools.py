@@ -30,10 +30,15 @@ JUDGE    The judgement of rule.py on 1 seed. The drawn rule runs 1 tool and brea
          its claim with the last `shows` letters of the output. A claim here
          shows such a text in 1 line, or its error would count for this rule.
 STOPS    The text that replaces the start of a message, and the error that comes.
+RAISES   The same for an error with any name. Each seed has 1 of Python whose name
+         does not say that it is an error, 1 more of Python, and 1 of a tool.
+PLACES   A list of the places where a program waits, and then a line of a tool.
 SAYS     A tool that stops with no error says the line of a compiler.
 ENDS     What .NET says at the end of a program of C#.
 """
+import builtins
 import json
+import re
 from pathlib import Path
 
 from projects.claims import claim
@@ -58,6 +63,10 @@ FAULTS = {
         '../../tests/projects/tools.py', 'for name in {*mine, *there} if', 'for name in mine if', NAMED),
     'the next rule gets the changed copy': (
         '../../tests/projects/tools.py', 'if place.is_dir() and self.changed_in(place):', 'if False:', WHOLE),
+    'only an error with a usual name counts': (
+        ERRORS, '(?!KeyboardInterrupt\\b)[\\w.<>]+(?:: .*)?', '[\\w.]*(?:Error|Exception|Expired)(?:: .*)?', ACCIDENT),
+    'a stop by a person is an accident': (ERRORS, '(?!KeyboardInterrupt\\b)', '', PROVES),
+    'a list of places has an error': (ERRORS, '(?:, in .*)?\\n(?:(?P=more)', '.*\\n(?:(?P=more)', PROVES),
     'a tool that stops by accident is noticed': (
         ERRORS, 'if not stated or stated not in one]', 'if stated and stated not in one]', ACCIDENT),
     'only the errors of Python count': (ERRORS, 'if ours(one[1] or one[2])]', 'if False]', ACCIDENT),
@@ -154,6 +163,9 @@ STOPS = (('{}[%r]', 'KeyError: %r'), ('none_%s', "NameError: name 'none_%s' is n
          ("''.%s", "AttributeError: 'str' object has no attribute '%s'"),
          ('__import__(%r)', 'ModuleNotFoundError: No module named %r'),
          ('int(%r)', 'ValueError: invalid literal for int()'))
+RAISES, PERSON = 'exec(%r)', "exec('raise KeyboardInterrupt')"
+OWN_ERROR = re.compile(r'(?m)^class (\w+)\(Exception\):$')
+PLACES = '  File "src/code/core/tool_runs.py", line 3 in run_tool\n%s: it waits'
 SAYS = ('%s:3:5: error: expected a name', '%s(3,5): error CS0103: The name does not exist',
         'error[E30081]: conversion\n  --> %s:3:5')
 ENDS = 'Unhandled exception. System.InvalidOperationException: no row\n   at %s.Main()'
@@ -191,12 +203,38 @@ def own_file(draw, tools):
     return path, draw.pick((path, './' + path, str(tools.home / path)))
 
 
+def takes_text(kind):
+    try:
+        return str(kind('it')) != ''
+    except TypeError:
+        return False
+
+
+def raised(draw, tools):
+    known = [name for name, kind in sorted(vars(builtins).items())
+             if isinstance(kind, type) and issubclass(kind, Exception) and name == kind.__name__ and takes_text(kind)]
+    code = tools.home / 'src' / 'code'
+    own = ['.'.join(path.relative_to(code).with_suffix('').parts) + '.' + name
+           for path in sorted(code.rglob('*.py'), key=Path.as_posix)
+           for name in OWN_ERROR.findall(path.read_text(encoding='utf-8'))]
+    strange = [name for name in known if not name.endswith(('Error', 'Exception'))]
+    for name in (draw.pick(strange), draw.pick(known), draw.pick(own)):
+        module, _, last = name.rpartition('.')
+        yield name, RAISES % ("%sraise %s('%s')" % (
+            'from %s import %s; ' % (module, last) if module else '', last, draw.word()))
+
+
 def situations(draw, tools):
     word, (stop, error), other = draw.word(), draw.pick(STOPS), 'OSError: ' + draw.word()
     path, shown = own_file(draw, tools)
     stop, error = stop % word, error % word if '%' in error else error
     fails, fine = 'or %s %s' % (stop, START), START.replace('name', word)
     yield ACCIDENT, fails, {}, False
+    for name, says in raised(draw, tools):
+        yield ACCIDENT, 'or %s %s' % (says, START), {}, False
+        yield PROVES, 'or %s %s' % (says, START), {'stop': name + ': '}, True
+    yield PROVES, 'or %s %s' % (PERSON, START), {}, True
+    yield PROVES, 'or print(%r, flush=True) %s' % (PLACES % word, START), {}, True
     for says in (*(one % shown for one in SAYS), ENDS % 'Syntax.Program'):
         yield ACCIDENT, 'or print(%r, flush=True) %s' % (says, START), {}, False
     yield HIDDEN, fails, {'shows': 3}, False

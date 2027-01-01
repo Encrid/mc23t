@@ -28,17 +28,18 @@ locked   The system refuses the file of a lock: a folder has its name.
 """
 import re
 import shutil
+import sys
 import tomllib
 
 from core import forms
 from projects.claims import claim
 from projects.put_files import put_data, put_text
-from projects.rule import OF_SYSTEM
 from projects.small_projects import draw_project, files_of
 from projects.toml_text import toml_text
 
 CRASH, TYPE = '%s crashes no command', 'a table in place of a text is refused'
 HIDDEN = 'a folder with the name of a file of cases is refused'
+A_FOLDER = 'PermissionError: [' if sys.platform == 'win32' else 'IsADirectoryError: ['
 LOCK, UNREAD = 'a lock that the system refuses is named', 'an output that nobody reads gives an error'
 FAULTS = {
     'a file that is no text stops the tool': (
@@ -54,7 +55,7 @@ FAULTS = {
         'core/settings.py', '        if path.is_dir():\n', '        if False:\n', HIDDEN),
     'a file that the system refuses stops the tool': (
         'core/tool_runs.py', 'except OSError as error:\n        return refused',
-        'except ZeroDivisionError as error:\n        return refused', OF_SYSTEM, LOCK),
+        'except ZeroDivisionError as error:\n        return refused', A_FOLDER, LOCK),
     'nobody reads the output': (
         'commands.py', 'sys.exit(status if output_read() else 1)', 'sys.exit(status)', UNREAD)}
 VALUES = ('', 'a b', '../..', '{none}', 'x' * 300, 0, -1, 2.5, True, [], [''], [[]], [1], ['{out'], {},

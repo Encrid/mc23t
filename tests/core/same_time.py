@@ -85,7 +85,6 @@ from projects.claims import claim
 from projects.drawn_libraries import STORE, with_libraries
 from projects.languages import LANGUAGES
 from projects.put_files import put_text, send_data
-from projects.rule import OF_SYSTEM
 from projects.small_projects import HERE, draw_project
 from projects.states import need_met, need_unseen, until, with_stand_ins
 from projects.toml_text import toml_text
@@ -171,7 +170,7 @@ FAULTS = {
         'core/own_writes.py', 'time.time() - left.stat().st_mtime > OLD:', 'False:', GONE)}
 FAULTS_OF = {'Windows': {
     'a run does not wait for a file': ('core/own_writes.py', 'if time.monotonic() > end:', 'if True:',
-        OF_SYSTEM, FREE)}}
+        'PermissionError: [', FREE)}}
 TOGETHER = (('build',), ('test',), ('pack',))
 SPEAKER, SLOTS, MANY, PATIENCE = 'tests/speaker.py', 3, 6, 100
 WORKERS, COPIES, AGAIN = 4, 2, 9

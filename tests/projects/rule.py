@@ -31,14 +31,14 @@ FAULTS   The faults that the rule must notice. Each has its change of a tool: a
          file, the text there, and the text in its place. Then comes the name
          of the claim that it breaks, whole. A fault that breaks another claim
          does not count as noticed.
-stop     Optional, in the row of a fault, before its claim: a part of the error
-         with which the tool stops. A row has it only if the fault itself is that
-         the tool stops. Each other error of a tool is an accident: each claim is
-         red then, so the fault does not count as noticed. Nobody writes a stop
-         to make an accident good. A stop that does not come is a fault too.
-         An error in the good form is a fault of the rule.
-OF_SYSTEM
-         The stop for an error of the system. Each system gives it another name.
+stop     Optional, in the row of a fault, before its claim: the error with
+         which the tool stops, from its kind on. If the systems give different
+         kinds, the row has that of this system. A row has it only if the fault
+         itself is that the tool stops. Each other error of a tool is an
+         accident: each claim is red then, so the fault does not count as
+         noticed. Nobody writes a stop to make an accident good. A stop that
+         does not come is a fault too. An error in the good form is a fault of
+         the rule.
 FAULTS_OF
          Optional. More faults, for each system by its name in Python. A run
          does those of its own system, and names each other one as not run.
@@ -131,7 +131,7 @@ RECORDS = ('times.json', 'times_broken.json', 'passed.json')
 STOPPED, PARTED, PART, SINGLE = 'the rule itself stopped:\n', 'faults', 'part', 'claims'
 GOOD = 'a good project gives no error'
 SHARED_CLAIMS = GOOD, ENDED
-WHOLE, WHOLE_RULE, OF_SYSTEM = [], '1/1', 'Error: ['
+WHOLE, WHOLE_RULE = [], '1/1'
 
 
 def need_end(said, check, ends=ENDED):

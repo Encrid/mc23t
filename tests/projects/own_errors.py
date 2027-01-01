@@ -7,11 +7,13 @@ A planted fault can make a tool stop by accident. Each claim is red then, and
 that proves nothing. So rule.py looks for such an error in all that the tools
 said.
 
-TRACE      The lines of Python from its first place to its error, which starts with
-           the name of its kind. A list of the places where a program waits has no
-           error. The first line can be cut off, and a tool that shows the output
-           of another one puts spaces before each line. KeyboardInterrupt does
-           not count: only a signal that somebody sends brings it.
+TRACE      The lines of Python from its first place to its error. The last line of a
+           traceback is the error, and it can have each name, since a library
+           chooses its own ones. A list of the places where a program waits has no
+           error, and it writes no comma after the number of a line. The first
+           line can be cut off, and a tool that shows the output of another one
+           puts spaces before each line. KeyboardInterrupt does not count: only a
+           signal that somebody sends brings it.
 LATER      Python tells another error after this one. Only the last one counts.
 COMPILER   An error of a compiler with its file, in the forms of zig and clang, of
            C# and of Slang.
@@ -25,8 +27,8 @@ import re
 
 from projects.small_projects import HERE
 
-TRACE = re.compile(r'^(?P<more>[ \t|+]*)  File "[^"\n]+", line \d+.*\n(?:(?P=more)  .*\n)*'
-                   r'(?P<error>(?P=more)[\w.]*(?:Error|Exception|Expired)(?:: .*)?)$', re.M)
+TRACE = re.compile(r'^(?P<more>[ \t|+]*)  File "[^"\n]+", line \d+(?:, in .*)?\n(?:(?P=more)  .*\n)*'
+                   r'(?P<error>(?P=more)(?!KeyboardInterrupt\b)[\w.<>]+(?:: .*)?)$', re.M)
 PLACE = re.compile(r'^[ \t|+]*File "([^"\n]+)", line \d+', re.M)
 LATER = re.compile(r'\n\s*\n\s*(?:During handling of the above exception|The above exception was)')
 COMPILER = re.compile(r'^[ \t]*((?:[A-Za-z]:)?[^\s:("][^\n:("]*)[:(]\d+[^\n]*?: (?:fatal )?error\b.*'
