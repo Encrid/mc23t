@@ -21,12 +21,13 @@ share_faults  The runs of 1 target divide its cases, and each target has a
 start_faults  Another event has no base, so a run of it skips each test and is
               still green. Its result then counts for the pull request too.
 step_faults   A step that its `if` skips is good for GitHub, and so is one with
-              a command that hides an error. So MUST names the runs that each
-              workflow needs, with the `if` of each one. The check runs in the
-              last share alone. The good form of the tests and the planted
-              faults run in each one. A push to main has no base, so it only
-              fills the caches. A pull request reads those of its base, and
-              never those of another pull request.
+              a command that hides an error. An `env` with another branch or
+              commit tests another thing. So MUST names the runs that each
+              workflow needs, with the `if` and the `env` of each. The last
+              share alone runs the check, and each one runs the tests and the
+              planted faults. A push to main has no base, so it only fills
+              the caches. A pull request reads those of its base, and never
+              those of another pull request.
 last_faults   A ruleset asks for the last job alone, so the matrix can change
               with no change of the ruleset. That job waits for each other
               one, and only `success` is good. GitHub takes a skipped job as
@@ -37,6 +38,8 @@ allowed_faults
               with continue-on-error is always a success. So OURS has each key
               that the workflows of the tools can have, and no other one is
               good there. A new key is a decision, and it changes this table.
+              The own shell of Windows goes on after an error, so a job that
+              can run there states SHELL.
 plain_faults  A table in 1 line, a list or a text of 2 lines would hide a key
               from these checks. So below `jobs`, each line has 1 key.
 job_name_faults
@@ -87,10 +90,16 @@ TOOLCHAIN = '.github/workflows/toolchain.yml'
 LAST = {TOOLCHAIN: 'toolchain', '.github/workflows/ci.yml': 'check'}
 RESULT, TESTS = re.compile(r'\$\{\{ needs\.([\w-]+)\.result \}\}'), 'python project.py test --toolchain'
 SHARE = '--share ${{ matrix.share }}/${{ matrix.of }}'
-TESTED = {'python project.py check --commits "$BASE..$HEAD"': 'github.base_ref && matrix.share == matrix.of',
-          '%s %s' % (TESTS, SHARE): 'github.base_ref', '%s --break --masks all %s' % (TESTS, SHARE): 'github.base_ref'}
+PULL, INTO = '${{ github.event.pull_request.%s.sha }}', {'env INTO': '${{ github.base_ref }}'}
+RANGE, ON_PULL = {'env BASE': PULL % 'base', 'env HEAD': PULL % 'head'}, {'if': 'github.base_ref'}
+TESTED = {'python project.py check --commits "$BASE..$HEAD"': {
+    'if': 'github.base_ref && matrix.share == matrix.of', **RANGE},
+    '%s %s' % (TESTS, SHARE): ON_PULL, '%s --break --masks all %s' % (TESTS, SHARE): ON_PULL}
 GATE = 'python project.py gate --gate ${{ matrix.gate }} --into "$INTO" --commits "$BASE..$HEAD"'
-MUST = {TOOLCHAIN: TESTED, '.github/workflows/ci.yml': {GATE: ''}}
+JOBS = 'rows=$(python project.py gate --jobs --into "$INTO"%s)\necho "rows=$rows" >> "$GITHUB_OUTPUT"'
+MUST = {TOOLCHAIN: TESTED, '.github/workflows/ci.yml': {JOBS % '': INTO, GATE: {**RANGE, **INTO}},
+        '.github/workflows/release.yml': {'python project.py check': {}, 'python project.py test': {},
+                                          JOBS % ' --gate test': {'env INTO': 'main'}}}
 EVENTS = [['pull_request', ''], ['push', ''], ['push', 'branches', '[main]']]
 ROW = re.compile(r'^( *)- target: (\S+)[ \t]*\n((?:\1 .*\n|[ \t]*\n)*)', re.M)
 VALUE = re.compile(r'^ +(\w+): *(.*?) *$', re.M)
@@ -106,6 +115,7 @@ OURS = {
     'job': 'name permissions needs if runs-on outputs env defaults steps timeout-minutes strategy'.split(),
     'step': 'id if name uses run with env'.split()}
 CHECKOUT, TAKES, SHELL = 'actions/checkout@', ('persist-credentials', 'fetch-depth'), 'bash'
+FREE, LINUX = ('name', 'id', 'run'), 'ubuntu-'
 EXPRESSION = re.compile(r'\$\{\{.*?\}\}')
 BEGINS, OPEN = re.compile(r'- |#|["\']?[\w.-]+["\']? *:(?: |$)'), re.compile(r'(?s)\$\{\{(?:(?!\}\}).)*?(?=\$\{\{|\Z)')
 PROMISED = re.compile(r'(?m)^PYTHON = (\d+), (\d+)$')
@@ -152,20 +162,34 @@ def start_faults(path, text):
         path, ', '.join(' '.join(one).strip() for one in found))] * (found != EVENTS)
 
 
+def text_below(lines, number):
+    depth = len(KEY.match(lines[number - 1])['before'])
+    body = itertools.takewhile(lambda line: not line.strip() or line.startswith(' ' * (depth + 1)), lines[number:])
+    return '\n'.join(line.strip() for line in body).strip()
+
+
 def steps_of(text):
-    steps = []
+    steps, lines = [], text.splitlines()
     for number, keys, value, begins in yaml_rows(text):
         if keys[0] == 'jobs' and keys[2:3] == ['steps'] and keys[3:]:
             steps += [(number, {})] * (not steps or begins and len(keys) == 4)
-            steps[-1][1][' '.join(keys[3:])] = value
+            steps[-1][1][' '.join(keys[3:])] = text_below(lines, number) if BLOCK.fullmatch(value) else value
     return steps
 
 
 def step_faults(path, text, must):
-    steps = [step for _, step in steps_of(text)]
-    seen = {start: [step.get('if', '') for step in steps if step.get('run', '') == start] for start in must}
-    return ['%s: the runs of "%s" have the `if` %s, and 1 run with "%s" is right' % (path, start, seen[start], wanted)
+    seen = {start: [] for start in must}
+    for _, step in steps_of(text):
+        if step.get('run', '') in seen:
+            seen[step['run']].append({key: value for key, value in step.items()
+                                      if key not in FREE and (key, value) != ('env', '')})
+    return ['%s: the runs of "%s" have %s, and 1 run with %s is right' % (
+        path, start.partition('\n')[0], ' and '.join(map(keys_told, seen[start])) or 'no place', keys_told(wanted))
             for start, wanted in must.items() if seen[start] != [wanted]]
+
+
+def keys_told(step):
+    return ', '.join('%s: %s' % one for one in step.items()) or 'no other key'
 
 
 def last_faults(path, text, last):
@@ -195,6 +219,10 @@ def allowed_faults(path, text):
     said += [(number, 'the checkout takes no %s' % key.removeprefix('with ')) for number, step in steps_of(text)
              if step.get('uses', '').startswith(CHECKOUT) for key in step
              if key.startswith('with ') and key.removeprefix('with ') not in TAKES]
+    shells = {keys[1] for _, keys, _ in yaml_values(text) if keys[2:] == ['defaults', 'run', 'shell']}
+    said += [(number, 'this job can run on Windows, so it needs the shell %s in defaults' % SHELL)
+             for number, keys, value in yaml_values(text)
+             if keys[0] == 'jobs' and keys[2:] == ['runs-on'] and not value.startswith(LINUX) and keys[1] not in shells]
     return ['%s:%d: %s' % (path, *one) for one in said]
 
 
