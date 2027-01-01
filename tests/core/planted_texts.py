@@ -7,7 +7,8 @@ it 1 time. They also run each thing of its good form 1 time.
 The check runs on a copy of the tools with 1 drawn rule. That rule has a drawn
 number of faults, some of them for 1 system. Its case runs them in a drawn number
 of parts, in a drawn order, and the check must find nothing. Then the case or the
-text of the tools gets each change of WRONG.
+text of the tools gets each change of WRONG. The rule also has OTHER_ROWS. They have
+the form of a fault, and their first text is no path that a system can answer.
 
 WRONG  A part is not there, is there 2 times, or is past the last one. A part has
        no fault, or runs on 1 system only. A part is of another rule, or runs 1
@@ -51,6 +52,7 @@ FAULTS = {
     'a text that is there 2 times is found': (OWN, FINDS % '!= 1', FINDS % '< 1', LOST)}
 WORDS = '["{python}", "tests/projects/rule.py", "%s", "{seeds}", "{build}", "{case}"%s]'
 SYSTEMS = 'Linux', 'Windows'
+OTHER_ROWS = [(text, 'a text', 'a text') for text in ('', 'a = 1\n' * 99, 'a' * 999, 'a b/' * 999, 'a/' * 9999 + 'a')]
 
 
 def rule_text(names, things=()):
@@ -58,7 +60,8 @@ def rule_text(names, things=()):
     both, rest = rows[:-2], rows[-2:]
     more = ''.join("    '%s': {\n    %s    },\n" % (system, row) for system, row in zip(SYSTEMS, rest))
     parted = 'IN_PARTS = %r\n' % (things,) if things else ''
-    return parted + "CLAIMS = 'drawn',\nFAULTS = {\n%s}\nFAULTS_OF = {\n%s}\n" % (''.join(both), more)
+    return parted + "CLAIMS = 'drawn',\nFAULTS = {\n%s}\nFAULTS_OF = {\n%s}\nROWS = %r\n" % (
+        ''.join(both), more, OTHER_ROWS)
 
 
 def case_text(name, parts, good=(([], ''),)):

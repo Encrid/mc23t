@@ -12,6 +12,9 @@ nothing, and only a run of the rule tells it. So each text must be in its file
 loaded   The faults of each system, as the rule makes them.
 standing Each fault that stands in the source of the rule, also one of another
          system. A part that has no value before the rule runs is left out.
+         The first text of another row can be a whole program, and Linux gives
+         an error for a name that is too long. So only a text in the form of
+         PLACE is asked as a path: 1 line of few and short names.
 shared   All rules of a run have their stores in 1 place. So a name with 2
          contents gives a rule the folders of the other one.
 named    Also stops if a fault names no claim of its rule.
@@ -24,6 +27,7 @@ good_parts
 """
 import ast
 import importlib
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -31,6 +35,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
 PLAIN = (ast.Constant, ast.Name, ast.BinOp, ast.operator, ast.Tuple, ast.expr_context)
 TOOLS, TESTS = HERE / 'src' / 'code', HERE / 'tests'
+PLACE = re.compile(r'(?:[\w.-]{1,99}/){0,20}[\w.-]{1,99}', re.A)
 USED = 'projects.rule', 'core.report'
 RUNNER, ALL, PART = 'tests/projects/rule.py', 'faults', 'part'
 
@@ -54,7 +59,7 @@ def standing(rule, tree):
     for node in ast.walk(tree):
         if isinstance(node, ast.Tuple) and len(node.elts) > 2 and isinstance(node.ctx, ast.Load):
             file, old = (value_of(one, rule) for one in node.elts[:2])
-            if isinstance(file, str) and isinstance(old, str) and file and (TOOLS / file).is_file():
+            if isinstance(file, str) and isinstance(old, str) and PLACE.fullmatch(file) and (TOOLS / file).is_file():
                 found.add((file, old))
     return found
 
