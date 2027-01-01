@@ -20,6 +20,8 @@ noticed   A file of the project needs the notice of the project, and project.py
           needs that of my_toolchain.
 passed    Only the mix has a commit. The outputs of each project have the same
           names, so 1 project shows what git tells of them.
+branched  A project can lose its package, and then it has no releases. `pin`
+          writes its workflows again, with 1 branch.
 NEEDS     A run with a planted fault needs only the project with its claim, and
           of the commands only these.
 fewer     The check takes half of the time, and it grows with each language. 2
@@ -41,11 +43,12 @@ TEXTS = 'the rule draws from each license'
 PROGRAMS, CASES = ('each language of a mix gets its ' + one for one in ('program', 'cases'))
 SOURCE, TOOL_FILE = 'a source has the notice of the project', 'project.py keeps its notice'
 CLEAN, NO_NAME = 'git shows no file after a command', 'no program can have a name of the tools'
+BRANCHES = 'pin writes the branches of a project, each 1 time'
 COMMANDS = (('build',), ('check',), ('test',), ('test', '--break'), ('pack',), ('clean',), ('distclean',))
 HIDES, ALONE = COMMANDS[:3], (('test',),)
 NEEDS = {PROGRAMS: (('build',),), CASES: (('test',),), CLEAN: (('build',),), NO_NAME: (('test',), ('pack',))}
 CHANGED = 'c'
-CLAIMS = (PROGRAMS, CASES, SOURCE, TOOL_FILE, CLEAN, NO_NAME, GIT, MADE, TEXTS, SPACED,
+CLAIMS = (PROGRAMS, CASES, SOURCE, TOOL_FILE, CLEAN, NO_NAME, BRANCHES, GIT, MADE, TEXTS, SPACED,
           *(PASSES % (kind, one) for kind, commands in ((ALL, COMMANDS), (HIDDEN, HIDES), (ONE, ALONE))
             for one in dict.fromkeys(('fetch', *(words[0] for words in commands)))))
 FAULTS = {
@@ -66,7 +69,12 @@ FAULTS = {
     'no file is asked for its notice': (
         'checks/project/license.py', 'if path not in given else None', 'and None', SOURCE),
     'a file of the tools is not compared': (
-        'checks/project/given_files.py', "errors='replace') != text:", "errors='replace') == '':", TOOL_FILE)}
+        'checks/project/given_files.py', "errors='replace') != text:", "errors='replace') == '':", TOOL_FILE),
+    'a workflow names the only branch 2 times': (
+        'checks/project/given_files.py', "', '.join(dict.fromkeys(branches_of(config).values()))",
+        "', '.join(branches_of(config).values())", BRANCHES),
+    'a project with no package keeps its work branch': (
+        'core/settings.py', 'return named if released else', 'return named if True else', BRANCHES)}
 
 
 def delivered(root):
@@ -96,6 +104,16 @@ def noticed(world, root, source):
         said = world.run(root, 'check', '--only', check)
         claim(said.status and path in said.text, '%s: another one is no fault: %s' % (why, said.text))
         put_text(root / path, text)
+
+
+def branched(kit, root):
+    settings, flow = root / '.toolchain' / 'project.toml', root / '.github' / 'workflows' / 'warm.yml'
+    whole = settings.read_text(encoding='utf-8')
+    for text, names in ((whole, 'dev, main'), (whole.partition('[package]')[0], 'main')):
+        put_text(settings, text)
+        said, there = kit.run(root, 'pin'), flow.read_text(encoding='utf-8')
+        claim(said.status == 0 and '    branches: [%s]\n' % names in there, '%s: not %s: %s: %s' % (
+            BRANCHES, names, there, said.text))
 
 
 def passed(world, kit, root, name, languages, commands, kind):
@@ -135,7 +153,8 @@ def fewer(world, languages):
 
 
 def aimed_kind(claimed):
-    return next((kind for kind in (HIDDEN, ONE) if claimed.startswith(PASSES % (kind, ''))), ALL)
+    return next((kind for kind in (HIDDEN, ONE) if claimed.startswith(PASSES % (kind, ''))),
+                ONE if claimed == BRANCHES else ALL)
 
 
 def holds(draw, world):
@@ -155,6 +174,8 @@ def holds(draw, world):
         said = kit.run(world.place, 'new', str(root), *told(options))
         claim(said.status == 0, '%s: not of %s: %s' % (MADE, ' and '.join(mine), said.text))
         passed(world, kit, root, name, mine, needed(world, kind), kind)
+        if kind == ONE and world.aimed in ('', BRANCHES):
+            branched(kit, root)
         if lent:
             noticed(world, root, 'src/' + min(one.name for one in (root / 'src').iterdir()))
     return repr([rows, names])

@@ -26,7 +26,7 @@ from pathlib import Path
 from core.arguments import arguments
 from core.git import answer, commit_named, one_line, repository
 from core.report import die, report
-from core.settings import config_of
+from core.settings import branches_of, config_of
 
 SCISSORS = ' ------------------------ >8 ------------------------'
 AUTO = '#;@!$%^&|:'
@@ -173,7 +173,7 @@ def main():
     if args.commits is None and not (repository(args.root) and commit_named(args.root, 'HEAD')):
         return report([], 0, 'commits', 'this folder has no commit of git')
     settings = config_of(args.root)
-    span = [args.commits] if args.commits is not None else own_span(args.root, settings['branches'])
+    span = [args.commits] if args.commits is not None else own_span(args.root, branches_of(settings))
     told = answer(args.root, 'log', '-z', '--format=%h%n%B', *span).decode('utf-8', 'replace')
     commits = [entry.strip('\n').partition('\n') for entry in told.split('\0') if entry.strip()]
     rules = settings['commit_messages']

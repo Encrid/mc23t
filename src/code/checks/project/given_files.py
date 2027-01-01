@@ -22,7 +22,7 @@ import re
 from core.arguments import arguments
 from core.folders import HERE, holds_tools
 from core.report import report
-from core.settings import config_of
+from core.settings import branches_of, config_of
 
 STARTER = 'project.py'
 FOLDER = '.github/workflows/'
@@ -42,7 +42,7 @@ READS = '  contents: read\n'
 CALLERS = {
     'ci': ('  pull_request:\n', READS + '  actions: read\n'),
     'pull_request': ('  pull_request:\n    types: [opened, edited, synchronize, reopened]\n', READS),
-    'warm': ('  push:\n    branches: [%(work)s, %(release)s]\n', READS),
+    'warm': ('  push:\n    branches: [%(branches)s]\n', READS),
     'release': ("  push:\n    tags: ['v*', '*-v*']\n",
                 '  contents: write\n  id-token: write\n  attestations: write\n'),
     AGREED: ('  workflow_run:\n    workflows: [ci]\n    types: [requested]\n'
@@ -53,9 +53,10 @@ CALLERS = {
 def given_texts(config, agreed):
     pin, texts = config['toolchain'], {STARTER: (HERE / STARTER).read_text(encoding='utf-8')}
     server = SERVER.fullmatch(pin['repository'])
+    named = {'branches': ', '.join(dict.fromkeys(branches_of(config).values()))}
     for name, (when, allowed) in CALLERS.items() if server else ():
         if agreed or name != AGREED:
-            texts['%s%s.yml' % (FOLDER, name)] = CALL % (name, when % config['branches'], allowed, name,
+            texts['%s%s.yml' % (FOLDER, name)] = CALL % (name, when % named, allowed, name,
                                                         server.group(1), name, pin['commit'])
     return texts
 

@@ -11,7 +11,8 @@ wrong_words  1 commit for each fault of WRONG, on 1 branch. 1 run of the check
              reads them all, and must name each one 1 time. A message with 2
              faults would hide that the check lost 1 of them.
 wrong_spans  Each commit of the repository has a wrong message. So the commits
-             that the check names are those that it reads.
+             that the check names are those that it reads. A project with no
+             releases has no branch `work`, whatever name is there.
 wrong_reads  At its end, git looks for a fault in each object of this
              repository. So this rule also proves drawn_repository.
 holds        A run with a planted fault needs only the part with its claim, and
@@ -19,7 +20,8 @@ holds        A run with a planted fault needs only the part with its claim, and
 """
 from projects.claims import claim
 from projects.drawn_repository import committed, pointed, repository, tagged
-from projects.small_projects import draw_project, files_of, write
+from projects.put_files import put_text
+from projects.small_projects import PACKAGE, draw_project, files_of, write
 from setup.drawn_messages import message_of, table_rules
 from setup.git_repository import GIT, need_git
 from setup.pull_requests import HEADING, LONGER, MARKED, ORDER, PULLS, SPELLED, TAGGED, TITLE, WITHIN, wrong_pulls
@@ -32,7 +34,7 @@ OUTER = 'the check reads no commit of a repository around the project'
 UNKNOWN, EMPTY = 'a range that git does not know is red', 'a repository with no commit passes'
 WRONG = ('no type', 'no scope', 'wide scope', 'other type', 'no verb', 'second line', 'no ascii', 'empty')
 SPANS = ('only this clone has the branch', 'a branch from the releases', 'no commit of its own',
-         'the server has the branch', 'a stated range', 'no other branch')
+         'the server has the branch', 'a stated range', 'no other branch', 'a project with no releases')
 CLAIMS = (*(READS % one for one in SPANS), OUTER, WHOLE, UNKNOWN, EMPTY, GIT, *(TAKES % one for one in WRONG), *PULLS)
 FAULTS = {
     'a message can have any type': (
@@ -58,6 +60,9 @@ FAULTS = {
     'the commits of the releases are read': (
         MESSAGES, "for branch in (branches['work'], branches['release']):", "for branch in (branches['work'],):",
         READS % 'a branch from the releases'),
+    'a project with no releases has 2 branches': (
+        MESSAGES, 'own_span(args.root, branches_of(settings))', "own_span(args.root, settings['branches'])",
+        READS % 'a project with no releases'),
     'the branch of this clone comes before that of the server': (
         MESSAGES, "for name in ('origin/' + branch, branch):", "for name in (branch, 'origin/' + branch):",
         READS % 'the server has the branch'),
@@ -124,12 +129,15 @@ def wrong_spans(draw, world, root, table):
             ('no commit of its own', others, here, others[1:], ()),
             ('the server has the branch', mine, there, mine[1:], ()),
             ('a stated range', mine, there, mine[:1], ('--commits', '%s..%s' % (others[1], mine[0]))),
-            ('no other branch', mine, {}, mine[2:], ()))
+            ('no other branch', mine, {}, mine[2:], ()),
+            ('a project with no releases', mine, here, [*others, *mine], ()))
+    package = (root / PACKAGE).read_text(encoding='utf-8')
     for what, line, names, wanted, more in rows:
         if world.aimed not in ('', READS % what):
             continue
         branch = table['work'] if line is others else 'mine'
         pointed(root, branch, {**names, 'heads/' + branch: line[-1]})
+        put_text(root / PACKAGE, '' if what == SPANS[-1] else package)
         said = world.run(root, 'commit_messages', *more)
         found = named(said, [*old, *others, *mine, *repair])
         if found != set(wanted) or not said.status:

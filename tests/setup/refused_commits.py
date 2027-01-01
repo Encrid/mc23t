@@ -21,7 +21,8 @@ settled   The hooks that are there before `fetch`: an older one of ours goes, an
           machine gets none, and a folder below the top of a repository too.
           A worktree has the hooks of its clone. `fetch` starts git_hooks, so 1
           run of `fetch` is enough, and git_hooks alone does the rest.
-holds     A run with a planted fault needs only the messages with its claim.
+holds     A run with a planted fault needs only the messages with its claim. 1
+          of 2 seeds draws a project with no releases, so with 1 branch.
 stopped   What the hook does if the worktree has no project.py, or an old one,
           and if its Python is gone. Only the real shell shows it.
 """
@@ -32,7 +33,7 @@ import shutil
 from projects.claims import claim
 from projects.drawn_repository import committed, configured, pointed, repository
 from projects.put_files import put_copy, put_data, put_text
-from projects.small_projects import draw_project, files_of
+from projects.small_projects import draw_project, files_of, unreleased
 from projects.tools import fresh_variables
 from setup.drawn_messages import message_of, table_rules
 from setup.git_repository import GIT, git_run, need_git, started
@@ -219,7 +220,8 @@ def stopped(draw, root, rules):
 
 def holds(draw, world):
     rules, far = table_rules(world), world.place / 'far'
-    project, branch = draw_project(draw, languages=('python',)), 'heads/' + table_rules(world, 'branches')['work']
+    project, side = draw_project(draw, languages=('python',)), ('work', 'release')[int(draw.seed) % 2]
+    project, branch = unreleased(project) if side == 'release' else project, table_rules(world, 'branches')[side]
     root, first = world.folder('project', project), message_of(draw, rules, '')
     (root / '.toolchain' / 'config').mkdir(exist_ok=True)
     put_text(root / '.toolchain' / 'config' / 'toolchain.local.toml', 
@@ -227,7 +229,7 @@ def holds(draw, world):
     repository(root)
     repository(far)
     commit = committed(root, first, texts=files_of(project))
-    pointed(root, 'work', {branch: commit, 'heads/work': commit})
+    pointed(root, 'work', {'heads/' + branch: commit, 'heads/work': commit})
     need_git(root, 'read-tree', 'HEAD')
     settled(world, root)
     if world.aimed in ('', OWN_PYTHON, *(TAKES % one for one in WRONG), *(REFUSES % one for one in FORMS)):
@@ -243,4 +245,4 @@ def holds(draw, world):
         stopped(draw, root, rules)
     print('git ran the hooks with its shell' if LINUX else
           'the shell did not run on this system: the rule started the command of Python that each hook names')
-    return repr([rules['types'], first])
+    return repr([rules['types'], first, side])

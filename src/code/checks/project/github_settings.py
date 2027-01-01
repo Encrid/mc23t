@@ -12,8 +12,11 @@ checks_of  A ruleset that asks for a check that no workflow gives blocks each
 CALLED     The name of a check is the job of the project, then the job of the
            tools. It holds the branch, so a pull request that gets a
            different base waits for a new run.
-faults     A token of a run cannot read each setting. It then names the
-           setting, and that is no fault.
+faults     A pull request into the branch of the releases makes a merge commit,
+           and each other one merges by rebase. The only branch of a project
+           takes changes, so it merges by rebase too. A token of a run cannot
+           read each setting. The check then names the setting, and that is no
+           fault.
 ask        With --answers, a file gives the answers, and no gh runs.
 """
 import json
@@ -23,7 +26,7 @@ from pathlib import Path
 from core.arguments import arguments
 from core.folders import holds_tools
 from core.report import report
-from core.settings import config_of
+from core.settings import branches_of, config_of
 
 DEMAND = 'it needs gh and a login: check --remote'
 FOLDER = '.github/workflows/'
@@ -77,7 +80,7 @@ def rule_faults(branch, ruleset, kinds, merge=None, checks=None):
 
 
 def faults(root, settings, answers=None):
-    branches, cla = settings['branches'], (root / 'cla.md').is_file()
+    branches, cla = branches_of(settings), (root / 'cla.md').is_file()
     repo = ask(root, 'repos/{owner}/{repo}', answers)
     if repo is None:
         return ['gh api cannot read the repository: log in with gh auth login'], []
@@ -94,14 +97,12 @@ def faults(root, settings, answers=None):
     rulesets = [ask(root, 'repos/{owner}/{repo}/rulesets/%d' % one['id'], answers)
                 for one in ask(root, 'repos/{owner}/{repo}/rulesets', answers) or []]
     rulesets = [ruleset for ruleset in rulesets if ruleset]
-    work, release = branches['work'], branches['release']
-    found += rule_faults(work, ruleset_of(rulesets, ['refs/heads/' + work]),
-                         PROTECTS + ('required_linear_history', 'pull_request',
-                                     'required_status_checks'), 'rebase',
-                         checks_of(root, active, cla, work))
-    found += rule_faults(release, ruleset_of(rulesets, ['refs/heads/' + release, '~DEFAULT_BRANCH']),
-                         PROTECTS + ('pull_request', 'required_status_checks'), 'merge',
-                         checks_of(root, active, cla, release))
+    for branch in dict.fromkeys(branches.values()):
+        refs = ['refs/heads/' + branch] + ['~DEFAULT_BRANCH'] * (branch == branches['release'])
+        rebased = branch == branches['work']
+        kinds = PROTECTS + ('required_linear_history',) * rebased + ('pull_request', 'required_status_checks')
+        found += rule_faults(branch, ruleset_of(rulesets, refs), kinds, 'rebase' if rebased else 'merge',
+                             checks_of(root, active, cla, branch))
     if cla:
         found += rule_faults(SIGNATURES, ruleset_of(rulesets, ['refs/heads/' + SIGNATURES]), PROTECTS)
     reporting = ask(root, 'repos/{owner}/{repo}/private-vulnerability-reporting', answers)

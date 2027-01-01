@@ -17,6 +17,9 @@ asked_git
          The command finds the change itself: a new file, a name that git writes
          in its own form, and a clone with no other branch. A move also changes
          the group of the old place, and git shows it as 1 file of the new one.
+only_branch
+         A project with no releases has 1 branch. So the command compares with
+         it by itself, and gives the groups that a release needs.
 LONE     No group names this file. If somebody deletes it, nobody knows who
          still needs it.
 AFTER    What a claim calls a change, so a planted fault names the change that it
@@ -38,7 +41,7 @@ from projects.drawn_repository import committed, pointed
 from projects.drawn_repository import repository as made_repository
 from projects.put_files import put_text
 from projects.small_projects import SETTINGS as STATED
-from projects.small_projects import Project, files_of
+from projects.small_projects import Project, files_of, unreleased
 from projects.toml_text import toml_text
 
 LACKS, ALSO = 'the change can break a group that is not named', 'the change names a group that it cannot break'
@@ -47,6 +50,7 @@ NEW, HELD_NEW = 'a file that git does not hold yet is no change', 'a file with a
 ALONE = 'with no branch to compare with, a file with no group is not named'
 MOVED = 'a move of a file names the groups of its old place'
 ASKED = NEW, HELD_NEW, ALONE, MOVED
+ONLY = 'into the only branch of a project, the change names the groups of a release'
 FAULTS = {
     'a deleted file gives no group': (
         'testing/affected_tests.py', 'if setting or not mine and path.startswith(CODE + BUILT):', 'if setting:',
@@ -74,6 +78,13 @@ FAULTS = {
     'a move has only its new place': ('core/git.py', "'--no-renames', ", '', MOVED),
     'git writes the name of a file in its own form': (
         'core/git.py', "'--no-renames', '-z', span", "'--no-renames', span", HELD_NEW),
+    'a change of a project with 1 branch goes into the other one': (
+        'testing/affected_tests.py', "args.into or branches_of(settings)['work']",
+        "args.into or settings['branches']['work']", ONLY),
+    'the only branch is no branch of the releases': (
+        'testing/affected_tests.py', "release = into == branches_of(settings)['release']",
+        "release = into == branches_of(settings)['release'] != branches_of(settings)['work']",
+        ONLY),
     'without another branch, nothing changed': (
         'testing/affected_tests.py', 'if since else files_listed(root)', 'if since else []', ALONE)}
 GROUPS, WHOLE, LONE = ('files', 'files', 'files', 'whole'), 'whole', 'src/lone/lone.py'
@@ -83,8 +94,8 @@ AFTER = {'deleted': 'a deleted file', 'lost': 'a deleted file', 'setting': 'a ne
          'cases': 'a changed case file', 'check': 'a changed key of check', 'call': 'a changed call'}
 RED, GIT_FAILS = 'the tool names the groups of each good change', 'git does what the rule asks'
 CLAIMS = (*('%s after %s' % (one, AFTER.get(kind, kind)) for one in (LACKS, ALSO) for kind in (
-    'source', 'deep', 'helper', 'free', 'text', 'deleted', 'setting', 'cases', 'check', 'call')), FREE, *ASKED, RED,
-    GIT_FAILS)
+    'source', 'deep', 'helper', 'free', 'text', 'deleted', 'setting', 'cases', 'check', 'call')), FREE, *ASKED, ONLY,
+    RED, GIT_FAILS)
 CALLS, PROJECT = '.toolchain/config/calls.toml', '.toolchain/project.toml'
 GIT = ('git', '-c', 'user.name=case', '-c', 'user.email=case@example.org', '-c', 'commit.gpgsign=false', '-c',
        'core.hooksPath=/none')
@@ -197,7 +208,23 @@ def named(said):
 
 
 def holds(draw, world):
+    if world.aimed in ('', ONLY):
+        only_branch(draw.inner('only'), world)
     return repr([judged(draw, world, Repository(draw, coded), coded) for coded in (True, False)])
+
+
+def only_branch(draw, world):
+    repository = Repository(draw, True)
+    start = unreleased(Project(repository.name, (), tuple(repository.texts.items())))
+    root, change = world.folder('only', start), repository.change(draw, 'deep')
+    made_repository(root)
+    commit = committed(root, 'start', texts=files_of(start).items())
+    pointed(root, 'mine', {'heads/mine': commit, 'heads/main': commit})
+    git(root, 'read-tree', 'HEAD')
+    put_text(root / change.path, change.text)
+    said, (wanted, _) = world.run(root, 'affected_tests'), repository.expected(change, True)
+    claim('case groups that test the change: %d' % len(wanted) in said.lines(), '%s: not %s after %s: %s' % (
+        ONLY, sorted(wanted), change.path, said.text[-900:]))
 
 
 def asked_git(draw, world, repository, root):

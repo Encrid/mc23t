@@ -12,7 +12,8 @@ names them, so the CI and a person run the same.
 
 job_rows   1 row for each gate and target. The CI makes 1 job of each row, so
           no target of the project can be left out.
-into      The key of [branches] that the pull request goes to.
+into      The keys of [branches] that the pull request goes to. The only branch
+          of a project has both of them, so it gets each gate.
 languages, needs
           A gate can be for some languages only, or for the targets that have a
           value for 1 key.
@@ -28,21 +29,22 @@ from core.file_classes import languages_in
 from core.git import base, changed_files
 from core.own_writes import text_written
 from core.report import die
-from core.settings import config_of, tools_table
+from core.settings import branches_of, config_of, tools_table
 from core.tool_commands import tool_command
 from core.variables import this_target
 
 
 def job_rows(config, languages, into, only):
-    side = next((side for side, branch in config['branches'].items() if branch == into), None) or die(
-        'no gate is for the branch %s: name %s' % (into, ' or '.join(config['branches'].values())))
+    branches = branches_of(config)
+    sides = {side for side, branch in branches.items() if branch == into} or die(
+        'no gate is for the branch %s: name %s' % (into, ' or '.join(dict.fromkeys(branches.values()))))
     gates = tools_table()['gates']
     unknown = [name for name in only or () if name not in gates]
     if unknown:
         die('no gate %s; the gates: %s' % (unknown[0], ' '.join(gates)))
     return [{'gate': name, 'target': target, 'runner': row['runner'], 'architecture': row['architecture']}
             for name, gate in gates.items() for target, row in config['targets'].items()
-            if side in gate['into'] and name in (only or gates) and ('needs' not in gate or row[gate['needs']])
+            if sides & set(gate['into']) and name in (only or gates) and ('needs' not in gate or row[gate['needs']])
             and set(gate.get('languages', languages)) & set(languages)]
 
 
@@ -76,7 +78,7 @@ def ran(root, words):
 def main():
     args = arguments('--into', '--commits', ('--gate', str, 'append'), jobs='--jobs')
     config = config_of(args.root)
-    into = args.into or config['branches']['work']
+    into = args.into or branches_of(config)['work']
     rows = job_rows(config, languages_in(args.root), into, args.gate)
     if args.jobs:
         print(json.dumps(rows))

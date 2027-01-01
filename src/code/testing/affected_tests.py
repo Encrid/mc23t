@@ -26,7 +26,7 @@ from core.file_classes import files_listed
 from core.files import files, fits, own_places
 from core.git import answer, base, changed_files, held, paths_in, repository
 from core.report import die
-from core.settings import case_tables, config_of, part_of
+from core.settings import branches_of, case_tables, config_of, part_of
 
 TOPS = ('src/', 'include/', 'tests/')
 CONFIG = '.toolchain/config/'
@@ -171,7 +171,7 @@ def scope_groups(settings, root, paths, into):
     wholes = [group['name'] for group in found if group['whole']] or [group['name'] for group in found]
     if not found:
         return [], False
-    release = into == settings['branches']['release']
+    release = into == branches_of(settings)['release']
     code = files(root, MEASURED) if release else []
     picked, touched = set(wholes) if release else set(), set()
     for path in paths:
@@ -217,7 +217,7 @@ def own_changes(root, into):
 def main():
     args = arguments('--changed', '--into')
     settings = config_of(args.root)
-    into = args.into or settings['branches']['work']
+    into = args.into or branches_of(settings)['work']
     paths = [line.strip().replace('\\', '/') for line in given_text(args.changed).splitlines() if line.strip()] \
         if args.changed else own_changes(args.root, into)
     own_places(args.root, [*(top + '**/*' for top in BUILT[1:]), *FILES])
