@@ -7,6 +7,8 @@ words = true
 names = ["plant"]
 
 plants = [
+    ["P8 'PlantOne.__str__' can reach itself: use a loop, through PlantOne.__format__", "end", "class PlantOne:\n@    def __str__(self):\n        return '{:{}}'.format(1, self)\n\n    def __format__(self, form):\n        return str(self)\n"],
+    ["P8 'PlantOne.__str__' can reach itself: use a loop, through PlantOne.__format__", "end", "class PlantOne:\n@    def __str__(self):\n        return '{0:>{count}}'.format(1, count=self)\n\n    def __format__(self, form):\n        return str(self)\n"],
     ["P8 'plant_f' can reach itself: use a loop", "end", "def plant_apply(act):\n    act()\n\n\n@def plant_f():\n    plant_apply(plant_f)\n"],
     ["P8 'plant_f' can reach itself: use a loop", "end", "def plant_first(act):\n    plant_second(act)\n\n\ndef plant_second(act):\n    plant_apply(act)\n\n\ndef plant_apply(act):\n    act()\n\n\n@def plant_f():\n    plant_first(plant_f)\n"],
     ["P8 'plant_f' can reach itself: use a loop", "end", "def plant_apply(act):\n    done = [act]\n    done[0]()\n\n\n@def plant_f():\n    plant_apply(act=plant_f)\n"],
