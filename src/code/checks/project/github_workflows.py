@@ -173,7 +173,7 @@ def steps_of(text):
     for number, keys, value, begins in yaml_rows(text):
         if keys[0] == 'jobs' and keys[2:3] == ['steps'] and keys[3:]:
             steps += [(number, {})] * (not steps or begins and len(keys) == 4)
-            steps[-1][1][' '.join(keys[3:])] = text_below(lines, number) if BLOCK.fullmatch(value) else value
+            steps[-1][1][' '.join(keys[3:])] = text_below(lines, number) if value.startswith('|') else value
     return steps
 
 
@@ -183,8 +183,8 @@ def step_faults(path, text, must):
         if step.get('run', '') in seen:
             seen[step['run']].append({key: value for key, value in step.items()
                                       if key not in FREE and (key, value) != ('env', '')})
-    return ['%s: the runs of "%s" have %s, and 1 run with %s is right' % (
-        path, start.partition('\n')[0], ' and '.join(map(keys_told, seen[start])) or 'no place', keys_told(wanted))
+    return ['%s: the runs with exactly the text "%s" have %s, and 1 run with %s is right' % (
+        path, start.replace('\n', ' / '), ' and '.join(map(keys_told, seen[start])) or 'no place', keys_told(wanted))
             for start, wanted in must.items() if seen[start] != [wanted]]
 
 
