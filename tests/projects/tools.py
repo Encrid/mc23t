@@ -47,6 +47,8 @@ end      Reads a command to its end, so each answer has a status. After `most`
          Linux is a signal that the tools take, so they also end what they
          started. A fault can make a loop with no end. LIMIT shows it long
          before the time of the case is over.
+begun    The programs that a seed started. A claim can break while one of them still
+         runs, so all_over ends each of them after the seed.
 start    Starts a command and gives the process. The rule can stop it, start it
          in another place, or give it more variables of the environment.
 fresh_variables
@@ -137,8 +139,9 @@ def fresh_variables():
 
 
 class Tools:
-    def __init__(self, store, home=HERE, told=None):
+    def __init__(self, store, home=HERE, told=None, begun=None):
         self.home, self.store, self.told = Path(home), Path(store), [] if told is None else told
+        self.begun = [] if begun is None else begun
 
     def copied(self, place):
         shutil.rmtree(place, ignore_errors=True)
@@ -146,7 +149,7 @@ class Tools:
             put_folder(self.home / name, place / name, ignore=shutil.ignore_patterns('__pycache__'))
         for name in FILES:
             put_copy(self.home / name, place / name)
-        return Tools(self.store, place, self.told)
+        return Tools(self.store, place, self.told, self.begun)
 
     def states(self, paths):
         return {path.relative_to(self.home).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -169,10 +172,10 @@ class Tools:
             if not place.is_dir():
                 put_whole(self.copied(own_name(place)).home, place)
                 only_newest([path for path in self.store.glob(COPY + '*') if path.is_dir()], COPIES)
-        return Tools(self.store, place, self.told)
+        return Tools(self.store, place, self.told, self.begun)
 
     def with_store(self, name):
-        return Tools(store_named(self.store, name), self.home, self.told)
+        return Tools(store_named(self.store, name), self.home, self.told, self.begun)
 
     def of_seed(self):
         return Tools(self.store, self.home, [])
@@ -212,6 +215,7 @@ class Tools:
         running = kind(argv, cwd=place or root, env={**self.env(root), **(more or {})}, stdin=given,
                        stdout=subprocess.PIPE, stderr=errors)
         running.since = time.time(), root
+        self.begun.append(running)
         return running
 
     def end(self, running, most=LIMIT, late=ENDED):
@@ -233,6 +237,12 @@ class Tools:
         if left:
             running.kill()
         self.note_run(running, 'it did not end, so the rule stopped it')
+
+    def all_over(self):
+        while self.begun:
+            running = self.begun.pop()
+            if running.poll() is None:
+                self.over(running)
 
     def note_run(self, running, said):
         start, root = getattr(running, 'since', (None, 'no known folder'))

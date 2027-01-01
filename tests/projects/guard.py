@@ -52,6 +52,7 @@ given_down
           since the rule removes its own projects with the tools. Each command
           of a rule gets its own values of both.
 refused   A guard that does not hold leaves no file, and gives False.
+memory    A program can also take all memory. memory_limit ends the rule then.
 tempdir   The tools set the 3 names again when they load, so tempfile gets the
           folder itself.
 """
@@ -72,6 +73,7 @@ from building.sanitizers import SYMBOLIZER
 from core.files import own_name
 from core.machine import SYSTEM
 from core.own_writes import is_link
+from projects.memory_limit import memory_held
 from projects.proxy import Proxy
 from projects.put_files import put_text
 from projects.tools import SHARED, need_program
@@ -251,6 +253,7 @@ def guarded(case, stores):
         on_windows(Path(case).resolve(), stores)
     else:
         on_linux(Path(case).resolve(), stores)
+    memory_held()
     own_names()
     temporary(Path(case).resolve())
     here = Path(__file__).resolve().parent

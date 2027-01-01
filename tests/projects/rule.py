@@ -91,7 +91,10 @@ shown    The text of a tool gets 4 spaces, so an error of a tool with a fault do
          in its false variant. For the same reason, a word such as `runtime
          error:` or `can't open file` gets a space after its first letter.
 STOPPED  A rule with an error of its own proves nothing, so it ends with 2.
-WIDTH    So many seeds run at the same time.
+WIDTH    So many seeds run at the same time. They share the processors, and use no
+         more than MOST of them. Each one can link a program, and that takes 0.9 GB
+         on Windows. So the memory of a rule is the same on each machine, and
+         memory_limit can state a number.
 emptied  A run that was stopped leaves its projects, so the next one removes them.
          A project goes as soon as its seed has its answer, since the seed makes
          the same one again. Only an error of the rule keeps it. So no run needs
@@ -127,7 +130,7 @@ from projects.small_projects import draw_project, files_of, write
 from projects.tools import SHARED, Tools, stopped, store_named
 from testing.claims import REFUSED, UNSTARTED
 
-WIDTH, LEAST = 4, 5 << 30
+WIDTH, MOST, LEAST = 4, 4, 5 << 30
 RECORDS = ('times.json', 'times_broken.json', 'passed.json')
 STOPPED, PARTED, PART, SINGLE = 'the rule itself stopped:\n', 'faults', 'part', 'claims'
 GOOD = 'a good project gives no error'
@@ -247,6 +250,8 @@ def judged(rule, name, seed, case, tools, warm, aim, part):
             fault = '%sno claim has the name %s' % (STOPPED, sorted(names - {*SHARED_CLAIMS, *rule.CLAIMS}))
     except Exception:
         answer, fault, names = '', STOPPED + traceback.format_exc(), ()
+    finally:
+        world.tools.all_over()
     wrong = wrong_end([*world.tools.told, fault], aim.stop)
     if wrong:
         names, fault = (), fault if fault.startswith(STOPPED) else '%s\n%s' % (wrong, fault)
@@ -398,6 +403,7 @@ def main():
         return 2
     case, store = Path(case).resolve(), Path(build) / 'rule_store'
     numbers = Path(seeds).read_text(encoding='utf-8').split()
+    os.environ['PYTHON_CPU_COUNT'] = str(max(1, min(MOST, os.cpu_count() or 1) // max(1, min(WIDTH, len(numbers)))))
     emptied(case)
     guarded(case, stores_of(rule, store))
     if fault == [SINGLE]:
