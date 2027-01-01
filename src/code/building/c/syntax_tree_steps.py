@@ -9,8 +9,6 @@ tree_command    The compile command of the source, with the tree in place of
 TESTED          The kinds whose trees the tests read.
 plans_of        A plan reads the folders of the sources, so a check makes the
                 plans of a target 1 time.
-makers_needed   The artifacts that make a header or a source of these trees.
-inputs_made     Builds only those, since a tree needs its headers.
 copied_inputs   A copy of the made inputs, so a later build cannot change them
                 while a tree is read. A copy with the same bytes stays, since a
                 new one would look like a change of a file that a tree has.
@@ -21,12 +19,11 @@ each            Gives each tree to use, with the source and its flags. With
                 names, a source that can name none of them gives an empty one.
 """
 import hashlib
-import sys
 from pathlib import Path
 
-from building.build_graph import build_now, finish
+from building.made_inputs import input_files, inputs_made
 from building.project_parts import artifacts, is_kind
-from building.step_inputs import output_of, planned, read, searched
+from building.step_inputs import planned, searched
 from core.languages import language_named
 from core.own_writes import copied_file
 from core.report import die
@@ -64,53 +61,6 @@ def dumped_rows(plans, tests, language='c'):
         rows.append((artifact, kind, mine, [source for source in mine['sources']
                                             if source.startswith(tops) and language_named(source) == language]))
     return rows
-
-
-def input_files(artifact, mine):
-    return [Path(file).resolve() for file in read(artifact, mine)]
-
-
-def makers_needed(config, values, needing):
-    plans = plans_of(config, values)
-    rows = [artifact for artifact, _, _ in plans]
-    outputs = {output_of(config, values, artifact)[1].resolve(): index for index, artifact in enumerate(rows)}
-    edges = [[outputs[file] for file in input_files(artifact, mine) if file in outputs] for artifact, _, mine in plans]
-    for artifact, mine in needing:
-        for file in input_files(artifact, mine):
-            if file not in outputs:
-                die('the dumps of %s need %s, and no step of the build makes it'
-                    % (name_of(config, values, artifact), file.as_posix()))
-    chosen = set()
-    for start in {index for artifact, _ in needing for index in edges[rows.index(artifact)]}:
-        path, stack = [], [(start, False)]
-        while stack:
-            index, done = stack.pop()
-            if done:
-                path.remove(index)
-                chosen.add(index)
-            elif index in path:
-                die('the made inputs of the dumps form a cycle: %s' % ', '.join(
-                    name_of(config, values, rows[at]) for at in path[path.index(index):] + [index]))
-            elif index not in chosen:
-                path.append(index)
-                stack += [(index, True)] + [(after, False) for after in edges[index]]
-    return [rows[index] for index in sorted(chosen)]
-
-
-def name_of(config, values, artifact):
-    return output_of(config, values, artifact)[0]['name']
-
-
-def inputs_made(config, values, needing):
-    if not needing:
-        return
-    makers = makers_needed(config, values, needing)
-    try:
-        finish(build_now(config, values, makers))
-    except SystemExit:
-        print('the build of a made input of the dumps stopped: %s'
-              % ', '.join(name_of(config, values, artifact) for artifact in makers), file=sys.stderr)
-        raise
 
 
 def copied_inputs(values, files, kind_name):

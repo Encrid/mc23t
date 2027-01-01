@@ -219,7 +219,7 @@ A compiler takes the first file of a name that it finds. So a made file cannot h
 A made file can also be a source, as `{out}/sample/types.c`. Name the output of its maker in `inputs`: the made file itself, or the output beside which the maker writes it. The compile then waits for it. Without that, the file must be there before the build, from a command of yours.
 
 The maker in `inputs` must write that source, and the tools cannot see if it does. An old file can hide this after a change of the maker, and a build after `clean` shows it.
-A check does not read a made source of C#. So a written file that uses a type of it is red there, with the error CS0103.
+A check of C# lets the build make such a source first, and compiles it with the written files. It does not judge the text of a made source.
 
 ### Modules
 

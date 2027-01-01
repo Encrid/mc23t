@@ -333,7 +333,7 @@ FAULTS = {
     'the shaders are asked for each header': (
         'building/c/code_trees.py', 'if taken_there is None and path', 'if path', ASIDE),
     'the jobs of the trees plan all artifacts again': (
-        'building/c/syntax_tree_steps.py', '    if not needing:\n        return\n', '', SPARED),
+        'building/c/syntax_tree_steps.py', ' if rows is None else rows\n', '\n', SPARED),
     'the question asks for a program': ('syntax/c/front_commands.py', "ASKS = '-###', '-c'", "ASKS = '-###',", ASKED),
     'a process with other code makes facts': ('syntax/c/tree_facts.py', 'if self.mark != MARK:', 'if False:', EDITED),
     'a compiler of a person gets a file': ('syntax/c/included_files.py', 'if not is_own(kept):', 'if False:', BESIDE),
