@@ -6,6 +6,6 @@
 name = "only an author who signed the agreement passes, and each one who signed does"
 run = ["{python}", "tests/projects/rule.py", "setup/signed_agreement", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [14, 52]
+cost = [18, 91]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "setup/signed_agreement", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

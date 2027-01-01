@@ -6,6 +6,6 @@
 name = "a command that is stopped leaves nothing that makes the next run wrong"
 run = ["{python}", "tests/projects/rule.py", "building/stopped_run", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [102, 101]
+cost = [70, 75]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "building/stopped_run", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

@@ -7,6 +7,6 @@ name = "the sanitizers find each fault of memory and behavior that their page na
 run = ["{python}", "tests/projects/rule.py", "building/sanitized_memory", "{seeds}", "{build}", "{case}"]
 needs = ["sanitize"]
 seeds = [1, 2]
-cost = [77, 26]
+cost = [15, 41]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "building/sanitized_memory", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

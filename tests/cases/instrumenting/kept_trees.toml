@@ -6,7 +6,7 @@
 name = "after each change, a run with kept syntax trees gives the answer of the code"
 run = ["{python}", "tests/projects/rule.py", "instrumenting/kept_trees", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [29, 222]
+cost = [24, 178]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

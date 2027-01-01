@@ -6,6 +6,6 @@
 name = "the check of the messages reads each commit of the branch, no other one, and the pull request"
 run = ["{python}", "tests/projects/rule.py", "setup/read_commits", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [6, 37]
+cost = [6, 42]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "setup/read_commits", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

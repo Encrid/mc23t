@@ -6,6 +6,6 @@
 name = "a download or a patch with a wrong or a missing byte is never used"
 run = ["{python}", "tests/projects/rule.py", "fetching/whole_downloads", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [22, 175]
+cost = [31, 207]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "fetching/whole_downloads", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

@@ -6,6 +6,6 @@
 name = "CI runs the commands that a person can run, and it is green only if all of them passed"
 run = ["{python}", "tests/projects/rule.py", "setup/same_gate", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [20, 104]
+cost = [34, 136]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "setup/same_gate", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }
