@@ -186,7 +186,7 @@ def results_of(done):
             for artifact, mine in done for output in [Path(mine['output'])]]
 
 
-def build_now(config, values, chosen, tree=None):
+def build_now(config, values, chosen, tree=None, readers=()):
     if not chosen:
         return []
     folder_held(Path(values['build']).resolve())
@@ -194,7 +194,7 @@ def build_now(config, values, chosen, tree=None):
     staging = config['build'].get('staged', False)
     plans = [(artifact,) + specified(config, values, artifact, tree) for artifact in chosen]
     makers = {Path(mine['output']).resolve(): 'a%d' % index for index, (_, _, mine, _) in enumerate(plans)}
-    steps, done, memo, sources = [], [], {}, wanted_by(plans, makers, values)
+    steps, done, memo, sources = [], [], {}, wanted_by([*plans, *readers], makers, values)
     for index, (_, _, mine, _) in enumerate(plans):
         ask_again(mine, sources.beside.get('a%d' % index, ()))
     for index, plan in enumerate(plans):

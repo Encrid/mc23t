@@ -6,7 +6,9 @@ before a build, so a made header or a made source is not there.
 
 makers_needed  The artifacts that make a file of these inputs, also through
                each other.
-inputs_made    Builds only those.
+inputs_made    Builds only those. The artifacts of a check are readers of this
+               build. So if a source beside an output is gone, its maker runs
+               again, as in a build of these artifacts.
 """
 import sys
 from pathlib import Path
@@ -58,7 +60,7 @@ def inputs_made(config, values, needing):
         return
     makers = makers_needed(config, values, needing)
     try:
-        finish(build_now(config, values, makers))
+        finish(build_now(config, values, makers, readers=[(artifact, None, mine, None) for artifact, mine in needing]))
     except SystemExit:
         print('the build of a made input of a check stopped: %s'
               % ', '.join(name_of(config, values, artifact) for artifact in makers), file=sys.stderr)
