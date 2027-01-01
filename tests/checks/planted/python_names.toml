@@ -2,9 +2,12 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Names that Python or a library asks for. No other form of them is right.
+# Names that Python or a library asks for. No other form of them is right. The
+# text of a library from outside is not there, so the check only counts a name
+# below its classes.
 checks = ["python_style"]
 names = ["plant"]
+counted = ['names below a class that no line shows: (\d+)\.']
 
 [files]
 "plant.py" = '''
@@ -18,6 +21,7 @@ PLANT_END = 1
 
 [[plants]]
 name = "unittest asks a file for the functions around its tests"
+counts = [0]
 faults = [["P5", "plant.py", 17]]
 changes = [["plant.py", "PLANT_END = 1\n", '''
 from unittest import TestCase
@@ -37,6 +41,7 @@ def setupModule():
 
 [[plants]]
 name = "a file of ours imports unittest for the other one"
+counts = [0]
 faults = []
 changes = [["plant_near.py", "", '''# SPDX-FileCopyrightText: 2026 A Holder
 #
@@ -58,6 +63,7 @@ def setUpModule():
 
 [[plants]]
 name = "nobody asks a file without unittest for such a function"
+counts = [0]
 faults = [["P5", "plant.py", 9]]
 changes = [["plant.py", "PLANT_END = 1\n", '''
 import json
@@ -69,6 +75,7 @@ def setUpModule():
 
 [[plants]]
 name = "unittest asks for no such function in a class or in a function"
+counts = [0]
 faults = [["P5", "plant.py", 10], ["P5", "plant.py", 15]]
 changes = [["plant.py", "PLANT_END = 1\n", '''
 import unittest
@@ -87,6 +94,7 @@ def plant_run():
 
 [[plants]]
 name = "unittest asks 2 files for the same name in lowercase words"
+counts = [0]
 faults = []
 changes = [["plant_near.py", "", '''# SPDX-FileCopyrightText: 2026 A Holder
 #
@@ -108,6 +116,7 @@ def load_tests(loader, tests, pattern):
 
 [[plants]]
 name = "unittest does not ask for a usual name, so only 1 file has it"
+counts = [0]
 faults = [["P6", "plant_near.py", 9], ["P6", "plant.py", 9]]
 changes = [["plant_near.py", "", '''# SPDX-FileCopyrightText: 2026 A Holder
 #
@@ -125,4 +134,64 @@ import unittest
 
 def plant_suite(loader, tests, pattern):
     return unittest.TestSuite([tests, loader, pattern])
+''']]
+
+[[plants]]
+name = "a class from outside can ask for each name of a method and of its arguments"
+counts = [4]
+faults = []
+changes = [["plant.py", "PLANT_END = 1\n", '''
+from outer_library.windows import Window
+
+
+class PlantWindow(Window):
+    def paintEvent(self, event):
+        self.plant_seen = event
+
+    def plant_paint(self, theEvent):
+        self.plant_seen = theEvent
+
+
+class PlantLow(PlantWindow):
+    def mouseEvent(self, event):
+        self.plant_seen = event
+
+
+def plant_made(kind):
+    class PlantInner(kind):
+        def paintEvent(self, event):
+            self.plant_seen = event
+    return PlantInner
+''']]
+
+[[plants]]
+name = "a class from outside asks for no function in a method and for none beside it"
+counts = [0]
+faults = [["P5", "plant.py", 11], ["P5", "plant.py", 16]]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+from outer_library.windows import Window
+
+
+class PlantWindow(Window):
+    def paint(self, event):
+        def paintLater():
+            self.plant_seen = event
+        return paintLater
+
+
+def paintAll(windows):
+    return [PlantWindow.paint(one, one) for one in windows]
+''']]
+
+[[plants]]
+name = "each class above is shown, and none asks for the name"
+counts = [0]
+faults = [["P5", "plant.py", 10]]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import unittest
+
+
+class PlantCase(unittest.TestCase):
+    def paintEvent(self):
+        print(self)
 ''']]

@@ -32,6 +32,7 @@ tabled      A method that uses `__dict__` can give its object each field. So no
             line shows that the object lacks one.
 is_foreign  A class that has 1 of Python above it can have more than we see.
             Each object has what `object` of Python has.
+is_open     The lines and this Python do not show 1 of the classes above.
 calls_ours  A method of Python can call a method of ours on the same object, as
             `generic_visit` calls `visit`. library_calls reads it. If the
             text leaves the object open, the line is counted. So is a method in
@@ -193,6 +194,10 @@ class Members(Flow):
     def is_foreign(self, value):
         every = {one for order in self.orders_of(value) for one in order}
         return any(one[0] == PYTHON or self.got(self.foreign, one) for one in every)
+
+    def is_open(self, value):
+        every = {one for order in self.orders_of(value) for one in order}
+        return any(not is_shown(one[1]) if one[0] == PYTHON else self.foreign.get(one) for one in every)
 
     def first_in(self, order, name, seen):
         first = next((one for one in order if (

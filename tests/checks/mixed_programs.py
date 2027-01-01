@@ -22,6 +22,7 @@ watch   Names the program that takes the reader too long, and ends.
 import ast
 import contextlib
 import hashlib
+import itertools
 import json
 import os
 import threading
@@ -145,9 +146,9 @@ def read(text):
     for name in CHECKS:
         found += getattr(python_style, name)(tree)
     calls = Calls(trees)
-    found += python_style.circles_told(calls) + python_style.cased_names(calls, trees)
-    dropped, unshown = lone_calls(calls)
-    return sorted(map(repr, [*found, *dropped, *unshown, *calls.untold(), *calls.blind()]))
+    found += python_style.circles_told(calls)
+    told = *lone_calls(calls), *python_style.cased_names(calls, trees)
+    return sorted(map(repr, [*found, *itertools.chain(*told), *calls.untold(), *calls.blind()]))
 
 
 def watch(begun, longest):
