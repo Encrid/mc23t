@@ -180,11 +180,16 @@ FAULTS = {
         'self.graph.inner[one[1]].node.decorator_list', "AttributeError: 'Lambda' object has no attribute",
         ENDS % 'python_counts'),
     'Python: only a function with a name makes what a stack of Python enters': (
-        'syntax/python/dropped_results.py', 'for node in own_nodes(calls.graph.inner[key].node)) if',
-        'for node in own_nodes(calls.nodes[key])) if', 'KeyError: ', ENDS % 'python_counts'),
+        'syntax/python/dropped_results.py', 'own_nodes(calls.graph.inner[key].node) if isinstance(node, WAITS',
+        'own_nodes(calls.nodes[key]) if isinstance(node, WAITS', 'KeyError: ', ENDS % 'python_counts'),
     'Python: a text asks for no field in the form of a field': (
         'syntax/python/asked_methods.py', "(one, *string.Formatter().parse(one[2] or ''))", '(one,)',
         FOUND % ("P8 'PlantOne.__str__' can reach itself use a loop, through PlantOne.__format__", 'python_values')),
+    'Python: a function with no yield gives nothing to a with': (
+        'syntax/python/dropped_results.py', '(None if not yields or any(', '(None if any(', COUNTED % 'python_counts'),
+    'Python: a yield from gives nothing to a with': (
+        'syntax/python/dropped_results.py', 'not yields or any(isinstance(node, ast.YieldFrom) for node in yields)',
+        'not yields', COUNTED % 'python_counts'),
     'Python: each text is right for format': (
         'syntax/python/asked_methods.py', 'suppress(ValueError)', 'suppress(KeyError)', 'ValueError: ',
         ENDS % 'python_counts'),
