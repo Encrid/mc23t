@@ -50,7 +50,8 @@ def made(one):
     return Row(one, size=2)
 ''', '''class Case:
     def told(self, one):
-        return '{} {}'.format(self, one) + '%s' % one
+        call = '{} {}'.format
+        return call(self, one) + '{}'.format(one) + '%s' % one
 ''', '''def held(one):
     with one.lock(), open('a') as file:
         raise ValueError(file)
@@ -68,6 +69,8 @@ class Look(ast.NodeVisitor):
 
 
 def looked(one):
+    call = Look().visit
+    call(one)
     Look().visit(one)
 ''')
 WRAPS = '({0} if one else {0})', '(two := {0})', '(lambda: {0})()', '[{0}][0]'

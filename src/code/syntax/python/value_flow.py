@@ -20,6 +20,13 @@ places      A name belongs to the function, the class or the file that sets it.
             A field belongs to the class of the object that gets it.
 contents    What an object of Python holds. The node that makes it names it, so
             a table has 1 content under all its names.
+stores      The steps that put a value into a place or a table.
+in_time     A line has no value that only later lines of its own function put
+            there. A name or a table of its own is new in each run. Each other
+            place can still have the value of the run before. So the last round
+            gives UNKNOWN there.
+is_later    The order of 2 lines says nothing if a loop has both. A generator
+            can run later than its line. A call can give what it just put.
 homes       The function that makes the table. There the table holds what this
             call gives it, and each other place sees the values of all calls.
 GIVEN       An argument has the value of its call. The function that gives it
@@ -64,6 +71,7 @@ ONE_OF = ('one of them',)
 OPEN = {UNKNOWN, THEIRS, ONE_OF}
 ANY, RUN_IT, CAN_RUN, HELD = ('any method',), ('__call__',), ('a call',), ('what it holds',)
 SITED, KEPT, MOST, LARGE = (MADE, BOUND), (FUNCTION, OURS, OBJECT, SELF, GIVEN, LIBRARY, NONE[0], ONE_OF[0]), 8, 24
+PUT, LOOPS = (FUNCTION, OURS, OBJECT, SELF, GIVEN), (ast.For, ast.AsyncFor, ast.While, ast.comprehension)
 SHARED = {name for module in (builtins, collections.abc, io) for kind in vars(module).values()
           if isinstance(kind, type) for name in dir(kind)}
 CLASSES = ast.Import, ast.ImportFrom, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef
@@ -114,6 +122,7 @@ class Flow:
         self.hidden, self.loose, self.makers, self.free, self.foreign, self.fields = {}, {}, {}, {}, {}, {}
         self.joined_to, self.closed, self.wants, self.unclear, self.lent, self.readers = {}, {}, {}, {}, {}, {}
         self.blind, self.kinds, self.key_rows, self.runs, self.can_run, self.begun_with = {}, {}, {}, {}, {}, {}
+        self.stores = {}
         self.asked, self.changed, self.mixed, self.wide, self.unsure = set(), set(), set(), set(), set()
         self.last, self.noted, self.added, self.crowds, self.closers = False, {}, {}, [], {}
 
@@ -247,6 +256,8 @@ class Flow:
 
     def add(self, table, key, values):
         values = self.rooted(values)
+        if table is self.places or table is self.contents:
+            self.note(self.stores, key, {(one, self.at) for one in values if one[0] in PUT})
         if not values <= table.get(key, NOTHING):
             self.added.setdefault((id(table), key), (table, key, set()))[2].update(values)
 
@@ -259,6 +270,31 @@ class Flow:
 
     def read(self, *nodes):
         return NOTHING.union(*(self.got(self.facts, node) for node in nodes if node))
+
+    def in_time(self, key, values, is_own):
+        steps = {}
+        for one, at in self.got(self.stores, key):
+            steps.setdefault(one, []).append(at)
+        later = {one for one, every in steps.items() if one in values and all(map(self.is_later, every))}
+        self.unsure.update([self.at] if later else ())
+        runs_again = self.last and later and not is_own and not isinstance(self.steps[self.at][0].node, ast.Module)
+        return values - later | ({UNKNOWN} if runs_again else NOTHING)
+
+    def is_later(self, at):
+        (scope, node, _), (other, made, _) = self.steps[self.at], self.steps[at]
+        if scope is not other or at == self.at or made is scope.node:
+            return False
+        reads, puts = self.around(node, scope), self.around(made, scope)
+        if any(isinstance(one, ast.GeneratorExp) or isinstance(one, LOOPS) and one in puts for one in reads):
+            return False
+        first, last = (next((one for one in every if isinstance(one, ast.stmt)), every[-1]) for every in (reads, puts))
+        return made in reads or (first.lineno, first.col_offset) < (last.lineno, last.col_offset)
+
+    def around(self, node, scope):
+        found = [node]
+        while found[-1] in self.parents and self.parents[found[-1]] is not scope.node:
+            found.append(self.parents[found[-1]])
+        return found
 
     def root(self, site):
         above = self.joined_to.get(site)
@@ -275,7 +311,9 @@ class Flow:
         while isinstance(top, tuple):
             top = top[0]
         scope = self.inner.get(self.homes.get(top)) if site not in self.mixed else None
-        return self.seen(self.got(self.contents, site), scope if scope and scope.key == self.reader else None)
+        is_own, values = bool(scope) and scope.key == self.reader, self.got(self.contents, site)
+        values = values if site in self.mixed else self.in_time(site, values, is_own)
+        return self.seen(values, scope if scope and scope.key == self.reader else None)
 
     def rooted(self, values):
         for one in values:

@@ -36,6 +36,8 @@ OWN      A file of the project has the name of a module of Python. If it runs,
          `ran` shows it.
 TABLES   The names in the tables of the reader. drawn_asks gives each one a call,
          and the class with all methods must hear from each one.
+orders   drawn_orders puts a new function into the place of an old one. In which
+         order the lines run says if that is a circle.
 MIXED    mixed_programs gives right programs of each form, and no one runs them. The
          reader answers for each one. If it ends by an error, that is a fault.
 crowd    1 program of each seed has so many tables and values at 1 place that the
@@ -54,6 +56,7 @@ from checks.drawn_asks import Asks
 from checks.drawn_calls import Program
 from checks.drawn_classes import GONE, Kin
 from checks.drawn_gaps import NEW, Gaps, function_lines, method_lines, node_lines, operator_lines
+from checks.drawn_orders import drawn_orders
 from projects.claims import Broken, claim
 from projects.put_files import put_text
 from testing.test_process import environment
@@ -177,6 +180,14 @@ FAULTS = {
         ASKED, "getattr(node.func, 'value', None)", 'node.func.value', "has no attribute 'value'", RIGHT),
     'each type in a class stands behind a name': (
         HELD, '\n                    and isinstance(one.target, ast.Name)]', ']', "has no attribute 'id'", RIGHT),
+    'a line has each function that a later line puts there': (
+        FLOW, 'in values and all(map(self.is_later, every))}', 'in values and not every}', WRONG),
+    '2 parts of 1 line have no order': (FLOW, 'return made in reads or ', 'return ', WRONG),
+    'the order of 2 lines counts in a loop too': (
+        FLOW, ' or isinstance(one, LOOPS) and one in puts for', ' for', NAMED),
+    'a generator runs at its line': (FLOW, 'isinstance(one, ast.GeneratorExp) or ', '', NAMED),
+    'nobody counts what a second run of the function finds': (
+        FLOW, '({UNKNOWN} if runs_again else NOTHING)', 'NOTHING', LOST),
     'of the tables that come together, a random one stays': (
         FLOW, 'return self.numbers[site], words', "return hash('%s' % self.numbers[site]), words", SAME)}
 TURNS = '', 'shared', '', 'many', '', 'shared', '', ''
@@ -410,7 +421,9 @@ def drawn(draw, aimed, tables):
     kept = map(Kept, ROWS)
     twins = Program(draw.inner('twins'), 'twins', circle=False, twins=True)
     asks = drawn_asks(draw, aimed, tables) if aimed in ('', FIRST, HEARD) else []
-    every = [*programs, *kinds, *asks, *kept, twins, Program(draw.inner('crowd'), 'crowd', circle=False, crowd=True)]
+    orders = drawn_orders(draw) if aimed in ('', NAMED, LOST, WRONG) else []
+    every = [*programs, *orders, *kinds, *asks, *kept]
+    every += [twins, Program(draw.inner('crowd'), 'crowd', circle=False, crowd=True)]
     twice = [name for name, count in collections.Counter(one.name for one in every).items() if count > 1]
     if twice:
         raise ValueError('2 programs have the file of 1, and only the last one runs: %s' % twice)
@@ -429,7 +442,7 @@ def judged(program, again, circles, untold):
     counted = is_hidden and any(
         file == path and first <= line <= last for path, _, first, last in again for file, line, _ in untold)
     lost = [] if counted else [(path, name) for path, name, first, _ in again if (path, name) in steps
-                               and (path, first if name == '<lambda>' else name) not in named]
+                               and (path, first if name.endswith('<lambda>') else name) not in named]
     if program.circle and not steps & {(path, name) for path, name, *_ in again}:
         raise ValueError('a program with a circle never runs again: %s' % text_of(program))
     wrong = shown + (['%s: %s in %s' % (LOST if is_hidden else NAMED, lost, text_of(program))] if lost else [])

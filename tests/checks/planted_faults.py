@@ -243,8 +243,10 @@ FAULTS = {
         'syntax/python/asked_methods.py', 'found |= told if first == name else NOTHING', 'found |= told',
         ROW % ('a text asks for a field of its object', 'python_asks')),
     'Python: a name has each function that it ever gets': (
-        'syntax/python/held_values.py', 'made.node.lineno <= node.lineno:', 'made:',
+        'syntax/python/value_flow.py', 'in values and all(map(self.is_later, every))}', 'in values and not every}',
         ROW % ('a name has the function that stood there before', 'python_counts')),
+    'Python: a call of Python gives only what stood there before it': (
+        'syntax/python/value_flow.py', 'at == self.at or ', '', COUNTED % 'python_counts'),
     'Python: a call hands on a function, and nobody asks who calls it': (
         'syntax/python/possible_calls.py', '        self.note(self.runs if sure else self.can_run, node, keys)\n',
         '        self.note(self.can_run, node, keys)\n',

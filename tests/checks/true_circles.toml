@@ -1266,3 +1266,41 @@ RIGHT = Third if done else Second if done() else Top
 class Low(LEFT, MIDDLE, RIGHT):
     pass
 '''
+
+[[program]]
+name = "kept_late"
+circle = true
+steps = ["step"]
+text = '''
+from limit import done
+
+
+def first():
+    return 0
+
+
+def step():
+    return 0 if done() else begin()
+
+
+def begin():
+    call = first
+    late = (call() for _ in range(1))
+    call = step
+    return next(late)
+'''
+
+[[program]]
+name = "kept_around"
+counted = true
+steps = ["begin.<lambda>"]
+text = '''
+class World:
+    call = len
+
+
+def begin():
+    call = World.call
+    World.call = lambda rows: call([*rows, 1])
+    return World.call([])
+'''
