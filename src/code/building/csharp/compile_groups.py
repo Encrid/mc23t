@@ -9,12 +9,13 @@ csharp_groups_of  A check reads the code before a build. So a library that the
                   kind gives `tested`, as in the build, and the copy uses it.
 made_sources_of   A source in {out} is not there either, so the build makes it
                   first. The compiler reads it beside the written files, and no
-                  check judges its text.
+                  check judges its text. With no maker, it must be there.
 read_csharp       What a check asks for each group. The tests are not read.
 """
 from pathlib import Path
 
 from building.made_inputs import inputs_made
+from building.made_sources import made_of, need_there
 from building.project_parts import artifacts
 from building.step_inputs import made_source, output_of
 from core.files import files
@@ -35,10 +36,12 @@ def made_sources_of(config, values):
     found, needing = {}, []
     for artifact in artifacts(config):
         mine, output = output_of(config, values, artifact)
-        made = [made_source(values, one) for one in expanded(artifact['sources'], mine) if one.endswith(END)]
-        found[output] = [path for path in made if path]
+        found[output] = [path for path in made_of(values, artifact, mine) if path.endswith(END)]
         needing += [(artifact, mine)] if found[output] else []
     inputs_made(config, values, needing)
+    for artifact, mine in needing:
+        for path in made_of(values, artifact, mine):
+            need_there(mine['name'], Path(values['root']), path)
     return found
 
 
