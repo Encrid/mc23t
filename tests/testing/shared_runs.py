@@ -19,6 +19,8 @@ FAR     The cases do nothing, so each takes about the same time. The cost of 1
         for a slow and a fast machine.
 NONE    1 case for the other system has the highest cost, so share 1 has no
         other one. To be good, a run must test something.
+THERE   The same case reads the files of each target. So this machine runs it for
+        the targets of the other system, from its share and from its group.
 theirs_read
         2 cases read the files of each other target too. 1 of them is for the
         other system, so this machine runs it only for the targets there.
@@ -42,7 +44,8 @@ OWN, SAME = 'the matrix of the tools has each case 1 time', 'a run in shares has
 BOTH = 'a share takes no word that chooses cases or measures them'
 STATED, FAR = 'a case with no cost is refused', 'a cost that is far from the time is told, and the run is good'
 NONE = 'a share with no case for this machine is a fault'
-CLAIMS = EACH, WHOLE, EVEN, REFUSED, OWN, SAME, BOTH, STATED, FAR, NONE
+THERE = 'a case that reads the files of another system runs, also if its run has no other case'
+CLAIMS = EACH, WHOLE, EVEN, REFUSED, OWN, SAME, BOTH, STATED, FAR, NONE, THERE
 CASES, SHARES = 'testing/cases.py', 'core/shares.py'
 RUNS = 'testing/test.py'
 CHOSEN = "[case for case in cases if (group, case['at']) in args.shared]"
@@ -74,7 +77,13 @@ FAULTS = {
         SHARES, "        if 'cost' not in case:\n", "        case.setdefault('cost', [1, 1])\n        if False:\n",
         STATED),
     'a share with no case runs all of them': (RUNS, '        if not args.group:\n', '        if False:\n', NONE),
-    'a share with no case is good': (RUNS, '            if args.share:\n', '            if False:\n', NONE),
+    'a share with no case is good': (RUNS, '    if args.share:\n', '    if False:\n', NONE),
+    'a share with no case for this machine reads no files': (
+        RUNS, 'if args.built or args.branches or args.leaks else read_elsewhere',
+        'if args.built or not args.group else read_elsewhere', THERE),
+    'a group with no case for this machine is not one of the run': (
+        'testing/other_targets.py', 'if args.named and group not in args.named or',
+        'if args.named and group not in (args.group or ()) or', THERE),
     'no run tells of a cost': (RUNS, 'costs=bool(args.shared)', 'costs=False', FAR),
     'the speed of the machine counts as a fault of the cost': (
         SHARES, 'statistics.median(speeds.values()) if speeds else 0', '1', FAR),
@@ -197,6 +206,17 @@ def left_out(draw, world, project, texts):
         NONE, said.text[-900:]))
 
 
+def read_there(world, project, texts):
+    name = next(name for name in sorted(texts) if name != MAIN)
+    [case] = [{**case, 'systems': ['posix' if sys.platform == 'win32' else 'windows'], 'cost': [9000, 9000],
+               'reads': 'each target'} for case in texts[name][:1]]
+    root = world.folder('there', with_cases(project, {**texts, name: [case]}))
+    for words in (('--share', '1/2'), ('--group', name), ('--group', name, '--group', MAIN)):
+        said = world.run(root, 'test', *words)
+        ran = re.findall(r'(?m)^%s, for (\S+): as written' % re.escape(case['name']), said.text)
+        claim(not said.status and len(ran) == 2, '%s: %s: %s: %s' % (THERE, words, ran, said.text[-900:]))
+
+
 def with_cases(project, texts):
     return project.changed(more=tuple(
         ('tests/cases/%s.toml' % name, toml_text({
@@ -238,4 +258,5 @@ def holds(draw, world):
     need_costs(draw, world, project, texts)
     far_costs(draw, world, project, texts)
     left_out(draw, world, project, texts)
+    read_there(world, project, texts)
     return repr((names, theirs['name'], count))
