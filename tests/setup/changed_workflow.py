@@ -76,17 +76,17 @@ KINDS = (
     ('no start for a pull request', r'(?m)^(name: toolchain\n\non:\n)  pull_request:\n', r'\1',
      'only a pull request and a push to main can start the tests'),
     ('a check with a hidden error', r'(?m)^( +run: python project\.py check --commits .*)$', r'\1 || true',
-     'and 1 run with "github.base_ref && matrix.share =='),
+     'and 1 run with if: github.base_ref && matrix.share =='),
     ('a check in each share', r'(?m)^ +if: github\.base_ref && matrix\.share == matrix\.of\n', '',
-     'and 1 run with "github.base_ref && matrix.share =='),
+     'and 1 run with if: github.base_ref && matrix.share =='),
     ('a check in the first share', r'(?m)^( +if: github\.base_ref && matrix\.share == )matrix\.of$', r'\g<1>1',
-     'and 1 run with "github.base_ref && matrix.share =='),
+     'and 1 run with if: github.base_ref && matrix.share =='),
     ('a test that never runs', r'(?m)^( +if: )github\.base_ref(\n +run: python project\.py test --toolchain --share)',
-     r'\1matrix.share == 0\2', 'and 1 run with "github.base_ref" is right'),
+     r'\1matrix.share == 0\2', 'and 1 run with if: github.base_ref is right'),
     ('a planted fault for 1 branch alone', r'(?m)^( +if: github\.base_ref)(\n +run: python .* --break)',
-     r"\1 == 'dev'\2", 'and 1 run with "github.base_ref" is right'),
+     r"\1 == 'dev'\2", 'and 1 run with if: github.base_ref is right'),
     ('a test on a push', r'(?m)^ +if: github\.base_ref\n( +run: python project\.py test )', r'\1',
-     'and 1 run with "github.base_ref" is right'),
+     'and 1 run with if: github.base_ref is right'),
     ('a push that skips the whole job', r'(?m)^(name: toolchain\n[\s\S]*?\n)( +)(runs-on: )',
      r'\1\2if: github.base_ref\n\2\3', 'can skip the job'),
     ('a last job that takes a skipped one as good', r'test "\$RESULT" = success', 'test "$RESULT" != failure',
@@ -108,9 +108,20 @@ KINDS = (
     ('a checkout with its keys in 1 line', r'(?m)^( +- uses: actions/checkout@\w+\n +with:)\n +(persist\S+ false)\n'
      r'(?! +fetch-depth)', r'\1 {\2, ref: main}\n', 'below jobs, each line has 1 key'),
     ('a test that is only a text', r'(?m)^( +)- name: (\w+)\n( +if: github\.base_ref\n)( +run: .*)$',
-     r'\1- run: |\n\1    : <<END\n\1    - name: \2\n  \3  \4', 'and 1 run with "github.base_ref" is right'),
+     r'\1- run: |\n\1    : <<END\n\1    - name: \2\n  \3  \4', 'and 1 run with if: github.base_ref is right'),
     ('a gate that never runs', r'(?m)^( +)- name: Gate$', r'\1- name: Gate\n\1  if: false',
-     'and 1 run with "" is right'),
+     'and 1 run with env BASE: '),
+    ('a gate for another branch', r'(?m)^( +INTO: )\$\{\{ github\.base_ref \}\}$', r'\1dev', 'and 1 run with env '),
+    ('a range with no commit', r'(?m)^( +HEAD: .*\.)head(\.sha \}\})$', r'\1base\2',
+     'HEAD: ${{ github.event.pull_request.head.sha }}'),
+    ('the jobs of 1 gate alone', r'(gate --jobs --into "\$INTO")\)', r'\1 --gate debug)',
+     'and 1 run with env INTO: ${{ github.base_ref }} is right'),
+    ('a release with no test', r'(?m)^ +- name: (?:Check|Test)\n +run: python project\.py (?:check|test)\n', '',
+     'have no place, and 1 run with no other key is right'),
+    ('a release that hides a red test', r'(?m)^( +run: python project\.py (?:check|test))$', r'\1 || true',
+     'have no place, and 1 run with no other key is right'),
+    ('a job for Windows with no shell', r'(?m)^( +runs-on: \$\{\{ matrix\.runner \}\}\n(?: {4,6}\w.*\n)*?)'
+     r' {4}defaults:\n {6}run:\n {8}shell: bash\n', r'\1', 'can run on Windows, so it needs the shell bash'),
     ('a second job with the name of the last one', r'(?m)^  description:$', '  toolchain:',
      '2 jobs can have the name toolchain'),
     ('a job with a name that can be each text', r'(?m)^( +)name: gate \(.*\)$', r'\1name: ${{ matrix.gate }}',
@@ -254,7 +265,7 @@ FAULTS = {
         OWN, 'if seen[start] != [wanted]]', 'if not seen[start]]', FOUND % 'a check in each share'),
     'the check can run in any share': (
         OWN, 'if seen[start] != [wanted]]',
-        "if seen[start] not in ([wanted], ['github.base_ref && matrix.share == 1'])]",
+        "if seen[start] not in ([wanted], [{**wanted, 'if': 'github.base_ref && matrix.share == 1'}])]",
         FOUND % 'a check in the first share'),
     'the tests can start on a push to each branch': (
         OWN, '* (found != EVENTS)', '* (found not in (EVENTS, EVENTS[:2]))',
@@ -264,16 +275,17 @@ FAULTS = {
     'the tests need no start for a pull request': (
         OWN, '* (found != EVENTS)', '* any(one not in EVENTS for one in found)', FOUND % 'no start for a pull request'),
     'a command can hide an error': (
-        OWN, "if step.get('run', '') == start]", "if step.get('run', '').startswith(start)]",
+        OWN, '    for _, step in steps_of(text):\n        if step', '    for _, step in steps_of(text):\n'
+        "        step['run'] = next((one for one in must if step.get('run', '').startswith(one)), '')\n        if step",
         FOUND % 'a check with a hidden error'),
     'an `if` can skip the tests of a share': (
-        OWN, 'if seen[start] != [wanted]]', "if seen[start] not in ([wanted], ['matrix.share == 0'])]",
+        OWN, 'if seen[start] != [wanted]]', "if seen[start] not in ([wanted], [{'if': 'matrix.share == 0'}])]",
         FOUND % 'a test that never runs'),
     'the planted faults can run for 1 branch alone': (
-        OWN, 'if seen[start] != [wanted]]', "if seen[start] not in ([wanted], [\"github.base_ref == 'dev'\"])]",
+        OWN, 'if seen[start] != [wanted]]', "if seen[start] not in ([wanted], [{'if': \"github.base_ref == 'dev'\"}])]",
         FOUND % 'a planted fault for 1 branch alone'),
     'a test can run on a push': (
-        OWN, 'if seen[start] != [wanted]]', "if seen[start] not in ([wanted], [''])]", FOUND % 'a test on a push'),
+        OWN, 'if seen[start] != [wanted]]', "if seen[start] not in ([wanted], [{}])]", FOUND % 'a test on a push'),
     'a job can be skipped on a push, and the last one is then red': (
         OWN, "and value != 'always()']", "and value not in ('always()', 'github.base_ref')]",
         FOUND % 'a push that skips the whole job'),
@@ -305,12 +317,34 @@ FAULTS = {
     'a table in 1 line is no fault': (
         OWN, "(rest == '{}' or '{' not in rest and", "(rest == '{}' or", FOUND % 'a checkout with its keys in 1 line'),
     'a step in a text counts': (
-        OWN, '    steps = [step for _, step in steps_of(text)]\n',
-        "    steps = [{keys[-1]: value for _, keys, value in yaml_values(one)}\n"
-        "             for one in re.split(r'(?m)^ +- (?=\\w+: )|^  (?=[\\w-]+:)', text)[1:]]\n",
+        OWN, '    for _, step in steps_of(text):\n        if step',
+        "    found = [step for _, step in steps_of(text)]\n    for step in [*found, *(\n"
+        "            dict(re.findall(r'(?m)^(?:- )?(\\w+): (.*)$', one.get('run', ''))) for one in found)]:\n"
+        "        if step",
         FOUND % 'a test that is only a text'),
     'the gate of a project can be skipped': (
-        OWN, ", '.github/workflows/ci.yml': {GATE: ''}}", '}', FOUND % 'a gate that never runs'),
+        OWN, 'GATE: {**RANGE, **INTO}}', '}', FOUND % 'a gate that never runs'),
+    'the gate can look into another branch': (
+        OWN, 'if seen[start] != [wanted]]',
+        "if [{**one, 'env INTO': 0} for one in seen[start]] != [{**wanted, 'env INTO': 0}]]",
+        FOUND % 'a gate for another branch'),
+    'the commits of a range can be others': (
+        OWN, 'if seen[start] != [wanted]]',
+        "if [{**one, 'env HEAD': 0} for one in seen[start]] != [{**wanted, 'env HEAD': 0}]]",
+        FOUND % 'a range with no commit'),
+    'the jobs can be those of 1 gate': (OWN, "{JOBS % '': INTO, ", '{', FOUND % 'the jobs of 1 gate alone'),
+    'a text of 2 lines is not read': (
+        OWN, 'text_below(lines, number) if BLOCK.fullmatch(value) else value', 'value',
+        'the workflows of the tools are no fault'),
+    'a release needs no test': (
+        OWN, "{'python project.py check': {}, 'python project.py test': {},", '{',
+        FOUND % 'a release with no test'),
+    'a release can hide an error': (
+        OWN, '    for _, step in steps_of(text):\n        if step', '    for _, step in steps_of(text):\n'
+        "        step['run'] = step.get('run', '').removesuffix(' || true')\n        if step",
+        FOUND % 'a release that hides a red test'),
+    'a job can run in the shell of Windows': (
+        OWN, 'and keys[1] not in shells]', 'and False]', FOUND % 'a job for Windows with no shell'),
     '2 jobs can have the name of the last one': (
         OWN, 'if len(places) != 1]', 'if not places]', FOUND % 'a second job with the name of the last one'),
     'an expression in a name is a text': (
