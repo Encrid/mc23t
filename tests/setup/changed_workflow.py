@@ -94,7 +94,27 @@ KINDS = (
     ('a last job that waits for nobody', r'(?m)^ +needs: (?:share|gate)\n', '', 'does not wait for'),
     ('a last job that can be skipped', r'(?m)^ +if: always\(\)\n', '', 'needs `if: always()`'),
     ('a job that is good after an error', r'(?m)^( +)(runs-on: \$\{\{ matrix\.runner \}\})$',
-     r'\1\2\n\1continue-on-error: true', 'always counts as a success'),
+     r'\1\2\n\1continue-on-error: true', 'has the key continue-on-error here'),
+    ('a step with a shell of its own', r'(?m)^( +)(run: python project\.py .*)$', r'\1\2\n\1shell: true {0}',
+     'has the key shell here'),
+    ('a step in another folder', r'(?m)^( +)(run: python project\.py .*)$', r'\1\2\n\1working-directory: other',
+     'has the key working-directory here'),
+    ('a shell of a job that runs nothing', r'(?m)^( +shell: )bash$', r'\1true {0}', 'the shell of a job is bash'),
+    ('a checkout of another commit', r'(?m)^( +)(persist-credentials: false)$', r'\1ref: main\n\1\2',
+     'the checkout takes no ref'),
+    ('a checkout of a strange commit in the job that can write',
+     r'(?m)^( +)(persist-credentials: false)$(?=\n +- name: Decide)',
+     r'\1ref: ${{ github.event.workflow_run.head_sha }}\n\1\2', 'the checkout takes no ref'),
+    ('a checkout with its keys in 1 line', r'(?m)^( +- uses: actions/checkout@\w+\n +with:)\n +(persist\S+ false)\n'
+     r'(?! +fetch-depth)', r'\1 {\2, ref: main}\n', 'below jobs, each line has 1 key'),
+    ('a test that is only a text', r'(?m)^( +)- name: (\w+)\n( +if: github\.base_ref\n)( +run: .*)$',
+     r'\1- run: |\n\1    : <<END\n\1    - name: \2\n  \3  \4', 'and 1 run with "github.base_ref" is right'),
+    ('a gate that never runs', r'(?m)^( +)- name: Gate$', r'\1- name: Gate\n\1  if: false',
+     'and 1 run with "" is right'),
+    ('a second job with the name of the last one', r'(?m)^  description:$', '  toolchain:',
+     '2 jobs can have the name toolchain'),
+    ('a job with a name that can be each text', r'(?m)^( +)name: gate \(.*\)$', r'\1name: ${{ matrix.gate }}',
+     '2 jobs can have the name toolchain'),
     ('a job of a pull request in 1 line', r'(?ms)^(name: pull_request\n.*?\n  description:).*\Z',
      r"\1 {runs-on: ubuntu-26.04, if: github.event.action != 'edited'}\n", 'cannot read this job'))
 YAML, PROMISED = 'the tools have 1 ending for a workflow', 'project.py states the version of Python'
@@ -188,7 +208,7 @@ FAULTS = {
         r'(\S+)[ \t]*\n((?: +share: .*\n +of: .*\n +runner: .*\n +architecture: .*\n(?: +llvm: .*\n)?)?)',
         FOUND % 'another runner after its processor'),
     'a key with a wrong name is no fault': (
-        OWN, 'if keys[-1] not in known_keys(keys)]', 'if False]', FOUND % 'a key with a wrong name'),
+        OWN, 'if keys[-1] not in known_keys(keys, KEYS)]', 'if False]', FOUND % 'a key with a wrong name'),
     'a job that needs a lost job is no fault': (
         OWN, 'if name not in jobs]', 'if False]', FOUND % 'a job that is not there'),
     'a machine that changes on its own is no fault': (
@@ -266,8 +286,39 @@ FAULTS = {
         OWN, "!= [(['if'], 'always()')])", "not in ([], [(['if'], 'always()')]))",
         FOUND % 'a last job that can be skipped'),
     'a job can be good after an error': (
-        OWN, "keys[-1] == 'continue-on-error']", "keys[-1] == 'none']",
+        OWN, "steps timeout-minutes strategy'.split(),", "steps timeout-minutes strategy continue-on-error'.split(),",
         FOUND % 'a job that is good after an error'),
+    'a step can have each shell': (
+        OWN, "'step': 'id if name uses run with env'.split()}", "'step': 'id if name uses run with env shell'.split()}",
+        FOUND % 'a step with a shell of its own'),
+    'a step can run in each folder': (
+        OWN, "'step': 'id if name uses run with env'.split()}",
+        "'step': 'id if name uses run with env working-directory'.split()}", FOUND % 'a step in another folder'),
+    'a job can have each shell': (OWN, 'and value != SHELL]', 'and not value]',
+                                  FOUND % 'a shell of a job that runs nothing'),
+    'a checkout can take each commit': (
+        OWN, "('persist-credentials', 'fetch-depth')", "('persist-credentials', 'fetch-depth', 'ref')",
+        FOUND % 'a checkout of another commit'),
+    'the job that can write can take each commit': (
+        OWN, "key.removeprefix('with ') not in TAKES]", "key.removeprefix('with ') not in TAKES "
+        "and 'head_sha' not in step[key]]", FOUND % 'a checkout of a strange commit in the job that can write'),
+    'a table in 1 line is no fault': (
+        OWN, "(rest == '{}' or '{' not in rest and", "(rest == '{}' or", FOUND % 'a checkout with its keys in 1 line'),
+    'a step in a text counts': (
+        OWN, '    steps = [step for _, step in steps_of(text)]\n',
+        "    steps = [{keys[-1]: value for _, keys, value in yaml_values(one)}\n"
+        "             for one in re.split(r'(?m)^ +- (?=\\w+: )|^  (?=[\\w-]+:)', text)[1:]]\n",
+        FOUND % 'a test that is only a text'),
+    'the gate of a project can be skipped': (
+        OWN, ", '.github/workflows/ci.yml': {GATE: ''}}", '}', FOUND % 'a gate that never runs'),
+    '2 jobs can have the name of the last one': (
+        OWN, 'if len(places) != 1]', 'if not places]', FOUND % 'a second job with the name of the last one'),
+    'an expression in a name is a text': (
+        OWN, "'.*'.join(map(re.escape, EXPRESSION.split(name)))", 're.escape(name)',
+        'the workflows of the tools are no fault'),
+    'a name that is only an expression does not count': (
+        OWN, 'if re.fullmatch(form, name)]', "if form != '.*' and re.fullmatch(form, name)]",
+        FOUND % 'a job with a name that can be each text'),
     'a job in 1 line is no fault': (
         OWN, '(value or keys[1:] and keys[1] not in read)', 'False', FOUND % 'a job of a pull request in 1 line')}
 FAULTS_OF = {'Linux': {
