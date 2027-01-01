@@ -76,6 +76,24 @@ def begin():
 '''
 
 [[program]]
+name = "kept_body"
+steps = ["walk"]
+circle = true
+text = '''
+from limit import done
+
+
+def walk():
+    class Made:
+        found = 0 if done() else walk()
+    return Made.found
+
+
+def begin():
+    walk()
+'''
+
+[[program]]
 name = "kept_base"
 steps = ["Top.__init_subclass__", "walk"]
 circle = true

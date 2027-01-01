@@ -38,6 +38,7 @@ TABLES   The names in the tables of the reader. drawn_asks gives each one a call
          and the class with all methods must hear from each one.
 orders   drawn_orders puts a new function into the place of an old one. In which
          order the lines run says if that is a circle.
+bodies   drawn_bodies calls a function in the body of a class inside it.
 givers   drawn_givers lets Python call a function of ours with a function.
 MIXED    mixed_programs gives right programs of each form, and no one runs them. The
          reader answers for each one. If it ends by an error, that is a fault.
@@ -54,6 +55,7 @@ import tomllib
 from pathlib import Path
 
 from checks.drawn_asks import Asks
+from checks.drawn_bodies import drawn_bodies
 from checks.drawn_calls import Program
 from checks.drawn_classes import GONE, Kin
 from checks.drawn_gaps import NEW, Gaps, function_lines, method_lines, node_lines, operator_lines
@@ -184,6 +186,8 @@ FAULTS = {
         HELD, '\n                    and isinstance(one.target, ast.Name)]', ']', "has no attribute 'id'", RIGHT),
     'a line has each function that a later line puts there': (
         FLOW, 'in values and all(map(self.is_later, every))}', 'in values and not every}', WRONG),
+    'the body of a class in a function belongs to none': (
+        USES, 'nodes += scope_nodes(one) if isinstance(one, ast.ClassDef) else []', 'pass', NAMED),
     'nobody counts an argument that only Python gives': (
         POSSIBLE, 'for name in names) else NOTHING)', 'for name in ()) else NOTHING)', LOST),
     'an argument that our function never calls is counted': (
@@ -433,7 +437,8 @@ def drawn(draw, aimed, tables):
     asks = drawn_asks(draw, aimed, tables) if aimed in ('', FIRST, HEARD) else []
     orders = drawn_orders(draw) if aimed in ('', NAMED, LOST, WRONG) else []
     givers = drawn_givers(draw) if aimed in ('', LOST, WRONG, SHOWN) else []
-    every = [*programs, *orders, *givers, *kinds, *asks, *kept]
+    bodies = drawn_bodies() if aimed in ('', NAMED, WRONG, SHOWN) else []
+    every = [*programs, *orders, *bodies, *givers, *kinds, *asks, *kept]
     every += [twins, Program(draw.inner('crowd'), 'crowd', circle=False, crowd=True)]
     twice = [name for name, count in collections.Counter(one.name for one in every).items() if count > 1]
     if twice:
